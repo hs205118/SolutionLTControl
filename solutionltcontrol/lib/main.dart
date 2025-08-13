@@ -1,248 +1,72 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
+import 'data/datasources/communication/mock_communication_datasource.dart';
+import 'data/datasources/communication/socket_client_datasource.dart';
+import 'services/communication/communication_manager.dart';
+import 'services/communication/communication_type.dart';
 
-void main() {
-  runApp(MyApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final mockDataSource = CommunicationManager();
+  // 选择通信方式（true 表示使用 Mock 数据）
+  mockDataSource.init(CommunicationType.mock);
+  // 模拟连接
+  bool connected = await mockDataSource.connect({
+    'host': '127.0.0.1',
+    'port': 8888,
+  });
+  if (!connected) {
+    print("通信连接失败");
+    return;
+  }
+  print("连接状态: ${mockDataSource.isConnected}");
+
+  // 监听数据流
+  mockDataSource.parsedDataStream.listen((data) {
+    print("收到数据: $data");
+  });
+
+  //mockDataSource.send("Hello Device".codeUnits);
+
+  // 延迟 5 秒后断开
+  Future.delayed(Duration(seconds: 150), () async {
+    await mockDataSource.disconnect();
+    print("连接已断开: ${mockDataSource.isConnected}");
+  });
+
+  runApp(MyApp2());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
+class MyApp2 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '登录注册示例',
-      theme: ThemeData(primarySwatch: Colors.blue),
-      home: LoginPage(),
+      home: Scaffold(body: Center(child: Text('Mock 数据源测试中，请看控制台输出'))),
     );
   }
 }
 
-// 登录页面
-class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+/*
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'core/di/injection.dart';
+import 'app.dart';
 
-  @override
-  State<LoginPage> createState() => _LoginPageState();
+import 'data/datasources/communication/socket_client_datasource.dart';
+
+void main() async {
+  //Test
+  final socketClient = SocketClientDataSource();
+  final success = await socketClient.connect({
+    'host': '127.0.0.1',
+    'port': 8080,
+  });
+
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // 初始化依赖注入
+  await configureDependencies();
+
+  runApp(const MyApp());
 }
-
-class _LoginPageState extends State<LoginPage> {
-  final TextEditingController userController = TextEditingController();
-  final TextEditingController passwordController = TextEditingController();
-
-  void _login() {
-    String user = userController.text.trim();
-    String password = passwordController.text;
-    if (user.isEmpty || password.isEmpty) {
-      _showMessage('请输入用户名和密码');
-      return;
-    }
-    // 这里模拟登录逻辑
-    _showMessage('登录成功: $user');
-  }
-
-  void _showMessage(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('登录')),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            TextField(
-              controller: userController,
-              decoration: InputDecoration(
-                labelText: '用户名/手机号',
-                prefixIcon: Icon(Icons.person),
-                border: OutlineInputBorder(),
-              ),
-            ),
-            SizedBox(height: 16),
-            TextField(
-              controller: passwordController,
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: '密码',
-                prefixIcon: Icon(Icons.lock),
-                border: OutlineInputBorder(),
-              ),
-            ),
-            SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => RegisterPage()),
-                    );
-                  },
-                  child: Text('注册新用户'),
-                ),
-                TextButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => RegisterPage()),
-                    );
-                  },
-                  child: Text('忘记密码？'),
-                ),
-              ],
-            ),
-            SizedBox(height: 30),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton(onPressed: _login, child: Text('登录')),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// 注册/修改密码页面
-class RegisterPage extends StatefulWidget {
-  const RegisterPage({super.key});
-
-  @override
-  State<RegisterPage> createState() => _RegisterPageState();
-}
-
-class _RegisterPageState extends State<RegisterPage> {
-  final TextEditingController phoneController = TextEditingController();
-  final TextEditingController codeController = TextEditingController();
-  final TextEditingController passwordController = TextEditingController();
-
-  bool isSendingCode = false;
-  int countdown = 0;
-  late final Ticker _ticker;
-
-  @override
-  void initState() {
-    super.initState();
-  }
-
-  void _sendCode() {
-    if (phoneController.text.trim().isEmpty) {
-      _showMessage('请输入手机号');
-      return;
-    }
-    setState(() {
-      isSendingCode = true;
-      countdown = 60;
-    });
-    _countdownTick();
-  }
-
-  void _countdownTick() {
-    Future.delayed(Duration(seconds: 1), () {
-      if (countdown > 0) {
-        setState(() {
-          countdown--;
-        });
-        _countdownTick();
-      } else {
-        setState(() {
-          isSendingCode = false;
-        });
-      }
-    });
-  }
-
-  void _registerOrReset() {
-    String phone = phoneController.text.trim();
-    String code = codeController.text.trim();
-    String password = passwordController.text;
-    if (phone.isEmpty || code.isEmpty || password.isEmpty) {
-      _showMessage('请填写完整信息');
-      return;
-    }
-    // 这里模拟注册/重置密码逻辑
-    _showMessage('注册/修改密码成功！手机号: $phone');
-    Navigator.pop(context);
-  }
-
-  void _showMessage(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-  }
-
-  @override
-  void dispose() {
-    phoneController.dispose();
-    codeController.dispose();
-    passwordController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text('注册/修改密码')),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            TextField(
-              controller: phoneController,
-              keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
-                labelText: '请输入手机号',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: codeController,
-                    decoration: InputDecoration(
-                      labelText: '请输入验证码',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                SizedBox(width: 12),
-                SizedBox(
-                  height: 48,
-                  child: ElevatedButton(
-                    onPressed: isSendingCode ? null : _sendCode,
-                    child: isSendingCode
-                        ? Text('重新获取($countdown)')
-                        : Text('获取验证码'),
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 16),
-            TextField(
-              controller: passwordController,
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: '请输入密码',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            SizedBox(height: 30),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton(
-                onPressed: _registerOrReset,
-                child: Text('注册/修改密码'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+*/

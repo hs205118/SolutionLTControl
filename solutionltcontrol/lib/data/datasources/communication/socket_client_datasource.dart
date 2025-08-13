@@ -1,0 +1,65 @@
+import 'dart:async';
+import 'dart:io';
+import 'base_communication_datasource.dart';
+
+/// TCP 客户端数据源
+class SocketClientDataSource implements BaseCommunicationDataSource {
+  Socket? _socket;
+  final _controller = StreamController<List<int>>.broadcast();
+  bool _connected = false;
+
+  @override
+  Stream<List<int>> get dataStream => _controller.stream;
+
+  @override
+  Future<bool> connect(Map<String, dynamic> config) async {
+    final String host = config['host'] ?? '127.0.0.1';
+    final int port = config['port'] ?? 8080;
+
+    try {
+      _socket = await Socket.connect(host, port);
+      _connected = true;
+
+      _socket!.listen(
+        (data) {
+          _controller.add(data);
+        },
+        onError: (error) {
+          print('Socket error: $error');
+          disconnect();
+        },
+        onDone: () {
+          print('Socket closed by server');
+          disconnect();
+        },
+      );
+
+      print('已连接到服务器 $host:$port');
+      return true;
+    } catch (e) {
+      print('连接失败: $e');
+      return false;
+    }
+  }
+
+  @override
+  Future<void> disconnect() async {
+    _connected = false;
+    await _socket?.close();
+    _socket = null;
+    await _controller.close();
+  }
+
+  @override
+  bool get isConnected => _connected;
+
+  /// 发送数据
+  @override
+  Future<void> send(List<int> data) async {
+    if (_socket != null && _connected) {
+      _socket!.add(data);
+    } else {
+      print('未连接，无法发送数据');
+    }
+  }
+}
