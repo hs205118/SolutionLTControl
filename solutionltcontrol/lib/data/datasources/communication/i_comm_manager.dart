@@ -1,0 +1,21 @@
+import 'dart:async';
+import 'connection.dart';
+
+/// 一个 CommManager 的抽象 — 管理若干连接（可能 0 或多）
+abstract class ICommManager {
+  /// 初始化（例如传入配置）
+  Future<void> init(Map<String, dynamic> config);
+
+  /// 启动（建立连接或监听）
+  Future<void> start();
+
+  /// 停止（释放资源）
+  Future<void> stop();
+
+  /// 当有新连接时，返回 Connection 对象流（每个 Connection 表示一个 client）
+  /// 注意：Connection.bytesStream 是该连接的原始 bytes 流
+  Stream<Connection> onNewConnection();
+
+  /// 如果该 manager 有向外统一事件（例如 server 层整合），也可以提供
+  /// Stream<ConnectionData> get aggregatedData;
+}

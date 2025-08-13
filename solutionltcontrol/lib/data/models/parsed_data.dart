@@ -1,10 +1,16 @@
 /// 已解析的数据
 class ParsedData {
-  final double value; // 传感器值
+  final String sourceId;
+  final double value;
   final DateTime timestamp;
 
-  ParsedData({required this.value, required this.timestamp});
+  ParsedData({
+    required this.sourceId,
+    required this.value,
+    required this.timestamp,
+  });
 
   @override
-  String toString() => 'ParsedData(value: $value, time: $timestamp)';
+  String toString() =>
+      'ParsedData(source:$sourceId, value:$value, time:$timestamp)';
 }

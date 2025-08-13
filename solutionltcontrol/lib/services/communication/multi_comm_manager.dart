@@ -1,0 +1,60 @@
+import 'dart:async';
+import '../../data/datasources/communication/connection.dart';
+import '../../data/datasources/communication/i_comm_manager.dart';
+
+/// MultiCommManager：聚合多个 ICommManager，暴露统一 ConnectionData 流
+class MultiCommManager {
+  final List<ICommManager> _managers;
+  final _controller = StreamController<ConnectionData>.broadcast();
+  final List<StreamSubscription> _subs = [];
+
+  MultiCommManager(this._managers);
+
+  Stream<ConnectionData> get connectionDataStream => _controller.stream;
+
+  Future<void> initAll(Map<String, dynamic> commonConfig) async {
+    for (var m in _managers) {
+      await m.init(commonConfig);
+    }
+  }
+
+  Future<void> startAll() async {
+    // 启动所有 managers，并监听它们的 onNewConnection
+    for (var m in _managers) {
+      await m.start();
+      final sub = m.onNewConnection().listen((connection) {
+        // 每个 connection 都有自己 bytesStream
+        final bytesSub = connection.bytesStream.listen(
+          (bytes) {
+            _controller.add(
+              ConnectionData(sourceId: connection.id, bytes: bytes),
+            );
+          },
+          onError: (e) {
+            print('connection ${connection.id} bytes error: $e');
+          },
+          onDone: () {
+            // 可选：发一个空/结束事件
+            // print('connection ${connection.id} closed');
+          },
+        );
+
+        _subs.add(bytesSub);
+      });
+
+      _subs.add(sub);
+    }
+  }
+
+  Future<void> stopAll() async {
+    for (var sub in _subs) {
+      await sub.cancel();
+    }
+    _subs.clear();
+
+    for (var m in _managers) {
+      await m.stop();
+    }
+    await _controller.close();
+  }
+}

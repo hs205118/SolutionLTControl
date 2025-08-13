@@ -2,21 +2,21 @@ import 'dart:async';
 
 /// 定义通信数据源的基础接口
 /// 所有通信方式都必须实现这个接口
+
+/// 基础通信数据源（单连接或 server 管理层）
 abstract class BaseCommunicationDataSource {
-  /// 数据流，所有收到的数据以字节数组形式输出
+  /// 输出原始字节数据流（来自各个客户端/设备的原始 bytes）
   Stream<List<int>> get dataStream;
 
-  /// 建立连接
-  /// [config] 存放不同通信方式的配置信息
-  /// 返回 true 表示连接成功
+  /// 建立连接（或启动监听）
   Future<bool> connect(Map<String, dynamic> config);
 
-  /// 断开连接
+  /// 断开/停止
   Future<void> disconnect();
 
-  /// 当前是否已连接
+  /// 是否已启动
   bool get isConnected;
 
-  ///发送数据
+  /// 发送数据（对支持发送的实现）
   Future<void> send(List<int> data);
 }

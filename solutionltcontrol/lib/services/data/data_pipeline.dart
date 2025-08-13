@@ -1,27 +1,39 @@
-import '../communication/communication_manager.dart';
+import '../communication/multi_comm_manager.dart';
 import '../communication/parsers/protocol_parser.dart';
-import 'data_processor.dart';
-import '../communication/communication_type.dart';
+import '../communication/parsers/data_parser.dart';
+import '../data/data_processor.dart';
 
 class DataPipeline {
-  final CommunicationManager commManager;
-  final ProtocolParser parser;
-  final BaseDataProcessor processor;
+  final MultiCommManager multiManager;
+  final ProtocolParser protocolParser;
+  final DataParser dataParser;
+  final SimpleDataProcessor processor;
 
   DataPipeline({
-    required this.commManager,
-    required this.parser,
+    required this.multiManager,
+    required this.protocolParser,
+    required this.dataParser,
     required this.processor,
   });
 
-  void start() {
-    // 先初始化通信层
-    commManager.init(CommunicationType.mock);
-    commManager.connect({'host': '127.0.0.1', 'port': 8888});
+  Future<void> start({Map<String, dynamic> config = const {}}) async {
+    await multiManager.initAll(config);
+    await multiManager.startAll();
 
-    commManager.parsedDataStream.listen((parsed) {
-      processor.process(parsed);
-      print(parsed);
+    // 监听来自所有 connections 的统一 ConnectionData 流
+    multiManager.connectionDataStream.listen((cd) {
+      // 1) 协议解析：bytes -> List<RawDataPacket>
+      final pkts = protocolParser.parseBytes(cd.bytes, sourceId: cd.sourceId);
+      for (var p in pkts) {
+        // 2) 数据解析：RawDataPacket -> ParsedData
+        final parsed = dataParser.parse(p);
+        // 3) 处理（存储/统计/缓存）
+        processor.process(parsed);
+      }
     });
+  }
+
+  Future<void> stop() async {
+    await multiManager.stopAll();
   }
 }
