@@ -15,12 +15,12 @@ void main() async {
   // 准备两个 mock 设备（模拟多客户端同时发数据）
   final mockManager = MockMultiSourceManager(
     deviceIds: ['A', 'B'],
-    interval: Duration(seconds: 1),
+    interval: const Duration(seconds: 1),
   );
 
   final socketClientManager = MockMultiSourceManager(
     deviceIds: ['C', 'D'],
-    interval: Duration(seconds: 1),
+    interval: const Duration(seconds: 1),
   );
 
   final multi = MultiCommManager([mockManager, socketClientManager]);
@@ -39,105 +39,9 @@ void main() async {
   runApp(MyApp(pipeline: pipeline));
 }
 
-class RealtimeDataPanel extends StatelessWidget {
-  final SimpleDataProcessor processor;
-  const RealtimeDataPanel({Key? key, required this.processor})
-    : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    final ids = processor.latestBySource.keys.toList();
-    if (ids.isEmpty) {
-      return Center(
-        child: Text(
-          '暂无实时数据',
-          style: TextStyle(fontSize: 16, color: Colors.grey),
-        ),
-      );
-    }
-
-    return OrientationBuilder(
-      builder: (context, orientation) {
-        final isLandscape = orientation == Orientation.landscape;
-        return Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: isLandscape ? _buildGrid(ids) : _buildList(ids),
-        );
-      },
-    );
-  }
-
-  Widget _buildList(List<String> ids) {
-    return ListView.builder(
-      itemCount: ids.length,
-      itemBuilder: (context, index) {
-        final id = ids[index];
-        final latest = processor.getLatest(id);
-        return _buildDataCard(id, latest);
-      },
-    );
-  }
-
-  Widget _buildGrid(List<String> ids) {
-    return GridView.builder(
-      itemCount: ids.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2, // 横屏每行两个
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-        childAspectRatio: 2.2, // 控制卡片比例
-      ),
-      itemBuilder: (context, index) {
-        final id = ids[index];
-        final latest = processor.getLatest(id);
-        return _buildDataCard(id, latest);
-      },
-    );
-  }
-
-  Widget _buildDataCard(String id, List<DataPoint> latest) {
-    return Card(
-      elevation: 3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              id,
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            Spacer(),
-            AnimatedSwitcher(
-              duration: Duration(milliseconds: 300),
-              child: Text(
-                latest.isNotEmpty ? latest.last.value.toStringAsFixed(2) : '--',
-                key: ValueKey(latest.isNotEmpty ? latest.last.value : null),
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.blueAccent,
-                ),
-              ),
-            ),
-            SizedBox(height: 4),
-            Text(
-              latest.isNotEmpty
-                  ? '时间: ${latest.last.timestamp.toLocal()}'
-                  : '无数据',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class MyApp extends StatefulWidget {
   final DataPipeline pipeline;
-  const MyApp({required this.pipeline, Key? key}) : super(key: key);
+  const MyApp({required this.pipeline, super.key});
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -162,84 +66,254 @@ class _MyAppState extends State<MyApp> {
     final ids = proc.latestBySource.keys.toList();
     return MaterialApp(
       home: Scaffold(
-        appBar: AppBar(title: const Text('多源实时数据监控')),
+        backgroundColor: Colors.grey[100],
+        appBar: AppBar(
+          title: const Text('多源实222时数据监控'),
+          backgroundColor: Colors.white,
+          foregroundColor: Colors.black,
+          elevation: 1,
+        ),
         body: ids.isEmpty
             ? const Center(child: Text('正在接收 mock 数据...'))
-            : LayoutBuilder(
-                builder: (context, constraints) {
-                  final crossAxisCount = constraints.maxWidth > 600
-                      ? 2
-                      : 1; // 横屏两列，竖屏一列
-                  return GridView.count(
-                    crossAxisCount: crossAxisCount,
-                    padding: const EdgeInsets.all(8),
-                    childAspectRatio: 1.3,
-                    children: ids.map((id) {
-                      final stats = proc.getStats(id);
-                      final latest = proc.getLatest(id);
-                      return Card(
-                        elevation: 4,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                id,
-                                style: Theme.of(context).textTheme.titleLarge
-                                    ?.copyWith(fontWeight: FontWeight.bold),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'min: ${stats?.min ?? 0}, max: ${stats?.max ?? 0}, avg: ${stats?.avg.toStringAsFixed(2)}',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                              const SizedBox(height: 12),
-                              Expanded(
-                                child: LineChart(
-                                  LineChartData(
-                                    gridData: FlGridData(show: true),
-                                    titlesData: FlTitlesData(show: false),
-                                    borderData: FlBorderData(show: false),
-                                    lineBarsData: [
-                                      LineChartBarData(
-                                        spots: latest
-                                            .asMap()
-                                            .entries
-                                            .map(
-                                              (e) => FlSpot(
-                                                e.key.toDouble(),
-                                                e.value.value,
-                                              ),
-                                            )
-                                            .toList(),
-                                        isCurved: true,
-                                        color: Colors.blue,
-                                        barWidth: 2,
-                                        dotData: FlDotData(show: false),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                '最新数据: ${latest.map((e) => e.value.toStringAsFixed(2)).join(', ')}',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  );
-                },
+            : Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '组1',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey[700],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: GridView.count(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        childAspectRatio: 0.85,
+                        children: ids.map((id) {
+                          final stats = proc.getStats(id);
+                          final latest = proc.getLatest(id);
+                          final currentValue = latest.isNotEmpty
+                              ? latest.last.value
+                              : 0.0;
+
+                          return _buildDataCard(
+                            context,
+                            title: _getDisplayName(id),
+                            value: currentValue.toStringAsFixed(1),
+                            unit: _getUnit(id),
+                            stats: stats,
+                            color: _getCardColor(id),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ],
+                ),
               ),
       ),
     );
+  }
+
+  Widget _buildDataCard(
+    BuildContext context, {
+    required String title,
+    required String value,
+    required String unit,
+    required dynamic stats,
+    required Color color,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.grey[300]!),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 标题标签
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // 实时值和单位
+            Center(
+              child: Column(
+                children: [
+                  Text(
+                    value,
+                    style: TextStyle(
+                      fontSize: 48,
+                      fontWeight: FontWeight.bold,
+                      color: _getValueColor(title),
+                      height: 1.0,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        unit,
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: Colors.grey[600],
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(width: 20),
+                      Text(
+                        unit,
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: Colors.grey[600],
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            const Spacer(),
+
+            // 统计信息
+            Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildStatItem(
+                        '平均值:',
+                        (stats?.avg ?? 0).toStringAsFixed(0),
+                      ),
+                    ),
+                    Expanded(
+                      child: _buildStatItem(
+                        '最大值:',
+                        (stats?.max ?? 0).toStringAsFixed(0),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildStatItem(
+                        '最小值:',
+                        (stats?.min ?? 0).toStringAsFixed(0),
+                      ),
+                    ),
+                    Expanded(
+                      child: _buildStatItem('记录数:', '${stats?.count ?? 0}'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatItem(String label, String value) {
+    return Row(
+      children: [
+        Text(label, style: TextStyle(fontSize: 11, color: Colors.grey[600])),
+        const SizedBox(width: 4),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 11,
+            color: Colors.grey[800],
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _getDisplayName(String id) {
+    // 根据数据源ID返回显示名称
+    switch (id.toLowerCase()) {
+      case 'temperature':
+      case 'temp':
+        return '部氏硬度计';
+      case 'humidity':
+      case 'water':
+        return '水分仪';
+      case 'pressure':
+        return '压力计';
+      default:
+        return id;
+    }
+  }
+
+  String _getUnit(String id) {
+    // 根据数据源ID返回单位
+    switch (id.toLowerCase()) {
+      case 'temperature':
+      case 'temp':
+        return '';
+      case 'humidity':
+      case 'water':
+        return '%';
+      case 'pressure':
+        return 'Pa';
+      default:
+        return '%';
+    }
+  }
+
+  Color _getCardColor(String id) {
+    // 根据数据源ID返回卡片颜色
+    switch (id.toLowerCase()) {
+      case 'temperature':
+      case 'temp':
+        return Colors.green;
+      case 'humidity':
+      case 'water':
+        return Colors.green;
+      case 'pressure':
+        return Colors.blue;
+      default:
+        return Colors.green;
+    }
+  }
+
+  Color _getValueColor(String title) {
+    // 根据标题返回数值颜色
+    switch (title) {
+      case '部氏硬度计':
+        return Colors.green;
+      case '水分仪':
+        return Colors.red;
+      default:
+        return Colors.green;
+    }
   }
 }
