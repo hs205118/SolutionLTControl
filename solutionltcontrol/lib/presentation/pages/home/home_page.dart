@@ -13,6 +13,73 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   OverlayEntry? _fullscreenEntry;
+  int _selectedIndex = 0;
+
+  void _onItemTapped(int index) {
+    setState(() {
+      _selectedIndex = index;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final List<Widget> _pages = [
+      Center(child: _buildHomePage()),
+      Center(child: Text("扫描页面")),
+      Center(child: Text("导出页面")),
+      Center(child: Text("设置页面")),
+    ];
+
+    return Scaffold(
+      //appBar: AppBar(title: Text(["主页", "扫描", "导出", "设置"][_selectedIndex])),
+      body: _pages[_selectedIndex],
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _selectedIndex,
+        type: BottomNavigationBarType.fixed,
+        selectedItemColor: Colors.blue,
+        unselectedItemColor: Colors.grey,
+        onTap: _onItemTapped,
+        items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: "主页"),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.qr_code_scanner),
+            label: "扫描",
+          ),
+          BottomNavigationBarItem(icon: Icon(Icons.file_download), label: "导出"),
+          BottomNavigationBarItem(icon: Icon(Icons.settings), label: "设置"),
+        ],
+      ),
+    );
+  }
+
+  Expanded _buildHomePage() {
+    return Expanded(
+      child: ListView(
+        children: [
+          // 卡片区域
+          _buildSection(
+            "设备卡片区域",
+            _deviceCardContent(),
+            () => _showFullscreen("设备卡片区域", _deviceCardContent()),
+          ),
+
+          // 曲线区域
+          _buildSection(
+            "曲线区域",
+            _chartContent(),
+            () => _showFullscreen("曲线区域", _chartContent()),
+          ),
+
+          // 表格区域
+          _buildSection(
+            "表格区域",
+            _tableContent(),
+            () => _showFullscreen("表格区域", _tableContent()),
+          ),
+        ],
+      ),
+    );
+  }
 
   void _showFullscreen(String title, Widget content) {
     _fullscreenEntry = OverlayEntry(
@@ -87,69 +154,6 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           SizedBox(height: 200, child: content),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Overlay(
-        initialEntries: [
-          OverlayEntry(
-            builder: (context) {
-              return Column(
-                children: [
-                  // 顶部工具栏
-                  Container(
-                    color: Colors.blue,
-                    padding: const EdgeInsets.all(8),
-                    child: Row(
-                      children: [
-                        ElevatedButton(
-                          onPressed: () {},
-                          child: const Text("设置"),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () {},
-                          child: const Text("下拉菜单"),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  Expanded(
-                    child: ListView(
-                      children: [
-                        // 卡片区域
-                        _buildSection(
-                          "设备卡片区域",
-                          _deviceCardContent(),
-                          () => _showFullscreen("设备卡片区域", _deviceCardContent()),
-                        ),
-
-                        // 曲线区域
-                        _buildSection(
-                          "曲线区域",
-                          _chartContent(),
-                          () => _showFullscreen("曲线区域", _chartContent()),
-                        ),
-
-                        // 表格区域
-                        _buildSection(
-                          "表格区域",
-                          _tableContent(),
-                          () => _showFullscreen("表格区域", _tableContent()),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
         ],
       ),
     );
