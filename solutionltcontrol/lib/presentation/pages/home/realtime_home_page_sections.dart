@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'widgets/device_cards_widget.dart';
 import '../../../../services/data/data_processor.dart';
 import 'widgets/real_time_cards_panel.dart';
@@ -6,9 +8,7 @@ import '../../../../services/data/data_pipeline.dart';
 
 // 创建一个 StatefulWidget 包裹原本的 ListView
 class RealtimeHomePageSections extends StatefulWidget {
-  final SimpleDataProcessor processor;
-  const RealtimeHomePageSections({required this.processor, Key? key})
-    : super(key: key);
+  const RealtimeHomePageSections({Key? key}) : super(key: key);
 
   @override
   State<RealtimeHomePageSections> createState() =>
@@ -16,24 +16,11 @@ class RealtimeHomePageSections extends StatefulWidget {
 }
 
 class RealtimeHomePageSectionsState extends State<RealtimeHomePageSections> {
-  late List<String> deviceIds;
   OverlayEntry? _fullscreenEntry;
 
   @override
   void initState() {
     super.initState();
-    deviceIds = widget.processor.latestBySource.keys.toList();
-
-    // 每秒刷新一次 UI
-    Future.doWhile(() async {
-      await Future.delayed(const Duration(seconds: 1));
-      if (mounted) {
-        setState(() {
-          deviceIds = widget.processor.latestBySource.keys.toList();
-        });
-      }
-      return true;
-    });
   }
 
   @override
@@ -148,23 +135,25 @@ class RealtimeHomePageSectionsState extends State<RealtimeHomePageSections> {
   }
 
   Widget _buildDeviceCards() {
-    final deviceIds = widget.processor.latestBySource.keys.toList();
+    final processor = context.watch<SimpleDataProcessor>();
+    final deviceIds = processor.latestBySource.keys.toList();
     if (deviceIds.isEmpty) return const Center(child: Text("暂无设备数据"));
+    List<ParsedData> fD = processor.getLatest(deviceIds[0]);
+    String ss = fD.last.value.toString();
+    return Center(child: Text(ss));
 
     return ConstrainedBox(
       constraints: const BoxConstraints(
         minHeight: 150, // 最小高度
         maxHeight: 300, // 可选：限制最大高度
       ),
-      child: FullScreenCards(
-        processor: widget.processor,
-        onClose: _closeFullscreen,
-      ),
+      child: FullScreenCards(onClose: _closeFullscreen),
     );
   }
 
   Widget _buildCharts() {
-    final ids = deviceIds;
+    final processor = context.watch<SimpleDataProcessor>();
+    final ids = processor.latestBySource.keys.toList();
     if (ids.isEmpty) return const Center(child: Text("暂无曲线数据"));
 
     // 这里简单示例，每个设备一个占位曲线图
@@ -175,7 +164,7 @@ class RealtimeHomePageSectionsState extends State<RealtimeHomePageSections> {
         itemCount: ids.length,
         itemBuilder: (context, index) {
           final id = ids[index];
-          final latest = widget.processor.getLatest(id);
+          final latest = processor.getLatest(id);
           return Container(
             width: 200,
             margin: const EdgeInsets.all(8),
@@ -192,7 +181,8 @@ class RealtimeHomePageSectionsState extends State<RealtimeHomePageSections> {
   }
 
   Widget _buildTable() {
-    final ids = deviceIds;
+    final processor = context.watch<SimpleDataProcessor>();
+    final ids = processor.latestBySource.keys.toList();
     if (ids.isEmpty) return const Center(child: Text("暂无表格数据"));
 
     return ListView.builder(
@@ -201,7 +191,7 @@ class RealtimeHomePageSectionsState extends State<RealtimeHomePageSections> {
       itemCount: ids.length,
       itemBuilder: (context, index) {
         final id = ids[index];
-        final latest = widget.processor.getLatest(id);
+        final latest = processor.getLatest(id);
         return ListTile(
           title: Text(id),
           subtitle: Text(

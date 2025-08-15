@@ -1,3 +1,4 @@
+import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import '../../../../services/data/data_processor.dart';
 import '../../../../services/data/data_pipeline.dart';
@@ -53,8 +54,6 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildHomePage() {
-    return Expanded(
-      child: RealtimeHomePageSections(processor: widget.pipeline.processor),
-    );
+    return const Expanded(child: RealtimeHomePageSections());
   }
 }

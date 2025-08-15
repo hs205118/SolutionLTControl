@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import '../../../../services/data/data_processor.dart';
 
 class FullScreenCards extends StatefulWidget {
-  final SimpleDataProcessor processor;
   final VoidCallback onClose;
 
-  const FullScreenCards({required this.processor, required this.onClose});
+  const FullScreenCards({required this.onClose});
 
   @override
   State<FullScreenCards> createState() => _FullScreenCardsState();
@@ -47,7 +47,8 @@ class _FullScreenCardsState extends State<FullScreenCards>
 
   @override
   Widget build(BuildContext context) {
-    final ids = widget.processor.latestBySource.keys.toList();
+    final processor = context.watch<SimpleDataProcessor>();
+    final ids = processor.latestBySource.keys.toList();
 
     return OrientationBuilder(
       builder: (context, orientation) {
@@ -67,14 +68,16 @@ class _FullScreenCardsState extends State<FullScreenCards>
   }
 
   Widget _buildList(List<String> ids) {
+    final processor = context.watch<SimpleDataProcessor>();
     return Column(
       children: [
-        for (var id in ids) _buildDataCard(id, widget.processor.getLatest(id)),
+        for (var id in ids) _buildDataCard(id, processor.getLatest(id)),
       ],
     );
   }
 
   Widget _buildGrid(List<String> ids) {
+    final processor = context.watch<SimpleDataProcessor>();
     return GridView.builder(
       itemCount: ids.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -85,7 +88,7 @@ class _FullScreenCardsState extends State<FullScreenCards>
       ),
       itemBuilder: (context, index) {
         final id = ids[index];
-        final latest = widget.processor.getLatest(id);
+        final latest = processor.getLatest(id);
         return _buildDataCard(id, latest);
       },
     );

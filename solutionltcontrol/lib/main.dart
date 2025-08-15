@@ -1,3 +1,4 @@
+import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import 'presentation/pages/home/home_page.dart';
 import 'services/communication/mock_multi_source_manager.dart';
@@ -41,7 +42,10 @@ void main() {
 
   runApp(
     MaterialApp(
-      home: HomePage(pipeline: pipeline),
+      home: ChangeNotifierProvider<SimpleDataProcessor>.value(
+        value: pipeline.processor,
+        child: HomePage(pipeline: pipeline),
+      ),
       debugShowCheckedModeBanner: false,
     ),
   );

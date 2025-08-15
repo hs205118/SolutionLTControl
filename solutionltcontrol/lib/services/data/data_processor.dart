@@ -1,5 +1,7 @@
 import '../../data/models/parsed_data.dart';
+import 'package:flutter/foundation.dart';
 import 'data_storage.dart';
+import 'dart:async';
 
 class DataStatistics {
   double min = double.infinity;
@@ -17,7 +19,7 @@ class DataStatistics {
   double get avg => count == 0 ? 0.0 : sum / count;
 }
 
-class SimpleDataProcessor {
+class SimpleDataProcessor extends ChangeNotifier {
   final BaseDataStorage storage;
   final int latestCount;
   final Map<String, DataStatistics> statsBySource = {};
@@ -26,16 +28,20 @@ class SimpleDataProcessor {
   SimpleDataProcessor({required this.storage, this.latestCount = 20});
 
   Future<void> process(ParsedData d) async {
-    // save to persistent storage
     await storage.saveData(d);
 
-    // update stats
     statsBySource.putIfAbsent(d.sourceId, () => DataStatistics()).add(d.value);
 
-    // update latest list
     final list = latestBySource.putIfAbsent(d.sourceId, () => []);
     list.insert(0, d);
     if (list.length > latestCount) list.removeLast();
+
+    scheduleMicrotask(() {
+      notifyListeners(); // 确保在主线程调用
+      if ("mock:A" == d.sourceId)
+        print("process:" + d.sourceId + "(" + d.value.toString() + ")");
+    });
+    //notifyListeners(); // 关键：通知UI刷新
   }
 
   DataStatistics? getStats(String sourceId) => statsBySource[sourceId];
