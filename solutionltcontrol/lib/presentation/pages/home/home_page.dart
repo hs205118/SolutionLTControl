@@ -1,38 +1,185 @@
 import 'package:flutter/material.dart';
-import 'widgets/header_buttons_widget.dart';
-import 'widgets/device_cards_widget.dart';
-import 'widgets/device_charts_widget.dart';
-import 'widgets/device_table_widget.dart';
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  OverlayEntry? _fullscreenEntry;
+
+  void _showFullscreen(String title, Widget content) {
+    _fullscreenEntry = OverlayEntry(
+      builder: (context) {
+        return Positioned.fill(
+          child: Material(
+            color: Colors.white,
+            child: Column(
+              children: [
+                _buildTopBar(
+                  title: title,
+                  isFullscreen: true,
+                  onClose: _closeFullscreen,
+                ),
+                Expanded(child: content),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    Overlay.of(context).insert(_fullscreenEntry!);
+  }
+
+  void _closeFullscreen() {
+    _fullscreenEntry?.remove();
+    _fullscreenEntry = null;
+  }
+
+  Widget _buildTopBar({
+    required String title,
+    required bool isFullscreen,
+    VoidCallback? onClose,
+  }) {
+    return Container(
+      color: Colors.blueGrey,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Row(
+        children: [
+          Text(
+            title,
+            style: const TextStyle(color: Colors.white, fontSize: 18),
+          ),
+          const Spacer(),
+          if (isFullscreen && onClose != null)
+            IconButton(
+              icon: const Icon(Icons.close, color: Colors.white),
+              onPressed: onClose,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSection(String title, Widget content, VoidCallback onMaximize) {
+    return Card(
+      margin: const EdgeInsets.all(8),
+      child: Column(
+        children: [
+          Container(
+            color: Colors.grey[300],
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Row(
+              children: [
+                Text(title, style: const TextStyle(fontSize: 16)),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.fullscreen),
+                  onPressed: onMaximize,
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: 200, child: content),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('多源数据监控'),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
-        elevation: 1,
+      body: Overlay(
+        initialEntries: [
+          OverlayEntry(
+            builder: (context) {
+              return Column(
+                children: [
+                  // 顶部工具栏
+                  Container(
+                    color: Colors.blue,
+                    padding: const EdgeInsets.all(8),
+                    child: Row(
+                      children: [
+                        ElevatedButton(
+                          onPressed: () {},
+                          child: const Text("设置"),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          onPressed: () {},
+                          child: const Text("下拉菜单"),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  Expanded(
+                    child: ListView(
+                      children: [
+                        // 卡片区域
+                        _buildSection(
+                          "设备卡片区域",
+                          _deviceCardContent(),
+                          () => _showFullscreen("设备卡片区域", _deviceCardContent()),
+                        ),
+
+                        // 曲线区域
+                        _buildSection(
+                          "曲线区域",
+                          _chartContent(),
+                          () => _showFullscreen("曲线区域", _chartContent()),
+                        ),
+
+                        // 表格区域
+                        _buildSection(
+                          "表格区域",
+                          _tableContent(),
+                          () => _showFullscreen("表格区域", _tableContent()),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // 顶部按钮行（设置、扫描等）
-            const HeaderButtonsWidget(),
+    );
+  }
 
-            // 卡片区（显示设备名字、实时值、最大最小值）
-            Expanded(flex: 3, child: DeviceCardsWidget()),
+  // ===== 模拟内容区域（你这里接 pipeline 数据） =====
+  Widget _deviceCardContent() {
+    return ListView.builder(
+      scrollDirection: Axis.horizontal,
+      itemCount: 5, // 假设5个设备
+      itemBuilder: (context, index) {
+        return Container(
+          width: 150,
+          margin: const EdgeInsets.all(8),
+          color: Colors.orange[200],
+          child: Center(child: Text("设备 ${index + 1}")),
+        );
+      },
+    );
+  }
 
-            // 曲线图区（每个设备一条图）
-            Expanded(flex: 4, child: DeviceChartsWidget()),
+  Widget _chartContent() {
+    return Center(child: Text("这里是曲线图区域"));
+  }
 
-            // 实时数据表格
-            Expanded(flex: 2, child: DeviceTableWidget()),
-          ],
-        ),
-      ),
+  Widget _tableContent() {
+    return ListView.builder(
+      itemCount: 20, // 假设20条数据
+      itemBuilder: (context, index) {
+        return ListTile(
+          title: Text("数据 ${index + 1}"),
+          subtitle: const Text("详细信息..."),
+        );
+      },
     );
   }
 }

@@ -1,30 +1,131 @@
 import 'package:flutter/material.dart';
 
-class DeviceCardsWidget extends StatelessWidget {
-  const DeviceCardsWidget({super.key});
+class DeviceCardsOverlay {
+  OverlayEntry? _overlayEntry;
+  final List<String> devices;
+
+  DeviceCardsOverlay({required this.devices});
+
+  void show(BuildContext context) {
+    if (_overlayEntry != null) return; // 防止重复添加
+
+    _overlayEntry = OverlayEntry(
+      builder: (context) {
+        return _FullScreenCards(devices: devices, onClose: hide);
+      },
+    );
+
+    Overlay.of(context).insert(_overlayEntry!);
+  }
+
+  void hide() {
+    _overlayEntry?.remove();
+    _overlayEntry = null;
+  }
+}
+
+class _FullScreenCards extends StatefulWidget {
+  final List<String> devices;
+  final VoidCallback onClose;
+
+  const _FullScreenCards({required this.devices, required this.onClose});
+
+  @override
+  State<_FullScreenCards> createState() => _FullScreenCardsState();
+}
+
+class _FullScreenCardsState extends State<_FullScreenCards>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _scale;
+  late Animation<double> _fade;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: 300),
+    );
+
+    _scale = Tween<double>(
+      begin: 0.95,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+
+    _fade = Tween<double>(
+      begin: 0,
+      end: 1,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    // TODO: 使用实际 device id 列表生成卡片
-    return GridView.builder(
-      padding: const EdgeInsets.all(8),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 300,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 0.85,
-      ),
-      itemCount: 4, // TODO: 用真实设备数量
-      itemBuilder: (context, index) {
-        return Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey[300]!),
+    return Material(
+      color: Colors.black54, // 半透明背景
+      child: SafeArea(
+        child: FadeTransition(
+          opacity: _fade,
+          child: ScaleTransition(
+            scale: _scale,
+            child: Container(
+              color: Colors.white,
+              child: Column(
+                children: [
+                  // 顶部工具栏
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '设备卡片区域 (全屏)',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      IconButton(
+                        icon: Icon(Icons.close),
+                        onPressed: widget.onClose,
+                      ),
+                    ],
+                  ),
+                  Expanded(
+                    child: GridView.builder(
+                      padding: EdgeInsets.all(8),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        mainAxisSpacing: 8,
+                        crossAxisSpacing: 8,
+                        childAspectRatio: 1.5,
+                      ),
+                      itemCount: widget.devices.length,
+                      itemBuilder: (context, index) {
+                        return Card(
+                          elevation: 4,
+                          child: Center(
+                            child: Text(
+                              widget.devices[index],
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-          child: const Center(child: Text('设备卡片')),
-        );
-      },
+        ),
+      ),
     );
   }
 }
