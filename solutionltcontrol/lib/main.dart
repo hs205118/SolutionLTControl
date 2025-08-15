@@ -1,8 +1,48 @@
 import 'package:flutter/material.dart';
 import 'presentation/pages/home/home_page.dart';
+import 'services/communication/mock_multi_source_manager.dart';
+import 'services/communication/multi_comm_manager.dart';
+import 'services/communication/parsers/protocol_parser.dart';
+import 'services/communication/parsers/data_parser.dart';
+import 'services/data/data_storage.dart';
+import 'services/data/data_processor.dart';
+import 'services/data/data_pipeline.dart';
+import 'package:flutter/material.dart';
+import 'package:fl_chart/fl_chart.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // 准备两个 mock 设备（模拟多客户端同时发数据）
+  final mockManager = MockMultiSourceManager(
+    deviceIds: ['A', 'B'],
+    interval: Duration(seconds: 1),
+  );
+
+  final socketClientManager = MockMultiSourceManager(
+    deviceIds: ['C', 'D'],
+    interval: Duration(seconds: 1),
+  );
+
+  final multi = MultiCommManager([mockManager, socketClientManager]);
+
+  final pipeline = DataPipeline(
+    multiManager: multi,
+    protocolParser: SimpleProtocolParser(),
+    dataParser: SimpleDataParser(),
+    processor: SimpleDataProcessor(storage: MemoryDataStorage()),
+  );
+
+  // 启动管道（异步）
+  pipeline.start();
+
+  // 启动一个简单的 UI，用于查看部分统计（轮询读取内存）
+  //runApp(MyApp(pipeline: pipeline));
+
   runApp(
-    const MaterialApp(home: HomePage(), debugShowCheckedModeBanner: false),
+    MaterialApp(
+      home: HomePage(pipeline: pipeline),
+      debugShowCheckedModeBanner: false,
+    ),
   );
 }

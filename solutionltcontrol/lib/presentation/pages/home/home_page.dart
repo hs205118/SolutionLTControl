@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import '../../../../services/data/data_processor.dart';
+import '../../../../services/data/data_pipeline.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  final DataPipeline pipeline;
+
+  const HomePage({required this.pipeline, super.key});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -153,15 +157,16 @@ class _HomePageState extends State<HomePage> {
 
   // ===== 模拟内容区域（你这里接 pipeline 数据） =====
   Widget _deviceCardContent() {
+    final deviceIds = widget.pipeline.processor.latestBySource.keys.toList();
     return ListView.builder(
       scrollDirection: Axis.horizontal,
-      itemCount: 5, // 假设5个设备
+      itemCount: deviceIds.length,
       itemBuilder: (context, index) {
         return Container(
           width: 150,
           margin: const EdgeInsets.all(8),
           color: Colors.orange[200],
-          child: Center(child: Text("设备 ${index + 1}")),
+          child: Center(child: Text("设备 ${deviceIds[index]}")),
         );
       },
     );

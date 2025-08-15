@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
+import '../../../../services/data/data_processor.dart';
 
 class DeviceCardsOverlay {
   OverlayEntry? _overlayEntry;
-  final List<String> devices;
+  final SimpleDataProcessor processor;
 
-  DeviceCardsOverlay({required this.devices});
+  DeviceCardsOverlay({required this.processor});
 
   void show(BuildContext context) {
     if (_overlayEntry != null) return; // 防止重复添加
 
     _overlayEntry = OverlayEntry(
       builder: (context) {
-        return _FullScreenCards(devices: devices, onClose: hide);
+        return _FullScreenCards(processor: processor, onClose: hide);
       },
     );
 
@@ -25,10 +26,10 @@ class DeviceCardsOverlay {
 }
 
 class _FullScreenCards extends StatefulWidget {
-  final List<String> devices;
+  final SimpleDataProcessor processor;
   final VoidCallback onClose;
 
-  const _FullScreenCards({required this.devices, required this.onClose});
+  const _FullScreenCards({required this.processor, required this.onClose});
 
   @override
   State<_FullScreenCards> createState() => _FullScreenCardsState();
@@ -106,13 +107,14 @@ class _FullScreenCardsState extends State<_FullScreenCards>
                         crossAxisSpacing: 8,
                         childAspectRatio: 1.5,
                       ),
-                      itemCount: widget.devices.length,
+                      itemCount: widget.processor.latestBySource.keys.length,
                       itemBuilder: (context, index) {
                         return Card(
                           elevation: 4,
                           child: Center(
                             child: Text(
-                              widget.devices[index],
+                              "123",
+                              //widget.processor.latestBySource[index].,
                               textAlign: TextAlign.center,
                             ),
                           ),
