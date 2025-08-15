@@ -15,7 +15,7 @@ class MockCommunicationDataSource implements BaseCommunicationDataSource {
     _connected = true;
     // 每 1 秒推送一个模拟数据包
     // 每秒发一个 [0xAA, 0x00, 0x01, 0xF4, 0x55] 代表值 = 500 / 100 = 5.0
-    _timer = Timer.periodic(Duration(seconds: 1), (timer) {
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       final fakePacket = [0xAA, 0x00, 0x01, 0xF4, 0x55];
       _controller.add(fakePacket);
     });

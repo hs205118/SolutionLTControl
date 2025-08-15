@@ -16,12 +16,12 @@ void main() {
   // 准备两个 mock 设备（模拟多客户端同时发数据）
   final mockManager = MockMultiSourceManager(
     deviceIds: ['A', 'B'],
-    interval: Duration(seconds: 1),
+    interval: const Duration(seconds: 1),
   );
 
   final socketClientManager = MockMultiSourceManager(
     deviceIds: ['C', 'D'],
-    interval: Duration(seconds: 1),
+    interval: const Duration(seconds: 1),
   );
 
   final multi = MultiCommManager([mockManager, socketClientManager]);

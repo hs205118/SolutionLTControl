@@ -1,41 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import '../../../../services/data/data_processor.dart';
 
-class DeviceCardsOverlay {
-  OverlayEntry? _overlayEntry;
-  final SimpleDataProcessor processor;
-
-  DeviceCardsOverlay({required this.processor});
-
-  void show(BuildContext context) {
-    if (_overlayEntry != null) return; // 防止重复添加
-
-    _overlayEntry = OverlayEntry(
-      builder: (context) {
-        return _FullScreenCards(processor: processor, onClose: hide);
-      },
-    );
-
-    Overlay.of(context).insert(_overlayEntry!);
-  }
-
-  void hide() {
-    _overlayEntry?.remove();
-    _overlayEntry = null;
-  }
-}
-
-class _FullScreenCards extends StatefulWidget {
+class FullScreenCards extends StatefulWidget {
   final SimpleDataProcessor processor;
   final VoidCallback onClose;
 
-  const _FullScreenCards({required this.processor, required this.onClose});
+  const FullScreenCards({required this.processor, required this.onClose});
 
   @override
-  State<_FullScreenCards> createState() => _FullScreenCardsState();
+  State<FullScreenCards> createState() => _FullScreenCardsState();
 }
 
-class _FullScreenCardsState extends State<_FullScreenCards>
+class _FullScreenCardsState extends State<FullScreenCards>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _scale;
@@ -70,62 +47,84 @@ class _FullScreenCardsState extends State<_FullScreenCards>
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.black54, // 半透明背景
-      child: SafeArea(
-        child: FadeTransition(
-          opacity: _fade,
-          child: ScaleTransition(
-            scale: _scale,
-            child: Container(
-              color: Colors.white,
-              child: Column(
-                children: [
-                  // 顶部工具栏
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        '设备卡片区域 (全屏)',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      IconButton(
-                        icon: Icon(Icons.close),
-                        onPressed: widget.onClose,
-                      ),
-                    ],
-                  ),
-                  Expanded(
-                    child: GridView.builder(
-                      padding: EdgeInsets.all(8),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        mainAxisSpacing: 8,
-                        crossAxisSpacing: 8,
-                        childAspectRatio: 1.5,
-                      ),
-                      itemCount: widget.processor.latestBySource.keys.length,
-                      itemBuilder: (context, index) {
-                        return Card(
-                          elevation: 4,
-                          child: Center(
-                            child: Text(
-                              "123",
-                              //widget.processor.latestBySource[index].,
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
+    final ids = widget.processor.latestBySource.keys.toList();
+
+    return OrientationBuilder(
+      builder: (context, orientation) {
+        final isLandscape = orientation == Orientation.landscape;
+
+        return Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: 250, // 最小高度
+            ),
+            child: isLandscape ? _buildGrid(ids) : _buildList(ids),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildList(List<String> ids) {
+    return Column(
+      children: [
+        for (var id in ids) _buildDataCard(id, widget.processor.getLatest(id)),
+      ],
+    );
+  }
+
+  Widget _buildGrid(List<String> ids) {
+    return GridView.builder(
+      itemCount: ids.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2, // 横屏每行两个
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 8,
+        childAspectRatio: 2.2,
+      ),
+      itemBuilder: (context, index) {
+        final id = ids[index];
+        final latest = widget.processor.getLatest(id);
+        return _buildDataCard(id, latest);
+      },
+    );
+  }
+
+  Widget _buildDataCard(String id, List<ParsedData> latest) {
+    return Card(
+      elevation: 3,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              id,
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            Spacer(),
+            AnimatedSwitcher(
+              duration: Duration(milliseconds: 300),
+              child: Text(
+                latest.isNotEmpty ? latest.last.value.toStringAsFixed(2) : '--',
+                key: ValueKey(latest.isNotEmpty ? latest.last.value : null),
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.blueAccent,
+                ),
               ),
             ),
-          ),
+            SizedBox(height: 4),
+            Text(
+              latest.isNotEmpty
+                  ? '时间: ${latest.last.timestamp.toLocal()}'
+                  : '无数据',
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+          ],
         ),
       ),
     );

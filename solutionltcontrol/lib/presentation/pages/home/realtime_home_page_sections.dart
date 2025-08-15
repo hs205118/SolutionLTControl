@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'widgets/device_cards_widget.dart';
 import '../../../../services/data/data_processor.dart';
+import 'widgets/real_time_cards_panel.dart';
 import '../../../../services/data/data_pipeline.dart';
 
 // 创建一个 StatefulWidget 包裹原本的 ListView
@@ -146,30 +148,17 @@ class RealtimeHomePageSectionsState extends State<RealtimeHomePageSections> {
   }
 
   Widget _buildDeviceCards() {
+    final deviceIds = widget.processor.latestBySource.keys.toList();
     if (deviceIds.isEmpty) return const Center(child: Text("暂无设备数据"));
 
-    return SizedBox(
-      height: 150, // 最小高度
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        shrinkWrap: true,
-        itemCount: deviceIds.length,
-        itemBuilder: (context, index) {
-          final id = deviceIds[index];
-          final latest = widget.processor.getLatest(id);
-          return Container(
-            width: 150,
-            margin: const EdgeInsets.all(8),
-            color: Colors.orange[200],
-            child: Center(
-              child: Text(
-                latest.isNotEmpty
-                    ? "$id: ${latest.last.value.toStringAsFixed(2)}"
-                    : "$id: --",
-              ),
-            ),
-          );
-        },
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minHeight: 150, // 最小高度
+        maxHeight: 300, // 可选：限制最大高度
+      ),
+      child: FullScreenCards(
+        processor: widget.processor,
+        onClose: _closeFullscreen,
       ),
     );
   }
