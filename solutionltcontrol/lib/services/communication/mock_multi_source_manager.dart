@@ -39,6 +39,7 @@ class MockMultiSourceManager implements ICommManager {
         final b3 = value & 0xFF;
         final packet = [0xAA, b1, b2, b3, 0x55];
         ctrl.add(packet);
+        //print(b3);
       });
     }
   }
