@@ -121,7 +121,7 @@ class RealtimeHomePageSectionsState extends State<RealtimeHomePageSections> {
       child: Column(
         children: [
           Container(
-            color: Colors.grey[300],
+            color: const Color.fromARGB(255, 247, 245, 245),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: Row(
               children: [
@@ -136,7 +136,10 @@ class RealtimeHomePageSectionsState extends State<RealtimeHomePageSections> {
           ),
           // 这里使用 SizedBox + 最小高度
           // 这里使用 SizedBox + 最小高度
-          SizedBox(height: 100, child: content),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 100),
+            child: content,
+          ),
         ],
       ),
     );
@@ -145,25 +148,29 @@ class RealtimeHomePageSectionsState extends State<RealtimeHomePageSections> {
   Widget _buildDeviceCards() {
     if (deviceIds.isEmpty) return const Center(child: Text("暂无设备数据"));
 
-    return ListView.builder(
-      scrollDirection: Axis.horizontal,
-      itemCount: deviceIds.length,
-      itemBuilder: (context, index) {
-        final id = deviceIds[index];
-        final latest = widget.processor.getLatest(id);
-        return Container(
-          width: 150,
-          margin: const EdgeInsets.all(8),
-          color: Colors.orange[200],
-          child: Center(
-            child: Text(
-              latest.isNotEmpty
-                  ? "$id: ${latest.last.value.toStringAsFixed(2)}"
-                  : "$id: --",
+    return SizedBox(
+      height: 150, // 最小高度
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        shrinkWrap: true,
+        itemCount: deviceIds.length,
+        itemBuilder: (context, index) {
+          final id = deviceIds[index];
+          final latest = widget.processor.getLatest(id);
+          return Container(
+            width: 150,
+            margin: const EdgeInsets.all(8),
+            color: Colors.orange[200],
+            child: Center(
+              child: Text(
+                latest.isNotEmpty
+                    ? "$id: ${latest.last.value.toStringAsFixed(2)}"
+                    : "$id: --",
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
