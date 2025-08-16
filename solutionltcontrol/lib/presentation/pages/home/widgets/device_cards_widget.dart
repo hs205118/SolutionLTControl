@@ -49,7 +49,9 @@ class _FullScreenCardsState extends State<FullScreenCards>
   Widget build(BuildContext context) {
     final processor = context.watch<SimpleDataProcessor>();
     final ids = processor.latestBySource.keys.toList();
-
+    if (ids.isEmpty) {
+      return const Center(child: Text("暂无设备数据"));
+    }
     return OrientationBuilder(
       builder: (context, orientation) {
         final isLandscape = orientation == Orientation.landscape;

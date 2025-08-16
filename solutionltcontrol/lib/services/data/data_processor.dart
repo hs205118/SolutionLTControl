@@ -33,8 +33,8 @@ class SimpleDataProcessor extends ChangeNotifier {
     statsBySource.putIfAbsent(d.sourceId, () => DataStatistics()).add(d.value);
 
     final list = latestBySource.putIfAbsent(d.sourceId, () => []);
-    list.insert(0, d);
-    if (list.length > latestCount) list.removeLast();
+    list.add(d);
+    if (list.length > latestCount) list.removeAt(0);
 
     scheduleMicrotask(() {
       notifyListeners(); // 确保在主线程调用
