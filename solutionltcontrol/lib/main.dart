@@ -13,7 +13,6 @@ import 'package:fl_chart/fl_chart.dart';
 import 'services/communication/socket_client_manager.dart';
 import 'services/communication/generic_comm_manager.dart';
 import 'services/communication/communication_type.dart';
-import 'package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart';
 import "data/datasources/communication/bluetooth_client_infomation.dart";
 
 void main() async {

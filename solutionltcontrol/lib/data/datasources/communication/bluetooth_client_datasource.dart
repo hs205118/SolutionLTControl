@@ -5,13 +5,10 @@ import 'base_communication_datasource.dart';
 
 /// Android 使用 flutter_bluetooth_serial
 /// Windows/iOS/其他使用 flutter_blue_plus
-import 'package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart'
-    as fb_serial;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart' as fb_plus;
 
 /// 通用蓝牙客户端数据源
 class BluetoothClientDataSource implements BaseCommunicationDataSource {
-  fb_serial.BluetoothConnection? _serialConnection; // for Android SPP
   fb_plus.BluetoothDevice? _bleDevice; // for BLE (Win/iOS)
   StreamSubscription<List<int>>? _bleSub;
 
@@ -31,23 +28,10 @@ class BluetoothClientDataSource implements BaseCommunicationDataSource {
     }
 
     try {
-      if (Platform.isAndroid) {
-        // Android: RFCOMM SPP
-        _serialConnection = await fb_serial.BluetoothConnection.toAddress(
-          deviceId,
-        );
-        _connected = true;
-        debugPrint('✅ 已连接到 Android 蓝牙设备 $deviceId');
-
-        _serialConnection!.input
-            ?.listen((data) {
-              debugPrint('📥 [Android] 收到数据: $data');
-              _controller.add(data);
-            })
-            .onDone(() => disconnect());
-
-        return true;
-      } else if (Platform.isWindows || Platform.isIOS || Platform.isMacOS) {
+      if (Platform.isAndroid ||
+          Platform.isWindows ||
+          Platform.isIOS ||
+          Platform.isMacOS) {
         // Windows/iOS/macOS: 使用 BLE
         _bleDevice = fb_plus.BluetoothDevice.fromId(deviceId);
         await _bleDevice!.connect();
@@ -83,14 +67,11 @@ class BluetoothClientDataSource implements BaseCommunicationDataSource {
   @override
   Future<void> disconnect() async {
     _connected = false;
-    if (Platform.isAndroid) {
-      await _serialConnection?.close();
-      _serialConnection = null;
-    } else {
-      await _bleSub?.cancel();
-      if (_bleDevice != null) {
-        await _bleDevice!.disconnect();
-      }
+
+    await _bleSub?.cancel();
+    if (_bleDevice != null) {
+      await _bleDevice!.disconnect();
+
       _bleDevice = null;
     }
     debugPrint('🔌 蓝牙连接已断开');
@@ -110,7 +91,7 @@ class BluetoothClientDataSource implements BaseCommunicationDataSource {
       // Android SPP
       print("注释了发送数据 蓝牙");
       //_serialConnection?.output.add(data);
-      await _serialConnection?.output.allSent;
+      //await _serialConnection?.output.allSent;
     } else {
       // BLE (需要找到写特征)
       if (_bleDevice != null) {
