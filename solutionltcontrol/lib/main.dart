@@ -11,6 +11,8 @@ import 'services/data/data_pipeline.dart';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'services/communication/socket_client_manager.dart';
+import 'services/communication/generic_comm_manager.dart';
+import 'services/communication/communication_type.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,7 +31,16 @@ void main() {
     'port': 8888, // 服务器端口
   });
 
-  final multi = MultiCommManager([socketClientManager]);
+  final bluthClientManager = GenericCommManager(
+    type: CommunicationType.socketClient,
+    config: {
+      //'id': 'C', // 每个连接的唯一标识
+      'host': '127.0.0.1', // 服务器 IP
+      'port': 8888, // 服务器端口
+    },
+  );
+
+  final multi = MultiCommManager([bluthClientManager]);
 
   final pipeline = DataPipeline(
     multiManager: multi,

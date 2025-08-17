@@ -1,0 +1,58 @@
+import 'dart:async';
+import '../../data/datasources/communication/connection.dart';
+import '../../data/datasources/communication/i_comm_manager.dart';
+import '../../data/datasources/communication/base_communication_datasource.dart';
+import 'communication_factory.dart';
+import 'communication_type.dart';
+
+/// 通用通信管理器（基于工厂类）
+class GenericCommManager implements ICommManager {
+  final Map<String, dynamic> _config;
+  final _connController = StreamController<Connection>.broadcast();
+  BaseCommunicationDataSource? _client;
+
+  final CommunicationType type;
+
+  GenericCommManager({required this.type, required Map<String, dynamic> config})
+    : _config = config;
+
+  @override
+  Future<void> init(Map<String, dynamic> config) async {
+    _config.addAll(config);
+  }
+
+  @override
+  Future<void> start() async {
+    // 通过工厂创建对应的数据源
+    _client = CommunicationFactory.create(type);
+
+    if (_client == null) {
+      print('创建通信数据源失败');
+      return;
+    }
+
+    bool ok = await _client!.connect(_config);
+    if (!ok) {
+      print('GenericCommManager 启动失败');
+      return;
+    }
+
+    final conn = Connection(
+      id: _config['id'] ?? type.toString(),
+      bytesStream: _client!.dataStream,
+      sendFn: _client!.send,
+      disconnectFn: _client!.disconnect,
+    );
+
+    _connController.add(conn);
+  }
+
+  @override
+  Future<void> stop() async {
+    await _client?.disconnect();
+    await _connController.close();
+  }
+
+  @override
+  Stream<Connection> onNewConnection() => _connController.stream;
+}

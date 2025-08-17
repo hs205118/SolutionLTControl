@@ -4,7 +4,7 @@ enum CommunicationType {
   //虚拟的
   mock,
   // socketServer, // 先跳过
-  // bluetoothClient,
+  bluetoothClient,
   // bluetoothServer,
   // serial,
 }
