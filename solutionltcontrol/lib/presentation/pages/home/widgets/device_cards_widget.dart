@@ -52,135 +52,103 @@ class _FullScreenCardsState extends State<FullScreenCards>
     if (ids.isEmpty) {
       return const Center(child: Text("暂无设备数据"));
     }
-    return OrientationBuilder(
-      builder: (context, orientation) {
-        final isLandscape = orientation == Orientation.landscape;
-
-        return Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: 250, // 最小高度
-            ),
-            child: isLandscape ? _buildGrid(ids) : _buildList(ids),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildList(List<String> ids) {
-    final processor = context.watch<SimpleDataProcessor>();
-    return Column(
-      children: [
-        for (var id in ids) _buildDataCard(id, processor.getLatest(id)),
-      ],
-    );
-  }
-
-  Widget _buildGrid(List<String> ids) {
-    final processor = context.watch<SimpleDataProcessor>();
-    return GridView.builder(
-      itemCount: ids.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2, // 横屏每行两个
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-        childAspectRatio: 2.2,
+    return Center(
+      child: SizedBox(
+        child: ListView.builder(
+          itemCount: ids.length,
+          itemBuilder: (context, index) {
+            return _buildDataCard(ids[index], processor.getLatest(ids[index]));
+          },
+        ),
       ),
-      itemBuilder: (context, index) {
-        final id = ids[index];
-        final latest = processor.getLatest(id);
-        return _buildDataCard(id, latest);
-      },
     );
   }
 
   Widget _buildDataCard(String id, List<ParsedData> latest) {
-    // 计算统计数据
-    final values = latest.map((e) => e.value).toList();
-    final avg = values.isNotEmpty
-        ? (values.reduce((a, b) => a + b) / values.length)
-        : 0.0;
-    final max = values.isNotEmpty
-        ? values.reduce((a, b) => a > b ? a : b)
-        : 0.0;
-    final min = values.isNotEmpty
-        ? values.reduce((a, b) => a < b ? a : b)
-        : 0.0;
-    final count = values.length;
-
-    return ConstrainedBox(
-      constraints: const BoxConstraints(
-        minWidth: 150,
-        minHeight: 180,
-        maxWidth: 300,
-        maxHeight: 250,
-      ),
-      child: Card(
-        elevation: 3,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        child: Padding(
-          padding: const EdgeInsets.all(12.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 上方标签
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.green,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: const Text(
-                  '超声测厚仪',
-                  style: TextStyle(color: Colors.white, fontSize: 12),
-                ),
-              ),
-              const SizedBox(height: 8),
-              // 大测量值
-              Expanded(
-                child: Center(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 300),
-                    child: Text(
-                      latest.isNotEmpty
-                          ? latest.last.value.toStringAsFixed(3)
-                          : '--',
-                      key: ValueKey(
-                        latest.isNotEmpty ? latest.last.value : null,
+    ParsedData curData = latest.last;
+    return Card(
+      margin: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      elevation: 4,
+      child: Padding(
+        padding: EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.bluetooth, color: Colors.grey[600], size: 28),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        curData.value.toString(),
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                      style: const TextStyle(
-                        fontSize: 36,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
+                      SizedBox(height: 4),
+                      Text(
+                        'MAC: ADASDSDSD',
+                        style: TextStyle(color: Colors.grey[600], fontSize: 14),
                       ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 12),
+            Row(
+              children: [
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    //color: Colors.grey[200],
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      //color: getConnectionStateColor(connectionState),
+                      width: 1,
+                    ),
+                  ),
+                  child: Text(
+                    'ttttt',
+                    //getConnectionStateText(connectionState),
+                    style: TextStyle(
+                      //color: getConnectionStateColor(connectionState),
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              // 统计信息行
-              Wrap(
-                spacing: 12,
-                runSpacing: 4,
-                children: [
-                  _buildStatItem('平均值', avg),
-                  _buildStatItem('最大值', max),
-                  _buildStatItem('最小值', min),
-                  _buildStatItem('记录数', count.toDouble()),
+                if (true) ...[
+                  SizedBox(width: 8),
+                  Container(
+                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.blue.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      'RSSI:  dBm',
+                      style: TextStyle(color: Colors.blue, fontSize: 10),
+                    ),
+                  ),
                 ],
-              ),
-              const SizedBox(height: 4),
-              // 时间信息
-              Text(
-                latest.isNotEmpty
-                    ? '时间: ${latest.last.timestamp.toLocal()}'
-                    : '无数据',
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
-              ),
-            ],
-          ),
+                Spacer(),
+                ElevatedButton(
+                  onPressed: () {},
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    foregroundColor: Colors.white,
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  ),
+                  child: Text('断开', style: TextStyle(fontSize: 14)),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

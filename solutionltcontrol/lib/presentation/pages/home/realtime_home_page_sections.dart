@@ -135,17 +135,10 @@ class RealtimeHomePageSectionsState extends State<RealtimeHomePageSections> {
   }
 
   Widget _buildDeviceCards() {
-    //final processor = context.watch<SimpleDataProcessor>();
-    //final deviceIds = processor.latestBySource.keys.toList();
-    //if (deviceIds.isEmpty) return const Center(child: Text("暂无设备数据"));
-    //List<ParsedData> fD = processor.getLatest(deviceIds[0]);
-    //String ss = fD.last.value.toString();
-    //return Center(child: Text(ss));
-
     return ConstrainedBox(
       constraints: const BoxConstraints(
         minHeight: 150, // 最小高度
-        maxHeight: 300, // 可选：限制最大高度
+        maxHeight: 800, // 可选：限制最大高度
       ),
       child: FullScreenCards(onClose: _closeFullscreen),
     );

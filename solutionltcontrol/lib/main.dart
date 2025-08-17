@@ -19,8 +19,9 @@ import 'test/bluetooth_scan_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(MyAppBluetoothScan());
-  return;
+  //runApp(MyAppBluetoothScan());
+  //return;
+
   /*
   // 准备两个 mock 设备（模拟多客户端同时发数据）
   final mockManager = MockMultiSourceManager(
@@ -28,6 +29,7 @@ void main() async {
     interval: const Duration(seconds: 1),
   );
 */
+  /*
   // 获取已配对设备列表
   final devices = await getBluetoothDevices();
   for (var d in devices) {
@@ -51,8 +53,43 @@ void main() async {
       'port': 8888, // 服务器端口
     },
   );
-
-  final multi = MultiCommManager([bluthClientManager]);
+*/
+  final socketClientManager = GenericCommManager(
+    type: CommunicationType.socketClient,
+    config: {
+      //'id': 'C', // 每个连接的唯一标识
+      //'host': '127.0.0.1', // 服务器 IP
+      'host': '192.168.1.11', // 服务器 IP
+      'port': 8888, // 服务器端口
+    },
+  );
+  final socketClientManager1 = GenericCommManager(
+    type: CommunicationType.mock,
+    config: {
+      'id': 'A', // 每个连接的唯一标识
+      'interval': 1000, // 模拟数据发送间隔（毫秒）
+    },
+  );
+  final socketClientManager2 = GenericCommManager(
+    type: CommunicationType.mock,
+    config: {
+      'id': 'B', // 每个连接的唯一标识
+      'interval': 1000, // 模拟数据发送间隔（毫秒）
+    },
+  );
+  final socketClientManager3 = GenericCommManager(
+    type: CommunicationType.mock,
+    config: {
+      'id': 'C', // 每个连接的唯一标识
+      'interval': 1000, // 模拟数据发送间隔（毫秒）
+    },
+  );
+  final multi = MultiCommManager([
+    socketClientManager,
+    socketClientManager1,
+    socketClientManager2,
+    socketClientManager3,
+  ]);
 
   final pipeline = DataPipeline(
     multiManager: multi,
