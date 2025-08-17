@@ -15,9 +15,12 @@ import 'services/communication/generic_comm_manager.dart';
 import 'services/communication/communication_type.dart';
 import "data/datasources/communication/bluetooth_client_infomation.dart";
 
+import 'test/bluetooth_scan_service.dart';
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
+  runApp(MyAppBluetoothScan());
+  return;
   /*
   // 准备两个 mock 设备（模拟多客户端同时发数据）
   final mockManager = MockMultiSourceManager(
