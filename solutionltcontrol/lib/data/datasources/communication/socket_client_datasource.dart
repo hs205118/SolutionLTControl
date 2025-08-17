@@ -22,6 +22,8 @@ class SocketClientDataSource implements BaseCommunicationDataSource {
 
       _socket!.listen(
         (data) {
+          print("xxxxxxxx");
+          print(data);
           _controller.add(data);
         },
         onError: (error) {

@@ -10,22 +10,26 @@ import 'services/data/data_processor.dart';
 import 'services/data/data_pipeline.dart';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'services/communication/socket_client_manager.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
+  /*
   // 准备两个 mock 设备（模拟多客户端同时发数据）
   final mockManager = MockMultiSourceManager(
     deviceIds: ['A', 'B'],
     interval: const Duration(seconds: 1),
   );
+*/
 
-  final socketClientManager = MockMultiSourceManager(
-    deviceIds: ['C', 'D'],
-    interval: const Duration(seconds: 1),
-  );
+  final socketClientManager = SocketClientManager({
+    //'id': 'C', // 每个连接的唯一标识
+    'host': '127.0.0.1', // 服务器 IP
+    'port': 8888, // 服务器端口
+  });
 
-  final multi = MultiCommManager([mockManager, socketClientManager]);
+  final multi = MultiCommManager([socketClientManager]);
 
   final pipeline = DataPipeline(
     multiManager: multi,

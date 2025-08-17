@@ -12,6 +12,9 @@ class SimpleProtocolParser implements ProtocolParser {
 
   @override
   List<RawDataPacket> parseBytes(List<int> bytes, {required String sourceId}) {
+    print("xxxx:");
+    print(bytes.length);
+
     _buffers.putIfAbsent(sourceId, () => []);
     final buf = _buffers[sourceId]!;
     buf.addAll(bytes);
