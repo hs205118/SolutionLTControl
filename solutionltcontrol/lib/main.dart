@@ -13,8 +13,10 @@ import 'package:fl_chart/fl_chart.dart';
 import 'services/communication/socket_client_manager.dart';
 import 'services/communication/generic_comm_manager.dart';
 import 'services/communication/communication_type.dart';
+import 'package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart';
+import "data/datasources/communication/bluetooth_client_infomation.dart";
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   /*
@@ -24,15 +26,23 @@ void main() {
     interval: const Duration(seconds: 1),
   );
 */
+  // 获取已配对设备列表
+  final devices = await getBluetoothDevices();
+  for (var d in devices) {
+    print(d);
+  }
 
-  final socketClientManager = SocketClientManager({
-    //'id': 'C', // 每个连接的唯一标识
-    'host': '127.0.0.1', // 服务器 IP
-    'port': 8888, // 服务器端口
-  });
+  final socketClientManager = GenericCommManager(
+    type: CommunicationType.socketClient,
+    config: {
+      //'id': 'C', // 每个连接的唯一标识
+      'host': '127.0.0.1', // 服务器 IP
+      'port': 8888, // 服务器端口
+    },
+  );
 
   final bluthClientManager = GenericCommManager(
-    type: CommunicationType.socketClient,
+    type: CommunicationType.bluetoothClient,
     config: {
       //'id': 'C', // 每个连接的唯一标识
       'host': '127.0.0.1', // 服务器 IP

@@ -1,11 +1,20 @@
 import 'dart:async';
-import 'package:flutter_blue/flutter_blue.dart';
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart';
 import 'base_communication_datasource.dart';
 
+/// Android 使用 flutter_bluetooth_serial
+/// Windows/iOS/其他使用 flutter_blue_plus
+import 'package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart'
+    as fb_serial;
+import 'package:flutter_blue_plus/flutter_blue_plus.dart' as fb_plus;
+
+/// 通用蓝牙客户端数据源
 class BluetoothClientDataSource implements BaseCommunicationDataSource {
-  FlutterBlue _flutterBlue = FlutterBlue.instance;
-  BluetoothDevice? _device;
-  BluetoothCharacteristic? _characteristic;
+  fb_serial.BluetoothConnection? _serialConnection; // for Android SPP
+  fb_plus.BluetoothDevice? _bleDevice; // for BLE (Win/iOS)
+  StreamSubscription<List<int>>? _bleSub;
+
   final _controller = StreamController<List<int>>.broadcast();
   bool _connected = false;
 
@@ -14,55 +23,59 @@ class BluetoothClientDataSource implements BaseCommunicationDataSource {
 
   @override
   Future<bool> connect(Map<String, dynamic> config) async {
-    final String deviceId = config['deviceId'] ?? '';
-    final String serviceUuid = config['serviceUuid'] ?? '';
-    final String characteristicUuid = config['characteristicUuid'] ?? '';
+    final String deviceId = config['deviceId'] ?? ''; // MAC 或 UUID
 
-    if (deviceId.isEmpty || serviceUuid.isEmpty || characteristicUuid.isEmpty) {
-      print('请提供 deviceId、serviceUuid 和 characteristicUuid');
+    if (deviceId.isEmpty) {
+      debugPrint('❌ 请提供蓝牙设备的标识 deviceId');
       return false;
     }
 
     try {
-      // 扫描设备直到找到指定 deviceId
-      _flutterBlue.startScan(timeout: Duration(seconds: 5));
-      _device = await _flutterBlue.scanResults
-          .firstWhere(
-            (results) => results.any((r) => r.device.id.id == deviceId),
-          )
-          .then(
-            (results) =>
-                results.firstWhere((r) => r.device.id.id == deviceId).device,
-          );
-      _flutterBlue.stopScan();
+      if (Platform.isAndroid) {
+        // Android: RFCOMM SPP
+        _serialConnection = await fb_serial.BluetoothConnection.toAddress(
+          deviceId,
+        );
+        _connected = true;
+        debugPrint('✅ 已连接到 Android 蓝牙设备 $deviceId');
 
-      // 连接设备
-      await _device!.connect(autoConnect: false);
-      _connected = true;
+        _serialConnection!.input
+            ?.listen((data) {
+              debugPrint('📥 [Android] 收到数据: $data');
+              _controller.add(data);
+            })
+            .onDone(() => disconnect());
 
-      // 获取服务和特征
-      List<BluetoothService> services = await _device!.discoverServices();
-      for (var service in services) {
-        if (service.uuid.toString() == serviceUuid) {
-          for (var char in service.characteristics) {
-            if (char.uuid.toString() == characteristicUuid) {
-              _characteristic = char;
-              await _characteristic!.setNotifyValue(true);
-              _characteristic!.value.listen((data) {
-                print('收到蓝牙数据: $data');
+        return true;
+      } else if (Platform.isWindows || Platform.isIOS || Platform.isMacOS) {
+        // Windows/iOS/macOS: 使用 BLE
+        _bleDevice = fb_plus.BluetoothDevice.fromId(deviceId);
+        await _bleDevice!.connect();
+        _connected = true;
+        debugPrint('✅ 已连接到 BLE 设备 $deviceId');
+
+        // 监听服务与特征
+        List<fb_plus.BluetoothService> services = await _bleDevice!
+            .discoverServices();
+        for (var service in services) {
+          for (var c in service.characteristics) {
+            if (c.properties.notify) {
+              await c.setNotifyValue(true);
+              _bleSub = c.lastValueStream.listen((data) {
+                debugPrint('📥 [BLE] 收到数据: $data');
                 _controller.add(data);
               });
-              print('蓝牙连接成功');
-              return true;
             }
           }
         }
-      }
 
-      print('未找到指定服务或特征值');
-      return false;
+        return true;
+      } else {
+        debugPrint('❌ 当前平台不支持蓝牙连接: ${Platform.operatingSystem}');
+        return false;
+      }
     } catch (e) {
-      print('蓝牙连接失败: $e');
+      debugPrint('蓝牙连接失败: $e');
       return false;
     }
   }
@@ -70,10 +83,17 @@ class BluetoothClientDataSource implements BaseCommunicationDataSource {
   @override
   Future<void> disconnect() async {
     _connected = false;
-    await _device?.disconnect();
-    _device = null;
-    _characteristic = null;
-    await _controller.close();
+    if (Platform.isAndroid) {
+      await _serialConnection?.close();
+      _serialConnection = null;
+    } else {
+      await _bleSub?.cancel();
+      if (_bleDevice != null) {
+        await _bleDevice!.disconnect();
+      }
+      _bleDevice = null;
+    }
+    debugPrint('🔌 蓝牙连接已断开');
   }
 
   @override
@@ -81,10 +101,30 @@ class BluetoothClientDataSource implements BaseCommunicationDataSource {
 
   @override
   Future<void> send(List<int> data) async {
-    if (_characteristic != null && _connected) {
-      await _characteristic!.write(data, withoutResponse: false);
+    if (!_connected) {
+      debugPrint('❌ 未连接蓝牙，无法发送数据');
+      return;
+    }
+
+    if (Platform.isAndroid) {
+      // Android SPP
+      print("注释了发送数据 蓝牙");
+      //_serialConnection?.output.add(data);
+      await _serialConnection?.output.allSent;
     } else {
-      print('未连接蓝牙，无法发送数据');
+      // BLE (需要找到写特征)
+      if (_bleDevice != null) {
+        List<fb_plus.BluetoothService> services = await _bleDevice!
+            .discoverServices();
+        for (var service in services) {
+          for (var c in service.characteristics) {
+            if (c.properties.write) {
+              await c.write(data, withoutResponse: false);
+              return;
+            }
+          }
+        }
+      }
     }
   }
 }
