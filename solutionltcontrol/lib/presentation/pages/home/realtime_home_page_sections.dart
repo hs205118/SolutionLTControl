@@ -138,7 +138,7 @@ class RealtimeHomePageSectionsState extends State<RealtimeHomePageSections> {
     return ConstrainedBox(
       constraints: const BoxConstraints(
         minHeight: 150, // 最小高度
-        maxHeight: 800, // 可选：限制最大高度
+        maxHeight: 400, // 可选：限制最大高度
       ),
       child: FullScreenCards(onClose: _closeFullscreen),
     );
