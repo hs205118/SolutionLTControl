@@ -109,6 +109,7 @@ class _FullScreenCardsState extends State<FullScreenCards>
                         ),
                       ),
                       const SizedBox(height: 8),
+                      /*
                       Expanded(
                         child: Column(
                           children: [
@@ -129,6 +130,7 @@ class _FullScreenCardsState extends State<FullScreenCards>
                           ],
                         ),
                       ),
+                      */
                     ],
                   ),
                 ),
