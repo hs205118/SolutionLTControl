@@ -1,6 +1,6 @@
 /// 已解析的数据
 class ParsedData {
-  final String sourceId;
+  String sourceId;
 
   /// 产品代码 (MtypeCode)，例如 0x11 表示透光率仪
   final int mtypeCode;

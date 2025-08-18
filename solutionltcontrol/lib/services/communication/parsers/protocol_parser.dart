@@ -1,3 +1,4 @@
+import 'dart:math';
 import '../../../data/models/raw_data_packet.dart';
 import '../../../data/models/parsed_data.dart';
 
@@ -52,8 +53,7 @@ class SimpleProtocolParser implements ProtocolParser {
       // step6: 解包数据
       final mtype = packet[2];
       final dtype = packet[3];
-      final digits = packet.sublist(4, 9);
-      final decimal = packet[9];
+      int decimal = packet[9];
 
       // step7: 校验 decimalPoint 合法性
       if (!(decimal >= 0 && decimal <= 6)) {
@@ -62,13 +62,25 @@ class SimpleProtocolParser implements ProtocolParser {
         continue;
       }
 
+      int nValue =
+          getByteValue(packet[4]) * 10000 +
+          getByteValue(packet[5]) * 1000 +
+          getByteValue(packet[6]) * 100 +
+          getByteValue(packet[7]) * 10 +
+          getByteValue(packet[8]) * 1;
+      int nPositive = -1;
+      decimal = decimal % 5;
+      nPositive = (decimal > 4) ? -1 : 1;
+
+      double dTempValue = pow(10, decimal).toDouble();
+      String strTempValue = dTempValue.toStringAsFixed(decimal);
       // step8: 构造 ParsedData
       var curParsedPacket = ParsedData(
         sourceId: "123",
         mtypeCode: mtype,
         dtypeCode: dtype,
-        dValue: 1,
-        strValue: 'xxxx',
+        dValue: dTempValue,
+        strValue: strTempValue,
         timestamp: DateTime.now(),
       );
       out.add(curParsedPacket);
@@ -78,5 +90,12 @@ class SimpleProtocolParser implements ProtocolParser {
     }
 
     return out;
+  }
+
+  int getByteValue(int curByte) {
+    if (curByte == 0x0A) {
+      return 0;
+    }
+    return curByte;
   }
 }

@@ -35,6 +35,10 @@ class DataPipeline {
       // 1) 协议解析：bytes -> List<RawDataPacket>
       final pkts = protocolParser.parseBytes(cd.bytes, sourceId: cd.sourceId);
       for (var p in pkts) {
+        //根据配置进行进一步数据配置
+        //settingsRepository.
+        p.sourceId = p.mtypeCode.toString() + p.dtypeCode.toString();
+
         // 3) 处理（存储/统计/缓存）
         processor.process(p);
       }
