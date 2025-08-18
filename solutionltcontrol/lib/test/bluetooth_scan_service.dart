@@ -245,6 +245,7 @@ class _BluetoothScreenState extends State<BluetoothScreen> {
     });
   }
 
+  BluetoothCharacteristic? writeChar; // 保存全局的写 characteristic
   Future<void> connectToDevice(BluetoothDevice device) async {
     try {
       showSnackBar(
@@ -253,6 +254,41 @@ class _BluetoothScreenState extends State<BluetoothScreen> {
 
       await device.connect(timeout: Duration(seconds: 10));
       showSnackBar('连接成功');
+      //await discoverWriteCharacteristic(device);
+
+      // 🔍 发现服务
+      List<BluetoothService> services = await device.discoverServices();
+
+      for (var service in services) {
+        print("Service UUID: ${service.uuid}");
+
+        for (var characteristic in service.characteristics) {
+          print("  Characteristic UUID: ${characteristic.uuid}");
+          print("  Properties: ${characteristic.properties}");
+
+          // ✅ 示例：订阅通知
+          if (characteristic.properties.notify) {
+            await characteristic.setNotifyValue(true);
+            characteristic.lastValueStream.listen((value) {
+              if (value.isEmpty) return;
+              print("收到数据: $value"); // 这是字节数组
+              String str = String.fromCharCodes(value);
+              showSnackBar("收到数据: $value");
+              print("转为字符串: $str");
+            });
+          }
+          writeChar = characteristic;
+          // ✅ 示例：发送数据（写 characteristic）
+          if (characteristic.properties.write) {
+            //await characteristic.write(
+            //  [0x01, 0x02, 0x03], // 要发送的字节
+            //value,
+            // withoutResponse: false,
+            // );
+            //print("已发送数据 [0x01,0x02,0x03]");
+          }
+        }
+      }
     } catch (e) {
       showSnackBar('连接失败: $e');
     }
@@ -300,6 +336,35 @@ class _BluetoothScreenState extends State<BluetoothScreen> {
     }
   }
 
+  Future<void> discoverWriteCharacteristic(BluetoothDevice device) async {
+    List<BluetoothService> services = await device.discoverServices();
+    for (var service in services) {
+      for (var characteristic in service.characteristics) {
+        if (characteristic.properties.write ||
+            characteristic.properties.writeWithoutResponse) {
+          writeChar = characteristic;
+          print("找到可写的特征值: ${characteristic.uuid}");
+          return;
+        }
+      }
+    }
+    print("未找到可写的特征值");
+  }
+
+  Future<void> sendData(List<int> data) async {
+    if (writeChar == null) {
+      showSnackBar("未找到写特征值，请先连接设备");
+      return;
+    }
+    try {
+      // 有的设备要 withResponse，有的要 withoutResponse，二选一
+      await writeChar!.write(data, withoutResponse: false);
+      showSnackBar("已发送数据: $data");
+    } catch (e) {
+      showSnackBar("发送失败: $e");
+    }
+  }
+
   Widget buildDeviceCard(BluetoothDevice device) {
     String deviceId = device.remoteId.toString();
     BluetoothConnectionState connectionState =
@@ -325,10 +390,16 @@ class _BluetoothScreenState extends State<BluetoothScreen> {
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.bluetooth,
-                  color: getConnectionStateColor(connectionState),
-                  size: 28,
+                GestureDetector(
+                  onTap: () async {
+                    // 🔧 调用发送方法
+                    await sendData([0x01, 0x02, 0x03]);
+                  },
+                  child: Icon(
+                    Icons.bluetooth,
+                    color: getConnectionStateColor(connectionState),
+                    size: 28,
+                  ),
                 ),
                 SizedBox(width: 12),
                 Expanded(

@@ -16,11 +16,12 @@ import 'services/communication/communication_type.dart';
 import "data/datasources/communication/bluetooth_client_infomation.dart";
 
 import 'test/bluetooth_scan_service.dart';
+import 'test/bluetooth_server.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  //runApp(MyAppBluetoothScan());
-  //return;
+  runApp(MyAppBluetoothScan());
+  return;
 
   /*
   // 准备两个 mock 设备（模拟多客户端同时发数据）
