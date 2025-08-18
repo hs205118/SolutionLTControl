@@ -15,8 +15,6 @@ class FullScreenCards extends StatefulWidget {
 class _FullScreenCardsState extends State<FullScreenCards>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
-  late Animation<double> _scale;
-  late Animation<double> _fade;
 
   @override
   void initState() {
@@ -25,16 +23,6 @@ class _FullScreenCardsState extends State<FullScreenCards>
       vsync: this,
       duration: Duration(milliseconds: 300),
     );
-
-    _scale = Tween<double>(
-      begin: 0.95,
-      end: 1.0,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
-
-    _fade = Tween<double>(
-      begin: 0,
-      end: 1,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
 
     _controller.forward();
   }
@@ -76,30 +64,77 @@ class _FullScreenCardsState extends State<FullScreenCards>
           children: [
             Row(
               children: [
-                Icon(Icons.bluetooth, color: Colors.grey[600], size: 28),
-                SizedBox(width: 12),
+                Icon(Icons.cast, color: Colors.green[600], size: 28),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ), // 内边距稍微加大，看起来更舒服
+                        decoration: BoxDecoration(
+                          color: const Color.fromARGB(
+                            255,
+                            40,
+                            219,
+                            46,
+                          ), // 浅绿色背景
+                          borderRadius: BorderRadius.circular(12), // 圆角
+                        ),
+                        child: Text(
+                          curData.deviceName, // 设备名称
+                          style: const TextStyle(
+                            color: Colors.white, // 白色文本
+                            fontWeight: FontWeight.bold, // 加粗
+                            fontSize: 16, // 字体稍微大一点，增强清晰度
+                            shadows: [
+                              Shadow(
+                                offset: Offset(0.5, 0.5),
+                                blurRadius: 1,
+                                color: Colors.black26, // 给文字加一点阴影，让白色更清晰
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       Text(
                         curData.dValue.toString(),
-                        style: TextStyle(
-                          fontSize: 18,
+                        style: const TextStyle(
+                          fontSize: 22,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      SizedBox(height: 4),
-                      Text(
-                        'MAC: ADASDSDSD',
-                        style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Text(
+                              curData.material,
+                              style: TextStyle(
+                                color: Colors.grey[600],
+                                fontSize: 14,
+                              ),
+                            ),
+                            Text(
+                              curData.unitName,
+                              style: TextStyle(
+                                color: Colors.grey[600],
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
                 ),
               ],
             ),
-            SizedBox(height: 12),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Container(

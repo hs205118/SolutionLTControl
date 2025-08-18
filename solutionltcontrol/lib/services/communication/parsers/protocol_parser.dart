@@ -76,7 +76,6 @@ class SimpleProtocolParser implements ProtocolParser {
       String strTempValue = dTempValue.toStringAsFixed(decimal);
       // step8: 构造 ParsedData
       var curParsedPacket = ParsedData(
-        sourceId: "123",
         mtypeCode: mtype,
         dtypeCode: dtype,
         dValue: dTempValue,

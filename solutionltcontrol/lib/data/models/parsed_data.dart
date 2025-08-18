@@ -1,6 +1,15 @@
 /// 已解析的数据
 class ParsedData {
+  /// 数据源 ID
   String sourceId;
+
+  ///设备名字
+  String deviceName;
+
+  ///单位名字
+  String unitName;
+
+  String material;
 
   /// 产品代码 (MtypeCode)，例如 0x11 表示透光率仪
   final int mtypeCode;
@@ -18,13 +27,15 @@ class ParsedData {
   final DateTime timestamp;
 
   ParsedData({
-    required this.sourceId,
     required this.mtypeCode,
     required this.dtypeCode,
     required this.dValue,
     required this.strValue,
     required this.timestamp,
-  });
+  }) : sourceId = '',
+       deviceName = '',
+       unitName = '',
+       material = '';
 
   @override
   String toString() =>

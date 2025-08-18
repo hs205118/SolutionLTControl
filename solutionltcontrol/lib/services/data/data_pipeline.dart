@@ -38,6 +38,9 @@ class DataPipeline {
         //根据配置进行进一步数据配置
         //settingsRepository.
         p.sourceId = p.mtypeCode.toString() + p.dtypeCode.toString();
+        p.deviceName = "DeviceName";
+        p.unitName = "kg";
+        p.material = "物料";
 
         // 3) 处理（存储/统计/缓存）
         processor.process(p);
