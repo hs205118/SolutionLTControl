@@ -164,7 +164,7 @@ class RealtimeHomePageSectionsState extends State<RealtimeHomePageSections> {
             color: Colors.blue[100],
             child: Center(
               child: Text(
-                "$id 曲线 (${latest.isNotEmpty ? latest.last.value.toStringAsFixed(2) : '--'})",
+                "$id 曲线 (${latest.isNotEmpty ? latest.last.dValue.toStringAsFixed(2) : '--'})",
               ),
             ),
           );
@@ -189,7 +189,7 @@ class RealtimeHomePageSectionsState extends State<RealtimeHomePageSections> {
           title: Text(id),
           subtitle: Text(
             latest.isNotEmpty
-                ? "最新值: ${latest.last.value.toStringAsFixed(2)}"
+                ? "最新值: ${latest.last.dValue.toStringAsFixed(2)}"
                 : "暂无数据",
           ),
         );

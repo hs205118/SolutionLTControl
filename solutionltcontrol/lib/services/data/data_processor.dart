@@ -30,7 +30,7 @@ class SimpleDataProcessor extends ChangeNotifier {
   Future<void> process(ParsedData d) async {
     await storage.saveData(d);
 
-    statsBySource.putIfAbsent(d.sourceId, () => DataStatistics()).add(d.value);
+    statsBySource.putIfAbsent(d.sourceId, () => DataStatistics()).add(d.dValue);
 
     final list = latestBySource.putIfAbsent(d.sourceId, () => []);
     list.add(d);
@@ -39,7 +39,7 @@ class SimpleDataProcessor extends ChangeNotifier {
     scheduleMicrotask(() {
       notifyListeners(); // 确保在主线程调用
       if ("mock:A" == d.sourceId)
-        print("process:" + d.sourceId + "(" + d.value.toString() + ")");
+        print("process:" + d.sourceId + "(" + d.dValue.toString() + ")");
     });
     //notifyListeners(); // 关键：通知UI刷新
   }

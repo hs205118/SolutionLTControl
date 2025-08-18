@@ -1,20 +1,30 @@
 import '../communication/multi_comm_manager.dart';
 import '../communication/parsers/protocol_parser.dart';
-import '../communication/parsers/data_parser.dart';
 import '../data/data_processor.dart';
+import '../../../data/repositories/settings_config.dart';
+import '../../../data/repositories/settings_repository_impl.dart';
 
 class DataPipeline {
   final MultiCommManager multiManager;
   final ProtocolParser protocolParser;
-  final DataParser dataParser;
   final SimpleDataProcessor processor;
+  final SettingsRepository settingsRepository;
+  SettingsConfig? _latestConfig;
 
   DataPipeline({
     required this.multiManager,
     required this.protocolParser,
-    required this.dataParser,
     required this.processor,
-  });
+    required this.settingsRepository,
+  }) {
+    // 🔑 订阅配置变化
+    settingsRepository.watchConfig().listen((config) {
+      _latestConfig = config;
+    });
+
+    // 初始化读取一次
+    settingsRepository.loadConfig().then((c) => _latestConfig = c);
+  }
 
   Future<void> start({Map<String, dynamic> config = const {}}) async {
     await multiManager.initAll(config);
@@ -25,10 +35,8 @@ class DataPipeline {
       // 1) 协议解析：bytes -> List<RawDataPacket>
       final pkts = protocolParser.parseBytes(cd.bytes, sourceId: cd.sourceId);
       for (var p in pkts) {
-        // 2) 数据解析：RawDataPacket -> ParsedData
-        final parsed = dataParser.parse(p);
         // 3) 处理（存储/统计/缓存）
-        processor.process(parsed);
+        processor.process(p);
       }
     });
   }

@@ -83,7 +83,7 @@ class _FullScreenCardsState extends State<FullScreenCards>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        curData.value.toString(),
+                        curData.dValue.toString(),
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,

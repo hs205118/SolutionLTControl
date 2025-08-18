@@ -1,9 +1,10 @@
 import '../../../data/models/raw_data_packet.dart';
+import '../../../data/models/parsed_data.dart';
 
 /// 抽象协议解析器
 abstract class ProtocolParser {
   /// 接收 bytes，返回 0..n 个 RawDataPacket（每个包内已经带 sourceId）
-  List<RawDataPacket> parseBytes(List<int> bytes, {required String sourceId});
+  List<ParsedData> parseBytes(List<int> bytes, {required String sourceId});
 }
 
 /// 示例简单解析器：包格式 [0xAA, b1, b2, b3, 0x55]
@@ -11,30 +12,71 @@ class SimpleProtocolParser implements ProtocolParser {
   final Map<String, List<int>> _buffers = {};
 
   @override
-  List<RawDataPacket> parseBytes(List<int> bytes, {required String sourceId}) {
-    print("xxxx:");
-    print(bytes.length);
-
+  List<ParsedData> parseBytes(List<int> bytes, {required String sourceId}) {
     _buffers.putIfAbsent(sourceId, () => []);
     final buf = _buffers[sourceId]!;
     buf.addAll(bytes);
 
-    final List<RawDataPacket> out = [];
-    while (buf.length >= 5) {
-      if (buf[0] != 0xAA) {
+    final List<ParsedData> out = [];
+
+    // 每个完整包长度 = 1 (0x10) + 1 (0x08) + 8 (数据) + 1 (校验) = 11
+    const packetLength = 11;
+
+    while (buf.length >= packetLength) {
+      // step1: 检查起始字节
+      if (buf[0] != 0x10) {
         buf.removeAt(0);
         continue;
       }
-      if (buf.length < 5) break;
-      if (buf[4] == 0x55) {
-        final packet = buf.sublist(0, 5);
-        out.add(RawDataPacket(sourceId: sourceId, bytes: packet));
-        buf.removeRange(0, 5);
-      } else {
-        // header ok but no tail yet
-        break;
+
+      // step2: 检查长度标识
+      if (buf[1] != 0x08) {
+        buf.removeAt(0);
+        continue;
       }
+
+      // step4: 拿到一个完整包
+      final packet = buf.sublist(0, packetLength);
+
+      // step5: 校验和计算（简单累加 % 256）
+      final calcChecksum =
+          packet.sublist(0, packetLength - 1).reduce((a, b) => a + b) & 0xFF;
+      final rawChecksum = packet.last;
+
+      if (calcChecksum != rawChecksum) {
+        // 校验和不对，丢弃一个字节继续
+        buf.removeAt(0);
+        continue;
+      }
+
+      // step6: 解包数据
+      final mtype = packet[2];
+      final dtype = packet[3];
+      final digits = packet.sublist(4, 9);
+      final decimal = packet[9];
+
+      // step7: 校验 decimalPoint 合法性
+      if (!(decimal >= 0 && decimal <= 6)) {
+        // 校验和对了但小数点非法，丢弃整个包
+        buf.removeRange(0, packetLength);
+        continue;
+      }
+
+      // step8: 构造 ParsedData
+      var curParsedPacket = ParsedData(
+        sourceId: "123",
+        mtypeCode: mtype,
+        dtypeCode: dtype,
+        dValue: 1,
+        strValue: 'xxxx',
+        timestamp: DateTime.now(),
+      );
+      out.add(curParsedPacket);
+
+      // step9: 从 buffer 删除已处理数据
+      buf.removeRange(0, packetLength);
     }
+
     return out;
   }
 }
