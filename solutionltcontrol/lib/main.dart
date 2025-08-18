@@ -47,6 +47,7 @@ void main() async {
     },
   );
 */
+
   final socketClientManager = GenericCommManager(
     type: CommunicationType.socketClient,
     config: {
@@ -77,12 +78,7 @@ void main() async {
       'interval': 1000, // 模拟数据发送间隔（毫秒）
     },
   );
-  final multi = MultiCommManager([
-    socketClientManager,
-    socketClientManager1,
-    socketClientManager2,
-    socketClientManager3,
-  ]);
+  final multi = MultiCommManager([socketClientManager2]);
 
   final settingsRepo = SettingsRepositoryImpl("config.json");
 
