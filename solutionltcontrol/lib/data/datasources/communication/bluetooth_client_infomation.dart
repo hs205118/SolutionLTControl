@@ -24,7 +24,9 @@ Future<List<BluetoothDeviceInfo>> getBluetoothDevices() async {
   try {
     if (true || Platform.isWindows) {
       // Windows 平台必须使用 flutter_blue_plus_windows
-      await fb_plus.FlutterBluePlus.startScan(timeout: Duration(seconds: 4));
+      await fb_plus.FlutterBluePlus.startScan(
+        timeout: const Duration(seconds: 4),
+      );
       final scanResults = await fb_plus.FlutterBluePlus.scanResults.first;
       for (var r in scanResults) {
         devices.add(
@@ -39,7 +41,9 @@ Future<List<BluetoothDeviceInfo>> getBluetoothDevices() async {
       await fb_plus.FlutterBluePlus.stopScan();
     } else if (Platform.isIOS || Platform.isMacOS || Platform.isLinux) {
       // 这些平台统一使用 flutter_blue_plus BLE 扫描
-      await fb_plus.FlutterBluePlus.startScan(timeout: Duration(seconds: 4));
+      await fb_plus.FlutterBluePlus.startScan(
+        timeout: const Duration(seconds: 4),
+      );
       final scanResults = await fb_plus.FlutterBluePlus.scanResults.first;
       for (var r in scanResults) {
         devices.add(

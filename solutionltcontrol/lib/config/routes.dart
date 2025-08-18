@@ -9,21 +9,4 @@ class AppRoutes {
   static const String chart = '/chart';
   static const String history = '/history';
   static const String settings = '/settings';
-
-  static Route<dynamic> generateRoute(RouteSettings settings) {
-    switch (settings.name) {
-      case home:
-        return MaterialPageRoute(builder: (_) => const HomePage());
-      case chart:
-        return MaterialPageRoute(builder: (_) => const ChartPage());
-      //case history:
-      //return MaterialPageRoute(builder: (_) => const HistoryPage());
-      //case settings:
-      //return MaterialPageRoute(builder: (_) => const SettingsPage());
-      default:
-        return MaterialPageRoute(
-          builder: (_) => const Scaffold(body: Center(child: Text('页面未找到'))),
-        );
-    }
-  }
 }
