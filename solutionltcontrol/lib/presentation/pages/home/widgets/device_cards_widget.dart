@@ -14,25 +14,6 @@ class FullScreenCards extends StatefulWidget {
 
 class _FullScreenCardsState extends State<FullScreenCards>
     with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: Duration(milliseconds: 300),
-    );
-
-    _controller.forward();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final processor = context.watch<SimpleDataProcessor>();
@@ -188,28 +169,6 @@ class _FullScreenCardsState extends State<FullScreenCards>
           ],
         ),
       ),
-    );
-  }
-
-  // 辅助方法：统计项小 Widget
-  Widget _buildStatItem(String label, double value) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 12, color: Colors.black54),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          value.toStringAsFixed(3),
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: Colors.black87,
-          ),
-        ),
-      ],
     );
   }
 }

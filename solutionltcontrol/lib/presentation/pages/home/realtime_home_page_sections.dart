@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'widgets/device_cards_widget.dart';
+import 'widgets/device_charts_widget.dart';
 import '../../../../services/data/data_processor.dart';
-import 'widgets/real_time_cards_panel.dart';
-import '../../../../services/data/data_pipeline.dart';
 
 // 创建一个 StatefulWidget 包裹原本的 ListView
 class RealtimeHomePageSections extends StatefulWidget {
@@ -145,31 +143,12 @@ class RealtimeHomePageSectionsState extends State<RealtimeHomePageSections> {
   }
 
   Widget _buildCharts() {
-    final processor = context.watch<SimpleDataProcessor>();
-    final ids = processor.latestBySource.keys.toList();
-    if (ids.isEmpty) return const Center(child: Text("暂无曲线数据"));
-
-    // 这里简单示例，每个设备一个占位曲线图
-    return SizedBox(
-      height: 200,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        itemCount: ids.length,
-        itemBuilder: (context, index) {
-          final id = ids[index];
-          final latest = processor.getLatest(id);
-          return Container(
-            width: 200,
-            margin: const EdgeInsets.all(8),
-            color: Colors.blue[100],
-            child: Center(
-              child: Text(
-                "$id 曲线 (${latest.isNotEmpty ? latest.last.dValue.toStringAsFixed(2) : '--'})",
-              ),
-            ),
-          );
-        },
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minHeight: 150, // 最小高度
+        maxHeight: 400, // 可选：限制最大高度
       ),
+      child: FullScreenCharts(onClose: _closeFullscreen),
     );
   }
 
