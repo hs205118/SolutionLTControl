@@ -90,30 +90,30 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
     devices = [
       Device(
         id: '001',
-        deviceName: '温度传感器-01',
-        materialName: '环境温度',
-        unit: '°C',
+        deviceName: '超声测厚仪',
+        materialName: '铸钢厚度测量',
+        unit: 'mm',
         currentValue: 23.5,
       ),
       Device(
         id: '002',
-        deviceName: '压力传感器-01',
-        materialName: '管道压力',
-        unit: 'MPa',
+        deviceName: '水分仪',
+        materialName: '针式, 代码 cd00',
+        unit: '%WME',
         currentValue: 2.3,
       ),
       Device(
         id: '003',
-        deviceName: '流量计-01',
-        materialName: '液体流量',
-        unit: 'L/min',
+        deviceName: '粮食水分仪',
+        materialName: '代码=00, 木质纤维类',
+        unit: '%',
         currentValue: 45.8,
       ),
       Device(
         id: '004',
-        deviceName: 'pH传感器-01',
-        materialName: 'pH值',
-        unit: 'pH',
+        deviceName: '水分仪',
+        materialName: '针式, 代码 cd06',
+        unit: '%WME',
         currentValue: 7.2,
       ),
     ];
@@ -196,7 +196,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            '设备监控系统',
+            '数据采集',
             style: TextStyle(
               color: Colors.white,
               fontSize: 18,
@@ -207,8 +207,8 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
             children: [
               Icon(Icons.wifi, size: 16, color: Colors.green),
               SizedBox(width: 4),
-              Text('在线', style: TextStyle(color: Colors.green, fontSize: 12)),
-              SizedBox(width: 12),
+              //Text('在线', style: TextStyle(color: Colors.green, fontSize: 12)),
+              //SizedBox(width: 12),
               Text(
                 '${DateTime.now().hour.toString().padLeft(2, '0')}:${DateTime.now().minute.toString().padLeft(2, '0')}',
                 style: TextStyle(
@@ -316,10 +316,6 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
                 Center(
                   child: Column(
                     children: [
-                      Text(
-                        '实时值',
-                        style: TextStyle(color: Colors.grey[400], fontSize: 14),
-                      ),
                       SizedBox(height: 8),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
