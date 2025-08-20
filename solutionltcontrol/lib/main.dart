@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import 'dart:async';
-import 'test/home_page_3_import.dart';
-import 'test/home_page_2.dart';
+import 'test/home_page_4_import.dart';
 
 void main() {
-  runApp(DeviceMonitorApp());
+  runApp(DeviceMonitorApp4());
 }
