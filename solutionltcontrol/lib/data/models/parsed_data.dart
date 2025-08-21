@@ -1,7 +1,11 @@
 /// 已解析的数据
 class ParsedData {
-  /// 数据源 ID
-  String sourceId;
+  ///这个连接来自哪个连接ID
+  String connectionId;
+
+  /// 数据源 ID （connectionId + deviceCode + unitCode)相同
+  /// 则认为这个数据包要存储到同一个曲线中
+  String deviceGroupId;
 
   ///设备名字
   String deviceName;
@@ -27,12 +31,13 @@ class ParsedData {
   final DateTime timestamp;
 
   ParsedData({
+    required this.connectionId,
     required this.mtypeCode,
     required this.dtypeCode,
     required this.dValue,
     required this.strValue,
     required this.timestamp,
-  }) : sourceId = '',
+  }) : deviceGroupId = '',
        deviceName = '',
        unitName = '',
        material = '';

@@ -31,7 +31,7 @@ class MultiCommManager {
             print("new recv data:");
             print(bytes);
             _controller.add(
-              ConnectionData(sourceId: connection.id, bytes: bytes),
+              ConnectionData(connectionId: connection.id, bytes: bytes),
             );
           },
           onError: (e) {

@@ -154,23 +154,19 @@ class RealtimeHomePageSectionsState extends State<RealtimeHomePageSections> {
 
   Widget _buildTable() {
     final processor = context.watch<SimpleDataProcessor>();
-    final ids = processor.latestBySource.keys.toList();
-    if (ids.isEmpty) return const Center(child: Text("暂无表格数据"));
+    final deviceCount = processor.listDeviceGroupData.length;
+
+    if (deviceCount == 0) return const Center(child: Text("暂无表格数据"));
 
     return ListView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      itemCount: ids.length,
+      itemCount: deviceCount,
       itemBuilder: (context, index) {
-        final id = ids[index];
-        final latest = processor.getLatest(id);
+        final latest = processor.listDeviceGroupData[index];
         return ListTile(
-          title: Text(id),
-          subtitle: Text(
-            latest.isNotEmpty
-                ? "最新值: ${latest.last.dValue.toStringAsFixed(2)}"
-                : "暂无数据",
-          ),
+          title: Text(latest.deviceGroupId),
+          subtitle: Text("最新值: ${latest.data.last.dValue.toStringAsFixed(2)}"),
         );
       },
     );

@@ -33,11 +33,15 @@ class DataPipeline {
     // 监听来自所有 connections 的统一 ConnectionData 流
     multiManager.connectionDataStream.listen((cd) {
       // 1) 协议解析：bytes -> List<RawDataPacket>
-      final pkts = protocolParser.parseBytes(cd.bytes, sourceId: cd.sourceId);
+      final pkts = protocolParser.parseBytes(
+        cd.bytes,
+        connectionId: cd.connectionId,
+      );
       for (var p in pkts) {
         //根据配置进行进一步数据配置
         //settingsRepository.
-        p.sourceId = p.mtypeCode.toString() + p.dtypeCode.toString();
+        p.deviceGroupId =
+            p.connectionId + p.mtypeCode.toString() + p.dtypeCode.toString();
         p.deviceName = "DeviceName";
         p.unitName = "kg";
         p.material = "物料";

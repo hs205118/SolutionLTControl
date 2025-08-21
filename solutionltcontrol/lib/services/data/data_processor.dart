@@ -19,32 +19,63 @@ class DataStatistics {
   double get avg => count == 0 ? 0.0 : sum / count;
 }
 
+//一组数据（一个连接可能对应多个设备分组数据）
+class DeviceGroupData {
+  final String deviceGroupId;
+
+  ///这个分组对应N份数据
+  final List<ParsedData> data;
+  //对应这个分组的统计数据
+  final DataStatistics stats;
+  DeviceGroupData({
+    required this.deviceGroupId,
+    required this.data,
+    required this.stats,
+  });
+
+  void addData(ParsedData d) {
+    data.add(d);
+    stats.add(d.dValue);
+  }
+}
+
 class SimpleDataProcessor extends ChangeNotifier {
   final BaseDataStorage storage;
-  final int latestCount;
-  final Map<String, DataStatistics> statsBySource = {};
-  final Map<String, List<ParsedData>> latestBySource = {};
+  final List<DeviceGroupData> listDeviceGroupData = [];
 
-  SimpleDataProcessor({required this.storage, this.latestCount = 20});
+  SimpleDataProcessor({required this.storage});
 
   Future<void> process(ParsedData d) async {
     await storage.saveData(d);
 
-    statsBySource.putIfAbsent(d.sourceId, () => DataStatistics()).add(d.dValue);
-
-    final list = latestBySource.putIfAbsent(d.sourceId, () => []);
-    list.add(d);
-    if (list.length > latestCount) list.removeAt(0);
+    //添加一条数据
+    addDataToGroup(d);
 
     scheduleMicrotask(() {
       notifyListeners(); // 确保在主线程调用
-      if ("mock:A" == d.sourceId)
-        print("process:" + d.sourceId + "(" + d.dValue.toString() + ")");
     });
-    //notifyListeners(); // 关键：通知UI刷新
   }
 
-  DataStatistics? getStats(String sourceId) => statsBySource[sourceId];
+  void addDataToGroup(ParsedData newData) {
+    // 查找是否已有该 groupId
+    final group = listDeviceGroupData.firstWhere(
+      (g) => g.deviceGroupId == newData.deviceGroupId,
+      orElse: () {
+        // 如果没有，就创建新的 group
+        final newGroup = DeviceGroupData(
+          deviceGroupId: newData.deviceGroupId,
+          data: [],
+          stats: DataStatistics(),
+        );
+        listDeviceGroupData.add(newGroup);
+        return newGroup;
+      },
+    );
 
-  List<ParsedData> getLatest(String sourceId) => latestBySource[sourceId] ?? [];
+    // 添加数据
+    group.addData(newData);
+  }
+
+  DeviceGroupData getLatest(String deviceGroupId) =>
+      listDeviceGroupData.lastWhere((g) => g.deviceGroupId == deviceGroupId);
 }

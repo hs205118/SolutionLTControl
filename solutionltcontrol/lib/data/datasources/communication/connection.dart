@@ -2,6 +2,7 @@ import 'dart:async';
 
 /// 单个连接（客户端）包装：统一接口
 class Connection {
+  /// 针对这个连接创建一个ID
   final String id;
   final Stream<List<int>> _bytesStream;
   final Future<void> Function(List<int>) sendFn;
@@ -23,12 +24,12 @@ class Connection {
 
 /// 从某个连接来的原始数据事件（带来源）
 class ConnectionData {
-  final String sourceId;
+  final String connectionId;
   final List<int> bytes;
   final DateTime timestamp;
 
   ConnectionData({
-    required this.sourceId,
+    required this.connectionId,
     required this.bytes,
     DateTime? timestamp,
   }) : timestamp = timestamp ?? DateTime.now();

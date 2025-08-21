@@ -4,6 +4,7 @@ import '../../data/datasources/communication/i_comm_manager.dart';
 import '../../data/datasources/communication/base_communication_datasource.dart';
 import 'communication_factory.dart';
 import 'communication_type.dart';
+import 'package:uuid/uuid.dart';
 
 /// 通用通信管理器（基于工厂类）
 class GenericCommManager implements ICommManager {
@@ -12,6 +13,7 @@ class GenericCommManager implements ICommManager {
   BaseCommunicationDataSource? _client;
 
   final CommunicationType type;
+  final _uuid = Uuid();
 
   GenericCommManager({required this.type, required Map<String, dynamic> config})
     : _config = config;
@@ -38,7 +40,8 @@ class GenericCommManager implements ICommManager {
     }
 
     final conn = Connection(
-      id: _config['id'] ?? type.toString(),
+      //为每个连接创建一个id
+      id: _uuid.v4(),
       bytesStream: _client!.dataStream,
       sendFn: _client!.send,
       disconnectFn: _client!.disconnect,

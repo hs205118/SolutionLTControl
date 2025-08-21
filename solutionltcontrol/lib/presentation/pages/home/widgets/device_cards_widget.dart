@@ -17,24 +17,24 @@ class _FullScreenCardsState extends State<FullScreenCards>
   @override
   Widget build(BuildContext context) {
     final processor = context.watch<SimpleDataProcessor>();
-    final ids = processor.latestBySource.keys.toList();
-    if (ids.isEmpty) {
+    final ncount = processor.listDeviceGroupData.length;
+    if (ncount == 0) {
       return const Center(child: Text("暂无设备数据"));
     }
     return Center(
       child: SizedBox(
         child: ListView.builder(
-          itemCount: ids.length,
+          itemCount: ncount,
           itemBuilder: (context, index) {
-            return _buildDataCard(ids[index], processor.getLatest(ids[index]));
+            return _buildDataCard(processor.listDeviceGroupData[index]);
           },
         ),
       ),
     );
   }
 
-  Widget _buildDataCard(String id, List<ParsedData> latest) {
-    ParsedData curData = latest.last;
+  Widget _buildDataCard(DeviceGroupData latest) {
+    ParsedData curData = latest.data.last;
     return Card(
       margin: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       elevation: 4,

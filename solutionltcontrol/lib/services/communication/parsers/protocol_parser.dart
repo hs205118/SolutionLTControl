@@ -5,7 +5,7 @@ import '../../../data/models/parsed_data.dart';
 /// 抽象协议解析器
 abstract class ProtocolParser {
   /// 接收 bytes，返回 0..n 个 RawDataPacket（每个包内已经带 sourceId）
-  List<ParsedData> parseBytes(List<int> bytes, {required String sourceId});
+  List<ParsedData> parseBytes(List<int> bytes, {required String connectionId});
 }
 
 /// 示例简单解析器：包格式 [0xAA, b1, b2, b3, 0x55]
@@ -13,9 +13,9 @@ class SimpleProtocolParser implements ProtocolParser {
   final Map<String, List<int>> _buffers = {};
 
   @override
-  List<ParsedData> parseBytes(List<int> bytes, {required String sourceId}) {
-    _buffers.putIfAbsent(sourceId, () => []);
-    final buf = _buffers[sourceId]!;
+  List<ParsedData> parseBytes(List<int> bytes, {required String connectionId}) {
+    _buffers.putIfAbsent(connectionId, () => []);
+    final buf = _buffers[connectionId]!;
     buf.addAll(bytes);
 
     final List<ParsedData> out = [];
@@ -75,7 +75,9 @@ class SimpleProtocolParser implements ProtocolParser {
       double dTempValue = pow(10, decimal).toDouble();
       String strTempValue = dTempValue.toStringAsFixed(decimal);
       // step8: 构造 ParsedData
+      //解析的这个数据包，定义这个数据包对应值以及对应哪个连接
       var curParsedPacket = ParsedData(
+        connectionId: connectionId,
         mtypeCode: mtype,
         dtypeCode: dtype,
         dValue: dTempValue,
