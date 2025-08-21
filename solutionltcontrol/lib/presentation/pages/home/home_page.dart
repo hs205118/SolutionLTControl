@@ -3,11 +3,19 @@ import 'package:flutter/material.dart';
 import '../../../../services/data/data_processor.dart';
 import '../../../../services/data/data_pipeline.dart';
 import 'realtime_home_page_sections.dart';
+import 'setting_page.dart';
+import '../../../config/theme_provider.dart';
+import '../../../config/app_theme.dart';
 
 class HomePage extends StatefulWidget {
   final DataPipeline pipeline;
+  final ThemeProvider themeProvider;
 
-  const HomePage({required this.pipeline, super.key});
+  const HomePage({
+    required this.themeProvider,
+    required this.pipeline,
+    super.key,
+  });
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -28,7 +36,7 @@ class _HomePageState extends State<HomePage> {
       Center(child: _buildHomePage()),
       Center(child: Text("扫描页面")),
       Center(child: Text("导出页面")),
-      Center(child: Text("设置页面")),
+      Center(child: SettingsPage(themeProvider: widget.themeProvider)),
     ];
 
     return Scaffold(
