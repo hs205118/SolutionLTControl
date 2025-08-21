@@ -59,13 +59,6 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
               Icon(Icons.wifi, size: 16, color: scheme.primary),
               const SizedBox(width: 4),
               Text(
-                '在线',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.primary,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
                 '${DateTime.now().hour.toString().padLeft(2, '0')}:${DateTime.now().minute.toString().padLeft(2, '0')}',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurface,
@@ -83,7 +76,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isExpanded = expandedDevices[device.deviceGroupId] ?? false;
-
+    var vLast = device.data.last;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
@@ -149,7 +142,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            device.deviceGroupId,
+                            vLast.deviceName,
                             style: theme.textTheme.titleLarge?.copyWith(
                               color: scheme.onSurface,
                               fontWeight: FontWeight.bold,
@@ -157,7 +150,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            device.deviceGroupId,
+                            vLast.material,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
@@ -187,7 +180,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
                         textBaseline: TextBaseline.alphabetic,
                         children: [
                           Text(
-                            "1", //device.currentValue.toStringAsFixed(1),
+                            vLast.dValue.toStringAsFixed(2),
                             style: theme.textTheme.displaySmall?.copyWith(
                               color: scheme.onSurface,
                               fontSize: 48,
@@ -196,7 +189,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            "1", //device.unit,
+                            vLast.unitName,
                             style: theme.textTheme.titleMedium?.copyWith(
                               color: scheme.onSurface,
                               fontWeight: FontWeight.w600,
@@ -228,8 +221,8 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
                             child: _buildStatItem(
                               context,
                               '最大值',
-                              "1", //device.maxValue.toStringAsFixed(1),
-                              "1", //device.unit,
+                              device.stats.max.toStringAsFixed(2),
+                              vLast.unitName,
                               scheme.error,
                             ),
                           ),
@@ -242,8 +235,8 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
                             child: _buildStatItem(
                               context,
                               '最小值',
-                              "1", //device.minValue.toStringAsFixed(1),
-                              "1", //device.unit,
+                              device.stats.min.toStringAsFixed(2),
+                              vLast.unitName,
                               scheme.primary,
                             ),
                           ),
@@ -260,8 +253,8 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
                             child: _buildStatItem(
                               context,
                               '平均值',
-                              "1", //device.averageValue.toStringAsFixed(1),
-                              "1", //device.unit,
+                              device.stats.avg.toStringAsFixed(2),
+                              vLast.unitName,
                               scheme.secondary,
                             ),
                           ),
@@ -274,7 +267,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
                             child: _buildStatItem(
                               context,
                               '记录数',
-                              "1", //device.recordCount.toString(),
+                              device.stats.count.toString(),
                               '条',
                               scheme.tertiary,
                             ),
@@ -710,80 +703,6 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
     );
   }
 
-  Widget _buildBottomNavigation() {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    final tabs = [
-      {'icon': Icons.dashboard, 'label': '监控'},
-      {'icon': Icons.analytics, 'label': '分析'},
-      {'icon': Icons.download, 'label': '导出'},
-      {'icon': Icons.settings, 'label': '设置'},
-    ];
-
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.surface.withOpacity(
-          theme.brightness == Brightness.dark ? 0.9 : 1.0,
-        ),
-        border: Border(top: BorderSide(color: theme.dividerColor)),
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: tabs.asMap().entries.map((entry) {
-              int index = entry.key;
-              Map<String, dynamic> tab = entry.value;
-              bool isActive = activeTab == index;
-
-              return GestureDetector(
-                onTap: () => setState(() => activeTab = index),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isActive
-                        ? scheme.primary.withOpacity(0.15)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        tab['icon'],
-                        color: isActive
-                            ? scheme.primary
-                            : scheme.onSurfaceVariant,
-                        size: 24,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        tab['label'],
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: isActive
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant,
-                          fontWeight: isActive
-                              ? FontWeight.w600
-                              : FontWeight.normal,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -848,7 +767,6 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
           ),
         ],
       ),
-      bottomNavigationBar: _buildBottomNavigation(),
     );
   }
 }
