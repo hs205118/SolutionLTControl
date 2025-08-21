@@ -62,6 +62,6 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildHomePage() {
-    return const Expanded(child: RealtimeHomePageSections());
+    return Expanded(child: DeviceMonitorScreen());
   }
 }
