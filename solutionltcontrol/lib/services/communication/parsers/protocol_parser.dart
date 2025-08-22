@@ -40,8 +40,11 @@ class SimpleProtocolParser implements ProtocolParser {
       final packet = buf.sublist(0, packetLength);
 
       // step5: 校验和计算（简单累加 % 256）
-      final calcChecksum =
-          packet.sublist(0, packetLength - 1).reduce((a, b) => a + b) & 0xFF;
+      int calcChecksum = 0;
+      // 从索引 1 开始，到最后一个元素（不包括末尾的校验位）
+      for (int i = 1; i < packet.length - 1; i++) {
+        calcChecksum = (calcChecksum + packet[i]) & 0xFF; // 每步都截断到 byte
+      }
       final rawChecksum = packet.last;
 
       if (calcChecksum != rawChecksum) {

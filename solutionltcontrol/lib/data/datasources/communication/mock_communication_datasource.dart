@@ -45,10 +45,17 @@ class MockCommunicationDataSource implements BaseCommunicationDataSource {
     final dataBytes = [mtype, dtype, ...digits, decimal];
 
     // 7. 计算累加和 (header + data)
-    final sum = [...header, ...dataBytes].reduce((a, b) => a + b) & 0xFF;
+    int calcChecksum = 0;
+    // 从索引 1 开始，到最后一个元素（不包括末尾的校验位）
+    for (int i = 1; i < header.length; i++) {
+      calcChecksum = (calcChecksum + header[i]) & 0xFF; // 每步都截断到 byte
+    }
+    for (int i = 0; i < dataBytes.length; i++) {
+      calcChecksum = (calcChecksum + dataBytes[i]) & 0xFF; // 每步都截断到 byte
+    }
 
     // 8. 完整包
-    final packet = [...header, ...dataBytes, sum];
+    final packet = [...header, ...dataBytes, calcChecksum];
 
     return packet;
   }
