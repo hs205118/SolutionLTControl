@@ -24,7 +24,17 @@ class MultiCommManager {
     return await _startOne(manager);
   }
 
-  Future<dynamic> getManager(DeviceType curType) async {
+  Future<List<ICommManager>> getManager(DeviceType curType) async {
+    print("AAA" + _managers.length.toString());
+
+    for (var m in _managers) {
+      print("Manager type: ${m.getDeviceType()} , target: $curType");
+    }
+
+    var vvv = _managers
+        .where((manager) => manager.getDeviceType() == curType)
+        .toList();
+    print("cccc" + vvv.length.toString());
     return _managers
         .where((manager) => manager.getDeviceType() == curType)
         .toList();

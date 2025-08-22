@@ -26,10 +26,13 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
 
   // 刷新网络设备列表
   Future<void> _refreshNetworkDevices() async {
+    final managers = await widget.multi.getManager(DeviceType.socketClient);
+    print("网络设备2222：" + _networkDevices.length.toString());
     setState(() {
-      _networkDevices =
-          widget.multi.getManager(DeviceType.socketClient)
-              as List<GenericCommManager>;
+      _networkDevices = managers
+          .whereType<GenericCommManager>() // 更安全
+          .toList();
+      print("网络设备：" + _networkDevices.length.toString());
     });
   }
 

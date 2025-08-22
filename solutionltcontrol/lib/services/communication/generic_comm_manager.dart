@@ -24,8 +24,8 @@ class GenericCommManager implements ICommManager {
   }
 
   @override
-  Future<DeviceType> getDeviceType() {
-    return Future.value(type);
+  DeviceType getDeviceType() {
+    return type;
   }
 
   @override

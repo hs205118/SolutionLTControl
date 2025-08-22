@@ -18,7 +18,7 @@ abstract class ICommManager {
   Stream<Connection> onNewConnection();
 
   ///对应的设备类型
-  Future<DeviceType> getDeviceType();
+  DeviceType getDeviceType();
 
   /// 如果该 manager 有向外统一事件（例如 server 层整合），也可以提供
   /// Stream<ConnectionData> get aggregatedData;
