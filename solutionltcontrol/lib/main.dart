@@ -61,21 +61,18 @@ void main() async {
   final socketClientManager1 = GenericCommManager(
     type: CommunicationType.mock,
     config: {
-      'id': 'A', // 每个连接的唯一标识
       'interval': 1000, // 模拟数据发送间隔（毫秒）
     },
   );
   final socketClientManager2 = GenericCommManager(
     type: CommunicationType.mock,
     config: {
-      'id': 'B', // 每个连接的唯一标识
       'interval': 1000, // 模拟数据发送间隔（毫秒）
     },
   );
   final socketClientManager3 = GenericCommManager(
     type: CommunicationType.mock,
     config: {
-      'id': 'C', // 每个连接的唯一标识
       'interval': 1000, // 模拟数据发送间隔（毫秒）
     },
   );

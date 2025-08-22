@@ -1,41 +1,64 @@
 import 'package:flutter/material.dart';
-import '../../../services/communication/generic_comm_manager.dart';
-import '../../../services/communication/communication_type.dart';
 import '../../../services/communication/multi_comm_manager.dart';
+import 'widgets/scan_bluetooth_widget.dart';
+import 'widgets/scan_moc_widget.dart';
+import 'widgets/scan_network_widget.dart';
 
-class CommPage extends StatefulWidget {
+class ScanPage extends StatefulWidget {
   final MultiCommManager multi;
 
-  const CommPage({Key? key, required this.multi}) : super(key: key);
+  const ScanPage({Key? key, required this.multi}) : super(key: key);
 
   @override
-  State<CommPage> createState() => _CommPageState();
+  State<ScanPage> createState() => _ScanPageState();
 }
 
-class _CommPageState extends State<CommPage> {
-  int counter = 1;
+class _ScanPageState extends State<ScanPage>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
 
-  void _addNewManager() {
-    final newId = String.fromCharCode(65 + counter); // A,B,C...
-    final newManager = GenericCommManager(
-      type: CommunicationType.mock,
-      config: {'id': newId, 'interval': 1000},
-    );
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+  }
 
-    widget.multi.addManager(newManager);
-
-    setState(() {
-      counter++;
-    });
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text("Multi Comm Manager")),
-      body: ElevatedButton(
-        onPressed: _addNewManager,
-        child: Text("添加新 Manager"),
+    return DefaultTabController(
+      length: 3, // tab 数量
+      child: Scaffold(
+        body: Column(
+          children: [
+            // 顶部 TabBar
+            Material(
+              child: TabBar(
+                tabs: const [
+                  Tab(text: "蓝牙"),
+                  Tab(text: "网络"),
+                  Tab(text: "模拟"),
+                ],
+              ),
+            ),
+
+            // 占满剩余空间的 TabBarView
+            Expanded(
+              child: TabBarView(
+                children: [
+                  Center(child: ScanBluetoothWidget(multi: widget.multi)),
+                  Center(child: ScanNetworkWidget(multi: widget.multi)),
+                  Center(child: ScanMocWidget(multi: widget.multi)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
