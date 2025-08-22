@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
-import '../../../../services/communication/communication_type.dart';
 import '../../../../services/communication/multi_comm_manager.dart';
+import '../../../../data/models/device_type.dart';
 
 class ScanBluetoothWidget extends StatefulWidget {
   final MultiCommManager multi;
@@ -243,7 +243,7 @@ class _ScanBluetoothWidgetState extends State<ScanBluetoothWidget> {
       );
 
       final newManager = GenericCommManager(
-        type: CommunicationType.bluetoothClient,
+        type: DeviceType.bluetoothClient,
         config: {'deviceId': device.remoteId.toString()},
       );
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'connection.dart';
+import '../../models/device_type.dart';
 
 /// 一个 CommManager 的抽象 — 管理若干连接（可能 0 或多）
 abstract class ICommManager {
@@ -15,6 +16,9 @@ abstract class ICommManager {
   /// 当有新连接时，返回 Connection 对象流（每个 Connection 表示一个 client）
   /// 注意：Connection.bytesStream 是该连接的原始 bytes 流
   Stream<Connection> onNewConnection();
+
+  ///对应的设备类型
+  Future<DeviceType> getDeviceType();
 
   /// 如果该 manager 有向外统一事件（例如 server 层整合），也可以提供
   /// Stream<ConnectionData> get aggregatedData;

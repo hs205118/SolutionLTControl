@@ -7,9 +7,9 @@ import 'services/data/data_storage.dart';
 import 'services/data/data_processor.dart';
 import 'services/data/data_pipeline.dart';
 import 'services/communication/generic_comm_manager.dart';
-import 'services/communication/communication_type.dart';
 import 'data/repositories/settings_repository_impl.dart';
 import 'config/theme_provider.dart';
+import 'data/models/device_type.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -50,7 +50,7 @@ void main() async {
 */
 
   final socketClientManager = GenericCommManager(
-    type: CommunicationType.socketClient,
+    type: DeviceType.socketClient,
     config: {
       //'id': 'C', // 每个连接的唯一标识
       //'host': '127.0.0.1', // 服务器 IP
@@ -59,19 +59,19 @@ void main() async {
     },
   );
   final socketClientManager1 = GenericCommManager(
-    type: CommunicationType.mock,
+    type: DeviceType.mock,
     config: {
       'interval': 1000, // 模拟数据发送间隔（毫秒）
     },
   );
   final socketClientManager2 = GenericCommManager(
-    type: CommunicationType.mock,
+    type: DeviceType.mock,
     config: {
       'interval': 1000, // 模拟数据发送间隔（毫秒）
     },
   );
   final socketClientManager3 = GenericCommManager(
-    type: CommunicationType.mock,
+    type: DeviceType.mock,
     config: {
       'interval': 1000, // 模拟数据发送间隔（毫秒）
     },

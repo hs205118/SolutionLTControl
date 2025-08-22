@@ -3,7 +3,7 @@ import '../../data/datasources/communication/connection.dart';
 import '../../data/datasources/communication/i_comm_manager.dart';
 import '../../data/datasources/communication/base_communication_datasource.dart';
 import 'communication_factory.dart';
-import 'communication_type.dart';
+import '../../data/models/device_type.dart';
 import 'package:uuid/uuid.dart';
 
 /// 通用通信管理器（基于工厂类）
@@ -12,7 +12,7 @@ class GenericCommManager implements ICommManager {
   final _connController = StreamController<Connection>.broadcast();
   BaseCommunicationDataSource? _client;
 
-  final CommunicationType type;
+  final DeviceType type;
   final _uuid = Uuid();
 
   GenericCommManager({required this.type, required Map<String, dynamic> config})
@@ -21,6 +21,11 @@ class GenericCommManager implements ICommManager {
   @override
   Future<void> init(Map<String, dynamic> config) async {
     _config.addAll(config);
+  }
+
+  @override
+  Future<DeviceType> getDeviceType() {
+    return Future.value(type);
   }
 
   @override

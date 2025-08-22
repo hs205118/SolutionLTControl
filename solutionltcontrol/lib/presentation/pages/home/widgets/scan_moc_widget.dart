@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:solutionltcontrol/data/models/device_type.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
-import '../../../../services/communication/communication_type.dart';
 import '../../../../services/communication/multi_comm_manager.dart';
 
 class ScanMocWidget extends StatefulWidget {
@@ -17,7 +17,7 @@ class _ScanMocWidgetState extends State<ScanMocWidget> {
 
   Future<void> _addNewManager() async {
     final newManager = GenericCommManager(
-      type: CommunicationType.mock,
+      type: DeviceType.mock,
       config: {'interval': 1000},
     );
 

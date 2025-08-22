@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../../data/datasources/communication/connection.dart';
 import '../../data/datasources/communication/i_comm_manager.dart';
+import '../../../../data/models/device_type.dart';
 
 /// MultiCommManager：聚合多个 ICommManager，暴露统一 ConnectionData 流
 class MultiCommManager {
@@ -21,6 +22,12 @@ class MultiCommManager {
   Future<bool> addManager(ICommManager manager) async {
     _managers.add(manager);
     return await _startOne(manager);
+  }
+
+  Future<dynamic> getManager(DeviceType curType) async {
+    return _managers
+        .where((manager) => manager.getDeviceType() == curType)
+        .toList();
   }
 
   Future<void> startAll() async {

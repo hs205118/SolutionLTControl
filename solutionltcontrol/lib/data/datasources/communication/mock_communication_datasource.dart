@@ -30,7 +30,7 @@ class MockCommunicationDataSource implements BaseCommunicationDataSource {
     final header = [0x10, 0x08];
 
     // 2. 产品代码 (MtypeCode)
-    final mtype = 10 + random.nextInt(4);
+    final mtype = 0x44; // + random.nextInt(4);
 
     // 3. 功能代码 (DtypeCode)
     final dtype = 0x12;

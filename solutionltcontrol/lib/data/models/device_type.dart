@@ -1,5 +1,5 @@
 /// 通信类型枚举
-enum CommunicationType {
+enum DeviceType {
   socketClient,
   //虚拟的
   mock,
@@ -7,4 +7,5 @@ enum CommunicationType {
   bluetoothClient,
   // bluetoothServer,
   // serial,
+  //unknown,
 }
