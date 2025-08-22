@@ -7,7 +7,7 @@ abstract class ICommManager {
   Future<void> init(Map<String, dynamic> config);
 
   /// 启动（建立连接或监听）
-  Future<void> start();
+  Future<bool> start();
 
   /// 停止（释放资源）
   Future<void> stop();

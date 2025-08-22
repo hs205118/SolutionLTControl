@@ -15,27 +15,28 @@ class ScanMocWidget extends StatefulWidget {
 class _ScanMocWidgetState extends State<ScanMocWidget> {
   int counter = 1;
 
-  void _addNewManager() {
+  Future<void> _addNewManager() async {
     final newManager = GenericCommManager(
       type: CommunicationType.mock,
       config: {'interval': 1000},
     );
 
-    widget.multi.addManager(newManager);
-
+    await widget.multi.addManager(newManager);
+    _showMessage("添加模拟设备 $counter");
     setState(() {
       counter++;
     });
   }
 
+  void _showMessage(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text("Multi Comm Manager")),
-      body: ElevatedButton(
-        onPressed: _addNewManager,
-        child: Text("添加新 Manager"),
-      ),
+      appBar: AppBar(title: Text("模拟数据")),
+      body: ElevatedButton(onPressed: _addNewManager, child: Text("模拟一个设备")),
     );
   }
 }

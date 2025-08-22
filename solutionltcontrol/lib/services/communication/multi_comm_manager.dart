@@ -18,20 +18,19 @@ class MultiCommManager {
     }
   }
 
-  void addManager(ICommManager manager) async {
+  Future<bool> addManager(ICommManager manager) async {
     _managers.add(manager);
-    await startOne(manager);
+    return await _startOne(manager);
   }
 
   Future<void> startAll() async {
-    print("mmcout:" + _managers.length.toString());
     // 启动所有 managers，并监听它们的 onNewConnection
     for (var m in _managers) {
-      await startOne(m);
+      await _startOne(m);
     }
   }
 
-  Future<void> startOne(ICommManager m) async {
+  Future<bool> _startOne(ICommManager m) async {
     print("m mmmmm");
     final sub = m.onNewConnection().listen((connection) {
       // 每个 connection 都有自己 bytesStream
@@ -55,9 +54,13 @@ class MultiCommManager {
 
       _subs.add(bytesSub);
     });
-    await m.start();
+    bool bSuccess = await m.start();
+    if (bSuccess == false) {
+      return false;
+    }
 
     _subs.add(sub);
+    return true;
   }
 
   Future<void> stopAll() async {

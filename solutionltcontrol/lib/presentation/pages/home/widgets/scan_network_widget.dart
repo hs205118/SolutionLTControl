@@ -37,8 +37,11 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
         config: {'ip': ip, 'port': port},
       );
 
-      widget.multi.addManager(newManager);
-
+      bool bSuccess = await widget.multi.addManager(newManager);
+      if (bSuccess == false) {
+        _showMessage("连接失败");
+        return;
+      }
       _showMessage("连接成功: $ip:$port");
     } catch (e) {
       _showMessage("连接失败: $e");

@@ -17,21 +17,6 @@ class ScanBluetoothWidget extends StatefulWidget {
 }
 
 class _ScanBluetoothWidgetState extends State<ScanBluetoothWidget> {
-  int counter = 1;
-
-  void _addNewManager() {
-    final newManager = GenericCommManager(
-      type: CommunicationType.mock,
-      config: {'interval': 1000},
-    );
-
-    widget.multi.addManager(newManager);
-
-    setState(() {
-      counter++;
-    });
-  }
-
   List<BluetoothDevice> devices = [];
   List<ScanResult> scanResults = [];
   Map<String, BluetoothConnectionState> deviceStates = {};
@@ -257,10 +242,17 @@ class _ScanBluetoothWidgetState extends State<ScanBluetoothWidget> {
         '正在连接到 ${device.platformName.isNotEmpty ? device.platformName : "未知设备"}...',
       );
 
-      await device.connect(timeout: Duration(seconds: 10));
-      showSnackBar('连接成功');
+      final newManager = GenericCommManager(
+        type: CommunicationType.bluetoothClient,
+        config: {'deviceId': device.remoteId.toString()},
+      );
+
+      bool bSuccess = await widget.multi.addManager(newManager);
+
+      showSnackBar(bSuccess ? '连接成功' : '连接失败');
       //await discoverWriteCharacteristic(device);
 
+      /*
       // 🔍 发现服务
       List<BluetoothService> services = await device.discoverServices();
 
@@ -294,6 +286,7 @@ class _ScanBluetoothWidgetState extends State<ScanBluetoothWidget> {
           }
         }
       }
+      */
     } catch (e) {
       showSnackBar('连接失败: $e');
     }

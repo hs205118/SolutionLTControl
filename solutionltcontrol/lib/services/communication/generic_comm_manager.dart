@@ -24,19 +24,19 @@ class GenericCommManager implements ICommManager {
   }
 
   @override
-  Future<void> start() async {
+  Future<bool> start() async {
     // 通过工厂创建对应的数据源
     _client = CommunicationFactory.create(type);
 
     if (_client == null) {
       print('创建通信数据源失败');
-      return;
+      return false;
     }
 
     bool ok = await _client!.connect(_config);
     if (!ok) {
       print('GenericCommManager 启动失败');
-      return;
+      return false;
     }
 
     final conn = Connection(
@@ -48,6 +48,8 @@ class GenericCommManager implements ICommManager {
     );
 
     _connController.add(conn);
+
+    return true;
   }
 
   @override
