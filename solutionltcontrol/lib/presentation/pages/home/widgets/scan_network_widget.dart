@@ -58,7 +58,7 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
     try {
       final newManager = GenericCommManager(
         type: DeviceType.socketClient,
-        config: {'ip': ip, 'port': port},
+        config: {'host': ip, 'port': port},
       );
 
       bool bSuccess = await widget.multi.addManager(newManager);

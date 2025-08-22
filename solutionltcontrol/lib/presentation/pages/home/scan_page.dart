@@ -32,31 +32,23 @@ class _ScanPageState extends State<ScanPage>
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3, // tab 数量
+      length: 3,
       child: Scaffold(
-        body: Column(
+        appBar: AppBar(
+          title: const Text("扫描设备"),
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: "蓝牙"),
+              Tab(text: "网络"),
+              Tab(text: "模拟"),
+            ],
+          ),
+        ),
+        body: TabBarView(
           children: [
-            // 顶部 TabBar
-            Material(
-              child: TabBar(
-                tabs: const [
-                  Tab(text: "蓝牙"),
-                  Tab(text: "网络"),
-                  Tab(text: "模拟"),
-                ],
-              ),
-            ),
-
-            // 占满剩余空间的 TabBarView
-            Expanded(
-              child: TabBarView(
-                children: [
-                  Center(child: ScanBluetoothWidget(multi: widget.multi)),
-                  Center(child: ScanNetworkWidget(multi: widget.multi)),
-                  Center(child: ScanMocWidget(multi: widget.multi)),
-                ],
-              ),
-            ),
+            ScanBluetoothWidget(multi: widget.multi),
+            ScanNetworkWidget(multi: widget.multi),
+            ScanMocWidget(multi: widget.multi),
           ],
         ),
       ),

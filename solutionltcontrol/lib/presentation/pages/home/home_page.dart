@@ -63,6 +63,6 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildHomePage() {
-    return Expanded(child: DeviceMonitorScreen());
+    return DeviceMonitorScreen();
   }
 }

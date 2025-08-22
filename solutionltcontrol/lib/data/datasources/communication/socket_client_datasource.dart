@@ -17,7 +17,11 @@ class SocketClientDataSource implements BaseCommunicationDataSource {
     final int port = config['port'] ?? 8080;
 
     try {
-      _socket = await Socket.connect(host, port);
+      _socket = await Socket.connect(
+        host,
+        port,
+        timeout: const Duration(seconds: 20),
+      ); // 设置最大连接时长 20 秒
       _connected = true;
 
       _socket!.listen(
