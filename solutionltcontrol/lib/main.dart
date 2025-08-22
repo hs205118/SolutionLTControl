@@ -79,8 +79,8 @@ void main() async {
       'interval': 1000, // 模拟数据发送间隔（毫秒）
     },
   );
-  final multi = MultiCommManager([socketClientManager2]);
-
+  //final multi = MultiCommManager([socketClientManager2]);
+  final multi = MultiCommManager([]);
   final settingsRepo = SettingsRepositoryImpl("config.json");
 
   final pipeline = DataPipeline(

@@ -7,6 +7,7 @@ import 'setting_page.dart';
 import '../../../config/theme_provider.dart';
 import '../../../config/app_theme.dart';
 import 'bluetooth_scan_page.dart';
+import 'scan_page.dart';
 
 class HomePage extends StatefulWidget {
   final DataPipeline pipeline;
@@ -35,7 +36,7 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final List<Widget> _pages = [
       Center(child: _buildHomePage()),
-      Center(child: BluetoothScanPage()),
+      Center(child: CommPage(multi: widget.pipeline.multiManager)),
       Center(child: Text("导出页面")),
       Center(child: SettingsPage(themeProvider: widget.themeProvider)),
     ];

@@ -18,37 +18,46 @@ class MultiCommManager {
     }
   }
 
+  void addManager(ICommManager manager) async {
+    _managers.add(manager);
+    await startOne(manager);
+  }
+
   Future<void> startAll() async {
     print("mmcout:" + _managers.length.toString());
     // 启动所有 managers，并监听它们的 onNewConnection
     for (var m in _managers) {
-      print("m mmmmm");
-      final sub = m.onNewConnection().listen((connection) {
-        // 每个 connection 都有自己 bytesStream
-        //每个连接连接成功后，则去订阅这个连接的数据流
-        final bytesSub = connection.bytesStream.listen(
-          (bytes) {
-            print("new recv data:");
-            print(bytes);
-            _controller.add(
-              ConnectionData(connectionId: connection.id, bytes: bytes),
-            );
-          },
-          onError: (e) {
-            print('connection ${connection.id} bytes error: $e');
-          },
-          onDone: () {
-            // 可选：发一个空/结束事件
-            // print('connection ${connection.id} closed');
-          },
-        );
-
-        _subs.add(bytesSub);
-      });
-      await m.start();
-
-      _subs.add(sub);
+      await startOne(m);
     }
+  }
+
+  Future<void> startOne(ICommManager m) async {
+    print("m mmmmm");
+    final sub = m.onNewConnection().listen((connection) {
+      // 每个 connection 都有自己 bytesStream
+      //每个连接连接成功后，则去订阅这个连接的数据流
+      final bytesSub = connection.bytesStream.listen(
+        (bytes) {
+          print("new recv data:");
+          print(bytes);
+          _controller.add(
+            ConnectionData(connectionId: connection.id, bytes: bytes),
+          );
+        },
+        onError: (e) {
+          print('connection ${connection.id} bytes error: $e');
+        },
+        onDone: () {
+          // 可选：发一个空/结束事件
+          // print('connection ${connection.id} closed');
+        },
+      );
+
+      _subs.add(bytesSub);
+    });
+    await m.start();
+
+    _subs.add(sub);
   }
 
   Future<void> stopAll() async {
