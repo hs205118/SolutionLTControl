@@ -86,6 +86,9 @@ dependency_overrides:
   rxdart: ^0.27.7
 
 flutter:
+  assets:
+    - assets/config/
+
   uses-material-design: true
 
   # 应用图标和启动画面

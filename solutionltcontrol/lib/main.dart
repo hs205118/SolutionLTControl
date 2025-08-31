@@ -15,7 +15,7 @@ void main() async {
   //return;
 
   final multi = MultiCommManager([]);
-  final settingsRepo = SettingsRepositoryImpl("config.json");
+  final settingsRepo = SettingsRepositoryImpl("assets/config/config.json");
 
   final pipeline = DataPipeline(
     multiManager: multi,

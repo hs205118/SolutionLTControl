@@ -43,7 +43,7 @@ class _ScanBluetoothWidgetState extends State<ScanBluetoothWidget> {
 
   Future<void> initBluetooth() async {
     // 检查权限
-    await requestPermissions();
+    //await requestPermissions();
 
     // 检查蓝牙状态
     await checkBluetoothState();
@@ -151,6 +151,9 @@ class _ScanBluetoothWidgetState extends State<ScanBluetoothWidget> {
   }
 
   Future<void> startScan() async {
+    // 检查权限
+    await requestPermissions();
+
     if (!bluetoothEnabled) {
       showSnackBar('请先开启蓝牙');
       return;

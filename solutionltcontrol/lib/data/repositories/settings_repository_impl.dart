@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:rxdart/rxdart.dart';
 import 'dart:io';
 import 'settings_config.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
 abstract class SettingsRepository {
   Future<SettingsConfig> loadConfig();
@@ -17,20 +18,13 @@ class SettingsRepositoryImpl implements SettingsRepository {
 
   @override
   Future<SettingsConfig> loadConfig() async {
-    final file = File(filePath);
-    if (await file.exists()) {
-      final content = await file.readAsString();
-      //print("Loaded content: jsondevoce");
-      final json = jsonDecode(content);
-      print("Loaded content: xxxx");
-      final config = SettingsConfig.fromJson(json);
-      _configSubject.add(config);
-      print("Loaded config: $config");
-      return config;
-    } else {
-      final config = SettingsConfig(deviceList: []);
-      _configSubject.add(config);
-      return config;
+    try {
+      final jsonStr = await rootBundle.loadString('assets/config/config.json');
+      final jsonMap = json.decode(jsonStr) as Map<String, dynamic>;
+      return SettingsConfig.fromJson(jsonMap);
+    } catch (e) {
+      print('加载配置文件失败: $e');
+      return SettingsConfig(deviceList: []); // 返回空配置，防止崩溃
     }
   }
 
