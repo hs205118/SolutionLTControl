@@ -14,6 +14,8 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
     with TickerProviderStateMixin {
   int activeTab = 0;
   Map<String, bool> expandedDevices = {};
+  Map<String, bool> collapsedCards = {}; // 新增：控制卡片折叠状态
+  bool allCardsCollapsed = false; // 新增：控制全部卡片状态
   late Timer dataTimer;
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
@@ -38,6 +40,17 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
     super.dispose();
   }
 
+  // 新增：切换全部卡片状态
+  void _toggleAllCards() {
+    setState(() {
+      allCardsCollapsed = !allCardsCollapsed;
+      final processor = context.read<SimpleDataProcessor>();
+      for (var device in processor.listDeviceGroupData) {
+        collapsedCards[device.deviceGroupId] = allCardsCollapsed;
+      }
+    });
+  }
+
   Widget _buildStatusBar() {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -56,18 +69,49 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
           ),
           Row(
             children: [
-              Icon(Icons.wifi, size: 16, color: scheme.primary),
+              _buildToggleAllButton(), // 新增：折叠展开全部按钮
               const SizedBox(width: 4),
-              Text(
-                '${DateTime.now().hour.toString().padLeft(2, '0')}:${DateTime.now().minute.toString().padLeft(2, '0')}',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurface,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  // 新增：构建折叠展开全部按钮
+  Widget _buildToggleAllButton() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: ElevatedButton(
+        onPressed: _toggleAllCards,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: scheme.primaryContainer,
+          foregroundColor: scheme.onPrimaryContainer,
+          elevation: 2,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              allCardsCollapsed ? Icons.expand_more : Icons.expand_less,
+              size: 20,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              allCardsCollapsed ? '展开全部' : '折叠全部',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -76,7 +120,9 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isExpanded = expandedDevices[device.deviceGroupId] ?? false;
+    final isCardCollapsed = collapsedCards[device.deviceGroupId] ?? false;
     var vLast = device.data.last;
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
@@ -103,229 +149,266 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
       ),
       child: Column(
         children: [
-          // Header
+          // 卡片标题行 - 新增卡片折叠按钮
           Container(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.all(16),
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    AnimatedBuilder(
-                      animation: _pulseAnimation,
-                      builder: (context, child) {
-                        final ok = true;
-                        //device.isConnected;
-                        final dotColor = ok ? scheme.tertiary : scheme.error;
-                        return Container(
-                          width: 12,
-                          height: 12,
-                          decoration: BoxDecoration(
-                            color: dotColor,
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: dotColor.withOpacity(0.5),
-                                blurRadius: 8,
-                                spreadRadius: 2,
-                              ),
-                            ],
-                          ),
-                          transform: Matrix4.identity()
-                            ..scale(_pulseAnimation.value),
-                        );
-                      },
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            vLast.deviceName,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              color: scheme.onSurface,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            vLast.material,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                AnimatedBuilder(
+                  animation: _pulseAnimation,
+                  builder: (context, child) {
+                    final ok = true;
+                    final dotColor = ok ? scheme.tertiary : scheme.error;
+                    return Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: dotColor,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: dotColor.withOpacity(0.5),
+                            blurRadius: 8,
+                            spreadRadius: 2,
                           ),
                         ],
                       ),
-                    ),
-                  ],
+                      transform: Matrix4.identity()
+                        ..scale(_pulseAnimation.value),
+                    );
+                  },
                 ),
-
-                const SizedBox(height: 20),
-
-                // 实时值
-                Center(
+                const SizedBox(width: 12),
+                Expanded(
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '实时值',
-                        style: theme.textTheme.bodySmall?.copyWith(
+                        vLast.deviceName,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        vLast.material,
+                        style: theme.textTheme.bodyMedium?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(
-                            vLast.dValue.toStringAsFixed(2),
-                            style: theme.textTheme.displaySmall?.copyWith(
-                              color: scheme.onSurface,
-                              fontSize: 48,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            vLast.unitName,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: scheme.onSurface,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
                     ],
                   ),
                 ),
-
-                const SizedBox(height: 20),
-
-                // 统计信息网格
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceVariant.withOpacity(
-                      theme.brightness == Brightness.dark ? 0.3 : 0.6,
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: theme.dividerColor),
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildStatItem(
-                              context,
-                              '最大值',
-                              device.stats.max.toStringAsFixed(2),
-                              vLast.unitName,
-                              scheme.error,
-                            ),
-                          ),
-                          Container(
-                            width: 1,
-                            height: 40,
-                            color: theme.dividerColor,
-                          ),
-                          Expanded(
-                            child: _buildStatItem(
-                              context,
-                              '最小值',
-                              device.stats.min.toStringAsFixed(2),
-                              vLast.unitName,
-                              scheme.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Container(
-                        height: 1,
-                        color: theme.dividerColor,
-                        margin: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildStatItem(
-                              context,
-                              '平均值',
-                              device.stats.avg.toStringAsFixed(2),
-                              vLast.unitName,
-                              scheme.secondary,
-                            ),
-                          ),
-                          Container(
-                            width: 1,
-                            height: 40,
-                            color: theme.dividerColor,
-                          ),
-                          Expanded(
-                            child: _buildStatItem(
-                              context,
-                              '记录数',
-                              device.stats.count.toString(),
-                              '条',
-                              scheme.tertiary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                // 新增：单个卡片折叠按钮
+                IconButton(
+                  onPressed: () {
+                    setState(() {
+                      collapsedCards[device.deviceGroupId] = !isCardCollapsed;
+                    });
+                  },
+                  icon: AnimatedRotation(
+                    turns: isCardCollapsed ? -0.5 : 0,
+                    duration: const Duration(milliseconds: 300),
+                    child: Icon(Icons.expand_less, color: scheme.primary),
                   ),
                 ),
               ],
             ),
           ),
 
-          // 展开/收起
-          InkWell(
-            onTap: () {
-              setState(() {
-                expandedDevices[device.deviceGroupId] = !isExpanded;
-              });
-            },
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: theme.dividerColor)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    isExpanded ? '收起详情' : '查看详情',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  AnimatedRotation(
-                    turns: isExpanded ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 300),
-                    child: Icon(Icons.expand_more, color: scheme.primary),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // 展开内容
+          // 卡片内容 - 支持折叠
           AnimatedContainer(
             duration: const Duration(milliseconds: 300),
-            height: isExpanded ? 580 : 0,
-            child: isExpanded
-                ? Column(
+            height: isCardCollapsed ? 0 : null,
+            child: isCardCollapsed
+                ? const SizedBox.shrink()
+                : Column(
                     children: [
-                      _buildLineChart(device),
-                      _buildDataTable(device),
+                      // Header内容
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // 实时值
+                            Center(
+                              child: Column(
+                                children: [
+                                  Text(
+                                    '实时值',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.baseline,
+                                    textBaseline: TextBaseline.alphabetic,
+                                    children: [
+                                      Text(
+                                        vLast.dValue.toStringAsFixed(2),
+                                        style: theme.textTheme.displaySmall
+                                            ?.copyWith(
+                                              color: scheme.onSurface,
+                                              fontSize: 48,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        vLast.unitName,
+                                        style: theme.textTheme.titleMedium
+                                            ?.copyWith(
+                                              color: scheme.onSurface,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            const SizedBox(height: 20),
+
+                            // 统计信息网格
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: scheme.surfaceVariant.withOpacity(
+                                  theme.brightness == Brightness.dark
+                                      ? 0.3
+                                      : 0.6,
+                                ),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: theme.dividerColor),
+                              ),
+                              child: Column(
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: _buildStatItem(
+                                          context,
+                                          '最大值',
+                                          device.stats.max.toStringAsFixed(2),
+                                          vLast.unitName,
+                                          scheme.error,
+                                        ),
+                                      ),
+                                      Container(
+                                        width: 1,
+                                        height: 40,
+                                        color: theme.dividerColor,
+                                      ),
+                                      Expanded(
+                                        child: _buildStatItem(
+                                          context,
+                                          '最小值',
+                                          device.stats.min.toStringAsFixed(2),
+                                          vLast.unitName,
+                                          scheme.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Container(
+                                    height: 1,
+                                    color: theme.dividerColor,
+                                    margin: const EdgeInsets.symmetric(
+                                      vertical: 12,
+                                    ),
+                                  ),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: _buildStatItem(
+                                          context,
+                                          '平均值',
+                                          device.stats.avg.toStringAsFixed(2),
+                                          vLast.unitName,
+                                          scheme.secondary,
+                                        ),
+                                      ),
+                                      Container(
+                                        width: 1,
+                                        height: 40,
+                                        color: theme.dividerColor,
+                                      ),
+                                      Expanded(
+                                        child: _buildStatItem(
+                                          context,
+                                          '记录数',
+                                          device.stats.count.toString(),
+                                          '条',
+                                          scheme.tertiary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // 展开/收起详情
+                      InkWell(
+                        onTap: () {
+                          setState(() {
+                            expandedDevices[device.deviceGroupId] = !isExpanded;
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              top: BorderSide(color: theme.dividerColor),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                isExpanded ? '收起详情' : '查看详情',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  color: scheme.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              AnimatedRotation(
+                                turns: isExpanded ? 0.5 : 0,
+                                duration: const Duration(milliseconds: 300),
+                                child: Icon(
+                                  Icons.expand_more,
+                                  color: scheme.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      // 展开内容
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        height: isExpanded ? 580 : 0,
+                        child: isExpanded
+                            ? Column(
+                                children: [
+                                  _buildLineChart(device),
+                                  _buildDataTable(device),
+                                ],
+                              )
+                            : const SizedBox.shrink(),
+                      ),
                     ],
-                  )
-                : const SizedBox.shrink(),
+                  ),
           ),
         ],
       ),
@@ -754,6 +837,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
           Column(
             children: [
               _buildStatusBar(),
+
               Expanded(
                 child: ListView.builder(
                   itemCount: processor.listDeviceGroupData.length,
