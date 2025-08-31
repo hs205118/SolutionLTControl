@@ -14,11 +14,11 @@ class UnitConfig {
   });
 
   factory UnitConfig.fromJson(Map<String, dynamic> json) => UnitConfig(
-    unitCode: json['UnitCode'],
-    unitName: json['UnitName'],
-    unitName2: json['Name2'],
-    material: json['Material'],
-    material2: json['Material2'],
+    unitCode: json['UnitCode'] as int? ?? 0,
+    unitName: json['UnitName'] as String? ?? "",
+    unitName2: json['Name2'] as String? ?? "",
+    material: json['Material'] as String? ?? "",
+    material2: json['Material2'] as String? ?? "",
   );
 
   Map<String, dynamic> toJson() => {
@@ -32,16 +32,14 @@ class UnitConfig {
 
 class DeviceConfig {
   final int deviceCode;
-
   final String deviceName;
-
   final String deviceName2;
-
   final List<UnitConfig> listUnit;
 
   final bool enableMaxAlarm;
   final double maxValue;
   final String maxAlarmColor;
+
   final bool enableMinAlarm;
   final double minValue;
   final String minAlarmColor;
@@ -50,7 +48,6 @@ class DeviceConfig {
     required this.deviceCode,
     required this.deviceName,
     required this.deviceName2,
-
     required this.listUnit,
     required this.enableMaxAlarm,
     required this.maxValue,
@@ -61,28 +58,24 @@ class DeviceConfig {
   });
 
   factory DeviceConfig.fromJson(Map<String, dynamic> json) => DeviceConfig(
-    deviceCode: json['DeviceCode'],
-
-    deviceName: json['DeviceName'],
-    deviceName2: json['DevName2'],
-
-    listUnit: (json['ListUnit'] as List)
-        .map((e) => UnitConfig.fromJson(e))
+    deviceCode: json['DeviceCode'] as int? ?? 0,
+    deviceName: json['DeviceName'] as String? ?? "",
+    deviceName2: json['DevName2'] as String? ?? "",
+    listUnit: (json['ListUnit'] as List? ?? [])
+        .map((e) => UnitConfig.fromJson(e as Map<String, dynamic>))
         .toList(),
-    enableMaxAlarm: json['EnableMaxAlarm'],
-    maxValue: (json['MaxValue'] as num).toDouble(),
-    maxAlarmColor: json['MaxAlarmColor'],
-    enableMinAlarm: json['EnableMinAlarm'],
-    minValue: (json['MinValue'] as num).toDouble(),
-    minAlarmColor: json['MinAlarmColor'],
+    enableMaxAlarm: json['EnableMaxAlarm'] as bool? ?? false,
+    maxValue: (json['MaxValue'] as num?)?.toDouble() ?? 0,
+    maxAlarmColor: json['MaxAlarmColor'] as String? ?? "",
+    enableMinAlarm: json['EnableMinAlarm'] as bool? ?? false,
+    minValue: (json['MinValue'] as num?)?.toDouble() ?? 0,
+    minAlarmColor: json['MinAlarmColor'] as String? ?? "",
   );
 
   Map<String, dynamic> toJson() => {
     'DeviceCode': deviceCode,
-
     'DeviceName': deviceName,
     'DevName2': deviceName2,
-
     'ListUnit': listUnit.map((e) => e.toJson()).toList(),
     'EnableMaxAlarm': enableMaxAlarm,
     'MaxValue': maxValue,
@@ -99,8 +92,8 @@ class SettingsConfig {
   SettingsConfig({required this.deviceList});
 
   factory SettingsConfig.fromJson(Map<String, dynamic> json) => SettingsConfig(
-    deviceList: (json['ListDevices'] as List)
-        .map((e) => DeviceConfig.fromJson(e))
+    deviceList: (json['ListDevices'] as List? ?? [])
+        .map((e) => DeviceConfig.fromJson(e as Map<String, dynamic>))
         .toList(),
   );
 

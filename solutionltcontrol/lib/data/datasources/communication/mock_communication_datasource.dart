@@ -30,10 +30,10 @@ class MockCommunicationDataSource implements BaseCommunicationDataSource {
     final header = [0x10, 0x08];
 
     // 2. 产品代码 (MtypeCode)
-    final mtype = 0x44; // + random.nextInt(4);
+    final mtype = 0x1; // + random.nextInt(4);
 
     // 3. 功能代码 (DtypeCode)
-    final dtype = 0x12;
+    final dtype = 0x74;
 
     // 4. 5位测量值 (0x0–0x9)
     final digits = List<int>.generate(5, (_) => random.nextInt(10));

@@ -20,9 +20,12 @@ class SettingsRepositoryImpl implements SettingsRepository {
     final file = File(filePath);
     if (await file.exists()) {
       final content = await file.readAsString();
+      //print("Loaded content: jsondevoce");
       final json = jsonDecode(content);
+      print("Loaded content: xxxx");
       final config = SettingsConfig.fromJson(json);
       _configSubject.add(config);
+      print("Loaded config: $config");
       return config;
     } else {
       final config = SettingsConfig(deviceList: []);
