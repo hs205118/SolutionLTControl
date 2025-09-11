@@ -258,20 +258,36 @@ class _InspectionPageState extends State<InspectionPage> {
   // 模拟数据收集
   void _simulateDataCollection(int pointIndex) async {
     final point = currentInspection!.testPoints[pointIndex];
-    final random = Random();
+    final processor = context.read<SimpleDataProcessor>();
 
     while (point.isCollecting && mounted) {
-      await Future.delayed(Duration(seconds: 2));
+      await Future.delayed(const Duration(seconds: 2));
 
       if (point.isCollecting && mounted) {
-        setState(() {
-          final testData = TestData(
-            receiveTime: DateTime.now(),
-            value: 20 + random.nextDouble() * 60, // 模拟20-80之间的数值
-            id: DateTime.now().millisecondsSinceEpoch.toString(),
+        try {
+          // 找到对应的设备组
+          final deviceGroup = processor.listDeviceGroupData.firstWhere(
+            (device) => device.deviceGroupId == selectedDevice,
           );
-          point.data.add(testData);
-        });
+
+          if (deviceGroup.data.isNotEmpty) {
+            var deviceData = deviceGroup.data.last;
+
+            // 你自己的方法：从 deviceData 提取数值
+            final value = deviceData.dValue;
+
+            setState(() {
+              final testData = TestData(
+                receiveTime: DateTime.now(),
+                value: value,
+                id: DateTime.now().millisecondsSinceEpoch.toString(),
+              );
+              point.data.add(testData);
+            });
+          }
+        } catch (e) {
+          debugPrint("获取设备数据失败: $e");
+        }
       }
     }
   }
