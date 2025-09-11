@@ -59,6 +59,7 @@ class InspectionPage extends StatefulWidget {
 }
 
 class _InspectionPageState extends State<InspectionPage> {
+  String? selectedDevice = "";
   InspectionInfo? currentInspection;
   final ImagePicker _picker = ImagePicker();
   final Location _location = Location();
@@ -505,26 +506,114 @@ class _InspectionPageState extends State<InspectionPage> {
 
   // 测试点区域
   Widget _buildTestPointsSection() {
+    final processor = context.watch<SimpleDataProcessor>();
+
     return Column(
       children: [
-        // 标题和添加按钮
+        // 标题
         Container(
-          padding: EdgeInsets.all(16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+          alignment: Alignment.centerLeft,
+          child: Text(
+            '测试点数据',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+        ),
+        // 设备选择和按钮区域
+        Container(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
             children: [
-              Text(
-                '测试点数据',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              // 第一行：设备选择下拉框
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      decoration: InputDecoration(
+                        labelText: '选择数据源设备',
+                        labelStyle: TextStyle(fontSize: 12),
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
+                      items: processor.listDeviceGroupData
+                          .where((device) => device.data.isNotEmpty)
+                          .map<DropdownMenuItem<String>>((device) {
+                            String deviceName = device.data[0].deviceName;
+                            return DropdownMenuItem<String>(
+                              value: device.deviceGroupId,
+                              child: Text(
+                                deviceName,
+                                style: const TextStyle(fontSize: 14),
+                              ),
+                            );
+                          })
+                          .toList(),
+                      value:
+                          (selectedDevice != null && selectedDevice!.isNotEmpty)
+                          ? selectedDevice
+                          : null,
+                      onChanged: (String? newValue) {
+                        setState(() {
+                          selectedDevice = newValue ?? '';
+                        });
+                      },
+                      isExpanded: true,
+                    ),
+                  ),
+                ],
               ),
-              ElevatedButton.icon(
-                onPressed: _addTestPoint,
-                icon: Icon(Icons.add),
-                label: Text('添加测试点'),
+              SizedBox(height: 12),
+              // 第二行：操作按钮
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _addTestPoint,
+                      icon: Icon(Icons.add, size: 16),
+                      label: Text('添加测试点', style: TextStyle(fontSize: 12)),
+                      style: ElevatedButton.styleFrom(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _completeInspection,
+                      icon: Icon(Icons.check, size: 16),
+                      label: Text('完成巡检', style: TextStyle(fontSize: 12)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.green,
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        setState(() {
+                          currentInspection = null;
+                        });
+                      },
+                      icon: Icon(Icons.cancel, size: 16),
+                      label: Text('取消', style: TextStyle(fontSize: 12)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.grey,
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
         ),
+        Divider(height: 1),
         // 测试点列表
         Expanded(
           child: ListView.builder(
