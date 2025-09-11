@@ -2,12 +2,13 @@ import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import '../../../../services/data/data_processor.dart';
 import '../../../../services/data/data_pipeline.dart';
-import 'realtime_home_page_sections.dart';
+
 import 'setting_page.dart';
 import '../../../config/theme_provider.dart';
 import '../../../config/app_theme.dart';
 import 'scan_page.dart';
 import 'inspection_page.dart';
+import 'data_page.dart';
 
 class HomePage extends StatefulWidget {
   final DataPipeline pipeline;
