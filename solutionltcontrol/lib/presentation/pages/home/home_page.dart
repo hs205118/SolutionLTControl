@@ -43,8 +43,10 @@ class _HomePageState extends State<HomePage> {
     ];
 
     return Scaffold(
-      //appBar: AppBar(title: Text(["主页", "扫描", "导出", "设置"][_selectedIndex])),
-      body: _pages[_selectedIndex],
+      body: IndexedStack(
+        index: _selectedIndex, // 只切换显示，不销毁
+        children: _pages,
+      ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
         type: BottomNavigationBarType.fixed,
