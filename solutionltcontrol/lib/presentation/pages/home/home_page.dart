@@ -53,12 +53,12 @@ class _HomePageState extends State<HomePage> {
         onTap: _onItemTapped,
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: "主页"),
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: "巡检"),
+          BottomNavigationBarItem(icon: Icon(Icons.fact_check), label: "巡检"),
           BottomNavigationBarItem(
             icon: Icon(Icons.qr_code_scanner),
             label: "扫描",
           ),
-          BottomNavigationBarItem(icon: Icon(Icons.file_download), label: "导出"),
+          BottomNavigationBarItem(icon: Icon(Icons.file_download), label: "报告"),
           BottomNavigationBarItem(icon: Icon(Icons.settings), label: "设置"),
         ],
       ),

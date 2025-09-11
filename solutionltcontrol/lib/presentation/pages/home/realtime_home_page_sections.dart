@@ -16,7 +16,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
   Map<String, bool> expandedDevices = {};
   Map<String, bool> collapsedCards = {}; // 新增：控制卡片折叠状态
   bool allCardsCollapsed = false; // 新增：控制全部卡片状态
-  late Timer dataTimer;
+  late Timer? dataTimer;
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
 
@@ -35,7 +35,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
 
   @override
   void dispose() {
-    dataTimer.cancel();
+    dataTimer?.cancel();
     _pulseController.dispose();
     super.dispose();
   }
