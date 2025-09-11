@@ -7,6 +7,7 @@ import 'setting_page.dart';
 import '../../../config/theme_provider.dart';
 import '../../../config/app_theme.dart';
 import 'scan_page.dart';
+import 'inspection_page.dart';
 
 class HomePage extends StatefulWidget {
   final DataPipeline pipeline;
@@ -35,6 +36,7 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final List<Widget> _pages = [
       Center(child: _buildHomePage()),
+      Center(child: InspectionPage()),
       Center(child: ScanPage(multi: widget.pipeline.multiManager)),
       Center(child: Text("导出页面")),
       Center(child: SettingsPage(themeProvider: widget.themeProvider)),
@@ -51,6 +53,7 @@ class _HomePageState extends State<HomePage> {
         onTap: _onItemTapped,
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: "主页"),
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: "巡检"),
           BottomNavigationBarItem(
             icon: Icon(Icons.qr_code_scanner),
             label: "扫描",

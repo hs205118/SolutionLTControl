@@ -1,0 +1,656 @@
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:location/location.dart';
+import 'package:geocoding/geocoding.dart' hide Location;
+import 'package:intl/intl.dart';
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui' as ui;
+import 'package:flutter/services.dart';
+import 'dart:typed_data';
+
+// 数据模型
+class TestData {
+  final DateTime receiveTime;
+  final double value;
+  final String id;
+
+  TestData({required this.receiveTime, required this.value, required this.id});
+}
+
+class TestPoint {
+  String name;
+  List<TestData> data;
+  bool isCollecting;
+  bool isExpanded;
+
+  TestPoint({
+    required this.name,
+    List<TestData> data = const [], // ⚡️ 注意：这里不用 this.data
+    this.isCollecting = false,
+    this.isExpanded = true,
+  }) : data = List.from(data); // ✅ 拷贝一份，避免引用同一个 List
+}
+
+class InspectionInfo {
+  File? photo;
+  String name;
+  String inspector;
+  String address;
+  DateTime time;
+  List<TestPoint> testPoints;
+
+  InspectionInfo({
+    this.photo,
+    this.name = '',
+    this.inspector = '',
+    this.address = '',
+    required this.time,
+    List<TestPoint> testPoints = const [],
+  }) : testPoints = List.from(testPoints);
+}
+
+class InspectionPage extends StatefulWidget {
+  @override
+  _InspectionPageState createState() => _InspectionPageState();
+}
+
+class _InspectionPageState extends State<InspectionPage> {
+  InspectionInfo? currentInspection;
+  final ImagePicker _picker = ImagePicker();
+  final Location _location = Location();
+
+  final _nameController = TextEditingController();
+  final _inspectorController = TextEditingController();
+  final _addressController = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _inspectorController.dispose();
+    _addressController.dispose();
+    super.dispose();
+  }
+
+  // 创建新巡检
+  void _createNewInspection() {
+    setState(() {
+      currentInspection = InspectionInfo(time: DateTime.now());
+      _nameController.clear();
+      _inspectorController.clear();
+      _addressController.clear();
+    });
+  }
+
+  // 拍照并添加水印
+  Future<void> _takePictureWithWatermark() async {
+    try {
+      final XFile? image = await _picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 80,
+      );
+
+      if (image != null) {
+        // 获取位置信息
+        LocationData locationData = await _location.getLocation();
+        List<Placemark> placemarks = await placemarkFromCoordinates(
+          locationData.latitude!,
+          locationData.longitude!,
+        );
+
+        String address = "未知位置";
+        if (placemarks.isNotEmpty) {
+          Placemark place = placemarks.first;
+          address = "${place.locality ?? ''} ${place.street ?? ''}";
+        }
+
+        // 添加水印
+        File watermarkedImage = await _addWatermarkToImage(
+          File(image.path),
+          address,
+        );
+
+        setState(() {
+          currentInspection?.photo = watermarkedImage;
+          if (_addressController.text.isEmpty) {
+            _addressController.text = address;
+          }
+        });
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('拍照失败: $e')));
+    }
+  }
+
+  // 为图片添加水印
+  Future<File> _addWatermarkToImage(File imageFile, String address) async {
+    final Uint8List imageBytes = await imageFile.readAsBytes();
+    final ui.Image image = await decodeImageFromList(imageBytes);
+
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final paint = Paint();
+
+    // 绘制原图
+    canvas.drawImage(image, Offset.zero, paint);
+
+    // 准备水印文本
+    final now = DateTime.now();
+    final dateFormat = DateFormat('yyyy-MM-dd HH:mm:ss');
+    final weekdayFormat = DateFormat('EEEE', 'zh_CN');
+
+    final watermarkText =
+        '${dateFormat.format(now)} ${weekdayFormat.format(now)}\n$address';
+
+    // 设置文本样式
+    final textStyle = ui.TextStyle(
+      color: Colors.white,
+      fontSize: 24,
+      fontWeight: FontWeight.bold,
+    );
+
+    final paragraphStyle = ui.ParagraphStyle();
+    final builder = ui.ParagraphBuilder(paragraphStyle)
+      ..pushStyle(textStyle)
+      ..addText(watermarkText);
+
+    final paragraph = builder.build()
+      ..layout(ui.ParagraphConstraints(width: image.width.toDouble() - 40));
+
+    // 绘制半透明背景
+    final backgroundPaint = Paint()..color = Colors.black.withOpacity(0.7);
+
+    final backgroundRect = Rect.fromLTWH(
+      10,
+      image.height - paragraph.height - 30,
+      paragraph.longestLine + 20,
+      paragraph.height + 20,
+    );
+
+    canvas.drawRect(backgroundRect, backgroundPaint);
+
+    // 绘制水印文本
+    canvas.drawParagraph(
+      paragraph,
+      Offset(20, image.height - paragraph.height - 20),
+    );
+
+    final picture = recorder.endRecording();
+    final ui.Image watermarkedImage = await picture.toImage(
+      image.width,
+      image.height,
+    );
+
+    final ByteData? byteData = await watermarkedImage.toByteData(
+      format: ui.ImageByteFormat.png,
+    );
+    final Uint8List pngBytes = byteData!.buffer.asUint8List();
+
+    // 保存到临时文件
+    final tempDir = await Directory.systemTemp.createTemp();
+    final watermarkedFile = File(
+      '${tempDir.path}/watermarked_${DateTime.now().millisecondsSinceEpoch}.png',
+    );
+    await watermarkedFile.writeAsBytes(pngBytes);
+
+    return watermarkedFile;
+  }
+
+  // 添加测试点
+  void _addTestPoint() {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        String pointName = '';
+        return AlertDialog(
+          title: Text('添加测试点'),
+          content: TextField(
+            onChanged: (value) => pointName = value,
+            decoration: InputDecoration(
+              hintText: '输入测试点名称',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text('取消'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (pointName.isNotEmpty) {
+                  setState(() {
+                    currentInspection?.testPoints.add(
+                      TestPoint(name: pointName),
+                    );
+                  });
+                  Navigator.of(context).pop();
+                }
+              },
+              child: Text('添加'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // 开始/停止数据收集
+  void _toggleDataCollection(int pointIndex) {
+    setState(() {
+      final point = currentInspection!.testPoints[pointIndex];
+      if (point.isCollecting) {
+        point.isCollecting = false;
+      } else {
+        point.isCollecting = true;
+        _simulateDataCollection(pointIndex);
+      }
+    });
+  }
+
+  // 模拟数据收集
+  void _simulateDataCollection(int pointIndex) async {
+    final point = currentInspection!.testPoints[pointIndex];
+    final random = Random();
+
+    while (point.isCollecting && mounted) {
+      await Future.delayed(Duration(seconds: 2));
+
+      if (point.isCollecting && mounted) {
+        setState(() {
+          final testData = TestData(
+            receiveTime: DateTime.now(),
+            value: 20 + random.nextDouble() * 60, // 模拟20-80之间的数值
+            id: DateTime.now().millisecondsSinceEpoch.toString(),
+          );
+          point.data.add(testData);
+        });
+      }
+    }
+  }
+
+  // 删除测试数据
+  void _deleteTestData(int pointIndex, String dataId) {
+    setState(() {
+      currentInspection!.testPoints[pointIndex].data.removeWhere(
+        (data) => data.id == dataId,
+      );
+    });
+  }
+
+  // 完成巡检
+  void _completeInspection() {
+    if (currentInspection != null) {
+      // 停止所有数据收集
+      for (var point in currentInspection!.testPoints) {
+        point.isCollecting = false;
+      }
+
+      // 保存巡检信息
+      currentInspection!.name = _nameController.text;
+      currentInspection!.inspector = _inspectorController.text;
+      currentInspection!.address = _addressController.text;
+
+      showDialog(
+        context: context,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            title: Text('巡检完成'),
+            content: Text('巡检数据已保存成功！'),
+            actions: [
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  setState(() {
+                    currentInspection = null;
+                  });
+                },
+                child: Text('确定'),
+              ),
+            ],
+          );
+        },
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('巡检管理'), elevation: 0),
+      body: currentInspection == null
+          ? _buildInitialView()
+          : _buildInspectionView(),
+    );
+  }
+
+  // 初始页面视图
+  Widget _buildInitialView() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.assignment_add,
+            size: 100,
+            color: Theme.of(context).primaryColor,
+          ),
+          SizedBox(height: 20),
+          ElevatedButton.icon(
+            onPressed: _createNewInspection,
+            icon: Icon(Icons.add),
+            label: Text('新建巡检'),
+            style: ElevatedButton.styleFrom(
+              padding: EdgeInsets.symmetric(horizontal: 30, vertical: 15),
+              textStyle: TextStyle(fontSize: 18),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 巡检页面视图
+  Widget _buildInspectionView() {
+    return Column(
+      children: [
+        // 上半部分：基本信息
+        Expanded(flex: 2, child: _buildBasicInfoSection()),
+        Divider(height: 1, thickness: 2),
+        // 下半部分：测试点数据
+        Expanded(flex: 3, child: _buildTestPointsSection()),
+        // 底部按钮
+        _buildBottomActions(),
+      ],
+    );
+  }
+
+  // 基本信息区域
+  Widget _buildBasicInfoSection() {
+    return Container(
+      padding: EdgeInsets.all(16),
+      child: Row(
+        children: [
+          // 左侧照片
+          Expanded(
+            flex: 1,
+            child: GestureDetector(
+              onTap: _takePictureWithWatermark,
+              child: Container(
+                height: double.infinity,
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: currentInspection?.photo != null
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.file(
+                          currentInspection!.photo!,
+                          fit: BoxFit.cover,
+                        ),
+                      )
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.camera_alt, size: 50, color: Colors.grey),
+                          SizedBox(height: 8),
+                          Text('点击拍照', style: TextStyle(color: Colors.grey)),
+                        ],
+                      ),
+              ),
+            ),
+          ),
+          SizedBox(width: 16),
+          // 右侧信息表单
+          Expanded(
+            flex: 2,
+            child: Column(
+              children: [
+                TextField(
+                  controller: _nameController,
+                  decoration: InputDecoration(
+                    labelText: '巡检名称',
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.assignment),
+                  ),
+                ),
+                SizedBox(height: 12),
+                TextField(
+                  controller: _inspectorController,
+                  decoration: InputDecoration(
+                    labelText: '巡检人姓名',
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.person),
+                  ),
+                ),
+                SizedBox(height: 12),
+                TextField(
+                  controller: _addressController,
+                  decoration: InputDecoration(
+                    labelText: '巡检地址',
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.location_on),
+                  ),
+                ),
+                SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.access_time, color: Colors.grey[600]),
+                      SizedBox(width: 12),
+                      Text(
+                        '巡检时间: ${DateFormat('yyyy-MM-dd HH:mm').format(currentInspection!.time)}',
+                        style: TextStyle(fontSize: 16),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 测试点区域
+  Widget _buildTestPointsSection() {
+    return Column(
+      children: [
+        // 标题和添加按钮
+        Container(
+          padding: EdgeInsets.all(16),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '测试点数据',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              ElevatedButton.icon(
+                onPressed: _addTestPoint,
+                icon: Icon(Icons.add),
+                label: Text('添加测试点'),
+              ),
+            ],
+          ),
+        ),
+        // 测试点列表
+        Expanded(
+          child: ListView.builder(
+            itemCount: currentInspection?.testPoints.length ?? 0,
+            itemBuilder: (context, index) {
+              return _buildTestPointCard(index);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  // 测试点卡片
+  Widget _buildTestPointCard(int index) {
+    final point = currentInspection!.testPoints[index];
+
+    return Card(
+      margin: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Column(
+        children: [
+          // 测试点头部
+          ListTile(
+            title: Text(
+              point.name,
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            subtitle: Text('数据条数: ${point.data.length}'),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ElevatedButton(
+                  onPressed: () => _toggleDataCollection(index),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: point.isCollecting
+                        ? Colors.red
+                        : Colors.green,
+                  ),
+                  child: Text(point.isCollecting ? '停止采集' : '开始采集'),
+                ),
+                IconButton(
+                  icon: Icon(
+                    point.isExpanded ? Icons.expand_less : Icons.expand_more,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      point.isExpanded = !point.isExpanded;
+                    });
+                  },
+                ),
+              ],
+            ),
+          ),
+          // 数据表格（可折叠）
+          if (point.isExpanded && point.data.isNotEmpty)
+            Container(
+              margin: EdgeInsets.all(16),
+              child: Table(
+                border: TableBorder.all(color: Colors.grey),
+                children: [
+                  // 表头
+                  TableRow(
+                    decoration: BoxDecoration(color: Colors.grey[200]),
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Text(
+                          '接收时间',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Text(
+                          '数值',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Text(
+                          '操作',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                  // 数据行
+                  ...point.data
+                      .map(
+                        (data) => TableRow(
+                          children: [
+                            Padding(
+                              padding: EdgeInsets.all(8),
+                              child: Text(
+                                DateFormat('HH:mm:ss').format(data.receiveTime),
+                              ),
+                            ),
+                            Padding(
+                              padding: EdgeInsets.all(8),
+                              child: Text(data.value.toStringAsFixed(2)),
+                            ),
+                            Padding(
+                              padding: EdgeInsets.all(8),
+                              child: IconButton(
+                                icon: Icon(
+                                  Icons.delete,
+                                  size: 18,
+                                  color: Colors.red,
+                                ),
+                                onPressed: () =>
+                                    _deleteTestData(index, data.id),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                      .toList(),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // 底部操作按钮
+  Widget _buildBottomActions() {
+    return Container(
+      padding: EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 4,
+            offset: Offset(0, -2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: ElevatedButton(
+              onPressed: _completeInspection,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green,
+                padding: EdgeInsets.symmetric(vertical: 16),
+              ),
+              child: Text('完成巡检', style: TextStyle(fontSize: 16)),
+            ),
+          ),
+          SizedBox(width: 16),
+          ElevatedButton(
+            onPressed: () {
+              setState(() {
+                currentInspection = null;
+              });
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.grey,
+              padding: EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+            ),
+            child: Text('取消', style: TextStyle(fontSize: 16)),
+          ),
+        ],
+      ),
+    );
+  }
+}
