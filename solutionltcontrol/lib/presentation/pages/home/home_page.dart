@@ -35,7 +35,7 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final List<Widget> _pages = [
-      Center(child: _buildHomePage()),
+      Center(child: DeviceMonitorScreen()),
       Center(child: InspectionPage()),
       Center(child: ScanPage(multi: widget.pipeline.multiManager)),
       Center(child: Text("导出页面")),
@@ -63,9 +63,5 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
     );
-  }
-
-  Widget _buildHomePage() {
-    return DeviceMonitorScreen();
   }
 }

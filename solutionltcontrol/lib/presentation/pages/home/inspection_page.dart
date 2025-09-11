@@ -9,6 +9,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import '../../../../services/data/data_processor.dart';
+import 'package:provider/provider.dart';
 
 // 数据模型
 class TestData {
@@ -320,6 +322,11 @@ class _InspectionPageState extends State<InspectionPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final processor = context.watch<SimpleDataProcessor>();
+    final ncount = processor.listDeviceGroupData.length;
+
     return Scaffold(
       appBar: AppBar(title: Text('巡检管理'), elevation: 0),
       body: currentInspection == null
