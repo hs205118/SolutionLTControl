@@ -5,9 +5,10 @@ import 'package:geocoding/geocoding.dart' hide Location;
 import 'package:intl/intl.dart';
 import 'dart:io';
 import 'dart:math';
-import 'dart:ui' as ui;
-import 'package:flutter/services.dart';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 
 // 数据模型
 class TestData {
@@ -26,10 +27,10 @@ class TestPoint {
 
   TestPoint({
     required this.name,
-    List<TestData> data = const [], // ⚡️ 注意：这里不用 this.data
+    List<TestData> data = const [],
     this.isCollecting = false,
     this.isExpanded = true,
-  }) : data = List.from(data); // ✅ 拷贝一份，避免引用同一个 List
+  }) : data = List.from(data);
 }
 
 class InspectionInfo {
@@ -46,8 +47,8 @@ class InspectionInfo {
     this.inspector = '',
     this.address = '',
     required this.time,
-    List<TestPoint> testPoints = const [],
-  }) : testPoints = List.from(testPoints);
+    List<TestPoint>? testPoints,
+  }) : testPoints = testPoints != null ? List.from(testPoints) : [];
 }
 
 class InspectionPage extends StatefulWidget {
@@ -152,6 +153,7 @@ class _InspectionPageState extends State<InspectionPage> {
     );
 
     final paragraphStyle = ui.ParagraphStyle();
+
     final builder = ui.ParagraphBuilder(paragraphStyle)
       ..pushStyle(textStyle)
       ..addText(watermarkText);
@@ -354,22 +356,29 @@ class _InspectionPageState extends State<InspectionPage> {
 
   // 巡检页面视图
   Widget _buildInspectionView() {
-    return Column(
-      children: [
-        // 上半部分：基本信息
-        Expanded(flex: 2, child: _buildBasicInfoSection()),
-        Divider(height: 1, thickness: 2),
-        // 下半部分：测试点数据
-        Expanded(flex: 3, child: _buildTestPointsSection()),
-        // 底部按钮
-        _buildBottomActions(),
-      ],
+    return DefaultTabController(
+      length: 2, // 这里只有2个Tab
+      child: Column(
+        children: [
+          const TabBar(
+            tabs: [
+              Tab(text: "基本信息"),
+              Tab(text: "测试点"),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [_buildBasicInfoSection(), _buildTestPointsSection()],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   // 基本信息区域
   Widget _buildBasicInfoSection() {
-    return Container(
+    return SingleChildScrollView(
       padding: EdgeInsets.all(16),
       child: Row(
         children: [
@@ -379,7 +388,7 @@ class _InspectionPageState extends State<InspectionPage> {
             child: GestureDetector(
               onTap: _takePictureWithWatermark,
               child: Container(
-                height: double.infinity,
+                height: 200,
                 decoration: BoxDecoration(
                   border: Border.all(color: Colors.grey),
                   borderRadius: BorderRadius.circular(8),
@@ -395,9 +404,12 @@ class _InspectionPageState extends State<InspectionPage> {
                     : Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.camera_alt, size: 50, color: Colors.grey),
+                          Icon(Icons.camera_alt, size: 40, color: Colors.grey),
                           SizedBox(height: 8),
-                          Text('点击拍照', style: TextStyle(color: Colors.grey)),
+                          Text(
+                            '点击拍照',
+                            style: TextStyle(color: Colors.grey, fontSize: 12),
+                          ),
                         ],
                       ),
               ),
@@ -411,45 +423,67 @@ class _InspectionPageState extends State<InspectionPage> {
               children: [
                 TextField(
                   controller: _nameController,
+                  style: TextStyle(fontSize: 14),
                   decoration: InputDecoration(
                     labelText: '巡检名称',
+                    labelStyle: TextStyle(fontSize: 12),
                     border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.assignment),
+                    prefixIcon: Icon(Icons.assignment, size: 18),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                   ),
                 ),
                 SizedBox(height: 12),
                 TextField(
                   controller: _inspectorController,
+                  style: TextStyle(fontSize: 14),
                   decoration: InputDecoration(
                     labelText: '巡检人姓名',
+                    labelStyle: TextStyle(fontSize: 12),
                     border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.person),
+                    prefixIcon: Icon(Icons.person, size: 18),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                   ),
                 ),
                 SizedBox(height: 12),
                 TextField(
                   controller: _addressController,
+                  style: TextStyle(fontSize: 14),
                   decoration: InputDecoration(
                     labelText: '巡检地址',
+                    labelStyle: TextStyle(fontSize: 12),
                     border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.location_on),
+                    prefixIcon: Icon(Icons.location_on, size: 18),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                   ),
                 ),
                 SizedBox(height: 12),
                 Container(
                   width: double.infinity,
-                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                   decoration: BoxDecoration(
                     border: Border.all(color: Colors.grey),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.access_time, color: Colors.grey[600]),
+                      Icon(
+                        Icons.access_time,
+                        color: Colors.grey[600],
+                        size: 18,
+                      ),
                       SizedBox(width: 12),
                       Text(
                         '巡检时间: ${DateFormat('yyyy-MM-dd HH:mm').format(currentInspection!.time)}',
-                        style: TextStyle(fontSize: 16),
+                        style: TextStyle(fontSize: 14),
                       ),
                     ],
                   ),
