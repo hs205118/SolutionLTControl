@@ -1,0 +1,131 @@
+﻿@model LTControlServer.Service.Dto.NoticeConfigDto
+@{
+    ViewBag.Title = "Edit";
+    Layout = "~/Areas/Adm/Views/Shared/_Layout_Body.cshtml";
+}
+
+@section Scripts{
+    <script>
+        $("#submitForm").validate({
+            submitHandler: LTControlServer.buttonLoading,
+            rules: {
+                Notice: {
+                    maxlength:200
+                }
+            },
+            messages: {
+                Notice: {
+                    maxlength:"最大长度不能超过200"
+                }
+            }
+        });
+    </script>
+}
+<div class="row">
+    <div class="col-lg-12">
+        <section class="panel">
+            <header class="panel-heading">
+                通知管理
+                @{ 
+                  
+                }
+               
+            </header>
+            <div class="panel-body">
+                <div class="form">
+                    <form class="cmxform form-horizontal tasi-form" id="submitForm" method="POST" action="@Request.Url.PathAndQuery" novalidate="novalidate">
+                        @{
+                            if (!ViewData.ModelState.IsValid)
+                            {
+                                <div class="alert alert-danger alert-dismissable">
+                                    <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
+                                    @string.Format("操作失败：{0}", ViewData.ModelState["Error"].Errors[0].ErrorMessage)
+                                </div>
+                            }
+                        }
+
+                        @Html.HiddenFor(item => item.Id, new { @class = "form-control" })
+
+                        <div class="form-group ">
+                            <p style="color:red; font-weight:bold">您配置的该通知信息将出现在游客通过公众号扫码时显示的标题！</p>
+                            @Html.LabelFor(item => item.DownloadTitle, new { @class = "control-label col-lg-1" })
+                            <div class="col-lg-11">
+                                @Html.TextBoxFor(item => item.DownloadTitle, new { @class = "form-control", id = "DownloadTitle" })
+                            </div>
+                        </div>
+
+                        <div class="form-group ">
+                            <p style="color:red; font-weight:bold">您配置的该通知信息将出现在游客通过公众号扫码时显示的文本！</p>
+                            @Html.LabelFor(item => item.DownloadContent, new { @class = "control-label col-lg-1" })
+                            <div class="col-lg-11">
+                                @Html.TextBoxFor(item => item.DownloadContent, new { @class = "form-control", id = "DownloadContent" })
+                            </div>
+                        </div>
+
+                        <div class="form-group ">
+                            <p style="color:red; font-weight:bold">您配置的该通知信息将出现在游客扫码后照片不显示的时候出现！</p>
+
+                            @Html.LabelFor(item => item.Notice, new { @class = "control-label col-lg-1" })
+                            <div class="col-lg-11">
+                                @Html.TextBoxFor(item => item.Notice, new { @class = "form-control", id = "Notice" })
+                            </div>
+                        </div>
+
+                        <div class="form-group ">
+                            <p style="color:red; font-weight:bold">您配置的该通知信息将出现在未支付费用前出现！</p>
+
+                            @Html.LabelFor(item => item.NoticeNoPay, new { @class = "control-label col-lg-1" })
+                            <div class="col-lg-11">
+                                @Html.TextBoxFor(item => item.NoticeNoPay, new { @class = "form-control", id = "NoticeNoPay" })
+                            </div>
+                        </div>
+
+                        <div class="form-group ">
+                            <p style="color:red; font-weight:bold">您配置的该通知信息将出现在已支付费用后出现！</p>
+
+                            @Html.LabelFor(item => item.NoticeHavePay, new { @class = "control-label col-lg-1" })
+                            <div class="col-lg-11">
+                                @Html.TextBoxFor(item => item.NoticeHavePay, new { @class = "form-control", id = "NoticeHavePay" })
+                            </div>
+                        </div>
+                        <div class="form-group ">
+                            <p style="color:red; font-weight:bold">您配置的该通知信息将出现在文件删除后出现！</p>
+
+                            @Html.LabelFor(item => item.NoticeFileDeleted, new { @class = "control-label col-lg-1" })
+                            <div class="col-lg-11">
+                                @Html.TextBoxFor(item => item.NoticeFileDeleted, new { @class = "form-control", id = "NoticeFileDeleted" })
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <p style="color:red; font-weight:bold">
+                                如果您启用了该设置，当天的照片游客只有在这个点之后扫码才能显示已上传
+                            </p>
+
+                            @Html.LabelFor(item => item.EnablePhotoDelay, "启用延时显示", new { @class = "control-label col-lg-1" })
+                            <div class="col-lg-2">
+                                @Html.CheckBoxFor(item => item.EnablePhotoDelay, new { @id = "EnablePhotoDelay" })
+                            </div>
+
+                            @Html.LabelFor(item => item.PhotoDelayTime, "当天底片开放时间", new { @class = "control-label col-lg-1" })
+                            <div class="col-lg-2">
+                                @Html.TextBoxFor(item => item.PhotoDelayTime, "{0:HH\\:mm}", new
+                           {
+                               @class = "form-control",
+                               @type = "time",   // HTML5 time 控件
+                               @id = "PhotoDelayTime"
+                           })
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <div class="col-lg-offset-2 col-lg-10">
+                                <button class="btn btn-success" type="submit">保存</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>

@@ -1,0 +1,216 @@
+﻿@using System.Text
+@using LTControlServer.Service.Dto
+
+@{
+    Layout = "/Areas/Adm/Views/Shared/_Layout_Body.cshtml";
+}
+
+
+
+@section Scripts{
+    <script type="text/javascript" src="~/Template/Admin/LTControlServer/js/date/WdatePicker.js"></script>
+    <script type="text/javascript" src="~/Template/Admin/LTControlServer/js/highcharts.js"></script>
+    @*@Scripts.Render("~/JS/Admin/LTControlServer/OrderStatistics")*@
+    @{
+        <script>
+            $(function () {
+                getCurUserList();
+            });
+
+            function getCurUserList() {
+                $.ajax({
+                    type: 'get',
+                    url: '/Adm/User/GetCurentUserList',
+                    success: function (vJsonData) {
+                        var vSelectUserList = document.getElementById('SelectUserList');
+                        for (var vIndex = 0; vIndex < vJsonData.recordsTotal; vIndex++) {
+                            var option = document.createElement("option");
+                            option.value = vJsonData.data[vIndex].Id;
+                            option.innerHTML = vJsonData.data[vIndex].RealName;
+                            if (vIndex == 0) {
+                                option.selected = "selected";
+                            }
+                            vSelectUserList.appendChild(option);
+                        }
+
+                        setTimeDefault();;
+                    },
+                    error: function (arg1) {
+                        alert("获取用户列表异常！" + arg1);
+                    }
+                });
+            }
+
+
+
+            //#region 设置时间的默认值
+            function setTimeDefault() {
+                //首先设置结束时间为当天
+                var tmpDate = new Date();
+                var tmpDateStr = tmpDate.format("yyyy-MM-dd");
+                $("#endTime").val(tmpDateStr);
+
+                var selectcycle = $("#searchCycle  option:selected").val();
+                if (selectcycle == "MONTH") {
+                    //减去12个月
+                    tmpDate.setYear(tmpDate.getFullYear() - 1);
+                    var tmpBeginStr = tmpDate.format("yyyy-MM-dd");
+                    $("#beginTime").val(tmpBeginStr);
+                }
+                else {
+                    var nYear = tmpDate.getFullYear();
+                    var nMonth = tmpDate.getMonth();
+                    if (nMonth == 1) {
+                        //如果是1月，则调一年
+                        tmpDate.setYear(tmpDate.getFullYear() - 1);
+                        tmpDate.setMonth(12);
+                    }
+                    else {
+                        tmpDate.setMonth(tmpDate.getMonth() - 1);
+                    }
+                    var tmpBeginStr = tmpDate.format("yyyy-MM-dd");
+                    $("#beginTime").val(tmpBeginStr);
+                }
+                createChat();
+            }
+
+            //#endregion
+
+            function searchExecute() {
+                createChat();
+            }
+            //#region 图标控件
+            var $showStyle = "line";
+            function createChat() {
+                //定义oChart的布局环境
+                //布局环境组成：X轴、Y轴、数据显示、图标标题
+                var oOptions = {
+
+                    //设置图表关联显示块和图形样式
+                    chart: {
+                        renderTo: 'divChat',  //设置显示的页面块
+                        //type: 'line'                //设置显示的方式
+                        //type: 'column'
+                        type: $showStyle
+                    },
+
+                    //图标标题
+                    title: {
+                        //text: '贷款统计数据'
+                        text: null, //设置null则不显示标题
+                    },
+                    legend: {
+                        layout: 'vertical',
+                        align: 'right',
+                        verticalAlign: 'middle',
+                        borderWidth: 0
+                    },
+                    //x轴
+                    xAxis: {
+                        title: {
+                            text: '时间'
+                        }
+                        //    categories: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+                    },
+
+                    //y轴
+                    yAxis: {
+                        title: { text: '金额（元）' },
+                        min: 0
+                    },
+
+                    //数据列动态添加
+                };
+
+                $(document).ready(function () {
+
+                    oChart = new Highcharts.Chart(oOptions);
+
+                    //异步动态加载数据列
+                    LoadSerie_Ajax();
+                });
+            }
+
+            //异步读取数据并加载到图表
+            function LoadSerie_Ajax() {
+                var usercode = $("#SelectUserList  option:selected").val();
+                var selectcycle = $("#searchCycle  option:selected").val();
+                var starttime = $("#beginTime").val();
+                var endtime = $("#endTime").val();
+                var urlVal = '/Adm/OrderStatistics/GetStatisticsRecord?userid=' + usercode
+                    + "&cycle=" + selectcycle
+                    + "&starttime=" + starttime
+                    + "&endtime=" + endtime
+                    ;
+
+                oChart.showLoading();
+                $.ajax({
+                    url: urlVal,
+                    type: 'POST',
+                    dataType: 'json',
+                    contentType: "application/x-www-form-urlencoded; charset=utf-8",
+                    success: function (rntData) {
+                        var oSeries = {
+                            name: "订单总额数据",
+                            data: rntData[0].rows
+                        };
+                        oChart.addSeries(oSeries);
+
+                        var datavv = rntData[0].xa.split(",");
+                        oChart.xAxis[0].setCategories(datavv);
+
+                    }
+                });
+                oChart.hideLoading();
+            }
+            //#endregion
+        </script>
+
+    }
+
+}
+<div class="row">
+    <div class="col-lg-12">
+        <div class="hidden" id="hidden_filter">
+            @* 把需要搜索的条件放到hidden里面，在table格式化完成的时候直接调用$.html()赋值，免去了在js拼接标签的麻烦 *@
+            <div class="row" style="margin-right:0;">
+
+            </div>
+        </div>
+        <section class="panel">
+            <header class="panel-heading" style="margin-bottom: 10px;">
+                &nbsp;
+                <span class="tools pull-left">
+                    <form class="form-inline" role="form">
+                        <div class="form-group">
+                            <label style="padding-left:30px;">账户：</label>
+                            <select name="SelectUserList" id="SelectUserList" style="width: 100px; height: 26px;"></select>
+
+                            <label style="padding-left:30px;">查看方式：</label>
+                            <select name="searchCycle" id="searchCycle" style="width: 100px; height: 26px;" onchange="setTimeDefault()">
+                                <option value="MONTH">按月</option>
+                                <option value="DAY">按天</option>
+                            </select>
+
+                            <label style="padding-left:50px">时间：</label>
+                            <input class="Wdate" style="width: 100px; height: 26px;" type="text" onfocus="WdatePicker({ dateFmt: 'yyyy-MM-dd' })" name="beginTime" id="beginTime" isbegintime="true" />
+                            <em>-</em>
+                            <input class="Wdate" style="width: 100px; height: 26px;" type="text" onfocus="WdatePicker({ dateFmt: 'yyyy-MM-dd'})" name="endTime" id="endTime" isendtime="true" />
+
+                        </div>
+                        <button type="button" class="btn btn-success" name="go_search" onclick="searchExecute()">搜索</button>
+                    </form>
+                </span>
+                <span class="tools pull-right">
+                    <a class="fa fa-repeat box-refresh" href="javascript:;"></a>
+                    <a class="t-close fa fa-times" href="javascript:;"></a>
+                </span>
+            </header>
+            <div class="panel-body">
+                <div>
+                    <div id="divChat" style="width: 100%;height:20%;padding-top:40px"></div>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>

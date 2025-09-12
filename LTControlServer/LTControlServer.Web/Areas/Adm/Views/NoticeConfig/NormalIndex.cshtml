@@ -1,0 +1,167 @@
+﻿@using System.Text
+@using LTControlServer.Service.Dto
+
+@{
+    Layout = "/Areas/Adm/Views/Shared/_Layout_Body.cshtml";
+}
+@section StylesBefore{
+    @Styles.Render("~/Template/Admin/LTControlServer/Css/DataTable")
+}
+@section Scripts{
+    @Scripts.Render("~/JS/Admin/LTControlServer/DataTable")
+    <script>
+        var grid = null;
+        function reload() {
+            $("#go_search").trigger("click");
+        }
+
+        $(function() {
+            var cols = [
+                { data: "Id", orderable: false },
+                { data: "UserRealName", name: "UserRealName", orderable: false },
+
+                {
+                    data: "EnablePhotoDelay",
+                    orderable: false,
+                    render: function (data, type, row) {
+                        return data ? "启用" : "未启用";
+                    }
+                },
+                {
+                    data: "PhotoDelayTime",
+                    orderable: false,
+                    render: function (data, type, row) {
+                        if (!row.EnablePhotoDelay) {
+                            return ""; // 未启用时直接空
+                        }
+                        if (!data) {
+                            return "";
+                        }
+                        var dt = parseDateValue(data);
+                        if (!dt) return "e";
+
+                        return dt.toLocaleTimeString('zh-CN', {
+                            hour: 'numeric',
+                            minute: '2-digit',
+                            hour12: true
+                        });
+                    }
+                },
+
+                
+                { data: "DownloadTitle", name: "DownloadTitle", orderable: false },
+                { data: "DownloadContent", name: "DownloadContent", orderable: false },
+
+                { data: "Notice", name: "Notice", orderable: false },
+                { data: "NoticeNoPay", name: "NoticeNoPay", orderable: false },
+                { data: "NoticeHavePay", name: "NoticeHavePay", orderable: false },
+                { data: "NoticeFileDeleted", name: "NoticeFileDeleted", orderable: false }
+            ];
+            var config = {
+                id: "table_server",
+                url: "@Html.Raw(Url.Action("NormalIndexGetList", @ViewContext.RouteData.Values))",
+                columns: cols,
+                //,
+                //order: [[2, "desc"]]
+            };
+            grid = new LTControlServer.grid(config);
+            grid.load();
+
+            $(".box-refresh").click(function() {
+                grid.reload();
+            });
+        });
+
+
+        function parseDateValue(val) {
+            if (!val) return null;
+
+            // 1. 处理 /Date(1756819620000)/
+            var match = /\/Date\((\d+)\)\//.exec(val);
+            if (match) {
+                return new Date(parseInt(match[1], 10));
+            }
+
+            // 2. 处理 ISO8601 (2025-09-02T16:00:00)
+            var dt = new Date(val);
+            if (!isNaN(dt.getTime())) {
+                return dt;
+            }
+
+            return null;
+        }
+    </script>
+}
+<div class="row">
+    <div class="col-lg-12">
+        <div class="hidden" id="hidden_filter">
+            @* 把需要搜索的条件放到hidden里面，在table格式化完成的时候直接调用$.html()赋值，免去了在js拼接标签的麻烦 *@
+            <div class="row" style="margin-right:0;">
+                <form class="form-inline" role="form">
+                    <div class="form-group">
+                        <label class="sr-only" for="keywords">关键字</label>
+                        <input type="text" class="form-control" id="keywords" name="keywords" placeholder="用户名" maxlength="20" />
+                    </div>
+                    <button type="button" class="btn btn-success" name="go_search">搜索</button>
+                </form>
+            </div>
+        </div>
+        <section class="panel">
+            <header class="panel-heading" style="margin-bottom: 10px;">
+                &nbsp;
+                <span class="tools pull-left">
+                    @if (ViewBag.MyButtons != null)
+                    {
+                        List<MenuDto> btns = ViewBag.MyButtons;
+                        StringBuilder sb = new StringBuilder();
+                        foreach (var btn in btns)
+                        {
+                            sb.AppendFormat("<button type=\"button\" class=\"btn btn-success m-b-10\" onclick=\"LTControlServer.goAction(this,  '{0}', '{1}','{2}', '{3}',grid)\">{4}</button>&nbsp;&nbsp;", ViewContext.RouteData.Values["moudleId"], btn.ParentId, btn.Id, btn.Url, btn.Name);
+                        }
+                        @(new MvcHtmlString(sb.ToString()))
+                    }
+                </span>
+                <span class="tools pull-right">
+                    <a class="fa fa-repeat box-refresh" href="javascript:;"></a>
+                    <a class="t-close fa fa-times" href="javascript:;"></a>
+                </span>
+            </header>
+            <table id="table_server" class="table responsive-data-table data-table table-hover">
+                <thead>
+                    <tr>
+                        <th style="width: 40px;">
+                            选择
+                        </th>
+                        <th>
+                            账户名字
+                        </th>
+                        <th>
+                            启用延迟
+                        </th>
+                        <th>
+                            延迟时间
+                        </th>
+                        <th>
+                            公众号照片标题
+                        </th>
+                        <th>
+                            公众号照片内容
+                        </th>
+                        <th>
+                            未上传底片通知
+                        </th>
+                        <th>
+                            未支付前通知
+                        </th>
+                        <th>
+                            支付后通知
+                        </th>
+                        <th>
+                            删除后通知
+                        </th>
+                    </tr>
+                </thead>
+            </table>
+        </section>
+    </div>
+</div>
