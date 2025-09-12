@@ -1,0 +1,281 @@
+﻿@using System.Web.Optimization
+@{
+    Layout = null;
+}
+
+@Scripts.Render("~/js/front/web/home")
+
+<script>
+            $(function ()
+            {
+                @* 页面开始加载，则去判断这个是否关注微信公众号 *@
+                //GetCode();
+            });
+
+            @* 先获取code，让用户授权 *@
+            function GetCode() {
+                $.ajax({
+                    type: 'post',
+                    data: {
+                        id: "@ViewBag.id"
+                    },
+                    url: '/Home/GetCode',
+                    success: function (vJsonData) {
+                        if (vJsonData.error) {
+                            alert("获取Code失败.ErrorMsg:" + vJsonData.msg)
+                        }
+                        else {
+                            @* 根据返回的url，去微信获取授权，并回调函数GetCodeCallback，调用完后，因为GetCodeCallback返回了一个新的视图，则去刷新页面 *@
+                            location.href = vJsonData.url;
+                        }
+                    },
+                    error: function (arg1) {
+                        alert("获取Code异常，请联系我们获取帮助！" + arg1);
+                    }
+                });
+            }
+</script>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="keywords" content="相片分享下载" />
+    <meta name="description" content="相片分享下载" />
+    <meta name="author" content="LTControlServer" />
+    <title>相片分享下载</title>
+    @* core CSS *@
+    @Styles.Render("~/css/front/web/home")
+    @*[if lt IE 9]>
+        <script src="https://oss.maxcdn.com/libs/html5shiv/3.7.0/html5shiv.js"></script>
+        <script src="https://oss.maxcdn.com/libs/respond.js/1.3.0/respond.min.js"></script>
+        <![endif]*@
+    <link rel="shortcut icon" href="/images/ico/favicon.ico" />
+    <link rel="apple-touch-icon-precomposed" sizes="144x144" href="/images/ico/apple-touch-icon-144-precomposed.png" />
+    <link rel="apple-touch-icon-precomposed" sizes="114x114" href="/images/ico/apple-touch-icon-114-precomposed.png" />
+    <link rel="apple-touch-icon-precomposed" sizes="72x72" href="/images/ico/apple-touch-icon-72-precomposed.png" />
+    <link rel="apple-touch-icon-precomposed" href="/images/ico/apple-touch-icon-57-precomposed.png" />
+
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+        }
+
+        .background {
+    background-image: url('/Template/front/web/images/QRCodeBg.jpg?version=20241001'); /* 背景图片 */
+    background-size: contain; /* 使背景图片保持比例并完全显示 */
+    background-position: center; /* 背景图片居中 */
+    background-repeat: no-repeat; /* 防止背景图片重复 */
+    height: 76vh; /* 高度设置为视口高度的76% */
+    width: 100%; /* 宽度自适应屏幕 */
+    position: relative; /* 为绝对定位的子元素提供定位上下文 */
+    overflow: hidden; /* 隐藏溢出的部分 */
+    display: flex; /* 使用 Flexbox 布局 */
+    flex-direction: row; /* 水平排列子元素 */
+    align-items: center; /* 垂直居中对齐 */
+    justify-content: center; /* 水平居中对齐 */
+}
+
+.background2 {
+    background-image: url('/Template/front/web/images/help.gif'); /* 将此路径替换为你的 GIF 图像的路径 */
+    background-size: contain; /* 背景图像覆盖整个容器 */
+    background-position: center; /* 背景图像居中 */
+    background-repeat: no-repeat; /* 防止背景图像重复 */
+    height: 76vh; /* 高度设置为视口高度的76% */
+    width: 100%; /* 宽度自适应屏幕 */
+    position: relative; /* 为绝对定位的子元素提供定位上下文 */
+    overflow: hidden; /* 隐藏溢出的部分 */
+    display: flex; /* 使用 Flexbox 布局 */
+    flex-direction: row; /* 水平排列子元素 */
+    align-items: flex-start; /* 顶部对齐 */
+    justify-content: center; /* 水平居中对齐 */
+}
+
+.overlay-image2 {
+    position: absolute; /* 绝对定位 */
+    top: 38%; /* 根据需要调整顶部位置 */
+    left: 30%; /* 水平居中 */
+    transform: translateX(-50%); /* 使元素居中对齐 */
+    max-width: 45%; /* 设置 overlay-image 的最大宽度 */
+    max-height: 45%; /* 设置 overlay-image 的最大高度 */
+    width: 100%; /* 确保 overlay-image 的宽度 */
+    height: auto; /* 让高度自动适应宽度 */
+    margin: 0; /* 去掉左右间距 */
+    z-index: 1; /* 确保 overlay-image 在背景之上 */
+}
+
+.overlay-image {
+    max-width: 45%; /* 设置 overlay-image 的最大宽度 */
+    max-height: 50%; /* 设置 overlay-image 的最大高度 */
+    width: 100%; /* 确保 overlay-image 的宽度 */
+    height: auto; /* 让高度自动适应宽度 */
+    margin: 0 10px; /* 添加左右间距 */
+    z-index: 1; /* 确保 overlay-image 在背景之上 */
+}
+
+.gif-image {
+    max-width: 35%; /* 设置 gif-image 的最大宽度，稍微小一点 */
+    max-height: 45%; /* 设置 gif-image 的最大高度，稍微小一点 */
+    width: 100%; /* 确保 gif-image 的宽度 */
+    height: auto; /* 让高度自动适应宽度 */
+    margin: 0 10px; /* 添加左右间距 */
+    z-index: 2; /* 确保 gif-image 在背景和 overlay-image 之上 */
+}
+    </style>
+</head>
+@*/head*@
+
+<body class="homepage">
+    <header id="header">
+    </header>@*/header*@
+
+    <section id="middle">
+        <div class="container">
+            <div class="row">
+                @*图片显示开始*@
+                <div class="col-sm-6 wow fadeInDown">
+                    <div align="center" style="text-align: center;">
+
+                        @{
+                            if (!ViewData.ModelState.IsValid)
+                            {
+                                @*链接错误或者照片不存在，显示固定图片*@
+                                if (@ViewBag.fileDeleted)
+                                {
+                                    <img src="~/Images/FileDeleted.jpg" alt="" class="img-responsive">
+                                }
+                                else
+                                {
+                                    <img src="~/Images/FileNotUpload.jpg" alt="" class="img-responsive">
+                                }
+                            }
+                            else
+                            {
+                                if (@ViewBag.needFocus)
+                                {
+									@*
+                                    <div class="background">
+                                        后台加载图片
+                                        <img src="@Html.Raw(Url.Action("GetQRCodeImage", "Home", new {id=@ViewBag.id}))" alt="" class="overlay-image">
+										
+                                    </div>
+									*@
+									
+                                     <div class="background2">
+                                        @*后台加载图片*@
+                                        <img src="@Html.Raw(Url.Action("GetQRCodeImage", "Home", new {id=@ViewBag.id}))" alt="" class="overlay-image2">
+                                    </div>
+                                }
+                                else
+                                {
+                                    @*后台加载图片*@
+                                    <img src="@Html.Raw(Url.Action("GetImage", "WebchatPay", new {id=@ViewBag.id}))" alt="" class="img-responsive">
+                                }
+
+                            }
+                        }
+                    </div>
+                </div>@*/.col-sm-6*@
+                @*图片显示结束*@
+                @*图片编号和支付/下载按钮开始*@
+                @{
+                    if (!ViewData.ModelState.IsValid
+                        @*如果是需要关注的页面*@
+                        || @ViewBag.needFocus)
+                    {
+                        @*有错误，什么都不显示*@
+                    }
+                    else
+                    {
+                        @*没有错误，先显示图片扫描到的编号*@
+                        <div class="col-sm-6 wow fadeInDown" style="margin-top:10px">
+                            <input type="text" class="form-control" id="a" name="a" value="@ViewBag.id"
+                                   readonly="readonly">
+                        </div>
+                        @*再根据当前应该显示支付按钮还是下载按钮*@
+                        <div class="col-sm-6 wow fadeInDown">
+                            @{
+                                if (@ViewBag.ispay)
+                                {
+                                    <div style="text-align: center; padding: 20px; font-size: 16px; font-weight: bold;">
+                                        <p>高清原图下载</p>
+                                        <p><lable>@ViewBag.price</lable>元</p>
+                                        <a href="javascript:void(0)" onclick="ExecutePay()" style="background:#3CB371" class="btn btn-primary button-buy" data-product-mode="JN" data-sku="JN242414001">
+                                            微信支付
+                                        </a>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div style="text-align: center; padding: 20px; font-size: 16px; font-weight: bold;">
+                                        @*<a href="@Html.Raw(Url.Action("Download", "WebchatPay", new {id=@ViewBag.id}))"   class="btn btn-primary button-buy" data-product-mode="JN" data-sku="JN242414001">
+                                                下载
+                                            </a>
+                                                                            <p style="font-size: 20px;margin-top:8px;">（点击“下载”或长按照片保存图片）</p>
+                                        *@
+                                        <p style="font-size: 20px;margin-top:8px;">（长按照片保存图片）</p>
+                                    </div>
+                                }
+                            }
+                        </div>
+                    }
+                }
+                @*图片编号和支付/下载按钮开始*@
+
+            </div>
+        </div>@*/.container*@
+        <div class="container">
+            <div>
+                @{
+                    if (@ViewBag.notice != "" && @ViewBag.notice != null)
+                    {
+                        <div class="alert alert-danger alert-dismissable" style="margin-top:10px">
+                            @string.Format("{0}", @ViewBag.notice)
+                        </div>
+                    }
+
+                }
+            </div>
+            <div class="wow fadeInDown">
+                @{
+                    if (!ViewData.ModelState.IsValid)
+                    {
+                        @*<p class="lead">主流时代的照片，咔！那上一秒瞬间的幸福记录下美好的生活，收藏它将是你未来无价之宝的美美回忆。 </p>*@
+                    }
+                    else if (@ViewBag.needFocus)
+                    {
+                        @*需要关注，do nothing*@
+                    }
+                    else if (@ViewBag.ispay)
+                    {
+                        @*<p class="lead">成功付款后，可进入下载页面下载电子档底片照片。本次交易不支持退款，请确认无误后付款。 旅游在体验惊险刺激的游乐项目时，由于各种客观条件限制，往往无法用自有相机来拍摄自己的游玩过程，我们致力于为摄影服务提升。</p>*@
+                        <p class="lead center" style="color:red">照片保留7天，过期自动删除。</p>
+                    }
+                    else
+                    {
+                        @*<p class="lead">在这个手机照片成为主流的时代，对照片情有独钟的影像爱好者，喜欢拍照，朋友圈分享生活旅游乐趣，希望用传统的照片记录下瞬间的幸福。旅游在体验惊险刺激的游乐项目时，由于各种客观条件限制，往往无法用自有相机来拍摄自己的游玩过程，我们致力于为摄影服务提升。 </p>*@
+                        <p class="lead center" style="color:red">照片保留7天，过期自动删除。</p>
+                    }
+                }
+
+            </div>
+        </div><!--/.container-->
+    </section>@*/#middle*@
+
+
+    <footer id="footer" class="midnight-blue">
+        <div class="container">
+            <div class="row">
+                <div class="col-sm-6">
+                    &copy 2019 - @DateTime.Now.AddYears(3).Year AI自动美颜打印 网站备案号:
+                    <a style='color:#0072bc;' href="http://beian.miit.gov.cn">桂ICP备19000800号-3</a>
+                </div>
+            </div>
+        </div>
+    </footer>@*/#footer*@
+
+</body>
+</html>

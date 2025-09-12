@@ -1,0 +1,417 @@
+﻿@using System.Web.Optimization
+@{
+    Layout = null;
+}
+
+@Scripts.Render("~/js/front/web/home")
+
+@{
+    if (!ViewBag.isAttention)
+    {
+    <script>
+            var $g_vOrigUrl = "";
+
+            $(function ()
+            {
+                @* 页面开始加载，则去判断这个是否关注微信公众号 *@
+                $g_vOrigUrl = location.href;
+                GetCode();
+            });
+
+            @* 先获取code，让用户授权 *@
+            function GetCode() {
+                alert("2");
+                $.ajax({
+                    type: 'post',
+                    data: {
+                        id: "@ViewBag.id"
+                    },
+                    url: '/Home/GetCode',
+                    success: function (vJsonData) {
+                        alert("3");
+                        if (vJsonData.error) {
+                            alert("获取Code失败.ErrorMsg:" + vJsonData.msg)
+                        }
+                        else {
+                            alert("4");
+                            @* 让微信端去获取Code *@
+                            location.href = vJsonData.url;
+                            setTimeout(function () {
+                                alert($g_vOrigUrl);
+                                location.href = $g_vOrigUrl;
+                                @* 等待200毫秒，然后去检测这个微信用户是否关注了公众号 *@
+                                //CheckHaveAttationWebchat();
+                            }, 1000);
+
+                        }
+                    },
+                    error: function (arg1) {
+                        alert("获取Code异常，请联系我们获取帮助！" + arg1);
+                    }
+                });
+            }
+
+            function CheckHaveAttationWebchat() {
+                alert("aaaaa");
+                $.ajax({
+                    type: 'post',
+                    url: '/Home/CheckHaveAttationWebchat',
+                    success: function (vJsonData) {
+                        if (vJsonData.error) {
+                                @*还没获取到关注公众号信息，则重新加载一次*@
+                            alert("bbbb");
+                            CheckHaveAttationWebchat();
+                        }
+                        else {
+                            alert("ccccc");
+                            //location.href = "/Home/Index/" + "@ViewBag.id";
+
+                                @* 如果已经关注了 *@
+                            if (vJsonData.isAttention) {
+                                    @*如果已经关注，则重新加载该页面，进入支付页面*@
+                                //location.href = $g_vOrigUrl;
+                                //location.reload(true);
+                                //history.back();
+
+                            } else {
+                                    @*否则，进入待关注页面*@
+                                //location.reload(true);
+                            }
+                        }
+                    },
+                    error: function (arg1) {
+                        alert("获取Code异常，请联系我们获取帮助！" + arg1);
+                    }
+                });
+            }
+    </script>
+        } 
+        else {
+        if (!ViewData.ModelState.IsValid)
+        {
+            @*操作无效，不加载脚本*@
+        }
+        else
+        {
+            if (ViewBag.ispay)
+            {
+                @*是支付，加载支付的js脚本*@
+                <script >
+                    $(function() {
+                        var vCode = getQueryString("code");
+                        if (vCode != "" && vCode != null) {
+                            $.ajax({
+                            type: 'post',
+                                data: {
+                                code: vCode,
+                                    id: "@ViewBag.id"
+                                },
+                                url: '/Home/GetWxInfo/',
+                                success: function(vJsonData) {
+                                if (vJsonData.error) {
+                                    alert("获取支付信息失败.ErrorMsg:" + vJsonData.msg)
+                                            }
+                                else {
+                                        @*正常获取，等待支付*@
+                                    }
+                                },
+                                error: function(arg1) {
+                                    alert("获取支付信息异常，请联系我们获取帮助！" + arg1);
+                                }
+                            });
+                        }
+                        else {
+                            $.ajax({
+                                type: 'post',
+                                url: '/Home/GetCode',
+                                success: function(vJsonData) {
+                                    if (vJsonData.error) {
+                                        alert("获取Code失败.ErrorMsg:" + vJsonData.msg)
+                                                }
+                                    else {
+                                        location.href = vJsonData.url;
+                                    }
+                                },
+                                error: function(arg1) {
+                                    alert("获取Code异常，请联系我们获取帮助！" + arg1);
+                                }
+                            });
+                        }
+                    });
+
+                    //获取url的参数
+                    function getQueryString(name) {
+                        var reg = new RegExp("(^|&)" + name + "=([^&]*)(&|$)", "i");
+                        var r = window.location.search.substr(1).match(reg);
+                        if (r != null) return unescape(r[2]); return null;
+                    }
+
+                    function ExecutePay() {
+                        if (typeof WeixinJSBridge == "undefined") {
+                            if (document.addEventListener) {
+                                document.addEventListener('WeixinJSBridgeReady', onBridgeReady, false);
+                            } else if (document.attachEvent) {
+                                document.attachEvent('WeixinJSBridgeReady', onBridgeReady);
+                                document.attachEvent('onWeixinJSBridgeReady', onBridgeReady);
+                            }
+                        } else {
+                            WebchatPay();
+                        }
+                    }
+                    //提交充值数据
+                    function WebchatPay() {
+                        $.ajax({
+                            type: "post",
+                            data: {
+                                id: "@ViewBag.id"
+                            },
+                            url: "/Home/WebchatPay",
+                            success: function(json) {
+                                if (!json.Success) {
+                                    alert("支付失败：" + json.Message);
+                                }
+                                else {
+                                    onBridgeReady(json);
+                                }
+
+                            },
+                            error: function() {
+                                alert("调用微信支付模块失败，请稍后再试。");
+                            }
+                        });
+                    }
+
+
+                    //调用微信支付模块
+                    function onBridgeReady(json) {
+                        WeixinJSBridge.invoke(
+                            'getBrandWCPayRequest', {
+                            "appId": json.appId,     //公众号名称，由商户传入
+                                    "timeStamp": json.timeStamp,         //时间戳，自1970年以来的秒数
+                                    "nonceStr": json.nonceStr, //随机串
+                                    "package": json.packageValue,
+                                    "signType": "MD5",         //微信签名方式:
+                                    "paySign": json.paySign //微信签名
+                                },
+                                function(res) {
+                        if (res.err_msg == "get_brand_wcpay_request:ok") {
+                            location.href = "/Home/Index/" + "@ViewBag.id";
+                        }
+                        else {
+                            alert("支付失败，err_msg：" + res.err_msg);
+                        }
+                    });
+                    }
+                </script>
+            }
+            else
+            {
+                @*是下载，加载下载的脚本*@
+            }
+        }
+    }
+}
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="keywords" content="相片分享下载" />
+    <meta name="description" content="相片分享下载" />
+    <meta name="author" content="LTControlServer" />
+    <title>相片分享下载</title>
+    @* core CSS *@
+    @Styles.Render("~/css/front/web/home")
+    @*[if lt IE 9]>
+        <script src="https://oss.maxcdn.com/libs/html5shiv/3.7.0/html5shiv.js"></script>
+        <script src="https://oss.maxcdn.com/libs/respond.js/1.3.0/respond.min.js"></script>
+        <![endif]*@
+    <link rel="shortcut icon" href="/images/ico/favicon.ico" />
+    <link rel="apple-touch-icon-precomposed" sizes="144x144" href="/images/ico/apple-touch-icon-144-precomposed.png" />
+    <link rel="apple-touch-icon-precomposed" sizes="114x114" href="/images/ico/apple-touch-icon-114-precomposed.png" />
+    <link rel="apple-touch-icon-precomposed" sizes="72x72" href="/images/ico/apple-touch-icon-72-precomposed.png" />
+    <link rel="apple-touch-icon-precomposed" href="/images/ico/apple-touch-icon-57-precomposed.png" />
+</head>
+@*/head*@
+
+<body class="homepage">
+    <header id="header">
+        <div class="top-bar">
+        </div>@*/.top-bar*@
+        <nav class="navbar navbar-inverse" role="banner">
+            <div class="container">
+                <div class="navbar-header">
+                    @*<a class="navbar-brand" href="@Html.Raw(Url.Action("Index", "Home"))"><img src="/Template/front/web/images/logo.png" alt="logo" /></a>*@
+                    <a class="navbar-brand" href="@Html.Raw(Url.Action("Index", "Home"))"><p style="color:white">底片云</p></a>
+                </div>
+            </div>@*/.container*@
+
+        </nav>@*/nav*@
+    </header>@*/header*@
+
+    <section id="middle">
+        <div class="container">
+            <div class="row">
+                @*图片显示开始*@
+                <div class="col-sm-6 wow fadeInDown">
+                    <div align="center" style="text-align: center;">
+
+                        @{
+                            if (!ViewData.ModelState.IsValid)
+                            {
+                                @*链接错误或者照片不存在，显示固定图片*@
+                        if (@ViewBag.fileDeleted)
+                        {
+                        <img src="~/Images/FileDeleted.jpg" alt="" class="img-responsive">
+                        }
+                        else
+                {
+                    <img src="~/Images/FileNotUpload.jpg" alt="" class="img-responsive">
+                }
+                                
+                            }
+                            else if (!@ViewBag.isAttention)
+                            {
+                                @*没有关注微信公众号，加载没有关注公众号的照片*@
+                                <img src="~/Images/PictureNotAttention.jpg" alt="" class="img-responsive">
+                            }
+                            else
+                            {
+                                @*后台加载图片*@
+                                <img src="@Html.Raw(Url.Action("GetImage", "Home", new {id=@ViewBag.id}))" alt="" class="img-responsive">
+                            }
+                        }
+                    </div>
+                    <div>
+                        @{
+                            if (!ViewData.ModelState.IsValid)
+                            {
+                                <div class="alert alert-danger alert-dismissable" style="margin-top:10px">
+                                    @string.Format("{0}", ViewData.ModelState["Error"].Errors[0].ErrorMessage)
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>@*/.col-sm-6*@
+                @*图片显示结束*@
+                @*图片编号和支付/下载按钮开始*@
+                @{
+                    if (!ViewData.ModelState.IsValid)
+                    {
+                        @*有错误，什么都不显示*@
+                    }
+                    else
+                    {
+                        @*没有错误，先显示图片扫描到的编号*@
+                        <div class="col-sm-6 wow fadeInDown" style="margin-top:10px">
+                            <input type="text" class="form-control" id="a" name="a" value="@ViewBag.id"
+                                   readonly="readonly">
+                        </div>
+                        @*再根据当前应该显示支付按钮还是下载按钮*@
+            <div class="col-sm-6 wow fadeInDown">
+                @{
+                    if (!@ViewBag.isAttention)
+                    {
+                        @*没有关注公众号*@
+                        <div style="text-align: center; padding: 20px; font-size: 16px; font-weight: bold;">
+                            <p>请先关注公众号</p>
+                            <a style="bottom:4px;margin-left:4px;color:#FF0000; font-size:20px; position:absolute" href="https://mp.weixin.qq.com/mp/profile_ext?action=home&__biz=MzkxMzc0MDE1OQ==&scene=126&bizpsid=0#wechat_redirect">点这关注（公众号）</a>
+                        </div>
+                    }
+                    else if (@ViewBag.ispay)
+                    {
+                        <div style="text-align: center; padding: 20px; font-size: 16px; font-weight: bold;">
+                            <p>高清原图下载</p>
+                            <p><lable>@ViewBag.price</lable>元</p>
+                            <a href="javascript:void(0)" onclick="ExecutePay()" style="background:#3CB371" class="btn btn-primary button-buy" data-product-mode="JN" data-sku="JN242414001">
+                                微信支付
+                            </a>
+                        </div>
+                    }
+                    else
+                    {
+                        <div style="text-align: center; padding: 20px; font-size: 16px; font-weight: bold;">
+                            @*<a href="@Html.Raw(Url.Action("Download", "Home", new {id=@ViewBag.id}))"   class="btn btn-primary button-buy" data-product-mode="JN" data-sku="JN242414001">
+                        下载
+                    </a>
+                                                    <p style="font-size: 20px;margin-top:8px;">（点击“下载”或长按照片保存图片）</p>
+                            *@
+                            <p style="font-size: 20px;margin-top:8px;">（长按照片保存图片）</p>
+                        </div>
+                    }
+                }
+            </div>
+                    }
+                }
+                @*图片编号和支付/下载按钮开始*@
+
+            </div>
+        </div>@*/.container*@
+        <div class="container">
+            <div class="wow fadeInDown">
+                @{
+                    if (!ViewData.ModelState.IsValid)
+                    {
+                        <p class="lead"></p>
+                    }
+                    else if (!@ViewBag.isAttention) 
+                    {
+                        <p class="lead">请先关注公众号再扫码。 </p>
+                    }
+                    else if (@ViewBag.ispay)
+                    {
+                        @*<p class="lead">成功付款后，可进入下载页面下载电子档底片照片。本次交易不支持退款，请确认无误后付款。 旅游在体验惊险刺激的游乐项目时，由于各种客观条件限制，往往无法用自有相机来拍摄自己的游玩过程，我们致力于为摄影服务提升。</p>*@
+                        <p class="lead center" style="color:red">照片保留7天，过期自动删除。</p>
+                    }
+                    else
+                    {
+                        @*<p class="lead">在这个手机照片成为主流的时代，对照片情有独钟的影像爱好者，喜欢拍照，朋友圈分享生活旅游乐趣，希望用传统的照片记录下瞬间的幸福。旅游在体验惊险刺激的游乐项目时，由于各种客观条件限制，往往无法用自有相机来拍摄自己的游玩过程，我们致力于为摄影服务提升。 </p>*@
+                        <p class="lead center" style="color:red">照片保留7天，过期自动删除。</p>
+                    }
+                }
+
+            </div>
+        </div><!--/.container-->
+    </section>@*/#middle*@
+
+
+    <section id="conatcat-info">
+        <div class="container">
+            <div class="row">
+                <div class="col-sm-8">
+                    <div class="media contact-info wow fadeInDown" data-wow-duration="1000ms" data-wow-delay="600ms">
+                        <div class="pull-left">
+                            <i class="fa fa-phone"></i>
+                        </div>
+                        <div class="media-body">
+                            @{
+                                if (ViewData.ModelState.IsValid)
+                                {
+                                    if (!@ViewBag.ispay)
+                                    {
+                                        <h2 style="color:blue">售后服务：点击上方红色文字（关注微信公众号留言）</h2>
+                                    }
+                                }
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>@*/.container*@
+    </section>@*/#conatcat-info*@
+
+    <footer id="footer" class="midnight-blue">
+        <div class="container">
+            <div class="row">
+                <div class="col-sm-6">
+                    &copy 2019 - @DateTime.Now.AddYears(3).Year 底片云服务 网站备案号:
+                    <a style='color:#0072bc;' href="http://beian.miit.gov.cn">桂ICP备19000800号-2</a>
+                </div>
+            </div>
+        </div>
+    </footer>@*/#footer*@
+
+</body>
+</html>

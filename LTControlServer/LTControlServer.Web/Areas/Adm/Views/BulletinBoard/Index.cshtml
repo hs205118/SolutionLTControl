@@ -1,0 +1,142 @@
+﻿@using System.Text
+@using LTControlServer.Service.Dto
+
+@{
+    Layout = "/Areas/Adm/Views/Shared/_Layout_Body.cshtml";
+}
+@section StylesBefore{
+    @Styles.Render("~/Template/Admin/LTControlServer/Css/DataTable")
+}
+@section Scripts{
+    @Scripts.Render("~/JS/Admin/LTControlServer/DataTable")
+    <script>
+        var grid = null;
+        function reload() {
+            $("#go_search").trigger("click");
+        }
+
+        $(function() {
+            var cols = [
+                { data: "UserId", orderable: true },
+                { data: "UserName", name: "UserName", orderable: true },
+                { data: "UseBigImage", name: "UseBigImage", orderable: true },
+                { data: "UseSmallImage", name: "UseSmallImage", orderable: true },
+
+                { data: "FileUploadCurDay", name: "FileUploadCurDay", orderable: true },
+                { data: "FileUploadCurMonth", name: "FileUploadCurMonth", orderable: true },
+                { data: "FileDownloadCurDay", name: "FileDownloadCurDay", orderable: true },
+                { data: "FileDownloadCurMonth", name: "FileDownloadCurMonth", orderable: true },
+
+                { data: "FocusNoRepeatCurDay", name: "FocusNoRepeatCurDay", orderable: true },
+                { data: "FocusNoRepeatCurMonth", name: "FocusNoRepeatCurMonth", orderable: true },
+                { data: "FocusRepeatCurDay", name: "FocusRepeatCurDay", orderable: true },
+                { data: "FocusRepeatCurMonth", name: "FocusRepeatCurMonth", orderable: true },
+
+            ];
+            var config = {
+                id: "table_server",
+                url: "@Html.Raw(Url.Action("GetList", @ViewContext.RouteData.Values))",
+                columns: cols,
+                //,
+                //order: [[2, "desc"]]
+            };
+            grid = new LTControlServer.grid(config);
+            grid.load();
+
+            $(".box-refresh").click(function() {
+                grid.reload();
+            });
+        });
+    </script>
+}
+<div class="row">
+    <div class="col-lg-12">
+        <div class="hidden" id="hidden_filter">
+            @* 把需要搜索的条件放到hidden里面，在table格式化完成的时候直接调用$.html()赋值，免去了在js拼接标签的麻烦 *@
+            <div class="row" style="margin-right:0;">
+                <form class="form-inline" role="form">
+                    <div class="form-group">
+                        <label class="sr-only" for="fromDate">日期</label>
+                        <input type="date" class="form-control" id="fromDate" name="fromDate" placeholder="日期" value="@ViewBag.FromDate" />
+
+                      
+                        <label class="sr-only" for="keywords">关键字</label>
+                        <input type="text" class="form-control" id="keywords" name="keywords" placeholder="用户名" maxlength="20" />
+                    </div>
+                    <button type="button" class="btn btn-success" name="go_search">搜索</button>
+                </form>
+            </div>
+        </div>
+        <section class="panel">
+            <header class="panel-heading" style="margin-bottom: 10px;">
+                &nbsp;
+                <span class="tools pull-left">
+                    @if (ViewBag.MyButtons != null)
+                    {
+                        List<MenuDto> btns = ViewBag.MyButtons;
+                        StringBuilder sb = new StringBuilder();
+                        foreach (var btn in btns)
+                        {
+                            sb.AppendFormat("<button type=\"button\" class=\"btn btn-success m-b-10\" onclick=\"LTControlServer.goAction(this,  '{0}', '{1}','{2}', '{3}',grid)\">{4}</button>&nbsp;&nbsp;", ViewContext.RouteData.Values["moudleId"], btn.ParentId, btn.Id, btn.Url, btn.Name);
+                        }
+                        @(new MvcHtmlString(sb.ToString()))
+                    }
+                </span>
+                <span class="tools pull-right">
+                    <a class="fa fa-repeat box-refresh" href="javascript:;"></a>
+                    <a class="t-close fa fa-times" href="javascript:;"></a>
+                </span>
+            </header>
+            <table id="table_server" class="table responsive-data-table data-table table-hover">
+                <thead>
+                    <tr>
+                        <th colspan="2">账号</th>
+                        <th colspan="2">是否关注公众号</th>
+                        <th colspan="2">上传文件数量</th>
+                        <th colspan="2">下载文件数量</th>
+                        <th colspan="2">景点去重关注量</th>
+                        <th colspan="2">景点重复关注量</th>
+                    </tr>
+                    <tr>
+                        <th>
+                            Id
+                        </th>
+                        <th>
+                            名字
+                        </th>
+                        <th>
+                            大照片
+                        </th>
+                        <th>
+                            小照片
+                        </th>
+                        <th>
+                            当天
+                        </th>
+                        <th>
+                            当月
+                        </th>
+                        <th>
+                            当天
+                        </th>
+                        <th>
+                            当月
+                        </th>
+                        <th>
+                            当天
+                        </th>
+                        <th>
+                            当月
+                        </th>
+                        <th>
+                            当天
+                        </th>
+                        <th>
+                            当月
+                        </th>
+                    </tr>
+                </thead>
+            </table>
+        </section>
+    </div>
+</div>

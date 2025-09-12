@@ -1,0 +1,62 @@
+﻿@model LTControlServer.Service.Dto.StatisticsTypeDto
+@{
+    ViewBag.Title = "Add";
+    Layout = "~/Areas/Adm/Views/Shared/_Layout_Body.cshtml";
+}
+@section Scripts{
+    <script>$("#submitForm").validate({
+            submitHandler: LTControlServer.buttonLoading,
+            rules: {
+                Name: {
+                    required: true,
+                    minlength: 1,
+                    maxlength: 20
+                }
+            },
+            messages: {
+                Name: {
+                    required: "请输入商品名称",
+                    minlength: "最小长度为1个字符",
+                    maxlength: "最大长度为20个字符"
+                }
+            }
+        });</script>
+}
+<div class="row">
+    <div class="col-lg-12">
+        <section class="panel">
+            <header class="panel-heading">
+                添加商品
+            </header>
+            <div class="panel-body">
+                <div class="form">
+                    <form class="cmxform form-horizontal tasi-form" id="submitForm" method="POST" action="@Request.Url.PathAndQuery" novalidate="novalidate">
+                        @{
+                            if (!ViewData.ModelState.IsValid)
+                            {
+                                <div class="alert alert-danger alert-dismissable">
+                                    <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
+                                    @string.Format("添加失败：{0}", ViewData.ModelState["Error"].Errors[0].ErrorMessage)
+                                </div>
+                            }
+                        }
+
+                        <div class="form-group ">
+                            @Html.LabelFor(item => item.Name, new { @class = "control-label col-lg-2" })
+                            <div class="col-lg-10">
+                                @Html.TextBoxFor(item => item.Name, new { @class = "form-control" })
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <div class="col-lg-offset-2 col-lg-10">
+                                <button class="btn btn-success" type="submit">保存</button>
+                                <button class="btn btn-default" type="button" onclick="LTControlServer.goback(this)">返回</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
