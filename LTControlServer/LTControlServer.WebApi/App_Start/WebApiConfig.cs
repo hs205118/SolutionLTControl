@@ -1,7 +1,9 @@
-﻿using System;
+﻿using LTControlServer.WebApi.Controllers;
+using System;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Web.Http;
 using System.Web.Http.Cors;
 
@@ -35,6 +37,9 @@ namespace LTControlServer.WebApi
                 routeTemplate: "api/{controller}/{action}/{id}",
                 defaults: new { id = RouteParameter.Optional }
             );
+
+            // 注册 JWT Handler
+            config.MessageHandlers.Add(new JwtAuthHandler());
 
             GlobalConfiguration.Configuration.EnsureInitialized();
 

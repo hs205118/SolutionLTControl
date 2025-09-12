@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Security.Cryptography;
 
 namespace LTControlServer.Entity.Base
 {
@@ -6,6 +7,7 @@ namespace LTControlServer.Entity.Base
     {
         public BaseEntity()
         {
+            UId = Guid.NewGuid().ToString("N");
             IsDeleted = false;
             CreateDateTime = DateTime.Now;
         }
@@ -14,6 +16,10 @@ namespace LTControlServer.Entity.Base
         /// 主键
         /// </summary>
         public int Id { get; set; }
+        /// <summary>
+        /// 为每一条记录创建一个guid，防止其他地方用到
+        /// </summary>
+        public string UId { get; set; }
 
         /// <summary>
         /// 创建日期
