@@ -4,7 +4,7 @@ import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
-import '../../data/entity/data_collection_classifications_entity.dart';
+import '../../data/entity/data_collection_classification_entity.dart';
 import '../../data/entity/data_collection_packet_entity.dart';
 import '../../data/entity/data_collection_record_entity.dart';
 import '../../data/entity/data_inspection_classification_entity.dart';
