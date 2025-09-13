@@ -28,7 +28,7 @@ class _LoginPageState extends State<LoginPage> {
 
     try {
       final response = await http.post(
-        Uri.parse(AppConfig.instance.urlServer + '/login'),
+        Uri.parse(AppConfig.instance.urlServer + '/auth/login'),
         headers: {'Content-Type': 'application/json'},
         body: json.encode({
           'UserCode': _usernameController.text,
@@ -41,7 +41,7 @@ class _LoginPageState extends State<LoginPage> {
         if (data['Success']) {
           SharedPreferences prefs = await SharedPreferences.getInstance();
           await prefs.setString('token', data['Token']);
-          await prefs.setString('username', _usernameController.text);
+          await prefs.setString('username', data['UserName']);
 
           ScaffoldMessenger.of(
             context,
@@ -51,7 +51,7 @@ class _LoginPageState extends State<LoginPage> {
         } else {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('登录失败')));
+          ).showSnackBar(SnackBar(content: Text(data['Message'])));
         }
       } else {
         ScaffoldMessenger.of(

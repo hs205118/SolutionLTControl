@@ -87,7 +87,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
     try {
       final response = await http.post(
-        Uri.parse(AppConfig.instance.urlServer + '/register'),
+        Uri.parse(AppConfig.instance.urlServer + '/auth/register'),
         headers: {'Content-Type': 'application/json'},
         body: json.encode({
           'UserCode': _accountController.text,
@@ -292,11 +292,6 @@ class _RegisterPageState extends State<RegisterPage> {
                         ],
                       ),
                       SizedBox(height: 8),
-                      Text(
-                        '点击验证码图片刷新',
-                        style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                      ),
-                      SizedBox(height: 24),
                       SizedBox(
                         width: double.infinity,
                         height: 48,
