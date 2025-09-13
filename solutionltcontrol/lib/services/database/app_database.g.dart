@@ -122,7 +122,7 @@ class $DataCollectionClassificationEntityTable
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'data_collection_classification_entity';
+  static const String $name = 'DataCollectionClassification';
   @override
   VerificationContext validateIntegrity(
     Insertable<DataCollectionClassificationEntity> instance, {
@@ -598,7 +598,7 @@ class $DataCollectionRecordEntityTable extends DataCollectionRecordEntity
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'data_collection_record_entity';
+  static const String $name = 'DataCollectionRecord';
   @override
   VerificationContext validateIntegrity(
     Insertable<DataCollectionRecordEntity> instance, {
@@ -1057,7 +1057,7 @@ class $DataCollectionPacketEntityTable extends DataCollectionPacketEntity
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'data_collection_packet_entity';
+  static const String $name = 'DataCollectionPacket';
   @override
   VerificationContext validateIntegrity(
     Insertable<DataCollectionPacketEntity> instance, {
@@ -1699,7 +1699,7 @@ class $DataInspectionClassificationEntityTable
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'data_inspection_classification_entity';
+  static const String $name = 'DataInspectionClassification';
   @override
   VerificationContext validateIntegrity(
     Insertable<DataInspectionClassificationEntity> instance, {
@@ -2247,7 +2247,7 @@ class $DataInspectionRecordEntityTable extends DataInspectionRecordEntity
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'data_inspection_record_entity';
+  static const String $name = 'DataInspectionRecord';
   @override
   VerificationContext validateIntegrity(
     Insertable<DataInspectionRecordEntity> instance, {
@@ -2925,7 +2925,7 @@ class $DataInspectionPointEntityTable extends DataInspectionPointEntity
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'data_inspection_point_entity';
+  static const String $name = 'DataInspectionPoint';
   @override
   VerificationContext validateIntegrity(
     Insertable<DataInspectionPointEntity> instance, {
@@ -3485,7 +3485,7 @@ class $DataInspectionPacketEntityTable extends DataInspectionPacketEntity
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'data_inspection_packet_entity';
+  static const String $name = 'DataInspectionPacket';
   @override
   VerificationContext validateIntegrity(
     Insertable<DataInspectionPacketEntity> instance, {
