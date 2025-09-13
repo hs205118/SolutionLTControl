@@ -13,11 +13,6 @@ namespace LTControlServer.Entity
     public class DataBasePacketEntity:BaseEntity
     {
         /// <summary>
-        /// DataCollectionRecordEntity对应的ID
-        /// 这组数据对应哪个采集记录
-        /// </summary>
-        public int DataCollectionRecordID { get; set; }
-        /// <summary>
         /// 产品代码
         /// </summary>
         public byte MTCode { get; set; }

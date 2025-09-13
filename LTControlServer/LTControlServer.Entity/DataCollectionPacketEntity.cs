@@ -11,5 +11,10 @@ namespace LTControlServer.Entity
     /// </summary>
     public class DataCollectionPacketEntity:DataBasePacketEntity
     {
+        /// <summary>
+        /// DataCollectionRecordEntity对应的UID
+        /// 这组数据对应哪个采集记录
+        /// </summary>
+        public string DataCollectionRecordUId { get; set; }
     }
 }

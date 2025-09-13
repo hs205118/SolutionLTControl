@@ -8,6 +8,6 @@ namespace LTControlServer.Entity
 {
     public class DataInsepectionClassificationEntity: DataBaseClassificationEntity
     {
-        public string DataInsepectionClassificationUId { get; set; }
+        
     }
 }

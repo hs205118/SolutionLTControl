@@ -11,5 +11,10 @@ namespace LTControlServer.Entity
     /// </summary>
     public class DataInspectionPacketEntity : DataBasePacketEntity
     {
+        /// <summary>
+        /// DataInspectionRecordID对应的ID
+        /// 这组数据对应哪个采集记录
+        /// </summary>
+        public string DataInspectionRecordUId { get; set; }
     }
 }
