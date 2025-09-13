@@ -18,7 +18,7 @@ class UserProvider extends ChangeNotifier {
   Future<void> _loadUserInfo() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     _username = prefs.getString('username');
-    _token = prefs.getString('token');
+    _token = null; //prefs.getString('token');
     _isLoggedIn = _token != null;
     notifyListeners();
   }

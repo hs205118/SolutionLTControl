@@ -10,11 +10,14 @@ import 'data/repositories/settings_repository_impl.dart';
 import 'config/theme_provider.dart';
 import 'config/language_provider.dart';
 import 'config/user_provider.dart';
+import 'config/app_config.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   //runApp(MyAppBluetoothScan());
   //return;
+
+  await AppConfig.instance.init(); // 读取本地存储
 
   // 初始化语言提供者（需要在runApp之前初始化）
   final languageProvider = LanguageProvider();
