@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../config/theme_provider.dart';
 import '../../../config/app_config.dart';
+import 'register_page.dart';
 
 class LoginPage extends StatefulWidget {
   final VoidCallback onLoginSuccess;
@@ -19,7 +20,6 @@ class _LoginPageState extends State<LoginPage> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isLoading = false;
-  bool _isLoginMode = true;
 
   Future<void> _login() async {
     setState(() {
@@ -28,7 +28,7 @@ class _LoginPageState extends State<LoginPage> {
 
     try {
       final response = await http.post(
-        Uri.parse(AppConfig.instance.urlServer + '/login'), // 替换为你的API地址
+        Uri.parse(AppConfig.instance.urlServer + '/login'),
         headers: {'Content-Type': 'application/json'},
         body: json.encode({
           'UserCode': _usernameController.text,
@@ -69,43 +69,10 @@ class _LoginPageState extends State<LoginPage> {
     });
   }
 
-  Future<void> _register() async {
-    setState(() {
-      _isLoading = true;
-    });
-
-    try {
-      final response = await http.post(
-        Uri.parse('http://your-api-url/api/register'), // 替换为你的API地址
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'UserCode': _usernameController.text,
-          'UserPwd': _passwordController.text,
-        }),
-      );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('注册成功，请登录')));
-        setState(() {
-          _isLoginMode = true;
-        });
-      } else {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('注册失败')));
-      }
-    } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('网络错误: $e')));
-    }
-
-    setState(() {
-      _isLoading = false;
-    });
+  void _navigateToRegister() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (context) => RegisterPage()));
   }
 
   @override
@@ -113,17 +80,7 @@ class _LoginPageState extends State<LoginPage> {
     final themeProvider = Provider.of<ThemeProvider>(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_isLoginMode ? '登录' : '注册'),
-        actions: [
-          //IconButton(
-          //icon: Icon(
-          //  Icons.light_mode,
-          //),
-          //onPressed: themeProvider.toggleTheme,
-          // ),
-        ],
-      ),
+      appBar: AppBar(title: Text('登录')),
       body: Padding(
         padding: EdgeInsets.all(24.0),
         child: Center(
@@ -145,6 +102,7 @@ class _LoginPageState extends State<LoginPage> {
                       decoration: InputDecoration(
                         labelText: '用户名',
                         prefixIcon: Icon(Icons.person),
+                        border: OutlineInputBorder(),
                       ),
                     ),
                     SizedBox(height: 16),
@@ -153,29 +111,25 @@ class _LoginPageState extends State<LoginPage> {
                       decoration: InputDecoration(
                         labelText: '密码',
                         prefixIcon: Icon(Icons.lock),
+                        border: OutlineInputBorder(),
                       ),
                       obscureText: true,
                     ),
                     SizedBox(height: 24),
                     SizedBox(
                       width: double.infinity,
+                      height: 48,
                       child: ElevatedButton(
-                        onPressed: _isLoading
-                            ? null
-                            : (_isLoginMode ? _login : _register),
+                        onPressed: _isLoading ? null : _login,
                         child: _isLoading
                             ? CircularProgressIndicator(color: Colors.white)
-                            : Text(_isLoginMode ? '登录' : '注册'),
+                            : Text('登录', style: TextStyle(fontSize: 16)),
                       ),
                     ),
                     SizedBox(height: 16),
                     TextButton(
-                      onPressed: () {
-                        setState(() {
-                          _isLoginMode = !_isLoginMode;
-                        });
-                      },
-                      child: Text(_isLoginMode ? '没有账号？点击注册' : '已有账号？点击登录'),
+                      onPressed: _navigateToRegister,
+                      child: Text('没有账号？点击注册'),
                     ),
                   ],
                 ),

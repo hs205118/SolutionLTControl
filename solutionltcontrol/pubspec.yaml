@@ -92,6 +92,7 @@ dependency_overrides:
 flutter:
   assets:
     - assets/config/
+    - assets/languages/
 
   uses-material-design: true
 
