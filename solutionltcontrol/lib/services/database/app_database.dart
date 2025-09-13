@@ -3,7 +3,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
-import 'package:uuid/uuid.dart';
+
 import '../../data/entity/data_collection_classification_entity.dart';
 import '../../data/entity/data_collection_packet_entity.dart';
 import '../../data/entity/data_collection_record_entity.dart';
@@ -190,29 +190,111 @@ class AppDatabase extends _$AppDatabase {
     dataInspectionRecordEntity,
   )..where((tbl) => tbl.uid.equals(uid))).getSingleOrNull();
 
-  // 软删除相关方法
-  Future<int> softDeleteRecord<T extends Table>(
-    TableInfo<T, dynamic> table,
-    int id,
-  ) =>
-      (update(table)..where(
-            (tbl) =>
-                tbl.$columns.firstWhere((col) => col.name == 'id').equals(id),
-          ))
-          .write({
-            table.$columns.firstWhere((col) => col.name == 'is_deleted'): true,
-          });
+  // ===== 软删除方法 =====
 
-  // 获取未删除的记录
-  SimpleSelectStatement<T, R> selectNonDeleted<
-    T extends Table,
-    R extends DataClass
-  >(TableInfo<T, R> table) => select(table)
-    ..where(
-      (tbl) => tbl.$columns
-          .firstWhere((col) => col.name == 'is_deleted')
-          .equals(false),
-    );
+  // 数据收集分类软删除
+  Future<int> softDeleteDataCollectionClassification(int id) =>
+      (update(
+        dataCollectionClassificationEntity,
+      )..where((tbl) => tbl.id.equals(id))).write(
+        const DataCollectionClassificationEntityCompanion(
+          isDeleted: Value(true),
+        ),
+      );
+
+  // 数据收集记录软删除
+  Future<int> softDeleteDataCollectionRecord(int id) =>
+      (update(
+        dataCollectionRecordEntity,
+      )..where((tbl) => tbl.id.equals(id))).write(
+        const DataCollectionRecordEntityCompanion(isDeleted: Value(true)),
+      );
+
+  // 数据收集数据包软删除
+  Future<int> softDeleteDataCollectionPacket(int id) =>
+      (update(
+        dataCollectionPacketEntity,
+      )..where((tbl) => tbl.id.equals(id))).write(
+        const DataCollectionPacketEntityCompanion(isDeleted: Value(true)),
+      );
+
+  // 数据检查分类软删除
+  Future<int> softDeleteDataInspectionClassification(int id) =>
+      (update(
+        dataInspectionClassificationEntity,
+      )..where((tbl) => tbl.id.equals(id))).write(
+        const DataInspectionClassificationEntityCompanion(
+          isDeleted: Value(true),
+        ),
+      );
+
+  // 数据检查记录软删除
+  Future<int> softDeleteDataInspectionRecord(int id) =>
+      (update(
+        dataInspectionRecordEntity,
+      )..where((tbl) => tbl.id.equals(id))).write(
+        const DataInspectionRecordEntityCompanion(isDeleted: Value(true)),
+      );
+
+  // 数据检查点软删除
+  Future<int> softDeleteDataInspectionPoint(int id) =>
+      (update(
+        dataInspectionPointEntity,
+      )..where((tbl) => tbl.id.equals(id))).write(
+        const DataInspectionPointEntityCompanion(isDeleted: Value(true)),
+      );
+
+  // 数据检查数据包软删除
+  Future<int> softDeleteDataInspectionPacket(int id) =>
+      (update(
+        dataInspectionPacketEntity,
+      )..where((tbl) => tbl.id.equals(id))).write(
+        const DataInspectionPacketEntityCompanion(isDeleted: Value(true)),
+      );
+
+  // ===== 获取未删除记录的方法 =====
+
+  // 获取未删除的数据收集分类
+  Future<List<DataCollectionClassificationEntity>>
+  getNonDeletedDataCollectionClassifications() => (select(
+    dataCollectionClassificationEntity,
+  )..where((tbl) => tbl.isDeleted.equals(false))).get();
+
+  // 获取未删除的数据收集记录
+  Future<List<DataCollectionRecordEntity>>
+  getNonDeletedDataCollectionRecords() => (select(
+    dataCollectionRecordEntity,
+  )..where((tbl) => tbl.isDeleted.equals(false))).get();
+
+  // 获取未删除的数据收集数据包
+  Future<List<DataCollectionPacketEntity>>
+  getNonDeletedDataCollectionPackets() => (select(
+    dataCollectionPacketEntity,
+  )..where((tbl) => tbl.isDeleted.equals(false))).get();
+
+  // 获取未删除的数据检查分类
+  Future<List<DataInspectionClassificationEntity>>
+  getNonDeletedDataInspectionClassifications() => (select(
+    dataInspectionClassificationEntity,
+  )..where((tbl) => tbl.isDeleted.equals(false))).get();
+
+  // 获取未删除的数据检查记录
+  Future<List<DataInspectionRecordEntity>>
+  getNonDeletedDataInspectionRecords() => (select(
+    dataInspectionRecordEntity,
+  )..where((tbl) => tbl.isDeleted.equals(false))).get();
+
+  // 获取未删除的数据检查点
+  Future<List<DataInspectionPointEntity>> getNonDeletedDataInspectionPoints() =>
+      (select(
+        dataInspectionPointEntity,
+      )..where((tbl) => tbl.isDeleted.equals(false))).get();
+
+  // 获取未删除的数据检查数据包
+  Future<List<DataInspectionPacketEntity>>
+  getNonDeletedDataInspectionPackets() => (select(
+    dataInspectionPacketEntity,
+  )..where((tbl) => tbl.isDeleted.equals(false))).get();
 }
 
 // 数据库连接
