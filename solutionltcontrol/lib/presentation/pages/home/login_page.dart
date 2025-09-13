@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:solutionltcontrol/config/user_provider.dart';
 import '../../../config/theme_provider.dart';
 import '../../../config/app_config.dart';
 import 'register_page.dart';
@@ -39,9 +40,12 @@ class _LoginPageState extends State<LoginPage> {
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         if (data['Success']) {
-          SharedPreferences prefs = await SharedPreferences.getInstance();
-          await prefs.setString('token', data['Token']);
-          await prefs.setString('username', data['UserName']);
+          final userProvider = Provider.of<UserProvider>(
+            context,
+            listen: false,
+          );
+          // 设置用户信息
+          userProvider.login(data['UserName'], data['Token']);
 
           ScaffoldMessenger.of(
             context,
@@ -77,8 +81,6 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final themeProvider = Provider.of<ThemeProvider>(context);
-
     return Scaffold(
       appBar: AppBar(title: Text('登录')),
       body: Padding(
