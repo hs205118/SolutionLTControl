@@ -32,508 +32,194 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 1;
 
-  final Uuid _uuid = Uuid();
+  // 数据库升级处理
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (Migrator m) async {
+      await m.createAll();
+    },
+    onUpgrade: (Migrator m, int from, int to) async {
+      // 处理数据库版本升级逻辑
+      // 例如：添加新字段、创建新表等
+    },
+  );
 
-  // ========== 数据采集分类操作 ==========
+  // ===== 数据收集相关操作 =====
 
-  /// 获取用户的所有数据采集分类（树形结构）
+  // 数据收集分类
   Future<List<DataCollectionClassificationEntity>>
-  getDataCollectionClassifications(int userId) {
-    return (select(dataCollectionClassificationEntity)
-          ..where((t) => t.userId.equals(userId) & t.isDeleted.equals(false))
-          ..orderBy([(t) => OrderingTerm.asc(t.order)]))
-        .get();
-  }
+  getAllDataCollectionClassifications() =>
+      select(dataCollectionClassificationEntity).get();
 
-  /// 获取指定父级下的子分类
-  Future<List<DataCollectionClassificationEntity>>
-  getChildDataCollectionClassifications(int userId, String? parentUId) {
-    return (select(dataCollectionClassificationEntity)
-          ..where(
-            (t) =>
-                t.userId.equals(userId) &
-                t.isDeleted.equals(false) &
-                (parentUId != null
-                    ? t.parentUId.equals(parentUId)
-                    : t.parentUId.isNull()),
-          )
-          ..orderBy([(t) => OrderingTerm.asc(t.order)]))
-        .get();
-  }
+  Future<int> insertDataCollectionClassification(
+    DataCollectionClassificationEntityCompanion entity,
+  ) => into(dataCollectionClassificationEntity).insert(entity);
 
-  /// 创建数据采集分类
-  Future<int> createDataCollectionClassification({
-    required int userId,
-    String? parentUId,
-    required String name,
-    int order = 0,
-  }) {
-    return into(dataCollectionClassificationEntity).insert(
-      DataCollectionClassificationsCompanion(
-        uId: Value(_uuid.v4()),
-        userId: Value(userId),
-        parentUId: Value(parentUId),
-        name: Value(name),
-        order: Value(order),
-      ),
-    );
-  }
-
-  /// 更新数据采集分类
   Future<bool> updateDataCollectionClassification(
-    String uId,
-    DataCollectionClassificationsCompanion update,
-  ) async {
-    final result = await (update(
-      dataCollectionClassificationEntity,
-    )..where((t) => t.uId.equals(uId))).write(update);
-    return result > 0;
-  }
+    DataCollectionClassificationEntity entity,
+  ) => update(dataCollectionClassificationEntity).replace(entity);
 
-  /// 删除数据采集分类（软删除）
-  Future<bool> deleteDataCollectionClassification(String uId) async {
-    final result =
-        await (update(
-          dataCollectionClassificationEntity,
-        )..where((t) => t.uId.equals(uId))).write(
-          const DataCollectionClassificationsCompanion(isDeleted: Value(true)),
-        );
-    return result > 0;
-  }
+  Future<int> deleteDataCollectionClassification(int id) => (delete(
+    dataCollectionClassificationEntity,
+  )..where((tbl) => tbl.id.equals(id))).go();
 
-  // ========== 数据采集记录操作 ==========
+  // 数据收集记录
+  Future<List<DataCollectionRecordEntity>> getAllDataCollectionRecords() =>
+      select(dataCollectionRecordEntity).get();
 
-  /// 获取指定分类下的采集记录
-  Future<List<DataCollectionRecordEntity>> getDataCollectionRecords(
-    String classificationUId,
-  ) {
-    return (select(dataCollectionRecordEntity)
-          ..where(
-            (t) =>
-                t.dataCollectionClassificationUId.equals(classificationUId) &
-                t.isDeleted.equals(false),
-          )
-          ..orderBy([(t) => OrderingTerm.desc(t.createDateTime)]))
-        .get();
-  }
+  Future<int> insertDataCollectionRecord(
+    DataCollectionRecordEntityCompanion entity,
+  ) => into(dataCollectionRecordEntity).insert(entity);
 
-  /// 创建数据采集记录
-  Future<int> createDataCollectionRecord(String classificationUId) {
-    return into(dataCollectionRecordEntity).insert(
-      DataCollectionRecordsCompanion(
-        uId: Value(_uuid.v4()),
-        dataCollectionClassificationUId: Value(classificationUId),
-      ),
-    );
-  }
+  Future<bool> updateDataCollectionRecord(DataCollectionRecordEntity entity) =>
+      update(dataCollectionRecordEntity).replace(entity);
 
-  /// 删除数据采集记录
-  Future<bool> deleteDataCollectionRecord(String uId) async {
-    final result =
-        await (update(
-          dataCollectionRecordEntity,
-        )..where((t) => t.uId.equals(uId))).write(
-          const DataCollectionRecordsCompanion(isDeleted: Value(true)),
-        );
-    return result > 0;
-  }
+  Future<int> deleteDataCollectionRecord(int id) => (delete(
+    dataCollectionRecordEntity,
+  )..where((tbl) => tbl.id.equals(id))).go();
 
-  // ========== 数据采集包操作 ==========
+  // 数据收集数据包
+  Future<List<DataCollectionPacketEntity>> getAllDataCollectionPackets() =>
+      select(dataCollectionPacketEntity).get();
 
-  /// 获取指定记录下的采集包数据
-  Future<List<DataCollectionPacketEntity>> getDataCollectionPackets(
-    int recordId,
-  ) {
-    return (select(dataCollectionPacketEntity)
-          ..where(
-            (t) =>
-                t.dataCollectionRecordId.equals(recordId) &
-                t.isDeleted.equals(false),
-          )
-          ..orderBy([(t) => OrderingTerm.asc(t.createDateTime)]))
-        .get();
-  }
+  Future<List<DataCollectionPacketEntity>> getDataCollectionPacketsByRecordUId(
+    String recordUId,
+  ) => (select(
+    dataCollectionPacketEntity,
+  )..where((tbl) => tbl.dataCollectionRecordUId.equals(recordUId))).get();
 
-  /// 批量插入采集包数据
-  Future<void> insertDataCollectionPackets(
-    List<DataCollectionPacketsCompanion> packets,
-  ) {
-    return batch((batch) {
-      for (var packet in packets) {
-        batch.insert(
-          dataCollectionPacketEntity,
-          packet.copyWith(uId: Value(_uuid.v4())),
-        );
-      }
-    });
-  }
+  Future<int> insertDataCollectionPacket(
+    DataCollectionPacketEntityCompanion entity,
+  ) => into(dataCollectionPacketEntity).insert(entity);
 
-  /// 创建单个采集包数据
-  Future<int> createDataCollectionPacket({
-    required int recordId,
-    required int mtCode,
-    required String mtName,
-    required int uniteCode,
-    required String uniteName,
-    required int decimalPlaces,
-    required double value,
-  }) {
-    return into(dataCollectionPacketEntity).insert(
-      DataCollectionPacketsCompanion(
-        uId: Value(_uuid.v4()),
-        dataCollectionRecordId: Value(recordId),
-        mtCode: Value(mtCode),
-        mtName: Value(mtName),
-        uniteCode: Value(uniteCode),
-        uniteName: Value(uniteName),
-        decimalPlaces: Value(decimalPlaces),
-        value: Value(value),
-      ),
-    );
-  }
+  Future<bool> updateDataCollectionPacket(DataCollectionPacketEntity entity) =>
+      update(dataCollectionPacketEntity).replace(entity);
 
-  /// 删除采集包数据
-  Future<bool> deleteDataCollectionPacket(String uId) async {
-    final result =
-        await (update(
-          dataCollectionPacketEntity,
-        )..where((t) => t.uId.equals(uId))).write(
-          const DataCollectionPacketsCompanion(isDeleted: Value(true)),
-        );
-    return result > 0;
-  }
+  Future<int> deleteDataCollectionPacket(int id) => (delete(
+    dataCollectionPacketEntity,
+  )..where((tbl) => tbl.id.equals(id))).go();
 
-  // ========== 数据巡检分类操作 ==========
+  // ===== 数据检查相关操作 =====
 
-  /// 获取用户的所有数据巡检分类
+  // 数据检查分类
   Future<List<DataInspectionClassificationEntity>>
-  getDataInspectionClassifications(int userId) {
-    return (select(dataInspectionClassificationEntity)
-          ..where((t) => t.userId.equals(userId) & t.isDeleted.equals(false))
-          ..orderBy([(t) => OrderingTerm.asc(t.order)]))
-        .get();
-  }
+  getAllDataInspectionClassifications() =>
+      select(dataInspectionClassificationEntity).get();
 
-  /// 获取指定父级下的子分类
-  Future<List<DataInspectionClassificationEntity>>
-  getChildDataInspectionClassifications(int userId, String? parentUId) {
-    return (select(dataInspectionClassificationEntity)
-          ..where(
-            (t) =>
-                t.userId.equals(userId) &
-                t.isDeleted.equals(false) &
-                (parentUId != null
-                    ? t.parentUId.equals(parentUId)
-                    : t.parentUId.isNull()),
-          )
-          ..orderBy([(t) => OrderingTerm.asc(t.order)]))
-        .get();
-  }
+  Future<int> insertDataInspectionClassification(
+    DataInspectionClassificationEntityCompanion entity,
+  ) => into(dataInspectionClassificationEntity).insert(entity);
 
-  /// 创建数据巡检分类
-  Future<int> createDataInspectionClassification({
-    required int userId,
-    String? parentUId,
-    required String name,
-    int order = 0,
-  }) {
-    return into(dataInspectionClassificationEntity).insert(
-      DataInspectionClassificationsCompanion(
-        uId: Value(_uuid.v4()),
-        userId: Value(userId),
-        parentUId: Value(parentUId),
-        name: Value(name),
-        order: Value(order),
-      ),
-    );
-  }
-
-  /// 更新数据巡检分类
   Future<bool> updateDataInspectionClassification(
-    String uId,
-    DataInspectionClassificationsCompanion update,
-  ) async {
-    final result = await (update(
-      dataInspectionClassificationEntity,
-    )..where((t) => t.uId.equals(uId))).write(update);
-    return result > 0;
-  }
+    DataInspectionClassificationEntity entity,
+  ) => update(dataInspectionClassificationEntity).replace(entity);
 
-  /// 删除数据巡检分类
-  Future<bool> deleteDataInspectionClassification(String uId) async {
-    final result =
-        await (update(
-          dataInspectionClassificationEntity,
-        )..where((t) => t.uId.equals(uId))).write(
-          const DataInspectionClassificationsCompanion(isDeleted: Value(true)),
-        );
-    return result > 0;
-  }
+  Future<int> deleteDataInspectionClassification(int id) => (delete(
+    dataInspectionClassificationEntity,
+  )..where((tbl) => tbl.id.equals(id))).go();
 
-  // ========== 数据巡检记录操作 ==========
+  // 数据检查记录
+  Future<List<DataInspectionRecordEntity>> getAllDataInspectionRecords() =>
+      select(dataInspectionRecordEntity).get();
 
-  /// 获取指定分类下的巡检记录
-  Future<List<DataInspectionRecordEntity>> getDataInspectionRecords(
-    String classificationUId,
-  ) {
-    return (select(dataInspectionRecordEntity)
-          ..where(
-            (t) =>
-                t.dataInspectionClassificationUId.equals(classificationUId) &
-                t.isDeleted.equals(false),
-          )
-          ..orderBy([(t) => OrderingTerm.desc(t.inspectionTime)]))
-        .get();
-  }
+  Future<int> insertDataInspectionRecord(
+    DataInspectionRecordEntityCompanion entity,
+  ) => into(dataInspectionRecordEntity).insert(entity);
 
-  /// 创建数据巡检记录
-  Future<int> createDataInspectionRecord({
-    required String classificationUId,
-    List<int>? photo,
-    required DateTime inspectionTime,
-    String? location,
-    String? inspectionPerson,
-    required String inspectionName,
-    String? inspectionMark,
-  }) {
-    return into(dataInspectionRecordEntity).insert(
-      DataInspectionRecordsCompanion(
-        uId: Value(_uuid.v4()),
-        dataInspectionClassificationUId: Value(classificationUId),
-        photo: Value(photo),
-        inspectionTime: Value(inspectionTime),
-        location: Value(location),
-        inspectionPerson: Value(inspectionPerson),
-        inspectionName: Value(inspectionName),
-        inspectionMark: Value(inspectionMark),
-      ),
-    );
-  }
+  Future<bool> updateDataInspectionRecord(DataInspectionRecordEntity entity) =>
+      update(dataInspectionRecordEntity).replace(entity);
 
-  /// 更新巡检记录
-  Future<bool> updateDataInspectionRecord(
-    String uId,
-    DataInspectionRecordsCompanion update,
-  ) async {
-    final result = await (update(
-      dataInspectionRecordEntity,
-    )..where((t) => t.uId.equals(uId))).write(update);
-    return result > 0;
-  }
+  Future<int> deleteDataInspectionRecord(int id) => (delete(
+    dataInspectionRecordEntity,
+  )..where((tbl) => tbl.id.equals(id))).go();
 
-  /// 删除巡检记录
-  Future<bool> deleteDataInspectionRecord(String uId) async {
-    final result =
-        await (update(
-          dataInspectionRecordEntity,
-        )..where((t) => t.uId.equals(uId))).write(
-          const DataInspectionRecordsCompanion(isDeleted: Value(true)),
-        );
-    return result > 0;
-  }
+  // 数据检查点
+  Future<List<DataInspectionPointEntity>> getAllDataInspectionPoints() =>
+      select(dataInspectionPointEntity).get();
 
-  // ========== 数据巡检测试点操作 ==========
-
-  /// 获取指定巡检记录下的测试点
-  Future<List<DataInspectionPointEntity>> getDataInspectionPoints(
+  Future<List<DataInspectionPointEntity>> getDataInspectionPointsByRecordUId(
     String recordUId,
-  ) {
-    return (select(dataInspectionPointEntity)
-          ..where(
-            (t) =>
-                t.dataInspectionRecordUId.equals(recordUId) &
-                t.isDeleted.equals(false),
-          )
-          ..orderBy([(t) => OrderingTerm.asc(t.pointOrder)]))
-        .get();
-  }
+  ) => (select(
+    dataInspectionPointEntity,
+  )..where((tbl) => tbl.dataInspectionRecordUId.equals(recordUId))).get();
 
-  /// 创建测试点
-  Future<int> createDataInspectionPoint({
-    required String recordUId,
-    required String pointName,
-    String? pointMark,
-    int pointOrder = 0,
-  }) {
-    return into(dataInspectionPointEntity).insert(
-      DataInspectionPointsCompanion(
-        uId: Value(_uuid.v4()),
-        dataInspectionRecordUId: Value(recordUId),
-        pointName: Value(pointName),
-        pointMark: Value(pointMark),
-        pointOrder: Value(pointOrder),
-      ),
-    );
-  }
+  Future<int> insertDataInspectionPoint(
+    DataInspectionPointEntityCompanion entity,
+  ) => into(dataInspectionPointEntity).insert(entity);
 
-  /// 批量插入测试点
-  Future<void> insertDataInspectionPoints(
-    List<DataInspectionPointsCompanion> points,
-  ) {
-    return batch((batch) {
-      for (var point in points) {
-        batch.insert(
-          dataInspectionPointEntity,
-          point.copyWith(uId: Value(_uuid.v4())),
-        );
-      }
-    });
-  }
+  Future<bool> updateDataInspectionPoint(DataInspectionPointEntity entity) =>
+      update(dataInspectionPointEntity).replace(entity);
 
-  /// 更新测试点
-  Future<bool> updateDataInspectionPoint(
-    String uId,
-    DataInspectionPointsCompanion update,
-  ) async {
-    final result = await (update(
-      dataInspectionPointEntity,
-    )..where((t) => t.uId.equals(uId))).write(update);
-    return result > 0;
-  }
+  Future<int> deleteDataInspectionPoint(int id) => (delete(
+    dataInspectionPointEntity,
+  )..where((tbl) => tbl.id.equals(id))).go();
 
-  /// 删除测试点
-  Future<bool> deleteDataInspectionPoint(String uId) async {
-    final result =
-        await (update(dataInspectionPointEntity)
-              ..where((t) => t.uId.equals(uId)))
-            .write(const DataInspectionPointsCompanion(isDeleted: Value(true)));
-    return result > 0;
-  }
+  // 数据检查数据包
+  Future<List<DataInspectionPacketEntity>> getAllDataInspectionPackets() =>
+      select(dataInspectionPacketEntity).get();
 
-  // ========== 数据巡检包操作 ==========
-
-  /// 获取指定记录下的巡检包数据
-  Future<List<DataInspectionPacketEntity>> getDataInspectionPackets(
-    int recordId,
-  ) {
-    return (select(dataInspectionPacketEntity)
-          ..where(
-            (t) =>
-                t.dataCollectionRecordId.equals(recordId) &
-                t.isDeleted.equals(false),
-          )
-          ..orderBy([(t) => OrderingTerm.asc(t.createDateTime)]))
-        .get();
-  }
-
-  /// 创建巡检包数据
-  Future<int> createDataInspectionPacket({
-    required int recordId,
-    required int mtCode,
-    required String mtName,
-    required int uniteCode,
-    required String uniteName,
-    required int decimalPlaces,
-    required double value,
-  }) {
-    return into(dataInspectionPacketEntity).insert(
-      DataInspectionPacketsCompanion(
-        uId: Value(_uuid.v4()),
-        dataCollectionRecordId: Value(recordId),
-        mtCode: Value(mtCode),
-        mtName: Value(mtName),
-        uniteCode: Value(uniteCode),
-        uniteName: Value(uniteName),
-        decimalPlaces: Value(decimalPlaces),
-        value: Value(value),
-      ),
-    );
-  }
-
-  /// 批量插入巡检包数据
-  Future<void> insertDataInspectionPackets(
-    List<DataInspectionPacketsCompanion> packets,
-  ) {
-    return batch((batch) {
-      for (var packet in packets) {
-        batch.insert(
-          dataInspectionPacketEntity,
-          packet.copyWith(uId: Value(_uuid.v4())),
-        );
-      }
-    });
-  }
-
-  /// 删除巡检包数据
-  Future<bool> deleteDataInspectionPacket(String uId) async {
-    final result =
-        await (update(
-          dataInspectionPacketEntity,
-        )..where((t) => t.uId.equals(uId))).write(
-          const DataInspectionPacketsCompanion(isDeleted: Value(true)),
-        );
-    return result > 0;
-  }
-
-  // ========== 复杂查询操作 ==========
-
-  /// 获取完整的采集记录（包含包数据）
-  Future<Map<DataCollectionRecordEntity, List<DataCollectionPacket>>>
-  getCompleteCollectionRecord(String recordUId) async {
-    final record =
-        await (select(dataCollectionRecordEntity)..where(
-              (t) => t.uId.equals(recordUId) & t.isDeleted.equals(false),
-            ))
-            .getSingleOrNull();
-
-    if (record == null) return {};
-
-    final packets = await getDataCollectionPackets(record.id);
-    return {record: packets};
-  }
-
-  /// 获取完整的巡检记录（包含测试点和包数据）
-  Future<Map<String, dynamic>> getCompleteInspectionRecord(
+  Future<List<DataInspectionPacketEntity>> getDataInspectionPacketsByRecordUId(
     String recordUId,
-  ) async {
-    final record =
-        await (select(dataInspectionRecordEntity)..where(
-              (t) => t.uId.equals(recordUId) & t.isDeleted.equals(false),
-            ))
-            .getSingleOrNull();
+  ) => (select(
+    dataInspectionPacketEntity,
+  )..where((tbl) => tbl.dataInspectionRecordUId.equals(recordUId))).get();
 
-    if (record == null) return {};
+  Future<int> insertDataInspectionPacket(
+    DataInspectionPacketEntityCompanion entity,
+  ) => into(dataInspectionPacketEntity).insert(entity);
 
-    final points = await getDataInspectionPoints(recordUId);
-    final packets = await getDataInspectionPackets(record.id);
+  Future<bool> updateDataInspectionPacket(DataInspectionPacketEntity entity) =>
+      update(dataInspectionPacketEntity).replace(entity);
 
-    return {'record': record, 'points': points, 'packets': packets};
-  }
+  Future<int> deleteDataInspectionPacket(int id) => (delete(
+    dataInspectionPacketEntity,
+  )..where((tbl) => tbl.id.equals(id))).go();
 
-  /// 统计分类下的记录数量
-  Future<int> getCollectionRecordCount(String classificationUId) async {
-    final count =
-        await (selectOnly(dataCollectionRecordEntity)
-              ..addColumns([dataCollectionRecordEntity.id.count()])
-              ..where(
-                dataCollectionRecordEntity.dataCollectionClassificationUId
-                        .equals(classificationUId) &
-                    dataCollectionRecordEntity.isDeleted.equals(false),
-              ))
-            .getSingle();
-    return count.read(dataCollectionRecordEntity.id.count()) ?? 0;
-  }
+  // ===== 通用查询方法 =====
 
-  /// 统计巡检分类下的记录数量
-  Future<int> getInspectionRecordCount(String classificationUId) async {
-    final count =
-        await (selectOnly(dataInspectionRecordEntity)
-              ..addColumns([dataInspectionRecordEntity.id.count()])
-              ..where(
-                dataInspectionRecordEntity.dataInspectionClassificationUId
-                        .equals(classificationUId) &
-                    dataInspectionRecordEntity.isDeleted.equals(false),
-              ))
-            .getSingle();
-    return count.read(dataInspectionRecordEntity.id.count()) ?? 0;
-  }
+  // 根据 UID 查找记录（适用于有 uid 字段的表）
+  Future<DataCollectionRecordEntity?> getDataCollectionRecordByUId(
+    String uid,
+  ) => (select(
+    dataCollectionRecordEntity,
+  )..where((tbl) => tbl.uid.equals(uid))).getSingleOrNull();
+
+  Future<DataInspectionRecordEntity?> getDataInspectionRecordByUId(
+    String uid,
+  ) => (select(
+    dataInspectionRecordEntity,
+  )..where((tbl) => tbl.uid.equals(uid))).getSingleOrNull();
+
+  // 软删除相关方法
+  Future<int> softDeleteRecord<T extends Table>(
+    TableInfo<T, dynamic> table,
+    int id,
+  ) =>
+      (update(table)..where(
+            (tbl) =>
+                tbl.$columns.firstWhere((col) => col.name == 'id').equals(id),
+          ))
+          .write({
+            table.$columns.firstWhere((col) => col.name == 'is_deleted'): true,
+          });
+
+  // 获取未删除的记录
+  SimpleSelectStatement<T, R> selectNonDeleted<
+    T extends Table,
+    R extends DataClass
+  >(TableInfo<T, R> table) => select(table)
+    ..where(
+      (tbl) => tbl.$columns
+          .firstWhere((col) => col.name == 'is_deleted')
+          .equals(false),
+    );
 }
 
-// 数据库连接配置
+// 数据库连接
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     final dbFolder = await getApplicationDocumentsDirectory();
     final file = File(p.join(dbFolder.path, 'app_database.db'));
-    return NativeDatabase(file);
+    return NativeDatabase.createInBackground(file);
   });
 }
