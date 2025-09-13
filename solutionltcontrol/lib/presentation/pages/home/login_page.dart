@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../config/theme_provider.dart';
 
 class LoginPage extends StatefulWidget {
   final VoidCallback onLoginSuccess;
@@ -114,12 +115,12 @@ class _LoginPageState extends State<LoginPage> {
       appBar: AppBar(
         title: Text(_isLoginMode ? '登录' : '注册'),
         actions: [
-          IconButton(
-            icon: Icon(
-              themeProvider.isDarkMode ? Icons.light_mode : Icons.dark_mode,
-            ),
-            onPressed: themeProvider.toggleTheme,
-          ),
+          //IconButton(
+          //icon: Icon(
+          //  Icons.light_mode,
+          //),
+          //onPressed: themeProvider.toggleTheme,
+          // ),
         ],
       ),
       body: Padding(

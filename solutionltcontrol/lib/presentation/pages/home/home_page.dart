@@ -9,6 +9,8 @@ import '../../../config/app_theme.dart';
 import 'scan_page.dart';
 import 'inspection_page.dart';
 import 'data_page.dart';
+import '../../../config/language_provider.dart';
+import 'profile_page.dart';
 
 class HomePage extends StatefulWidget {
   final DataPipeline pipeline;
@@ -35,12 +37,14 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final languageProvider = context.read<LanguageProvider>();
+
     final List<Widget> _pages = [
       Center(child: ScanPage(multi: widget.pipeline.multiManager)),
       Center(child: DeviceMonitorScreen()),
       Center(child: InspectionPage()),
       Center(child: Text("导出页面")),
-      Center(child: SettingsPage(themeProvider: widget.themeProvider)),
+      Center(child: ProfilePage()),
     ];
 
     return Scaffold(
@@ -54,7 +58,7 @@ class _HomePageState extends State<HomePage> {
         selectedItemColor: Colors.blue,
         unselectedItemColor: Colors.grey,
         onTap: _onItemTapped,
-        items: const [
+        items: [
           BottomNavigationBarItem(
             icon: Icon(Icons.qr_code_scanner),
             label: "扫描连接",
@@ -70,7 +74,7 @@ class _HomePageState extends State<HomePage> {
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.account_circle),
-            label: "个人中心",
+            label: languageProvider.translate('profile'),
           ),
         ],
       ),
