@@ -8,11 +8,17 @@ import 'services/data/data_processor.dart';
 import 'services/data/data_pipeline.dart';
 import 'data/repositories/settings_repository_impl.dart';
 import 'config/theme_provider.dart';
+import 'config/language_provider.dart';
+import 'config/user_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   //runApp(MyAppBluetoothScan());
   //return;
+
+  // 初始化语言提供者（需要在runApp之前初始化）
+  final languageProvider = LanguageProvider();
+  await languageProvider.initialize();
 
   final multi = MultiCommManager([]);
   final settingsRepo = SettingsRepositoryImpl("assets/config/config.json");
@@ -29,20 +35,38 @@ void main() async {
 
   // 启动一个简单的 UI，用于查看部分统计（轮询读取内存）
   final ThemeProvider themeProvider = ThemeProvider();
+  final UserProvider userProvider = UserProvider();
 
   runApp(
-    AnimatedBuilder(
-      animation: themeProvider,
-      builder: (context, _) {
-        return MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: themeProvider.theme,
-          home: ChangeNotifierProvider<SimpleDataProcessor>.value(
-            value: pipeline.processor,
-            child: HomePage(themeProvider: themeProvider, pipeline: pipeline),
-          ),
-        );
-      },
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<ThemeProvider>.value(value: themeProvider),
+        ChangeNotifierProvider<LanguageProvider>.value(value: languageProvider),
+        ChangeNotifierProvider<UserProvider>.value(value: userProvider),
+        ChangeNotifierProvider<SimpleDataProcessor>.value(
+          value: pipeline.processor,
+        ),
+      ],
+      child: AnimatedBuilder(
+        animation: themeProvider,
+        builder: (context, _) {
+          return Consumer<LanguageProvider>(
+            builder: (context, langProvider, _) {
+              return MaterialApp(
+                debugShowCheckedModeBanner: false,
+                title: langProvider.translate('app_name'),
+                theme: themeProvider.theme,
+                home: HomePage(
+                  themeProvider: themeProvider,
+                  pipeline: pipeline,
+                ),
+                // 设置应用的本地化
+                locale: Locale(langProvider.getCurrentLocale()),
+              );
+            },
+          );
+        },
+      ),
     ),
   );
 }
