@@ -1,16 +1,22 @@
-import 'package:drift/drift.dart';
-import 'dart:io';
-import 'package:drift/native.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as p;
-import 'package:uuid/uuid.dart';
+// 基础实体类
+abstract class BaseEntity {
+  String? uid;
+  DateTime? createTime;
+  DateTime? updateTime;
+  int? deleteFlag;
 
-//part 'database_models.g.dart';
+  BaseEntity({this.uid, this.createTime, this.updateTime, this.deleteFlag});
 
-class BaseEntity extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  TextColumn get uid => text().withDefault(const Constant(''))();
-  DateTimeColumn get createDateTime =>
-      dateTime().withDefault(currentDateAndTime)();
-  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+  Map<String, dynamic> toMap();
+
+  void fromMap(Map<String, dynamic> map) {
+    uid = map['uid'];
+    createTime = map['createTime'] != null
+        ? DateTime.parse(map['createTime'])
+        : null;
+    updateTime = map['updateTime'] != null
+        ? DateTime.parse(map['updateTime'])
+        : null;
+    deleteFlag = map['deleteFlag'];
+  }
 }

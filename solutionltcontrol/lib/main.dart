@@ -11,34 +11,43 @@ import 'config/theme_provider.dart';
 import 'config/language_provider.dart';
 import 'config/user_provider.dart';
 import 'config/app_config.dart';
-
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'services/database/app_database.dart';
 
 import 'dart:io';
-import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
+import 'data/entity/data_collection_classification_entity.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   //runApp(MyAppBluetoothScan());
   //return;
+  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  }
 
-  final database = AppDatabase();
-
-  // 插入数据收集记录
-  await database.insertDataCollectionRecord(
-    DataCollectionRecordEntityCompanion(
-      uid: Value('record_uid_001'),
-      dataCollectionClassificationUId: Value('classification_uid_001'),
-    ),
+  print("111");
+  final db = AppDatabase();
+  print("2222");
+  // 插入数据
+  //await db.insertDataCollectionClassification(
+  //  DataCollectionClassificationEntity(uid: 'uuid1', name: '分类1', userId: 1),
+  //);
+  print("33333");
+  // 查询数据
+  final classifications = await db.getDataCollectionClassifications(
+    where: 'userId = ?',
+    whereArgs: [1],
   );
-  print('xxxxx1');
+  print("4444");
+  print("xxx" + classifications[0].uid.toString());
+  // 更新数据
+  //await db.updateDataCollectionClassification(entity);
 
-  // 查询相关数据包
-  final packets = await database.getDataCollectionPacketsByRecordUId(
-    'record_uid_001',
-  );
-  print('xxxxx2：' + packets.length.toString());
+  // 删除数据
+  //await db.deleteDataCollectionClassification('uuid1');
+
+  //print('xxxxx2：' + packets.length.toString());
 
   await AppConfig.instance.init(); // 读取本地存储
 
