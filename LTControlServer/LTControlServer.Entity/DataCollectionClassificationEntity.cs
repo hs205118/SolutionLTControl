@@ -11,6 +11,5 @@ namespace LTControlServer.Entity
     /// </summary>
     public class DataCollectionClassificationEntity: DataBaseClassificationEntity
     {
-        
     }
 }
