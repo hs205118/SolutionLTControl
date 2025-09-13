@@ -58,7 +58,6 @@ class _ProfilePageState extends State<ProfilePage> {
     UserProvider userProvider,
     LanguageProvider languageProvider,
   ) {
-    print('xxxxxxxxxxxxxxxx:' + userProvider.isLoggedIn.toString());
     return Card(
       child: InkWell(
         onTap: !userProvider.isLoggedIn ? () => _navigateToLogin() : null,
