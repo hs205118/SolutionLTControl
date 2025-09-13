@@ -70,6 +70,11 @@ dependencies:
   location: ^5.0.3
   geocoding: ^3.0.0
 
+  #数据库相关
+  drift: ^2.15.0
+  drift_flutter: ^0.2.6
+  sqlite3_flutter_libs: ^0.5.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -85,6 +90,9 @@ dev_dependencies:
   
   # 代码分析
   flutter_lints: ^3.0.0
+
+  #数据库相关
+  drift_dev: ^2.15.0
 
 dependency_overrides:
   rxdart: ^0.27.7
