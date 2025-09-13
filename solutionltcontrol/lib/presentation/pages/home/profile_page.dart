@@ -11,6 +11,7 @@ import '../../../config/user_provider.dart';
 import '../../../config/theme_provider.dart';
 import '../../../config/app_theme.dart';
 import '../../../config/app_theme.dart';
+import 'language_packs_page.dart';
 
 class ProfilePage extends StatefulWidget {
   @override
@@ -144,8 +145,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 const Icon(Icons.arrow_forward_ios, size: 16),
               ],
             ),
-            onTap: () =>
-                _showThemeSelectionDialog(themeProvider, languageProvider),
+            onTap: () => _showLanguagePacksPage(languageProvider),
           ),
           Divider(),
           // 当前主题显示，点击弹出选择
@@ -206,44 +206,12 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _buildThemeSection(
-    ThemeProvider themeProvider,
-    LanguageProvider languageProvider,
-  ) {
-    return Card(
-      child: Column(
-        children: [
-          ListTile(
-            leading: Icon(Icons.palette),
-            title: Text(languageProvider.translate('theme_settings')),
-            subtitle: Text(languageProvider.translate('current_theme')),
-          ),
-          Divider(),
-          // 主题选择
-          ...List.generate(AppThemes.themes.length, (index) {
-            final theme = AppThemes.themes[index];
-            final scheme = theme.colorScheme;
-            return ListTile(
-              leading: CircleAvatar(backgroundColor: scheme.primary),
-              title: Text(
-                languageProvider.translate('theme_${index + 1}') ??
-                    "${languageProvider.translate('theme')} ${index + 1}",
-              ),
-              trailing: Radio<int>(
-                value: index,
-                groupValue: themeProvider.themeIndex,
-                onChanged: (int? value) {
-                  if (value != null) {
-                    themeProvider.setTheme(value);
-                  }
-                },
-              ),
-              onTap: () {
-                themeProvider.setTheme(index);
-              },
-            );
-          }),
-        ],
+  // 显示语言包下载页面
+  void _showLanguagePacksPage(LanguageProvider languageProvider) async {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) =>
+            LanguagePacksPage(languageProvider: languageProvider),
       ),
     );
   }
@@ -288,55 +256,6 @@ class _ProfilePageState extends State<ProfilePage> {
           },
         ),
       ),
-    );
-  }
-
-  void _showLanguagePackDialog(LanguageProvider languageProvider) async {
-    // 获取可用语言包
-    await languageProvider.fetchAvailableLanguages();
-
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: Text(languageProvider.translate('download_language_pack')),
-          content: Container(
-            width: double.maxFinite,
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: languageProvider.availableLanguages.length,
-              itemBuilder: (context, index) {
-                final pack = languageProvider.availableLanguages[index];
-                final isDownloaded = languageProvider.downloadedLanguages.any(
-                  (downloaded) => downloaded.code == pack.code,
-                );
-
-                return ListTile(
-                  title: Text(pack.name),
-                  subtitle: Text('${pack.code} ${pack.version ?? ''}'),
-                  trailing: isDownloaded
-                      ? Icon(Icons.check_circle, color: Colors.green)
-                      : TextButton(
-                          onPressed: () async {
-                            Navigator.of(context).pop();
-                            _downloadLanguagePack(pack, languageProvider);
-                          },
-                          child: Text(
-                            languageProvider.translate('downloading'),
-                          ),
-                        ),
-                );
-              },
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(languageProvider.translate('cancel')),
-            ),
-          ],
-        );
-      },
     );
   }
 
