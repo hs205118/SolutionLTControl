@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../config/theme_provider.dart';
+import '../../../config/app_config.dart';
 
 class LoginPage extends StatefulWidget {
   final VoidCallback onLoginSuccess;
@@ -27,7 +28,7 @@ class _LoginPageState extends State<LoginPage> {
 
     try {
       final response = await http.post(
-        Uri.parse('http://your-api-url/api/login'), // 替换为你的API地址
+        Uri.parse(AppConfig.instance.urlServer + '/login'), // 替换为你的API地址
         headers: {'Content-Type': 'application/json'},
         body: json.encode({
           'UserCode': _usernameController.text,

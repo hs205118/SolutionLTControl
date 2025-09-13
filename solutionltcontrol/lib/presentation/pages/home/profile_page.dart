@@ -12,6 +12,8 @@ import '../../../config/theme_provider.dart';
 import '../../../config/app_theme.dart';
 import '../../../config/app_theme.dart';
 import 'language_packs_page.dart';
+import '../../../data/repositories/settings_repository_impl.dart';
+import '../../../config/app_config.dart';
 
 class ProfilePage extends StatefulWidget {
   @override
@@ -56,6 +58,7 @@ class _ProfilePageState extends State<ProfilePage> {
     UserProvider userProvider,
     LanguageProvider languageProvider,
   ) {
+    print('xxxxxxxxxxxxxxxx:' + userProvider.isLoggedIn.toString());
     return Card(
       child: InkWell(
         onTap: !userProvider.isLoggedIn ? () => _navigateToLogin() : null,
@@ -76,9 +79,10 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               SizedBox(height: 16),
               Text(
-                userProvider.isLoggedIn
-                    ? userProvider.username ??
-                          languageProvider.translate('logged_in_as')
+                userProvider.isLoggedIn && userProvider.username != null
+                    ? userProvider.username!
+                    : userProvider.isLoggedIn
+                    ? languageProvider.translate('logged_in_user')
                     : languageProvider.translate('not_logged_in'),
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
@@ -91,7 +95,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     fontSize: 14,
                   ),
                 ),
-              if (userProvider.isLoggedIn)
+              if (userProvider.isLoggedIn && userProvider.username != null)
                 Text(
                   '${languageProvider.translate('logged_in_as')}: ${userProvider.username}',
                   style: TextStyle(color: Colors.grey[600], fontSize: 14),
@@ -126,8 +130,10 @@ class _ProfilePageState extends State<ProfilePage> {
                   alignment: Alignment.centerLeft,
                   child: DropdownButton<String>(
                     value: languageProvider.currentLanguage,
-                    onChanged: (String? newValue) {
+                    onChanged: (String? newValue) async {
                       if (newValue != null) {
+                        // 保存语言设置到仓库
+                        await AppConfig.instance.setLanguage(newValue);
                         languageProvider.changeLanguage(newValue);
                       }
                     },
@@ -187,7 +193,9 @@ class _ProfilePageState extends State<ProfilePage> {
                   trailing: themeProvider.themeIndex == index
                       ? const Icon(Icons.check, color: Colors.green)
                       : null,
-                  onTap: () {
+                  onTap: () async {
+                    // 保存主题设置到仓库
+                    await AppConfig.instance.setThemeIndex(index);
                     themeProvider.setTheme(index);
                     Navigator.of(context).pop();
                   },
@@ -229,6 +237,7 @@ class _ProfilePageState extends State<ProfilePage> {
             trailing: Icon(Icons.arrow_forward_ios),
             onTap: () => _showAboutDialog(languageProvider),
           ),
+          // 只有在已登录时才显示退出登录选项
           if (userProvider.isLoggedIn) ...[
             Divider(),
             ListTile(
@@ -251,8 +260,13 @@ class _ProfilePageState extends State<ProfilePage> {
       MaterialPageRoute(
         builder: (context) => LoginPage(
           onLoginSuccess: () {
-            // 登录成功后的回调
+            // 登录成功后的回调，刷新当前页面状态
             Navigator.of(context).pop();
+            if (mounted) {
+              setState(() {
+                // 触发页面重建以反映登录状态变化
+              });
+            }
           },
         ),
       ),
@@ -338,6 +352,12 @@ class _ProfilePageState extends State<ProfilePage> {
             onPressed: () {
               Navigator.pop(context);
               userProvider.logout();
+              // 退出登录后刷新页面状态
+              if (mounted) {
+                setState(() {
+                  // 触发页面重建以反映登录状态变化
+                });
+              }
             },
             child: Text(languageProvider.translate('confirm')),
           ),
