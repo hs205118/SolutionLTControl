@@ -35,12 +35,8 @@ class _ProfilePageState extends State<ProfilePage> {
               Expanded(
                 child: ListView(
                   children: [
-                    // 语言设置
-                    _buildLanguageSection(languageProvider),
-                    SizedBox(height: 16),
-
-                    // 主题设置
-                    _buildThemeSection(themeProvider, languageProvider),
+                    // 设置
+                    _buildSettingSection(languageProvider, themeProvider),
                     SizedBox(height: 16),
 
                     // 关于和退出
@@ -106,46 +102,107 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _buildLanguageSection(LanguageProvider languageProvider) {
+  Widget _buildSettingSection(
+    LanguageProvider languageProvider,
+    ThemeProvider themeProvider,
+  ) {
     return Card(
       child: Column(
         children: [
           ListTile(
             leading: Icon(Icons.language),
-            title: Text(languageProvider.translate('language_settings')),
-            subtitle: Text(languageProvider.translate('current_language')),
+            title: Text(languageProvider.translate('settings')),
+            //subtitle: Text(languageProvider.translate('current_language')),
           ),
           Divider(),
           // 当前语言显示
           ListTile(
             title: Text(languageProvider.translate('current_language')),
-            trailing: DropdownButton<String>(
-              value: languageProvider.currentLanguage,
-              onChanged: (String? newValue) {
-                if (newValue != null) {
-                  languageProvider.changeLanguage(newValue);
-                }
-              },
-              items: languageProvider.downloadedLanguages.map((
-                LanguagePack pack,
-              ) {
-                return DropdownMenuItem<String>(
-                  value: pack.code,
-                  child: Text(pack.name),
-                );
-              }).toList(),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min, // 避免占满整行
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: DropdownButton<String>(
+                    value: languageProvider.currentLanguage,
+                    onChanged: (String? newValue) {
+                      if (newValue != null) {
+                        languageProvider.changeLanguage(newValue);
+                      }
+                    },
+                    items: languageProvider.downloadedLanguages.map((
+                      LanguagePack pack,
+                    ) {
+                      return DropdownMenuItem<String>(
+                        value: pack.code,
+                        child: Text(pack.name),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(width: 20), // 保持一点间距
+                const Icon(Icons.arrow_forward_ios, size: 16),
+              ],
             ),
+            onTap: () =>
+                _showThemeSelectionDialog(themeProvider, languageProvider),
           ),
           Divider(),
-          // 下载语言包
+          // 当前主题显示，点击弹出选择
           ListTile(
-            leading: Icon(Icons.download),
-            title: Text(languageProvider.translate('download_language_pack')),
+            title: Text(languageProvider.translate('current_theme')),
             trailing: Icon(Icons.arrow_forward_ios),
-            onTap: () => _showLanguagePackDialog(languageProvider),
+            onTap: () =>
+                _showThemeSelectionDialog(themeProvider, languageProvider),
           ),
         ],
       ),
+    );
+  }
+
+  // 显示主题选择对话框
+  void _showThemeSelectionDialog(
+    ThemeProvider themeProvider,
+    LanguageProvider languageProvider,
+  ) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Text(languageProvider.translate('theme_settings')),
+          content: Container(
+            width: double.maxFinite,
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: AppThemes.themes.length,
+              itemBuilder: (context, index) {
+                final theme = AppThemes.themes[index];
+                final scheme = theme.colorScheme;
+                return ListTile(
+                  leading: CircleAvatar(backgroundColor: scheme.primary),
+                  title: Text(
+                    languageProvider.translate('theme_${index + 1}') ??
+                        "${languageProvider.translate('theme')} ${index + 1}",
+                  ),
+                  trailing: themeProvider.themeIndex == index
+                      ? const Icon(Icons.check, color: Colors.green)
+                      : null,
+                  onTap: () {
+                    themeProvider.setTheme(index);
+                    Navigator.of(context).pop();
+                  },
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(languageProvider.translate('cancel')),
+            ),
+          ],
+        );
+      },
     );
   }
 
