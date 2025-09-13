@@ -1,3 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:rxdart/rxdart.dart';
+
 class UnitConfig {
   final int unitCode;
   final String unitName;
@@ -12,6 +18,17 @@ class UnitConfig {
     required this.material,
     required this.material2,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UnitConfig &&
+          runtimeType == other.runtimeType &&
+          unitCode == other.unitCode &&
+          unitName == other.unitName &&
+          unitName2 == other.unitName2 &&
+          material == other.material &&
+          material2 == other.material2;
 
   factory UnitConfig.fromJson(Map<String, dynamic> json) => UnitConfig(
     unitCode: json['UnitCode'] as int? ?? 0,
@@ -57,6 +74,30 @@ class DeviceConfig {
     required this.minAlarmColor,
   });
 
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DeviceConfig &&
+          runtimeType == other.runtimeType &&
+          deviceCode == other.deviceCode &&
+          deviceName == other.deviceName &&
+          deviceName2 == other.deviceName2 &&
+          _listEquals(listUnit, other.listUnit) &&
+          enableMaxAlarm == other.enableMaxAlarm &&
+          maxValue == other.maxValue &&
+          maxAlarmColor == other.maxAlarmColor &&
+          enableMinAlarm == other.enableMinAlarm &&
+          minValue == other.minValue &&
+          minAlarmColor == other.minAlarmColor;
+
+  bool _listEquals(List<UnitConfig> a, List<UnitConfig> b) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   factory DeviceConfig.fromJson(Map<String, dynamic> json) => DeviceConfig(
     deviceCode: json['DeviceCode'] as int? ?? 0,
     deviceName: json['DeviceName'] as String? ?? "",
@@ -89,18 +130,68 @@ class DeviceConfig {
 class SettingsConfig {
   final String urlServer;
   final List<DeviceConfig> deviceList;
+  final String? language;
+  final int? themeIndex;
 
-  SettingsConfig({required this.urlServer, required this.deviceList});
+  SettingsConfig({
+    required this.urlServer,
+    required this.deviceList,
+    this.language,
+    this.themeIndex,
+  });
 
   factory SettingsConfig.fromJson(Map<String, dynamic> json) => SettingsConfig(
     urlServer: json['UrlServer'] as String? ?? '',
     deviceList: (json['ListDevices'] as List? ?? [])
         .map((e) => DeviceConfig.fromJson(e as Map<String, dynamic>))
         .toList(),
+    language: json['language'],
+    themeIndex: json['themeIndex'],
   );
 
   Map<String, dynamic> toJson() => {
     'UrlServer': urlServer,
     'ListDevices': deviceList.map((e) => e.toJson()).toList(),
+    'language': language,
+    'themeIndex': themeIndex,
   };
+
+  SettingsConfig copyWith({
+    String? urlServer,
+    List<DeviceConfig>? deviceList,
+    String? language,
+    int? themeIndex,
+  }) {
+    return SettingsConfig(
+      urlServer: urlServer ?? this.urlServer,
+      deviceList: deviceList ?? this.deviceList,
+      language: language ?? this.language,
+      themeIndex: themeIndex ?? this.themeIndex,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SettingsConfig &&
+          runtimeType == other.runtimeType &&
+          urlServer == other.urlServer &&
+          _listEquals(deviceList, other.deviceList) &&
+          language == other.language &&
+          themeIndex == other.themeIndex;
+
+  bool _listEquals(List<DeviceConfig> a, List<DeviceConfig> b) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode =>
+      urlServer.hashCode ^
+      deviceList.hashCode ^
+      language.hashCode ^
+      themeIndex.hashCode;
 }
