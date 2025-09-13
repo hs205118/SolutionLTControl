@@ -1,13 +1,48 @@
-import 'package:drift/drift.dart';
 import 'base_entity.dart';
 
-@DataClassName('DataInspectionPointEntity')
 class DataInspectionPointEntity extends BaseEntity {
-  @override
-  String get tableName => 'DataInspectionPoint';
+  String? dataInspectionRecordUId;
+  String? pointName;
+  String? pointMark;
+  int? pointOrder;
 
-  TextColumn get dataInspectionRecordUId => text()();
-  TextColumn get pointName => text()();
-  TextColumn get pointMark => text().nullable()();
-  IntColumn get pointOrder => integer().withDefault(const Constant(0))();
+  DataInspectionPointEntity({
+    super.uid,
+    super.createTime,
+    super.updateTime,
+    super.deleteFlag,
+    this.dataInspectionRecordUId,
+    this.pointName,
+    this.pointMark,
+    this.pointOrder = 0,
+  });
+
+  @override
+  Map<String, dynamic> toMap() {
+    return {
+      'uid': uid,
+      'createTime': createTime?.toIso8601String(),
+      'updateTime': updateTime?.toIso8601String(),
+      'deleteFlag': deleteFlag,
+      'dataInspectionRecordUId': dataInspectionRecordUId,
+      'pointName': pointName,
+      'pointMark': pointMark,
+      'pointOrder': pointOrder,
+    };
+  }
+
+  @override
+  void fromMap(Map<String, dynamic> map) {
+    super.fromMap(map);
+    dataInspectionRecordUId = map['dataInspectionRecordUId'];
+    pointName = map['pointName'];
+    pointMark = map['pointMark'];
+    pointOrder = map['pointOrder'] ?? 0;
+  }
+
+  factory DataInspectionPointEntity.fromMap(Map<String, dynamic> map) {
+    final entity = DataInspectionPointEntity();
+    entity.fromMap(map);
+    return entity;
+  }
 }
