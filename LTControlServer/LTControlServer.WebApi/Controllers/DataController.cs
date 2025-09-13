@@ -54,7 +54,7 @@ namespace LTControlServer.WebApi.Controllers
                 Total = data.Length
             });
         }
-
+        /*
         // 文件上传方法
         [HttpPost()]
         [Authorize]
@@ -142,5 +142,6 @@ namespace LTControlServer.WebApi.Controllers
                 //return StatusCode(500, new { Success = false, Message = $"下载失败: {ex.Message}" });
             }
         }
+        */
     }
 }

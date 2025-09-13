@@ -29,7 +29,7 @@ namespace LTControlServer.WebApi.Models
     /// <summary>
     /// 
     /// </summary>
-    public class LoginOutputDto : GetLeftDayOutputDto
+    public class LoginOutputDto
     {
         public LoginOutputDto() 
         {

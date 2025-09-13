@@ -27,7 +27,7 @@ namespace LTControlServer.WebApi.Models
         /// <summary>
         /// 备注
         /// </summary>
-        public string Mark { get; set; } = "";
+        public string Email { get; set; } = "";
     }
     #endregion
 
@@ -37,10 +37,6 @@ namespace LTControlServer.WebApi.Models
     /// </summary>
     public class RegeisterOutputDto : BaseOutputDto
     {
-        /// <summary>
-        /// 
-        /// </summary>
-        public string BaseData { get; set; }
     }
     #endregion
 }
