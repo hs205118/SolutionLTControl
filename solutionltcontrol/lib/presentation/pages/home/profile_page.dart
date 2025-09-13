@@ -160,6 +160,27 @@ class _ProfilePageState extends State<ProfilePage> {
             onTap: () =>
                 _showThemeSelectionDialog(themeProvider, languageProvider),
           ),
+          Divider(),
+          ListTile(
+            title: Text(languageProvider.translate('data_sync')), // 数据同步
+            trailing: FutureBuilder<bool>(
+              future: AppConfig.instance.getSyncData(), // 异步获取默认值
+              builder: (context, snapshot) {
+                bool enabled = snapshot.data ?? false; // 默认关闭
+                return StatefulBuilder(
+                  builder: (context, setState) {
+                    return Switch(
+                      value: enabled,
+                      onChanged: (bool value) async {
+                        setState(() => enabled = value);
+                        await AppConfig.instance.setSyncData(value); // 保存到配置
+                      },
+                    );
+                  },
+                );
+              },
+            ),
+          ),
         ],
       ),
     );

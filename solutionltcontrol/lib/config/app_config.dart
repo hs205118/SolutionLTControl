@@ -9,6 +9,7 @@ class AppConfig {
   String _language = 'en';
   int _themeIndex = 0;
   String _urlServer = 'http://localhost:37297/api';
+  bool _syncData = false;
 
   // SharedPreferences 初始化
   Future<void> init() async {
@@ -16,6 +17,7 @@ class AppConfig {
     _language = prefs.getString('app_language') ?? _language;
     _themeIndex = prefs.getInt('app_theme') ?? _themeIndex;
     _urlServer = prefs.getString('url_server') ?? _urlServer;
+    _syncData = prefs.getBool('sync_data') ?? _syncData;
   }
 
   // --------------------
@@ -24,6 +26,7 @@ class AppConfig {
   String get language => _language;
   int get themeIndex => _themeIndex;
   String get urlServer => _urlServer;
+  bool get syncData => _syncData;
 
   // --------------------
   // Setter（同时写入 SharedPreferences）
@@ -44,5 +47,15 @@ class AppConfig {
     _urlServer = url;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('url_server', url);
+  }
+
+  Future<void> setSyncData(bool syncData) async {
+    _syncData = syncData;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('sync_data', _syncData);
+  }
+
+  Future<bool> getSyncData() async {
+    return _syncData;
   }
 }
