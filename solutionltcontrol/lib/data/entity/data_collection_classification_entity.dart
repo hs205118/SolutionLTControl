@@ -1,5 +1,5 @@
 import 'package:drift/drift.dart';
 import 'data_base_classification_entity.dart';
 
-@DataClassName('DataCollectionClassification')
+@DataClassName('DataCollectionClassificationEntity')
 class DataCollectionClassificationEntity extends DataBaseClassificationEntity {}
