@@ -3,6 +3,9 @@ import 'base_entity.dart';
 
 @DataClassName('DataInspectionPointEntity')
 class DataInspectionPointEntity extends BaseEntity {
+  @override
+  String get tableName => 'DataInspectionPoint';
+
   TextColumn get dataInspectionRecordUId => text()();
   TextColumn get pointName => text()();
   TextColumn get pointMark => text().nullable()();
