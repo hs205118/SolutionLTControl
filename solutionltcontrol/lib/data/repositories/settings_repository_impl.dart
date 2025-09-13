@@ -24,7 +24,10 @@ class SettingsRepositoryImpl implements SettingsRepository {
       return SettingsConfig.fromJson(jsonMap);
     } catch (e) {
       print('加载配置文件失败: $e');
-      return SettingsConfig(deviceList: []); // 返回空配置，防止崩溃
+      return SettingsConfig(
+        urlServer: 'http://localhost:37297/api',
+        deviceList: [],
+      ); // 返回空配置，防止崩溃
     }
   }
 
