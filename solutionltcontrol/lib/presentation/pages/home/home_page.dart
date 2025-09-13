@@ -36,9 +36,9 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final List<Widget> _pages = [
+      Center(child: ScanPage(multi: widget.pipeline.multiManager)),
       Center(child: DeviceMonitorScreen()),
       Center(child: InspectionPage()),
-      Center(child: ScanPage(multi: widget.pipeline.multiManager)),
       Center(child: Text("导出页面")),
       Center(child: SettingsPage(themeProvider: widget.themeProvider)),
     ];
@@ -55,14 +55,23 @@ class _HomePageState extends State<HomePage> {
         unselectedItemColor: Colors.grey,
         onTap: _onItemTapped,
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: "主页"),
-          BottomNavigationBarItem(icon: Icon(Icons.fact_check), label: "巡检"),
           BottomNavigationBarItem(
             icon: Icon(Icons.qr_code_scanner),
-            label: "扫描",
+            label: "扫描连接",
           ),
-          BottomNavigationBarItem(icon: Icon(Icons.file_download), label: "报告"),
-          BottomNavigationBarItem(icon: Icon(Icons.settings), label: "设置"),
+          BottomNavigationBarItem(icon: Icon(Icons.sensors), label: "数据采集"),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.assignment_turned_in),
+            label: "数据巡检",
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.insert_chart),
+            label: "数据报告",
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.account_circle),
+            label: "个人中心",
+          ),
         ],
       ),
     );

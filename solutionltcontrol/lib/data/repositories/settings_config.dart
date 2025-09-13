@@ -87,17 +87,20 @@ class DeviceConfig {
 }
 
 class SettingsConfig {
+  final String urlServer;
   final List<DeviceConfig> deviceList;
 
-  SettingsConfig({required this.deviceList});
+  SettingsConfig({required this.urlServer, required this.deviceList});
 
   factory SettingsConfig.fromJson(Map<String, dynamic> json) => SettingsConfig(
+    urlServer: json['UrlServer'] as String? ?? '',
     deviceList: (json['ListDevices'] as List? ?? [])
         .map((e) => DeviceConfig.fromJson(e as Map<String, dynamic>))
         .toList(),
   );
 
   Map<String, dynamic> toJson() => {
+    'UrlServer': urlServer,
     'ListDevices': deviceList.map((e) => e.toJson()).toList(),
   };
 }
