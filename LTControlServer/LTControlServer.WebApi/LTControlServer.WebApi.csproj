@@ -254,36 +254,21 @@
     <Compile Include="Areas\HelpPage\SampleGeneration\TextSample.cs" />
     <Compile Include="Areas\HelpPage\XmlDocumentationProvider.cs" />
     <Compile Include="Controllers\AccessBaseController.cs" />
-    <Compile Include="Controllers\AccessController.cs" />
     <Compile Include="Controllers\ApiBaseController.cs" />
-    <Compile Include="Controllers\AppletController.cs" />
+    <Compile Include="Controllers\DataController.cs" />
     <Compile Include="Controllers\AuthController.cs" />
-    <Compile Include="Controllers\GeneralController.cs" />
     <Compile Include="Controllers\JwtAuthHandler.cs" />
     <Compile Include="Controllers\UserController.cs" />
     <Compile Include="Core\SwaggerIgnoreFilter.cs" />
     <Compile Include="Helpers\JwtHelper.cs" />
-    <Compile Include="Models\AccessDto.cs" />
     <Compile Include="Models\ApplyDto.cs" />
     <Compile Include="Models\BaseInputDto.cs" />
     <Compile Include="Models\BaseLeftDayOutputDto.cs" />
     <Compile Include="Models\BaseOutputDto.cs" />
-    <Compile Include="Models\CancelPayDto.cs" />
-    <Compile Include="Models\FileUploadResultDto.cs" />
-    <Compile Include="Models\GetLeftDayDto.cs" />
-    <Compile Include="Models\GetPayListDto.cs" />
-    <Compile Include="Models\GetPayResultDto.cs" />
-    <Compile Include="Models\GetPayStatueDto.cs" />
-    <Compile Include="Models\GetPayURLCodeDto.cs" />
     <Compile Include="Models\LoginDto.cs" />
-    <Compile Include="Models\MachineInfoInputDto.cs" />
-    <Compile Include="Models\PrintRecordDto.cs" />
-    <Compile Include="Models\RegeisterClientDto.cs" />
     <Compile Include="Models\RegeisterDto.cs" />
     <Compile Include="Models\RequestDataDto.cs" />
     <Compile Include="Models\ResponseDataDto.cs" />
-    <Compile Include="Models\SettingDto.cs" />
-    <Compile Include="Models\StatisticsDto.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
