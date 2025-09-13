@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
 import 'base_entity.dart';
 
-@DataClassName('DataInspectionPoint')
+@DataClassName('DataInspectionPointEntity')
 class DataInspectionPointEntity extends BaseEntity {
   TextColumn get dataInspectionRecordUId => text()();
   TextColumn get pointName => text()();

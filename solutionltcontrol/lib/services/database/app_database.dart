@@ -1,5 +1,5 @@
-import 'package:drift/drift.dart';
 import 'dart:io';
+import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
@@ -12,18 +12,18 @@ import '../../data/entity/data_inspection_packet_entity.dart';
 import '../../data/entity/data_inspection_point_entity.dart';
 import '../../data/entity/data_inspection_record_entity.dart';
 
-part 'database_models.g.dart';
+part 'app_database.g.dart';
 
 // 数据库主类
 @DriftDatabase(
   tables: [
-    DataCollectionClassification,
-    DataCollectionRecord,
-    DataCollectionPacket,
-    DataInspectionClassification,
-    DataInspectionRecord,
-    DataInspectionPoint,
-    DataInspectionPacket,
+    DataCollectionClassificationEntity,
+    DataCollectionRecordEntity,
+    DataCollectionPacketEntity,
+    DataInspectionClassificationEntity,
+    DataInspectionRecordEntity,
+    DataInspectionPointEntity,
+    DataInspectionPacketEntity,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -39,7 +39,7 @@ class AppDatabase extends _$AppDatabase {
   /// 获取用户的所有数据采集分类（树形结构）
   Future<List<DataCollectionClassificationEntity>>
   getDataCollectionClassifications(int userId) {
-    return (select(dataCollectionClassifications)
+    return (select(dataCollectionClassificationEntity)
           ..where((t) => t.userId.equals(userId) & t.isDeleted.equals(false))
           ..orderBy([(t) => OrderingTerm.asc(t.order)]))
         .get();
@@ -48,7 +48,7 @@ class AppDatabase extends _$AppDatabase {
   /// 获取指定父级下的子分类
   Future<List<DataCollectionClassificationEntity>>
   getChildDataCollectionClassifications(int userId, String? parentUId) {
-    return (select(dataCollectionClassifications)
+    return (select(dataCollectionClassificationEntity)
           ..where(
             (t) =>
                 t.userId.equals(userId) &
@@ -68,7 +68,7 @@ class AppDatabase extends _$AppDatabase {
     required String name,
     int order = 0,
   }) {
-    return into(dataCollectionClassifications).insert(
+    return into(dataCollectionClassificationEntity).insert(
       DataCollectionClassificationsCompanion(
         uId: Value(_uuid.v4()),
         userId: Value(userId),
@@ -85,7 +85,7 @@ class AppDatabase extends _$AppDatabase {
     DataCollectionClassificationsCompanion update,
   ) async {
     final result = await (update(
-      dataCollectionClassifications,
+      dataCollectionClassificationEntity,
     )..where((t) => t.uId.equals(uId))).write(update);
     return result > 0;
   }
@@ -94,7 +94,7 @@ class AppDatabase extends _$AppDatabase {
   Future<bool> deleteDataCollectionClassification(String uId) async {
     final result =
         await (update(
-          dataCollectionClassifications,
+          dataCollectionClassificationEntity,
         )..where((t) => t.uId.equals(uId))).write(
           const DataCollectionClassificationsCompanion(isDeleted: Value(true)),
         );
@@ -107,7 +107,7 @@ class AppDatabase extends _$AppDatabase {
   Future<List<DataCollectionRecordEntity>> getDataCollectionRecords(
     String classificationUId,
   ) {
-    return (select(dataCollectionRecords)
+    return (select(dataCollectionRecordEntity)
           ..where(
             (t) =>
                 t.dataCollectionClassificationUId.equals(classificationUId) &
@@ -119,7 +119,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// 创建数据采集记录
   Future<int> createDataCollectionRecord(String classificationUId) {
-    return into(dataCollectionRecords).insert(
+    return into(dataCollectionRecordEntity).insert(
       DataCollectionRecordsCompanion(
         uId: Value(_uuid.v4()),
         dataCollectionClassificationUId: Value(classificationUId),
@@ -131,7 +131,7 @@ class AppDatabase extends _$AppDatabase {
   Future<bool> deleteDataCollectionRecord(String uId) async {
     final result =
         await (update(
-          dataCollectionRecords,
+          dataCollectionRecordEntity,
         )..where((t) => t.uId.equals(uId))).write(
           const DataCollectionRecordsCompanion(isDeleted: Value(true)),
         );
@@ -144,7 +144,7 @@ class AppDatabase extends _$AppDatabase {
   Future<List<DataCollectionPacketEntity>> getDataCollectionPackets(
     int recordId,
   ) {
-    return (select(dataCollectionPackets)
+    return (select(dataCollectionPacketEntity)
           ..where(
             (t) =>
                 t.dataCollectionRecordId.equals(recordId) &
@@ -161,7 +161,7 @@ class AppDatabase extends _$AppDatabase {
     return batch((batch) {
       for (var packet in packets) {
         batch.insert(
-          dataCollectionPackets,
+          dataCollectionPacketEntity,
           packet.copyWith(uId: Value(_uuid.v4())),
         );
       }
@@ -178,7 +178,7 @@ class AppDatabase extends _$AppDatabase {
     required int decimalPlaces,
     required double value,
   }) {
-    return into(dataCollectionPackets).insert(
+    return into(dataCollectionPacketEntity).insert(
       DataCollectionPacketsCompanion(
         uId: Value(_uuid.v4()),
         dataCollectionRecordId: Value(recordId),
@@ -196,7 +196,7 @@ class AppDatabase extends _$AppDatabase {
   Future<bool> deleteDataCollectionPacket(String uId) async {
     final result =
         await (update(
-          dataCollectionPackets,
+          dataCollectionPacketEntity,
         )..where((t) => t.uId.equals(uId))).write(
           const DataCollectionPacketsCompanion(isDeleted: Value(true)),
         );
@@ -208,7 +208,7 @@ class AppDatabase extends _$AppDatabase {
   /// 获取用户的所有数据巡检分类
   Future<List<DataInspectionClassificationEntity>>
   getDataInspectionClassifications(int userId) {
-    return (select(dataInspectionClassifications)
+    return (select(dataInspectionClassificationEntity)
           ..where((t) => t.userId.equals(userId) & t.isDeleted.equals(false))
           ..orderBy([(t) => OrderingTerm.asc(t.order)]))
         .get();
@@ -217,7 +217,7 @@ class AppDatabase extends _$AppDatabase {
   /// 获取指定父级下的子分类
   Future<List<DataInspectionClassificationEntity>>
   getChildDataInspectionClassifications(int userId, String? parentUId) {
-    return (select(dataInspectionClassifications)
+    return (select(dataInspectionClassificationEntity)
           ..where(
             (t) =>
                 t.userId.equals(userId) &
@@ -237,7 +237,7 @@ class AppDatabase extends _$AppDatabase {
     required String name,
     int order = 0,
   }) {
-    return into(dataInspectionClassifications).insert(
+    return into(dataInspectionClassificationEntity).insert(
       DataInspectionClassificationsCompanion(
         uId: Value(_uuid.v4()),
         userId: Value(userId),
@@ -254,7 +254,7 @@ class AppDatabase extends _$AppDatabase {
     DataInspectionClassificationsCompanion update,
   ) async {
     final result = await (update(
-      dataInspectionClassifications,
+      dataInspectionClassificationEntity,
     )..where((t) => t.uId.equals(uId))).write(update);
     return result > 0;
   }
@@ -263,7 +263,7 @@ class AppDatabase extends _$AppDatabase {
   Future<bool> deleteDataInspectionClassification(String uId) async {
     final result =
         await (update(
-          dataInspectionClassifications,
+          dataInspectionClassificationEntity,
         )..where((t) => t.uId.equals(uId))).write(
           const DataInspectionClassificationsCompanion(isDeleted: Value(true)),
         );
@@ -276,7 +276,7 @@ class AppDatabase extends _$AppDatabase {
   Future<List<DataInspectionRecordEntity>> getDataInspectionRecords(
     String classificationUId,
   ) {
-    return (select(dataInspectionRecords)
+    return (select(dataInspectionRecordEntity)
           ..where(
             (t) =>
                 t.dataInspectionClassificationUId.equals(classificationUId) &
@@ -296,7 +296,7 @@ class AppDatabase extends _$AppDatabase {
     required String inspectionName,
     String? inspectionMark,
   }) {
-    return into(dataInspectionRecords).insert(
+    return into(dataInspectionRecordEntity).insert(
       DataInspectionRecordsCompanion(
         uId: Value(_uuid.v4()),
         dataInspectionClassificationUId: Value(classificationUId),
@@ -316,7 +316,7 @@ class AppDatabase extends _$AppDatabase {
     DataInspectionRecordsCompanion update,
   ) async {
     final result = await (update(
-      dataInspectionRecords,
+      dataInspectionRecordEntity,
     )..where((t) => t.uId.equals(uId))).write(update);
     return result > 0;
   }
@@ -325,7 +325,7 @@ class AppDatabase extends _$AppDatabase {
   Future<bool> deleteDataInspectionRecord(String uId) async {
     final result =
         await (update(
-          dataInspectionRecords,
+          dataInspectionRecordEntity,
         )..where((t) => t.uId.equals(uId))).write(
           const DataInspectionRecordsCompanion(isDeleted: Value(true)),
         );
@@ -338,7 +338,7 @@ class AppDatabase extends _$AppDatabase {
   Future<List<DataInspectionPointEntity>> getDataInspectionPoints(
     String recordUId,
   ) {
-    return (select(dataInspectionPoints)
+    return (select(dataInspectionPointEntity)
           ..where(
             (t) =>
                 t.dataInspectionRecordUId.equals(recordUId) &
@@ -355,7 +355,7 @@ class AppDatabase extends _$AppDatabase {
     String? pointMark,
     int pointOrder = 0,
   }) {
-    return into(dataInspectionPoints).insert(
+    return into(dataInspectionPointEntity).insert(
       DataInspectionPointsCompanion(
         uId: Value(_uuid.v4()),
         dataInspectionRecordUId: Value(recordUId),
@@ -373,7 +373,7 @@ class AppDatabase extends _$AppDatabase {
     return batch((batch) {
       for (var point in points) {
         batch.insert(
-          dataInspectionPoints,
+          dataInspectionPointEntity,
           point.copyWith(uId: Value(_uuid.v4())),
         );
       }
@@ -386,7 +386,7 @@ class AppDatabase extends _$AppDatabase {
     DataInspectionPointsCompanion update,
   ) async {
     final result = await (update(
-      dataInspectionPoints,
+      dataInspectionPointEntity,
     )..where((t) => t.uId.equals(uId))).write(update);
     return result > 0;
   }
@@ -394,7 +394,8 @@ class AppDatabase extends _$AppDatabase {
   /// 删除测试点
   Future<bool> deleteDataInspectionPoint(String uId) async {
     final result =
-        await (update(dataInspectionPoints)..where((t) => t.uId.equals(uId)))
+        await (update(dataInspectionPointEntity)
+              ..where((t) => t.uId.equals(uId)))
             .write(const DataInspectionPointsCompanion(isDeleted: Value(true)));
     return result > 0;
   }
@@ -405,7 +406,7 @@ class AppDatabase extends _$AppDatabase {
   Future<List<DataInspectionPacketEntity>> getDataInspectionPackets(
     int recordId,
   ) {
-    return (select(dataInspectionPackets)
+    return (select(dataInspectionPacketEntity)
           ..where(
             (t) =>
                 t.dataCollectionRecordId.equals(recordId) &
@@ -425,7 +426,7 @@ class AppDatabase extends _$AppDatabase {
     required int decimalPlaces,
     required double value,
   }) {
-    return into(dataInspectionPackets).insert(
+    return into(dataInspectionPacketEntity).insert(
       DataInspectionPacketsCompanion(
         uId: Value(_uuid.v4()),
         dataCollectionRecordId: Value(recordId),
@@ -446,7 +447,7 @@ class AppDatabase extends _$AppDatabase {
     return batch((batch) {
       for (var packet in packets) {
         batch.insert(
-          dataInspectionPackets,
+          dataInspectionPacketEntity,
           packet.copyWith(uId: Value(_uuid.v4())),
         );
       }
@@ -457,7 +458,7 @@ class AppDatabase extends _$AppDatabase {
   Future<bool> deleteDataInspectionPacket(String uId) async {
     final result =
         await (update(
-          dataInspectionPackets,
+          dataInspectionPacketEntity,
         )..where((t) => t.uId.equals(uId))).write(
           const DataInspectionPacketsCompanion(isDeleted: Value(true)),
         );
@@ -467,10 +468,10 @@ class AppDatabase extends _$AppDatabase {
   // ========== 复杂查询操作 ==========
 
   /// 获取完整的采集记录（包含包数据）
-  Future<Map<DataCollectionRecord, List<DataCollectionPacket>>>
+  Future<Map<DataCollectionRecordEntity, List<DataCollectionPacket>>>
   getCompleteCollectionRecord(String recordUId) async {
     final record =
-        await (select(dataCollectionRecords)..where(
+        await (select(dataCollectionRecordEntity)..where(
               (t) => t.uId.equals(recordUId) & t.isDeleted.equals(false),
             ))
             .getSingleOrNull();
@@ -486,7 +487,7 @@ class AppDatabase extends _$AppDatabase {
     String recordUId,
   ) async {
     final record =
-        await (select(dataInspectionRecords)..where(
+        await (select(dataInspectionRecordEntity)..where(
               (t) => t.uId.equals(recordUId) & t.isDeleted.equals(false),
             ))
             .getSingleOrNull();
@@ -502,31 +503,29 @@ class AppDatabase extends _$AppDatabase {
   /// 统计分类下的记录数量
   Future<int> getCollectionRecordCount(String classificationUId) async {
     final count =
-        await (selectOnly(dataCollectionRecords)
-              ..addColumns([dataCollectionRecords.id.count()])
+        await (selectOnly(dataCollectionRecordEntity)
+              ..addColumns([dataCollectionRecordEntity.id.count()])
               ..where(
-                dataCollectionRecords.dataCollectionClassificationUId.equals(
-                      classificationUId,
-                    ) &
-                    dataCollectionRecords.isDeleted.equals(false),
+                dataCollectionRecordEntity.dataCollectionClassificationUId
+                        .equals(classificationUId) &
+                    dataCollectionRecordEntity.isDeleted.equals(false),
               ))
             .getSingle();
-    return count.read(dataCollectionRecords.id.count()) ?? 0;
+    return count.read(dataCollectionRecordEntity.id.count()) ?? 0;
   }
 
   /// 统计巡检分类下的记录数量
   Future<int> getInspectionRecordCount(String classificationUId) async {
     final count =
-        await (selectOnly(dataInspectionRecords)
-              ..addColumns([dataInspectionRecords.id.count()])
+        await (selectOnly(dataInspectionRecordEntity)
+              ..addColumns([dataInspectionRecordEntity.id.count()])
               ..where(
-                dataInspectionRecords.dataInspectionClassificationUId.equals(
-                      classificationUId,
-                    ) &
-                    dataInspectionRecords.isDeleted.equals(false),
+                dataInspectionRecordEntity.dataInspectionClassificationUId
+                        .equals(classificationUId) &
+                    dataInspectionRecordEntity.isDeleted.equals(false),
               ))
             .getSingle();
-    return count.read(dataInspectionRecords.id.count()) ?? 0;
+    return count.read(dataInspectionRecordEntity.id.count()) ?? 0;
   }
 }
 
