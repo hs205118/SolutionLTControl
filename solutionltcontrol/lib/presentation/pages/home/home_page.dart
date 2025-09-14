@@ -56,16 +56,19 @@ class _HomePageState extends State<HomePage> {
         items: [
           BottomNavigationBarItem(
             icon: Icon(Icons.qr_code_scanner),
-            label: "扫描连接",
+            label: languageProvider.translate('scan'),
           ),
-          BottomNavigationBarItem(icon: Icon(Icons.sensors), label: "数据采集"),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.sensors),
+            label: languageProvider.translate('collection'),
+          ),
           BottomNavigationBarItem(
             icon: Icon(Icons.assignment_turned_in),
-            label: "数据巡检",
+            label: languageProvider.translate('inspection'),
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.insert_chart),
-            label: "数据报告",
+            label: languageProvider.translate('report'),
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.account_circle),
