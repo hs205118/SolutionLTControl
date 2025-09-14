@@ -39,7 +39,7 @@ class AppDatabase {
     }
 
     Directory documentsDirectory = await getApplicationDocumentsDirectory();
-    String path = join(documentsDirectory.path, 'app_database.db');
+    String path = join(documentsDirectory.path, 'SolutionLTControlDB.db');
 
     return await openDatabase(path, version: 1, onCreate: _createTables);
   }
@@ -214,6 +214,24 @@ class AppDatabase {
     return maps
         .map((map) => DataCollectionClassificationEntity.fromMap(map))
         .toList();
+  }
+
+  Future<DataCollectionClassificationEntity?>
+  getFirstDataCollectionClassification({
+    String? where,
+    List<dynamic>? whereArgs,
+  }) async {
+    final maps = await query(
+      'DataCollectionClassification',
+      where: where,
+      whereArgs: whereArgs,
+      limit: 1, // 关键！只查一条
+    );
+
+    if (maps.isNotEmpty) {
+      return DataCollectionClassificationEntity.fromMap(maps.first);
+    }
+    return null;
   }
 
   Future<int> updateDataCollectionClassification(

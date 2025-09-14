@@ -1,11 +1,25 @@
 import '../../data/models/parsed_data.dart';
 
 abstract class BaseDataStorage {
+  // 数据采集存储
+  Future<bool> saveCollectionData(ParsedData data);
+
+  // 巡检相关操作
+  //Future<String> createInspection(InspectionModel inspection);
+  //Future<void> createTestPoint(String inspectionId, TestPointModel testPoint);
+  //Future<void> saveTestPointData(String testPointId, ParsedData data);
+
+  // 查询操作
+  //Future<List<ParsedData>> getRawDataByTimeRange(DateTime start, DateTime end);
+  //Future<InspectionModel?> getInspection(String inspectionId);
+  //Future<List<TestPointData>> getTestPointData(String testPointId);
+
   Future<void> saveData(ParsedData data);
   Future<List<ParsedData>> getAllData();
   Future<void> clear();
 }
 
+/*
 class MemoryDataStorage implements BaseDataStorage {
   final List<ParsedData> _list = [];
 
@@ -20,3 +34,4 @@ class MemoryDataStorage implements BaseDataStorage {
   @override
   Future<void> clear() async => _list.clear();
 }
+*/
