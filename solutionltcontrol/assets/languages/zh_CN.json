@@ -1,9 +1,15 @@
 {
   "language_name": "简体中文",
   "language_code": "zh_CN",
+  "app_name": "数据同步系统",
+  
+  "scan": "扫描连接",
+  "collection": "数据采集",
+  "inspection": "数据巡检",
+  "report": "数据报告",
   "profile": "个人中心",
   
-  "app_name": "数据同步系统",
+  
   
   "not_logged_in": "未登录",
   "click_to_login": "点击登录",
