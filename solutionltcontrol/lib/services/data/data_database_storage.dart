@@ -52,6 +52,8 @@ class DatabaseDataStorage implements BaseDataStorage {
               return false;
             }
             _strDataCollectionClassificationUId = strClassificationUId;
+          } else {
+            _strDataCollectionClassificationUId = first.uid ?? "";
           }
         }
         //没有记录，则添加一条记录
