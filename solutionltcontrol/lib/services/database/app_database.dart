@@ -351,6 +351,24 @@ class AppDatabase {
         .toList();
   }
 
+  Future<DataInspectionClassificationEntity?>
+  getFirstDataInspectionClassifications({
+    String? where,
+    List<dynamic>? whereArgs,
+  }) async {
+    final maps = await query(
+      'DataInspectionClassification',
+      where: where,
+      whereArgs: whereArgs,
+      limit: 1, // 关键！只查一条
+    );
+
+    if (maps.isNotEmpty) {
+      return DataInspectionClassificationEntity.fromMap(maps.first);
+    }
+    return null;
+  }
+
   Future<int> updateDataInspectionClassification(
     DataInspectionClassificationEntity entity,
   ) async {

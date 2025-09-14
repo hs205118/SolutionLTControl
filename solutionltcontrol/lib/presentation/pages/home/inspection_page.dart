@@ -26,9 +26,11 @@ class TestPoint {
   List<TestData> data;
   bool isCollecting;
   bool isExpanded;
+  String uId;
 
   TestPoint({
     required this.name,
+    required this.uId,
     List<TestData> data = const [],
     this.isCollecting = false,
     this.isExpanded = true,
@@ -60,6 +62,9 @@ class InspectionPage extends StatefulWidget {
 
 class _InspectionPageState extends State<InspectionPage> {
   String? selectedDevice = "";
+
+  ///当前创建的巡检Id
+  String strInspectionUId = "";
   InspectionInfo? currentInspection;
   final ImagePicker _picker = ImagePicker();
   final Location _location = Location();
@@ -77,7 +82,25 @@ class _InspectionPageState extends State<InspectionPage> {
   }
 
   // 创建新巡检
-  void _createNewInspection() {
+  void _createNewInspection(SimpleDataProcessor processor) async {
+    //添加一条数据到数据
+    strInspectionUId = await processor.createInspection();
+    if (strInspectionUId == '') {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text("错误"),
+          content: Text("创建失败，操作数据库失败！"),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text("确定"),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     setState(() {
       currentInspection = InspectionInfo(time: DateTime.now());
       _nameController.clear();
@@ -220,26 +243,51 @@ class _InspectionPageState extends State<InspectionPage> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () {
+                _createTestPoinntQ(pointName);
+              },
               child: Text('取消'),
             ),
-            ElevatedButton(
-              onPressed: () {
-                if (pointName.isNotEmpty) {
-                  setState(() {
-                    currentInspection?.testPoints.add(
-                      TestPoint(name: pointName),
-                    );
-                  });
-                  Navigator.of(context).pop();
-                }
-              },
-              child: Text('添加'),
-            ),
+            ElevatedButton(onPressed: () {}, child: Text('添加')),
           ],
         );
       },
     );
+  }
+
+  void _createTestPoinntQ(String pointName) async {
+    if (pointName.isEmpty) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final processor = context.watch<SimpleDataProcessor>();
+    String strTestPointUId = await processor.createTestPoint(
+      strInspectionUId,
+      pointName,
+    );
+    if (strTestPointUId == '') {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text("错误"),
+          content: Text("创建失败，操作数据库失败！"),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text("确定"),
+            ),
+          ],
+        ),
+      );
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      currentInspection?.testPoints.add(
+        TestPoint(name: pointName, uId: strTestPointUId),
+      );
+    });
+    Navigator.of(context).pop();
   }
 
   // 开始/停止数据收集
@@ -347,13 +395,13 @@ class _InspectionPageState extends State<InspectionPage> {
     return Scaffold(
       appBar: AppBar(title: Text('巡检管理'), elevation: 0),
       body: currentInspection == null
-          ? _buildInitialView()
+          ? _buildInitialView(processor)
           : _buildInspectionView(),
     );
   }
 
   // 初始页面视图
-  Widget _buildInitialView() {
+  Widget _buildInitialView(SimpleDataProcessor processor) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -365,7 +413,9 @@ class _InspectionPageState extends State<InspectionPage> {
           ),
           SizedBox(height: 20),
           ElevatedButton.icon(
-            onPressed: _createNewInspection,
+            onPressed: () {
+              _createNewInspection(processor);
+            },
             icon: Icon(Icons.add),
             label: Text('新建巡检'),
             style: ElevatedButton.styleFrom(

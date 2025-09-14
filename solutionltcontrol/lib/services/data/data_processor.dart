@@ -89,7 +89,7 @@ class SimpleDataProcessor extends ChangeNotifier {
   //创建一个巡检，创建成功则把该巡检ID丢给UI让其后面每次都传递进来
   Future<String> createInspection() async {
     //创建的时候，应该是什么信息都没有
-    return "1";
+    return await storage.createInspection();
   }
 
   Future<bool> updateInspectionInfo(DataInspectionRecordEntity curData) async {
