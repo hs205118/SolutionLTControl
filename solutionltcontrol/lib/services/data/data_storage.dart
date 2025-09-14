@@ -5,7 +5,8 @@ abstract class BaseDataStorage {
   Future<bool> saveCollectionData(ParsedData data);
 
   // 巡检相关操作
-  //Future<String> createInspection(InspectionModel inspection);
+  Future<String> createInspection();
+
   //Future<void> createTestPoint(String inspectionId, TestPointModel testPoint);
   //Future<void> saveTestPointData(String testPointId, ParsedData data);
 

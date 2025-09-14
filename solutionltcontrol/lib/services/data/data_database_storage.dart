@@ -1,4 +1,6 @@
 import 'package:solutionltcontrol/data/entity/data_collection_packet_entity.dart';
+import 'package:solutionltcontrol/data/entity/data_inspection_classification_entity.dart';
+import 'package:solutionltcontrol/data/entity/data_inspection_record_entity.dart';
 
 import 'data_storage.dart';
 import 'package:uuid/uuid.dart';
@@ -18,6 +20,9 @@ class DatabaseDataStorage implements BaseDataStorage {
   String _strDataCollectionClassificationUId = '';
   //采集的时候需要获取针对这个deviceId有没有record
   final List<String> _listDataCollectionRecordUId = [];
+
+  //数据巡检
+  String _strDataInspectionClassificationUId = '';
 
   //数据采集
   @override
@@ -73,12 +78,55 @@ class DatabaseDataStorage implements BaseDataStorage {
       dataCollectionRecordUId: data.deviceGroupId,
     );
     //异步方式
-    _db.insertDataCollectionPacket(curPacket);
-
-    return true;
+    return await _db.insertDataCollectionPacket(curPacket) > 0;
   }
 
   //数据巡检
+  @override
+  Future<String> createInspection() async {
+    //1.现有分类
+    //2.在分类下挂这个
+    //3. 然后挂测试点
+    //4. 然后才是数据
+
+    await _lock.synchronized(() async {
+      if (_strDataInspectionClassificationUId == "") {
+        String strClassificationUId = const Uuid().v4();
+        //没有分类，则新建一条
+        final first = await _db.getFirstDataInspectionClassifications();
+        if (first == null) {
+          //新增一条数据
+          DataInspectionClassificationEntity curData =
+              new DataInspectionClassificationEntity(
+                uid: strClassificationUId,
+                //手机端这个用户Id无效
+                userId: 0,
+                //暂时只默认一个，所以没有ParentUId
+                parentUId: '',
+                //创建一个根目录
+                name: 'Root',
+                order: 0,
+              );
+          if (await _db.insertDataInspectionClassification(curData) <= 0) {
+            return false;
+          }
+          _strDataInspectionClassificationUId = strClassificationUId;
+        } else {
+          _strDataInspectionClassificationUId = first.uid ?? "";
+        }
+      }
+    });
+
+    //没有记录，则添加一条记录
+    String strInspectionUId = const Uuid().v4();
+    DataInspectionRecordEntity curRecord = new DataInspectionRecordEntity(
+      uid: strInspectionUId,
+    );
+    if (await _db.insertDataInspectionRecord(curRecord) <= 0) {
+      return "";
+    }
+    return strInspectionUId;
+  }
 
   @override
   Future<void> saveData(ParsedData data) async {
