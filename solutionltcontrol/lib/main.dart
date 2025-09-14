@@ -13,6 +13,7 @@ import 'config/user_provider.dart';
 import 'config/app_config.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'services/database/app_database.dart';
+import 'services/data/data_database_storage.dart';
 
 import 'dart:io';
 import 'data/entity/data_collection_classification_entity.dart';
@@ -26,6 +27,7 @@ void main() async {
     databaseFactory = databaseFactoryFfi;
   }
 
+  /*
   print("111");
   final db = AppDatabase();
   print("2222");
@@ -48,6 +50,7 @@ void main() async {
   //await db.deleteDataCollectionClassification('uuid1');
 
   //print('xxxxx2：' + packets.length.toString());
+*/
 
   await AppConfig.instance.init(); // 读取本地存储
 
@@ -61,7 +64,7 @@ void main() async {
   final pipeline = DataPipeline(
     multiManager: multi,
     protocolParser: SimpleProtocolParser(),
-    processor: SimpleDataProcessor(storage: MemoryDataStorage()),
+    processor: SimpleDataProcessor(storage: DatabaseDataStorage()),
     settingsRepository: settingsRepo,
   );
 
@@ -91,10 +94,7 @@ void main() async {
                 debugShowCheckedModeBanner: false,
                 title: langProvider.translate('app_name'),
                 theme: themeProvider.theme,
-                home: HomePage(
-                  themeProvider: themeProvider,
-                  pipeline: pipeline,
-                ),
+                home: HomePage(pipeline: pipeline),
                 // 设置应用的本地化
                 locale: Locale(langProvider.getCurrentLocale()),
               );

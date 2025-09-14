@@ -1,3 +1,5 @@
+import 'package:uuid/uuid.dart';
+
 // 基础实体类
 abstract class BaseEntity {
   String? uid;
@@ -5,7 +7,11 @@ abstract class BaseEntity {
   DateTime? updateTime;
   int? deleteFlag;
 
-  BaseEntity({this.uid, this.createTime, this.updateTime, this.deleteFlag});
+  BaseEntity({uid, createTime, updateTime, deleteFlag})
+    : uid = uid ?? const Uuid().v4(),
+      createTime = createTime ?? DateTime.now(),
+      updateTime = updateTime ?? DateTime.now(),
+      deleteFlag = deleteFlag ?? 0;
 
   Map<String, dynamic> toMap();
 

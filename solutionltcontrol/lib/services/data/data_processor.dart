@@ -1,4 +1,5 @@
 import '../../data/models/parsed_data.dart';
+import '../../data/entity/data_inspection_record_entity.dart';
 import 'package:flutter/foundation.dart';
 import 'data_storage.dart';
 import 'dart:async';
@@ -42,11 +43,13 @@ class DeviceGroupData {
 class SimpleDataProcessor extends ChangeNotifier {
   final BaseDataStorage storage;
   final List<DeviceGroupData> listDeviceGroupData = [];
+  //当前巡检的设备Id用于巡检数据的存储
+  final String inspectionDeviceGroupId = '';
 
   SimpleDataProcessor({required this.storage});
 
   Future<void> process(ParsedData d) async {
-    await storage.saveData(d);
+    //await storage.saveData(d);
 
     //添加一条数据
     addDataToGroup(d);
@@ -72,10 +75,57 @@ class SimpleDataProcessor extends ChangeNotifier {
       },
     );
 
+    //异步方式存储这条数据到数据库
+    storage.saveCollectionData(newData);
+
     // 添加数据
     group.addData(newData);
   }
 
   DeviceGroupData getLatest(String deviceGroupId) =>
       listDeviceGroupData.lastWhere((g) => g.deviceGroupId == deviceGroupId);
+
+  //巡检相关的
+  //创建一个巡检，创建成功则把该巡检ID丢给UI让其后面每次都传递进来
+  Future<String> createInspection() async {
+    //创建的时候，应该是什么信息都没有
+    return "1";
+  }
+
+  Future<bool> updateInspectionInfo(DataInspectionRecordEntity curData) async {
+    //创建的时候，应该是什么信息都没有
+    return true;
+  }
+
+  Future<bool> submitInspection() async {
+    //最终完成测试
+    return true;
+  }
+
+  //创建一个测试点也返回一个Id便于UI切换测试点
+  Future<String> createTestPoint(
+    String strInspectionUId,
+    String strPointName,
+  ) async {
+    //创建的时候，应该是什么信息都没有
+    return "1";
+  }
+
+  //更新当前巡检使用的是哪个设备Id的数据
+  Future<bool> setInspectionDevice(
+    String strInspectionUId,
+    String strDeviceGroupId,
+  ) async {
+    //创建的时候，应该是什么信息都没有
+    return true;
+  }
+
+  //更新这个时候的数据是哪个测试点上
+  Future<bool> setTestPoint(
+    String strInspectionUId,
+    String strTestPointUId,
+  ) async {
+    //创建的时候，应该是什么信息都没有
+    return true;
+  }
 }

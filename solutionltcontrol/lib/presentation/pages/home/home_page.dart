@@ -14,13 +14,8 @@ import 'profile_page.dart';
 
 class HomePage extends StatefulWidget {
   final DataPipeline pipeline;
-  final ThemeProvider themeProvider;
 
-  const HomePage({
-    required this.themeProvider,
-    required this.pipeline,
-    super.key,
-  });
+  const HomePage({required this.pipeline, super.key});
 
   @override
   State<HomePage> createState() => _HomePageState();
