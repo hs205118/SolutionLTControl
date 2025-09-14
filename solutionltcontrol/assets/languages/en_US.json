@@ -1,10 +1,15 @@
 {
   "language_name": "English",
   "language_code": "en_US",
+  "app_name": "Data Sync System",
+  
+  "scan": "Scan",
+  "collection": "Collection",
+  "inspection": "Inspection",
+  "report": "Report",
   "profile": "Profile",
   
   
-  "app_name": "Data Sync System",
   
   "not_logged_in": "Not logged in",
   "click_to_login": "Click to login",
