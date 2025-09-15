@@ -3,7 +3,9 @@ import 'package:solutionltcontrol/data/models/device_type.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
 import '../../../../services/communication/multi_comm_manager.dart';
 import '../../../../data/repositories/settings_config.dart';
+import '../../../../data/datasources/communication/i_comm_manager.dart';
 
+// 模拟设备扫描组件
 class ScanMockWidget extends StatefulWidget {
   final MultiCommManager multi;
   final SettingsConfig? settingsConfig;
@@ -21,25 +23,6 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
   // 下拉选择的状态
   DeviceConfig? selectedDeviceConfig;
   UnitConfig? selectedUnitConfig;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadConnectedDevices();
-  }
-
-  // 加载已连接的设备
-  void _loadConnectedDevices() {
-    // 这里应该从 widget.multi 中获取已连接的设备
-    // 示例代码，实际需要根据 MultiCommManager 的接口调整
-    setState(() {
-      // connectedDevices = widget.multi.getConnectedDevices()
-      //   .map((manager) => ConnectedDevice(
-      //     manager: manager,
-      //     displayName: "设备${manager.id ?? counter}",
-      //   )).toList();
-    });
-  }
 
   // 添加新的模拟设备
   Future<void> _addNewMockDevice() async {
@@ -61,34 +44,24 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
 
       await widget.multi.addManager(newManager);
 
-      final newDevice = ConnectedDevice(
-        manager: newManager,
-        displayName:
-            "${selectedDeviceConfig!.deviceName} - ${selectedUnitConfig!.unitName}",
-      );
-
       setState(() {
-        connectedDevices.add(newDevice);
         counter++;
       });
 
-      _showMessage("已添加模拟设备: ${newDevice.displayName}");
+      _showMessage(
+        "已添加模拟设备: ${selectedDeviceConfig!.deviceName} - ${selectedUnitConfig!.unitName}",
+      );
     } catch (e) {
       _showMessage("添加设备失败: $e");
     }
   }
 
   // 断开设备连接
-  Future<void> _disconnectDevice(int index) async {
+  Future<void> _disconnectDevice(ICommManager manager) async {
     try {
-      final device = connectedDevices[index];
-      await widget.multi.removeManager(device.manager);
-
-      setState(() {
-        connectedDevices.removeAt(index);
-      });
-
-      _showMessage("已断开连接: ${device.displayName}");
+      //await widget.multi.removeManager(manager);
+      //setState(() {}); // 触发UI更新
+      //_showMessage("已断开连接: ${widget.multi.getManagerDisplayName(manager)}");
     } catch (e) {
       _showMessage("断开连接失败: $e");
     }
@@ -108,6 +81,9 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
 
   @override
   Widget build(BuildContext context) {
+    // 直接从 multi 获取连接的设备列表
+    final connectedManagers = widget.multi.getManager(DeviceType.mock);
+
     return Scaffold(
       appBar: AppBar(
         title: Text("设备管理"),
@@ -124,12 +100,12 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "已连接设备 (${connectedDevices.length})",
+                    "已连接设备 (${connectedManagers})",
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   SizedBox(height: 12),
                   Expanded(
-                    child: connectedDevices.isEmpty
+                    child: connectedManagers.isEmpty
                         ? Center(
                             child: Text(
                               "暂无已连接设备",
@@ -140,40 +116,43 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
                             ),
                           )
                         : ListView.builder(
-                            itemCount: connectedDevices.length,
+                            itemCount: connectedManagers.length,
                             itemBuilder: (context, index) {
-                              final device = connectedDevices[index];
+                              final manager = connectedManagers[index];
+                              final isConnected = widget.multi
+                                  .isManagerConnected(manager);
+                              final displayName = widget.multi
+                                  .getManagerDisplayName(manager);
+
                               return Card(
                                 margin: EdgeInsets.only(bottom: 8),
                                 child: ListTile(
                                   leading: CircleAvatar(
-                                    backgroundColor: device.isConnected
+                                    backgroundColor: isConnected
                                         ? Colors.green
                                         : Colors.red,
                                     child: Icon(
-                                      device.isConnected
-                                          ? Icons.link
-                                          : Icons.link_off,
+                                      isConnected ? Icons.link : Icons.link_off,
                                       color: Colors.white,
                                     ),
                                   ),
-                                  title: Text(device.displayName),
+                                  title: Text(displayName),
                                   subtitle: Text(
-                                    device.isConnected ? "已连接" : "已断开",
+                                    isConnected ? "已连接" : "已断开",
                                     style: TextStyle(
-                                      color: device.isConnected
+                                      color: isConnected
                                           ? Colors.green
                                           : Colors.red,
                                     ),
                                   ),
-                                  trailing: device.isConnected
+                                  trailing: isConnected
                                       ? IconButton(
                                           icon: Icon(
                                             Icons.close,
                                             color: Colors.red,
                                           ),
                                           onPressed: () =>
-                                              _disconnectDevice(index),
+                                              _disconnectDevice(manager),
                                           tooltip: "断开连接",
                                         )
                                       : null,

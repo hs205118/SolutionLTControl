@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import '../../../services/communication/multi_comm_manager.dart';
 import 'widgets/scan_bluetooth_widget.dart';
-import 'widgets/scan_moc_widget.dart';
+import 'widgets/scan_mock_widget.dart';
 import 'widgets/scan_network_widget.dart';
+import '../../../data/repositories/settings_config.dart';
 
 class ScanPage extends StatefulWidget {
   final MultiCommManager multi;
+  final SettingsConfig? settingsConfig;
 
-  const ScanPage({Key? key, required this.multi}) : super(key: key);
+  const ScanPage({
+    Key? key,
+    required this.multi,
+    required SettingsConfig? this.settingsConfig,
+  }) : super(key: key);
 
   @override
   State<ScanPage> createState() => _ScanPageState();
@@ -48,7 +54,10 @@ class _ScanPageState extends State<ScanPage>
           children: [
             ScanBluetoothWidget(multi: widget.multi),
             ScanNetworkWidget(multi: widget.multi),
-            ScanMocWidget(multi: widget.multi),
+            ScanMockWidget(
+              multi: widget.multi,
+              settingsConfig: widget.settingsConfig,
+            ),
           ],
         ),
       ),
