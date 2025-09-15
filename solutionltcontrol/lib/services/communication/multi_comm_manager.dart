@@ -24,6 +24,10 @@ class MultiCommManager {
     return await _startOne(manager);
   }
 
+  Future<bool> removeManager(ICommManager manager) async {
+    return _managers.remove(manager);
+  }
+
   List<ICommManager> getManager(DeviceType curType) {
     print("AAA" + _managers.length.toString());
 

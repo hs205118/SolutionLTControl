@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
 import '../../../../services/communication/multi_comm_manager.dart';
@@ -21,24 +22,13 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
   UnitConfig? selectedUnitConfig;
 
   bool _isConnecting = false;
-  List<GenericCommManager> _networkDevices = [];
+  late List<ICommManager> _networkDevices;
 
   @override
   void initState() {
     super.initState();
-    _refreshNetworkDevices();
-  }
-
-  // 刷新网络设备列表
-  Future<void> _refreshNetworkDevices() async {
-    final managers = await widget.multi.getManager(DeviceType.mock);
-    print("网络设备2222：" + _networkDevices.length.toString());
-    setState(() {
-      _networkDevices = managers
-          .whereType<GenericCommManager>() // 更安全
-          .toList();
-      print("网络设备：" + _networkDevices.length.toString());
-    });
+    // 初始化时取一次
+    _networkDevices = widget.multi.getManager(DeviceType.mock);
   }
 
   Future<void> _connect() async {
@@ -56,8 +46,8 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
       if (bSuccess == false) {
         _showMessage("模拟失败");
       } else {
+        _networkDevices = widget.multi.getManager(DeviceType.mock);
         _showMessage("模拟成功");
-        _refreshNetworkDevices();
       }
     } catch (e) {
       _showMessage("模拟失败: $e");
@@ -68,11 +58,14 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
     }
   }
 
-  Future<void> _disconnect(GenericCommManager manager) async {
+  Future<void> _disconnect(ICommManager manager) async {
     try {
-      //await widget.multi.removeManager(manager);
+      await widget.multi.removeManager(manager);
+      setState(() {
+        _networkDevices = widget.multi.getManager(DeviceType.mock); // 再取一次，刷新数据
+      });
+
       _showMessage("断开连接成功");
-      _refreshNetworkDevices();
     } catch (e) {
       _showMessage("断开连接失败: $e");
     }
@@ -82,7 +75,7 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  String _getDeviceDisplayName(GenericCommManager manager) {
+  String _getDeviceDisplayName(ICommManager manager) {
     return "127.0.0.1:8888";
     //final config = manager._config;
     //final ip = config['ip'] ?? '未知IP';
@@ -173,14 +166,14 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  "已连接的网络设备",
+                  "已连接的设备",
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.refresh),
-                  onPressed: _refreshNetworkDevices,
-                  tooltip: "刷新列表",
-                ),
+                //IconButton(
+                //  icon: const Icon(Icons.refresh),
+                //  onPressed: _refreshNetworkDevices,
+                //  tooltip: "刷新列表",
+                //),
               ],
             ),
             const SizedBox(height: 12),
@@ -189,7 +182,7 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
               child: _networkDevices.isEmpty
                   ? const Center(
                       child: Text(
-                        "暂无已连接的网络设备",
+                        "暂无已连接的设备",
                         style: TextStyle(color: Colors.grey, fontSize: 16),
                       ),
                     )
@@ -240,7 +233,7 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
     });
   }
 
-  void _showDisconnectDialog(GenericCommManager manager) {
+  void _showDisconnectDialog(ICommManager manager) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
