@@ -3,15 +3,14 @@ import 'package:solutionltcontrol/data/models/device_type.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
 import '../../../../services/communication/multi_comm_manager.dart';
 import '../../../../data/repositories/settings_config.dart';
-import '../../../../data/datasources/communication/i_comm_manager.dart';
+import '../../../../data/repositories/settings_repository_impl.dart';
+import 'package:provider/provider.dart';
 
 // 模拟设备扫描组件
 class ScanMockWidget extends StatefulWidget {
   final MultiCommManager multi;
-  final SettingsConfig? settingsConfig;
 
-  const ScanMockWidget({Key? key, required this.multi, this.settingsConfig})
-    : super(key: key);
+  const ScanMockWidget({Key? key, required this.multi}) : super(key: key);
 
   @override
   State<ScanMockWidget> createState() => _ScanMockWidgetState();
@@ -21,8 +20,6 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
   DeviceConfig? selectedDeviceConfig;
   UnitConfig? selectedUnitConfig;
 
-  final TextEditingController _ipController = TextEditingController();
-  final TextEditingController _portController = TextEditingController();
   bool _isConnecting = false;
   List<GenericCommManager> _networkDevices = [];
 
@@ -45,20 +42,6 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
   }
 
   Future<void> _connect() async {
-    final ip = _ipController.text.trim();
-    final portStr = _portController.text.trim();
-
-    if (ip.isEmpty || portStr.isEmpty) {
-      _showMessage("请输入 IP 和端口");
-      //return;
-    }
-
-    final port = int.tryParse(portStr);
-    if (port == null) {
-      _showMessage("端口号必须是数字");
-      //return;
-    }
-
     setState(() {
       _isConnecting = true;
     });
@@ -71,15 +54,13 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
 
       bool bSuccess = await widget.multi.addManager(newManager);
       if (bSuccess == false) {
-        _showMessage("连接失败");
+        _showMessage("模拟失败");
       } else {
-        _showMessage("连接成功: $ip:$port");
-        _ipController.clear();
-        _portController.clear();
+        _showMessage("模拟成功");
         _refreshNetworkDevices();
       }
     } catch (e) {
-      _showMessage("连接失败: $e");
+      _showMessage("模拟失败: $e");
     } finally {
       setState(() {
         _isConnecting = false;
@@ -111,6 +92,8 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final settingsConfig = context.watch<SettingsRepositoryImpl>();
+
     return Scaffold(
       //appBar: AppBar(title: const Text("网络连接")),
       body: Padding(
@@ -125,7 +108,7 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
                 labelText: "设备类型",
               ),
               items:
-                  widget.settingsConfig?.deviceList.map((deviceConfig) {
+                  settingsConfig?.currentConfig.deviceList.map((deviceConfig) {
                     return DropdownMenuItem<DeviceConfig>(
                       value: deviceConfig,
                       child: Text(deviceConfig.deviceName),
@@ -135,28 +118,32 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
               onChanged: _onDeviceChanged,
             ),
 
-            // 连接表单
-            TextField(
-              controller: _ipController,
-              enabled: !_isConnecting,
-              decoration: const InputDecoration(
-                labelText: "IP 地址",
+            SizedBox(height: 12),
+
+            // 单位选择下拉框
+            DropdownButtonFormField<UnitConfig>(
+              value: selectedUnitConfig,
+              hint: Text("选择单位配置"),
+              decoration: InputDecoration(
                 border: OutlineInputBorder(),
-                hintText: "例如: 192.168.1.100",
+                labelText: "单位配置",
               ),
+              items:
+                  selectedDeviceConfig?.listUnit.map((unitConfig) {
+                    return DropdownMenuItem<UnitConfig>(
+                      value: unitConfig,
+                      child: Text(unitConfig.unitName),
+                    );
+                  }).toList() ??
+                  [],
+              onChanged: (UnitConfig? unitConfig) {
+                setState(() {
+                  selectedUnitConfig = unitConfig;
+                });
+              },
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _portController,
-              enabled: !_isConnecting,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: "端口号",
-                border: OutlineInputBorder(),
-                hintText: "例如: 8080",
-              ),
-            ),
-            const SizedBox(height: 20),
+
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
@@ -279,8 +266,6 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
 
   @override
   void dispose() {
-    _ipController.dispose();
-    _portController.dispose();
     super.dispose();
   }
 }

@@ -7,13 +7,8 @@ import '../../../data/repositories/settings_config.dart';
 
 class ScanPage extends StatefulWidget {
   final MultiCommManager multi;
-  final SettingsConfig? settingsConfig;
 
-  const ScanPage({
-    Key? key,
-    required this.multi,
-    required SettingsConfig? this.settingsConfig,
-  }) : super(key: key);
+  const ScanPage({Key? key, required this.multi}) : super(key: key);
 
   @override
   State<ScanPage> createState() => _ScanPageState();
@@ -54,10 +49,7 @@ class _ScanPageState extends State<ScanPage>
           children: [
             ScanBluetoothWidget(multi: widget.multi),
             ScanNetworkWidget(multi: widget.multi),
-            ScanMockWidget(
-              multi: widget.multi,
-              settingsConfig: widget.settingsConfig,
-            ),
+            ScanMockWidget(multi: widget.multi),
           ],
         ),
       ),

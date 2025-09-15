@@ -35,12 +35,7 @@ class _HomePageState extends State<HomePage> {
     final languageProvider = context.read<LanguageProvider>();
 
     final List<Widget> _pages = [
-      Center(
-        child: ScanPage(
-          multi: widget.pipeline.multiManager,
-          settingsConfig: widget.pipeline.latestConfig,
-        ),
-      ),
+      Center(child: ScanPage(multi: widget.pipeline.multiManager)),
       Center(child: DeviceMonitorScreen()),
       Center(child: InspectionPage()),
       Center(child: Text("导出页面")),
