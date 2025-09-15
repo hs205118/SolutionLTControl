@@ -25,6 +25,7 @@ void main() async {
 
   final multi = MultiCommManager([]);
   final settingsRepo = SettingsRepositoryImpl("assets/config/config.json");
+  settingsRepo.loadConfig();
 
   final pipeline = DataPipeline(
     multiManager: multi,
@@ -43,6 +44,9 @@ void main() async {
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider<SettingsRepositoryImpl>.value(
+          value: settingsRepo,
+        ),
         ChangeNotifierProvider<ThemeProvider>.value(value: themeProvider),
         ChangeNotifierProvider<LanguageProvider>.value(value: languageProvider),
         ChangeNotifierProvider<UserProvider>.value(value: userProvider),

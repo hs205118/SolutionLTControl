@@ -10,7 +10,7 @@ class DataPipeline {
   final MultiCommManager multiManager;
   final ProtocolParser protocolParser;
   final SimpleDataProcessor processor;
-  final SettingsRepository settingsRepository;
+  final SettingsRepositoryImpl settingsRepository;
   SettingsConfig? latestConfig;
 
   DataPipeline({
@@ -19,13 +19,22 @@ class DataPipeline {
     required this.processor,
     required this.settingsRepository,
   }) {
-    // 🔑 订阅配置变化
-    settingsRepository.watchConfig().listen((config) {
-      latestConfig = config;
-    });
+    // 🔑 用 ChangeNotifier 监听配置变化
+    settingsRepository.addListener(_onConfigChanged);
 
     // 初始化读取一次
-    settingsRepository.loadConfig().then((c) => latestConfig = c);
+    settingsRepository.loadConfig().then((c) {
+      latestConfig = c;
+    });
+  }
+
+  void _onConfigChanged() {
+    latestConfig = settingsRepository.currentConfig;
+  }
+
+  void dispose() {
+    // ⚠️ 记得释放监听
+    settingsRepository.removeListener(_onConfigChanged);
   }
 
   Future<void> start({Map<String, dynamic> config = const {}}) async {
