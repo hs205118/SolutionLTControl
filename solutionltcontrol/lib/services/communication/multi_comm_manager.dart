@@ -24,7 +24,7 @@ class MultiCommManager {
     return await _startOne(manager);
   }
 
-  Future<List<ICommManager>> getManager(DeviceType curType) async {
+  List<ICommManager> getManager(DeviceType curType) {
     print("AAA" + _managers.length.toString());
 
     for (var m in _managers) {
@@ -38,6 +38,14 @@ class MultiCommManager {
     return _managers
         .where((manager) => manager.getDeviceType() == curType)
         .toList();
+  }
+
+  bool isManagerConnected(ICommManager manager) {
+    return true;
+  }
+
+  String getManagerDisplayName(ICommManager manager) {
+    return "123";
   }
 
   Future<void> startAll() async {

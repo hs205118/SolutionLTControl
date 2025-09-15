@@ -11,7 +11,7 @@ class DataPipeline {
   final ProtocolParser protocolParser;
   final SimpleDataProcessor processor;
   final SettingsRepository settingsRepository;
-  SettingsConfig? _latestConfig;
+  SettingsConfig? latestConfig;
 
   DataPipeline({
     required this.multiManager,
@@ -21,11 +21,11 @@ class DataPipeline {
   }) {
     // 🔑 订阅配置变化
     settingsRepository.watchConfig().listen((config) {
-      _latestConfig = config;
+      latestConfig = config;
     });
 
     // 初始化读取一次
-    settingsRepository.loadConfig().then((c) => _latestConfig = c);
+    settingsRepository.loadConfig().then((c) => latestConfig = c);
   }
 
   Future<void> start({Map<String, dynamic> config = const {}}) async {
@@ -42,7 +42,7 @@ class DataPipeline {
       for (var p in pkts) {
         //先找到设备
         var matchingDevices =
-            _latestConfig?.deviceList.where(
+            latestConfig?.deviceList.where(
               (device) => device.deviceCode == p.mtypeCode,
             ) ??
             [];
