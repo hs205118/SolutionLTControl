@@ -18,53 +18,231 @@ class ScanMockWidget extends StatefulWidget {
 }
 
 class _ScanMockWidgetState extends State<ScanMockWidget> {
-  int counter = 1;
-
-  // 下拉选择的状态
   DeviceConfig? selectedDeviceConfig;
   UnitConfig? selectedUnitConfig;
 
-  // 添加新的模拟设备
-  Future<void> _addNewMockDevice() async {
-    if (selectedDeviceConfig == null || selectedUnitConfig == null) {
-      _showMessage("请先选择设备和单位配置");
-      return;
+  final TextEditingController _ipController = TextEditingController();
+  final TextEditingController _portController = TextEditingController();
+  bool _isConnecting = false;
+  List<GenericCommManager> _networkDevices = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshNetworkDevices();
+  }
+
+  // 刷新网络设备列表
+  Future<void> _refreshNetworkDevices() async {
+    final managers = await widget.multi.getManager(DeviceType.mock);
+    print("网络设备2222：" + _networkDevices.length.toString());
+    setState(() {
+      _networkDevices = managers
+          .whereType<GenericCommManager>() // 更安全
+          .toList();
+      print("网络设备：" + _networkDevices.length.toString());
+    });
+  }
+
+  Future<void> _connect() async {
+    final ip = _ipController.text.trim();
+    final portStr = _portController.text.trim();
+
+    if (ip.isEmpty || portStr.isEmpty) {
+      _showMessage("请输入 IP 和端口");
+      //return;
     }
+
+    final port = int.tryParse(portStr);
+    if (port == null) {
+      _showMessage("端口号必须是数字");
+      //return;
+    }
+
+    setState(() {
+      _isConnecting = true;
+    });
 
     try {
       final newManager = GenericCommManager(
         type: DeviceType.mock,
-        config: {
-          'interval': 1000,
-          'deviceCode': selectedDeviceConfig!.deviceCode,
-          'deviceName': selectedDeviceConfig!.deviceName,
-          'unitName': selectedUnitConfig!.unitName,
-        },
+        config: {'interval': 1000},
       );
 
-      await widget.multi.addManager(newManager);
-
-      setState(() {
-        counter++;
-      });
-
-      _showMessage(
-        "已添加模拟设备: ${selectedDeviceConfig!.deviceName} - ${selectedUnitConfig!.unitName}",
-      );
+      bool bSuccess = await widget.multi.addManager(newManager);
+      if (bSuccess == false) {
+        _showMessage("连接失败");
+      } else {
+        _showMessage("连接成功: $ip:$port");
+        _ipController.clear();
+        _portController.clear();
+        _refreshNetworkDevices();
+      }
     } catch (e) {
-      _showMessage("添加设备失败: $e");
+      _showMessage("连接失败: $e");
+    } finally {
+      setState(() {
+        _isConnecting = false;
+      });
     }
   }
 
-  // 断开设备连接
-  Future<void> _disconnectDevice(ICommManager manager) async {
+  Future<void> _disconnect(GenericCommManager manager) async {
     try {
       //await widget.multi.removeManager(manager);
-      //setState(() {}); // 触发UI更新
-      //_showMessage("已断开连接: ${widget.multi.getManagerDisplayName(manager)}");
+      _showMessage("断开连接成功");
+      _refreshNetworkDevices();
     } catch (e) {
       _showMessage("断开连接失败: $e");
     }
+  }
+
+  void _showMessage(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  String _getDeviceDisplayName(GenericCommManager manager) {
+    return "127.0.0.1:8888";
+    //final config = manager._config;
+    //final ip = config['ip'] ?? '未知IP';
+    //final port = config['port'] ?? '未知端口';
+    //return '$ip:$port';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      //appBar: AppBar(title: const Text("网络连接")),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            DropdownButtonFormField<DeviceConfig>(
+              value: selectedDeviceConfig,
+              hint: Text("选择设备类型"),
+              decoration: InputDecoration(
+                border: OutlineInputBorder(),
+                labelText: "设备类型",
+              ),
+              items:
+                  widget.settingsConfig?.deviceList.map((deviceConfig) {
+                    return DropdownMenuItem<DeviceConfig>(
+                      value: deviceConfig,
+                      child: Text(deviceConfig.deviceName),
+                    );
+                  }).toList() ??
+                  [],
+              onChanged: _onDeviceChanged,
+            ),
+
+            // 连接表单
+            TextField(
+              controller: _ipController,
+              enabled: !_isConnecting,
+              decoration: const InputDecoration(
+                labelText: "IP 地址",
+                border: OutlineInputBorder(),
+                hintText: "例如: 192.168.1.100",
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _portController,
+              enabled: !_isConnecting,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: "端口号",
+                border: OutlineInputBorder(),
+                hintText: "例如: 8080",
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _isConnecting ? null : _connect,
+                child: _isConnecting
+                    ? const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          SizedBox(width: 8),
+                          Text("连接中..."),
+                        ],
+                      )
+                    : const Text("连接"),
+              ),
+            ),
+
+            const SizedBox(height: 24),
+            const Divider(),
+
+            // 已连接设备列表
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  "已连接的网络设备",
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.refresh),
+                  onPressed: _refreshNetworkDevices,
+                  tooltip: "刷新列表",
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            Expanded(
+              child: _networkDevices.isEmpty
+                  ? const Center(
+                      child: Text(
+                        "暂无已连接的网络设备",
+                        style: TextStyle(color: Colors.grey, fontSize: 16),
+                      ),
+                    )
+                  : ListView.builder(
+                      itemCount: _networkDevices.length,
+                      itemBuilder: (context, index) {
+                        final device = _networkDevices[index];
+                        return Card(
+                          child: ListTile(
+                            leading: const Icon(
+                              Icons.router,
+                              color: Colors.green,
+                            ),
+                            title: Text(_getDeviceDisplayName(device)),
+                            subtitle: Text(
+                              "状态: ", //${device.isConnected ? '已连接' : '未连接'}",
+                              style: TextStyle(
+                                color: Colors.green,
+                                //color: device.isConnected
+                                //    ? Colors.green
+                                //    : Colors.red,
+                              ),
+                            ),
+                            trailing: ElevatedButton(
+                              onPressed: () => _showDisconnectDialog(device),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.red,
+                                foregroundColor: Colors.white,
+                              ),
+                              child: const Text("断开"),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   // 设备名称改变时更新单位选项
@@ -75,177 +253,34 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
     });
   }
 
-  void _showMessage(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // 直接从 multi 获取连接的设备列表
-    final connectedManagers = widget.multi.getManager(DeviceType.mock);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text("设备管理"),
-        backgroundColor: Colors.blue.shade100,
-      ),
-      body: Column(
-        children: [
-          // 上半部分：已连接设备列表
-          Expanded(
-            flex: 2,
-            child: Container(
-              padding: EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "已连接设备 (${connectedManagers})",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  SizedBox(height: 12),
-                  Expanded(
-                    child: connectedManagers.isEmpty
-                        ? Center(
-                            child: Text(
-                              "暂无已连接设备",
-                              style: TextStyle(
-                                color: Colors.grey.shade600,
-                                fontSize: 16,
-                              ),
-                            ),
-                          )
-                        : ListView.builder(
-                            itemCount: connectedManagers.length,
-                            itemBuilder: (context, index) {
-                              final manager = connectedManagers[index];
-                              final isConnected = widget.multi
-                                  .isManagerConnected(manager);
-                              final displayName = widget.multi
-                                  .getManagerDisplayName(manager);
-
-                              return Card(
-                                margin: EdgeInsets.only(bottom: 8),
-                                child: ListTile(
-                                  leading: CircleAvatar(
-                                    backgroundColor: isConnected
-                                        ? Colors.green
-                                        : Colors.red,
-                                    child: Icon(
-                                      isConnected ? Icons.link : Icons.link_off,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  title: Text(displayName),
-                                  subtitle: Text(
-                                    isConnected ? "已连接" : "已断开",
-                                    style: TextStyle(
-                                      color: isConnected
-                                          ? Colors.green
-                                          : Colors.red,
-                                    ),
-                                  ),
-                                  trailing: isConnected
-                                      ? IconButton(
-                                          icon: Icon(
-                                            Icons.close,
-                                            color: Colors.red,
-                                          ),
-                                          onPressed: () =>
-                                              _disconnectDevice(manager),
-                                          tooltip: "断开连接",
-                                        )
-                                      : null,
-                                ),
-                              );
-                            },
-                          ),
-                  ),
-                ],
-              ),
-            ),
+  void _showDisconnectDialog(GenericCommManager manager) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("确认断开连接"),
+        content: Text("确定要断开与 ${_getDeviceDisplayName(manager)} 的连接吗？"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text("取消"),
           ),
-
-          Divider(thickness: 2),
-
-          // 下半部分：添加模拟设备
-          Expanded(
-            flex: 1,
-            child: Container(
-              padding: EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "添加模拟设备",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  SizedBox(height: 16),
-
-                  // 设备选择下拉框
-                  DropdownButtonFormField<DeviceConfig>(
-                    value: selectedDeviceConfig,
-                    hint: Text("选择设备类型"),
-                    decoration: InputDecoration(
-                      border: OutlineInputBorder(),
-                      labelText: "设备类型",
-                    ),
-                    items:
-                        widget.settingsConfig?.deviceList.map((deviceConfig) {
-                          return DropdownMenuItem<DeviceConfig>(
-                            value: deviceConfig,
-                            child: Text(deviceConfig.deviceName),
-                          );
-                        }).toList() ??
-                        [],
-                    onChanged: _onDeviceChanged,
-                  ),
-
-                  SizedBox(height: 12),
-
-                  // 单位选择下拉框
-                  DropdownButtonFormField<UnitConfig>(
-                    value: selectedUnitConfig,
-                    hint: Text("选择单位配置"),
-                    decoration: InputDecoration(
-                      border: OutlineInputBorder(),
-                      labelText: "单位配置",
-                    ),
-                    items:
-                        selectedDeviceConfig?.listUnit.map((unitConfig) {
-                          return DropdownMenuItem<UnitConfig>(
-                            value: unitConfig,
-                            child: Text(unitConfig.unitName),
-                          );
-                        }).toList() ??
-                        [],
-                    onChanged: (UnitConfig? unitConfig) {
-                      setState(() {
-                        selectedUnitConfig = unitConfig;
-                      });
-                    },
-                  ),
-
-                  SizedBox(height: 16),
-
-                  // 添加设备按钮
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: _addNewMockDevice,
-                      icon: Icon(Icons.add),
-                      label: Text("添加模拟设备"),
-                      style: ElevatedButton.styleFrom(
-                        padding: EdgeInsets.symmetric(vertical: 12),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              _disconnect(manager);
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text("断开"),
           ),
         ],
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    _ipController.dispose();
+    _portController.dispose();
+    super.dispose();
   }
 }
