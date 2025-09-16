@@ -7,7 +7,7 @@ import '../../data/models/device_type.dart';
 import 'package:uuid/uuid.dart';
 
 /// 通用通信管理器（基于工厂类）
-class GenericCommManager implements ICommManager {
+class GenericCommManager extends ICommManager with CommStatusMixin {
   final Map<String, dynamic> _config;
   final _connController = StreamController<Connection>.broadcast();
   BaseCommunicationDataSource? _client;

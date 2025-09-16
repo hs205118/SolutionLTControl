@@ -2,8 +2,17 @@ import 'dart:async';
 import 'connection.dart';
 import '../../models/device_type.dart';
 
+enum CommStatus {
+  connected, // 已连接
+  disconnectedAfterConnected, // 连接后断开
+}
+
 /// 一个 CommManager 的抽象 — 管理若干连接（可能 0 或多）
 abstract class ICommManager {
+  /// 当前状态
+  CommStatus get status;
+  set status(CommStatus value);
+
   /// 初始化（例如传入配置）
   Future<void> init(Map<String, dynamic> config);
 
@@ -22,4 +31,14 @@ abstract class ICommManager {
 
   /// 如果该 manager 有向外统一事件（例如 server 层整合），也可以提供
   /// Stream<ConnectionData> get aggregatedData;
+}
+
+mixin CommStatusMixin on ICommManager {
+  CommStatus _status = CommStatus.connected;
+
+  @override
+  CommStatus get status => _status;
+
+  @override
+  set status(CommStatus value) => _status = value;
 }

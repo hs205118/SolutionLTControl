@@ -28,61 +28,13 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
   void initState() {
     super.initState();
     // 初始化时取一次
-    _networkDevices = widget.multi.getManager(DeviceType.mock);
+    _networkDevices = widget.multi.getManager(
+      DeviceType.mock,
+      CommStatus.connected,
+    );
   }
 
-  Future<void> _connect() async {
-    setState(() {
-      _isConnecting = true;
-    });
-
-    try {
-      final newManager = GenericCommManager(
-        type: DeviceType.mock,
-        config: {'interval': 1000},
-      );
-
-      bool bSuccess = await widget.multi.addManager(newManager);
-      if (bSuccess == false) {
-        _showMessage("模拟失败");
-      } else {
-        _networkDevices = widget.multi.getManager(DeviceType.mock);
-        _showMessage("模拟成功");
-      }
-    } catch (e) {
-      _showMessage("模拟失败: $e");
-    } finally {
-      setState(() {
-        _isConnecting = false;
-      });
-    }
-  }
-
-  Future<void> _disconnect(ICommManager manager) async {
-    try {
-      await widget.multi.removeManager(manager);
-      setState(() {
-        _networkDevices = widget.multi.getManager(DeviceType.mock); // 再取一次，刷新数据
-      });
-
-      _showMessage("断开连接成功");
-    } catch (e) {
-      _showMessage("断开连接失败: $e");
-    }
-  }
-
-  void _showMessage(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-  }
-
-  String _getDeviceDisplayName(ICommManager manager) {
-    return "127.0.0.1:8888";
-    //final config = manager._config;
-    //final ip = config['ip'] ?? '未知IP';
-    //final port = config['port'] ?? '未知端口';
-    //return '$ip:$port';
-  }
-
+  //开始绘制UI
   @override
   Widget build(BuildContext context) {
     final settingsConfig = context.watch<SettingsRepositoryImpl>();
@@ -125,7 +77,7 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
                   selectedDeviceConfig?.listUnit.map((unitConfig) {
                     return DropdownMenuItem<UnitConfig>(
                       value: unitConfig,
-                      child: Text(unitConfig.unitName),
+                      child: Text(unitConfig.material),
                     );
                   }).toList() ??
                   [],
@@ -223,6 +175,82 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
         ),
       ),
     );
+  }
+
+  Future<void> _connect() async {
+    if (selectedDeviceConfig == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("请选择设备类型")));
+      return;
+    }
+
+    if (selectedUnitConfig == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("请选择单位配置")));
+      return;
+    }
+
+    setState(() {
+      _isConnecting = true;
+    });
+
+    try {
+      final newManager = GenericCommManager(
+        type: DeviceType.mock,
+        config: {
+          'interval': 1000,
+          "deviceCode": selectedDeviceConfig?.deviceCode,
+          "unitCode": selectedUnitConfig?.unitCode,
+        },
+      );
+
+      bool bSuccess = await widget.multi.addManager(newManager);
+      if (bSuccess == false) {
+        _showMessage("模拟失败");
+      } else {
+        _networkDevices = widget.multi.getManager(
+          DeviceType.mock,
+          CommStatus.connected,
+        );
+        _showMessage("模拟成功");
+      }
+    } catch (e) {
+      _showMessage("模拟失败: $e");
+    } finally {
+      setState(() {
+        _isConnecting = false;
+      });
+    }
+  }
+
+  Future<void> _disconnect(ICommManager manager) async {
+    try {
+      await widget.multi.removeManager(manager);
+      setState(() {
+        _networkDevices = widget.multi.getManager(
+          DeviceType.mock,
+          CommStatus.connected,
+        ); // 再取一次，刷新数据
+      });
+
+      _showMessage("断开连接成功");
+    } catch (e) {
+      _showMessage("断开连接失败: $e");
+    }
+  }
+
+  void _showMessage(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  String _getDeviceDisplayName(ICommManager manager) {
+    return "127.0.0.1:8888";
+    //final config = manager._config;
+    //final ip = config['ip'] ?? '未知IP';
+    //final port = config['port'] ?? '未知端口';
+    //return '$ip:$port';
   }
 
   // 设备名称改变时更新单位选项

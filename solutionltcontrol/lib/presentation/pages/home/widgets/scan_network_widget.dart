@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
+import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
 import '../../../../services/communication/multi_comm_manager.dart';
 
@@ -26,7 +27,10 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
 
   // 刷新网络设备列表
   Future<void> _refreshNetworkDevices() async {
-    final managers = await widget.multi.getManager(DeviceType.socketClient);
+    final managers = await widget.multi.getManager(
+      DeviceType.socketClient,
+      CommStatus.connected,
+    );
     print("网络设备2222：" + _networkDevices.length.toString());
     setState(() {
       _networkDevices = managers
