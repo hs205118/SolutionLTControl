@@ -19,4 +19,6 @@ abstract class BaseCommunicationDataSource {
 
   /// 发送数据（对支持发送的实现）
   Future<void> send(List<int> data);
+
+  String getDeviceName();
 }

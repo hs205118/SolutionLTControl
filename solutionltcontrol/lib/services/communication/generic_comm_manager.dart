@@ -29,6 +29,11 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
   }
 
   @override
+  String? getDeviceName() {
+    return _client?.getDeviceName();
+  }
+
+  @override
   Future<bool> start() async {
     // 通过工厂创建对应的数据源
     _client = CommunicationFactory.create(type);

@@ -24,26 +24,22 @@ class MultiCommManager {
     return await _startOne(manager);
   }
 
+  Future<bool> disconnectManager(ICommManager manager) async {
+    await manager.stop();
+    manager.status = CommStatus.disconnectedAfterConnected;
+    return true;
+  }
+
   Future<bool> removeManager(ICommManager manager) async {
     return _managers.remove(manager);
   }
 
   List<ICommManager> getManager(DeviceType curType, CommStatus curStatus) {
-    print("AAA" + _managers.length.toString());
-
-    for (var m in _managers) {
-      print("Manager type: ${m.getDeviceType()} , target: $curType");
-    }
-
-    var vvv = _managers
+    return _managers
         .where(
           (manager) =>
               manager.getDeviceType() == curType && manager.status == curStatus,
         )
-        .toList();
-    print("cccc" + vvv.length.toString());
-    return _managers
-        .where((manager) => manager.getDeviceType() == curType)
         .toList();
   }
 
