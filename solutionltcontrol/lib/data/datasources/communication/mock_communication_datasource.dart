@@ -13,27 +13,30 @@ class MockCommunicationDataSource implements BaseCommunicationDataSource {
 
   @override
   Future<bool> connect(Map<String, dynamic> config) async {
+    final int curMtType = config['deviceCode'] ?? 0x1;
+    final int curDtType = config['unitCode'] ?? 0x74;
+
     _connected = true;
     // 每 1 秒推送一个模拟数据包
     // 每秒发一个 [0xAA, 0x00, 0x01, 0xF4, 0x55] 代表值 = 500 / 100 = 5.0
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      final fakePacket = generateMockPacket();
+      final fakePacket = generateMockPacket(curMtType, curDtType);
       _controller.add(fakePacket);
     });
     return true;
   }
 
-  List<int> generateMockPacket() {
+  List<int> generateMockPacket(int mtype, int dtype) {
     final random = Random();
 
     // 1. 起始字节 + 长度
     final header = [0x10, 0x08];
 
     // 2. 产品代码 (MtypeCode)
-    final mtype = 0x1; // + random.nextInt(4);
+    //final mtype = 0x1; // + random.nextInt(4);
 
     // 3. 功能代码 (DtypeCode)
-    final dtype = 0x74;
+    //final dtype = 0x74;
 
     // 4. 5位测量值 (0x0–0x9)
     final digits = List<int>.generate(5, (_) => random.nextInt(10));

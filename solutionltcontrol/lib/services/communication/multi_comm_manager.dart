@@ -28,7 +28,7 @@ class MultiCommManager {
     return _managers.remove(manager);
   }
 
-  List<ICommManager> getManager(DeviceType curType) {
+  List<ICommManager> getManager(DeviceType curType, CommStatus curStatus) {
     print("AAA" + _managers.length.toString());
 
     for (var m in _managers) {
@@ -36,7 +36,10 @@ class MultiCommManager {
     }
 
     var vvv = _managers
-        .where((manager) => manager.getDeviceType() == curType)
+        .where(
+          (manager) =>
+              manager.getDeviceType() == curType && manager.status == curStatus,
+        )
         .toList();
     print("cccc" + vvv.length.toString());
     return _managers
