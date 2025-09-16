@@ -201,6 +201,7 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
         type: DeviceType.mock,
         config: {
           'interval': 1000,
+          "deviceName": selectedDeviceConfig?.deviceName,
           "deviceCode": selectedDeviceConfig?.deviceCode,
           "unitCode": selectedUnitConfig?.unitCode,
         },
@@ -227,7 +228,7 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
 
   Future<void> _disconnect(ICommManager manager) async {
     try {
-      await widget.multi.removeManager(manager);
+      await widget.multi.disconnectManager(manager);
       setState(() {
         _networkDevices = widget.multi.getManager(
           DeviceType.mock,
@@ -246,11 +247,7 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
   }
 
   String _getDeviceDisplayName(ICommManager manager) {
-    return "127.0.0.1:8888";
-    //final config = manager._config;
-    //final ip = config['ip'] ?? '未知IP';
-    //final port = config['port'] ?? '未知端口';
-    //return '$ip:$port';
+    return manager.getDeviceName() ?? "NoName";
   }
 
   // 设备名称改变时更新单位选项

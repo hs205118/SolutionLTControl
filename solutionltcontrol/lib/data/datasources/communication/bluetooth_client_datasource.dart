@@ -81,6 +81,11 @@ class BluetoothClientDataSource implements BaseCommunicationDataSource {
   bool get isConnected => _connected;
 
   @override
+  String getDeviceName() {
+    return "xxxx";
+  }
+
+  @override
   Future<void> send(List<int> data) async {
     if (!_connected) {
       debugPrint('❌ 未连接蓝牙，无法发送数据');

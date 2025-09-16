@@ -7,6 +7,7 @@ class MockCommunicationDataSource implements BaseCommunicationDataSource {
   final _controller = StreamController<List<int>>.broadcast();
   Timer? _timer;
   bool _connected = false;
+  String _DeviceName = "";
 
   @override
   Stream<List<int>> get dataStream => _controller.stream;
@@ -15,6 +16,7 @@ class MockCommunicationDataSource implements BaseCommunicationDataSource {
   Future<bool> connect(Map<String, dynamic> config) async {
     final int curMtType = config['deviceCode'] ?? 0x1;
     final int curDtType = config['unitCode'] ?? 0x74;
+    _DeviceName = config['deviceName'] ?? 'Name';
 
     _connected = true;
     // 每 1 秒推送一个模拟数据包
@@ -24,6 +26,11 @@ class MockCommunicationDataSource implements BaseCommunicationDataSource {
       _controller.add(fakePacket);
     });
     return true;
+  }
+
+  @override
+  String getDeviceName() {
+    return _DeviceName;
   }
 
   List<int> generateMockPacket(int mtype, int dtype) {
