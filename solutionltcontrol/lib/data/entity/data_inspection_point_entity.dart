@@ -1,10 +1,12 @@
 import 'base_entity.dart';
+import 'data_inspection_packet_entity.dart';
 
 class DataInspectionPointEntity extends BaseEntity {
   String? dataInspectionRecordUId;
   String? pointName;
   String? pointMark;
   int? pointOrder;
+  List<DataInspectionPacketEntity>? packets;
 
   DataInspectionPointEntity({
     super.uid,

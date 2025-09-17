@@ -158,6 +158,7 @@ class AppDatabase {
 
   Future<List<Map<String, dynamic>>> query(
     String tableName, {
+    List<String>? columns,
     String? where,
     List<dynamic>? whereArgs,
     String? orderBy,
@@ -168,6 +169,7 @@ class AppDatabase {
     return await db.query(
       tableName,
       where: where,
+      columns: columns,
       whereArgs: whereArgs,
       orderBy: orderBy,
       limit: limit,
@@ -192,6 +194,322 @@ class AppDatabase {
   }) async {
     final db = await database;
     return await db.delete(tableName, where: where, whereArgs: whereArgs);
+  }
+
+  // 查询数据采集记录（支持分页）
+  Future<List<DataCollectionRecordEntity>> queryDataCollectionRecords({
+    DateTime? startTime,
+    DateTime? endTime,
+    String? searchKeyword,
+    int page = 0,
+    int pageSize = 20,
+  }) async {
+    List<String> whereConditions = [];
+    List<dynamic> whereArgs = [];
+
+    // 构建查询条件
+    if (startTime != null) {
+      whereConditions.add('createTime >= ?');
+      whereArgs.add(startTime.millisecondsSinceEpoch);
+    }
+
+    if (endTime != null) {
+      whereConditions.add('createTime <= ?');
+      whereArgs.add(endTime.millisecondsSinceEpoch);
+    }
+
+    if (searchKeyword != null && searchKeyword.trim().isNotEmpty) {
+      whereConditions.add('dataCollectionClassificationUId LIKE ?');
+      whereArgs.add('%${searchKeyword.trim()}%');
+    }
+
+    // 添加删除标志过滤条件
+    whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
+
+    final whereClause = whereConditions.isNotEmpty
+        ? whereConditions.join(' AND ')
+        : null;
+
+    // 调用分页查询方法
+    final records = await getDataCollectionRecordsPaged(
+      where: whereClause,
+      whereArgs: whereArgs.isNotEmpty ? whereArgs : null,
+      page: page,
+      pageSize: pageSize,
+    );
+
+    // 为每条记录加载子数据
+    for (var record in records) {
+      record.packets = await getDataCollectionPackets(
+        where:
+            'dataCollectionRecordUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        whereArgs: [record.uid],
+      );
+    }
+
+    return records;
+  }
+
+  // 分页查询数据采集记录
+  Future<List<DataCollectionRecordEntity>> getDataCollectionRecordsPaged({
+    String? where,
+    List<dynamic>? whereArgs,
+    int page = 0,
+    int pageSize = 20,
+  }) async {
+    final offset = page * pageSize;
+    final maps = await query(
+      'DataCollectionRecord',
+      where: where,
+      whereArgs: whereArgs,
+      orderBy: 'createTime DESC', // 按创建时间倒序
+      limit: pageSize,
+      offset: offset,
+    );
+    return maps.map((map) => DataCollectionRecordEntity.fromMap(map)).toList();
+  }
+
+  // 获取数据采集记录总数
+  Future<int> getDataCollectionRecordsCount({
+    DateTime? startTime,
+    DateTime? endTime,
+    String? searchKeyword,
+  }) async {
+    List<String> whereConditions = [];
+    List<dynamic> whereArgs = [];
+
+    if (startTime != null) {
+      whereConditions.add('createTime >= ?');
+      whereArgs.add(startTime.millisecondsSinceEpoch);
+    }
+
+    if (endTime != null) {
+      whereConditions.add('createTime <= ?');
+      whereArgs.add(endTime.millisecondsSinceEpoch);
+    }
+
+    if (searchKeyword != null && searchKeyword.trim().isNotEmpty) {
+      whereConditions.add('dataCollectionClassificationUId LIKE ?');
+      whereArgs.add('%${searchKeyword.trim()}%');
+    }
+
+    whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
+
+    final whereClause = whereConditions.isNotEmpty
+        ? whereConditions.join(' AND ')
+        : null;
+
+    final result = await query(
+      'DataCollectionRecord',
+      columns: ['COUNT(*) as count'],
+      where: whereClause,
+      whereArgs: whereArgs.isNotEmpty ? whereArgs : null,
+    );
+
+    return result.isNotEmpty ? result.first['count'] as int : 0;
+  }
+
+  // 获取数据采集包数据的辅助方法
+  Future<List<DataCollectionPacketEntity>> getDataCollectionPackets({
+    String? where,
+    List<dynamic>? whereArgs,
+  }) async {
+    final maps = await query(
+      'DataCollectionPacket', // 假设表名，请根据实际情况调整
+      where: where,
+      whereArgs: whereArgs,
+    );
+    return maps.map((map) => DataCollectionPacketEntity.fromMap(map)).toList();
+  }
+
+  // 查询巡检记录（支持分页）
+  Future<List<DataInspectionRecordEntity>> queryDataInspectionRecords({
+    DateTime? startTime,
+    DateTime? endTime,
+    String? searchKeyword,
+    int page = 0,
+    int pageSize = 20,
+  }) async {
+    List<String> whereConditions = [];
+    List<dynamic> whereArgs = [];
+
+    // 构建查询条件
+    if (startTime != null) {
+      whereConditions.add('inspectionTime >= ?');
+      whereArgs.add(startTime.millisecondsSinceEpoch);
+    }
+
+    if (endTime != null) {
+      whereConditions.add('inspectionTime <= ?');
+      whereArgs.add(endTime.millisecondsSinceEpoch);
+    }
+
+    if (searchKeyword != null && searchKeyword.trim().isNotEmpty) {
+      whereConditions.add(
+        '(inspecetionName LIKE ? OR inspecetionPerson LIKE ? OR inspecetionMark LIKE ?)',
+      );
+      final keyword = '%${searchKeyword.trim()}%';
+      whereArgs.addAll([keyword, keyword, keyword]);
+    }
+
+    // 添加删除标志过滤条件
+    whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
+
+    final whereClause = whereConditions.isNotEmpty
+        ? whereConditions.join(' AND ')
+        : null;
+
+    // 调用分页查询方法
+    final records = await getDataInspectionRecordsPaged(
+      where: whereClause,
+      whereArgs: whereArgs.isNotEmpty ? whereArgs : null,
+      page: page,
+      pageSize: pageSize,
+    );
+
+    // 为每条记录加载测试点数据
+    for (var record in records) {
+      record.points = await getDataInspectionPoints(
+        where:
+            'dataInspectionRecordUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        whereArgs: [record.uid],
+      );
+
+      // 为每个测试点加载包数据
+      if (record.points != null) {
+        for (var point in record.points!) {
+          point.packets = await getDataInspectionPackets(
+            where:
+                'dataInspectionRecordUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+            whereArgs: [record.uid],
+          );
+        }
+      }
+    }
+
+    return records;
+  }
+
+  // 分页查询巡检记录
+  Future<List<DataInspectionRecordEntity>> getDataInspectionRecordsPaged({
+    String? where,
+    List<dynamic>? whereArgs,
+    int page = 0,
+    int pageSize = 20,
+  }) async {
+    final offset = page * pageSize;
+    final maps = await query(
+      'DataInspectionRecord',
+      where: where,
+      whereArgs: whereArgs,
+      orderBy: 'inspectionTime DESC', // 按巡检时间倒序
+      limit: pageSize,
+      offset: offset,
+    );
+    return maps.map((map) => DataInspectionRecordEntity.fromMap(map)).toList();
+  }
+
+  // 获取巡检记录总数
+  Future<int> getDataInspectionRecordsCount({
+    DateTime? startTime,
+    DateTime? endTime,
+    String? searchKeyword,
+  }) async {
+    List<String> whereConditions = [];
+    List<dynamic> whereArgs = [];
+
+    if (startTime != null) {
+      whereConditions.add('inspectionTime >= ?');
+      whereArgs.add(startTime.millisecondsSinceEpoch);
+    }
+
+    if (endTime != null) {
+      whereConditions.add('inspectionTime <= ?');
+      whereArgs.add(endTime.millisecondsSinceEpoch);
+    }
+
+    if (searchKeyword != null && searchKeyword.trim().isNotEmpty) {
+      whereConditions.add(
+        '(inspecetionName LIKE ? OR inspecetionPerson LIKE ? OR inspecetionMark LIKE ?)',
+      );
+      final keyword = '%${searchKeyword.trim()}%';
+      whereArgs.addAll([keyword, keyword, keyword]);
+    }
+
+    whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
+
+    final whereClause = whereConditions.isNotEmpty
+        ? whereConditions.join(' AND ')
+        : null;
+
+    final result = await query(
+      'DataInspectionRecord',
+      columns: ['COUNT(*) as count'],
+      where: whereClause,
+      whereArgs: whereArgs.isNotEmpty ? whereArgs : null,
+    );
+
+    return result.isNotEmpty ? result.first['count'] as int : 0;
+  }
+
+  // 获取巡检记录的基础方法
+  Future<List<DataInspectionRecordEntity>> getDataInspectionRecords({
+    String? where,
+    List<dynamic>? whereArgs,
+  }) async {
+    final maps = await query(
+      'DataInspectionRecord', // 假设表名，请根据实际情况调整
+      where: where,
+      whereArgs: whereArgs,
+    );
+    return maps.map((map) => DataInspectionRecordEntity.fromMap(map)).toList();
+  }
+
+  // 获取巡检测试点数据的辅助方法
+  Future<List<DataInspectionPointEntity>> getDataInspectionPoints({
+    String? where,
+    List<dynamic>? whereArgs,
+  }) async {
+    final maps = await query(
+      'DataInspectionPoint', // 假设表名，请根据实际情况调整
+      where: where,
+      whereArgs: whereArgs,
+      orderBy: 'pointOrder ASC', // 按顺序排序
+    );
+    return maps.map((map) => DataInspectionPointEntity.fromMap(map)).toList();
+  }
+
+  // 获取巡检包数据的辅助方法
+  Future<List<DataInspectionPacketEntity>> getDataInspectionPackets({
+    String? where,
+    List<dynamic>? whereArgs,
+  }) async {
+    final maps = await query(
+      'DataInspectionPacket', // 假设表名，请根据实际情况调整
+      where: where,
+      whereArgs: whereArgs,
+    );
+    return maps.map((map) => DataInspectionPacketEntity.fromMap(map)).toList();
+  }
+
+  // 删除数据采集记录
+  Future<void> deleteDataCollectionRecords(List<String> uids) async {
+    // 实现删除逻辑
+  }
+
+  // 删除巡检记录
+  Future<void> deleteDataInspectionRecords(List<String> uids) async {
+    // 实现删除逻辑
+  }
+
+  // 删除数据采集子项
+  Future<void> deleteDataCollectionPackets(List<String> uids) async {
+    // 实现删除逻辑
+  }
+
+  // 删除巡检子项
+  Future<void> deleteDataInspectionPackets(List<String> uids) async {
+    // 实现删除逻辑
   }
 
   // 数据采集分类相关方法
@@ -258,18 +576,6 @@ class AppDatabase {
     DataCollectionPacketEntity entity,
   ) async {
     return await insert('DataCollectionPacket', entity.toMap());
-  }
-
-  Future<List<DataCollectionPacketEntity>> getDataCollectionPackets({
-    String? where,
-    List<dynamic>? whereArgs,
-  }) async {
-    final maps = await query(
-      'DataCollectionPacket',
-      where: where,
-      whereArgs: whereArgs,
-    );
-    return maps.map((map) => DataCollectionPacketEntity.fromMap(map)).toList();
   }
 
   Future<int> updateDataCollectionPacket(
@@ -395,18 +701,6 @@ class AppDatabase {
     return await insert('DataInspectionPacket', entity.toMap());
   }
 
-  Future<List<DataInspectionPacketEntity>> getDataInspectionPackets({
-    String? where,
-    List<dynamic>? whereArgs,
-  }) async {
-    final maps = await query(
-      'DataInspectionPacket',
-      where: where,
-      whereArgs: whereArgs,
-    );
-    return maps.map((map) => DataInspectionPacketEntity.fromMap(map)).toList();
-  }
-
   Future<int> updateDataInspectionPacket(
     DataInspectionPacketEntity entity,
   ) async {
@@ -433,18 +727,6 @@ class AppDatabase {
     return await insert('DataInspectionPoint', entity.toMap());
   }
 
-  Future<List<DataInspectionPointEntity>> getDataInspectionPoints({
-    String? where,
-    List<dynamic>? whereArgs,
-  }) async {
-    final maps = await query(
-      'DataInspectionPoint',
-      where: where,
-      whereArgs: whereArgs,
-    );
-    return maps.map((map) => DataInspectionPointEntity.fromMap(map)).toList();
-  }
-
   Future<int> updateDataInspectionPoint(
     DataInspectionPointEntity entity,
   ) async {
@@ -469,18 +751,6 @@ class AppDatabase {
     DataInspectionRecordEntity entity,
   ) async {
     return await insert('DataInspectionRecord', entity.toMap());
-  }
-
-  Future<List<DataInspectionRecordEntity>> getDataInspectionRecords({
-    String? where,
-    List<dynamic>? whereArgs,
-  }) async {
-    final maps = await query(
-      'DataInspectionRecord',
-      where: where,
-      whereArgs: whereArgs,
-    );
-    return maps.map((map) => DataInspectionRecordEntity.fromMap(map)).toList();
   }
 
   Future<int> updateDataInspectionRecord(

@@ -11,6 +11,7 @@ import 'inspection_page.dart';
 import 'data_page.dart';
 import '../../../config/language_provider.dart';
 import 'profile_page.dart';
+import 'report_page.dart';
 
 class HomePage extends StatefulWidget {
   final DataPipeline pipeline;
@@ -38,7 +39,7 @@ class _HomePageState extends State<HomePage> {
       Center(child: ScanPage(multi: widget.pipeline.multiManager)),
       Center(child: DeviceMonitorScreen()),
       Center(child: InspectionPage()),
-      Center(child: Text("导出页面")),
+      Center(child: ReportPage(multi: widget.pipeline.multiManager)),
       Center(child: ProfilePage()),
     ];
 
