@@ -1,7 +1,9 @@
 import 'base_entity.dart';
+import 'data_collection_packet_entity.dart';
 
 class DataCollectionRecordEntity extends BaseEntity {
   String? dataCollectionClassificationUId;
+  List<DataCollectionPacketEntity>? packets;
 
   DataCollectionRecordEntity({
     super.uid,
@@ -10,6 +12,12 @@ class DataCollectionRecordEntity extends BaseEntity {
     super.deleteFlag,
     this.dataCollectionClassificationUId,
   });
+
+  String get deviceName =>
+      packets?.isNotEmpty == true ? packets!.first.mtName ?? '' : '';
+  String get materialName =>
+      packets?.isNotEmpty == true ? packets!.first.uniteName ?? '' : '';
+  int get subDataCount => packets?.length ?? 0;
 
   @override
   Map<String, dynamic> toMap() {

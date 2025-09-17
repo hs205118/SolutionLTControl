@@ -1,5 +1,6 @@
 import 'base_entity.dart';
 import 'dart:typed_data';
+import 'data_inspection_point_entity.dart';
 
 class DataInspectionRecordEntity extends BaseEntity {
   String? dataInsepectionClassificationUid;
@@ -9,6 +10,7 @@ class DataInspectionRecordEntity extends BaseEntity {
   String? inspecetionPerson;
   String? inspecetionName;
   String? inspecetionMark;
+  List<DataInspectionPointEntity>? points;
 
   DataInspectionRecordEntity({
     super.uid,
