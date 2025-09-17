@@ -15,21 +15,43 @@ class _DataCollectionWidgetState extends State<DataCollectionWidget> {
   final TextEditingController _startTimeController = TextEditingController();
   final TextEditingController _endTimeController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
 
   DateTime? startTime;
   DateTime? endTime;
   List<DataCollectionRecordEntity> dataList = [];
   Set<String> selectedItems = {};
   bool isLoading = false;
+  bool isLoadingMore = false;
+  bool hasMoreData = true;
+  int currentPage = 0;
+  final int pageSize = 20;
+  int totalCount = 0;
 
   final AppDatabase _database = AppDatabase();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
 
   @override
   void dispose() {
     _startTimeController.dispose();
     _endTimeController.dispose();
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+      if (!isLoadingMore && hasMoreData) {
+        _loadMoreData();
+      }
+    }
   }
 
   Future<void> _selectDateTime(BuildContext context, bool isStartTime) async {
@@ -70,23 +92,61 @@ class _DataCollectionWidgetState extends State<DataCollectionWidget> {
     }
   }
 
-  Future<void> _queryData() async {
-    setState(() {
-      isLoading = true;
-    });
+  Future<void> _queryData({bool isRefresh = true}) async {
+    if (isRefresh) {
+      setState(() {
+        isLoading = true;
+        currentPage = 0;
+        hasMoreData = true;
+      });
+    } else {
+      setState(() {
+        isLoadingMore = true;
+      });
+    }
 
     try {
+      // 先获取总数
+      if (isRefresh) {
+        totalCount = await _database.getDataCollectionRecordsCount(
+          startTime: startTime,
+          endTime: endTime,
+          searchKeyword: _searchController.text.trim().isEmpty
+              ? null
+              : _searchController.text.trim(),
+        );
+      }
+
       final results = await _database.queryDataCollectionRecords(
         startTime: startTime,
         endTime: endTime,
         searchKeyword: _searchController.text.trim().isEmpty
             ? null
             : _searchController.text.trim(),
+        page: currentPage,
+        pageSize: pageSize,
       );
 
+      // 过滤有子数据的记录
+      final filteredResults = results
+          .where((item) => item.subDataCount > 0)
+          .toList();
+
       setState(() {
-        dataList = results.where((item) => item.subDataCount > 0).toList();
-        selectedItems.clear();
+        if (isRefresh) {
+          dataList = filteredResults;
+          selectedItems.clear();
+        } else {
+          dataList.addAll(filteredResults);
+        }
+
+        // 检查是否还有更多数据
+        hasMoreData =
+            dataList.length < totalCount && filteredResults.isNotEmpty;
+
+        if (!isRefresh) {
+          currentPage++;
+        }
       });
     } catch (e) {
       ScaffoldMessenger.of(
@@ -95,8 +155,16 @@ class _DataCollectionWidgetState extends State<DataCollectionWidget> {
     } finally {
       setState(() {
         isLoading = false;
+        isLoadingMore = false;
       });
     }
+  }
+
+  Future<void> _loadMoreData() async {
+    if (!hasMoreData || isLoadingMore) return;
+
+    currentPage++;
+    await _queryData(isRefresh: false);
   }
 
   void _resetFilters() {
@@ -106,6 +174,11 @@ class _DataCollectionWidgetState extends State<DataCollectionWidget> {
       _searchController.clear();
       startTime = null;
       endTime = null;
+      dataList.clear();
+      selectedItems.clear();
+      currentPage = 0;
+      hasMoreData = true;
+      totalCount = 0;
     });
   }
 
@@ -244,123 +317,157 @@ class _DataCollectionWidgetState extends State<DataCollectionWidget> {
                 ? const Center(child: CircularProgressIndicator())
                 : dataList.isEmpty
                 ? const Center(child: Text('暂无数据'))
-                : ListView.builder(
-                    itemCount: dataList.length,
-                    itemBuilder: (context, index) {
-                      final item = dataList[index];
-                      final isSelected = selectedItems.contains(item.uid);
-
-                      return Card(
-                        child: ExpansionTile(
-                          leading: Checkbox(
-                            value: isSelected,
-                            onChanged: (bool? value) {
-                              setState(() {
-                                if (value == true) {
-                                  selectedItems.add(item.uid!);
-                                } else {
-                                  selectedItems.remove(item.uid);
-                                }
-                              });
-                            },
-                          ),
-                          title: Text('设备名称: ${item.deviceName}'),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '时间: ${item.createTime?.toString().substring(0, 19) ?? ''}',
-                              ),
-                              Text('材料: ${item.materialName}'),
-                              Text('子数据数量: ${item.subDataCount}'),
-                            ],
-                          ),
-                          children:
-                              item.packets
-                                  ?.map(
-                                    (packet) => ListTile(
-                                      title: Text(packet.mtName ?? ''),
-                                      subtitle: Text(
-                                        '${packet.uniteName ?? ''}: ${packet.value ?? ''}',
-                                      ),
-                                      trailing: Text(
-                                        packet.createTime?.toString().substring(
-                                              0,
-                                              19,
-                                            ) ??
-                                            '',
-                                      ),
-                                      leading: IconButton(
-                                        icon: const Icon(
-                                          Icons.delete,
-                                          color: Colors.red,
-                                        ),
-                                        onPressed: () async {
-                                          final confirmed =
-                                              await showDialog<bool>(
-                                                context: context,
-                                                builder: (context) =>
-                                                    AlertDialog(
-                                                      title: const Text('确认删除'),
-                                                      content: const Text(
-                                                        '确定要删除这条子数据吗？',
-                                                      ),
-                                                      actions: [
-                                                        TextButton(
-                                                          onPressed: () =>
-                                                              Navigator.of(
-                                                                context,
-                                                              ).pop(false),
-                                                          child: const Text(
-                                                            '取消',
-                                                          ),
-                                                        ),
-                                                        TextButton(
-                                                          onPressed: () =>
-                                                              Navigator.of(
-                                                                context,
-                                                              ).pop(true),
-                                                          child: const Text(
-                                                            '确定',
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                              );
-
-                                          if (confirmed == true) {
-                                            try {
-                                              await _database
-                                                  .deleteDataCollectionPackets([
-                                                    packet.uid!,
-                                                  ]);
-                                              await _queryData();
-                                              ScaffoldMessenger.of(
-                                                context,
-                                              ).showSnackBar(
-                                                const SnackBar(
-                                                  content: Text('删除成功'),
-                                                ),
-                                              );
-                                            } catch (e) {
-                                              ScaffoldMessenger.of(
-                                                context,
-                                              ).showSnackBar(
-                                                SnackBar(
-                                                  content: Text('删除失败: $e'),
-                                                ),
-                                              );
-                                            }
-                                          }
-                                        },
-                                      ),
-                                    ),
-                                  )
-                                  .toList() ??
-                              [],
+                : Column(
+                    children: [
+                      // 显示数据统计信息
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8.0),
+                        child: Text(
+                          '共找到 $totalCount 条记录，已显示 ${dataList.length} 条',
+                          style: Theme.of(context).textTheme.bodySmall,
                         ),
-                      );
-                    },
+                      ),
+                      Expanded(
+                        child: ListView.builder(
+                          controller: _scrollController,
+                          itemCount: dataList.length + (hasMoreData ? 1 : 0),
+                          itemBuilder: (context, index) {
+                            // 如果是最后一项且还有更多数据，显示加载指示器
+                            if (index == dataList.length) {
+                              return Container(
+                                padding: const EdgeInsets.all(16.0),
+                                child: Center(
+                                  child: isLoadingMore
+                                      ? const CircularProgressIndicator()
+                                      : const Text('已加载全部数据'),
+                                ),
+                              );
+                            }
+
+                            final item = dataList[index];
+                            final isSelected = selectedItems.contains(item.uid);
+
+                            return Card(
+                              child: ExpansionTile(
+                                leading: Checkbox(
+                                  value: isSelected,
+                                  onChanged: (bool? value) {
+                                    setState(() {
+                                      if (value == true) {
+                                        selectedItems.add(item.uid!);
+                                      } else {
+                                        selectedItems.remove(item.uid);
+                                      }
+                                    });
+                                  },
+                                ),
+                                title: Text('设备名称: ${item.deviceName}'),
+                                subtitle: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '时间: ${item.createTime?.toString().substring(0, 19) ?? ''}',
+                                    ),
+                                    Text('材料: ${item.materialName}'),
+                                    Text('子数据数量: ${item.subDataCount}'),
+                                  ],
+                                ),
+                                children:
+                                    item.packets
+                                        ?.map(
+                                          (packet) => ListTile(
+                                            title: Text(packet.mtName ?? ''),
+                                            subtitle: Text(
+                                              '${packet.uniteName ?? ''}: ${packet.value ?? ''}',
+                                            ),
+                                            trailing: Text(
+                                              packet.createTime
+                                                      ?.toString()
+                                                      .substring(0, 19) ??
+                                                  '',
+                                            ),
+                                            leading: IconButton(
+                                              icon: const Icon(
+                                                Icons.delete,
+                                                color: Colors.red,
+                                              ),
+                                              onPressed: () async {
+                                                final confirmed =
+                                                    await showDialog<bool>(
+                                                      context: context,
+                                                      builder: (context) =>
+                                                          AlertDialog(
+                                                            title: const Text(
+                                                              '确认删除',
+                                                            ),
+                                                            content: const Text(
+                                                              '确定要删除这条子数据吗？',
+                                                            ),
+                                                            actions: [
+                                                              TextButton(
+                                                                onPressed: () =>
+                                                                    Navigator.of(
+                                                                      context,
+                                                                    ).pop(
+                                                                      false,
+                                                                    ),
+                                                                child:
+                                                                    const Text(
+                                                                      '取消',
+                                                                    ),
+                                                              ),
+                                                              TextButton(
+                                                                onPressed: () =>
+                                                                    Navigator.of(
+                                                                      context,
+                                                                    ).pop(true),
+                                                                child:
+                                                                    const Text(
+                                                                      '确定',
+                                                                    ),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                    );
+
+                                                if (confirmed == true) {
+                                                  try {
+                                                    await _database
+                                                        .deleteDataCollectionPackets(
+                                                          [packet.uid!],
+                                                        );
+                                                    await _queryData();
+                                                    ScaffoldMessenger.of(
+                                                      context,
+                                                    ).showSnackBar(
+                                                      const SnackBar(
+                                                        content: Text('删除成功'),
+                                                      ),
+                                                    );
+                                                  } catch (e) {
+                                                    ScaffoldMessenger.of(
+                                                      context,
+                                                    ).showSnackBar(
+                                                      SnackBar(
+                                                        content: Text(
+                                                          '删除失败: $e',
+                                                        ),
+                                                      ),
+                                                    );
+                                                  }
+                                                }
+                                              },
+                                            ),
+                                          ),
+                                        )
+                                        .toList() ??
+                                    [],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                   ),
           ),
         ],

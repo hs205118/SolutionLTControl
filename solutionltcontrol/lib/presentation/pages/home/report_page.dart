@@ -4,6 +4,7 @@ import 'widgets/scan_bluetooth_widget.dart';
 import 'widgets/scan_mock_widget.dart';
 import 'widgets/scan_network_widget.dart';
 import 'widgets/report_data_collection_widget.dart';
+import 'widgets/report_data_inspection_widget.dart';
 
 class ReportPage extends StatefulWidget {
   final MultiCommManager multi;
@@ -45,10 +46,7 @@ class _ReportPageState extends State<ReportPage>
           ),
         ),
         body: TabBarView(
-          children: [
-            DataCollectionWidget(),
-            ScanNetworkWidget(multi: widget.multi),
-          ],
+          children: [DataCollectionWidget(), DataInspectionWidget()],
         ),
       ),
     );
