@@ -381,7 +381,7 @@ class AppDatabase {
           point.packets = await getDataInspectionPackets(
             where:
                 'dataInspectionRecordUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
-            whereArgs: [record.uid],
+            whereArgs: [point.uid],
           );
         }
       }

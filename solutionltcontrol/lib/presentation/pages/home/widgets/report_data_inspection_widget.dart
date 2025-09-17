@@ -16,21 +16,43 @@ class _DataInspectionWidgetState extends State<DataInspectionWidget> {
   final TextEditingController _startTimeController = TextEditingController();
   final TextEditingController _endTimeController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
 
   DateTime? startTime;
   DateTime? endTime;
   List<DataInspectionRecordEntity> dataList = [];
   Set<String> selectedItems = {};
   bool isLoading = false;
+  bool isLoadingMore = false;
+  bool hasMoreData = true;
+  int currentPage = 0;
+  final int pageSize = 20;
+  int totalCount = 0;
 
   final AppDatabase _database = AppDatabase();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
 
   @override
   void dispose() {
     _startTimeController.dispose();
     _endTimeController.dispose();
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+      if (!isLoadingMore && hasMoreData) {
+        //_loadMoreData();
+      }
+    }
   }
 
   Future<void> _selectDateTime(BuildContext context, bool isStartTime) async {
