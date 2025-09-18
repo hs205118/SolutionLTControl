@@ -22,6 +22,22 @@ class IgnoreConfig {
     'minValue': minValue,
   };
 
+  // copyWith 方法，用于创建IgnoreConfig的新实例并修改部分属性
+  IgnoreConfig copyWith({
+    bool? enableMaxIgnore,
+    double? maxValue,
+    bool? enableMinIgnore,
+    double? minValue,
+  }) {
+    return IgnoreConfig(
+      deviceCode: deviceCode, // deviceCode通常不变
+      enableMaxIgnore: enableMaxIgnore ?? this.enableMaxIgnore,
+      maxValue: maxValue ?? this.maxValue,
+      enableMinIgnore: enableMinIgnore ?? this.enableMinIgnore,
+      minValue: minValue ?? this.minValue,
+    );
+  }
+
   factory IgnoreConfig.fromJson(Map<String, dynamic> json) => IgnoreConfig(
     deviceCode: json['deviceCode'],
     enableMaxIgnore: json['enableMaxIgnore'],

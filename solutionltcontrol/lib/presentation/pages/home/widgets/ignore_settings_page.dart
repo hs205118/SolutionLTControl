@@ -14,13 +14,16 @@ class IgnoreSettingsPage extends StatefulWidget {
 
 class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
   List<IgnoreConfig> ignoreConfigs = [];
-  final Map<int, TextEditingController> maxValueControllers = {};
-  final Map<int, TextEditingController> minValueControllers = {};
+  final Map<int, String> deviceNames = {}; // 存储设备名称，用于显示
+  final Map<int, TextEditingController> ignoreMaxValueControllers = {};
+  final Map<int, TextEditingController> ignoreMinValueControllers = {};
+
+  final ScrollController _horizontalScrollController = ScrollController();
+  final ScrollController _verticalScrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    // 延迟加载，确保Provider已经初始化
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadConfigs();
     });
@@ -31,32 +34,36 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
     final savedConfigs = await ConfigStorage.loadIgnoreConfigs();
     final deviceList = settingsRepository.currentConfig.deviceList;
 
-    print('Device list length: ${deviceList.length}'); // 调试信息
-
     if (deviceList.isEmpty) {
-      print('Warning: Device list is empty!'); // 调试信息
+      print('Warning: Device list is empty for Ignore Settings!');
+      setState(() {
+        ignoreConfigs.clear();
+        _disposeControllers();
+      });
       return;
     }
 
+    _disposeControllers(); // 在重新加载前，先清空并释放旧的控制器
+
     setState(() {
       ignoreConfigs = deviceList.map((device) {
-        // 查找已保存的配置
+        deviceNames[device.deviceCode] = device.deviceName;
+
         final savedConfig = savedConfigs.firstWhere(
           (config) => config.deviceCode == device.deviceCode,
           orElse: () => IgnoreConfig(
             deviceCode: device.deviceCode,
-            enableMaxIgnore: false,
-            maxValue: 100.0,
-            enableMinIgnore: false,
-            minValue: 0.0,
+            enableMaxIgnore: false, // 默认不启用忽略大值
+            maxValue: device.maxValue, // 可以从设备默认值初始化
+            enableMinIgnore: false, // 默认不启用忽略小值
+            minValue: device.minValue, // 可以从设备默认值初始化
           ),
         );
 
-        // 初始化控制器
-        maxValueControllers[device.deviceCode] = TextEditingController(
+        ignoreMaxValueControllers[device.deviceCode] = TextEditingController(
           text: savedConfig.maxValue.toString(),
         );
-        minValueControllers[device.deviceCode] = TextEditingController(
+        ignoreMinValueControllers[device.deviceCode] = TextEditingController(
           text: savedConfig.minValue.toString(),
         );
 
@@ -65,227 +72,343 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
     });
   }
 
-  Future<void> _saveConfigs() async {
-    await ConfigStorage.saveIgnoreConfigs(ignoreConfigs);
-    if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('配置已保存')));
-    }
+  void _disposeControllers() {
+    ignoreMaxValueControllers.values.forEach(
+      (controller) => controller.dispose(),
+    );
+    ignoreMinValueControllers.values.forEach(
+      (controller) => controller.dispose(),
+    );
+    ignoreMaxValueControllers.clear();
+    ignoreMinValueControllers.clear();
   }
 
-  void _updateIgnoreConfig(int index, IgnoreConfig newConfig) {
+  // 修改为直接保存到内存，并立即触发持久化存储
+  void _updateIgnoreConfigAndSave(int index, IgnoreConfig newConfig) {
     setState(() {
       ignoreConfigs[index] = newConfig;
     });
-    _saveConfigs();
+    _saveCurrentConfigs(); // 立即保存
+  }
+
+  // 提取保存逻辑，每次配置改变时调用
+  Future<void> _saveCurrentConfigs() async {
+    final List<IgnoreConfig> updatedIgnoreConfigs = [];
+    for (int i = 0; i < ignoreConfigs.length; i++) {
+      IgnoreConfig currentConfig = ignoreConfigs[i];
+      final deviceCode = currentConfig.deviceCode;
+
+      final String? maxText = ignoreMaxValueControllers[deviceCode]?.text;
+      final double? parsedMaxValue = double.tryParse(maxText ?? '');
+      if (parsedMaxValue != null) {
+        currentConfig = currentConfig.copyWith(maxValue: parsedMaxValue);
+      } else if (maxText != null && maxText.isNotEmpty) {
+        print(
+          'Warning: Invalid ignore max value for device $deviceCode: $maxText',
+        );
+      }
+
+      final String? minText = ignoreMinValueControllers[deviceCode]?.text;
+      final double? parsedMinValue = double.tryParse(minText ?? '');
+      if (parsedMinValue != null) {
+        currentConfig = currentConfig.copyWith(minValue: parsedMinValue);
+      } else if (minText != null && minText.isNotEmpty) {
+        print(
+          'Warning: Invalid ignore min value for device $deviceCode: $minText',
+        );
+      }
+      updatedIgnoreConfigs.add(currentConfig);
+    }
+
+    if (!listEquals(ignoreConfigs, updatedIgnoreConfigs)) {
+      // 避免不必要的setState
+      setState(() {
+        ignoreConfigs = updatedIgnoreConfigs;
+      });
+    }
+
+    await ConfigStorage.saveIgnoreConfigs(ignoreConfigs);
+    // 自动保存无需显示SnackBar
+  }
+
+  // 辅助函数，比较两个IgnoreConfig列表是否相同
+  bool listEquals(List<IgnoreConfig> a, List<IgnoreConfig> b) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i].deviceCode != b[i].deviceCode ||
+          a[i].enableMaxIgnore != b[i].enableMaxIgnore ||
+          a[i].maxValue != b[i].maxValue ||
+          a[i].enableMinIgnore != b[i].enableMinIgnore ||
+          a[i].minValue != b[i].minValue) {
+        return false;
+      }
+    }
+    return true;
   }
 
   @override
   Widget build(BuildContext context) {
-    final settingsConfig = context.watch<SettingsRepositoryImpl>();
-    final deviceList = settingsConfig.currentConfig.deviceList;
+    final settingsRepository = context.watch<SettingsRepositoryImpl>();
+    final deviceList = settingsRepository.currentConfig.deviceList;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('忽略设置'),
-        actions: [
-          IconButton(icon: const Icon(Icons.save), onPressed: _saveConfigs),
-        ],
-      ),
-      body: ignoreConfigs.isEmpty
+      body: deviceList.isEmpty
+          ? _buildEmptyState()
+          : ignoreConfigs.isEmpty
           ? const Center(child: CircularProgressIndicator())
-          : ListView.builder(
-              itemCount: ignoreConfigs.length,
-              itemBuilder: (context, index) {
-                final config = ignoreConfigs[index];
-                final device = deviceList[index];
-
-                return Card(
-                  margin: const EdgeInsets.all(8.0),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          device.deviceName,
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 16),
-
-                        // 最大值忽略设置
-                        Row(
-                          children: [
-                            const Text('启用最大值忽略设置'),
-                            const Spacer(),
-                            Switch(
-                              value: config.enableMaxIgnore,
-                              onChanged: (value) {
-                                final updatedConfig = IgnoreConfig(
-                                  deviceCode: config.deviceCode,
-                                  enableMaxIgnore: value,
-                                  maxValue: config.maxValue,
-                                  enableMinIgnore: config.enableMinIgnore,
-                                  minValue: config.minValue,
-                                );
-                                _updateIgnoreConfig(index, updatedConfig);
-                              },
+          : Scrollbar(
+              controller: _verticalScrollController, // 纵向滚动条
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                controller: _verticalScrollController,
+                child: Scrollbar(
+                  controller: _horizontalScrollController, // 横向滚动条
+                  thumbVisibility: true,
+                  child: SingleChildScrollView(
+                    controller: _horizontalScrollController,
+                    scrollDirection: Axis.horizontal,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minWidth: MediaQuery.of(context).size.width,
+                      ),
+                      child: DataTable(
+                        columnSpacing: 12,
+                        dataRowMinHeight: 60,
+                        dataRowMaxHeight: 80,
+                        headingRowColor:
+                            MaterialStateProperty.resolveWith<Color?>((
+                              Set<MaterialState> states,
+                            ) {
+                              if (states.contains(MaterialState.hovered)) {
+                                return Theme.of(
+                                  context,
+                                ).colorScheme.primary.withOpacity(0.08);
+                              }
+                              return Theme.of(
+                                context,
+                              ).colorScheme.primary.withOpacity(0.1);
+                            }),
+                        columns: const [
+                          DataColumn(
+                            label: Text(
+                              '设备名称',
+                              style: TextStyle(fontWeight: FontWeight.bold),
                             ),
-                          ],
-                        ),
-
-                        if (config.enableMaxIgnore) ...[
-                          const SizedBox(height: 8),
-                          TextField(
-                            controller: maxValueControllers[config.deviceCode],
-                            decoration: const InputDecoration(
-                              labelText: '最大值',
-                              border: OutlineInputBorder(),
+                          ),
+                          DataColumn(
+                            label: Text(
+                              '启用忽略大值',
+                              style: TextStyle(fontWeight: FontWeight.bold),
                             ),
-                            keyboardType: TextInputType.number,
-                            onChanged: (value) {
-                              final doubleValue =
-                                  double.tryParse(value) ?? config.maxValue;
-                              final updatedConfig = IgnoreConfig(
-                                deviceCode: config.deviceCode,
-                                enableMaxIgnore: config.enableMaxIgnore,
-                                maxValue: doubleValue,
-                                enableMinIgnore: config.enableMinIgnore,
-                                minValue: config.minValue,
-                              );
-                              _updateIgnoreConfig(index, updatedConfig);
-                            },
+                          ),
+                          DataColumn(
+                            label: Text(
+                              '忽略大值',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          DataColumn(
+                            label: Text(
+                              '启用忽略小值',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          DataColumn(
+                            label: Text(
+                              '忽略小值',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
                           ),
                         ],
+                        rows: List<DataRow>.generate(ignoreConfigs.length, (
+                          index,
+                        ) {
+                          final config = ignoreConfigs[index];
+                          final deviceCode = config.deviceCode;
 
-                        const SizedBox(height: 16),
-
-                        // 最小值忽略设置
-                        Row(
-                          children: [
-                            const Text('启用最小值忽略设置'),
-                            const Spacer(),
-                            Switch(
-                              value: config.enableMinIgnore,
-                              onChanged: (value) {
-                                final updatedConfig = IgnoreConfig(
-                                  deviceCode: config.deviceCode,
-                                  enableMaxIgnore: config.enableMaxIgnore,
-                                  maxValue: config.maxValue,
-                                  enableMinIgnore: value,
-                                  minValue: config.minValue,
+                          // 确保控制器已存在且文本与当前配置值同步
+                          if (!ignoreMaxValueControllers.containsKey(
+                            deviceCode,
+                          )) {
+                            ignoreMaxValueControllers[deviceCode] =
+                                TextEditingController(
+                                  text: config.maxValue.toString(),
                                 );
-                                _updateIgnoreConfig(index, updatedConfig);
-                              },
-                            ),
-                          ],
-                        ),
+                          } else if (ignoreMaxValueControllers[deviceCode]!
+                                      .text !=
+                                  config.maxValue.toString() &&
+                              !ignoreMaxValueControllers[deviceCode]!
+                                  .hasListeners) {
+                            ignoreMaxValueControllers[deviceCode]!.text = config
+                                .maxValue
+                                .toString();
+                          }
 
-                        if (config.enableMinIgnore) ...[
-                          const SizedBox(height: 8),
-                          TextField(
-                            controller: minValueControllers[config.deviceCode],
-                            decoration: const InputDecoration(
-                              labelText: '最小值',
-                              border: OutlineInputBorder(),
-                            ),
-                            keyboardType: TextInputType.number,
-                            onChanged: (value) {
-                              final doubleValue =
-                                  double.tryParse(value) ?? config.minValue;
-                              final updatedConfig = IgnoreConfig(
-                                deviceCode: config.deviceCode,
-                                enableMaxIgnore: config.enableMaxIgnore,
-                                maxValue: config.maxValue,
-                                enableMinIgnore: config.enableMinIgnore,
-                                minValue: doubleValue,
-                              );
-                              _updateIgnoreConfig(index, updatedConfig);
-                            },
-                          ),
-                        ],
-                      ],
+                          if (!ignoreMinValueControllers.containsKey(
+                            deviceCode,
+                          )) {
+                            ignoreMinValueControllers[deviceCode] =
+                                TextEditingController(
+                                  text: config.minValue.toString(),
+                                );
+                          } else if (ignoreMinValueControllers[deviceCode]!
+                                      .text !=
+                                  config.minValue.toString() &&
+                              !ignoreMinValueControllers[deviceCode]!
+                                  .hasListeners) {
+                            ignoreMinValueControllers[deviceCode]!.text = config
+                                .minValue
+                                .toString();
+                          }
+
+                          return DataRow(
+                            cells: [
+                              DataCell(
+                                Text(
+                                  deviceNames[deviceCode] ?? '未知设备',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                              // 启用忽略大值开关
+                              DataCell(
+                                Switch(
+                                  value: config.enableMaxIgnore,
+                                  onChanged: (value) {
+                                    final updatedConfig = config.copyWith(
+                                      enableMaxIgnore: value,
+                                    );
+                                    _updateIgnoreConfigAndSave(
+                                      index,
+                                      updatedConfig,
+                                    ); // 更改后立即保存
+                                  },
+                                ),
+                              ),
+                              // 忽略大值
+                              DataCell(
+                                config.enableMaxIgnore
+                                    ? SizedBox(
+                                        width: 80,
+                                        child: TextField(
+                                          controller:
+                                              ignoreMaxValueControllers[deviceCode],
+                                          decoration: const InputDecoration(
+                                            border: OutlineInputBorder(),
+                                            contentPadding:
+                                                EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                  vertical: 8,
+                                                ),
+                                          ),
+                                          keyboardType:
+                                              const TextInputType.numberWithOptions(
+                                                decimal: true,
+                                                signed: true,
+                                              ),
+                                          onChanged: (value) {
+                                            final doubleValue =
+                                                double.tryParse(value) ??
+                                                config.maxValue;
+                                            final updatedConfig = config
+                                                .copyWith(
+                                                  maxValue: doubleValue,
+                                                );
+                                            _updateIgnoreConfigAndSave(
+                                              index,
+                                              updatedConfig,
+                                            );
+                                          },
+                                        ),
+                                      )
+                                    : const Text('-'),
+                              ),
+                              // 启用忽略小值开关
+                              DataCell(
+                                Switch(
+                                  value: config.enableMinIgnore,
+                                  onChanged: (value) {
+                                    final updatedConfig = config.copyWith(
+                                      enableMinIgnore: value,
+                                    );
+                                    _updateIgnoreConfigAndSave(
+                                      index,
+                                      updatedConfig,
+                                    ); // 更改后立即保存
+                                  },
+                                ),
+                              ),
+                              // 忽略小值
+                              DataCell(
+                                config.enableMinIgnore
+                                    ? SizedBox(
+                                        width: 80,
+                                        child: TextField(
+                                          controller:
+                                              ignoreMinValueControllers[deviceCode],
+                                          decoration: const InputDecoration(
+                                            border: OutlineInputBorder(),
+                                            contentPadding:
+                                                EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                  vertical: 8,
+                                                ),
+                                          ),
+                                          keyboardType:
+                                              const TextInputType.numberWithOptions(
+                                                decimal: true,
+                                                signed: true,
+                                              ),
+                                          onChanged: (value) {
+                                            final doubleValue =
+                                                double.tryParse(value) ??
+                                                config.minValue;
+                                            final updatedConfig = config
+                                                .copyWith(
+                                                  minValue: doubleValue,
+                                                );
+                                            _updateIgnoreConfigAndSave(
+                                              index,
+                                              updatedConfig,
+                                            );
+                                          },
+                                        ),
+                                      )
+                                    : const Text('-'),
+                              ),
+                            ],
+                          );
+                        }),
+                      ),
                     ),
                   ),
-                );
-              },
+                ),
+              ),
             ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return const Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.warning, size: 64, color: Colors.grey),
+          SizedBox(height: 16),
+          Text('没有找到设备数据', style: TextStyle(fontSize: 18, color: Colors.grey)),
+          SizedBox(height: 8),
+          Text('请确保设备列表已正确配置', style: TextStyle(color: Colors.grey)),
+        ],
+      ),
     );
   }
 
   @override
   void dispose() {
-    maxValueControllers.values.forEach((controller) => controller.dispose());
-    minValueControllers.values.forEach((controller) => controller.dispose());
+    _disposeControllers();
+    _horizontalScrollController.dispose();
+    _verticalScrollController.dispose();
     super.dispose();
   }
 }
-
-// 使用示例
-// main.dart 中的使用方式
-/*
-void main() {
-  runApp(MyApp());
-}
-
-class MyApp extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        primarySwatch: Colors.blue,
-      ),
-      home: ConfigMenuPage(),
-    );
-  }
-}
-
-class ConfigMenuPage extends StatelessWidget {
-  final SettingsRepositoryImpl settingsRepository = SettingsRepositoryImpl();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('配置管理'),
-      ),
-      body: ListView(
-        children: [
-          ListTile(
-            title: Text('预警设置'),
-            subtitle: Text('配置设备预警参数'),
-            leading: Icon(Icons.warning),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => AlarmSettingsPage(
-                    settingsRepository: settingsRepository,
-                  ),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            title: Text('忽略设置'),
-            subtitle: Text('配置设备忽略参数'),
-            leading: Icon(Icons.visibility_off),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => IgnoreSettingsPage(
-                    settingsRepository: settingsRepository,
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-*/
