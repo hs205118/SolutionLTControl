@@ -1,0 +1,84 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+void main() {
+  runApp(MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  final String apiKey = 'AIzaSyA56DRbk4wlti9xNKYFulChAChTGayKEdM';
+  final String oeKey = '622dbddbb5324301af49a46de5323ed0';
+
+  Future<void> callGeminiStream() async {
+    final url = Uri.parse('https://ai-gateway-intl.eo-edgefunctions7.com');
+
+    final body = jsonEncode({
+      "messages": [
+        {"content": "怎么把 Gemini 接入到 VSCode 中帮我优化代码"},
+      ],
+      "stream": true,
+    });
+
+    final request = http.Request('POST', url)
+      ..headers.addAll({
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': apiKey,
+        'OE-Gateway-Version': '2',
+        'OE-Key': oeKey,
+        'OE-Gateway-Name': 'ChatGPT',
+        'OE-AI-Provider': 'gemini',
+      })
+      ..body = body;
+
+    final client = http.Client();
+    final streamedResponse = await client.send(request);
+
+    // 监听流式数据
+    streamedResponse.stream
+        .transform(utf8.decoder) // UTF-8 解码
+        .listen(
+          (chunk) {
+            // 每个 chunk 都可能是一个完整或部分 JSON
+            try {
+              final data = jsonDecode(chunk);
+              print('解析后的数据: $data');
+
+              // 如果你想拿文本内容
+              if (data['choices'] != null) {
+                for (var choice in data['choices']) {
+                  final content = choice['delta']?['content'];
+                  if (content != null) {
+                    print('模型输出: $content');
+                  }
+                }
+              }
+            } catch (e) {
+              // 可能是半个 JSON chunk，暂时不处理
+              print('chunk: $chunk');
+            }
+          },
+          onDone: () {
+            print('流结束');
+          },
+          onError: (e) {
+            print('流异常: $e');
+          },
+        );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        appBar: AppBar(title: const Text('Gemini 流式 API 测试')),
+        body: Center(
+          child: ElevatedButton(
+            onPressed: callGeminiStream,
+            child: const Text('调用 Gemini API Stream'),
+          ),
+        ),
+      ),
+    );
+  }
+}
