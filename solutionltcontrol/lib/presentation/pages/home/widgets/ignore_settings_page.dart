@@ -20,13 +20,23 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
   @override
   void initState() {
     super.initState();
-    _loadConfigs();
+    // 延迟加载，确保Provider已经初始化
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadConfigs();
+    });
   }
 
   Future<void> _loadConfigs() async {
+    final settingsRepository = context.read<SettingsRepositoryImpl>();
     final savedConfigs = await ConfigStorage.loadIgnoreConfigs();
-    final settingsConfig = context.watch<SettingsRepositoryImpl>();
-    final deviceList = settingsConfig.currentConfig.deviceList;
+    final deviceList = settingsRepository.currentConfig.deviceList;
+
+    print('Device list length: ${deviceList.length}'); // 调试信息
+
+    if (deviceList.isEmpty) {
+      print('Warning: Device list is empty!'); // 调试信息
+      return;
+    }
 
     setState(() {
       ignoreConfigs = deviceList.map((device) {
