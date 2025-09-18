@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import 'package:solutionltcontrol/presentation/pages/home/setting_config_page.dart';
 import 'login_page.dart';
 import '../../../config/language_provider.dart';
 import '../../../config/user_provider.dart';
@@ -161,6 +162,13 @@ class _ProfilePageState extends State<ProfilePage> {
                 _showThemeSelectionDialog(themeProvider, languageProvider),
           ),
           Divider(),
+          // 当前主题显示，点击弹出选择
+          ListTile(
+            title: Text(languageProvider.translate('current_theme')),
+            trailing: Icon(Icons.arrow_forward_ios),
+            onTap: () => _showSettingConfigPage(),
+          ),
+          Divider(),
           ListTile(
             title: Text(languageProvider.translate('data_sync')), // 数据同步
             trailing: FutureBuilder<bool>(
@@ -242,6 +250,12 @@ class _ProfilePageState extends State<ProfilePage> {
             LanguagePacksPage(languageProvider: languageProvider),
       ),
     );
+  }
+
+  void _showSettingConfigPage() async {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (context) => SettingConfigPage()));
   }
 
   Widget _buildOtherSection(
