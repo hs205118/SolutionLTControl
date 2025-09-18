@@ -18,6 +18,27 @@ class AlarmConfig {
     required this.minAlarmColor,
   });
 
+  /// copyWith 方法：允许传入部分字段，未传入的使用原值
+  AlarmConfig copyWith({
+    int? deviceCode,
+    bool? enableMaxAlarm,
+    double? maxValue,
+    String? maxAlarmColor,
+    bool? enableMinAlarm,
+    double? minValue,
+    String? minAlarmColor,
+  }) {
+    return AlarmConfig(
+      deviceCode: deviceCode ?? this.deviceCode,
+      enableMaxAlarm: enableMaxAlarm ?? this.enableMaxAlarm,
+      maxValue: maxValue ?? this.maxValue,
+      maxAlarmColor: maxAlarmColor ?? this.maxAlarmColor,
+      enableMinAlarm: enableMinAlarm ?? this.enableMinAlarm,
+      minValue: minValue ?? this.minValue,
+      minAlarmColor: minAlarmColor ?? this.minAlarmColor,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'deviceCode': deviceCode,
     'enableMaxAlarm': enableMaxAlarm,

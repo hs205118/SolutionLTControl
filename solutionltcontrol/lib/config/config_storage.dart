@@ -5,8 +5,8 @@ import '../data/repositories/alarm_config.dart';
 import '../data/repositories/ignore_config.dart';
 
 class ConfigStorage {
-  static const String _alarmConfigKey = 'alarm_configs';
-  static const String _ignoreConfigKey = 'ignore_configs';
+  static const String _alarmConfigKey = 'alarm_configs4';
+  static const String _ignoreConfigKey = 'ignore_configs4';
 
   // 保存预警配置
   static Future<void> saveAlarmConfigs(List<AlarmConfig> configs) async {
@@ -20,7 +20,7 @@ class ConfigStorage {
     final prefs = await SharedPreferences.getInstance();
     final jsonString = prefs.getString(_alarmConfigKey);
     if (jsonString == null) return [];
-
+    print(jsonString + "::::");
     final jsonList = json.decode(jsonString) as List;
     return jsonList.map((json) => AlarmConfig.fromJson(json)).toList();
   }
