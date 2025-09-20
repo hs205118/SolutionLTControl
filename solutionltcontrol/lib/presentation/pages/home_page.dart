@@ -1,17 +1,20 @@
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
-import '../../../../services/data/data_processor.dart';
-import '../../../../services/data/data_pipeline.dart';
 
-import 'setting_page.dart';
-import '../../../config/theme_provider.dart';
-import '../../../config/app_theme.dart';
-import 'scan_page.dart';
-import 'inspection_page.dart';
-import 'data_page.dart';
-import '../../../config/language_provider.dart';
-import 'profile_page.dart';
-import 'report_page.dart';
+import 'scan/scan_page.dart';
+
+import '../../../services/data/data_processor.dart';
+import '../../../services/data/data_pipeline.dart';
+
+import 'home/setting_page.dart';
+import '../../config/theme_provider.dart';
+import '../../config/app_theme.dart';
+
+import 'inspection/inspection_page.dart';
+import 'home/data_page.dart';
+import '../../config/language_provider.dart';
+import 'profile/profile_page.dart';
+import 'report/report_page.dart';
 
 class HomePage extends StatefulWidget {
   final DataPipeline pipeline;

@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'dart:typed_data';
 import '../../../../data/entity/data_collection_record_entity.dart';
 import '../../../../services/database/app_database.dart';
 

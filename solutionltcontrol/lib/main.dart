@@ -1,6 +1,6 @@
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
-import 'presentation/pages/home/home_page.dart';
+import 'presentation/pages/home_page.dart';
 import 'services/communication/multi_comm_manager.dart';
 import 'services/communication/parsers/protocol_parser.dart';
 import 'services/data/data_processor.dart';
