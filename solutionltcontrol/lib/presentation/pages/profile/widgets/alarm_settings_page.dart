@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
+import 'package:provider/provider.dart';
 import '../../../../data/repositories/alarm_config.dart';
 import '../../../../config/config_storage.dart';
 import '../../../../data/repositories/settings_repository_impl.dart';
-import 'package:provider/provider.dart';
 
 class AlarmSettingsPage extends StatefulWidget {
   const AlarmSettingsPage({Key? key}) : super(key: key);
