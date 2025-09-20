@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
+import 'package:solutionltcontrol/config/app_config.dart';
 import 'dart:ui' as ui;
 import 'dart:math' as math;
 import 'language_pack.dart';
@@ -103,7 +104,7 @@ class LanguageProvider extends ChangeNotifier {
   // 保存语言包信息到本地
   Future<void> _saveLanguageInfo(String languageCode, String version) async {
     try {
-      final directory = await getApplicationDocumentsDirectory();
+      final directory = await getLanguagesDirectory();
       final file = File(
         '${directory.path}/$DOWNLOADED_LANGUAGE_PATH/$LANGUAGE_INFO_FILE',
       );
@@ -128,10 +129,15 @@ class LanguageProvider extends ChangeNotifier {
     }
   }
 
+  Future<Directory> getLanguagesDirectory() async {
+    final String path = ASSETS_LANGUAGE_PATH;
+    return Directory(path);
+  }
+
   // 读取语言包信息
   Future<Map<String, String>> _loadLanguageInfo() async {
     try {
-      final directory = await getApplicationDocumentsDirectory();
+      final directory = await getLanguagesDirectory();
       final file = File(
         '${directory.path}/$DOWNLOADED_LANGUAGE_PATH/$LANGUAGE_INFO_FILE',
       );
@@ -159,7 +165,7 @@ class LanguageProvider extends ChangeNotifier {
           code: langCode,
           name: _getLanguageName(langCode),
           version: version,
-          downloadId: '',
+          uId: '',
           isDefault: true,
           isDownloaded: true,
           localVersion: version,
@@ -168,7 +174,7 @@ class LanguageProvider extends ChangeNotifier {
     });
 
     try {
-      final directory = await getApplicationDocumentsDirectory();
+      final directory = await getLanguagesDirectory();
       final languagesDir = Directory(
         '${directory.path}/$DOWNLOADED_LANGUAGE_PATH',
       );
@@ -191,7 +197,7 @@ class LanguageProvider extends ChangeNotifier {
                   code: langCode,
                   name: langName,
                   version: localVersion,
-                  downloadId: '',
+                  uId: '',
                   isDefault: false,
                   isDownloaded: true,
                   localVersion: localVersion,
@@ -252,7 +258,7 @@ class LanguageProvider extends ChangeNotifier {
           '$ASSETS_LANGUAGE_PATH/$_currentLanguage.json',
         );
       } else {
-        final directory = await getApplicationDocumentsDirectory();
+        final directory = await getLanguagesDirectory();
         final file = File(
           '${directory.path}/$DOWNLOADED_LANGUAGE_PATH/$_currentLanguage.json',
         );
@@ -293,44 +299,51 @@ class LanguageProvider extends ChangeNotifier {
     try {
       final response = await http
           .get(
-            Uri.parse('http://your-api-url/api/languages'),
+            Uri.parse(AppConfig.instance.urlServer + '/languages/getLanguaes'),
             headers: {'Content-Type': 'application/json'},
           )
           .timeout(Duration(seconds: 30));
 
       if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        List<LanguagePack> serverLanguages = (data['languages'] as List)
-            .map((lang) => LanguagePack.fromJson(lang))
-            .toList();
+        final jsonMap = json.decode(response.body);
+        if (jsonMap['success'] == true) {
+          List<dynamic> list = jsonMap['data'];
 
-        _availableLanguages.clear();
+          List<LanguagePack> serverLanguages = list
+              .map((lang) => LanguagePack.fromJson(lang))
+              .toList();
 
-        // 对比服务器语言包和本地语言包
-        for (LanguagePack serverPack in serverLanguages) {
-          LanguagePack? localPack = _downloadedLanguages
-              .where((pack) => pack.code == serverPack.code)
-              .firstOrNull;
+          _availableLanguages.clear();
 
-          if (localPack == null) {
-            // 本地没有这个语言包，添加到可下载列表
-            _availableLanguages.add(serverPack);
-          } else if (!serverPack.isDefault && localPack.localVersion != null) {
-            // 本地有但不是默认语言包，检查版本
-            if (LanguagePack.compareVersions(
-                  serverPack.version,
-                  localPack.localVersion!,
-                ) >
-                0) {
-              // 服务器版本更新，添加到可升级列表
-              serverPack.isDownloaded = true;
-              serverPack.localVersion = localPack.localVersion;
+          // 对比服务器语言包和本地语言包
+          for (LanguagePack serverPack in serverLanguages) {
+            LanguagePack? localPack = _downloadedLanguages
+                .where((pack) => pack.code == serverPack.code)
+                .firstOrNull;
+
+            if (localPack == null) {
+              // 本地没有这个语言包，添加到可下载列表
               _availableLanguages.add(serverPack);
+            } else if (!serverPack.isDefault &&
+                localPack.localVersion != null) {
+              // 本地有但不是默认语言包，检查版本
+              if (LanguagePack.compareVersions(
+                    serverPack.version,
+                    localPack.localVersion!,
+                  ) >
+                  0) {
+                // 服务器版本更新，添加到可升级列表
+                serverPack.isDownloaded = true;
+                serverPack.localVersion = localPack.localVersion;
+                _availableLanguages.add(serverPack);
+              }
             }
           }
-        }
 
-        notifyListeners();
+          notifyListeners();
+        } else {
+          throw Exception('服务器返回错误: ${jsonMap['message']}');
+        }
       } else {
         throw Exception('服务器返回错误: ${response.statusCode}');
       }
@@ -343,20 +356,24 @@ class LanguageProvider extends ChangeNotifier {
   // 下载语言包
   Future<bool> downloadLanguagePack(LanguagePack languagePack) async {
     try {
+      print(
+        "xxxx:" +
+            AppConfig.instance.urlServer +
+            '/languages/download/${languagePack.uId}',
+      );
       final response = await http
           .get(
             Uri.parse(
-              'http://your-api-url/api/languages/download/${languagePack.downloadId}',
+              AppConfig.instance.urlServer +
+                  '/languages/download/${languagePack.uId}',
             ),
             headers: {'Content-Type': 'application/json'},
           )
           .timeout(Duration(seconds: 60));
 
       if (response.statusCode == 200) {
-        final directory = await getApplicationDocumentsDirectory();
-        final languagesDir = Directory(
-          '${directory.path}/$DOWNLOADED_LANGUAGE_PATH',
-        );
+        final directory = ASSETS_LANGUAGE_PATH;
+        final languagesDir = Directory(directory);
 
         if (!await languagesDir.exists()) {
           await languagesDir.create(recursive: true);

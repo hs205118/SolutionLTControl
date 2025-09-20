@@ -5,7 +5,7 @@ class LanguagePack {
   final String code;
   final String name;
   final String version;
-  final String downloadId;
+  final String uId;
   final bool isDefault;
   bool isDownloaded;
   String? localVersion; // 本地版本
@@ -14,7 +14,7 @@ class LanguagePack {
     required this.code,
     required this.name,
     required this.version,
-    required this.downloadId,
+    required this.uId,
     this.isDefault = false,
     this.isDownloaded = false,
     this.localVersion,
@@ -51,13 +51,16 @@ class LanguagePack {
 
   factory LanguagePack.fromJson(Map<String, dynamic> json) {
     return LanguagePack(
-      code: json['code'],
-      name: json['name'],
-      version: json['version'],
-      downloadId: json['downloadId'],
-      isDefault: json['isDefault'] ?? false,
-      isDownloaded: json['isDownloaded'] ?? false,
-      localVersion: json['localVersion'],
+      code: json['Code'] ?? '',
+      name: json['Name'] ?? '',
+      version: json['Version'] ?? '',
+      uId: json['UId'] ?? '',
+      isDefault: json['IsDefault'] ?? false,
+      isDownloaded: json['IsDownloaded'] ?? false,
+      localVersion: json['LocalVersion'] ?? '',
+      //id: json['Id'] ?? 0,
+      //createDateTime: json['CreateDateTime'] ?? '',
+      //isDeleted: json['IsDeleted'] ?? false,
     );
   }
 
@@ -66,7 +69,7 @@ class LanguagePack {
       'code': code,
       'name': name,
       'version': version,
-      'downloadId': downloadId,
+      'uId': uId,
       'isDefault': isDefault,
       'isDownloaded': isDownloaded,
       'localVersion': localVersion,
