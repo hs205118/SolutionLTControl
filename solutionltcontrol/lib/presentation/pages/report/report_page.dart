@@ -4,9 +4,6 @@ import 'widgets/report_data_collection_widget.dart';
 import 'widgets/report_data_inspection_widget.dart';
 
 import '../../../services/communication/multi_comm_manager.dart';
-import '../home/widgets/scan_bluetooth_widget.dart';
-import '../home/widgets/scan_mock_widget.dart';
-import '../home/widgets/scan_network_widget.dart';
 
 class ReportPage extends StatefulWidget {
   final MultiCommManager multi;

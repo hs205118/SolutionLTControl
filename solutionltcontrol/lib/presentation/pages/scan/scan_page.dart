@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../services/communication/multi_comm_manager.dart';
-import '../home/widgets/scan_bluetooth_widget.dart';
-import '../home/widgets/scan_mock_widget.dart';
-import '../home/widgets/scan_network_widget.dart';
-import '../../../data/repositories/settings_config.dart';
+import 'widgets/scan_bluetooth_widget.dart';
+import 'widgets/scan_mock_widget.dart';
+//import 'widgets/scan_network_widget.dart';
 
 class ScanPage extends StatefulWidget {
   final MultiCommManager multi;
@@ -21,7 +20,7 @@ class _ScanPageState extends State<ScanPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 2, vsync: this);
   }
 
   @override
@@ -40,7 +39,7 @@ class _ScanPageState extends State<ScanPage>
           bottom: const TabBar(
             tabs: [
               Tab(text: "蓝牙"),
-              Tab(text: "网络"),
+              //Tab(text: "网络"),
               Tab(text: "模拟"),
             ],
           ),
@@ -48,7 +47,7 @@ class _ScanPageState extends State<ScanPage>
         body: TabBarView(
           children: [
             ScanBluetoothWidget(multi: widget.multi),
-            ScanNetworkWidget(multi: widget.multi),
+            //ScanNetworkWidget(multi: widget.multi),
             ScanMockWidget(multi: widget.multi),
           ],
         ),
