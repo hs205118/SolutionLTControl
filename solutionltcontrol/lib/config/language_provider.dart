@@ -45,15 +45,19 @@ class LanguageProvider extends ChangeNotifier {
     return _currentLanguage;
   }
 
+  bool _languageExists(String code) {
+    return _supportedLanguages.any((pack) => pack.code == code);
+  }
+
   // 加载支持的语言包（从assets读取）
   Future<void> _loadSupportedLanguages() async {
     _supportedLanguages.clear();
     _downloadedLanguages.clear();
-    print("xxxx1");
+
     try {
-      // 先加载外部下载的语言包，因为可能有默认语言包更新了
+      // 加载外部下载的语言包
       await _loadExternalLanguages();
-      print("xxxx1：" + _supportedLanguages.length.toString());
+      print("xxxxxdownload");
       // 读取assets中的语言包
       final manifestContent = await rootBundle.loadString('AssetManifest.json');
       final Map<String, dynamic> manifestMap = json.decode(manifestContent);
@@ -77,29 +81,31 @@ class LanguageProvider extends ChangeNotifier {
           final langCode = path.basenameWithoutExtension(
             filePath,
           ); // 使用path.basenameWithoutExtension获取无扩展名的文件名
-          if (!_languageExists(langCode)) {
-            final languagePack = LanguagePack(
-              code: langCode,
-              name:
-                  data['language_name'] as String? ??
-                  _getFallbackLanguageName(langCode),
-              version:
-                  data['language_version'] as String? ?? '1.0.0', // 直接从JSON读取版本
-              uId: data['uId'] as String? ?? '',
-              isDefault: true, // assets中的都是默认支持的
-              isDownloaded: true,
-              localVersion:
-                  data['language_version'] as String? ??
-                  '1.0.0', // 本地版本也是从JSON读取
-            );
-
-            _supportedLanguages.add(languagePack);
-            _downloadedLanguages.add(languagePack);
-
-            print(
-              '加载语言包: ${languagePack.code} - ${languagePack.name} v${languagePack.version}',
-            );
+          if (_languageExists(langCode)) {
+            print('跳过已存在于assets中的语言包: $langCode');
+            continue;
           }
+
+          final languagePack = LanguagePack(
+            code: langCode,
+            name:
+                data['language_name'] as String? ??
+                _getFallbackLanguageName(langCode),
+            version:
+                data['language_version'] as String? ?? '1.0.0', // 直接从JSON读取版本
+            uId: data['uId'] as String? ?? '',
+            isDefault: true, // assets中的都是默认支持的
+            isDownloaded: true,
+            localVersion:
+                data['language_version'] as String? ?? '1.0.0', // 本地版本也是从JSON读取
+          );
+
+          _supportedLanguages.add(languagePack);
+          _downloadedLanguages.add(languagePack);
+
+          print(
+            '加载语言包: ${languagePack.code} - ${languagePack.name} v${languagePack.version}',
+          );
         } catch (e) {
           print('解析语言包文件失败 $filePath: $e');
         }
@@ -109,10 +115,6 @@ class LanguageProvider extends ChangeNotifier {
       // 如果加载失败，至少确保有中英文
       await _ensureBasicLanguages();
     }
-  }
-
-  bool _languageExists(String code) {
-    return _supportedLanguages.any((pack) => pack.code == code);
   }
 
   // 加载外部下载的语言包
@@ -130,46 +132,33 @@ class LanguageProvider extends ChangeNotifier {
               entity.path,
             ); // 使用path.basenameWithoutExtension获取语言代码
 
-            if (!_languageExists(langCode)) {
-              print('处理外部语言包文件: ${entity.path}');
-              print('文件名: $fileName, 语言代码: $langCode');
+            print('处理外部语言包文件: ${entity.path}');
+            print('文件名: $fileName, 语言代码: $langCode');
 
-              // 检查是否已经存在于支持的语言中（避免重复）
-              // 这里要检查的是assets中加载的语言包，不是所有支持的语言包
-              bool existsInAssets = false;
-              try {
-                await rootBundle.loadString('$ASSETS_LANGUAGE_PATH/$fileName');
-                existsInAssets = true; // 如果能加载到，说明assets中存在
-              } catch (e) {
-                existsInAssets = false; // assets中不存在
-              }
-
-              if (existsInAssets) {
-                print('跳过已存在于assets中的语言包: $langCode');
-                continue;
-              }
-
-              // 从文件中获取语言包信息
-              final languageInfo = await _getLanguageInfoFromFile(entity.path);
-
-              final languagePack = LanguagePack(
-                code: langCode,
-                name: languageInfo['name'] ?? langCode,
-                version: languageInfo['version'] ?? '1.0.0', // 从JSON文件读取版本
-                uId: languageInfo['uId'] ?? '',
-                isDefault: false, // 外部下载的不是默认的
-                isDownloaded: true,
-                localVersion:
-                    languageInfo['version'] ?? '1.0.0', // 本地版本也从JSON读取
-              );
-
-              _supportedLanguages.add(languagePack);
-              _downloadedLanguages.add(languagePack);
-
-              print(
-                '加载外部语言包: ${languagePack.code} - ${languagePack.name} v${languagePack.version}',
-              );
+            if (_languageExists(langCode)) {
+              print('跳过已存在于assets中的语言包: $langCode');
+              continue;
             }
+
+            // 从文件中获取语言包信息
+            final languageInfo = await _getLanguageInfoFromFile(entity.path);
+
+            final languagePack = LanguagePack(
+              code: langCode,
+              name: languageInfo['name'] ?? langCode,
+              version: languageInfo['version'] ?? '1.0.0', // 从JSON文件读取版本
+              uId: languageInfo['uId'] ?? '',
+              isDefault: false, // 外部下载的不是默认的
+              isDownloaded: true,
+              localVersion: languageInfo['version'] ?? '1.0.0', // 本地版本也从JSON读取
+            );
+
+            _supportedLanguages.add(languagePack);
+            _downloadedLanguages.add(languagePack);
+
+            print(
+              '加载外部语言包: ${languagePack.code} - ${languagePack.name} v${languagePack.version}',
+            );
           }
         }
       }
@@ -343,16 +332,24 @@ class LanguageProvider extends ChangeNotifier {
     try {
       String content;
 
-      // 先尝试从assets加载
-      try {
-        content = await rootBundle.loadString(
-          '$ASSETS_LANGUAGE_PATH/$_currentLanguage.json',
-        );
-      } catch (e) {
-        // 如果assets中没有，从外部文件加载
-        final directory = await getLanguagesDirectory();
-        final file = File('${directory.path}/$_currentLanguage.json');
-        content = await file.readAsString();
+      // 优先从外部文件加载（更新的版本）
+      final directory = await getLanguagesDirectory();
+      final externalFile = File('${directory.path}/$_currentLanguage.json');
+
+      if (await externalFile.exists()) {
+        // 使用外部下载的语言包（可能是更新版本）
+        content = await externalFile.readAsString();
+        print('使用外部语言包: $_currentLanguage');
+      } else {
+        // 回退到assets中的默认语言包
+        try {
+          content = await rootBundle.loadString(
+            '$ASSETS_LANGUAGE_PATH/$_currentLanguage.json',
+          );
+          print('使用默认语言包: $_currentLanguage');
+        } catch (e) {
+          throw Exception('找不到语言包文件: $_currentLanguage');
+        }
       }
 
       final data = json.decode(content);
@@ -426,10 +423,7 @@ class LanguageProvider extends ChangeNotifier {
               _availableLanguages.add(serverPack);
               print('可下载语言包: ${serverPack.code} - ${serverPack.name}');
             } else if (localPack.localVersion != null) {
-              print("xxxxaaaaaa:" + serverPack.version.toString());
-              print("xxxxaaaaaa:" + localPack.localVersion.toString());
               // 本地有但不是默认语言包，检查版本
-              // 是默认的也检查
               if (LanguagePack.compareVersions(
                     serverPack.version,
                     localPack.localVersion!,
@@ -487,6 +481,7 @@ class LanguageProvider extends ChangeNotifier {
         await file.writeAsString(response.body);
 
         // 重新完整加载支持的语言包（这样可以避免重复）
+        print("asdsadsd9999999999999999999999999999999999999");
         await _loadSupportedLanguages();
 
         // 从可用列表中移除已下载的语言包
@@ -497,7 +492,7 @@ class LanguageProvider extends ChangeNotifier {
         // 通知监听器更新UI
         notifyListeners();
 
-        print('语言包 ${languagePack.code} 下载成功');
+        print('语言包 ${languagePack.code} 下载成功2222');
         return true;
       } else {
         throw Exception('下载失败: ${response.statusCode}');
