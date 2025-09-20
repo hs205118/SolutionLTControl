@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../config/language_provider.dart';
+import '../../../../config/language_pack.dart';
 
-// 语言包下载页面
 class LanguagePacksPage extends StatefulWidget {
   final LanguageProvider languageProvider;
 
@@ -15,8 +15,9 @@ class LanguagePacksPage extends StatefulWidget {
 class _LanguagePacksPageState extends State<LanguagePacksPage> {
   bool _isLoading = false;
   bool _isInitialized = false;
-  Map<String, double> _downloadProgress = {}; // 下载进度映射
-  Set<String> _downloadingPacks = {}; // 正在下载的语言包
+  String? _error;
+  Map<String, double> _downloadProgress = {};
+  Set<String> _downloadingPacks = {};
 
   @override
   void initState() {
@@ -25,19 +26,35 @@ class _LanguagePacksPageState extends State<LanguagePacksPage> {
   }
 
   Future<void> _fetchLanguagePacks() async {
+    if (!mounted) return;
+
     setState(() {
       _isLoading = true;
+      _error = null;
     });
 
-    await widget.languageProvider.fetchAvailableLanguages();
-
-    setState(() {
-      _isLoading = false;
-      _isInitialized = true;
-    });
+    try {
+      await widget.languageProvider.fetchAvailableLanguages();
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _isInitialized = true;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _isInitialized = true;
+          _error = e.toString();
+        });
+      }
+    }
   }
 
   Future<void> _downloadLanguagePack(LanguagePack pack) async {
+    if (!mounted) return;
+
     setState(() {
       _downloadingPacks.add(pack.code);
       _downloadProgress[pack.code] = 0.0;
@@ -46,96 +63,264 @@ class _LanguagePacksPageState extends State<LanguagePacksPage> {
     // 模拟下载进度
     for (int i = 0; i <= 100; i += 10) {
       await Future.delayed(Duration(milliseconds: 100));
-      if (mounted) {
+      if (mounted && _downloadingPacks.contains(pack.code)) {
         setState(() {
           _downloadProgress[pack.code] = i / 100.0;
         });
+      } else {
+        // 用户已经离开页面或取消下载
+        return;
       }
     }
 
-    // 实际下载
-    bool success = await widget.languageProvider.downloadLanguagePack(pack);
+    bool success = false;
+    String message = '';
 
-    setState(() {
-      _downloadingPacks.remove(pack.code);
-      _downloadProgress.remove(pack.code);
-    });
+    try {
+      success = await widget.languageProvider.downloadLanguagePack(pack);
+      message = success
+          ? widget.languageProvider.translate('download_success')
+          : widget.languageProvider.translate('download_failed');
+    } catch (e) {
+      message = '下载失败: ${e.toString()}';
+    }
 
     if (mounted) {
+      setState(() {
+        _downloadingPacks.remove(pack.code);
+        _downloadProgress.remove(pack.code);
+      });
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            success
-                ? widget.languageProvider.translate('download_success')
-                : widget.languageProvider.translate('download_failed'),
-          ),
+          content: Text(message),
           backgroundColor: success ? Colors.green : Colors.red,
+          action: !success
+              ? SnackBarAction(
+                  label: '重试',
+                  textColor: Colors.white,
+                  onPressed: () => _downloadLanguagePack(pack),
+                )
+              : null,
         ),
       );
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.languageProvider.translate('download_language_pack'),
-        ),
-        actions: [
-          IconButton(
-            icon: Icon(Icons.refresh),
+  Widget _buildErrorState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
+          SizedBox(height: 16),
+          Text('获取语言包失败', style: Theme.of(context).textTheme.titleLarge),
+          SizedBox(height: 8),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 32),
+            child: Text(
+              _error ?? '网络连接失败',
+              style: TextStyle(color: Colors.grey[600]),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          SizedBox(height: 24),
+          ElevatedButton.icon(
             onPressed: _isLoading ? null : _fetchLanguagePacks,
+            icon: Icon(Icons.refresh),
+            label: Text('重试'),
           ),
         ],
       ),
-      body: _buildBody(),
+    );
+  }
+
+  Widget _buildLoadingState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CircularProgressIndicator(),
+          SizedBox(height: 16),
+          Text(widget.languageProvider.translate('loading') ?? '正在获取语言包...'),
+          SizedBox(height: 8),
+          Text('请稍候', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.language, size: 64, color: Colors.grey),
+          SizedBox(height: 16),
+          Text(
+            widget.languageProvider.translate('no_available_languages') ??
+                '暂无可下载的语言包',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          SizedBox(height: 8),
+          Text(
+            widget.languageProvider.translate('all_languages_downloaded') ??
+                '所有语言包都已是最新版本',
+            style: TextStyle(color: Colors.grey[600]),
+          ),
+          SizedBox(height: 24),
+          ElevatedButton.icon(
+            onPressed: _isLoading ? null : _fetchLanguagePacks,
+            icon: Icon(Icons.refresh),
+            label: Text(widget.languageProvider.translate('refresh') ?? '刷新'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLanguagePackItem(LanguagePack pack) {
+    final isDownloading = _downloadingPacks.contains(pack.code);
+    final progress = _downloadProgress[pack.code] ?? 0.0;
+    final isUpdate = pack.needsUpdate;
+
+    return Card(
+      margin: EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: isUpdate
+              ? Colors.orange[100]
+              : Theme.of(context).primaryColor.withOpacity(0.1),
+          child: isUpdate
+              ? Icon(Icons.update, color: Colors.orange[700])
+              : Text(
+                  pack.code.split('_')[0].toUpperCase(),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).primaryColor,
+                  ),
+                ),
+        ),
+        title: Row(
+          children: [
+            Expanded(child: Text(pack.name)),
+            if (isUpdate)
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.orange,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '有更新',
+                  style: TextStyle(color: Colors.white, fontSize: 10),
+                ),
+              ),
+          ],
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text('${pack.code}'),
+                SizedBox(width: 8),
+                Text('v${pack.version}'),
+                if (isUpdate && pack.localVersion != null) ...[
+                  SizedBox(width: 8),
+                  Text(
+                    '(当前: v${pack.localVersion})',
+                    style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                  ),
+                ],
+              ],
+            ),
+            if (isDownloading) ...[
+              SizedBox(height: 8),
+              LinearProgressIndicator(value: progress),
+              SizedBox(height: 4),
+              Text(
+                '${isUpdate ? '更新中' : '下载中'} ${(progress * 100).toInt()}%',
+                style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+              ),
+            ],
+          ],
+        ),
+        trailing: isDownloading
+            ? SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : IconButton(
+                icon: Icon(isUpdate ? Icons.update : Icons.download),
+                tooltip: isUpdate ? '更新' : '下载',
+                onPressed: () => _downloadLanguagePack(pack),
+              ),
+        onTap: isDownloading ? null : () => _downloadLanguagePack(pack),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return WillPopScope(
+      onWillPop: () async {
+        // 如果正在加载，询问用户是否确定要返回
+        if (_isLoading) {
+          final result = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text('正在获取语言包'),
+              content: Text('数据正在加载中，确定要返回吗？'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: Text('取消'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: Text('确定'),
+                ),
+              ],
+            ),
+          );
+          return result ?? false;
+        }
+        return true;
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            widget.languageProvider.translate('download_language_pack') ??
+                '语言包下载',
+          ),
+          actions: [
+            IconButton(
+              icon: Icon(Icons.refresh),
+              onPressed: _isLoading ? null : _fetchLanguagePacks,
+              tooltip: '刷新',
+            ),
+          ],
+        ),
+        body: _buildBody(),
+      ),
     );
   }
 
   Widget _buildBody() {
     if (_isLoading && !_isInitialized) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
-            Text(widget.languageProvider.translate('loading')),
-          ],
-        ),
-      );
+      return _buildLoadingState();
+    }
+
+    if (_error != null) {
+      return _buildErrorState();
     }
 
     final availableLanguages = widget.languageProvider.availableLanguages;
 
     if (availableLanguages.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.language, size: 64, color: Colors.grey),
-            SizedBox(height: 16),
-            Text(
-              widget.languageProvider.translate('no_available_languages') ??
-                  '暂无可下载的语言包',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            SizedBox(height: 8),
-            Text(
-              widget.languageProvider.translate('all_languages_downloaded') ??
-                  '所有语言包都已下载',
-              style: TextStyle(color: Colors.grey[600]),
-            ),
-            SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: _fetchLanguagePacks,
-              icon: Icon(Icons.refresh),
-              label: Text(widget.languageProvider.translate('refresh')),
-            ),
-          ],
-        ),
-      );
+      return _buildEmptyState();
     }
 
     return Column(
@@ -145,66 +330,38 @@ class _LanguagePacksPageState extends State<LanguagePacksPage> {
           width: double.infinity,
           padding: EdgeInsets.all(16),
           color: Theme.of(context).primaryColor.withOpacity(0.1),
-          child: Text(
-            widget.languageProvider.translate('language_pack_description') ??
-                '选择要下载的语言包，下载后即可在语言设置中切换使用。',
-            style: TextStyle(color: Theme.of(context).primaryColor),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.languageProvider.translate(
+                      'language_pack_description',
+                    ) ??
+                    '选择要下载的语言包，下载后即可在语言设置中切换使用。',
+                style: TextStyle(color: Theme.of(context).primaryColor),
+              ),
+              SizedBox(height: 4),
+              Text(
+                '共找到 ${availableLanguages.length} 个可用语言包',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).primaryColor.withOpacity(0.7),
+                ),
+              ),
+            ],
           ),
         ),
         // 语言包列表
         Expanded(
-          child: ListView.separated(
-            padding: EdgeInsets.all(16),
-            itemCount: availableLanguages.length,
-            separatorBuilder: (context, index) => SizedBox(height: 8),
-            itemBuilder: (context, index) {
-              final pack = availableLanguages[index];
-              final isDownloading = _downloadingPacks.contains(pack.code);
-              final progress = _downloadProgress[pack.code] ?? 0.0;
-
-              return Card(
-                child: ListTile(
-                  leading: CircleAvatar(
-                    child: Text(
-                      pack.code.split('_')[0].toUpperCase(),
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  title: Text(pack.name),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('${pack.code} ${pack.version ?? ''}'),
-                      if (isDownloading) ...[
-                        SizedBox(height: 8),
-                        LinearProgressIndicator(value: progress),
-                        SizedBox(height: 4),
-                        Text(
-                          '${widget.languageProvider.translate('downloading')} ${(progress * 100).toInt()}%',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey[600],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  trailing: isDownloading
-                      ? SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : IconButton(
-                          icon: Icon(Icons.download),
-                          onPressed: () => _downloadLanguagePack(pack),
-                        ),
-                  onTap: isDownloading
-                      ? null
-                      : () => _downloadLanguagePack(pack),
-                ),
-              );
-            },
+          child: RefreshIndicator(
+            onRefresh: _fetchLanguagePacks,
+            child: ListView.builder(
+              padding: EdgeInsets.all(16),
+              itemCount: availableLanguages.length,
+              itemBuilder: (context, index) {
+                return _buildLanguagePackItem(availableLanguages[index]);
+              },
+            ),
           ),
         ),
       ],

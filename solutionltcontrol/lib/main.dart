@@ -8,6 +8,7 @@ import 'services/data/data_pipeline.dart';
 import 'data/repositories/settings_repository_impl.dart';
 import 'config/theme_provider.dart';
 import 'config/language_provider.dart';
+import 'config/language_pack.dart';
 import 'config/user_provider.dart';
 import 'config/app_config.dart';
 import 'services/data/data_database_storage.dart';
