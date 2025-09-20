@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:solutionltcontrol/config/app_config.dart';
 import 'dart:ui' as ui;
 import 'dart:math' as math;
+import 'package:path/path.dart' as path; // 添加path包导入
 import 'language_pack.dart';
 
 class LanguageProvider extends ChangeNotifier {
@@ -16,28 +17,22 @@ class LanguageProvider extends ChangeNotifier {
   Map<String, String> _currentLanguageData = {};
   List<LanguagePack> _availableLanguages = [];
   List<LanguagePack> _downloadedLanguages = [];
+  List<LanguagePack> _supportedLanguages = []; // 支持的语言包列表
 
   // 语言包文件路径
   static const String ASSETS_LANGUAGE_PATH = 'assets/languages';
-  static const String DOWNLOADED_LANGUAGE_PATH = 'languages';
-  static const String LANGUAGE_INFO_FILE = 'language_info.json';
 
   String get currentLanguage => _currentLanguage;
   Map<String, String> get currentLanguageData => _currentLanguageData;
   List<LanguagePack> get availableLanguages => _availableLanguages;
   List<LanguagePack> get downloadedLanguages => _downloadedLanguages;
-
-  // 默认支持的语言（这些语言包放在assets中）
-  static const Map<String, String> DEFAULT_LANGUAGES = {
-    'zh_CN': '1.0.0',
-    'en_US': '1.0.0',
-  };
+  List<LanguagePack> get supportedLanguages => _supportedLanguages; // 新增getter
 
   LanguageProvider();
 
   // 初始化语言设置
   Future<void> initialize() async {
-    await _loadDownloadedLanguages();
+    await _loadSupportedLanguages(); // 先加载支持的语言
     await _determineCurrentLanguage();
     await _loadCurrentLanguageData();
   }
@@ -48,6 +43,168 @@ class LanguageProvider extends ChangeNotifier {
       return _currentLanguage.split('_')[0];
     }
     return _currentLanguage;
+  }
+
+  // 加载支持的语言包（从assets读取）
+  Future<void> _loadSupportedLanguages() async {
+    _supportedLanguages.clear();
+    _downloadedLanguages.clear();
+    print("xxxx1");
+    try {
+      // 先加载外部下载的语言包，因为可能有默认语言包更新了
+      await _loadExternalLanguages();
+      print("xxxx1：" + _supportedLanguages.length.toString());
+      // 读取assets中的语言包
+      final manifestContent = await rootBundle.loadString('AssetManifest.json');
+      final Map<String, dynamic> manifestMap = json.decode(manifestContent);
+
+      // 过滤出语言包文件
+      final languageFiles = manifestMap.keys
+          .where(
+            (String key) =>
+                key.startsWith(ASSETS_LANGUAGE_PATH) && key.endsWith('.json'),
+          )
+          .toList();
+
+      print('发现的语言包文件: $languageFiles');
+
+      for (String filePath in languageFiles) {
+        try {
+          final content = await rootBundle.loadString(filePath);
+          final data = json.decode(content);
+
+          final fileName = path.basename(filePath); // 使用path.basename获取文件名
+          final langCode = path.basenameWithoutExtension(
+            filePath,
+          ); // 使用path.basenameWithoutExtension获取无扩展名的文件名
+          if (!_languageExists(langCode)) {
+            final languagePack = LanguagePack(
+              code: langCode,
+              name:
+                  data['language_name'] as String? ??
+                  _getFallbackLanguageName(langCode),
+              version:
+                  data['language_version'] as String? ?? '1.0.0', // 直接从JSON读取版本
+              uId: data['uId'] as String? ?? '',
+              isDefault: true, // assets中的都是默认支持的
+              isDownloaded: true,
+              localVersion:
+                  data['language_version'] as String? ??
+                  '1.0.0', // 本地版本也是从JSON读取
+            );
+
+            _supportedLanguages.add(languagePack);
+            _downloadedLanguages.add(languagePack);
+
+            print(
+              '加载语言包: ${languagePack.code} - ${languagePack.name} v${languagePack.version}',
+            );
+          }
+        } catch (e) {
+          print('解析语言包文件失败 $filePath: $e');
+        }
+      }
+    } catch (e) {
+      print('加载支持的语言包失败: $e');
+      // 如果加载失败，至少确保有中英文
+      await _ensureBasicLanguages();
+    }
+  }
+
+  bool _languageExists(String code) {
+    return _supportedLanguages.any((pack) => pack.code == code);
+  }
+
+  // 加载外部下载的语言包
+  Future<void> _loadExternalLanguages() async {
+    try {
+      final directory = await getLanguagesDirectory();
+
+      if (await directory.exists()) {
+        await for (FileSystemEntity entity in directory.list()) {
+          if (entity is File && entity.path.endsWith('.json')) {
+            String fileName = path.basename(
+              entity.path,
+            ); // 使用path.basename获取文件名
+            String langCode = path.basenameWithoutExtension(
+              entity.path,
+            ); // 使用path.basenameWithoutExtension获取语言代码
+
+            if (!_languageExists(langCode)) {
+              print('处理外部语言包文件: ${entity.path}');
+              print('文件名: $fileName, 语言代码: $langCode');
+
+              // 检查是否已经存在于支持的语言中（避免重复）
+              // 这里要检查的是assets中加载的语言包，不是所有支持的语言包
+              bool existsInAssets = false;
+              try {
+                await rootBundle.loadString('$ASSETS_LANGUAGE_PATH/$fileName');
+                existsInAssets = true; // 如果能加载到，说明assets中存在
+              } catch (e) {
+                existsInAssets = false; // assets中不存在
+              }
+
+              if (existsInAssets) {
+                print('跳过已存在于assets中的语言包: $langCode');
+                continue;
+              }
+
+              // 从文件中获取语言包信息
+              final languageInfo = await _getLanguageInfoFromFile(entity.path);
+
+              final languagePack = LanguagePack(
+                code: langCode,
+                name: languageInfo['name'] ?? langCode,
+                version: languageInfo['version'] ?? '1.0.0', // 从JSON文件读取版本
+                uId: languageInfo['uId'] ?? '',
+                isDefault: false, // 外部下载的不是默认的
+                isDownloaded: true,
+                localVersion:
+                    languageInfo['version'] ?? '1.0.0', // 本地版本也从JSON读取
+              );
+
+              _supportedLanguages.add(languagePack);
+              _downloadedLanguages.add(languagePack);
+
+              print(
+                '加载外部语言包: ${languagePack.code} - ${languagePack.name} v${languagePack.version}',
+              );
+            }
+          }
+        }
+      }
+    } catch (e) {
+      print('加载外部语言包失败: $e');
+    }
+  }
+
+  // 确保基本语言包存在
+  Future<void> _ensureBasicLanguages() async {
+    // 如果没有找到任何语言包，创建基本的中英文配置
+    if (_supportedLanguages.isEmpty) {
+      _supportedLanguages.addAll([
+        LanguagePack(
+          code: 'zh_CN',
+          name: '简体中文',
+          version: '1.0.0', // 默认版本
+          uId: '',
+          isDefault: true,
+          isDownloaded: true,
+          localVersion: '1.0.0', // 本地版本与版本一致
+        ),
+        LanguagePack(
+          code: 'en_US',
+          name: 'English',
+          version: '1.0.0', // 默认版本
+          uId: '',
+          isDefault: true,
+          isDownloaded: true,
+          localVersion: '1.0.0', // 本地版本与版本一致
+        ),
+      ]);
+      _downloadedLanguages.addAll(_supportedLanguages);
+      print('创建基本语言包配置');
+    }
   }
 
   // 确定当前应该使用的语言
@@ -62,11 +219,30 @@ class LanguageProvider extends ChangeNotifier {
       if (await _isLanguageAvailable(systemLanguage)) {
         _currentLanguage = systemLanguage;
       } else {
-        _currentLanguage = 'zh_CN';
+        // 根据系统区域决定默认语言
+        _currentLanguage = _getDefaultLanguageByRegion();
       }
     }
 
     await prefs.setString('current_language', _currentLanguage);
+    print('当前使用语言: $_currentLanguage');
+  }
+
+  // 根据区域获取默认语言
+  String _getDefaultLanguageByRegion() {
+    Locale systemLocale = ui.window.locale;
+    String? countryCode = systemLocale.countryCode;
+
+    // 中国、新加坡、台湾、香港使用中文
+    if (countryCode == 'CN' ||
+        countryCode == 'SG' ||
+        countryCode == 'TW' ||
+        countryCode == 'HK') {
+      return 'zh_CN';
+    }
+
+    // 其他国家使用英文
+    return 'en_US';
   }
 
   // 获取系统语言
@@ -95,38 +271,7 @@ class LanguageProvider extends ChangeNotifier {
 
   // 检查语言是否可用
   Future<bool> _isLanguageAvailable(String languageCode) async {
-    if (DEFAULT_LANGUAGES.containsKey(languageCode)) {
-      return true;
-    }
-    return _downloadedLanguages.any((pack) => pack.code == languageCode);
-  }
-
-  // 保存语言包信息到本地
-  Future<void> _saveLanguageInfo(String languageCode, String version) async {
-    try {
-      final directory = await getLanguagesDirectory();
-      final file = File(
-        '${directory.path}/$DOWNLOADED_LANGUAGE_PATH/$LANGUAGE_INFO_FILE',
-      );
-
-      Map<String, dynamic> info = {};
-      if (await file.exists()) {
-        final content = await file.readAsString();
-        info = json.decode(content);
-      }
-
-      info[languageCode] = version;
-
-      // 确保目录存在
-      final dir = Directory('${directory.path}/$DOWNLOADED_LANGUAGE_PATH');
-      if (!await dir.exists()) {
-        await dir.create(recursive: true);
-      }
-
-      await file.writeAsString(json.encode(info));
-    } catch (e) {
-      print('保存语言包信息失败: $e');
-    }
+    return _supportedLanguages.any((pack) => pack.code == languageCode);
   }
 
   Future<Directory> getLanguagesDirectory() async {
@@ -134,98 +279,43 @@ class LanguageProvider extends ChangeNotifier {
     return Directory(path);
   }
 
-  // 读取语言包信息
-  Future<Map<String, String>> _loadLanguageInfo() async {
-    try {
-      final directory = await getLanguagesDirectory();
-      final file = File(
-        '${directory.path}/$DOWNLOADED_LANGUAGE_PATH/$LANGUAGE_INFO_FILE',
-      );
-
-      if (await file.exists()) {
-        final content = await file.readAsString();
-        final data = json.decode(content);
-        return Map<String, String>.from(data);
-      }
-    } catch (e) {
-      print('读取语言包信息失败: $e');
-    }
-    return {};
-  }
-
-  // 加载已下载的语言包列表
-  Future<void> _loadDownloadedLanguages() async {
-    _downloadedLanguages.clear();
-    final languageInfo = await _loadLanguageInfo();
-
-    // 添加默认语言
-    DEFAULT_LANGUAGES.forEach((langCode, version) {
-      _downloadedLanguages.add(
-        LanguagePack(
-          code: langCode,
-          name: _getLanguageName(langCode),
-          version: version,
-          uId: '',
-          isDefault: true,
-          isDownloaded: true,
-          localVersion: version,
-        ),
-      );
-    });
-
-    try {
-      final directory = await getLanguagesDirectory();
-      final languagesDir = Directory(
-        '${directory.path}/$DOWNLOADED_LANGUAGE_PATH',
-      );
-
-      if (await languagesDir.exists()) {
-        await for (FileSystemEntity entity in languagesDir.list()) {
-          if (entity is File &&
-              entity.path.endsWith('.json') &&
-              !entity.path.endsWith(LANGUAGE_INFO_FILE)) {
-            String fileName = entity.path.split('/').last;
-            String langCode = fileName.replaceAll('.json', '');
-
-            if (!DEFAULT_LANGUAGES.containsKey(langCode)) {
-              String langName =
-                  await _getLanguageNameFromFile(entity.path) ?? langCode;
-              String localVersion = languageInfo[langCode] ?? '1.0.0';
-
-              _downloadedLanguages.add(
-                LanguagePack(
-                  code: langCode,
-                  name: langName,
-                  version: localVersion,
-                  uId: '',
-                  isDefault: false,
-                  isDownloaded: true,
-                  localVersion: localVersion,
-                ),
-              );
-            }
-          }
-        }
-      }
-    } catch (e) {
-      print('加载已下载语言包失败: $e');
-    }
-  }
-
-  // 从语言包文件中获取语言名称
-  Future<String?> _getLanguageNameFromFile(String filePath) async {
+  // 从文件中获取语言包完整信息
+  Future<Map<String, String>> _getLanguageInfoFromFile(String filePath) async {
     try {
       final file = File(filePath);
       final content = await file.readAsString();
       final data = json.decode(content);
-      return data['language_name'] as String?;
+
+      String langCode = path.basenameWithoutExtension(
+        filePath,
+      ); // 使用path.basenameWithoutExtension获取语言代码
+
+      return {
+        'name':
+            data['language_name'] as String? ??
+            _getFallbackLanguageName(langCode),
+        'version': data['language_version'] as String? ?? '1.0.0',
+        'uId': data['uId'] as String? ?? '',
+      };
     } catch (e) {
-      return null;
+      print('读取语言包文件失败 $filePath: $e');
+      String langCode = path.basenameWithoutExtension(filePath);
+      return {
+        'name': _getFallbackLanguageName(langCode),
+        'version': '1.0.0',
+        'uId': '',
+      };
     }
   }
 
-  // 获取语言名称
-  String _getLanguageName(String languageCode) {
+  // 从语言包文件中获取语言名称（保留原方法兼容性）
+  Future<String?> _getLanguageNameFromFile(String filePath) async {
+    final info = await _getLanguageInfoFromFile(filePath);
+    return info['name'];
+  }
+
+  // 获取备用语言名称
+  String _getFallbackLanguageName(String languageCode) {
     switch (languageCode) {
       case 'zh_CN':
         return '简体中文';
@@ -253,25 +343,32 @@ class LanguageProvider extends ChangeNotifier {
     try {
       String content;
 
-      if (DEFAULT_LANGUAGES.containsKey(_currentLanguage)) {
+      // 先尝试从assets加载
+      try {
         content = await rootBundle.loadString(
           '$ASSETS_LANGUAGE_PATH/$_currentLanguage.json',
         );
-      } else {
+      } catch (e) {
+        // 如果assets中没有，从外部文件加载
         final directory = await getLanguagesDirectory();
-        final file = File(
-          '${directory.path}/$DOWNLOADED_LANGUAGE_PATH/$_currentLanguage.json',
-        );
+        final file = File('${directory.path}/$_currentLanguage.json');
         content = await file.readAsString();
       }
 
       final data = json.decode(content);
       _currentLanguageData = Map<String, String>.from(data);
+      print('语言数据加载成功: $_currentLanguage');
     } catch (e) {
       print('加载语言包失败: $e');
-      if (_currentLanguage != 'zh_CN') {
-        _currentLanguage = 'zh_CN';
+      // 回退机制
+      if (_currentLanguage != 'zh_CN' && _currentLanguage != 'en_US') {
+        print('回退到默认语言');
+        _currentLanguage = _getDefaultLanguageByRegion();
         await _loadCurrentLanguageData();
+      } else {
+        // 如果连默认语言都加载失败，使用空数据
+        _currentLanguageData = {};
+        print('使用空语言数据');
       }
     }
   }
@@ -285,6 +382,8 @@ class LanguageProvider extends ChangeNotifier {
   Future<void> changeLanguage(String languageCode) async {
     if (_currentLanguage == languageCode) return;
 
+    print('切换语言: $_currentLanguage -> $languageCode');
+
     _currentLanguage = languageCode;
     await _loadCurrentLanguageData();
 
@@ -292,6 +391,7 @@ class LanguageProvider extends ChangeNotifier {
     await prefs.setString('current_language', languageCode);
 
     notifyListeners();
+    print('语言切换完成: $languageCode');
   }
 
   // 从服务器获取可用语言包
@@ -317,16 +417,19 @@ class LanguageProvider extends ChangeNotifier {
 
           // 对比服务器语言包和本地语言包
           for (LanguagePack serverPack in serverLanguages) {
-            LanguagePack? localPack = _downloadedLanguages
+            LanguagePack? localPack = _supportedLanguages
                 .where((pack) => pack.code == serverPack.code)
                 .firstOrNull;
 
             if (localPack == null) {
               // 本地没有这个语言包，添加到可下载列表
               _availableLanguages.add(serverPack);
-            } else if (!serverPack.isDefault &&
-                localPack.localVersion != null) {
+              print('可下载语言包: ${serverPack.code} - ${serverPack.name}');
+            } else if (localPack.localVersion != null) {
+              print("xxxxaaaaaa:" + serverPack.version.toString());
+              print("xxxxaaaaaa:" + localPack.localVersion.toString());
               // 本地有但不是默认语言包，检查版本
+              // 是默认的也检查
               if (LanguagePack.compareVersions(
                     serverPack.version,
                     localPack.localVersion!,
@@ -336,11 +439,13 @@ class LanguageProvider extends ChangeNotifier {
                 serverPack.isDownloaded = true;
                 serverPack.localVersion = localPack.localVersion;
                 _availableLanguages.add(serverPack);
+                print('可更新语言包: ${serverPack.code} - ${serverPack.name}');
               }
             }
           }
 
           notifyListeners();
+          print('获取到 ${_availableLanguages.length} 个可用语言包');
         } else {
           throw Exception('服务器返回错误: ${jsonMap['message']}');
         }
@@ -357,7 +462,7 @@ class LanguageProvider extends ChangeNotifier {
   Future<bool> downloadLanguagePack(LanguagePack languagePack) async {
     try {
       print(
-        "xxxx:" +
+        "下载URL:" +
             AppConfig.instance.urlServer +
             '/languages/download/${languagePack.uId}',
       );
@@ -372,28 +477,27 @@ class LanguageProvider extends ChangeNotifier {
           .timeout(Duration(seconds: 60));
 
       if (response.statusCode == 200) {
-        final directory = ASSETS_LANGUAGE_PATH;
-        final languagesDir = Directory(directory);
+        final directory = await getLanguagesDirectory();
 
-        if (!await languagesDir.exists()) {
-          await languagesDir.create(recursive: true);
+        if (!await directory.exists()) {
+          await directory.create(recursive: true);
         }
 
-        final file = File('${languagesDir.path}/${languagePack.code}.json');
+        final file = File('${directory.path}/${languagePack.code}.json');
         await file.writeAsString(response.body);
 
-        // 保存语言包版本信息
-        await _saveLanguageInfo(languagePack.code, languagePack.version);
+        // 重新完整加载支持的语言包（这样可以避免重复）
+        await _loadSupportedLanguages();
 
-        // 更新本地语言包列表
-        await _loadDownloadedLanguages();
-
-        // 从可用列表中移除
+        // 从可用列表中移除已下载的语言包
         _availableLanguages.removeWhere(
           (pack) => pack.code == languagePack.code,
         );
 
+        // 通知监听器更新UI
         notifyListeners();
+
+        print('语言包 ${languagePack.code} 下载成功');
         return true;
       } else {
         throw Exception('下载失败: ${response.statusCode}');
@@ -406,42 +510,64 @@ class LanguageProvider extends ChangeNotifier {
 
   // 删除语言包
   Future<bool> deleteLanguagePack(String languageCode) async {
-    if (DEFAULT_LANGUAGES.containsKey(languageCode)) {
+    // 检查是否是默认语言包
+    LanguagePack? pack = _supportedLanguages
+        .where((pack) => pack.code == languageCode)
+        .firstOrNull;
+
+    if (pack?.isDefault == true) {
+      print('不能删除默认语言包: $languageCode');
       return false;
     }
 
     try {
-      final directory = await getApplicationDocumentsDirectory();
+      final directory = await getLanguagesDirectory();
       final file = File(
-        '${directory.path}/$DOWNLOADED_LANGUAGE_PATH/$languageCode.json',
-      );
+        path.join(directory.path, '$languageCode.json'),
+      ); // 使用path.join拼接路径
 
       if (await file.exists()) {
         await file.delete();
 
-        // 移除版本信息
-        final infoFile = File(
-          '${directory.path}/$DOWNLOADED_LANGUAGE_PATH/$LANGUAGE_INFO_FILE',
-        );
-        if (await infoFile.exists()) {
-          final content = await infoFile.readAsString();
-          final info = json.decode(content);
-          info.remove(languageCode);
-          await infoFile.writeAsString(json.encode(info));
-        }
-
+        // 从支持的语言列表中移除
+        _supportedLanguages.removeWhere((pack) => pack.code == languageCode);
         _downloadedLanguages.removeWhere((pack) => pack.code == languageCode);
 
         if (_currentLanguage == languageCode) {
-          await changeLanguage('zh_CN');
+          await changeLanguage(_getDefaultLanguageByRegion());
         }
 
         notifyListeners();
+        print('语言包 $languageCode 删除成功');
         return true;
       }
     } catch (e) {
       print('删除语言包失败: $e');
     }
     return false;
+  }
+
+  // 刷新语言包列表（供外部调用）
+  Future<void> refreshLanguagePacks() async {
+    await _loadSupportedLanguages();
+    notifyListeners();
+  }
+
+  // 调试方法：打印当前语言包状态
+  void debugPrintLanguagePacks() {
+    print('=== 语言包状态调试 ===');
+    print('支持的语言包数量: ${_supportedLanguages.length}');
+    for (var pack in _supportedLanguages) {
+      print('  - ${pack.code}: ${pack.name} (默认: ${pack.isDefault})');
+    }
+    print('已下载语言包数量: ${_downloadedLanguages.length}');
+    for (var pack in _downloadedLanguages) {
+      print('  - ${pack.code}: ${pack.name} (默认: ${pack.isDefault})');
+    }
+    print('可用下载语言包数量: ${_availableLanguages.length}');
+    for (var pack in _availableLanguages) {
+      print('  - ${pack.code}: ${pack.name}');
+    }
+    print('==================');
   }
 }

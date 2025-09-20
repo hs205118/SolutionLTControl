@@ -20,6 +20,26 @@ class LanguagePack {
     this.localVersion,
   });
 
+  LanguagePack copyWith({
+    String? code,
+    String? name,
+    String? version,
+    String? uId,
+    bool? isDefault,
+    bool? isDownloaded,
+    String? localVersion,
+  }) {
+    return LanguagePack(
+      code: code ?? this.code,
+      name: name ?? this.name,
+      version: version ?? this.version,
+      uId: uId ?? this.uId,
+      isDefault: isDefault ?? this.isDefault,
+      isDownloaded: isDownloaded ?? this.isDownloaded,
+      localVersion: localVersion ?? this.localVersion,
+    );
+  }
+
   // 是否需要更新
   bool get needsUpdate {
     if (!isDownloaded || localVersion == null) return false;
@@ -28,25 +48,7 @@ class LanguagePack {
 
   // 版本比较函数
   static int compareVersions(String version1, String version2) {
-    List<int> v1 = version1
-        .split('.')
-        .map((e) => int.tryParse(e) ?? 0)
-        .toList();
-    List<int> v2 = version2
-        .split('.')
-        .map((e) => int.tryParse(e) ?? 0)
-        .toList();
-
-    int maxLength = math.max(v1.length, v2.length);
-
-    for (int i = 0; i < maxLength; i++) {
-      int val1 = i < v1.length ? v1[i] : 0;
-      int val2 = i < v2.length ? v2[i] : 0;
-
-      if (val1 > val2) return 1;
-      if (val1 < val2) return -1;
-    }
-    return 0;
+    return version1.compareTo(version2);
   }
 
   factory LanguagePack.fromJson(Map<String, dynamic> json) {
@@ -55,9 +57,6 @@ class LanguagePack {
       name: json['Name'] ?? '',
       version: json['Version'] ?? '',
       uId: json['UId'] ?? '',
-      isDefault: json['IsDefault'] ?? false,
-      isDownloaded: json['IsDownloaded'] ?? false,
-      localVersion: json['LocalVersion'] ?? '',
       //id: json['Id'] ?? 0,
       //createDateTime: json['CreateDateTime'] ?? '',
       //isDeleted: json['IsDeleted'] ?? false,
