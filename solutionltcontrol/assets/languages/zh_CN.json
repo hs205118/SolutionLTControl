@@ -1,6 +1,8 @@
 {
   "language_name": "简体中文",
   "language_code": "zh_CN",
+  "language_version":"1",
+  
   "app_name": "数据同步系统",
   
   "scan": "扫描连接",

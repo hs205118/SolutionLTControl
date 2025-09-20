@@ -1,6 +1,8 @@
 {
   "language_name": "English",
   "language_code": "en_US",
+  "language_version":"1",
+  
   "app_name": "Data Sync System",
   
   "scan": "Scan",
