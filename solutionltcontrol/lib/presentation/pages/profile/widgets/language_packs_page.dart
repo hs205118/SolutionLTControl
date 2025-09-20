@@ -16,7 +16,6 @@ class _LanguagePacksPageState extends State<LanguagePacksPage> {
   bool _isLoading = false;
   bool _isInitialized = false;
   String? _error;
-  Map<String, double> _downloadProgress = {};
   Set<String> _downloadingPacks = {};
 
   @override
@@ -57,21 +56,7 @@ class _LanguagePacksPageState extends State<LanguagePacksPage> {
 
     setState(() {
       _downloadingPacks.add(pack.code);
-      _downloadProgress[pack.code] = 0.0;
     });
-
-    // 模拟下载进度
-    for (int i = 0; i <= 100; i += 10) {
-      await Future.delayed(Duration(milliseconds: 100));
-      if (mounted && _downloadingPacks.contains(pack.code)) {
-        setState(() {
-          _downloadProgress[pack.code] = i / 100.0;
-        });
-      } else {
-        // 用户已经离开页面或取消下载
-        return;
-      }
-    }
 
     bool success = false;
     String message = '';
@@ -79,8 +64,8 @@ class _LanguagePacksPageState extends State<LanguagePacksPage> {
     try {
       success = await widget.languageProvider.downloadLanguagePack(pack);
       message = success
-          ? widget.languageProvider.translate('download_success')
-          : widget.languageProvider.translate('download_failed');
+          ? widget.languageProvider.translate('download_success') ?? '下载成功'
+          : widget.languageProvider.translate('download_failed') ?? '下载失败';
     } catch (e) {
       message = '下载失败: ${e.toString()}';
     }
@@ -88,7 +73,6 @@ class _LanguagePacksPageState extends State<LanguagePacksPage> {
     if (mounted) {
       setState(() {
         _downloadingPacks.remove(pack.code);
-        _downloadProgress.remove(pack.code);
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -181,7 +165,6 @@ class _LanguagePacksPageState extends State<LanguagePacksPage> {
 
   Widget _buildLanguagePackItem(LanguagePack pack) {
     final isDownloading = _downloadingPacks.contains(pack.code);
-    final progress = _downloadProgress[pack.code] ?? 0.0;
     final isUpdate = pack.needsUpdate;
 
     return Card(
@@ -237,20 +220,41 @@ class _LanguagePacksPageState extends State<LanguagePacksPage> {
             ),
             if (isDownloading) ...[
               SizedBox(height: 8),
-              LinearProgressIndicator(value: progress),
-              SizedBox(height: 4),
-              Text(
-                '${isUpdate ? '更新中' : '下载中'} ${(progress * 100).toInt()}%',
-                style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        Theme.of(context).primaryColor,
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    isUpdate ? '正在更新...' : '正在下载...',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context).primaryColor,
+                    ),
+                  ),
+                ],
               ),
             ],
           ],
         ),
         trailing: isDownloading
             ? SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    Theme.of(context).primaryColor,
+                  ),
+                ),
               )
             : IconButton(
                 icon: Icon(isUpdate ? Icons.update : Icons.download),
