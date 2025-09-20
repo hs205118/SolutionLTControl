@@ -1,16 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
-import 'dart:io';
-import 'package:path_provider/path_provider.dart';
-import 'login_page.dart';
-import '../../../config/language_provider.dart';
-import '../../../config/user_provider.dart';
-import '../../../config/theme_provider.dart';
-import '../../../config/app_theme.dart';
-import '../../../config/app_theme.dart';
+import '../../../../config/language_provider.dart';
 
 // 语言包下载页面
 class LanguagePacksPage extends StatefulWidget {

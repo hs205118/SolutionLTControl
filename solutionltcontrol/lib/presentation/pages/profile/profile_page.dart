@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:solutionltcontrol/presentation/pages/home/setting_config_page.dart';
-import '../home/login_page.dart';
+
+import '../common/login_page.dart';
+import 'widgets/language_packs_page.dart';
+
+import '../home/setting_config_page.dart';
 import '../../../config/language_provider.dart';
 import '../../../config/user_provider.dart';
 import '../../../config/theme_provider.dart';
 import '../../../config/app_theme.dart';
-import '../home/language_packs_page.dart';
+
 import '../../../config/app_config.dart';
 
 class ProfilePage extends StatefulWidget {

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../services/communication/multi_comm_manager.dart';
-import 'widgets/scan_bluetooth_widget.dart';
-import 'widgets/scan_mock_widget.dart';
-import 'widgets/scan_network_widget.dart';
+import '../home/widgets/scan_bluetooth_widget.dart';
+import '../home/widgets/scan_mock_widget.dart';
+import '../home/widgets/scan_network_widget.dart';
 import '../../../data/repositories/settings_config.dart';
 
 class ScanPage extends StatefulWidget {
