@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../services/communication/multi_comm_manager.dart';
-import 'widgets/scan_bluetooth_widget.dart';
-import 'widgets/scan_mock_widget.dart';
-import 'widgets/scan_network_widget.dart';
-import 'widgets/alarm_settings_page.dart';
-import 'widgets/ignore_settings_page.dart';
+import 'alarm_settings_page.dart';
+import 'ignore_settings_page.dart';
 
 class SettingConfigPage extends StatefulWidget {
   const SettingConfigPage({Key? key}) : super(key: key);

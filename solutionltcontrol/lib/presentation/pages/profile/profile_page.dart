@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../common/login_page.dart';
 import 'widgets/language_packs_page.dart';
+import 'widgets/setting_config_page.dart';
 
-import '../home/setting_config_page.dart';
 import '../../../config/language_provider.dart';
 import '../../../config/user_provider.dart';
 import '../../../config/theme_provider.dart';
