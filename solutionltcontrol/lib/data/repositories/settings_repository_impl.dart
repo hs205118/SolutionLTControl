@@ -23,10 +23,7 @@ class SettingsRepositoryImpl extends ChangeNotifier {
       _config = SettingsConfig.fromJson(jsonMap);
     } catch (e) {
       print('加载配置文件失败: $e');
-      _config = SettingsConfig(
-        urlServer: 'http://localhost:37297/api',
-        deviceList: [],
-      );
+      _config = SettingsConfig(deviceList: []);
     }
     notifyListeners(); // 🔔 通知外部
     return _config;
