@@ -188,7 +188,7 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
-    <Content Include="Areas\Adm\Views\File\Add.js" />
+    <Content Include="Areas\Adm\Views\Language\Add.js" />
     <Content Include="favicon.ico" />
     <Content Include="Global.asax" />
     <Content Include="Images\ico\apple-touch-icon-114-precomposed.png" />
@@ -642,11 +642,13 @@
     <Compile Include="Areas\Adm\Controllers\ControlController.cs" />
     <Compile Include="Areas\Adm\Controllers\DemoController.cs" />
     <Compile Include="Areas\Adm\Controllers\EmailController.cs" />
+    <Compile Include="Areas\Adm\Controllers\LanguageController.cs" />
     <Compile Include="Areas\Adm\Controllers\LoginlogController.cs" />
     <Compile Include="Areas\Adm\Controllers\MenuController.cs" />
     <Compile Include="Areas\Adm\Controllers\PageViewController.cs" />
     <Compile Include="Areas\Adm\Controllers\RoleController.cs" />
     <Compile Include="Areas\Adm\Controllers\UserController.cs" />
+    <Compile Include="Areas\Adm\Controllers\WebUploadController.cs" />
     <Compile Include="Controllers\ErrorController.cs" />
     <Compile Include="Controllers\HomeController.cs" />
     <Compile Include="Controllers\WelcomeController.cs" />
@@ -720,8 +722,8 @@
     <Content Include="Areas\Adm\Views\Cate\Index.cshtml" />
     <Content Include="Areas\Adm\Views\Cate\Add.cshtml" />
     <Content Include="Areas\Adm\Views\Cate\Edit.cshtml" />
-    <Content Include="Areas\Adm\Views\File\Index.cshtml" />
-    <Content Include="Areas\Adm\Views\File\Add.cshtml" />
+    <Content Include="Areas\Adm\Views\Language\Index.cshtml" />
+    <Content Include="Areas\Adm\Views\Language\Add.cshtml" />
     <Content Include="Areas\Adm\Views\WebchatConfig\Account.cshtml" />
     <Content Include="Areas\Adm\Views\GoodsPrice\Index.cshtml" />
     <Content Include="Areas\Adm\Views\GoodsType\Index.cshtml" />

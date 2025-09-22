@@ -104,6 +104,7 @@
     <Compile Include="Abstracts\IAppService.cs" />
     <Compile Include="Abstracts\IEmailPoolService.Partial.cs" />
     <Compile Include="Abstracts\IEmailReceiverService.Partial.cs" />
+    <Compile Include="Abstracts\ILanguageService.cs" />
     <Compile Include="Abstracts\ILoginLogService.Partial.cs" />
     <Compile Include="Abstracts\IMenuService.Partial.cs" />
     <Compile Include="Abstracts\IOrderService.cs" />
@@ -120,6 +121,7 @@
     <Compile Include="Abstracts\IUserRoleService.Partial.cs" />
     <Compile Include="Abstracts\IUserService.cs" />
     <Compile Include="Abstracts\IUserService.Partial.cs" />
+    <Compile Include="Abstracts\LanguageService.cs" />
     <Compile Include="Abstracts\LoginLogService.Partial.cs" />
     <Compile Include="Abstracts\MenuService.Partial.cs" />
     <Compile Include="Abstracts\PageViewService.Partial.cs" />
@@ -140,6 +142,7 @@
     <Compile Include="Dto\ChangePwdDto.cs" />
     <Compile Include="Dto\EmailPoolDto.cs" />
     <Compile Include="Dto\EmailReceiverDto.cs" />
+    <Compile Include="Dto\LanguageDto.cs" />
     <Compile Include="Dto\LoginLogDto.cs" />
     <Compile Include="Dto\MenuDto.cs" />
     <Compile Include="Dto\OfficialAccountQueryRequestDto.cs" />

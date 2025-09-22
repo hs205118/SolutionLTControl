@@ -50,6 +50,9 @@ namespace LTControlServer.Service
             Mapper.CreateMap<AppEntity, AppDto>();
             Mapper.CreateMap<AppDto, AppEntity>();
 
+            Mapper.CreateMap<LanguageEntity, LanguageDto>();
+            Mapper.CreateMap<LanguageDto, LanguageEntity>();
+
         }
     }
 }

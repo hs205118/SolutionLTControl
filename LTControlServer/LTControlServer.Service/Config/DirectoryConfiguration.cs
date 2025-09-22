@@ -8,10 +8,10 @@ namespace LTControlServer.Service.Config
 {
     public class DirectoryConfiguration
     {
-        public static string UploadPictureSaveDir { get { return "UploadPictureSaveDir"; } }
+        public static string UploadFileSaveDir { get { return "UploadFileSaveDir"; } }
         /// <summary>
         /// 文件分片传输时保存的临时文件
         /// </summary>
-        public static string UploadPictureSaveTempDir { get { return "UploadPictureSaveTempDir"; } }
+        public static string UploadFileSaveTempDir { get { return "UploadFileSaveTempDir"; } }
     }
 }
