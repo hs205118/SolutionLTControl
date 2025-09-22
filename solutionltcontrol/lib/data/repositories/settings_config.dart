@@ -128,32 +128,18 @@ class DeviceConfig {
 }
 
 class SettingsConfig {
-  final String urlServer;
   final List<DeviceConfig> deviceList;
-  final String? language;
-  final int? themeIndex;
 
-  SettingsConfig({
-    required this.urlServer,
-    required this.deviceList,
-    this.language,
-    this.themeIndex,
-  });
+  SettingsConfig({required this.deviceList});
 
   factory SettingsConfig.fromJson(Map<String, dynamic> json) => SettingsConfig(
-    urlServer: json['UrlServer'] as String? ?? '',
     deviceList: (json['ListDevices'] as List? ?? [])
         .map((e) => DeviceConfig.fromJson(e as Map<String, dynamic>))
         .toList(),
-    language: json['language'],
-    themeIndex: json['themeIndex'],
   );
 
   Map<String, dynamic> toJson() => {
-    'UrlServer': urlServer,
     'ListDevices': deviceList.map((e) => e.toJson()).toList(),
-    'language': language,
-    'themeIndex': themeIndex,
   };
 
   SettingsConfig copyWith({
@@ -162,12 +148,7 @@ class SettingsConfig {
     String? language,
     int? themeIndex,
   }) {
-    return SettingsConfig(
-      urlServer: urlServer ?? this.urlServer,
-      deviceList: deviceList ?? this.deviceList,
-      language: language ?? this.language,
-      themeIndex: themeIndex ?? this.themeIndex,
-    );
+    return SettingsConfig(deviceList: deviceList ?? this.deviceList);
   }
 
   @override
@@ -175,10 +156,7 @@ class SettingsConfig {
       identical(this, other) ||
       other is SettingsConfig &&
           runtimeType == other.runtimeType &&
-          urlServer == other.urlServer &&
-          _listEquals(deviceList, other.deviceList) &&
-          language == other.language &&
-          themeIndex == other.themeIndex;
+          _listEquals(deviceList, other.deviceList);
 
   bool _listEquals(List<DeviceConfig> a, List<DeviceConfig> b) {
     if (a.length != b.length) return false;
@@ -189,9 +167,5 @@ class SettingsConfig {
   }
 
   @override
-  int get hashCode =>
-      urlServer.hashCode ^
-      deviceList.hashCode ^
-      language.hashCode ^
-      themeIndex.hashCode;
+  int get hashCode => deviceList.hashCode;
 }
