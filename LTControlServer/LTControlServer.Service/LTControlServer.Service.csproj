@@ -118,6 +118,7 @@
       <DependentUpon>IService.tt</DependentUpon>
     </Compile>
     <Compile Include="Abstracts\IServiceBaseCommon.cs" />
+    <Compile Include="Abstracts\ISettingConfigService.cs" />
     <Compile Include="Abstracts\IUserRoleService.Partial.cs" />
     <Compile Include="Abstracts\IUserService.cs" />
     <Compile Include="Abstracts\IUserService.Partial.cs" />
@@ -129,6 +130,7 @@
     <Compile Include="Abstracts\RoleService.Partial.cs" />
     <Compile Include="Abstracts\ServiceBase.cs" />
     <Compile Include="Abstracts\ServiceBaseCommon.cs" />
+    <Compile Include="Abstracts\SettingConfigService.cs" />
     <Compile Include="Abstracts\UserRoleService.Partial.cs" />
     <Compile Include="Abstracts\UserService.cs" />
     <Compile Include="Abstracts\UserService.Partial.cs" />
@@ -153,6 +155,7 @@
     <Compile Include="Dto\ResultDto.cs" />
     <Compile Include="Dto\RoleDto.cs" />
     <Compile Include="Dto\RoleMenuDto.cs" />
+    <Compile Include="Dto\SettingConfigDto.cs" />
     <Compile Include="Dto\UserDto.cs" />
     <Compile Include="Dto\UserRoleDto.cs" />
     <Compile Include="Enum\ClientStatus.cs" />
