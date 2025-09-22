@@ -24,11 +24,11 @@
         //服务器路径
         serverRootUrl = "",
         //具体上传文件的处理
-        uploadUrl = serverRootUrl + '/WebUpload/UploadFile',
+        uploadUrl = serverRootUrl + '/Language/UploadFile',
         //检测文件的md5是否存在
-        checkFileExistUrl = serverRootUrl + '/WebUpload/FileMD5Check',
+        checkFileExistUrl = serverRootUrl + '/Language/FileMD5Check',
         //检测分片是否存在
-        checkBlockExistUr = serverRootUrl + '/WebUpload/BlockMD5Check',
+        checkBlockExistUr = serverRootUrl + '/Language/BlockMD5Check',
 
         // 添加的文件数量
         fileCount = 0,

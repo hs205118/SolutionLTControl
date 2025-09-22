@@ -53,6 +53,8 @@ namespace LTControlServer.Service
             Mapper.CreateMap<LanguageEntity, LanguageDto>();
             Mapper.CreateMap<LanguageDto, LanguageEntity>();
 
+            Mapper.CreateMap<SettingConfigEntity, SettingConfigDto>();
+            Mapper.CreateMap<SettingConfigDto, SettingConfigEntity>();
         }
     }
 }

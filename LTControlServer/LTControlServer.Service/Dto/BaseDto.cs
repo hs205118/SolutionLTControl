@@ -12,7 +12,7 @@ namespace LTControlServer.Service.Dto
         {
             CreateDateTime = DateTime.Now;
             IsDeleted = false;
-            UId = "";
+            UId = Guid.NewGuid().ToString();
         }
 
         /// <summary>

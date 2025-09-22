@@ -106,6 +106,7 @@
     <Compile Include="Config\PageViewConfig.cs" />
     <Compile Include="Config\RoleConfig.cs" />
     <Compile Include="Config\RoleMenuConfig.cs" />
+    <Compile Include="Config\SettingConfigConfig.cs" />
     <Compile Include="Config\UserConfig.cs" />
     <Compile Include="Config\UserRoleConfig.cs" />
     <Compile Include="InitData.cs" />

@@ -148,13 +148,21 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
             return strTempFileDir;
         }
 
+        protected virtual ActionResult ActionSaveFile(string strSaveFilePath, string strFileName, string strLocalMd5)
+        {
+            return Json(new { Success = false, Messsage = "服务器错误" });
+        }
+        [HttpPost]
+        public ActionResult UploadFile()
+        {
+            return DoUploadFile();
+        }
         /// <summary>
         /// 多文件分片上传
         /// </summary>
         /// <param name="file"></param>
         /// <returns></return
-        [HttpPost]
-        public ActionResult UploadFile()
+        protected ActionResult DoUploadFile()
         {
             try
             {
@@ -208,58 +216,12 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                 {
                     return Json(new { Success = false, Messsage = "上传的文件与前端计算的md5不同" });
                 }
-                return Json(new { Success = true, Message = "" });
-                ////都通过了，则保存到数据库
-                //var model = fileService.GetOne(item => item.Md5 == strLocalMd5);
-                //if(model == null)
-                //{
-                //    //文件不存在，则新建添加
-                //    FileDto dto = new FileDto();
-                //    dto.IsDeleted = false;
-                //    dto.Md5 = strMd5;
-                //    dto.Name = strName;
-                //    dto.Path = Path.GetFileName(strSaveFilePath).ToLower();
-                //    dto.Size = (int)lSize;
-                //    dto.UserId = CurrentUser.Id;
-                //    bool bSuccess = fileService.Add(dto);
-                //    if (bSuccess)
-                //    {
-                //        return Json(new { Success = true, Message = "" });
-                //    }
-                //    else
-                //    {
-                //        return Json(new { Success = false, Messsage = "文件上传成功，但是保存到数据库的时候失败！" });
-                //    }
-                //}
-                //else 
-                //{
-                //    if(!model.IsDeleted)
-                //    {
-                //        //文件已经存在
-                //        return Json(new { Success = false, Messsage = "文件已经存在" });
-                //    }
-                //    else
-                //    {
-                //        //文件以前上传过，但是被删除了
-                //        model.IsDeleted = false;
-                //        model.Name = strName;
-                //        model.Path = Path.GetFileName(strSaveFilePath).ToLower();
-                //        model.Size = (int)lSize;
-                //        model.UserId = CurrentUser.Id;
-                //        model.Md5 = strMd5;
-                //        //文件以前上传过，但是被删除了，则直接更新最新信息
-                //        bool bSuccess = fileService.Update(model);
-                //        if (bSuccess)
-                //        {
-                //            return Json(new { Success = true, Message = "" });
-                //        }
-                //        else
-                //        {
-                //            return Json(new { Success = false, Messsage = "文件上传成功，但是更新到数据库的时候失败！" });
-                //        }
-                //    }
 
-                //}
+                ////都通过了，则保存到数据库
+
+                return ActionSaveFile(strSaveFilePath, strName, strLocalMd5);
+
+
                 #endregion
 
             }
