@@ -50,9 +50,12 @@
     <Compile Include="DataBaseClassificationEntity.cs" />
     <Compile Include="DataCollectionClassificationEntity.cs" />
     <Compile Include="DataCollectionRecordEntity.cs" />
-    <Compile Include="DataInsepcetionClassificationEntity.cs" />
+    <Compile Include="DataInsepectionClassificationEntity.cs" />
+    <Compile Include="DataInspectionPointEntity.cs" />
+    <Compile Include="DataInspectionRecordEntity.cs" />
     <Compile Include="EmailPoolEntity.cs" />
     <Compile Include="EmailReceiverEntity.cs" />
+    <Compile Include="LanguageEntity.cs" />
     <Compile Include="LoginLogEntity.cs" />
     <Compile Include="MenuEntity.cs" />
     <Compile Include="DataBasePacketEntity.cs" />

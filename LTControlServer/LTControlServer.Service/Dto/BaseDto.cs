@@ -12,12 +12,15 @@ namespace LTControlServer.Service.Dto
         {
             CreateDateTime = DateTime.Now;
             IsDeleted = false;
+            UId = "";
         }
 
         /// <summary>
         /// 主键
         /// </summary>
         public int Id { get; set; }
+
+        public string UId { get; set; }
 
         /// <summary>
         /// 创建时间

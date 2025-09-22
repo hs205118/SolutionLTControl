@@ -100,6 +100,7 @@
     <Compile Include="Config\Configuration.cs" />
     <Compile Include="Config\EmailPoolConfig.cs" />
     <Compile Include="Config\EmailReceiverConfig.cs" />
+    <Compile Include="Config\LanguageConfig.cs" />
     <Compile Include="Config\LoginLogConfig.cs" />
     <Compile Include="Config\MenuConfig.cs" />
     <Compile Include="Config\PageViewConfig.cs" />

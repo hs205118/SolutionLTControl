@@ -61,7 +61,9 @@ namespace LTControlServer.Data
             modelBuilder.Configurations.Add(new EmailReceiverConfig());
             
             modelBuilder.Configurations.Add(new AppConfig());
-            
+            modelBuilder.Configurations.Add(new LanguageConfig());
+
+
 
         }
         ///// <summary>
