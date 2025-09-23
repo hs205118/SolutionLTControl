@@ -2,6 +2,7 @@
 using LTControlServer.Service.Abstracts;
 using LTControlServer.Service.Config;
 using LTControlServer.Service.Dto;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -15,7 +16,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
 {
     public class SettingConfigController : WebUploadController
     {
-        public ILanguageService languageService { get; set; }
+        public ISettingConfigService settingConfigService { get; set; }
 
 
         // GET: Adm/File
@@ -35,12 +36,6 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
         [HttpGet]
         public JsonResult GetList(int moudleId, int menuId, int btnId)
         {
-            string strUserId = Request["SelectUserList"];
-            if (string.IsNullOrEmpty(strUserId))
-            {
-                strUserId = CurrentUser.Id.ToString();
-            }
-
             var queryBase = new QueryBase
             {
                 Start = Request["start"].ToInt(),
@@ -48,31 +43,28 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                 Draw = Request["draw"].ToInt(),
                 SearchKey = Request["keywords"]
             };
-            int nCurrentUserId = int.Parse(strUserId);
-            Expression<Func<LanguageDto, bool>> exp = item => !item.IsDeleted;
+            Expression<Func<SettingConfigDto, bool>> exp = item => !item.IsDeleted;
             //exp = exp.And(item => item.UserId == nCurrentUserId);
 
             //此处要查询出所有的当前用户的文件
             if (!queryBase.SearchKey.IsBlank())
-                exp = exp.And(item => (item.Name.Contains(queryBase.SearchKey) 
+                exp = exp.And(item => (item.FileName.Contains(queryBase.SearchKey) 
                 //|| item.Path.Contains(queryBase.SearchKey)
                 //|| item.Md5.Contains(queryBase.SearchKey)
                 //|| item.CreateDateTime.ToString().Contains(queryBase.SearchKey)
                 ));
 
-            var dto = languageService.GetWithPages(queryBase, exp, Request["orderBy"], Request["orderDir"]);
-            var res = new ResultDto<LanguageDto>
+            var dto = settingConfigService.GetWithPages(queryBase, exp, Request["orderBy"], Request["orderDir"]);
+            var res = new ResultDto<SettingConfigDto>
             {
                 start = dto.start,
                 length = dto.length,
                 recordsTotal = dto.recordsTotal,
-                data = dto.data.Select(d => new LanguageDto
+                data = dto.data.Select(d => new SettingConfigDto
                 {
                     Id = d.Id,
-                    Name = d.Name,
-                    //Path = d.Path,
-                    //Md5 = d.Md5,
-                    //Size = d.Size,
+                    UId = d.UId,
+                    FileName = d.FileName,
                     CreateDateTime = d.CreateDateTime,
                     IsDeleted = d.IsDeleted
                 }).ToList()
@@ -86,14 +78,129 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
             var res = new Result<string>();
 
             if (ids != null && ids.Any())
-                res.flag = languageService.DeleteBySetTag(item => ids.Contains(item.Id));
+                res.flag = settingConfigService.DeleteBySetTag(item => ids.Contains(item.Id));
 
             return Json(res, JsonRequestBehavior.AllowGet);
         }
 
         protected override ActionResult ActionSaveFile(string strSaveFilePath, string strFileName, string strLocalMd5)
         {
-            throw new NotImplementedException();
+            try
+            {
+                // 1. 读取文件内容
+                string jsonContent;
+                using (var reader = new StreamReader(strSaveFilePath))
+                {
+                    jsonContent = reader.ReadToEnd();
+                }
+
+                // 2. 尝试解析 JSON
+                JObject obj;
+                try
+                {
+                    obj = JObject.Parse(jsonContent);
+                }
+                catch
+                {
+                    return Json(new { success = false, message = "不是JSON格式" });
+                }
+                string strVersion = obj["version"]?.ToString();
+
+                if (strVersion == null)
+                {
+                    return Json(new { success = false, message = "缺少字段version" });
+                }
+                string strPathName = Path.GetFileName(strSaveFilePath);
+                var model = settingConfigService.GetOne(item => !item.IsDeleted);
+                if (model == null)
+                {
+                    //文件不存在，则新建添加
+                    SettingConfigDto dto = new SettingConfigDto();
+                    dto.IsDeleted = false;
+                    dto.FileMD5 = strLocalMd5;
+                    dto.Version = strVersion;
+                    dto.FileName = strFileName;
+                    dto.FilePath = strPathName;
+
+                    bool bSuccess = settingConfigService.Add(dto);
+                    if (bSuccess)
+                    {
+                        return Json(new { Success = true, Message = "" });
+                    }
+                    else
+                    {
+                        return Json(new { Success = false, Messsage = "保存到数据库失败！" });
+                    }
+                }
+
+                {
+                    //文件已经存在
+                    if (string.Compare(strVersion, model.Version) <= 0)
+                    {
+                        return Json(new { Success = false, Messsage = "请更新版本信息！" });
+                    }
+
+
+                    model.IsDeleted = false;
+                    model.FileMD5 = strLocalMd5;
+                    model.Version = strVersion;
+                    model.FileName = strFileName;
+                    model.FilePath = strPathName;
+                    //文件以前上传过，但是被删除了，则直接更新最新信息
+                    bool bSuccess = settingConfigService.Update(model);
+                    if (bSuccess)
+                    {
+                        return Json(new { Success = true, Message = "" });
+                    }
+                    else
+                    {
+                        return Json(new { Success = false, Messsage = "更新到数据库失败！" });
+                    }
+
+                }
+
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Success = false, Messsage = "出现异常！" });
+            }
+        }
+        #endregion
+
+        #region 文件下载
+        public ActionResult Download(string UId)
+        {
+            try
+            {
+                //查询UID
+                var vFind = settingConfigService.GetOne(s => !s.IsDeleted && s.UId == UId);
+                if (vFind == null)
+                {
+                    throw new Exception("下载失败：\r\n您要下载的文件不存在");
+                }
+
+                string strLocalDir = Path.Combine(
+                    new List<string> {
+                    HttpRuntime.AppDomainAppPath,
+                DirectoryConfiguration.UploadFileSaveDir,
+                vFind.FilePath
+                    }.ToArray());
+                string strDownloadFilePath = strLocalDir;
+                //先判断文件是否存在
+                if (!System.IO.File.Exists(strDownloadFilePath))
+                {
+                    throw new Exception("下载失败：\r\n您要下载的图片不存在");
+                }
+                //string strExtension = Path.GetExtension(path);
+                //文件不存在
+                string name = vFind.FileName;
+                return File(strDownloadFilePath, "text/plain", name);
+            }
+            catch (Exception ex)
+            {
+                byte[] byteArray = System.Text.Encoding.Default.GetBytes(ex.Message.ToString());
+                return File(byteArray, "text/plain", "Error.txt");
+            }
         }
         #endregion
     }
