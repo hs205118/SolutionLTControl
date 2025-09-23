@@ -65,7 +65,8 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                     return Json(new { success = false, message = "缺少必要字段 language_name / language_code / language_version" });
                 }
 
-                var model = languageService.GetOne(item => item.FileMD5 == strLocalMd5);
+                var model = languageService.GetOne(item => !item.IsDeleted 
+                    && item.Code == strCode);
                 if (model == null)
                 {
                     //文件不存在，则新建添加
@@ -88,33 +89,31 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                         return Json(new { Success = false, Messsage = "文件上传成功，但是保存到数据库的时候失败！" });
                     }
                 }
-                else
+
                 {
-                    if (!model.IsDeleted)
+                    //文件已经存在
+                    if(string.Compare(strVersion,model.Version) <= 0)
                     {
-                        //文件已经存在
-                        return Json(new { Success = false, Messsage = "文件已经存在" });
+                        return Json(new { Success = false, Messsage = "文件上传成功，但是版本没有更新无法下发到手机端！" });
+                    }
+
+
+                    model.IsDeleted = false;
+                    model.FileMD5 = strLocalMd5;
+                    model.Name = strName;
+                    model.Code = strCode;
+                    model.Version = strVersion;
+                    model.FileName = strFileName;
+                    model.FilePath = strSaveFilePath;
+                    //文件以前上传过，但是被删除了，则直接更新最新信息
+                    bool bSuccess = languageService.Update(model);
+                    if (bSuccess)
+                    {
+                        return Json(new { Success = true, Message = "" });
                     }
                     else
                     {
-                        //文件以前上传过，但是被删除了
-                        model.IsDeleted = false;
-                        model.FileMD5 = strLocalMd5;
-                        model.Name = strName;
-                        model.Code = strCode;
-                        model.Version = strVersion;
-                        model.FileName = strFileName;
-                        model.FilePath = strSaveFilePath;
-                        //文件以前上传过，但是被删除了，则直接更新最新信息
-                        bool bSuccess = languageService.Update(model);
-                        if (bSuccess)
-                        {
-                            return Json(new { Success = true, Message = "" });
-                        }
-                        else
-                        {
-                            return Json(new { Success = false, Messsage = "文件上传成功，但是更新到数据库的时候失败！" });
-                        }
+                        return Json(new { Success = false, Messsage = "文件上传成功，但是更新到数据库的时候失败！" });
                     }
 
                 }
@@ -133,11 +132,19 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
             try
             {
                 //查询UID
+                var vFind = languageService.GetOne(s=>!s.IsDeleted && s.UId== UId);
+                if(vFind == null)
+                {
+                    throw new Exception("下载失败：\r\n您要下载的文件不存在");
+                }
 
-
-                string strLocalDir = Path.Combine(HttpRuntime.AppDomainAppPath,
-                DirectoryConfiguration.UploadFileSaveDir);
-                string strDownloadFilePath = strLocalDir;// + "\\" + path;//路径
+                string strLocalDir = Path.Combine(
+                    new List<string> {
+                    HttpRuntime.AppDomainAppPath,
+                DirectoryConfiguration.UploadFileSaveDir,
+                vFind.FilePath
+                    }.ToArray());
+                string strDownloadFilePath = strLocalDir;
                 //先判断文件是否存在
                 if (!System.IO.File.Exists(strDownloadFilePath))
                 {
@@ -145,7 +152,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                 }
                 //string strExtension = Path.GetExtension(path);
                 //文件不存在
-                string name = "sd";
+                string name = vFind.FileName;
                 return File(strDownloadFilePath, "text/plain", name);
             }
             catch (Exception ex)
