@@ -259,6 +259,7 @@
     <Compile Include="Controllers\AuthController.cs" />
     <Compile Include="Controllers\JwtAuthHandler.cs" />
     <Compile Include="Controllers\LanguagesController.cs" />
+    <Compile Include="Controllers\SettingConfigController.cs" />
     <Compile Include="Controllers\UserController.cs" />
     <Compile Include="Core\SwaggerIgnoreFilter.cs" />
     <Compile Include="Helpers\JwtHelper.cs" />
