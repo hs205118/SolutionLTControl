@@ -219,13 +219,23 @@ namespace LTControlServer.Data
                                 Type = 3,
                                 CreateDateTime = now,
                                 Order = 1
+                            },
+                            new MenuEntity
+                            {
+                                ParentId = nMenuCount,
+                                Name = "删除",
+                                Url = string.Format("/Adm/{0}/Delete", "Language"),
+                                Type = 3,
+                                CreateDateTime = now,
+                                Order = 2
                             }
                         };
                         menus.AddRange(fileBtns);
                         nMenuCount += fileBtns.Count;
 
                         //一般管理员
-                        rolesMenus.Add(new RoleMenuEntity { RoleId = 1, MenuId = nMenuCount });//上传
+                        rolesMenus.Add(new RoleMenuEntity { RoleId = 1, MenuId = nMenuCount - 1 });//上传
+                        rolesMenus.Add(new RoleMenuEntity { RoleId = 1, MenuId = nMenuCount });//删除
                     }
                     #endregion
                 }
