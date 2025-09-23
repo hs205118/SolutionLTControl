@@ -1,90 +1,90 @@
 (function ($) {
-    
+
     // 当domReady的时候开始初始化
     $(function () {
         var $wrap = $('#uploader'),
 
-        //#region 基本参数设定
-        // 文件容器
-        $queue = $('<ul class="filelist"></ul>').appendTo($wrap.find('.queueList')),
+            //#region 基本参数设定
+            // 文件容器
+            $queue = $('<ul class="filelist"></ul>').appendTo($wrap.find('.queueList')),
 
-        // 状态栏，包括进度和控制按钮
-        $statusBar = $wrap.find('.statusBar'),
+            // 状态栏，包括进度和控制按钮
+            $statusBar = $wrap.find('.statusBar'),
 
-        // 文件总体选择信息。
-        $info = $statusBar.find('.info'),
+            // 文件总体选择信息。
+            $info = $statusBar.find('.info'),
 
-        // 上传按钮
-        $upload = $wrap.find('.uploadBtn'),
+            // 上传按钮
+            $upload = $wrap.find('.uploadBtn'),
 
-        // 没选择文件之前的内容。
-        $placeHolder = $wrap.find('.placeholder'),
-        $progress = $statusBar.find('.progress').hide(),
+            // 没选择文件之前的内容。
+            $placeHolder = $wrap.find('.placeholder'),
+            $progress = $statusBar.find('.progress').hide(),
 
-        //服务器路径
-        serverRootUrl = "",
-        //具体上传文件的处理
-        uploadUrl = serverRootUrl + '/Language/UploadFile',
-        //检测文件的md5是否存在
-        checkFileExistUrl = serverRootUrl + '/Language/FileMD5Check',
-        //检测分片是否存在
-        checkBlockExistUr = serverRootUrl + '/Language/BlockMD5Check',
+            //服务器路径
+            serverRootUrl = "",
+            //具体上传文件的处理
+            uploadUrl = serverRootUrl + '/Language/UploadFile',
+            //检测文件的md5是否存在
+            checkFileExistUrl = serverRootUrl + '/Language/FileMD5Check',
+            //检测分片是否存在
+            checkBlockExistUr = serverRootUrl + '/Language/BlockMD5Check',
 
-        // 添加的文件数量
-        fileCount = 0,
+            // 添加的文件数量
+            fileCount = 0,
 
-        // 添加的文件总大小
-        fileSize = 0,
+            // 添加的文件总大小
+            fileSize = 0,
 
-        // 优化retina, 在retina下这个值是2
-        ratio = window.devicePixelRatio || 1,
+            // 优化retina, 在retina下这个值是2
+            ratio = window.devicePixelRatio || 1,
 
-        // 可能有pedding, ready, uploading, confirm, done.
-        state = 'pedding',
+            // 可能有pedding, ready, uploading, confirm, done.
+            state = 'pedding',
 
-        // 所有文件的进度信息，key为file id
-        percentages = {},
-        //#endregion
+            // 所有文件的进度信息，key为file id
+            percentages = {},
+            //#endregion
 
-        //#region 检测是否已经安装flash，检测flash的版本
-        flashVersion = (function () {
-            var version;
-            try {
-                version = navigator.plugins['Shockwave Flash'];
-                version = version.description;
-            } catch (ex) {
+            //#region 检测是否已经安装flash，检测flash的版本
+            flashVersion = (function () {
+                var version;
                 try {
-                    version = new ActiveXObject('ShockwaveFlash.ShockwaveFlash')
-                        .GetVariable('$version');
-                } catch (ex2) {
-                    version = '0.0';
+                    version = navigator.plugins['Shockwave Flash'];
+                    version = version.description;
+                } catch (ex) {
+                    try {
+                        version = new ActiveXObject('ShockwaveFlash.ShockwaveFlash')
+                            .GetVariable('$version');
+                    } catch (ex2) {
+                        version = '0.0';
+                    }
                 }
-            }
-            version = version.match(/\d+/g);
-            return parseFloat(version[0] + '.' + version[1], 10);
-        })(),
-        //#endregion
+                version = version.match(/\d+/g);
+                return parseFloat(version[0] + '.' + version[1], 10);
+            })(),
+            //#endregion
 
-        //#region supportTransition
-        supportTransition = (function () {
-            var s = document.createElement('p').style,
-                r = 'transition' in s ||
-                    'WebkitTransition' in s ||
-                    'MozTransition' in s ||
-                    'msTransition' in s ||
-                    'OTransition' in s;
-            s = null;
-            return r;
-        })(),
-        //#endregion
-        // WebUploader实例
-        uploader,
-        //设置分片大小
-        //单独一个分片的大小，注意，要记得在Web.Config中设置文件上传大小设置，不然因为此处设置了5M（所以改为了4M），系统默认最大4M导致上传失败
-        chunkSize = 4 * 1024 * 1024,
-        // 文件名、文件MD5、文件大小、表单数据
-        fileName, fileMd5, formData;
-            
+            //#region supportTransition
+            supportTransition = (function () {
+                var s = document.createElement('p').style,
+                    r = 'transition' in s ||
+                        'WebkitTransition' in s ||
+                        'MozTransition' in s ||
+                        'msTransition' in s ||
+                        'OTransition' in s;
+                s = null;
+                return r;
+            })(),
+            //#endregion
+            // WebUploader实例
+            uploader,
+            //设置分片大小
+            //单独一个分片的大小，注意，要记得在Web.Config中设置文件上传大小设置，不然因为此处设置了5M（所以改为了4M），系统默认最大4M导致上传失败
+            chunkSize = 4 * 1024 * 1024,
+            // 文件名、文件MD5、文件大小、表单数据
+            fileName, fileMd5, formData;
+
         //#region 不支持flash，并且是ie浏览器
         if (!WebUploader.Uploader.support('flash') && WebUploader.browser.ie) {
             // flash 安装了但是版本过低。
@@ -139,9 +139,9 @@
         //#region 在上传之前先查询文件md5是否存在，如果存在，再查询每一个分片是否存在
         WebUploader.Uploader.register(
             {
-            'name': 'webUploaderHookCommand',
-            'before-send-file': 'beforeSendFile',
-            "before-send": "beforeSend"
+                'name': 'webUploaderHookCommand',
+                'before-send-file': 'beforeSendFile',
+                "before-send": "beforeSend"
             },
             {
                 //#region 开始发送文件之前的处理
@@ -300,6 +300,12 @@
                 case 'Q_TYPE_DENIED':
                     text = '文件格式不支持，请选择JSON文件';
                     break;
+                case 'invalid_json':
+                    text = 'JSON格式错误';
+                    break;
+                case 'upload_failed':
+                    text = '上传失败';
+                    break;
                 default:
                     text = '上传失败，请重试';
                     break;
@@ -310,7 +316,7 @@
         // JSON文件验证函数
         function validateJsonFile(file, callback) {
             var reader = new FileReader();
-            reader.onload = function(e) {
+            reader.onload = function (e) {
                 try {
                     JSON.parse(e.target.result);
                     callback(true);
@@ -318,7 +324,7 @@
                     callback(false, 'JSON格式不正确');
                 }
             };
-            reader.onerror = function() {
+            reader.onerror = function () {
                 callback(false, '文件读取失败');
             };
             reader.readAsText(file.source.getSource());
@@ -331,9 +337,37 @@
                 $prgress = $li.find('p.progress span'),
                 $wrap = $li.find('p.fileWrap'),  // 修改选择器
                 $info = $('<p class="error"></p>'),
-                showError = function (code) {
-                    var text = getErrorText(code);
-                    $info.text(text).appendTo($li);
+                showError = function (code, customMessage) {
+                    var text = customMessage || getErrorText(code);
+
+                    // 创建错误信息显示元素
+                    $info.empty();
+
+                    // 如果有完整的错误消息，添加点击查看详情功能
+                    if (file.fullErrorMessage && file.fullErrorMessage.length > 100) {
+                        $info.html(text + ' <a href="#" class="show-detail" style="color: #007acc; text-decoration: underline;">查看详情</a>');
+
+                        // 绑定点击事件显示完整消息
+                        $info.find('.show-detail').on('click', function (e) {
+                            e.preventDefault();
+                            alert('错误详情:\n' + file.fullErrorMessage);
+                        });
+                    } else {
+                        $info.text(text);
+                    }
+
+                    // 设置错误信息样式
+                    $info.css({
+                        'color': '#ff6b6b',
+                        'font-size': '12px',
+                        'margin-top': '5px',
+                        'padding': '5px',
+                        'background-color': '#fff5f5',
+                        'border': '1px solid #ffebee',
+                        'border-radius': '3px',
+                        'word-wrap': 'break-word',
+                        'max-width': '100%'
+                    }).appendTo($li);
                 };
 
             if (file.getStatus() === 'invalid') {
@@ -341,9 +375,9 @@
             } else {
                 // 显示JSON文件图标和验证状态
                 $wrap.html('<i class="json-icon" style="font-size: 48px; color: #007acc;">📄</i><div class="json-status">验证中...</div>');
-                
+
                 // 验证JSON格式
-                validateJsonFile(file, function(isValid, errorMsg) {
+                validateJsonFile(file, function (isValid, errorMsg) {
                     if (isValid) {
                         $wrap.find('.json-status').text('JSON格式正确').css('color', 'green');
                     } else {
@@ -366,7 +400,9 @@
                 }
                 // 成功
                 if (cur === 'error' || cur === 'invalid') {
-                    showError(file.statusText);
+                    // 检查是否有自定义错误消息
+                    var customMessage = file.customErrorMessage || null;
+                    showError(file.statusText, customMessage);
                     percentages[file.id][1] = 1;
                 } else if (cur === 'interrupt') {
                     showError('interrupt');
@@ -537,10 +573,37 @@
             updateTotalProgress();
         };
 
+        // 修改上传成功处理，增加对后端返回结果的判断
         uploader.on('uploadSuccess', function (file, response) {
-            //file.showError("error");
-            //alert(response.Success);
-            //setState('ready');
+            // 检查后端返回的结果
+            if (response && response.Success === false) {
+                // 后端返回失败，设置文件状态为错误
+                file.statusText = 'upload_failed';
+
+                // 处理错误消息，如果太长则截断
+                var errorMessage = response.Messsage || '上传失败';
+                var maxLength = 100; // 设置最大长度
+
+                if (errorMessage.length > maxLength) {
+                    file.customErrorMessage = errorMessage.substring(0, maxLength) + '...';
+                    file.fullErrorMessage = errorMessage; // 保存完整消息
+                } else {
+                    file.customErrorMessage = errorMessage;
+                    file.fullErrorMessage = errorMessage;
+                }
+
+                // 手动设置文件状态为错误
+                file.setStatus('error', 'upload_failed');
+            } else {
+                // 上传成功的处理
+                // 可以在这里添加成功后的逻辑
+            }
+        });
+
+        // 添加上传失败处理
+        uploader.on('uploadError', function (file, reason) {
+            // 文件上传失败，会自动设置文件状态为error
+            console.log('Upload error:', reason);
         });
 
         uploader.on('all', function (type) {

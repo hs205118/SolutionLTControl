@@ -54,15 +54,23 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                 }
                 catch
                 {
-                    return Json(new { success = false, message = "文件不是标准 JSON 格式" });
+                    return Json(new { success = false, message = "不是JSON格式" });
                 }
                 string strName = obj["language_name"]?.ToString();
+                if (strName == null)
+                {
+                    return Json(new { success = false, message = "缺少字段language_name" });
+                }
                 string strCode = obj["language_code"]?.ToString();
+                if (strCode == null)
+                {
+                    return Json(new { success = false, message = "缺少字段language_code" });
+                }
                 string strVersion = obj["language_version"]?.ToString();
 
-                if (strName == null || strCode == null || strVersion == null)
+                if (strVersion == null)
                 {
-                    return Json(new { success = false, message = "缺少必要字段 language_name / language_code / language_version" });
+                    return Json(new { success = false, message = "缺少字段language_version" });
                 }
 
                 var model = languageService.GetOne(item => !item.IsDeleted 
@@ -86,7 +94,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                     }
                     else
                     {
-                        return Json(new { Success = false, Messsage = "文件上传成功，但是保存到数据库的时候失败！" });
+                        return Json(new { Success = false, Messsage = "保存到数据库失败！" });
                     }
                 }
 
@@ -94,7 +102,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                     //文件已经存在
                     if(string.Compare(strVersion,model.Version) <= 0)
                     {
-                        return Json(new { Success = false, Messsage = "文件上传成功，但是版本没有更新无法下发到手机端！" });
+                        return Json(new { Success = false, Messsage = "请更新版本信息！" });
                     }
 
 
@@ -113,7 +121,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                     }
                     else
                     {
-                        return Json(new { Success = false, Messsage = "文件上传成功，但是更新到数据库的时候失败！" });
+                        return Json(new { Success = false, Messsage = "更新到数据库失败！" });
                     }
 
                 }
