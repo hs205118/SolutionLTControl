@@ -187,8 +187,8 @@ namespace LTControlServer.Data
                         nMenuCount += fileBtns.Count;
 
                         //一般管理员
-                        rolesMenus.Add(new RoleMenuEntity { RoleId = 1, MenuId = nMenuCount - 2 });//上传
-                        rolesMenus.Add(new RoleMenuEntity { RoleId = 1, MenuId = nMenuCount - 1 });//删除
+                        rolesMenus.Add(new RoleMenuEntity { RoleId = 1, MenuId = nMenuCount - 1 });//上传
+                        rolesMenus.Add(new RoleMenuEntity { RoleId = 1, MenuId = nMenuCount });//删除
                     }
                     #endregion
 
@@ -198,7 +198,7 @@ namespace LTControlServer.Data
                         {
                             ParentId = nTempParentId,
                             Name = "配置管理",
-                            Url = "/Adm/Config/Index",
+                            Url = "/Adm/SettingConfig/Index",
                             Type = 2,
                             CreateDateTime = now,
                             Order = nLevel1Order * 100 + 1
@@ -215,7 +215,7 @@ namespace LTControlServer.Data
                             {
                                 ParentId = nMenuCount,
                                 Name = "上传",
-                                Url = string.Format("/Adm/{0}/Add", "Config"),
+                                Url = string.Format("/Adm/{0}/Add", "SettingConfig"),
                                 Type = 3,
                                 CreateDateTime = now,
                                 Order = 1
@@ -225,7 +225,7 @@ namespace LTControlServer.Data
                         nMenuCount += fileBtns.Count;
 
                         //一般管理员
-                        rolesMenus.Add(new RoleMenuEntity { RoleId = 1, MenuId = nMenuCount - 2 });//上传
+                        rolesMenus.Add(new RoleMenuEntity { RoleId = 1, MenuId = nMenuCount });//上传
                     }
                     #endregion
                 }

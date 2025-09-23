@@ -34,7 +34,8 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
 
         #region 操作数据
         
-        protected override ActionResult ActionSaveFile(string strSaveFilePath, string strFileName, string strLocalMd5)
+        protected override ActionResult ActionSaveFile(string strSaveFilePath,
+            string strFileName, string strLocalMd5)
         {
             //解析获取code
             try
@@ -73,6 +74,8 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                     return Json(new { success = false, message = "缺少字段language_version" });
                 }
 
+                string strPathName = Path.GetFileName(strSaveFilePath);
+
                 var model = languageService.GetOne(item => !item.IsDeleted 
                     && item.Code == strCode);
                 if (model == null)
@@ -85,7 +88,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                     dto.Code = strCode;
                     dto.Version = strVersion;
                     dto.FileName =strFileName;
-                    dto.FilePath = strSaveFilePath;
+                    dto.FilePath = strPathName;
 
                     bool bSuccess = languageService.Add(dto);
                     if (bSuccess)
@@ -112,7 +115,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                     model.Code = strCode;
                     model.Version = strVersion;
                     model.FileName = strFileName;
-                    model.FilePath = strSaveFilePath;
+                    model.FilePath = strPathName;
                     //文件以前上传过，但是被删除了，则直接更新最新信息
                     bool bSuccess = languageService.Update(model);
                     if (bSuccess)

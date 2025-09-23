@@ -62,6 +62,7 @@ namespace LTControlServer.Data
             
             modelBuilder.Configurations.Add(new AppConfig());
             modelBuilder.Configurations.Add(new LanguageConfig());
+            modelBuilder.Configurations.Add(new SettingConfigConfig());
 
 
 
