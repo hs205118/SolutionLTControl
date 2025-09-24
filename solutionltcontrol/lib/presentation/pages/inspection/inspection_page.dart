@@ -11,6 +11,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import '../../../../services/data/data_processor.dart';
 import 'package:provider/provider.dart';
+import 'package:permission_handler/permission_handler.dart'
+    hide PermissionStatus;
 
 // 数据模型
 class TestData {
@@ -73,6 +75,8 @@ class _InspectionPageState extends State<InspectionPage> {
   final _inspectorController = TextEditingController();
   final _addressController = TextEditingController();
 
+  int? currentCollectingPointIndex; // 当前正在采集的测试点索引
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -106,12 +110,70 @@ class _InspectionPageState extends State<InspectionPage> {
       _nameController.clear();
       _inspectorController.clear();
       _addressController.clear();
+      currentCollectingPointIndex = null;
     });
+  }
+
+  // 请求权限
+  Future<bool> _requestPermissions() async {
+    /*
+    // 请求相机权限
+    PermissionStatus cameraStatus = await Permission.camera.request();
+
+    // 请求位置权限
+    PermissionStatus locationStatus = await Permission.locationWhenInUse
+        .request();
+
+    // 请求存储权限
+    PermissionStatus storageStatus = await Permission.storage.request();
+
+    return cameraStatus == PermissionStatus.granted &&
+        locationStatus == PermissionStatus.granted &&
+        storageStatus == PermissionStatus.granted;
+        */
+    return false;
+  }
+
+  // 保存巡检基本信息
+  Future<void> _saveInspectionInfo() async {
+    if (strInspectionUId.isEmpty) return;
+
+    final processor = context.read<SimpleDataProcessor>();
+
+    // 构造要保存的数据
+    Map<String, dynamic> inspectionData = {
+      'name': _nameController.text,
+      'inspector': _inspectorController.text,
+      'address': _addressController.text,
+      'photo': currentInspection?.photo?.path ?? '',
+    };
+
+    // 调用数据处理器保存信息
+    try {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('待实现存储')));
+      //await processor.updateInspection(strInspectionUId, inspectionData);
+    } catch (e) {
+      debugPrint("保存巡检信息失败: $e");
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('保存失败: $e')));
+    }
   }
 
   // 拍照并添加水印
   Future<void> _takePictureWithWatermark() async {
     try {
+      // 检查并请求权限
+      bool hasPermission = await _requestPermissions();
+      if (!hasPermission) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('需要相机和位置权限才能拍照')));
+        return;
+      }
+
       final XFile? image = await _picker.pickImage(
         source: ImageSource.camera,
         imageQuality: 80,
@@ -119,32 +181,77 @@ class _InspectionPageState extends State<InspectionPage> {
 
       if (image != null) {
         // 获取位置信息
-        LocationData locationData = await _location.getLocation();
-        List<Placemark> placemarks = await placemarkFromCoordinates(
-          locationData.latitude!,
-          locationData.longitude!,
-        );
-
-        String address = "未知位置";
-        if (placemarks.isNotEmpty) {
-          Placemark place = placemarks.first;
-          address = "${place.locality ?? ''} ${place.street ?? ''}";
-        }
-
-        // 添加水印
-        File watermarkedImage = await _addWatermarkToImage(
-          File(image.path),
-          address,
-        );
-
-        setState(() {
-          currentInspection?.photo = watermarkedImage;
-          if (_addressController.text.isEmpty) {
-            _addressController.text = address;
+        try {
+          bool serviceEnabled = await _location.serviceEnabled();
+          if (!serviceEnabled) {
+            serviceEnabled = await _location.requestService();
+            if (!serviceEnabled) {
+              throw Exception('位置服务未启用');
+            }
           }
-        });
+
+          PermissionStatus permissionGranted = await _location.hasPermission();
+          if (permissionGranted == PermissionStatus.denied) {
+            permissionGranted = await _location.requestPermission();
+            if (permissionGranted != PermissionStatus.granted) {
+              throw Exception('位置权限被拒绝');
+            }
+          }
+
+          LocationData locationData = await _location.getLocation();
+          List<Placemark> placemarks = await placemarkFromCoordinates(
+            locationData.latitude!,
+            locationData.longitude!,
+          );
+
+          String address = "未知位置";
+          if (placemarks.isNotEmpty) {
+            Placemark place = placemarks.first;
+            address = "${place.locality ?? ''} ${place.street ?? ''}".trim();
+            if (address.isEmpty) {
+              address =
+                  "${place.subAdministrativeArea ?? ''} ${place.administrativeArea ?? ''}"
+                      .trim();
+            }
+            if (address.isEmpty) {
+              address =
+                  "纬度:${locationData.latitude!.toStringAsFixed(6)}, 经度:${locationData.longitude!.toStringAsFixed(6)}";
+            }
+          }
+
+          // 添加水印
+          File watermarkedImage = await _addWatermarkToImage(
+            File(image.path),
+            address,
+          );
+
+          setState(() {
+            currentInspection?.photo = watermarkedImage;
+            if (_addressController.text.isEmpty) {
+              _addressController.text = address;
+            }
+          });
+
+          // 保存信息到数据库
+          await _saveInspectionInfo();
+        } catch (e) {
+          debugPrint("获取位置信息失败: $e");
+          // 即使获取位置失败，也添加没有位置信息的水印
+          File watermarkedImage = await _addWatermarkToImage(
+            File(image.path),
+            "位置获取失败",
+          );
+
+          setState(() {
+            currentInspection?.photo = watermarkedImage;
+          });
+
+          // 保存信息到数据库
+          await _saveInspectionInfo();
+        }
       }
     } catch (e) {
+      debugPrint("拍照失败: $e");
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('拍照失败: $e')));
@@ -166,15 +273,13 @@ class _InspectionPageState extends State<InspectionPage> {
     // 准备水印文本
     final now = DateTime.now();
     final dateFormat = DateFormat('yyyy-MM-dd HH:mm:ss');
-    final weekdayFormat = DateFormat('EEEE', 'zh_CN');
 
-    final watermarkText =
-        '${dateFormat.format(now)} ${weekdayFormat.format(now)}\n$address';
+    final watermarkText = '${dateFormat.format(now)}\n$address';
 
-    // 设置文本样式
+    // 设置文本样式 - 增加字体大小以确保清晰度
     final textStyle = ui.TextStyle(
       color: Colors.white,
-      fontSize: 24,
+      fontSize: 32, // 增加字体大小
       fontWeight: FontWeight.bold,
     );
 
@@ -185,16 +290,16 @@ class _InspectionPageState extends State<InspectionPage> {
       ..addText(watermarkText);
 
     final paragraph = builder.build()
-      ..layout(ui.ParagraphConstraints(width: image.width.toDouble() - 40));
+      ..layout(ui.ParagraphConstraints(width: image.width.toDouble() - 60));
 
     // 绘制半透明背景
-    final backgroundPaint = Paint()..color = Colors.black.withOpacity(0.7);
+    final backgroundPaint = Paint()..color = Colors.black.withOpacity(0.8);
 
     final backgroundRect = Rect.fromLTWH(
-      10,
-      image.height - paragraph.height - 30,
-      paragraph.longestLine + 20,
-      paragraph.height + 20,
+      20,
+      image.height - paragraph.height - 40,
+      paragraph.longestLine + 40,
+      paragraph.height + 30,
     );
 
     canvas.drawRect(backgroundRect, backgroundPaint);
@@ -202,7 +307,7 @@ class _InspectionPageState extends State<InspectionPage> {
     // 绘制水印文本
     canvas.drawParagraph(
       paragraph,
-      Offset(20, image.height - paragraph.height - 20),
+      Offset(40, image.height - paragraph.height - 25),
     );
 
     final picture = recorder.endRecording();
@@ -243,24 +348,25 @@ class _InspectionPageState extends State<InspectionPage> {
           ),
           actions: [
             TextButton(
-              onPressed: () {
-                _createTestPoinntQ(pointName);
-              },
+              onPressed: () => Navigator.of(context).pop(),
               child: Text('取消'),
             ),
-            ElevatedButton(onPressed: () {}, child: Text('添加')),
+            ElevatedButton(
+              onPressed: () => _createTestPoint(pointName),
+              child: Text('添加'),
+            ),
           ],
         );
       },
     );
   }
 
-  void _createTestPoinntQ(String pointName) async {
+  void _createTestPoint(String pointName) async {
     if (pointName.isEmpty) {
       Navigator.of(context).pop();
       return;
     }
-    final processor = context.watch<SimpleDataProcessor>();
+    final processor = context.read<SimpleDataProcessor>();
     String strTestPointUId = await processor.createTestPoint(
       strInspectionUId,
       pointName,
@@ -290,14 +396,27 @@ class _InspectionPageState extends State<InspectionPage> {
     Navigator.of(context).pop();
   }
 
-  // 开始/停止数据收集
+  // 开始/停止数据收集 - 修改为只允许一个测试点同时采集
   void _toggleDataCollection(int pointIndex) {
     setState(() {
       final point = currentInspection!.testPoints[pointIndex];
+
       if (point.isCollecting) {
+        // 如果当前测试点正在采集，则停止
         point.isCollecting = false;
+        currentCollectingPointIndex = null;
       } else {
+        // 如果当前有其他测试点正在采集，先停止它们
+        if (currentCollectingPointIndex != null) {
+          currentInspection!
+                  .testPoints[currentCollectingPointIndex!]
+                  .isCollecting =
+              false;
+        }
+
+        // 开始当前测试点的采集
         point.isCollecting = true;
+        currentCollectingPointIndex = pointIndex;
         _simulateDataCollection(pointIndex);
       }
     });
@@ -308,20 +427,31 @@ class _InspectionPageState extends State<InspectionPage> {
     final point = currentInspection!.testPoints[pointIndex];
     final processor = context.read<SimpleDataProcessor>();
 
-    while (point.isCollecting && mounted) {
+    while (point.isCollecting &&
+        mounted &&
+        currentCollectingPointIndex == pointIndex) {
       await Future.delayed(const Duration(seconds: 2));
 
-      if (point.isCollecting && mounted) {
+      if (point.isCollecting &&
+          mounted &&
+          currentCollectingPointIndex == pointIndex) {
         try {
+          // 检查是否有选择的设备
+          if (selectedDevice == null || selectedDevice!.isEmpty) {
+            debugPrint("未选择设备");
+            continue;
+          }
+
           // 找到对应的设备组
           final deviceGroup = processor.listDeviceGroupData.firstWhere(
             (device) => device.deviceGroupId == selectedDevice,
+            orElse: () => throw Exception("未找到设备组"),
           );
 
           if (deviceGroup.data.isNotEmpty) {
             var deviceData = deviceGroup.data.last;
 
-            // 你自己的方法：从 deviceData 提取数值
+            // 从 deviceData 提取数值
             final value = deviceData.dValue;
 
             setState(() {
@@ -332,6 +462,15 @@ class _InspectionPageState extends State<InspectionPage> {
               );
               point.data.add(testData);
             });
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text('待添加存储到数据库XXXXX')));
+            // 保存测试数据到数据库
+            //await processor.createTestPoint(
+            //  point.uId,
+            //   testData.receiveTime,
+            //   value,
+            // );
           }
         } catch (e) {
           debugPrint("获取设备数据失败: $e");
@@ -350,38 +489,51 @@ class _InspectionPageState extends State<InspectionPage> {
   }
 
   // 完成巡检
-  void _completeInspection() {
+  void _completeInspection() async {
     if (currentInspection != null) {
       // 停止所有数据收集
       for (var point in currentInspection!.testPoints) {
         point.isCollecting = false;
       }
+      currentCollectingPointIndex = null;
 
       // 保存巡检信息
       currentInspection!.name = _nameController.text;
       currentInspection!.inspector = _inspectorController.text;
       currentInspection!.address = _addressController.text;
 
-      showDialog(
-        context: context,
-        builder: (BuildContext context) {
-          return AlertDialog(
-            title: Text('巡检完成'),
-            content: Text('巡检数据已保存成功！'),
-            actions: [
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  setState(() {
-                    currentInspection = null;
-                  });
-                },
-                child: Text('确定'),
-              ),
-            ],
-          );
-        },
-      );
+      // 更新巡检状态为完成
+      final processor = context.read<SimpleDataProcessor>();
+      try {
+        await processor.submitInspection(strInspectionUId); // 状态改为1表示完成
+
+        showDialog(
+          context: context,
+          builder: (BuildContext context) {
+            return AlertDialog(
+              title: Text('巡检完成'),
+              content: Text('巡检数据已保存成功！'),
+              actions: [
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    setState(() {
+                      currentInspection = null;
+                      strInspectionUId = "";
+                    });
+                  },
+                  child: Text('确定'),
+                ),
+              ],
+            );
+          },
+        );
+      } catch (e) {
+        debugPrint("完成巡检失败: $e");
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('完成巡检失败: $e')));
+      }
     }
   }
 
@@ -390,7 +542,6 @@ class _InspectionPageState extends State<InspectionPage> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final processor = context.watch<SimpleDataProcessor>();
-    final ncount = processor.listDeviceGroupData.length;
 
     return Scaffold(
       appBar: AppBar(title: Text('巡检管理'), elevation: 0),
@@ -431,7 +582,7 @@ class _InspectionPageState extends State<InspectionPage> {
   // 巡检页面视图
   Widget _buildInspectionView() {
     return DefaultTabController(
-      length: 2, // 这里只有2个Tab
+      length: 2,
       child: Column(
         children: [
           const TabBar(
@@ -450,120 +601,115 @@ class _InspectionPageState extends State<InspectionPage> {
     );
   }
 
-  // 基本信息区域
+  // 基本信息区域 - 修改为上下布局
   Widget _buildBasicInfoSection() {
     return SingleChildScrollView(
       padding: EdgeInsets.all(16),
-      child: Row(
+      child: Column(
         children: [
-          // 左侧照片
-          Expanded(
-            flex: 1,
-            child: GestureDetector(
-              onTap: _takePictureWithWatermark,
-              child: Container(
-                height: 200,
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: currentInspection?.photo != null
-                    ? ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.file(
-                          currentInspection!.photo!,
-                          fit: BoxFit.cover,
-                        ),
-                      )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.camera_alt, size: 40, color: Colors.grey),
-                          SizedBox(height: 8),
-                          Text(
-                            '点击拍照',
-                            style: TextStyle(color: Colors.grey, fontSize: 12),
-                          ),
-                        ],
-                      ),
+          // 上方照片区域
+          GestureDetector(
+            onTap: _takePictureWithWatermark,
+            child: Container(
+              width: double.infinity,
+              height: 250, // 增加高度
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.grey),
+                borderRadius: BorderRadius.circular(8),
               ),
+              child: currentInspection?.photo != null
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.file(
+                        currentInspection!.photo!,
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                      ),
+                    )
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.camera_alt, size: 60, color: Colors.grey),
+                        SizedBox(height: 12),
+                        Text(
+                          '点击拍照',
+                          style: TextStyle(color: Colors.grey, fontSize: 16),
+                        ),
+                      ],
+                    ),
             ),
           ),
-          SizedBox(width: 16),
-          // 右侧信息表单
-          Expanded(
-            flex: 2,
-            child: Column(
-              children: [
-                TextField(
-                  controller: _nameController,
-                  style: TextStyle(fontSize: 14),
-                  decoration: InputDecoration(
-                    labelText: '巡检名称',
-                    labelStyle: TextStyle(fontSize: 12),
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.assignment, size: 18),
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
+          SizedBox(height: 20),
+          // 下方信息表单
+          Column(
+            children: [
+              TextField(
+                controller: _nameController,
+                style: TextStyle(fontSize: 16),
+                decoration: InputDecoration(
+                  labelText: '巡检名称',
+                  labelStyle: TextStyle(fontSize: 14),
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.assignment, size: 20),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                ),
+                onChanged: (value) => _saveInspectionInfo(),
+              ),
+              SizedBox(height: 16),
+              TextField(
+                controller: _inspectorController,
+                style: TextStyle(fontSize: 16),
+                decoration: InputDecoration(
+                  labelText: '巡检人姓名',
+                  labelStyle: TextStyle(fontSize: 14),
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.person, size: 20),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                ),
+                onChanged: (value) => _saveInspectionInfo(),
+              ),
+              SizedBox(height: 16),
+              TextField(
+                controller: _addressController,
+                style: TextStyle(fontSize: 16),
+                decoration: InputDecoration(
+                  labelText: '巡检地址',
+                  labelStyle: TextStyle(fontSize: 14),
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.location_on, size: 20),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                ),
+                onChanged: (value) => _saveInspectionInfo(),
+              ),
+              SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.access_time, color: Colors.grey[600], size: 20),
+                    SizedBox(width: 16),
+                    Text(
+                      '巡检时间: ${DateFormat('yyyy-MM-dd HH:mm').format(currentInspection!.time)}',
+                      style: TextStyle(fontSize: 16),
                     ),
-                  ),
+                  ],
                 ),
-                SizedBox(height: 12),
-                TextField(
-                  controller: _inspectorController,
-                  style: TextStyle(fontSize: 14),
-                  decoration: InputDecoration(
-                    labelText: '巡检人姓名',
-                    labelStyle: TextStyle(fontSize: 12),
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.person, size: 18),
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                  ),
-                ),
-                SizedBox(height: 12),
-                TextField(
-                  controller: _addressController,
-                  style: TextStyle(fontSize: 14),
-                  decoration: InputDecoration(
-                    labelText: '巡检地址',
-                    labelStyle: TextStyle(fontSize: 12),
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.location_on, size: 18),
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                  ),
-                ),
-                SizedBox(height: 12),
-                Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.access_time,
-                        color: Colors.grey[600],
-                        size: 18,
-                      ),
-                      SizedBox(width: 12),
-                      Text(
-                        '巡检时间: ${DateFormat('yyyy-MM-dd HH:mm').format(currentInspection!.time)}',
-                        style: TextStyle(fontSize: 14),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
@@ -662,8 +808,16 @@ class _InspectionPageState extends State<InspectionPage> {
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () {
+                        // 停止所有采集
+                        if (currentInspection != null) {
+                          for (var point in currentInspection!.testPoints) {
+                            point.isCollecting = false;
+                          }
+                          currentCollectingPointIndex = null;
+                        }
                         setState(() {
                           currentInspection = null;
+                          strInspectionUId = "";
                         });
                       },
                       icon: Icon(Icons.cancel, size: 16),
@@ -696,6 +850,7 @@ class _InspectionPageState extends State<InspectionPage> {
   // 测试点卡片
   Widget _buildTestPointCard(int index) {
     final point = currentInspection!.testPoints[index];
+    final isCurrentlyCollecting = currentCollectingPointIndex == index;
 
     return Card(
       margin: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -703,16 +858,33 @@ class _InspectionPageState extends State<InspectionPage> {
         children: [
           // 测试点头部
           ListTile(
-            title: Text(
-              point.name,
-              style: TextStyle(fontWeight: FontWeight.bold),
+            title: Row(
+              children: [
+                Text(point.name, style: TextStyle(fontWeight: FontWeight.bold)),
+                if (isCurrentlyCollecting)
+                  Container(
+                    margin: EdgeInsets.only(left: 8),
+                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.green,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '采集中',
+                      style: TextStyle(color: Colors.white, fontSize: 10),
+                    ),
+                  ),
+              ],
             ),
             subtitle: Text('数据条数: ${point.data.length}'),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 ElevatedButton(
-                  onPressed: () => _toggleDataCollection(index),
+                  onPressed:
+                      selectedDevice != null && selectedDevice!.isNotEmpty
+                      ? () => _toggleDataCollection(index)
+                      : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: point.isCollecting
                         ? Colors.red
@@ -744,20 +916,6 @@ class _InspectionPageState extends State<InspectionPage> {
                   TableRow(
                     decoration: BoxDecoration(color: Colors.grey[200]),
                     children: [
-                      Padding(
-                        padding: EdgeInsets.all(8),
-                        child: Text(
-                          '接收时间',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      Padding(
-                        padding: EdgeInsets.all(8),
-                        child: Text(
-                          '数值',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
                       Padding(
                         padding: EdgeInsets.all(8),
                         child: Text(
@@ -801,50 +959,6 @@ class _InspectionPageState extends State<InspectionPage> {
                 ],
               ),
             ),
-        ],
-      ),
-    );
-  }
-
-  // 底部操作按钮
-  Widget _buildBottomActions() {
-    return Container(
-      padding: EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 4,
-            offset: Offset(0, -2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: ElevatedButton(
-              onPressed: _completeInspection,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green,
-                padding: EdgeInsets.symmetric(vertical: 16),
-              ),
-              child: Text('完成巡检', style: TextStyle(fontSize: 16)),
-            ),
-          ),
-          SizedBox(width: 16),
-          ElevatedButton(
-            onPressed: () {
-              setState(() {
-                currentInspection = null;
-              });
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.grey,
-              padding: EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-            ),
-            child: Text('取消', style: TextStyle(fontSize: 16)),
-          ),
         ],
       ),
     );

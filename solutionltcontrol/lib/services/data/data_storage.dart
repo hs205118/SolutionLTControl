@@ -7,6 +7,9 @@ abstract class BaseDataStorage {
   // 巡检相关操作
   Future<String> createInspection();
 
+  //提交完成巡检
+  Future<bool> submitInspection(String strInspectionUId);
+
   //Future<void> createTestPoint(String inspectionId, TestPointModel testPoint);
   //Future<void> saveTestPointData(String testPointId, ParsedData data);
 

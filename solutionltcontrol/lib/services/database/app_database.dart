@@ -765,6 +765,18 @@ class AppDatabase {
     );
   }
 
+  Future<bool> updateInspectionStatus(String uid, int status) async {
+    return await update(
+          'DataInspectionRecord',
+          {
+            'inspectionStatue': status, // 只更新 inspectionStatue 字段
+          },
+          where: 'uid = ?',
+          whereArgs: [uid],
+        ) >
+        0;
+  }
+
   Future<int> deleteDataInspectionRecord(String uid) async {
     return await delete(
       'DataInspectionRecord',

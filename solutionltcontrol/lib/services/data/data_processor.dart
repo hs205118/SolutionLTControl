@@ -97,9 +97,9 @@ class SimpleDataProcessor extends ChangeNotifier {
     return true;
   }
 
-  Future<bool> submitInspection() async {
+  Future<bool> submitInspection(String strInspectionUId) async {
     //最终完成测试
-    return true;
+    return await storage.submitInspection(strInspectionUId);
   }
 
   //创建一个测试点也返回一个Id便于UI切换测试点
