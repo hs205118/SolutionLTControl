@@ -115,7 +115,7 @@ class AppDatabase {
         inspecetionPerson TEXT,
         inspecetionName TEXT,
         inspecetionMark TEXT,
-        inspecetionStatue INTEGER
+        inspectionStatue INTEGER
       )
     ''');
 
@@ -398,11 +398,19 @@ class AppDatabase {
     int page = 0,
     int pageSize = 20,
   }) async {
+    String finalWhere = 'inspectionStatue = 1';
+    List<dynamic> finalWhereArgs = [];
+
+    if (where != null && where.isNotEmpty) {
+      finalWhere = '$finalWhere AND ($where)'; // 将现有的where用括号括起来，避免逻辑问题
+      finalWhereArgs.addAll(whereArgs ?? []);
+    }
+
     final offset = page * pageSize;
     final maps = await query(
       'DataInspectionRecord',
-      where: where,
-      whereArgs: whereArgs,
+      where: finalWhere,
+      whereArgs: finalWhereArgs,
       orderBy: 'inspectionTime DESC', // 按巡检时间倒序
       limit: pageSize,
       offset: offset,
@@ -443,11 +451,19 @@ class AppDatabase {
         ? whereConditions.join(' AND ')
         : null;
 
+    String finalWhere = 'inspectionStatue = 1';
+    List<dynamic> finalWhereArgs = [];
+
+    if (whereClause != null && whereClause.isNotEmpty) {
+      finalWhere = '$finalWhere AND ($whereClause)'; // 将现有的where用括号括起来，避免逻辑问题
+      finalWhereArgs.addAll(whereArgs ?? []);
+    }
+
     final result = await query(
       'DataInspectionRecord',
       columns: ['COUNT(*) as count'],
-      where: whereClause,
-      whereArgs: whereArgs.isNotEmpty ? whereArgs : null,
+      where: finalWhere,
+      whereArgs: finalWhereArgs.isNotEmpty ? finalWhereArgs : null,
     );
 
     return result.isNotEmpty ? result.first['count'] as int : 0;
@@ -458,10 +474,18 @@ class AppDatabase {
     String? where,
     List<dynamic>? whereArgs,
   }) async {
+    String finalWhere = 'inspectionStatue = 1';
+    List<dynamic> finalWhereArgs = [];
+
+    if (where != null && where.isNotEmpty) {
+      finalWhere = '$finalWhere AND ($where)'; // 将现有的where用括号括起来，避免逻辑问题
+      finalWhereArgs.addAll(whereArgs ?? []);
+    }
+
     final maps = await query(
       'DataInspectionRecord', // 假设表名，请根据实际情况调整
-      where: where,
-      whereArgs: whereArgs,
+      where: finalWhere,
+      whereArgs: finalWhereArgs,
     );
     return maps.map((map) => DataInspectionRecordEntity.fromMap(map)).toList();
   }
