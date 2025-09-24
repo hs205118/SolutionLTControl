@@ -1,7 +1,7 @@
 import 'data_base_packet_entity.dart';
 
 class DataInspectionPacketEntity extends DataBasePacketEntity {
-  String? dataInspectionRecordUId;
+  String? dataInspectionPointUId;
 
   DataInspectionPacketEntity({
     super.uid,
@@ -14,7 +14,7 @@ class DataInspectionPacketEntity extends DataBasePacketEntity {
     super.uniteName,
     super.decimalPlaces,
     super.value,
-    this.dataInspectionRecordUId,
+    this.dataInspectionPointUId,
   });
 
   @override
@@ -30,14 +30,14 @@ class DataInspectionPacketEntity extends DataBasePacketEntity {
       'uniteName': uniteName,
       'decimalPlaces': decimalPlaces,
       'value': value,
-      'dataInspectionRecordUId': dataInspectionRecordUId,
+      'dataInspectionPointUId': dataInspectionPointUId,
     };
   }
 
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    dataInspectionRecordUId = map['dataInspectionRecordUId'];
+    dataInspectionPointUId = map['dataInspectionPointUId'];
   }
 
   factory DataInspectionPacketEntity.fromMap(Map<String, dynamic> map) {
