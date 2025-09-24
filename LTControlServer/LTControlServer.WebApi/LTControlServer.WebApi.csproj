@@ -261,6 +261,7 @@
     <Compile Include="Controllers\LanguagesController.cs" />
     <Compile Include="Controllers\SettingConfigController.cs" />
     <Compile Include="Controllers\UserController.cs" />
+    <Compile Include="Controllers\VerifyServerController.cs" />
     <Compile Include="Core\SwaggerIgnoreFilter.cs" />
     <Compile Include="Helpers\JwtHelper.cs" />
     <Compile Include="Models\ApplyDto.cs" />
