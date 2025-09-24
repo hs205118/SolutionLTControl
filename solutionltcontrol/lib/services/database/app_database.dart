@@ -101,20 +101,21 @@ class AppDatabase {
       )
     ''');
 
-    // 创建数据检查数据包表
+    // 创建数据检查记录表
     await db.execute('''
-      CREATE TABLE DataInspectionPacket(
+      CREATE TABLE DataInspectionRecord(
         uid TEXT PRIMARY KEY,
         createTime TEXT,
         updateTime TEXT,
         deleteFlag INTEGER,
-        mtCode INTEGER,
-        mtName TEXT,
-        uniteCode INTEGER,
-        uniteName TEXT,
-        decimalPlaces INTEGER,
-        value REAL,
-        dataInspectionRecordUId TEXT
+        dataInsepectionClassificationUid TEXT,
+        photo BLOB,
+        inspectionTime TEXT,
+        location TEXT,
+        inspecetionPerson TEXT,
+        inspecetionName TEXT,
+        inspecetionMark TEXT,
+        inspecetionStatue INTEGER
       )
     ''');
 
@@ -132,20 +133,20 @@ class AppDatabase {
       )
     ''');
 
-    // 创建数据检查记录表
+    // 创建数据检查数据包表
     await db.execute('''
-      CREATE TABLE DataInspectionRecord(
+      CREATE TABLE DataInspectionPacket(
         uid TEXT PRIMARY KEY,
         createTime TEXT,
         updateTime TEXT,
         deleteFlag INTEGER,
-        dataInsepectionClassificationUid TEXT,
-        photo BLOB,
-        inspectionTime TEXT,
-        location TEXT,
-        inspecetionPerson TEXT,
-        inspecetionName TEXT,
-        inspecetionMark TEXT
+        mtCode INTEGER,
+        mtName TEXT,
+        uniteCode INTEGER,
+        uniteName TEXT,
+        decimalPlaces INTEGER,
+        value REAL,
+        dataInspectionPointUId TEXT
       )
     ''');
   }
@@ -380,7 +381,7 @@ class AppDatabase {
         for (var point in record.points!) {
           point.packets = await getDataInspectionPackets(
             where:
-                'dataInspectionRecordUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+                'dataInspectionPointUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
             whereArgs: [point.uid],
           );
         }
