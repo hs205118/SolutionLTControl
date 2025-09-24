@@ -11,6 +11,9 @@
   "report": "数据报告",
   "profile": "个人中心",
   
+  "config_settings":"配置设置",
+  "config_update":"配置更新",
+  "data_sync":"同步数据",
   
   
   "not_logged_in": "未登录",
