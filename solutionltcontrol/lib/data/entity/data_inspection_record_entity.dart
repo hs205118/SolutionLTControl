@@ -12,7 +12,7 @@ class DataInspectionRecordEntity extends BaseEntity {
   String? inspecetionMark;
 
   ///巡检状态：0：新建（监测中）   1：监测完成
-  int? inspecetionStatue;
+  int? inspectionStatue;
   List<DataInspectionPointEntity>? points;
 
   DataInspectionRecordEntity({
@@ -20,6 +20,7 @@ class DataInspectionRecordEntity extends BaseEntity {
     super.createTime,
     super.updateTime,
     super.deleteFlag,
+    this.inspectionStatue,
     this.dataInsepectionClassificationUid,
     this.photo,
     this.inspectionTime,
@@ -27,7 +28,6 @@ class DataInspectionRecordEntity extends BaseEntity {
     this.inspecetionPerson,
     this.inspecetionName,
     this.inspecetionMark,
-    this.inspecetionStatue,
   });
 
   @override
@@ -44,7 +44,7 @@ class DataInspectionRecordEntity extends BaseEntity {
       'inspecetionPerson': inspecetionPerson,
       'inspecetionName': inspecetionName,
       'inspecetionMark': inspecetionMark,
-      'inspecetionStatue': inspecetionStatue,
+      'inspectionStatue': inspectionStatue,
     };
   }
 
@@ -60,7 +60,7 @@ class DataInspectionRecordEntity extends BaseEntity {
     inspecetionPerson = map['inspecetionPerson'];
     inspecetionName = map['inspecetionName'];
     inspecetionMark = map['inspecetionMark'];
-    inspecetionStatue = map['inspecetionStatue'];
+    inspectionStatue = map['inspectionStatue'];
   }
 
   factory DataInspectionRecordEntity.fromMap(Map<String, dynamic> map) {
