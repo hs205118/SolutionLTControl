@@ -12,6 +12,10 @@ import '../../../config/theme_provider.dart';
 import '../../../config/app_theme.dart';
 
 import '../../../config/app_config.dart';
+import 'widgets/url_setting_dialog.dart';
+import 'widgets/config_upgrade_page.dart';
+import '../../../data/repositories/settings_repository_impl.dart';
+import '../../../data/repositories/settings_config.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -22,6 +26,9 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
+  int _tapCount = 0;
+  DateTime? _lastTapTime;
+
   @override
   Widget build(BuildContext context) {
     return Consumer3<UserProvider, LanguageProvider, ThemeProvider>(
@@ -118,6 +125,7 @@ class _ProfilePageState extends State<ProfilePage> {
             leading: const Icon(Icons.language),
             title: Text(languageProvider.translate('settings')),
             //subtitle: Text(languageProvider.translate('current_language')),
+            onTap: _onTileTap,
           ),
           const Divider(),
           // 当前语言显示
@@ -164,9 +172,16 @@ class _ProfilePageState extends State<ProfilePage> {
           const Divider(),
           // 当前主题显示，点击弹出选择
           ListTile(
-            title: Text(languageProvider.translate('current_theme')),
+            title: Text(languageProvider.translate('config_settings')),
             trailing: Icon(Icons.arrow_forward_ios),
             onTap: () => _showSettingConfigPage(),
+          ),
+          const Divider(),
+          //更新配置
+          ListTile(
+            title: Text(languageProvider.translate('config_update')),
+            trailing: Icon(Icons.arrow_forward_ios),
+            onTap: () => _showConfigUpgradePage(),
           ),
           const Divider(),
           ListTile(
@@ -192,6 +207,22 @@ class _ProfilePageState extends State<ProfilePage> {
         ],
       ),
     );
+  }
+
+  void _onTileTap() {
+    final now = DateTime.now();
+    if (_lastTapTime == null ||
+        now.difference(_lastTapTime!) > const Duration(seconds: 1)) {
+      // 超过2秒，重置计数
+      _tapCount = 0;
+    }
+    _lastTapTime = now;
+    _tapCount++;
+
+    if (_tapCount >= 10) {
+      _tapCount = 0;
+      showUrlSettingDialog(context);
+    }
   }
 
   // 显示主题选择对话框
@@ -248,6 +279,16 @@ class _ProfilePageState extends State<ProfilePage> {
       MaterialPageRoute(
         builder: (context) =>
             LanguagePacksPage(languageProvider: languageProvider),
+      ),
+    );
+  }
+
+  void _showConfigUpgradePage() async {
+    final settingsRepository = context.read<SettingsRepositoryImpl>();
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) =>
+            ConfigUpgradePage(settingsRepository: settingsRepository),
       ),
     );
   }

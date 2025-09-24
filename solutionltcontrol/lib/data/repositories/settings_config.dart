@@ -128,11 +128,13 @@ class DeviceConfig {
 }
 
 class SettingsConfig {
+  final String version;
   final List<DeviceConfig> deviceList;
 
-  SettingsConfig({required this.deviceList});
+  SettingsConfig({required this.deviceList, required this.version});
 
   factory SettingsConfig.fromJson(Map<String, dynamic> json) => SettingsConfig(
+    version: json['version'] ?? "0.0.1",
     deviceList: (json['ListDevices'] as List? ?? [])
         .map((e) => DeviceConfig.fromJson(e as Map<String, dynamic>))
         .toList(),
@@ -144,11 +146,15 @@ class SettingsConfig {
 
   SettingsConfig copyWith({
     String? urlServer,
+    String? version,
     List<DeviceConfig>? deviceList,
     String? language,
     int? themeIndex,
   }) {
-    return SettingsConfig(deviceList: deviceList ?? this.deviceList);
+    return SettingsConfig(
+      version: version ?? this.version,
+      deviceList: deviceList ?? this.deviceList,
+    );
   }
 
   @override
@@ -156,6 +162,7 @@ class SettingsConfig {
       identical(this, other) ||
       other is SettingsConfig &&
           runtimeType == other.runtimeType &&
+          version == other.version &&
           _listEquals(deviceList, other.deviceList);
 
   bool _listEquals(List<DeviceConfig> a, List<DeviceConfig> b) {
