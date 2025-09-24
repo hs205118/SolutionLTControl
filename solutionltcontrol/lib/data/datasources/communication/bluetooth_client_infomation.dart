@@ -22,7 +22,7 @@ Future<List<BluetoothDeviceInfo>> getBluetoothDevices() async {
   List<BluetoothDeviceInfo> devices = [];
 
   try {
-    if (true || Platform.isWindows) {
+    if (Platform.isWindows) {
       // Windows 平台必须使用 flutter_blue_plus_windows
       await fb_plus.FlutterBluePlus.startScan(
         timeout: const Duration(seconds: 4),
