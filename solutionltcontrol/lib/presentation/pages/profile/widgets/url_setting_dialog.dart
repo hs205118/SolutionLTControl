@@ -94,7 +94,7 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
 
   // 处理URL验证和保存
   Future<void> _handleUrlValidation() async {
-    final url = _urlController.text.trim();
+    final url = _urlController.text.trim()..replaceAll(RegExp(r'/+$'), '');
 
     // 清除之前的错误信息
     setState(() {

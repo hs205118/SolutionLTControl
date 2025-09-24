@@ -8,7 +8,8 @@ class AppConfig {
   // 内存缓存
   String _language = 'en';
   int _themeIndex = 0;
-  String _urlServer = 'http://localhost:37297/api';
+  //String _urlServer = 'http://localhost:37297';
+  String _urlServer = 'http://8.148.231.141:6688';
   bool _syncData = false;
 
   // SharedPreferences 初始化
