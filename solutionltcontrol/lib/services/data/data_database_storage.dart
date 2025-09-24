@@ -131,6 +131,12 @@ class DatabaseDataStorage implements BaseDataStorage {
   }
 
   @override
+  Future<bool> submitInspection(String strInspectionUId) async {
+    //最终完成测试
+    return await _db.updateInspectionStatus(strInspectionUId, 1);
+  }
+
+  @override
   Future<void> saveData(ParsedData data) async {
     _list.add(data);
   }
