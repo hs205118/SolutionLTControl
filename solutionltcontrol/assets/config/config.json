@@ -1,5 +1,6 @@
 ﻿{
   "version":"1.0.0",
+  "Tag":"LTConfig",
   "ListDevices": [
     {
       "DeviceCode": 1,
