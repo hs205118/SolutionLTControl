@@ -64,6 +64,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                 {
                     Id = d.Id,
                     UId = d.UId,
+                    Version = d.Version,
                     FileName = d.FileName,
                     CreateDateTime = d.CreateDateTime,
                     IsDeleted = d.IsDeleted

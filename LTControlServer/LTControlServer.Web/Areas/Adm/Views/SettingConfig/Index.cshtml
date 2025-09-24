@@ -28,6 +28,7 @@
                             + e.FileName + '</a>';
                     }, name: "FileName", orderable: true
                 },
+                { data: "Version", name: "Version", orderable: true },
                 {
                     data: function(e) {
                         return e.CreateDateTime.toString().getDate();
@@ -93,6 +94,9 @@
                         </th>
                         <th>
                             名字
+                        </th>
+                        <th>
+                            版本
                         </th>
                         <th>
                             创建日期
