@@ -23,6 +23,25 @@ namespace LTControlServer.WebApi.Controllers
         }
 
         /// <summary>
+        /// 获取服务器版本号
+        /// </summary>
+        /// <returns></returns>
+        [HttpGet]
+        [Route("api/settingConfig/version")]
+        public HttpResponseMessage Version()
+        {
+            var vLanguage = settingConfigService.Query(s => !s.IsDeleted,
+                    item => item.CreateDateTime, false)
+                .FirstOrDefault();
+            if(vLanguage == null)
+            {
+                return RetuenJson(new { success = false, message = "NoData" });
+            }
+
+            return RetuenJson(new { success = true, version = vLanguage.Version, message = "" });
+        }
+
+        /// <summary>
         /// 
         /// </summary>
         /// <returns></returns>
@@ -41,17 +60,11 @@ namespace LTControlServer.WebApi.Controllers
         /// </summary>
         /// <param name="uId"></param>
         /// <returns></returns>
-        [Route("api/settingConfig/download/{uId}")]
+        [Route("api/settingConfig/download")]
         [HttpGet]
-        public HttpResponseMessage DownloadLanguagePack(string uId)
+        public HttpResponseMessage DownloadLanguagePack()
         {
-            if (string.IsNullOrEmpty(uId))
-            {
-                return Request.CreateResponse(HttpStatusCode.BadRequest,
-                    new { success = false, message = "参数无效" });
-            }
-
-            var vFind = settingConfigService.GetOne(s => !s.IsDeleted && s.UId == uId);
+            var vFind = settingConfigService.GetOne(s => !s.IsDeleted);
             if (vFind == null)
             {
                 return Request.CreateResponse(HttpStatusCode.BadRequest,
