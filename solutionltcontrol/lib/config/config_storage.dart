@@ -20,7 +20,7 @@ class ConfigStorage {
     final prefs = await SharedPreferences.getInstance();
     final jsonString = prefs.getString(_alarmConfigKey);
     if (jsonString == null) return [];
-    print(jsonString + "::::");
+    //print(jsonString + "::::");
     final jsonList = json.decode(jsonString) as List;
     return jsonList.map((json) => AlarmConfig.fromJson(json)).toList();
   }

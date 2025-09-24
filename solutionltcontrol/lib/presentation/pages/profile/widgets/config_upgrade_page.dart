@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:solutionltcontrol/config/app_config.dart';
 import '../../../../data/repositories/settings_repository_impl.dart';
 import '../../../../data/repositories/settings_config.dart';
 
@@ -43,8 +44,7 @@ class _ConfigUpgradePageState extends State<ConfigUpgradePage> {
   // 获取服务器URL
   Future<String?> _getServerUrl() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      return prefs.getString('server_url');
+      return AppConfig.instance.urlServer;
     } catch (e) {
       return null;
     }
@@ -71,8 +71,8 @@ class _ConfigUpgradePageState extends State<ConfigUpgradePage> {
 
       // 构建版本检查URL
       final versionUrl =
-          '${serverUrl..replaceAll(RegExp(r'/+$'), '')}/api/config/version';
-
+          '${serverUrl..replaceAll(RegExp(r'/+$'), '')}/api/settingConfig/version';
+      print("request:" + versionUrl);
       // 请求服务器版本信息
       final response = await http
           .get(
@@ -83,6 +83,9 @@ class _ConfigUpgradePageState extends State<ConfigUpgradePage> {
 
       if (response.statusCode == 200) {
         final versionData = json.decode(response.body) as Map<String, dynamic>;
+        if (versionData['success'] == false) {
+          throw Exception('服务器返回失败');
+        }
         _latestVersion = versionData['version'] as String?;
 
         if (_latestVersion == null) {
@@ -141,7 +144,7 @@ class _ConfigUpgradePageState extends State<ConfigUpgradePage> {
     try {
       final serverUrl = await _getServerUrl();
       final configUrl =
-          '${serverUrl!..replaceAll(RegExp(r'/+$'), '')}/api/config/download';
+          '${serverUrl!..replaceAll(RegExp(r'/+$'), '')}/api/settingConfig/download';
 
       final request = http.Request('GET', Uri.parse(configUrl));
       final streamedResponse = await request.send();

@@ -32,12 +32,14 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
   }
 
   Future<void> _loadConfigs() async {
+    print("111=============================");
     final settingsRepository = context.read<SettingsRepositoryImpl>();
+    print("222=============================");
     final savedConfigs = await ConfigStorage.loadAlarmConfigs();
+    print("3333=============================");
     final deviceList = settingsRepository.currentConfig.deviceList;
-
+    print("4444=============================");
     if (deviceList.isEmpty) {
-      print('Warning: Device list is empty!');
       setState(() {
         alarmConfigs.clear();
         _disposeControllers(); // 清理所有控制器
@@ -46,7 +48,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
     }
 
     _disposeControllers(); // 在重新加载前，先清空并释放旧的控制器
-
+    print("55555=============================");
     setState(() {
       alarmConfigs = deviceList.map((device) {
         deviceNames[device.deviceCode] = device.deviceName;
@@ -74,6 +76,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
         return savedConfig;
       }).toList();
     });
+    print("666666=============================");
   }
 
   // 辅助方法，用于释放所有TextEditingController

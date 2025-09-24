@@ -87,7 +87,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
     try {
       final response = await http.post(
-        Uri.parse(AppConfig.instance.urlServer + '/auth/register'),
+        Uri.parse(AppConfig.instance.urlServer + '/api/auth/register'),
         headers: {'Content-Type': 'application/json'},
         body: json.encode({
           'UserCode': _accountController.text,

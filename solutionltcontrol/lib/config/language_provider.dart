@@ -396,7 +396,9 @@ class LanguageProvider extends ChangeNotifier {
     try {
       final response = await http
           .get(
-            Uri.parse(AppConfig.instance.urlServer + '/languages/getLanguaes'),
+            Uri.parse(
+              AppConfig.instance.urlServer + '/api/languages/getLanguaes',
+            ),
             headers: {'Content-Type': 'application/json'},
           )
           .timeout(Duration(seconds: 30));
@@ -458,13 +460,13 @@ class LanguageProvider extends ChangeNotifier {
       print(
         "下载URL:" +
             AppConfig.instance.urlServer +
-            '/languages/download/${languagePack.uId}',
+            '/api/languages/download/${languagePack.uId}',
       );
       final response = await http
           .get(
             Uri.parse(
               AppConfig.instance.urlServer +
-                  '/languages/download/${languagePack.uId}',
+                  '/api/languages/download/${languagePack.uId}',
             ),
             headers: {'Content-Type': 'application/json'},
           )

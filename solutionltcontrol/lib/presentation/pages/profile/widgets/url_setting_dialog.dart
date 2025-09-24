@@ -54,8 +54,8 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
   Future<bool> _testUrlConnection(String url) async {
     try {
       final fullUrl = url.endsWith('/')
-          ? '${url}verifyServer/verify'
-          : '$url/verifyServer/verify';
+          ? '${url}api/verifyServer/verify'
+          : '$url/api/verifyServer/verify';
 
       final uri = Uri.parse(fullUrl);
       final response = await http
