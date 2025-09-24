@@ -13,7 +13,7 @@ class SettingsRepositoryImpl extends ChangeNotifier {
   SettingsRepositoryImpl(this.filePath);
 
   @override
-  SettingsConfig get currentConfig => _config;
+  get currentConfig => _config;
 
   @override
   Future<SettingsConfig> loadConfig() async {
@@ -23,7 +23,7 @@ class SettingsRepositoryImpl extends ChangeNotifier {
       _config = SettingsConfig.fromJson(jsonMap);
     } catch (e) {
       print('加载配置文件失败: $e');
-      _config = SettingsConfig(deviceList: []);
+      _config = SettingsConfig(version: "0.0.1", deviceList: []);
     }
     notifyListeners(); // 🔔 通知外部
     return _config;
