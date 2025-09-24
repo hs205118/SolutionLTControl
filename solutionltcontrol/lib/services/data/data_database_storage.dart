@@ -121,6 +121,8 @@ class DatabaseDataStorage implements BaseDataStorage {
     String strInspectionUId = const Uuid().v4();
     DataInspectionRecordEntity curRecord = new DataInspectionRecordEntity(
       uid: strInspectionUId,
+      //新建
+      inspecetionStatue: 0,
     );
     if (await _db.insertDataInspectionRecord(curRecord) <= 0) {
       return "";
