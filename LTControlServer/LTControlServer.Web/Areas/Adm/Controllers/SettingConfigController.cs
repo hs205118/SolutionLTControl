@@ -103,14 +103,21 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                 }
                 catch
                 {
-                    return Json(new { success = false, message = "不是JSON格式" });
+                    return Json(new { Success = false, Message = "不是JSON格式" });
                 }
                 string strVersion = obj["version"]?.ToString();
 
                 if (strVersion == null)
                 {
-                    return Json(new { success = false, message = "缺少字段version" });
+                    return Json(new { Success = false, Message = "缺少字段version" });
                 }
+                string strTag = obj["Tag"]?.ToString();
+
+                if (strTag == null || strTag != "LTConfig")
+                {
+                    return Json(new { Success = false, Message = "缺少字段Tag" });
+                }
+
                 string strPathName = Path.GetFileName(strSaveFilePath);
                 var model = settingConfigService.GetOne(item => !item.IsDeleted);
                 if (model == null)
