@@ -29,7 +29,7 @@ class _LoginPageState extends State<LoginPage> {
 
     try {
       final response = await http.post(
-        Uri.parse(AppConfig.instance.urlServer + '/auth/login'),
+        Uri.parse(AppConfig.instance.urlServer + '/api/auth/login'),
         headers: {'Content-Type': 'application/json'},
         body: json.encode({
           'UserCode': _usernameController.text,

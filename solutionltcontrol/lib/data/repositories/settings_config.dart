@@ -141,6 +141,7 @@ class SettingsConfig {
   );
 
   Map<String, dynamic> toJson() => {
+    'version': version,
     'ListDevices': deviceList.map((e) => e.toJson()).toList(),
   };
 

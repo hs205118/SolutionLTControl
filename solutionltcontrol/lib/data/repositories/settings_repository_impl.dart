@@ -13,7 +13,7 @@ class SettingsRepositoryImpl extends ChangeNotifier {
   SettingsRepositoryImpl(this.filePath);
 
   @override
-  get currentConfig => _config;
+  SettingsConfig get currentConfig => _config;
 
   @override
   Future<SettingsConfig> loadConfig() async {
