@@ -33,7 +33,7 @@ class _ReportPageState extends State<ReportPage>
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 2,
       child: Scaffold(
         appBar: AppBar(
           title: const Text("报表"),

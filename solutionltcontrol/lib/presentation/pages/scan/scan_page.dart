@@ -32,7 +32,7 @@ class _ScanPageState extends State<ScanPage>
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 2,
       child: Scaffold(
         appBar: AppBar(
           title: const Text("扫描设备"),
