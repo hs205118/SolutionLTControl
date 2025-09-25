@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:solutionltcontrol/data/entity/data_collection_packet_entity.dart';
 import 'package:solutionltcontrol/data/entity/data_inspection_classification_entity.dart';
 import 'package:solutionltcontrol/data/entity/data_inspection_record_entity.dart';
 
+import '../../data/entity/data_inspection_packet_entity.dart';
+import '../../data/entity/data_inspection_point_entity.dart';
 import 'data_storage.dart';
 import 'package:uuid/uuid.dart';
 import '../../data/models/parsed_data.dart';
@@ -146,4 +149,228 @@ class DatabaseDataStorage implements BaseDataStorage {
 
   @override
   Future<void> clear() async => _list.clear();
+
+  // 获取最近一次状态为0的巡检记录
+  @override
+  Future<Map<String, dynamic>?> getLastUnfinishedInspection() async {
+    try {
+      final maps = await _db.query(
+        'DataInspectionRecord',
+        where:
+            'inspectionStatue = 0 AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        orderBy: 'createTime DESC',
+        limit: 1,
+      );
+
+      if (maps.isNotEmpty) {
+        return maps.first;
+      }
+      return null;
+    } catch (e) {
+      debugPrint("获取未完成巡检记录失败: $e");
+      return null;
+    }
+  }
+
+  // 获取巡检的测试点列表
+  @override
+  Future<List<Map<String, dynamic>>?> getTestPointsForInspection(
+    String inspectionId,
+  ) async {
+    try {
+      final maps = await _db.query(
+        'DataInspectionPoint',
+        where:
+            'dataInspectionRecordUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        whereArgs: [inspectionId],
+        orderBy: 'pointOrder ASC',
+      );
+
+      return maps;
+    } catch (e) {
+      debugPrint("获取测试点失败: $e");
+      return null;
+    }
+  }
+
+  // 获取测试点的测试数据
+  @override
+  Future<List<Map<String, dynamic>>?> getTestDataForPoint(
+    String testPointId,
+  ) async {
+    try {
+      final maps = await _db.query(
+        'DataInspectionPacket',
+        where:
+            'dataInspectionPointUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        whereArgs: [testPointId],
+        orderBy: 'createTime ASC',
+      );
+
+      return maps;
+    } catch (e) {
+      debugPrint("获取测试数据失败: $e");
+      return null;
+    }
+  }
+
+  // 更新巡检信息
+  @override
+  Future<void> updateInspection(
+    String inspectionId,
+    Map<String, dynamic> data,
+  ) async {
+    try {
+      final updateData = <String, dynamic>{
+        'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
+      };
+
+      // 添加传入的数据
+      if (data['name'] != null) updateData['inspecetionName'] = data['name'];
+      if (data['inspector'] != null)
+        updateData['inspecetionPerson'] = data['inspector'];
+      if (data['address'] != null) updateData['location'] = data['address'];
+      if (data['photo'] != null) updateData['photo'] = data['photo'];
+
+      await _db.update(
+        'DataInspectionRecord',
+        updateData,
+        where: 'uid = ?',
+        whereArgs: [inspectionId],
+      );
+    } catch (e) {
+      debugPrint("更新巡检信息失败: $e");
+      throw Exception("更新巡检信息失败: $e");
+    }
+  }
+
+  // 创建测试点
+  @override
+  Future<String> createTestPoint(String inspectionId, String pointName) async {
+    try {
+      final testPointId = const Uuid().v4();
+
+      final entity = DataInspectionPointEntity(
+        uid: testPointId,
+        dataInspectionRecordUId: inspectionId,
+        pointName: pointName,
+        pointMark: '',
+        pointOrder: 0,
+      );
+
+      final result = await _db.insertDataInspectionPoint(entity);
+      if (result > 0) {
+        return testPointId;
+      }
+      return '';
+    } catch (e) {
+      debugPrint("创建测试点失败: $e");
+      return '';
+    }
+  }
+
+  // 创建测试数据
+  @override
+  Future<void> createTestData(
+    String testPointId,
+    DateTime receiveTime,
+    double value,
+    String id,
+  ) async {
+    try {
+      final entity = DataInspectionPacketEntity(
+        uid: id,
+        mtCode: 0,
+        mtName: '',
+        uniteCode: 0,
+        uniteName: '',
+        decimalPlaces: 2,
+        value: value,
+        dataInspectionPointUId: testPointId,
+      );
+
+      await _db.insertDataInspectionPacket(entity);
+    } catch (e) {
+      debugPrint("创建测试数据失败: $e");
+      throw Exception("创建测试数据失败: $e");
+    }
+  }
+
+  // 删除测试数据
+  @override
+  Future<void> deleteTestData(String dataId) async {
+    try {
+      await _db.update(
+        'DataInspectionPacket',
+        {
+          'deleteFlag': 1,
+          'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
+        },
+        where: 'uid = ?',
+        whereArgs: [dataId],
+      );
+    } catch (e) {
+      debugPrint("删除测试数据失败: $e");
+      throw Exception("删除测试数据失败: $e");
+    }
+  }
+
+  // 删除巡检（包括相关的测试点和测试数据）
+  @override
+  Future<void> deleteInspection(String inspectionId) async {
+    try {
+      await _lock.synchronized(() async {
+        final db = await _db.database;
+
+        // 开始事务
+        await db.transaction((txn) async {
+          // 1. 先获取所有测试点
+          final testPoints = await txn.query(
+            'DataInspectionPoint',
+            columns: ['uid'],
+            where: 'dataInspectionRecordUId = ?',
+            whereArgs: [inspectionId],
+          );
+
+          // 2. 删除所有测试数据
+          for (var point in testPoints) {
+            await txn.update(
+              'DataInspectionPacket',
+              {
+                'deleteFlag': 1,
+                'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
+              },
+              where: 'dataInspectionPointUId = ?',
+              whereArgs: [point['uid']],
+            );
+          }
+
+          // 3. 删除所有测试点
+          await txn.update(
+            'DataInspectionPoint',
+            {
+              'deleteFlag': 1,
+              'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
+            },
+            where: 'dataInspectionRecordUId = ?',
+            whereArgs: [inspectionId],
+          );
+
+          // 4. 删除巡检记录
+          await txn.update(
+            'DataInspectionRecord',
+            {
+              'deleteFlag': 1,
+              'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
+            },
+            where: 'uid = ?',
+            whereArgs: [inspectionId],
+          );
+        });
+      });
+    } catch (e) {
+      debugPrint("删除巡检失败: $e");
+      throw Exception("删除巡检失败: $e");
+    }
+  }
 }

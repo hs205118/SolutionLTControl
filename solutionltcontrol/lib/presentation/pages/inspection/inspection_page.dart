@@ -78,6 +78,12 @@ class _InspectionPageState extends State<InspectionPage> {
   int? currentCollectingPointIndex; // 当前正在采集的测试点索引
 
   @override
+  void initState() {
+    super.initState();
+    _loadLastUnfinishedInspection();
+  }
+
+  @override
   void dispose() {
     _nameController.dispose();
     _inspectorController.dispose();
@@ -85,9 +91,109 @@ class _InspectionPageState extends State<InspectionPage> {
     super.dispose();
   }
 
+  // 加载最近一次未完成的巡检记录
+  void _loadLastUnfinishedInspection() async {
+    final processor = context.read<SimpleDataProcessor>();
+
+    try {
+      // 获取状态为0的最近一次巡检记录
+      final unfinishedInspection = await processor
+          .getLastUnfinishedInspection();
+
+      if (unfinishedInspection != null) {
+        setState(() {
+          strInspectionUId = unfinishedInspection['id'] ?? '';
+          currentInspection = InspectionInfo(
+            time: DateTime.parse(
+              unfinishedInspection['time'] ?? DateTime.now().toIso8601String(),
+            ),
+          );
+
+          _nameController.text = unfinishedInspection['name'] ?? '';
+          _inspectorController.text = unfinishedInspection['inspector'] ?? '';
+          _addressController.text = unfinishedInspection['address'] ?? '';
+
+          // 如果有照片路径，加载照片
+          if (unfinishedInspection['photo'] != null &&
+              unfinishedInspection['photo'].toString().isNotEmpty) {
+            final photoFile = File(unfinishedInspection['photo']);
+            if (photoFile.existsSync()) {
+              currentInspection!.photo = photoFile;
+            }
+          }
+        });
+
+        // 加载测试点和测试数据
+        await _loadTestPointsForInspection(strInspectionUId);
+      }
+    } catch (e) {
+      debugPrint("加载未完成巡检记录失败: $e");
+    }
+  }
+
+  // 加载巡检的测试点数据
+  Future<void> _loadTestPointsForInspection(String inspectionId) async {
+    final processor = context.read<SimpleDataProcessor>();
+
+    try {
+      final testPoints = await processor.getTestPointsForInspection(
+        inspectionId,
+      );
+
+      if (testPoints != null && testPoints.isNotEmpty) {
+        setState(() {
+          currentInspection!.testPoints.clear();
+
+          for (var testPointData in testPoints) {
+            final testPoint = TestPoint(
+              name: testPointData['name'] ?? '',
+              uId: testPointData['id'] ?? '',
+              isCollecting: false,
+              isExpanded: true,
+            );
+
+            // 加载该测试点的测试数据
+            _loadTestDataForPoint(testPoint, testPointData['id']);
+
+            currentInspection!.testPoints.add(testPoint);
+          }
+        });
+      }
+    } catch (e) {
+      debugPrint("加载测试点数据失败: $e");
+    }
+  }
+
+  // 加载测试点的测试数据
+  Future<void> _loadTestDataForPoint(
+    TestPoint testPoint,
+    String testPointId,
+  ) async {
+    final processor = context.read<SimpleDataProcessor>();
+
+    try {
+      final testDataList = await processor.getTestDataForPoint(testPointId);
+
+      if (testDataList != null && testDataList.isNotEmpty) {
+        for (var data in testDataList) {
+          final testData = TestData(
+            receiveTime: DateTime.parse(data['receiveTime']),
+            value: data['value']?.toDouble() ?? 0.0,
+            id:
+                data['id']?.toString() ??
+                DateTime.now().millisecondsSinceEpoch.toString(),
+          );
+          testPoint.data.add(testData);
+        }
+      }
+    } catch (e) {
+      debugPrint("加载测试数据失败: $e");
+    }
+  }
+
   // 创建新巡检
   void _createNewInspection(SimpleDataProcessor processor) async {
-    //添加一条数据到数据
+    //添加一条数据到数据库，状态为0
     strInspectionUId = await processor.createInspection();
     if (strInspectionUId == '') {
       showDialog(
@@ -116,22 +222,29 @@ class _InspectionPageState extends State<InspectionPage> {
 
   // 请求权限
   Future<bool> _requestPermissions() async {
-    /*
     // 请求相机权限
+    /*
     PermissionStatus cameraStatus = await Permission.camera.request();
 
     // 请求位置权限
     PermissionStatus locationStatus = await Permission.locationWhenInUse
         .request();
 
-    // 请求存储权限
-    PermissionStatus storageStatus = await Permission.storage.request();
+    if (cameraStatus != PermissionStatus.granted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('需要相机权限才能拍照')));
+      return false;
+    }
 
-    return cameraStatus == PermissionStatus.granted &&
-        locationStatus == PermissionStatus.granted &&
-        storageStatus == PermissionStatus.granted;
-        */
-    return false;
+    if (locationStatus != PermissionStatus.granted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('需要位置权限才能获取地理位置信息')));
+      return false;
+    }
+    */
+    return true;
   }
 
   // 保存巡检基本信息
@@ -150,10 +263,8 @@ class _InspectionPageState extends State<InspectionPage> {
 
     // 调用数据处理器保存信息
     try {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('待实现存储')));
-      //await processor.updateInspection(strInspectionUId, inspectionData);
+      await processor.updateInspection(strInspectionUId, inspectionData);
+      debugPrint("保存巡检信息成功");
     } catch (e) {
       debugPrint("保存巡检信息失败: $e");
       ScaffoldMessenger.of(
@@ -168,9 +279,6 @@ class _InspectionPageState extends State<InspectionPage> {
       // 检查并请求权限
       bool hasPermission = await _requestPermissions();
       if (!hasPermission) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('需要相机和位置权限才能拍照')));
         return;
       }
 
@@ -417,13 +525,13 @@ class _InspectionPageState extends State<InspectionPage> {
         // 开始当前测试点的采集
         point.isCollecting = true;
         currentCollectingPointIndex = pointIndex;
-        _simulateDataCollection(pointIndex);
+        _collectDataFromDevice(pointIndex);
       }
     });
   }
 
-  // 模拟数据收集
-  void _simulateDataCollection(int pointIndex) async {
+  // 从设备采集数据 - 使用真实设备数据
+  void _collectDataFromDevice(int pointIndex) async {
     final point = currentInspection!.testPoints[pointIndex];
     final processor = context.read<SimpleDataProcessor>();
 
@@ -443,34 +551,50 @@ class _InspectionPageState extends State<InspectionPage> {
           }
 
           // 找到对应的设备组
-          final deviceGroup = processor.listDeviceGroupData.firstWhere(
+          final deviceGroupIndex = processor.listDeviceGroupData.indexWhere(
             (device) => device.deviceGroupId == selectedDevice,
-            orElse: () => throw Exception("未找到设备组"),
           );
 
-          if (deviceGroup.data.isNotEmpty) {
-            var deviceData = deviceGroup.data.last;
+          if (deviceGroupIndex == -1) {
+            debugPrint("未找到设备组");
+            continue;
+          }
+
+          final device = processor.listDeviceGroupData[deviceGroupIndex];
+
+          if (device.data.isNotEmpty) {
+            var deviceData = device.data.last;
 
             // 从 deviceData 提取数值
             final value = deviceData.dValue;
 
+            final testData = TestData(
+              receiveTime: DateTime.now(),
+              value: value,
+              id: DateTime.now().millisecondsSinceEpoch.toString(),
+            );
+
             setState(() {
-              final testData = TestData(
-                receiveTime: DateTime.now(),
-                value: value,
-                id: DateTime.now().millisecondsSinceEpoch.toString(),
-              );
               point.data.add(testData);
             });
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('待添加存储到数据库XXXXX')));
+
             // 保存测试数据到数据库
-            //await processor.createTestPoint(
-            //  point.uId,
-            //   testData.receiveTime,
-            //   value,
-            // );
+            try {
+              await processor.createTestData(
+                point.uId,
+                testData.receiveTime,
+                value,
+                testData.id,
+              );
+              debugPrint("测试数据保存成功: ${testData.value}");
+            } catch (e) {
+              debugPrint("保存测试数据失败: $e");
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text('保存测试数据失败: $e')));
+            }
+          } else {
+            debugPrint("设备数据为空");
           }
         } catch (e) {
           debugPrint("获取设备数据失败: $e");
@@ -480,17 +604,48 @@ class _InspectionPageState extends State<InspectionPage> {
   }
 
   // 删除测试数据
-  void _deleteTestData(int pointIndex, String dataId) {
-    setState(() {
-      currentInspection!.testPoints[pointIndex].data.removeWhere(
-        (data) => data.id == dataId,
-      );
-    });
+  void _deleteTestData(int pointIndex, String dataId) async {
+    final processor = context.read<SimpleDataProcessor>();
+
+    try {
+      await processor.deleteTestData(dataId);
+      setState(() {
+        currentInspection!.testPoints[pointIndex].data.removeWhere(
+          (data) => data.id == dataId,
+        );
+      });
+      debugPrint("删除测试数据成功");
+    } catch (e) {
+      debugPrint("删除测试数据失败: $e");
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('删除测试数据失败: $e')));
+    }
   }
 
-  // 完成巡检
+  // 完成巡检（提交）
   void _completeInspection() async {
     if (currentInspection != null) {
+      // 检查是否有测试点
+      if (currentInspection!.testPoints.isEmpty) {
+        showDialog(
+          context: context,
+          builder: (BuildContext context) {
+            return AlertDialog(
+              title: Text('提示'),
+              content: Text('至少需要添加一个测试点才能完成巡检！'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text('确定'),
+                ),
+              ],
+            );
+          },
+        );
+        return;
+      }
+
       // 停止所有数据收集
       for (var point in currentInspection!.testPoints) {
         point.isCollecting = false;
@@ -502,10 +657,10 @@ class _InspectionPageState extends State<InspectionPage> {
       currentInspection!.inspector = _inspectorController.text;
       currentInspection!.address = _addressController.text;
 
-      // 更新巡检状态为完成
+      // 更新巡检状态为完成（状态改为1）
       final processor = context.read<SimpleDataProcessor>();
       try {
-        await processor.submitInspection(strInspectionUId); // 状态改为1表示完成
+        await processor.submitInspection(strInspectionUId);
 
         showDialog(
           context: context,
@@ -534,6 +689,43 @@ class _InspectionPageState extends State<InspectionPage> {
           context,
         ).showSnackBar(SnackBar(content: Text('完成巡检失败: $e')));
       }
+    }
+  }
+
+  // 取消巡检 - 删除当前巡检数据
+  void _cancelInspection() async {
+    if (strInspectionUId.isNotEmpty) {
+      final processor = context.read<SimpleDataProcessor>();
+
+      try {
+        // 停止所有采集
+        for (var point in currentInspection!.testPoints) {
+          point.isCollecting = false;
+        }
+        currentCollectingPointIndex = null;
+
+        // 删除巡检数据（包括测试点和测试数据）
+        await processor.deleteInspection(strInspectionUId);
+
+        setState(() {
+          currentInspection = null;
+          strInspectionUId = "";
+        });
+
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('已取消巡检并删除相关数据')));
+      } catch (e) {
+        debugPrint("取消巡检失败: $e");
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('取消巡检失败: $e')));
+      }
+    } else {
+      setState(() {
+        currentInspection = null;
+        strInspectionUId = "";
+      });
     }
   }
 
@@ -807,19 +999,7 @@ class _InspectionPageState extends State<InspectionPage> {
                   SizedBox(width: 8),
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: () {
-                        // 停止所有采集
-                        if (currentInspection != null) {
-                          for (var point in currentInspection!.testPoints) {
-                            point.isCollecting = false;
-                          }
-                          currentCollectingPointIndex = null;
-                        }
-                        setState(() {
-                          currentInspection = null;
-                          strInspectionUId = "";
-                        });
-                      },
+                      onPressed: _cancelInspection,
                       icon: Icon(Icons.cancel, size: 16),
                       label: Text('取消', style: TextStyle(fontSize: 12)),
                       style: ElevatedButton.styleFrom(
@@ -916,6 +1096,20 @@ class _InspectionPageState extends State<InspectionPage> {
                   TableRow(
                     decoration: BoxDecoration(color: Colors.grey[200]),
                     children: [
+                      Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Text(
+                          '时间',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Text(
+                          '数值',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
                       Padding(
                         padding: EdgeInsets.all(8),
                         child: Text(
