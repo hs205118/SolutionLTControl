@@ -102,15 +102,6 @@ class SimpleDataProcessor extends ChangeNotifier {
     return await storage.submitInspection(strInspectionUId);
   }
 
-  //创建一个测试点也返回一个Id便于UI切换测试点
-  Future<String> createTestPoint(
-    String strInspectionUId,
-    String strPointName,
-  ) async {
-    //创建的时候，应该是什么信息都没有
-    return "1";
-  }
-
   //更新当前巡检使用的是哪个设备Id的数据
   Future<bool> setInspectionDevice(
     String strInspectionUId,
@@ -127,5 +118,62 @@ class SimpleDataProcessor extends ChangeNotifier {
   ) async {
     //创建的时候，应该是什么信息都没有
     return true;
+  }
+
+  // 获取最近一次状态为0的巡检记录
+  Future<Map<String, dynamic>?> getLastUnfinishedInspection() async {
+    return await storage.getLastUnfinishedInspection();
+  }
+
+  // 获取巡检的测试点列表
+  Future<List<Map<String, dynamic>>?> getTestPointsForInspection(
+    String inspectionId,
+  ) async {
+    return await storage.getTestPointsForInspection(inspectionId);
+  }
+
+  // 获取测试点的测试数据
+  Future<List<Map<String, dynamic>>?> getTestDataForPoint(
+    String testPointId,
+  ) async {
+    return await storage.getTestDataForPoint(testPointId);
+  }
+
+  // 更新巡检信息
+  Future<void> updateInspection(
+    String inspectionId,
+    Map<String, dynamic> data,
+  ) async {
+    await storage.updateInspection(inspectionId, data);
+  }
+
+  // 创建测试点
+  //创建一个测试点也返回一个Id便于UI切换测试点
+  @override
+  Future<String> createTestPoint(
+    String strInspectionUId,
+    String strPointName,
+  ) async {
+    return await storage.createTestPoint(strInspectionUId, strPointName);
+  }
+
+  // 创建测试数据
+  Future<void> createTestData(
+    String testPointId,
+    DateTime receiveTime,
+    double value,
+    String id,
+  ) async {
+    await storage.createTestData(testPointId, receiveTime, value, id);
+  }
+
+  // 删除测试数据
+  Future<void> deleteTestData(String dataId) async {
+    await storage.deleteTestData(dataId);
+  }
+
+  // 删除巡检
+  Future<void> deleteInspection(String inspectionId) async {
+    await storage.deleteInspection(inspectionId);
   }
 }
