@@ -158,13 +158,28 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
                                 //    : Colors.red,
                               ),
                             ),
-                            trailing: ElevatedButton(
-                              onPressed: () => _showDisconnectDialog(device),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.red,
-                                foregroundColor: Colors.white,
-                              ),
-                              child: const Text("断开"),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ElevatedButton(
+                                  onPressed: () =>
+                                      _showDisconnectDialog(device),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.red,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  child: const Text("暂停"),
+                                ),
+                                ElevatedButton(
+                                  onPressed: () =>
+                                      _showDisconnectDialog(device),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.red,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  child: const Text("断开"),
+                                ),
+                              ],
                             ),
                           ),
                         );
@@ -226,6 +241,38 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
     }
   }
 
+  Future<void> _stopConnect(ICommManager manager) async {
+    try {
+      await widget.multi.stopManager(manager);
+      setState(() {
+        _networkDevices = widget.multi.getManager(
+          DeviceType.mock,
+          CommStatus.connected,
+        ); // 再取一次，刷新数据
+      });
+
+      _showMessage("断开连接成功");
+    } catch (e) {
+      _showMessage("断开连接失败: $e");
+    }
+  }
+
+  Future<void> _startConnect(ICommManager manager) async {
+    try {
+      await widget.multi.startManager(manager);
+      setState(() {
+        _networkDevices = widget.multi.getManager(
+          DeviceType.mock,
+          CommStatus.connected,
+        ); // 再取一次，刷新数据
+      });
+
+      _showMessage("断开连接成功");
+    } catch (e) {
+      _showMessage("断开连接失败: $e");
+    }
+  }
+
   Future<void> _disconnect(ICommManager manager) async {
     try {
       await widget.multi.disconnectManager(manager);
@@ -256,6 +303,10 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
       selectedDeviceConfig = deviceConfig;
       selectedUnitConfig = null; // 重置单位选择
     });
+  }
+
+  void _startStopConnect(ICommManager manager) {
+    //
   }
 
   void _showDisconnectDialog(ICommManager manager) {
