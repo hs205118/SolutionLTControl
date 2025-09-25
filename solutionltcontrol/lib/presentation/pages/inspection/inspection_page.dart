@@ -987,6 +987,17 @@ class _InspectionPageState extends State<InspectionPage> {
                   SizedBox(width: 8),
                   Expanded(
                     child: ElevatedButton.icon(
+                      onPressed: _addTestPoint,
+                      icon: Icon(Icons.add, size: 16),
+                      label: Text('导入测试点', style: TextStyle(fontSize: 12)),
+                      style: ElevatedButton.styleFrom(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton.icon(
                       onPressed: _completeInspection,
                       icon: Icon(Icons.check, size: 16),
                       label: Text('完成巡检', style: TextStyle(fontSize: 12)),

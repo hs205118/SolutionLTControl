@@ -30,6 +30,18 @@ class MultiCommManager {
     return true;
   }
 
+  Future<bool> stopManager(ICommManager manager) async {
+    await manager.stop();
+    manager.status = CommStatus.disconnectedAfterConnected;
+    return true;
+  }
+
+  Future<bool> startManager(ICommManager manager) async {
+    await manager.stop();
+    manager.status = CommStatus.disconnectedAfterConnected;
+    return true;
+  }
+
   Future<bool> removeManager(ICommManager manager) async {
     return _managers.remove(manager);
   }
