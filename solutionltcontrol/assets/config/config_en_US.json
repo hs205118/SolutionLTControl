@@ -1,0 +1,7403 @@
+﻿{
+	"VerifyTag":"LTConfig",
+  "Name": "English",
+  "Code": "en_US",
+  "Version":"1.0.0",
+  "ListDevices":[
+  {
+    "DevName": "Engine Tachometer",
+    "Code": 1,
+    "UnitLst": [
+      {
+        "Code": 113,
+        "Name": "RPM",
+        "Material": "21:42, Max hold"
+      },
+      {
+        "Code": 114,
+        "Name": "RPM",
+        "Material": "  :43, Max hold"
+      },
+      {
+        "Code": 115,
+        "Name": "RPM",
+        "Material": "22:44, Max hold"
+      },
+      {
+        "Code": 116,
+        "Name": "RPM",
+        "Material": "23:46, Max hold"
+      },
+      {
+        "Code": 117,
+        "Name": "RPM",
+        "Material": "  :41, Max hold"
+      },
+      {
+        "Code": 118,
+        "Name": "RPM",
+        "Material": "  :45, Max hold"
+      },
+      {
+        "Code": 119,
+        "Name": "RPM",
+        "Material": "24:48, Max hold"
+      },
+      {
+        "Code": 129,
+        "Name": "RPM",
+        "Material": "21:42, Instant"
+      },
+      {
+        "Code": 130,
+        "Name": "RPM",
+        "Material": "  :43, Instant"
+      },
+      {
+        "Code": 131,
+        "Name": "RPM",
+        "Material": "22:44, Instant"
+      },
+      {
+        "Code": 132,
+        "Name": "RPM",
+        "Material": "23:46, Instant"
+      },
+      {
+        "Code": 133,
+        "Name": "RPM",
+        "Material": "  :41, Instant"
+      },
+      {
+        "Code": 134,
+        "Name": "RPM",
+        "Material": "  :45, Instant"
+      },
+      {
+        "Code": 135,
+        "Name": "RPM",
+        "Material": "24:48, Instant"
+      }
+    ]
+  },
+  {
+    "DevName": "Moisture Meter ",
+    "Code": 3,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "%",
+        "Material": "Pin type, Code=00"
+      },
+      {
+        "Code": 17,
+        "Name": "%",
+        "Material": "Pin type, Code=01"
+      },
+      {
+        "Code": 18,
+        "Name": "%",
+        "Material": "Pin type, Code=02"
+      },
+      {
+        "Code": 19,
+        "Name": "%",
+        "Material": "Pin type, Code=03"
+      },
+      {
+        "Code": 20,
+        "Name": "%",
+        "Material": "Pin type, Code=04"
+      },
+      {
+        "Code": 21,
+        "Name": "%",
+        "Material": "Pin type, Code=05"
+      },
+      {
+        "Code": 22,
+        "Name": "%",
+        "Material": "Pin type, Code=06"
+      },
+      {
+        "Code": 23,
+        "Name": "%",
+        "Material": "Pin type, Code=07"
+      },
+      {
+        "Code": 24,
+        "Name": "%",
+        "Material": "Pin type, Code=08"
+      },
+      {
+        "Code": 25,
+        "Name": "%",
+        "Material": "Pin type, Code=09"
+      },
+      {
+        "Code": 32,
+        "Name": "%",
+        "Material": "Search type, Code=00"
+      },
+      {
+        "Code": 33,
+        "Name": "%",
+        "Material": "Search type, Code=01"
+      },
+      {
+        "Code": 34,
+        "Name": "%",
+        "Material": "Search type, Code=02"
+      },
+      {
+        "Code": 35,
+        "Name": "%",
+        "Material": "Search type, Code=03"
+      },
+      {
+        "Code": 36,
+        "Name": "%",
+        "Material": "Search type, Code=04"
+      },
+      {
+        "Code": 37,
+        "Name": "%",
+        "Material": "Search type, Code=05"
+      },
+      {
+        "Code": 38,
+        "Name": "%",
+        "Material": "Search type, Code=06"
+      },
+      {
+        "Code": 39,
+        "Name": "%",
+        "Material": "Search type, Code=07"
+      },
+      {
+        "Code": 40,
+        "Name": "%",
+        "Material": "Search type, Code=08"
+      },
+      {
+        "Code": 41,
+        "Name": "%",
+        "Material": "Search type, Code=09"
+      },
+      {
+        "Code": 48,
+        "Name": "%",
+        "Material": "Search type, Code=10"
+      },
+      {
+        "Code": 49,
+        "Name": "%",
+        "Material": "Search type, Code=11"
+      },
+      {
+        "Code": 50,
+        "Name": "%",
+        "Material": "Search type, Code=12"
+      },
+      {
+        "Code": 51,
+        "Name": "%",
+        "Material": "Search type, Code=13"
+      },
+      {
+        "Code": 52,
+        "Name": "%",
+        "Material": "Search type, Code=14"
+      },
+      {
+        "Code": 53,
+        "Name": "%",
+        "Material": "Search type, Code=15"
+      },
+      {
+        "Code": 54,
+        "Name": "%",
+        "Material": "Search type, Code=16"
+      },
+      {
+        "Code": 55,
+        "Name": "%",
+        "Material": "Search type, Code=17"
+      },
+      {
+        "Code": 56,
+        "Name": "%",
+        "Material": "Search type, Code=18"
+      },
+      {
+        "Code": 57,
+        "Name": "%",
+        "Material": "Search type, Code=19"
+      },
+      {
+        "Code": 64,
+        "Name": "%",
+        "Material": "Search type, Code=20"
+      },
+      {
+        "Code": 80,
+        "Name": "%",
+        "Material": "Moisture Content"
+      },
+      {
+        "Code": 96,
+        "Name": "℃",
+        "Material": "Temperature"
+      },
+      {
+        "Code": 112,
+        "Name": "℉",
+        "Material": "Temperature"
+      },
+      {
+        "Code": 0,
+        "Name": "%",
+        "Material": "Pin type, Code=10"
+      },
+      {
+        "Code": 1,
+        "Name": "%",
+        "Material": "Pin type, Code=11"
+      },
+      {
+        "Code": 2,
+        "Name": "%",
+        "Material": "Pin type, Code=12"
+      }
+    ]
+  },
+  {
+    "DevName": "Sound Level Meter",
+    "Code": 4,
+    "UnitLst": [
+      {
+        "Code": 7,
+        "Name": "",
+        "Material": "Real Time Measurement"
+      },
+      {
+        "Code": 8,
+        "Name": "",
+        "Material": "Data in Memory"
+      },
+      {
+        "Code": 9,
+        "Name": "",
+        "Material": ""
+      },
+      {
+        "Code": 16,
+        "Name": "dB",
+        "Material": "Lp,Weighting A,Fast"
+      },
+      {
+        "Code": 17,
+        "Name": "dB",
+        "Material": "Lp,Weighting A,Slow"
+      },
+      {
+        "Code": 18,
+        "Name": "dB",
+        "Material": "Lp,Weighting C,Fast"
+      },
+      {
+        "Code": 19,
+        "Name": "dB",
+        "Material": "Lp,Weighting C,Slow"
+      },
+      {
+        "Code": 20,
+        "Name": "dB",
+        "Material": "Lp,Flat,Fast"
+      },
+      {
+        "Code": 21,
+        "Name": "dB",
+        "Material": "Lp,Flat,Slow"
+      },
+      {
+        "Code": 22,
+        "Name": "%",
+        "Material": "Ln,Weighting A, Fast"
+      },
+      {
+        "Code": 23,
+        "Name": "%",
+        "Material": "Ln,Weighting A, Slow"
+      },
+      {
+        "Code": 24,
+        "Name": "dB",
+        "Material": "Leq,Weighting A,Fast,Based on 10s"
+      },
+      {
+        "Code": 25,
+        "Name": "dB",
+        "Material": "Leq,Weighting A,Fast,Based on minutes"
+      },
+      {
+        "Code": 26,
+        "Name": "dB",
+        "Material": "Leq,Weighting A,Slow,Based on 10s"
+      },
+      {
+        "Code": 27,
+        "Name": "dB",
+        "Material": "Leq,Weighting A,Slow,Based on minutes"
+      },
+      {
+        "Code": 28,
+        "Name": "dB",
+        "Material": "CAL, Fast"
+      },
+      {
+        "Code": 29,
+        "Name": "dB",
+        "Material": "CAL, Slow"
+      },
+      {
+        "Code": 32,
+        "Name": "dB",
+        "Material": "Lp,Weighting A,Fast,Max Hold"
+      },
+      {
+        "Code": 33,
+        "Name": "dB",
+        "Material": "Lp,Weighting A,Slow,Max Hold"
+      },
+      {
+        "Code": 34,
+        "Name": "dB",
+        "Material": "Lp,Weighting C,Fast,Max Hold"
+      },
+      {
+        "Code": 35,
+        "Name": "dB",
+        "Material": "Lp,Weighting C,Slow,Max Hold"
+      },
+      {
+        "Code": 36,
+        "Name": "dB",
+        "Material": "Lp,Flat,Fast,Max Hold"
+      },
+      {
+        "Code": 37,
+        "Name": "dB",
+        "Material": "Lp,Flat,Slow,Max Hold"
+      },
+      {
+        "Code": 38,
+        "Name": "%",
+        "Material": "Ln,Weighting A, Fast,Max Hold"
+      },
+      {
+        "Code": 39,
+        "Name": "%",
+        "Material": "Ln,Weighting A, Slow,Max Hold"
+      },
+      {
+        "Code": 40,
+        "Name": "dB",
+        "Material": "Leq,Weighting A,Fast,Based on 10s,Max Hold"
+      },
+      {
+        "Code": 41,
+        "Name": "dB",
+        "Material": "Leq,Weighting A,Fast,Based on minutes,Max Hold"
+      },
+      {
+        "Code": 42,
+        "Name": "dB",
+        "Material": "Leq,Weighting A,Slow,Based on 10s,Max Hold"
+      },
+      {
+        "Code": 43,
+        "Name": "dB",
+        "Material": "Leq,Weighting A,Slow,Based on minutes,Max Hold"
+      },
+      {
+        "Code": 44,
+        "Name": "dB",
+        "Material": "CAL, Fast,Max Hold"
+      },
+      {
+        "Code": 45,
+        "Name": "dB",
+        "Material": "CAL, Slow,Max Hold"
+      }
+    ]
+  },
+  {
+    "DevName": "Anemometer",
+    "Code": 5,
+    "UnitLst": [
+      {
+        "Code": 7,
+        "Name": "",
+        "Material": "Real Time Measurement"
+      },
+      {
+        "Code": 8,
+        "Name": "",
+        "Material": "Data in Memory"
+      },
+      {
+        "Code": 9,
+        "Name": "",
+        "Material": ""
+      },
+      {
+        "Code": 16,
+        "Name": "m/s",
+        "Material": "Instant Speed"
+      },
+      {
+        "Code": 17,
+        "Name": "km/h",
+        "Material": "Instant Speed"
+      },
+      {
+        "Code": 18,
+        "Name": "ft/min",
+        "Material": "Instant Speed"
+      },
+      {
+        "Code": 20,
+        "Name": "knots",
+        "Material": "Instant Speed"
+      },
+      {
+        "Code": 21,
+        "Name": "º",
+        "Material": "Instant Direction"
+      },
+      {
+        "Code": 22,
+        "Name": "force",
+        "Material": "Instant B. Scale"
+      },
+      {
+        "Code": 23,
+        "Name": "m",
+        "Material": "Instant Wave"
+      },
+      {
+        "Code": 24,
+        "Name": "ft³/min",
+        "Material": "Instant Flow"
+      },
+      {
+        "Code": 25,
+        "Name": "m³/min",
+        "Material": "Instant Flow"
+      },
+      {
+        "Code": 26,
+        "Name": "℃",
+        "Material": "Instant Temp."
+      },
+      {
+        "Code": 27,
+        "Name": "℉",
+        "Material": "Instant Temp."
+      },
+      {
+        "Code": 32,
+        "Name": "m/s",
+        "Material": "Speed, Max Hold"
+      },
+      {
+        "Code": 33,
+        "Name": "km/h",
+        "Material": "Speed, Max Hold"
+      },
+      {
+        "Code": 34,
+        "Name": "ft/min",
+        "Material": "Speed, Max Hold"
+      },
+      {
+        "Code": 36,
+        "Name": "knots",
+        "Material": "Speed, Max Hold"
+      },
+      {
+        "Code": 37,
+        "Name": "º",
+        "Material": "Dirction, Max Hold"
+      },
+      {
+        "Code": 38,
+        "Name": "force",
+        "Material": "B. Scale, Max Hold"
+      },
+      {
+        "Code": 39,
+        "Name": "m",
+        "Material": "Wave, Max Hold"
+      },
+      {
+        "Code": 40,
+        "Name": "ft³/min",
+        "Material": "Flow, Max Hlod"
+      },
+      {
+        "Code": 41,
+        "Name": "m³/min",
+        "Material": "Flow, Max Hold"
+      },
+      {
+        "Code": 42,
+        "Name": "℃",
+        "Material": "Temp., Max Hold"
+      },
+      {
+        "Code": 43,
+        "Name": "℉",
+        "Material": "Temp., Max Hold"
+      },
+      {
+        "Code": 48,
+        "Name": "",
+        "Material": "Data1 in Memory"
+      },
+      {
+        "Code": 49,
+        "Name": "",
+        "Material": "Data2 in Memory"
+      },
+      {
+        "Code": 50,
+        "Name": "",
+        "Material": "Data3 in Memory"
+      },
+      {
+        "Code": 51,
+        "Name": "",
+        "Material": "Data4 in Memory"
+      },
+      {
+        "Code": 52,
+        "Name": "",
+        "Material": "Data5 in Memory"
+      },
+      {
+        "Code": 53,
+        "Name": "",
+        "Material": "Data6 in Memory"
+      },
+      {
+        "Code": 54,
+        "Name": "",
+        "Material": "Data7 in Memory"
+      },
+      {
+        "Code": 55,
+        "Name": "",
+        "Material": "Data8 in Memory"
+      },
+      {
+        "Code": 56,
+        "Name": "",
+        "Material": "Data9 in Memory"
+      },
+      {
+        "Code": 57,
+        "Name": "",
+        "Material": "Data10 in Memory"
+      },
+      {
+        "Code": 58,
+        "Name": "",
+        "Material": "Data11 in Memory"
+      },
+      {
+        "Code": 59,
+        "Name": "",
+        "Material": "Data12 in Memory"
+      },
+      {
+        "Code": 60,
+        "Name": "",
+        "Material": "Data13 in Memory"
+      },
+      {
+        "Code": 61,
+        "Name": "",
+        "Material": "Data14 in Memory"
+      },
+      {
+        "Code": 62,
+        "Name": "",
+        "Material": "Data15 in Memory"
+      },
+      {
+        "Code": 63,
+        "Name": "",
+        "Material": "Data16 in Memory"
+      },
+      {
+        "Code": 64,
+        "Name": "",
+        "Material": "Data17 in Memory"
+      },
+      {
+        "Code": 65,
+        "Name": "",
+        "Material": "Data18 in Memory"
+      },
+      {
+        "Code": 66,
+        "Name": "",
+        "Material": "Data19 in Memory"
+      },
+      {
+        "Code": 67,
+        "Name": "",
+        "Material": "Data20 in Memory"
+      },
+      {
+        "Code": 68,
+        "Name": "",
+        "Material": "Data21 in Memory"
+      },
+      {
+        "Code": 69,
+        "Name": "",
+        "Material": "Data22 in Memory"
+      },
+      {
+        "Code": 70,
+        "Name": "",
+        "Material": "Data23 in Memory"
+      },
+      {
+        "Code": 71,
+        "Name": "",
+        "Material": "Data24 in Memory"
+      },
+      {
+        "Code": 72,
+        "Name": "",
+        "Material": "Data25 in Memory"
+      },
+      {
+        "Code": 73,
+        "Name": "",
+        "Material": "Data26 in Memory"
+      },
+      {
+        "Code": 74,
+        "Name": "",
+        "Material": "Data27 in Memory"
+      }
+    ]
+  },
+  {
+    "DevName": "Ultrasonic Thickness Gauge",
+    "Code": 6,
+    "UnitLst": [
+      {
+        "Code": 17,
+        "Name": "mm",
+        "Material": "Cast Iron"
+      },
+      {
+        "Code": 18,
+        "Name": "mm",
+        "Material": "Steel"
+      },
+      {
+        "Code": 19,
+        "Name": "mm",
+        "Material": "Aluminium"
+      },
+      {
+        "Code": 20,
+        "Name": "mm",
+        "Material": "Red Copper"
+      },
+      {
+        "Code": 21,
+        "Name": "mm",
+        "Material": "Brass"
+      },
+      {
+        "Code": 22,
+        "Name": "mm",
+        "Material": "Zinc"
+      },
+      {
+        "Code": 23,
+        "Name": "mm",
+        "Material": "Quartz Glass"
+      },
+      {
+        "Code": 24,
+        "Name": "mm",
+        "Material": "Polyethylene"
+      },
+      {
+        "Code": 25,
+        "Name": "mm",
+        "Material": "PVC"
+      },
+      {
+        "Code": 32,
+        "Name": "mm",
+        "Material": "Gray Cast Iron"
+      },
+      {
+        "Code": 33,
+        "Name": "mm",
+        "Material": "Nodular Cast Iron"
+      },
+      {
+        "Code": 34,
+        "Name": "mm",
+        "Material": "Measured by Velocity"
+      },
+      {
+        "Code": 49,
+        "Name": "inch",
+        "Material": "Cast Iron"
+      },
+      {
+        "Code": 50,
+        "Name": "inch",
+        "Material": "Steel"
+      },
+      {
+        "Code": 51,
+        "Name": "inch",
+        "Material": "Aluminium"
+      },
+      {
+        "Code": 52,
+        "Name": "inch",
+        "Material": "Red Copper"
+      },
+      {
+        "Code": 53,
+        "Name": "inch",
+        "Material": "Brass"
+      },
+      {
+        "Code": 54,
+        "Name": "inch",
+        "Material": "Zinc"
+      },
+      {
+        "Code": 55,
+        "Name": "inch",
+        "Material": "Quartz Glass"
+      },
+      {
+        "Code": 56,
+        "Name": "inch",
+        "Material": "Polyethylene"
+      },
+      {
+        "Code": 57,
+        "Name": "inch",
+        "Material": "PVC"
+      },
+      {
+        "Code": 64,
+        "Name": "inch",
+        "Material": "Gray Cast Iron"
+      },
+      {
+        "Code": 65,
+        "Name": "inch",
+        "Material": "Nodular Cast Iron"
+      },
+      {
+        "Code": 66,
+        "Name": "inch",
+        "Material": "Measured by Velocity"
+      },
+      {
+        "Code": 35,
+        "Name": "mm",
+        "Material": "Gold"
+      },
+      {
+        "Code": 36,
+        "Name": "mm",
+        "Material": "Silver"
+      },
+      {
+        "Code": 37,
+        "Name": "mm",
+        "Material": "Platinum"
+      },
+      {
+        "Code": 38,
+        "Name": "mm",
+        "Material": "Palladium"
+      },
+      {
+        "Code": 67,
+        "Name": "Inch",
+        "Material": "Gold"
+      },
+      {
+        "Code": 68,
+        "Name": "Inch",
+        "Material": "Siver"
+      },
+      {
+        "Code": 69,
+        "Name": "Inch",
+        "Material": "Platinum"
+      },
+      {
+        "Code": 70,
+        "Name": "Inch",
+        "Material": "Palladium"
+      }
+    ]
+  },
+  {
+    "DevName": "Coating Thickness Gauge",
+    "Code": 7,
+    "UnitLst": [
+      {
+        "Code": 17,
+        "Name": "um",
+        "Material": "Magnetic type"
+      },
+      {
+        "Code": 18,
+        "Name": "mil",
+        "Material": "Magnetic type"
+      },
+      {
+        "Code": 19,
+        "Name": "mm",
+        "Material": "Magnetic type"
+      },
+      {
+        "Code": 20,
+        "Name": "microns",
+        "Material": "Magnetic type"
+      },
+      {
+        "Code": 33,
+        "Name": "um",
+        "Material": "Eddy current type"
+      },
+      {
+        "Code": 34,
+        "Name": "mil",
+        "Material": "Eddy current type"
+      },
+      {
+        "Code": 35,
+        "Name": "mm",
+        "Material": "Eddy current type"
+      }
+    ]
+  },
+  {
+    "DevName": "Belt Tension Tester",
+    "Code": 8,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "kgf",
+        "Material": "Force"
+      },
+      {
+        "Code": 32,
+        "Name": "N",
+        "Material": "Force"
+      },
+      {
+        "Code": 48,
+        "Name": "lbf",
+        "Material": "Force"
+      },
+      {
+        "Code": 64,
+        "Name": "SEEM",
+        "Material": "Force"
+      }
+    ]
+  },
+  {
+    "DevName": "Leeb Hardness Tester",
+    "Code": 32,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "HL",
+        "Material": "Steel, Vertically Down"
+      },
+      {
+        "Code": 17,
+        "Name": "HRC",
+        "Material": "Steel, Vertically Down"
+      },
+      {
+        "Code": 18,
+        "Name": "HRB",
+        "Material": "Steel, Vertically Down"
+      },
+      {
+        "Code": 19,
+        "Name": "HV",
+        "Material": "Steel, Vertically Down"
+      },
+      {
+        "Code": 20,
+        "Name": "HB",
+        "Material": "Steel, Vertically Down"
+      },
+      {
+        "Code": 21,
+        "Name": "HS",
+        "Material": "Steel, Vertically Down"
+      },
+      {
+        "Code": 44,
+        "Name": "HL",
+        "Material": "Steel, 45 Degree Down"
+      },
+      {
+        "Code": 45,
+        "Name": "HRC",
+        "Material": "Steel, 45 Degree Down"
+      },
+      {
+        "Code": 46,
+        "Name": "HRB",
+        "Material": "Steel, 45 Degree Down"
+      },
+      {
+        "Code": 47,
+        "Name": "HV",
+        "Material": "Steel, 45 Degree Down"
+      },
+      {
+        "Code": 48,
+        "Name": "HB",
+        "Material": "Steel, 45 Degree Down"
+      },
+      {
+        "Code": 49,
+        "Name": "HS",
+        "Material": "Steel, 45 Degree Down"
+      },
+      {
+        "Code": 72,
+        "Name": "HL",
+        "Material": "Steel, Horizontal"
+      },
+      {
+        "Code": 73,
+        "Name": "HRC",
+        "Material": "Steel, Horizontal"
+      },
+      {
+        "Code": 74,
+        "Name": "HRB",
+        "Material": "Steel, Horizontal"
+      },
+      {
+        "Code": 75,
+        "Name": "HV",
+        "Material": "Steel, Horizontal"
+      },
+      {
+        "Code": 76,
+        "Name": "HB",
+        "Material": "Steel, Horizontal"
+      },
+      {
+        "Code": 77,
+        "Name": "HS",
+        "Material": "Steel, Horizontal"
+      },
+      {
+        "Code": 100,
+        "Name": "HL",
+        "Material": "Steel, 45 Degree Up"
+      },
+      {
+        "Code": 101,
+        "Name": "HRC",
+        "Material": "Steel, 45 Degree Up"
+      },
+      {
+        "Code": 102,
+        "Name": "HRB",
+        "Material": "Steel, 45 Degree Up"
+      },
+      {
+        "Code": 103,
+        "Name": "HV",
+        "Material": "Steel, 45 Degree Up"
+      },
+      {
+        "Code": 104,
+        "Name": "HB",
+        "Material": "Steel, 45 Degree Up"
+      },
+      {
+        "Code": 105,
+        "Name": "HS",
+        "Material": "Steel, 45 Degree Up"
+      },
+      {
+        "Code": 128,
+        "Name": "HL",
+        "Material": "Steel, Vertically Up"
+      },
+      {
+        "Code": 129,
+        "Name": "HRC",
+        "Material": "Steel, Vertically Up"
+      },
+      {
+        "Code": 130,
+        "Name": "HRB",
+        "Material": "Steel, Vertically Up"
+      },
+      {
+        "Code": 131,
+        "Name": "HV",
+        "Material": "Steel, Vertically Up"
+      },
+      {
+        "Code": 132,
+        "Name": "HB",
+        "Material": "Steel, Vertically Up"
+      },
+      {
+        "Code": 133,
+        "Name": "HS",
+        "Material": "Steel, Vertically Up"
+      },
+      {
+        "Code": 28,
+        "Name": "HL",
+        "Material": "CWT Steel, Vertically Down"
+      },
+      {
+        "Code": 29,
+        "Name": "HRC",
+        "Material": "CWT Steel, Vertically Down"
+      },
+      {
+        "Code": 30,
+        "Name": "HV",
+        "Material": "CWT Steel, Vertically Down"
+      },
+      {
+        "Code": 56,
+        "Name": "HL",
+        "Material": "CWT Steel, 45 Degree Down"
+      },
+      {
+        "Code": 57,
+        "Name": "HRC",
+        "Material": "CWT Steel, 45 Degree Down"
+      },
+      {
+        "Code": 58,
+        "Name": "HV",
+        "Material": "CWT Steel, 45 Degree Down"
+      },
+      {
+        "Code": 84,
+        "Name": "HL",
+        "Material": "CWT Steel, Horizontal"
+      },
+      {
+        "Code": 85,
+        "Name": "HRC",
+        "Material": "CWT Steel, Horizontal"
+      },
+      {
+        "Code": 86,
+        "Name": "HV",
+        "Material": "CWT Steel, Horizontal"
+      },
+      {
+        "Code": 112,
+        "Name": "HL",
+        "Material": "CWT Steel, 45 Degree Up"
+      },
+      {
+        "Code": 113,
+        "Name": "HRC",
+        "Material": "CWT Steel, 45 Degree Up"
+      },
+      {
+        "Code": 114,
+        "Name": "HV",
+        "Material": "CWT Steel, 45 Degree Up"
+      },
+      {
+        "Code": 140,
+        "Name": "HL",
+        "Material": "CWT Steel, Vertically Up"
+      },
+      {
+        "Code": 141,
+        "Name": "HRC",
+        "Material": "CWT Steel, Vertically Up"
+      },
+      {
+        "Code": 142,
+        "Name": "HV",
+        "Material": "CWT Steel, Vertically Up"
+      },
+      {
+        "Code": 22,
+        "Name": "HL",
+        "Material": "Stainless Steel, Vertically Down"
+      },
+      {
+        "Code": 23,
+        "Name": "HRC",
+        "Material": "Stainless Steel, Vertically Down"
+      },
+      {
+        "Code": 24,
+        "Name": "HRB",
+        "Material": "Stainless Steel, Vertically Down"
+      },
+      {
+        "Code": 25,
+        "Name": "HV",
+        "Material": "Stainless Steel, Vertically Down"
+      },
+      {
+        "Code": 26,
+        "Name": "HB",
+        "Material": "Stainless Steel, Vertically Down"
+      },
+      {
+        "Code": 50,
+        "Name": "HL",
+        "Material": "Stainless Steel, 45 Degree Down"
+      },
+      {
+        "Code": 51,
+        "Name": "HRC",
+        "Material": "Stainless Steel, 45 Degree Down"
+      },
+      {
+        "Code": 52,
+        "Name": "HRB",
+        "Material": "Stainless Steel, 45 Degree Down"
+      },
+      {
+        "Code": 53,
+        "Name": "HV",
+        "Material": "Stainless Steel, 45 Degree Down"
+      },
+      {
+        "Code": 54,
+        "Name": "HB",
+        "Material": "Stainless Steel, 45 Degree Down"
+      },
+      {
+        "Code": 78,
+        "Name": "HL",
+        "Material": "Stainless Steel, Horizontal"
+      },
+      {
+        "Code": 79,
+        "Name": "HRC",
+        "Material": "Stainless Steel, Horizontal"
+      },
+      {
+        "Code": 80,
+        "Name": "HRB",
+        "Material": "Stainless Steel, Horizontal"
+      },
+      {
+        "Code": 81,
+        "Name": "HV",
+        "Material": "Stainless Steel, Horizontal"
+      },
+      {
+        "Code": 82,
+        "Name": "HB",
+        "Material": "Stainless Steel, Horizontal"
+      },
+      {
+        "Code": 106,
+        "Name": "HL",
+        "Material": "Stainless Steel, 45 Degree Up"
+      },
+      {
+        "Code": 107,
+        "Name": "HRC",
+        "Material": "Stainless Steel, 45 Degree Up"
+      },
+      {
+        "Code": 108,
+        "Name": "HRB",
+        "Material": "Stainless Steel, 45 Degree Up"
+      },
+      {
+        "Code": 109,
+        "Name": "HV",
+        "Material": "Stainless Steel, 45 Degree Up"
+      },
+      {
+        "Code": 110,
+        "Name": "HB",
+        "Material": "Stainless Steel, 45 Degree Up"
+      },
+      {
+        "Code": 134,
+        "Name": "HL",
+        "Material": "Stainless Steel, Vertically Up"
+      },
+      {
+        "Code": 135,
+        "Name": "HRC",
+        "Material": "Stainless Steel, Vertically Up"
+      },
+      {
+        "Code": 136,
+        "Name": "HRB",
+        "Material": "Stainless Steel, Vertically Up"
+      },
+      {
+        "Code": 137,
+        "Name": "HV",
+        "Material": "Stainless Steel, Vertically Up"
+      },
+      {
+        "Code": 138,
+        "Name": "HB",
+        "Material": "Stainless Steel, Vertically Up"
+      },
+      {
+        "Code": 31,
+        "Name": "HL",
+        "Material": "Brass, Vertically Down"
+      },
+      {
+        "Code": 32,
+        "Name": "HRB",
+        "Material": "Brass, Vertically Down"
+      },
+      {
+        "Code": 33,
+        "Name": "HB",
+        "Material": "Brass, Vertically Down"
+      },
+      {
+        "Code": 59,
+        "Name": "HL",
+        "Material": "Brass, 45 Degree Down"
+      },
+      {
+        "Code": 60,
+        "Name": "HRB",
+        "Material": "Brass, 45 Degree Down"
+      },
+      {
+        "Code": 61,
+        "Name": "HB",
+        "Material": "Brass, 45 Degree Down"
+      },
+      {
+        "Code": 87,
+        "Name": "HL",
+        "Material": "Brass, Horizontal"
+      },
+      {
+        "Code": 88,
+        "Name": "HRB",
+        "Material": "Brass, Horizontal"
+      },
+      {
+        "Code": 89,
+        "Name": "HB",
+        "Material": "Brass, Horizontal"
+      },
+      {
+        "Code": 115,
+        "Name": "HL",
+        "Material": "Brass, 45 Degree Up"
+      },
+      {
+        "Code": 116,
+        "Name": "HRB",
+        "Material": "Brass, 45 Degree Up"
+      },
+      {
+        "Code": 117,
+        "Name": "HB",
+        "Material": "Brass, 45 Degree Up"
+      },
+      {
+        "Code": 143,
+        "Name": "HL",
+        "Material": "Brass, Vertically Up"
+      },
+      {
+        "Code": 144,
+        "Name": "HRB",
+        "Material": "Brass, Vertically Up"
+      },
+      {
+        "Code": 145,
+        "Name": "HB",
+        "Material": "Brass, Vertically Up"
+      },
+      {
+        "Code": 34,
+        "Name": "HL",
+        "Material": "GC. Iron, Vertically Down"
+      },
+      {
+        "Code": 35,
+        "Name": "HB",
+        "Material": "GC. Iron, Vertically Down"
+      },
+      {
+        "Code": 62,
+        "Name": "HL",
+        "Material": "GC. Iron, 45 Degree Down"
+      },
+      {
+        "Code": 63,
+        "Name": "HB",
+        "Material": "GC. Iron, 45 Degree Down"
+      },
+      {
+        "Code": 90,
+        "Name": "HL",
+        "Material": "GC. Iron, Horizontal"
+      },
+      {
+        "Code": 91,
+        "Name": "HB",
+        "Material": "GC. Iron, Horizontal"
+      },
+      {
+        "Code": 118,
+        "Name": "HL",
+        "Material": "GC. Iron, 45 Degree Up"
+      },
+      {
+        "Code": 119,
+        "Name": "HB",
+        "Material": "GC. Iron, 45 Degree Up"
+      },
+      {
+        "Code": 146,
+        "Name": "HL",
+        "Material": "GC. Iron, Vertically Up"
+      },
+      {
+        "Code": 147,
+        "Name": "HB",
+        "Material": "GC. Iron, Vertically Up"
+      },
+      {
+        "Code": 36,
+        "Name": "HL",
+        "Material": "NC. Iron, Vertically Down"
+      },
+      {
+        "Code": 37,
+        "Name": "HB",
+        "Material": "NC. Iron, Vertically Down"
+      },
+      {
+        "Code": 64,
+        "Name": "HL",
+        "Material": "NC. Iron, 45 Degree Down"
+      },
+      {
+        "Code": 65,
+        "Name": "HB",
+        "Material": "NC. Iron, 45 Degree Down"
+      },
+      {
+        "Code": 92,
+        "Name": "HL",
+        "Material": "NC. Iron, Horizontal"
+      },
+      {
+        "Code": 93,
+        "Name": "HB",
+        "Material": "NC. Iron, Horizontal"
+      },
+      {
+        "Code": 120,
+        "Name": "HL",
+        "Material": "NC. Iron, 45 Degree Up"
+      },
+      {
+        "Code": 121,
+        "Name": "HB",
+        "Material": "NC. Iron, 45 Degree Up"
+      },
+      {
+        "Code": 148,
+        "Name": "HL",
+        "Material": "NC. Iron, Vertically Up"
+      },
+      {
+        "Code": 149,
+        "Name": "HB",
+        "Material": "NC. Iron, Vertically Up"
+      },
+      {
+        "Code": 38,
+        "Name": "HL",
+        "Material": "Cast Aluminium, Vertically Down"
+      },
+      {
+        "Code": 39,
+        "Name": "HB",
+        "Material": "Cast Aluminium, Vertically Down"
+      },
+      {
+        "Code": 66,
+        "Name": "HL",
+        "Material": "Cast Aluminium, 45 Degree Down"
+      },
+      {
+        "Code": 67,
+        "Name": "HB",
+        "Material": "Cast Aluminium, 45 Degree Down"
+      },
+      {
+        "Code": 94,
+        "Name": "HL",
+        "Material": "Cast Aluminium, Horizontal"
+      },
+      {
+        "Code": 95,
+        "Name": "HB",
+        "Material": "Cast Aluminium, Horizontal"
+      },
+      {
+        "Code": 122,
+        "Name": "HL",
+        "Material": "Cast Aluminium, 45 Degree Up"
+      },
+      {
+        "Code": 123,
+        "Name": "HB",
+        "Material": "Cast Aluminium, 45 Degree Up"
+      },
+      {
+        "Code": 150,
+        "Name": "HL",
+        "Material": "Cast Aluminium, Vertically Up"
+      },
+      {
+        "Code": 151,
+        "Name": "HB",
+        "Material": "Cast Aluminium, Vertically Up"
+      },
+      {
+        "Code": 40,
+        "Name": "HL",
+        "Material": "Bronze, Vertically Down"
+      },
+      {
+        "Code": 41,
+        "Name": "HB",
+        "Material": "Bronze, Vertically Down"
+      },
+      {
+        "Code": 68,
+        "Name": "HL",
+        "Material": "Bronze, 45 Degree Down"
+      },
+      {
+        "Code": 69,
+        "Name": "HB",
+        "Material": "Bronze, 45 Degree Down"
+      },
+      {
+        "Code": 96,
+        "Name": "HL",
+        "Material": "Bronze, Horizontal"
+      },
+      {
+        "Code": 97,
+        "Name": "HB",
+        "Material": "Bronze, Horizontal"
+      },
+      {
+        "Code": 124,
+        "Name": "HL",
+        "Material": "Bronze, 45 Degree Up"
+      },
+      {
+        "Code": 125,
+        "Name": "HB",
+        "Material": "Bronze, 45 Degree Up"
+      },
+      {
+        "Code": 152,
+        "Name": "HL",
+        "Material": "Bronze, Vertically Up"
+      },
+      {
+        "Code": 153,
+        "Name": "HB",
+        "Material": "Bronze, Vertically Up"
+      },
+      {
+        "Code": 42,
+        "Name": "HL",
+        "Material": "Copper, Vertically Down"
+      },
+      {
+        "Code": 43,
+        "Name": "HB",
+        "Material": "Copper, Vertically Down"
+      },
+      {
+        "Code": 70,
+        "Name": "HL",
+        "Material": "Copper, 45 Degree Down"
+      },
+      {
+        "Code": 71,
+        "Name": "HB",
+        "Material": "Copper, 45 Degree Down"
+      },
+      {
+        "Code": 98,
+        "Name": "HL",
+        "Material": "Copper, Horizontal"
+      },
+      {
+        "Code": 99,
+        "Name": "HB",
+        "Material": "Copper, Horizontal"
+      },
+      {
+        "Code": 126,
+        "Name": "HL",
+        "Material": "Copper, 45 Degree Up"
+      },
+      {
+        "Code": 127,
+        "Name": "HB",
+        "Material": "Copper, 45 Degree Up"
+      },
+      {
+        "Code": 154,
+        "Name": "HL",
+        "Material": "Copper, Vertically Up"
+      },
+      {
+        "Code": 155,
+        "Name": "HB",
+        "Material": "Copper, Vertically Up"
+      },
+      {
+        "Code": 9,
+        "Name": "",
+        "Material": "Average Value"
+      }
+    ]
+  },
+  {
+    "DevName": "Vibration Meter",
+    "Code": 18,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "m/s²",
+        "Material": "Acceleration"
+      },
+      {
+        "Code": 17,
+        "Name": "ft/s²",
+        "Material": "Acceleration"
+      },
+      {
+        "Code": 20,
+        "Name": "cm/s",
+        "Material": "Velocity"
+      },
+      {
+        "Code": 21,
+        "Name": "inch/s",
+        "Material": "Velocity"
+      },
+      {
+        "Code": 22,
+        "Name": "mm/s",
+        "Material": "Velocity"
+      },
+      {
+        "Code": 25,
+        "Name": "mil",
+        "Material": "Displacement"
+      },
+      {
+        "Code": 32,
+        "Name": "mm",
+        "Material": "Displacement"
+      },
+      {
+        "Code": 34,
+        "Name": "r/min",
+        "Material": "RPM"
+      },
+      {
+        "Code": 35,
+        "Name": "Hz",
+        "Material": "Frequency"
+      },
+      {
+        "Code": 33,
+        "Name": "um",
+        "Material": "Displacement"
+      },
+      {
+        "Code": 18,
+        "Name": "g",
+        "Material": "Acceleration"
+      },
+      {
+        "Code": 48,
+        "Name": "mm/s",
+        "Material": "Z-Velocity"
+      },
+      {
+        "Code": 49,
+        "Name": "inch/s",
+        "Material": "Z-Velocity"
+      },
+      {
+        "Code": 52,
+        "Name": "ft/s²",
+        "Material": "Z-Acceleration"
+      },
+      {
+        "Code": 50,
+        "Name": "g",
+        "Material": "Z-Acceleration"
+      },
+      {
+        "Code": 51,
+        "Name": "m/s²",
+        "Material": "Z-Acceleration"
+      },
+      {
+        "Code": 53,
+        "Name": "mm",
+        "Material": "Z-Displacement"
+      },
+      {
+        "Code": 54,
+        "Name": "mil",
+        "Material": "Z-Displacement"
+      },
+      {
+        "Code": 64,
+        "Name": "mm/s",
+        "Material": "X-Velocity"
+      },
+      {
+        "Code": 65,
+        "Name": "inch/s",
+        "Material": "X-Velocity"
+      },
+      {
+        "Code": 68,
+        "Name": "ft/s²",
+        "Material": "X-Acceleration"
+      },
+      {
+        "Code": 66,
+        "Name": "g",
+        "Material": "X-Acceleration"
+      },
+      {
+        "Code": 67,
+        "Name": "m/s²",
+        "Material": "X-Acceleration"
+      },
+      {
+        "Code": 69,
+        "Name": "mm",
+        "Material": "X-Displacement"
+      },
+      {
+        "Code": 70,
+        "Name": "mil",
+        "Material": "X-Displacement"
+      },
+      {
+        "Code": 80,
+        "Name": "mm/s",
+        "Material": "Y-Velocity"
+      },
+      {
+        "Code": 81,
+        "Name": "inch/s",
+        "Material": "Y-Velocity"
+      },
+      {
+        "Code": 84,
+        "Name": "ft/s²",
+        "Material": "Y-Acceleration"
+      },
+      {
+        "Code": 82,
+        "Name": "g",
+        "Material": "Y-Acceleration"
+      },
+      {
+        "Code": 83,
+        "Name": "m/s²",
+        "Material": "Y-Acceleration"
+      },
+      {
+        "Code": 85,
+        "Name": "mm",
+        "Material": "Y-Displacement"
+      },
+      {
+        "Code": 86,
+        "Name": "mil",
+        "Material": "Y-Displacement"
+      },
+      {
+        "Code": 112,
+        "Name": "m/s²",
+        "Material": "Acceleration, Max. Hold"
+      },
+      {
+        "Code": 113,
+        "Name": "ft/s²",
+        "Material": "Acceleration, Max. Hold"
+      },
+      {
+        "Code": 114,
+        "Name": "g",
+        "Material": "Acceleration, Max. Hold"
+      },
+      {
+        "Code": 116,
+        "Name": "cm/s",
+        "Material": "Velocity, Max. Hold"
+      },
+      {
+        "Code": 117,
+        "Name": "inch/s",
+        "Material": "Velocity, Max. Hold"
+      },
+      {
+        "Code": 118,
+        "Name": "mm/s",
+        "Material": "Velocity, Max. Hold"
+      },
+      {
+        "Code": 121,
+        "Name": "mil",
+        "Material": "Displacement, Max. Hold"
+      },
+      {
+        "Code": 128,
+        "Name": "mm",
+        "Material": "Displacement, Max. Hold"
+      },
+      {
+        "Code": 130,
+        "Name": "r/min",
+        "Material": "RPM, Max. Hold"
+      },
+      {
+        "Code": 131,
+        "Name": "Hz",
+        "Material": "Frequency, Max. Hold"
+      },
+      {
+        "Code": 144,
+        "Name": "mm/s",
+        "Material": "Z-Velocity, Max. Hold"
+      },
+      {
+        "Code": 145,
+        "Name": "inch/s",
+        "Material": "Z-Velocity, Max. Hold"
+      },
+      {
+        "Code": 146,
+        "Name": "g",
+        "Material": "Z-Acceleration, Max. Hold"
+      },
+      {
+        "Code": 147,
+        "Name": "m/s²",
+        "Material": "Z-Acceleration, Max. Hold"
+      },
+      {
+        "Code": 148,
+        "Name": "ft/s²",
+        "Material": "Z-Acceleration, Max. Hold"
+      },
+      {
+        "Code": 149,
+        "Name": "mm",
+        "Material": "Z-Displacement, Max. Hold"
+      },
+      {
+        "Code": 150,
+        "Name": "mil",
+        "Material": "Z-Displacement, Max. Hold"
+      },
+      {
+        "Code": 160,
+        "Name": "mm/s",
+        "Material": "X-Velocity, Max. Hold"
+      },
+      {
+        "Code": 161,
+        "Name": "inch/s",
+        "Material": "X-Velocity, Max. Hold"
+      },
+      {
+        "Code": 162,
+        "Name": "g",
+        "Material": "X-Acceleration, Max. Hold"
+      },
+      {
+        "Code": 163,
+        "Name": "m/s²",
+        "Material": "X-Acceleration, Max. Hold"
+      },
+      {
+        "Code": 164,
+        "Name": "ft/s²",
+        "Material": "X-Acceleration, Max. Hold"
+      },
+      {
+        "Code": 165,
+        "Name": "mm",
+        "Material": "X-Displacement, Max. Hold"
+      },
+      {
+        "Code": 166,
+        "Name": "mil",
+        "Material": "X-Displacement, Max. Hold"
+      },
+      {
+        "Code": 176,
+        "Name": "mm/s",
+        "Material": "Y-Velocity, Max. Hold"
+      },
+      {
+        "Code": 177,
+        "Name": "inch/s",
+        "Material": "Y-Velocity, Max. Hold"
+      },
+      {
+        "Code": 178,
+        "Name": "g",
+        "Material": "Y-Acceleration, Max. Hold"
+      },
+      {
+        "Code": 179,
+        "Name": "m/s²",
+        "Material": "Y-Acceleration, Max. Hold"
+      },
+      {
+        "Code": 180,
+        "Name": "ft/s²",
+        "Material": "Y-Acceleration, Max. Hold"
+      },
+      {
+        "Code": 181,
+        "Name": "mm",
+        "Material": "Y-Displacement, Max. Hold"
+      },
+      {
+        "Code": 182,
+        "Name": "mil",
+        "Material": "Y-Displacement, Max. Hold"
+      },
+      {
+        "Code": 29,
+        "Name": "m/s²",
+        "Material": "Acceleration   Peak Value"
+      },
+      {
+        "Code": 39,
+        "Name": "m/s²",
+        "Material": "Acceleration   Peak-Peak Value"
+      },
+      {
+        "Code": 19,
+        "Name": "ft/s²",
+        "Material": "Acceleration RMS"
+      },
+      {
+        "Code": 30,
+        "Name": "ft/s²",
+        "Material": "Acceleration   Peak Value"
+      },
+      {
+        "Code": 40,
+        "Name": "ft/s²",
+        "Material": "Acceleration   Peak-Peak Value"
+      },
+      {
+        "Code": 23,
+        "Name": "cm/s",
+        "Material": "Velocity       RMS"
+      },
+      {
+        "Code": 31,
+        "Name": "cm/s",
+        "Material": "Velocity       Peak Value"
+      },
+      {
+        "Code": 41,
+        "Name": "cm/s",
+        "Material": "Velocity       Peak-Peak Value"
+      },
+      {
+        "Code": 24,
+        "Name": "inch/s",
+        "Material": "Velocity       RMS"
+      },
+      {
+        "Code": 42,
+        "Name": "inch/s",
+        "Material": "Velocity       Peak-Peak Value"
+      },
+      {
+        "Code": 26,
+        "Name": "mm/s",
+        "Material": "Velocity       RMS"
+      },
+      {
+        "Code": 36,
+        "Name": "mm/s",
+        "Material": "Velocity       Peak Value"
+      },
+      {
+        "Code": 43,
+        "Name": "mm/s",
+        "Material": "Velocity       Peak-Peak Value"
+      },
+      {
+        "Code": 27,
+        "Name": "mil",
+        "Material": "Displacement   RMS"
+      },
+      {
+        "Code": 37,
+        "Name": "mil",
+        "Material": "Displacement   Peak Value"
+      },
+      {
+        "Code": 44,
+        "Name": "mil",
+        "Material": "Displacement   Peak-Peak Value"
+      },
+      {
+        "Code": 28,
+        "Name": "mm",
+        "Material": "Displacement   RMS"
+      },
+      {
+        "Code": 38,
+        "Name": "mm",
+        "Material": "Displacement   Peak Value"
+      },
+      {
+        "Code": 45,
+        "Name": "mm",
+        "Material": "Displacement   Peak-Peak Value"
+      },
+      {
+        "Code": 47,
+        "Name": "m/s²",
+        "Material": "Acceleration   Peak Value"
+      },
+      {
+        "Code": 46,
+        "Name": "inch/s",
+        "Material": "Velocity       Peak Value"
+      }
+    ]
+  },
+  {
+    "DevName": "Shore Hardness",
+    "Code": 19,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "%",
+        "Material": "Max. Value "
+      },
+      {
+        "Code": 17,
+        "Name": "%",
+        "Material": "Ave. mode,N=2, 1st value"
+      },
+      {
+        "Code": 18,
+        "Name": "%",
+        "Material": "Ave. mode,N=2, 2nd value"
+      },
+      {
+        "Code": 19,
+        "Name": "%",
+        "Material": "Ave. mode,N=1, 1st value"
+      },
+      {
+        "Code": 20,
+        "Name": "%",
+        "Material": "Cont. mode"
+      },
+      {
+        "Code": 33,
+        "Name": "%",
+        "Material": "Ave. mode, N=1，Average"
+      },
+      {
+        "Code": 34,
+        "Name": "%",
+        "Material": "Ave. mode, N=2，Average"
+      },
+      {
+        "Code": 35,
+        "Name": "%",
+        "Material": "Ave. mode, N=3，Average"
+      },
+      {
+        "Code": 36,
+        "Name": "%",
+        "Material": "Ave. mode, N=4，Average"
+      },
+      {
+        "Code": 37,
+        "Name": "%",
+        "Material": "Ave. mode, N=5，Average"
+      },
+      {
+        "Code": 38,
+        "Name": "%",
+        "Material": "Ave. mode, N=6，Average"
+      },
+      {
+        "Code": 39,
+        "Name": "%",
+        "Material": "Ave. mode, N=7，Average"
+      },
+      {
+        "Code": 40,
+        "Name": "%",
+        "Material": "Ave. mode, N=8，Average"
+      },
+      {
+        "Code": 41,
+        "Name": "%",
+        "Material": "Ave. mode, N=9，Average"
+      },
+      {
+        "Code": 49,
+        "Name": "%",
+        "Material": "Ave. mode,N=3, 1st value"
+      },
+      {
+        "Code": 50,
+        "Name": "%",
+        "Material": "Ave. mode,N=3, 2nd value"
+      },
+      {
+        "Code": 51,
+        "Name": "%",
+        "Material": "Ave. mode,N=3, 3rd value"
+      },
+      {
+        "Code": 65,
+        "Name": "%",
+        "Material": "Ave. mode,N=4, 1st value"
+      },
+      {
+        "Code": 66,
+        "Name": "%",
+        "Material": "Ave. mode,N=4, 2nd value"
+      },
+      {
+        "Code": 67,
+        "Name": "%",
+        "Material": "Ave. mode,N=4, 3rd value"
+      },
+      {
+        "Code": 68,
+        "Name": "%",
+        "Material": "Ave. mode,N=4, 4th value"
+      },
+      {
+        "Code": 81,
+        "Name": "%",
+        "Material": "Ave. mode,N=5, 1st value"
+      },
+      {
+        "Code": 82,
+        "Name": "%",
+        "Material": "Ave. mode,N=5, 2nd value"
+      },
+      {
+        "Code": 83,
+        "Name": "%",
+        "Material": "Ave. mode,N=5, 3rd value"
+      },
+      {
+        "Code": 84,
+        "Name": "%",
+        "Material": "Ave. mode,N=5, 4th value"
+      },
+      {
+        "Code": 85,
+        "Name": "%",
+        "Material": "Ave. mode,N=5, 5th value"
+      },
+      {
+        "Code": 97,
+        "Name": "%",
+        "Material": "Ave. mode,N=6, 1st value"
+      },
+      {
+        "Code": 98,
+        "Name": "%",
+        "Material": "Ave. mode,N=6, 2nd value"
+      },
+      {
+        "Code": 99,
+        "Name": "%",
+        "Material": "Ave. mode,N=6, 3rd value"
+      },
+      {
+        "Code": 100,
+        "Name": "%",
+        "Material": "Ave. mode,N=6, 4th value"
+      },
+      {
+        "Code": 101,
+        "Name": "%",
+        "Material": "Ave. mode,N=6, 5th value"
+      },
+      {
+        "Code": 102,
+        "Name": "%",
+        "Material": "Ave. mode,N=6, 6th value"
+      },
+      {
+        "Code": 113,
+        "Name": "%",
+        "Material": "Ave. mode,N=7, 1st value"
+      },
+      {
+        "Code": 114,
+        "Name": "%",
+        "Material": "Ave. mode,N=7, 2nd value"
+      },
+      {
+        "Code": 115,
+        "Name": "%",
+        "Material": "Ave. mode,N=7, 3rd value"
+      },
+      {
+        "Code": 116,
+        "Name": "%",
+        "Material": "Ave. mode,N=7, 4th value"
+      },
+      {
+        "Code": 117,
+        "Name": "%",
+        "Material": "Ave. mode,N=7, 5th value"
+      },
+      {
+        "Code": 118,
+        "Name": "%",
+        "Material": "Ave. mode,N=7, 6th value"
+      },
+      {
+        "Code": 119,
+        "Name": "%",
+        "Material": "Ave. mode,N=7, 7th value"
+      },
+      {
+        "Code": 129,
+        "Name": "%",
+        "Material": "Ave. mode,N=8, 1st value"
+      },
+      {
+        "Code": 130,
+        "Name": "%",
+        "Material": "Ave. mode,N=8, 2nd value"
+      },
+      {
+        "Code": 131,
+        "Name": "%",
+        "Material": "Ave. mode,N=8, 3rd value"
+      },
+      {
+        "Code": 132,
+        "Name": "%",
+        "Material": "Ave. mode,N=8, 4th value"
+      },
+      {
+        "Code": 133,
+        "Name": "%",
+        "Material": "Ave. mode,N=8, 5th value"
+      },
+      {
+        "Code": 134,
+        "Name": "%",
+        "Material": "Ave. mode,N=8, 6th value"
+      },
+      {
+        "Code": 135,
+        "Name": "%",
+        "Material": "Ave. mode,N=8, 7th value"
+      },
+      {
+        "Code": 136,
+        "Name": "%",
+        "Material": "Ave. mode,N=8, 8th value"
+      },
+      {
+        "Code": 145,
+        "Name": "%",
+        "Material": "Ave. mode,N=9, 1st value"
+      },
+      {
+        "Code": 146,
+        "Name": "%",
+        "Material": "Ave. mode,N=9, 2nd value"
+      },
+      {
+        "Code": 147,
+        "Name": "%",
+        "Material": "Ave. mode,N=9, 3rd value"
+      },
+      {
+        "Code": 148,
+        "Name": "%",
+        "Material": "Ave. mode,N=9, 4th value"
+      },
+      {
+        "Code": 149,
+        "Name": "%",
+        "Material": "Ave. mode,N=9, 5th value"
+      },
+      {
+        "Code": 150,
+        "Name": "%",
+        "Material": "Ave. mode,N=9, 6th value"
+      },
+      {
+        "Code": 151,
+        "Name": "%",
+        "Material": "Ave. mode,N=9, 7th value"
+      },
+      {
+        "Code": 152,
+        "Name": "%",
+        "Material": "Ave. mode,N=9, 8th value"
+      },
+      {
+        "Code": 153,
+        "Name": "%",
+        "Material": "Ave. mode,N=9, 9th value"
+      }
+    ]
+  },
+  {
+    "DevName": "Fruit Hardness Tester",
+    "Code": 20,
+    "UnitLst": [
+      {
+        "Code": 80,
+        "Name": "lbf",
+        "Material": "Probe=11.1mm"
+      },
+      {
+        "Code": 81,
+        "Name": "100000Pa",
+        "Material": "Probe=11.1mm"
+      },
+      {
+        "Code": 82,
+        "Name": "N",
+        "Material": "Probe=11.1mm"
+      },
+      {
+        "Code": 83,
+        "Name": "kgf",
+        "Material": "Probe=11.1mm"
+      },
+      {
+        "Code": 85,
+        "Name": "lbf",
+        "Material": "Probe=11.1mm， Max Hold"
+      },
+      {
+        "Code": 86,
+        "Name": "100000Pa",
+        "Material": "Probe=11.1mm， Max Hold"
+      },
+      {
+        "Code": 87,
+        "Name": "N",
+        "Material": "Probe=11.1mm， Max Hold"
+      },
+      {
+        "Code": 88,
+        "Name": "kgf",
+        "Material": "Probe=11.1mm， Max Hold"
+      },
+      {
+        "Code": 96,
+        "Name": "lbf",
+        "Material": "Probe=7.9mm"
+      },
+      {
+        "Code": 97,
+        "Name": "100000Pa",
+        "Material": "Probe=7.9mm"
+      },
+      {
+        "Code": 98,
+        "Name": "N",
+        "Material": "Probe=7.9mm"
+      },
+      {
+        "Code": 99,
+        "Name": "kgf",
+        "Material": "Probe=7.9mm"
+      },
+      {
+        "Code": 101,
+        "Name": "lbf",
+        "Material": "Probe=7.9mm， Max Hold"
+      },
+      {
+        "Code": 102,
+        "Name": "100000Pa",
+        "Material": "Probe=7.9mm， Max Hold"
+      },
+      {
+        "Code": 103,
+        "Name": "N",
+        "Material": "Probe=7.9mm， Max Hold"
+      },
+      {
+        "Code": 104,
+        "Name": "kgf",
+        "Material": "Probe=7.9mm， Max Hold"
+      },
+      {
+        "Code": 112,
+        "Name": "lbf",
+        "Material": "Probe=3.5mm"
+      },
+      {
+        "Code": 113,
+        "Name": "100000Pa",
+        "Material": "Probe=3.5mm"
+      },
+      {
+        "Code": 114,
+        "Name": "N",
+        "Material": "Probe=3.5mm"
+      },
+      {
+        "Code": 115,
+        "Name": "kgf",
+        "Material": "Probe=3.5mm"
+      },
+      {
+        "Code": 117,
+        "Name": "lbf",
+        "Material": "Probe=3.5mm， Max Hold"
+      },
+      {
+        "Code": 118,
+        "Name": "100000Pa",
+        "Material": "Probe=11.1mm， Max Hold"
+      },
+      {
+        "Code": 119,
+        "Name": "N",
+        "Material": "Probe=3.5mm， Max Hold"
+      },
+      {
+        "Code": 120,
+        "Name": "kgf",
+        "Material": "Probe=3.5mm， Max Hold"
+      }
+    ]
+  },
+  {
+    "DevName": "Surface Roughness Tester",
+    "Code": 22,
+    "UnitLst": [
+      {
+        "Code": 1,
+        "Name": "um",
+        "Material": "Group 1 in Memory"
+      },
+      {
+        "Code": 2,
+        "Name": "um",
+        "Material": "Group 2 in Memory"
+      },
+      {
+        "Code": 3,
+        "Name": "um",
+        "Material": "Group 3 in Memory"
+      },
+      {
+        "Code": 4,
+        "Name": "um",
+        "Material": "Group 4 in Memory"
+      },
+      {
+        "Code": 5,
+        "Name": "um",
+        "Material": "Group 5 in Memory"
+      },
+      {
+        "Code": 6,
+        "Name": "um",
+        "Material": "Group 6 in Memory"
+      },
+      {
+        "Code": 7,
+        "Name": "um",
+        "Material": "Group 7 in Memory"
+      },
+      {
+        "Code": 8,
+        "Name": "um",
+        "Material": "Group 8 in Memory"
+      },
+      {
+        "Code": 9,
+        "Name": "",
+        "Material": ""
+      },
+      {
+        "Code": 10,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.25mm,Range=±20um,Filter=RC"
+      },
+      {
+        "Code": 11,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.25mm,Range=±20um,Filter=PC-RC"
+      },
+      {
+        "Code": 12,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.25mm,Range=±20um,Filter=GAUSS"
+      },
+      {
+        "Code": 13,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.25mm,Range=±20um,Filter=D-P"
+      },
+      {
+        "Code": 14,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.8mm,Range=±20um,Filter=RC"
+      },
+      {
+        "Code": 15,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.8mm,Range=±20um,Filter=PC-RC"
+      },
+      {
+        "Code": 16,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.8mm,Range=±20um,Filter=GAUSS"
+      },
+      {
+        "Code": 17,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.8mm,Range=±20um,Filter=D-P"
+      },
+      {
+        "Code": 18,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=2.5mm,Range=±20um,Filter=RC"
+      },
+      {
+        "Code": 19,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=2.5mm,Range=±20um,Filter=PC-RC"
+      },
+      {
+        "Code": 20,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=2.5mm,Range=±20um,Filter=GAUSS"
+      },
+      {
+        "Code": 21,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=2.5mm,Range=±20um,Filter=D-P"
+      },
+      {
+        "Code": 22,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.25mm,Range=±40um,Filter=RC"
+      },
+      {
+        "Code": 23,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.25mm,Range=±40um,Filter=PC-RC"
+      },
+      {
+        "Code": 24,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.25mm,Range=±40um,Filter=GAUSS"
+      },
+      {
+        "Code": 25,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.25mm,Range=±40um,Filter=D-P"
+      },
+      {
+        "Code": 26,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.8mm,Range=±40um,Filter=RC"
+      },
+      {
+        "Code": 27,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.8mm,Range=±40um,Filter=PC-RC"
+      },
+      {
+        "Code": 28,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.8mm,Range=±40um,Filter=GAUSS"
+      },
+      {
+        "Code": 29,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.8mm,Range=±40um,Filter=D-P"
+      },
+      {
+        "Code": 30,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=2.5mm,Range=±40um,Filter=RC"
+      },
+      {
+        "Code": 31,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=2.5mm,Range=±40um,Filter=PC-RC"
+      },
+      {
+        "Code": 32,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=2.5mm,Range=±40um,Filter=GAUSS"
+      },
+      {
+        "Code": 33,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=2.5mm,Range=±40um,Filter=D-P"
+      },
+      {
+        "Code": 34,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.25mm,Range=±80um,Filter=RC"
+      },
+      {
+        "Code": 35,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.25mm,Range=±80um,Filter=PC-RC"
+      },
+      {
+        "Code": 36,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.25mm,Range=±80um,Filter=GAUSS"
+      },
+      {
+        "Code": 37,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.25mm,Range=±80um,Filter=D-P"
+      },
+      {
+        "Code": 38,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.8mm,Range=±80um,Filter=RC"
+      },
+      {
+        "Code": 39,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.8mm,Range=±80um,Filter=PC-RC"
+      },
+      {
+        "Code": 40,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.8mm,Range=±80um,Filter=GAUSS"
+      },
+      {
+        "Code": 41,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=0.8mm,Range=±80um,Filter=D-P"
+      },
+      {
+        "Code": 42,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=2.5mm,Range=±80um,Filter=RC"
+      },
+      {
+        "Code": 43,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=2.5mm,Range=±80um,Filter=PC-RC"
+      },
+      {
+        "Code": 44,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=2.5mm,Range=±80um,Filter=GAUSS"
+      },
+      {
+        "Code": 45,
+        "Name": "",
+        "Material": "Subjected to: Ra,Cutoff=2.5mm,Range=±80um,Filter=D-P"
+      },
+      {
+        "Code": 50,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.25mm,Range=±20um,Filter=RC"
+      },
+      {
+        "Code": 51,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.25mm,Range=±20um,Filter=PC-RC"
+      },
+      {
+        "Code": 52,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.25mm,Range=±20um,Filter=GAUSS"
+      },
+      {
+        "Code": 53,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.25mm,Range=±20um,Filter=D-P"
+      },
+      {
+        "Code": 54,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.8mm,Range=±20um,Filter=RC"
+      },
+      {
+        "Code": 55,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.8mm,Range=±20um,Filter=PC-RC"
+      },
+      {
+        "Code": 56,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.8mm,Range=±20um,Filter=GAUSS"
+      },
+      {
+        "Code": 57,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.8mm,Range=±20um,Filter=D-P"
+      },
+      {
+        "Code": 58,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=2.5mm,Range=±20um,Filter=RC"
+      },
+      {
+        "Code": 59,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=2.5mm,Range=±20um,Filter=PC-RC"
+      },
+      {
+        "Code": 60,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=2.5mm,Range=±20um,Filter=GAUSS"
+      },
+      {
+        "Code": 61,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=2.5mm,Range=±20um,Filter=D-P"
+      },
+      {
+        "Code": 62,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.25mm,Range=±40um,Filter=RC"
+      },
+      {
+        "Code": 63,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.25mm,Range=±40um,Filter=PC-RC"
+      },
+      {
+        "Code": 64,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.25mm,Range=±40um,Filter=GAUSS"
+      },
+      {
+        "Code": 65,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.25mm,Range=±40um,Filter=D-P"
+      },
+      {
+        "Code": 66,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.8mm,Range=±40um,Filter=RC"
+      },
+      {
+        "Code": 67,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.8mm,Range=±40um,Filter=PC-RC"
+      },
+      {
+        "Code": 68,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.8mm,Range=±40um,Filter=GAUSS"
+      },
+      {
+        "Code": 69,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.8mm,Range=±40um,Filter=D-P"
+      },
+      {
+        "Code": 70,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=2.5mm,Range=±40um,Filter=RC"
+      },
+      {
+        "Code": 71,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=2.5mm,Range=±40um,Filter=PC-RC"
+      },
+      {
+        "Code": 72,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=2.5mm,Range=±40um,Filter=GAUSS"
+      },
+      {
+        "Code": 73,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=2.5mm,Range=±40um,Filter=D-P"
+      },
+      {
+        "Code": 74,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.25mm,Range=±80um,Filter=RC"
+      },
+      {
+        "Code": 75,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.25mm,Range=±80um,Filter=PC-RC"
+      },
+      {
+        "Code": 76,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.25mm,Range=±80um,Filter=GAUSS"
+      },
+      {
+        "Code": 77,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.25mm,Range=±80um,Filter=D-P"
+      },
+      {
+        "Code": 78,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.8mm,Range=±80um,Filter=RC"
+      },
+      {
+        "Code": 79,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.8mm,Range=±80um,Filter=PC-RC"
+      },
+      {
+        "Code": 80,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.8mm,Range=±80um,Filter=GAUSS"
+      },
+      {
+        "Code": 81,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=0.8mm,Range=±80um,Filter=D-P"
+      },
+      {
+        "Code": 82,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=2.5mm,Range=±80um,Filter=RC"
+      },
+      {
+        "Code": 83,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=2.5mm,Range=±80um,Filter=PC-RC"
+      },
+      {
+        "Code": 84,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=2.5mm,Range=±80um,Filter=GAUSS"
+      },
+      {
+        "Code": 85,
+        "Name": "",
+        "Material": "Subjected to: Rz,Cutoff=2.5mm,Range=±80um,Filter=D-P"
+      },
+      {
+        "Code": 90,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.25mm,Range=±20um,Filter=RC"
+      },
+      {
+        "Code": 91,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.25mm,Range=±20um,Filter=PC-RC"
+      },
+      {
+        "Code": 92,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.25mm,Range=±20um,Filter=GAUSS"
+      },
+      {
+        "Code": 93,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.25mm,Range=±20um,Filter=D-P"
+      },
+      {
+        "Code": 94,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.8mm,Range=±20um,Filter=RC"
+      },
+      {
+        "Code": 95,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.8mm,Range=±20um,Filter=PC-RC"
+      },
+      {
+        "Code": 96,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.8mm,Range=±20um,Filter=GAUSS"
+      },
+      {
+        "Code": 97,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.8mm,Range=±20um,Filter=D-P"
+      },
+      {
+        "Code": 98,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=2.5mm,Range=±20um,Filter=RC"
+      },
+      {
+        "Code": 99,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=2.5mm,Range=±20um,Filter=PC-RC"
+      },
+      {
+        "Code": 100,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=2.5mm,Range=±20um,Filter=GAUSS"
+      },
+      {
+        "Code": 101,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=2.5mm,Range=±20um,Filter=D-P"
+      },
+      {
+        "Code": 102,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.25mm,Range=±40um,Filter=RC"
+      },
+      {
+        "Code": 103,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.25mm,Range=±40um,Filter=PC-RC"
+      },
+      {
+        "Code": 104,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.25mm,Range=±40um,Filter=GAUSS"
+      },
+      {
+        "Code": 105,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.25mm,Range=±40um,Filter=D-P"
+      },
+      {
+        "Code": 106,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.8mm,Range=±40um,Filter=RC"
+      },
+      {
+        "Code": 107,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.8mm,Range=±40um,Filter=PC-RC"
+      },
+      {
+        "Code": 108,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.8mm,Range=±40um,Filter=GAUSS"
+      },
+      {
+        "Code": 109,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.8mm,Range=±40um,Filter=D-P"
+      },
+      {
+        "Code": 110,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=2.5mm,Range=±40um,Filter=RC"
+      },
+      {
+        "Code": 111,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=2.5mm,Range=±40um,Filter=PC-RC"
+      },
+      {
+        "Code": 112,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=2.5mm,Range=±40um,Filter=GAUSS"
+      },
+      {
+        "Code": 113,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=2.5mm,Range=±40um,Filter=D-P"
+      },
+      {
+        "Code": 114,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.25mm,Range=±80um,Filter=RC"
+      },
+      {
+        "Code": 115,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.25mm,Range=±80um,Filter=PC-RC"
+      },
+      {
+        "Code": 116,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.25mm,Range=±80um,Filter=GAUSS"
+      },
+      {
+        "Code": 117,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.25mm,Range=±80um,Filter=D-P"
+      },
+      {
+        "Code": 118,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.8mm,Range=±80um,Filter=RC"
+      },
+      {
+        "Code": 119,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.8mm,Range=±80um,Filter=PC-RC"
+      },
+      {
+        "Code": 120,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.8mm,Range=±80um,Filter=GAUSS"
+      },
+      {
+        "Code": 121,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=0.8mm,Range=±80um,Filter=D-P"
+      },
+      {
+        "Code": 122,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=2.5mm,Range=±80um,Filter=RC"
+      },
+      {
+        "Code": 123,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=2.5mm,Range=±80um,Filter=PC-RC"
+      },
+      {
+        "Code": 124,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=2.5mm,Range=±80um,Filter=GAUSS"
+      },
+      {
+        "Code": 125,
+        "Name": "",
+        "Material": "Subjected to: Rq,Cutoff=2.5mm,Range=±80um,Filter=D-P"
+      },
+      {
+        "Code": 130,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.25mm,Range=±20um,Filter=RC"
+      },
+      {
+        "Code": 131,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.25mm,Range=±20um,Filter=PC-RC"
+      },
+      {
+        "Code": 132,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.25mm,Range=±20um,Filter=GAUSS"
+      },
+      {
+        "Code": 133,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.25mm,Range=±20um,Filter=D-P"
+      },
+      {
+        "Code": 134,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.8mm,Range=±20um,Filter=RC"
+      },
+      {
+        "Code": 135,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.8mm,Range=±20um,Filter=PC-RC"
+      },
+      {
+        "Code": 136,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.8mm,Range=±20um,Filter=GAUSS"
+      },
+      {
+        "Code": 137,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.8mm,Range=±20um,Filter=D-P"
+      },
+      {
+        "Code": 138,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=2.5mm,Range=±20um,Filter=RC"
+      },
+      {
+        "Code": 139,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=2.5mm,Range=±20um,Filter=PC-RC"
+      },
+      {
+        "Code": 140,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=2.5mm,Range=±20um,Filter=GAUSS"
+      },
+      {
+        "Code": 141,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=2.5mm,Range=±20um,Filter=D-P"
+      },
+      {
+        "Code": 142,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.25mm,Range=±40um,Filter=RC"
+      },
+      {
+        "Code": 143,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.25mm,Range=±40um,Filter=PC-RC"
+      },
+      {
+        "Code": 144,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.25mm,Range=±40um,Filter=GAUSS"
+      },
+      {
+        "Code": 145,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.25mm,Range=±40um,Filter=D-P"
+      },
+      {
+        "Code": 146,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.8mm,Range=±40um,Filter=RC"
+      },
+      {
+        "Code": 147,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.8mm,Range=±40um,Filter=PC-RC"
+      },
+      {
+        "Code": 148,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.8mm,Range=±40um,Filter=GAUSS"
+      },
+      {
+        "Code": 149,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.8mm,Range=±40um,Filter=D-P"
+      },
+      {
+        "Code": 150,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=2.5mm,Range=±40um,Filter=RC"
+      },
+      {
+        "Code": 151,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=2.5mm,Range=±40um,Filter=PC-RC"
+      },
+      {
+        "Code": 152,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=2.5mm,Range=±40um,Filter=GAUSS"
+      },
+      {
+        "Code": 153,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=2.5mm,Range=±40um,Filter=D-P"
+      },
+      {
+        "Code": 154,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.25mm,Range=±80um,Filter=RC"
+      },
+      {
+        "Code": 155,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.25mm,Range=±80um,Filter=PC-RC"
+      },
+      {
+        "Code": 156,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.25mm,Range=±80um,Filter=GAUSS"
+      },
+      {
+        "Code": 157,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.25mm,Range=±80um,Filter=D-P"
+      },
+      {
+        "Code": 158,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.8mm,Range=±80um,Filter=RC"
+      },
+      {
+        "Code": 159,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.8mm,Range=±80um,Filter=PC-RC"
+      },
+      {
+        "Code": 160,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.8mm,Range=±80um,Filter=GAUSS"
+      },
+      {
+        "Code": 161,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=0.8mm,Range=±80um,Filter=D-P"
+      },
+      {
+        "Code": 162,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=2.5mm,Range=±80um,Filter=RC"
+      },
+      {
+        "Code": 163,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=2.5mm,Range=±80um,Filter=PC-RC"
+      },
+      {
+        "Code": 164,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=2.5mm,Range=±80um,Filter=GAUSS"
+      },
+      {
+        "Code": 165,
+        "Name": "",
+        "Material": "Subjected to: Rt,Cutoff=2.5mm,Range=±80um,Filter=D-P"
+      },
+      {
+        "Code": 171,
+        "Name": "uinch",
+        "Material": "Group 1 in Memory"
+      },
+      {
+        "Code": 172,
+        "Name": "uinch",
+        "Material": "Group 2 in Memory"
+      },
+      {
+        "Code": 173,
+        "Name": "uinch",
+        "Material": "Group 3 in Memory"
+      },
+      {
+        "Code": 174,
+        "Name": "uinch",
+        "Material": "Group 4 in Memory"
+      },
+      {
+        "Code": 175,
+        "Name": "uinch",
+        "Material": "Group 5 in Memory"
+      },
+      {
+        "Code": 176,
+        "Name": "uinch",
+        "Material": "Group 6 in Memory"
+      },
+      {
+        "Code": 177,
+        "Name": "uinch",
+        "Material": "Group 7 in Memory"
+      },
+      {
+        "Code": 178,
+        "Name": "uinch",
+        "Material": "Group 8 in Memory"
+      },
+      {
+        "Code": 200,
+        "Name": "um",
+        "Material": "Real time measurement"
+      },
+      {
+        "Code": 201,
+        "Name": "uinch",
+        "Material": "Real time measurement"
+      }
+    ]
+  },
+  {
+    "DevName": "Grain Moisture Meter",
+    "Code": 48,
+    "UnitLst": [
+      {
+        "Code": 0,
+        "Name": "%",
+        "Material": "Code=00, Standard scale"
+      },
+      {
+        "Code": 1,
+        "Name": "%",
+        "Material": "Code=01, Wheat/Rye(Whole)"
+      },
+      {
+        "Code": 2,
+        "Name": "%",
+        "Material": "Code=02, Wheat/Rye(Ground)"
+      },
+      {
+        "Code": 3,
+        "Name": "%",
+        "Material": "Code=03, Paddy(Whole)"
+      },
+      {
+        "Code": 4,
+        "Name": "%",
+        "Material": "Code=04, Paddy(Ground)"
+      },
+      {
+        "Code": 5,
+        "Name": "%",
+        "Material": "Code=05, Rice(Milled)"
+      },
+      {
+        "Code": 6,
+        "Name": "%",
+        "Material": "Code=06, Semolina"
+      },
+      {
+        "Code": 7,
+        "Name": "%",
+        "Material": "Code=07, Maize/Corn(Whole)"
+      },
+      {
+        "Code": 8,
+        "Name": "%",
+        "Material": "Code=08, Maize/Corn(Ground)"
+      },
+      {
+        "Code": 9,
+        "Name": "%",
+        "Material": "Code=09, Soya Beans(Whole)"
+      },
+      {
+        "Code": 16,
+        "Name": "%",
+        "Material": "Code=10, Soya Beans(Ground)"
+      },
+      {
+        "Code": 17,
+        "Name": "%",
+        "Material": "Code=11, Barley/Oats(Whole)"
+      },
+      {
+        "Code": 18,
+        "Name": "%",
+        "Material": "Code=12, Barley/Oats(Ground)"
+      },
+      {
+        "Code": 19,
+        "Name": "%",
+        "Material": "Code=13, Coffee(Whole)"
+      },
+      {
+        "Code": 20,
+        "Name": "%",
+        "Material": "Code=14, Coffee(Ground)"
+      },
+      {
+        "Code": 21,
+        "Name": "%",
+        "Material": "Code=15, Coffee Green(Ground)"
+      },
+      {
+        "Code": 22,
+        "Name": "%",
+        "Material": "Code=16, Cocoa Beans(Whole)"
+      },
+      {
+        "Code": 23,
+        "Name": "%",
+        "Material": "Code=17, Linseed(Whole)"
+      },
+      {
+        "Code": 24,
+        "Name": "%",
+        "Material": "Code=18, Lentils(Ground/ Whole)"
+      },
+      {
+        "Code": 25,
+        "Name": "%",
+        "Material": "Code=19, Oilseed Rape(Ground)"
+      },
+      {
+        "Code": 32,
+        "Name": "%",
+        "Material": "Code=20, Mustard Seed(Whole)"
+      },
+      {
+        "Code": 33,
+        "Name": "%",
+        "Material": "Code=21, Sorghum/Milo(Whole)"
+      },
+      {
+        "Code": 34,
+        "Name": "%",
+        "Material": "Code=22, Sorghum/Milo(Ground)"
+      },
+      {
+        "Code": 35,
+        "Name": "%",
+        "Material": "Code=23, Sunflower seed(Whole)"
+      },
+      {
+        "Code": 36,
+        "Name": "%",
+        "Material": "Code=24, Sugarbeet Seed(Whole)"
+      },
+      {
+        "Code": 37,
+        "Name": "%",
+        "Material": "Code=25, Flax(Whole)"
+      },
+      {
+        "Code": 38,
+        "Name": "%",
+        "Material": "Code=26, Peas (Progreta)(Ground)"
+      },
+      {
+        "Code": 39,
+        "Name": "%",
+        "Material": "Code=27, Peas(Ground)"
+      },
+      {
+        "Code": 40,
+        "Name": "%",
+        "Material": "Code=28, Ground nuts Hulled(Whole)"
+      },
+      {
+        "Code": 41,
+        "Name": "%",
+        "Material": "Code=29, Grass Seed/Rye grass(Whole)"
+      },
+      {
+        "Code": 48,
+        "Name": "%",
+        "Material": "Code=30, Grass Seed/Cocksfoot(Whole)"
+      },
+      {
+        "Code": 49,
+        "Name": "%",
+        "Material": "Code=31, Flour/Soft Wheat"
+      },
+      {
+        "Code": 50,
+        "Name": "%",
+        "Material": "Code=32, Clover/White Seed(Whole)"
+      },
+      {
+        "Code": 51,
+        "Name": "%",
+        "Material": "Code=33, Clover/Red Lucerne Seed(Whole)"
+      },
+      {
+        "Code": 52,
+        "Name": "%",
+        "Material": "Code=34, Buckwheat(Ground)"
+      },
+      {
+        "Code": 53,
+        "Name": "%",
+        "Material": "Code=35, Brassicas/Brussels Sprout,Cabbage seed"
+      },
+      {
+        "Code": 54,
+        "Name": "%",
+        "Material": "Code=36, Beans/Tic/Winter(Ground)"
+      }
+    ]
+  },
+  {
+    "DevName": "Lux Meter",
+    "Code": 21,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "FC",
+        "Material": "Max.Hold  X1"
+      },
+      {
+        "Code": 17,
+        "Name": "FC",
+        "Material": "          X1"
+      },
+      {
+        "Code": 18,
+        "Name": "Lux",
+        "Material": "Max.Hold  X1"
+      },
+      {
+        "Code": 19,
+        "Name": "Lux",
+        "Material": "          X1"
+      },
+      {
+        "Code": 32,
+        "Name": "FC",
+        "Material": "Max.Hold  X10"
+      },
+      {
+        "Code": 33,
+        "Name": "FC",
+        "Material": "          X10"
+      },
+      {
+        "Code": 34,
+        "Name": "Lux",
+        "Material": "Max.Hold  X10"
+      },
+      {
+        "Code": 35,
+        "Name": "Lux",
+        "Material": "          X10"
+      },
+      {
+        "Code": 48,
+        "Name": "FC",
+        "Material": "Max.Hold  X100"
+      },
+      {
+        "Code": 49,
+        "Name": "FC",
+        "Material": "          X100"
+      },
+      {
+        "Code": 50,
+        "Name": "Lux",
+        "Material": "Max.Hold  X100"
+      },
+      {
+        "Code": 51,
+        "Name": "Lux",
+        "Material": "          X100"
+      }
+    ]
+  },
+  {
+    "DevName": "Dew Point Meter",
+    "Code": 23,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "℃",
+        "Material": "Dew Point Temperature"
+      },
+      {
+        "Code": 32,
+        "Name": "℉",
+        "Material": "Dew Point Temperature"
+      },
+      {
+        "Code": 48,
+        "Name": "g/m3",
+        "Material": "Aboslute Humidity"
+      },
+      {
+        "Code": 64,
+        "Name": "ppmv",
+        "Material": "PPM（v)"
+      },
+      {
+        "Code": 53,
+        "Name": "℃",
+        "Material": "Dew Point Temperature, Max. Hold"
+      },
+      {
+        "Code": 69,
+        "Name": "℉",
+        "Material": "Dew Point Temperature, Max. Hold"
+      },
+      {
+        "Code": 85,
+        "Name": "g/m3",
+        "Material": "Aboslute Humidity, Max. Hold"
+      },
+      {
+        "Code": 101,
+        "Name": "ppmv",
+        "Material": "PPM（v)"
+      }
+    ]
+  },
+  {
+    "DevName": "Tachometer",
+    "Code": 24,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "m/min",
+        "Material": "Surface Speed"
+      },
+      {
+        "Code": 18,
+        "Name": "ft/min",
+        "Material": "Surface Speed"
+      },
+      {
+        "Code": 17,
+        "Name": "r/min",
+        "Material": "Contact RPM"
+      },
+      {
+        "Code": 19,
+        "Name": "r/min",
+        "Material": "Photo RPM"
+      },
+      {
+        "Code": 20,
+        "Name": "r/min",
+        "Material": "RPM"
+      },
+      {
+        "Code": 21,
+        "Name": "Hz",
+        "Material": "Frequency"
+      },
+      {
+        "Code": 22,
+        "Name": "ms",
+        "Material": "Cycle"
+      },
+      {
+        "Code": 23,
+        "Name": "pcs",
+        "Material": "Counter"
+      },
+      {
+        "Code": 24,
+        "Name": "m",
+        "Material": "Length"
+      }
+    ]
+  },
+  {
+    "DevName": "Screen Fabric Tension Meter",
+    "Code": 25,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "N/cm",
+        "Material": "Screen Fabric Tension"
+      },
+      {
+        "Code": 32,
+        "Name": "Kgf/cm",
+        "Material": "Screen Fabric Tension"
+      }
+    ]
+  },
+  {
+    "DevName": "Humidity/Temperature meter",
+    "Code": 33,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "℃",
+        "Material": "Temperature (Dry)"
+      },
+      {
+        "Code": 17,
+        "Name": "℃",
+        "Material": "Temperature (Wet)"
+      },
+      {
+        "Code": 32,
+        "Name": "℉",
+        "Material": "Temperature (Dry)"
+      },
+      {
+        "Code": 33,
+        "Name": "℉",
+        "Material": "Temperature (Wet)"
+      },
+      {
+        "Code": 48,
+        "Name": "RH%",
+        "Material": "Relative Humidity"
+      },
+      {
+        "Code": 53,
+        "Name": "℃",
+        "Material": "Temperature (Dry),  Max. Hold"
+      },
+      {
+        "Code": 54,
+        "Name": "℃",
+        "Material": "Temperature (Wet),  Max. Hold"
+      },
+      {
+        "Code": 69,
+        "Name": "℉",
+        "Material": "Temperature (Dry),  Max. Hold"
+      },
+      {
+        "Code": 70,
+        "Name": "℉",
+        "Material": "Temperature (Wet),  Max. Hold"
+      },
+      {
+        "Code": 85,
+        "Name": "RH%",
+        "Material": "Relative Humidity,  Max. Hold"
+      }
+    ]
+  },
+  {
+    "DevName": "WHITENESS METER",
+    "Code": 34,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "%",
+        "Material": "WHITENESS"
+      }
+    ]
+  },
+  {
+    "DevName": "Line Tension Tester",
+    "Code": 35,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "gf",
+        "Material": "Last Value"
+      },
+      {
+        "Code": 17,
+        "Name": "Kgf",
+        "Material": "Last Value"
+      },
+      {
+        "Code": 18,
+        "Name": "N",
+        "Material": "Last Value"
+      },
+      {
+        "Code": 19,
+        "Name": "lbf",
+        "Material": "Last Value"
+      },
+      {
+        "Code": 32,
+        "Name": "gf",
+        "Material": "Max Value"
+      },
+      {
+        "Code": 33,
+        "Name": "Kgf",
+        "Material": "Max Value"
+      },
+      {
+        "Code": 34,
+        "Name": "N",
+        "Material": "Max Value"
+      },
+      {
+        "Code": 35,
+        "Name": "lbf",
+        "Material": "Max Value"
+      },
+      {
+        "Code": 48,
+        "Name": "gf",
+        "Material": "Min Value"
+      },
+      {
+        "Code": 49,
+        "Name": "Kgf",
+        "Material": "Min Value"
+      },
+      {
+        "Code": 50,
+        "Name": "N",
+        "Material": "Min Value"
+      },
+      {
+        "Code": 51,
+        "Name": "lbf",
+        "Material": "Min Value"
+      },
+      {
+        "Code": 64,
+        "Name": "gf",
+        "Material": "Peak Value"
+      },
+      {
+        "Code": 65,
+        "Name": "Kgf",
+        "Material": "Peak Value"
+      },
+      {
+        "Code": 66,
+        "Name": "N",
+        "Material": "Peak Value"
+      },
+      {
+        "Code": 67,
+        "Name": "lbf",
+        "Material": "Peak Value"
+      },
+      {
+        "Code": 9,
+        "Name": "",
+        "Material": "Over Display Range"
+      }
+    ]
+  },
+  {
+    "DevName": "Barcol Hardness Tester",
+    "Code": 36,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "HBa",
+        "Material": "Max. Value "
+      },
+      {
+        "Code": 17,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=2, 1st value"
+      },
+      {
+        "Code": 18,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=2, 2nd value"
+      },
+      {
+        "Code": 19,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=1, 1st value"
+      },
+      {
+        "Code": 20,
+        "Name": "HBa",
+        "Material": "Cont. mode"
+      },
+      {
+        "Code": 33,
+        "Name": "HBa",
+        "Material": "Ave. mode, N=1，Average"
+      },
+      {
+        "Code": 34,
+        "Name": "HBa",
+        "Material": "Ave. mode, N=2，Average"
+      },
+      {
+        "Code": 35,
+        "Name": "HBa",
+        "Material": "Ave. mode, N=3，Average"
+      },
+      {
+        "Code": 36,
+        "Name": "HBa",
+        "Material": "Ave. mode, N=4，Average"
+      },
+      {
+        "Code": 37,
+        "Name": "HBa",
+        "Material": "Ave. mode, N=5，Average"
+      },
+      {
+        "Code": 38,
+        "Name": "HBa",
+        "Material": "Ave. mode, N=6，Average"
+      },
+      {
+        "Code": 39,
+        "Name": "HBa",
+        "Material": "Ave. mode, N=7，Average"
+      },
+      {
+        "Code": 40,
+        "Name": "HBa",
+        "Material": "Ave. mode, N=8，Average"
+      },
+      {
+        "Code": 41,
+        "Name": "HBa",
+        "Material": "Ave. mode, N=9，Average"
+      },
+      {
+        "Code": 49,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=3, 1st value"
+      },
+      {
+        "Code": 50,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=3, 2nd value"
+      },
+      {
+        "Code": 51,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=3, 3rd value"
+      },
+      {
+        "Code": 65,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=4, 1st value"
+      },
+      {
+        "Code": 66,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=4, 2nd value"
+      },
+      {
+        "Code": 67,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=4, 3rd value"
+      },
+      {
+        "Code": 68,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=4, 4th value"
+      },
+      {
+        "Code": 81,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=5, 1st value"
+      },
+      {
+        "Code": 82,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=5, 2nd value"
+      },
+      {
+        "Code": 83,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=5, 3rd value"
+      },
+      {
+        "Code": 84,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=5, 4th value"
+      },
+      {
+        "Code": 85,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=5, 5th value"
+      },
+      {
+        "Code": 97,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=6, 1st value"
+      },
+      {
+        "Code": 98,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=6, 2nd value"
+      },
+      {
+        "Code": 99,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=6, 3rd value"
+      },
+      {
+        "Code": 100,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=6, 4th value"
+      },
+      {
+        "Code": 101,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=6, 5th value"
+      },
+      {
+        "Code": 102,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=6, 6th value"
+      },
+      {
+        "Code": 113,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=7, 1st value"
+      },
+      {
+        "Code": 114,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=7, 2nd value"
+      },
+      {
+        "Code": 115,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=7, 3rd value"
+      },
+      {
+        "Code": 116,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=7, 4th value"
+      },
+      {
+        "Code": 117,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=7, 5th value"
+      },
+      {
+        "Code": 118,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=7, 6th value"
+      },
+      {
+        "Code": 119,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=7, 7th value"
+      },
+      {
+        "Code": 129,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=8, 1st value"
+      },
+      {
+        "Code": 130,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=8, 2nd value"
+      },
+      {
+        "Code": 131,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=8, 3rd value"
+      },
+      {
+        "Code": 132,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=8, 4th value"
+      },
+      {
+        "Code": 133,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=8, 5th value"
+      },
+      {
+        "Code": 134,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=8, 6th value"
+      },
+      {
+        "Code": 135,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=8, 7th value"
+      },
+      {
+        "Code": 136,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=8, 8th value"
+      },
+      {
+        "Code": 145,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=9, 1st value"
+      },
+      {
+        "Code": 146,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=9, 2nd value"
+      },
+      {
+        "Code": 147,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=9, 3rd value"
+      },
+      {
+        "Code": 148,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=9, 4th value"
+      },
+      {
+        "Code": 149,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=9, 5th value"
+      },
+      {
+        "Code": 150,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=9, 6th value"
+      },
+      {
+        "Code": 151,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=9, 7th value"
+      },
+      {
+        "Code": 152,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=9, 8th value"
+      },
+      {
+        "Code": 153,
+        "Name": "HBa",
+        "Material": "Ave. mode,N=9, 9th value"
+      }
+    ]
+  },
+  {
+    "DevName": "Barcol Hardness Tester",
+    "Code": 37,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "HW",
+        "Material": "Max. Value "
+      },
+      {
+        "Code": 17,
+        "Name": "HW",
+        "Material": "Ave. mode,N=2, 1st value"
+      },
+      {
+        "Code": 18,
+        "Name": "HW",
+        "Material": "Ave. mode,N=2, 2nd value"
+      },
+      {
+        "Code": 19,
+        "Name": "HW",
+        "Material": "Ave. mode,N=1, 1st value"
+      },
+      {
+        "Code": 20,
+        "Name": "HW",
+        "Material": "Cont. mode"
+      },
+      {
+        "Code": 33,
+        "Name": "HW",
+        "Material": "Ave. mode, N=1，Average"
+      },
+      {
+        "Code": 34,
+        "Name": "HW",
+        "Material": "Ave. mode, N=2，Average"
+      },
+      {
+        "Code": 35,
+        "Name": "HW",
+        "Material": "Ave. mode, N=3，Average"
+      },
+      {
+        "Code": 36,
+        "Name": "HW",
+        "Material": "Ave. mode, N=4，Average"
+      },
+      {
+        "Code": 37,
+        "Name": "HW",
+        "Material": "Ave. mode, N=5，Average"
+      },
+      {
+        "Code": 38,
+        "Name": "HW",
+        "Material": "Ave. mode, N=6，Average"
+      },
+      {
+        "Code": 39,
+        "Name": "HW",
+        "Material": "Ave. mode, N=7，Average"
+      },
+      {
+        "Code": 40,
+        "Name": "HW",
+        "Material": "Ave. mode, N=8，Average"
+      },
+      {
+        "Code": 41,
+        "Name": "HW",
+        "Material": "Ave. mode, N=9，Average"
+      },
+      {
+        "Code": 49,
+        "Name": "HW",
+        "Material": "Ave. mode,N=3, 1st value"
+      },
+      {
+        "Code": 50,
+        "Name": "HW",
+        "Material": "Ave. mode,N=3, 2nd value"
+      },
+      {
+        "Code": 51,
+        "Name": "HW",
+        "Material": "Ave. mode,N=3, 3rd value"
+      },
+      {
+        "Code": 65,
+        "Name": "HW",
+        "Material": "Ave. mode,N=4, 1st value"
+      },
+      {
+        "Code": 66,
+        "Name": "HW",
+        "Material": "Ave. mode,N=4, 2nd value"
+      },
+      {
+        "Code": 67,
+        "Name": "HW",
+        "Material": "Ave. mode,N=4, 3rd value"
+      },
+      {
+        "Code": 68,
+        "Name": "HW",
+        "Material": "Ave. mode,N=4, 4th value"
+      },
+      {
+        "Code": 81,
+        "Name": "HW",
+        "Material": "Ave. mode,N=5, 1st value"
+      },
+      {
+        "Code": 82,
+        "Name": "HW",
+        "Material": "Ave. mode,N=5, 2nd value"
+      },
+      {
+        "Code": 83,
+        "Name": "HW",
+        "Material": "Ave. mode,N=5, 3rd value"
+      },
+      {
+        "Code": 84,
+        "Name": "HW",
+        "Material": "Ave. mode,N=5, 4th value"
+      },
+      {
+        "Code": 85,
+        "Name": "HW",
+        "Material": "Ave. mode,N=5, 5th value"
+      },
+      {
+        "Code": 97,
+        "Name": "HW",
+        "Material": "Ave. mode,N=6, 1st value"
+      },
+      {
+        "Code": 98,
+        "Name": "HW",
+        "Material": "Ave. mode,N=6, 2nd value"
+      },
+      {
+        "Code": 99,
+        "Name": "HW",
+        "Material": "Ave. mode,N=6, 3rd value"
+      },
+      {
+        "Code": 100,
+        "Name": "HW",
+        "Material": "Ave. mode,N=6, 4th value"
+      },
+      {
+        "Code": 101,
+        "Name": "HW",
+        "Material": "Ave. mode,N=6, 5th value"
+      },
+      {
+        "Code": 102,
+        "Name": "HW",
+        "Material": "Ave. mode,N=6, 6th value"
+      },
+      {
+        "Code": 113,
+        "Name": "HW",
+        "Material": "Ave. mode,N=7, 1st value"
+      },
+      {
+        "Code": 114,
+        "Name": "HW",
+        "Material": "Ave. mode,N=7, 2nd value"
+      },
+      {
+        "Code": 115,
+        "Name": "HW",
+        "Material": "Ave. mode,N=7, 3rd value"
+      },
+      {
+        "Code": 116,
+        "Name": "HW",
+        "Material": "Ave. mode,N=7, 4th value"
+      },
+      {
+        "Code": 117,
+        "Name": "HW",
+        "Material": "Ave. mode,N=7, 5th value"
+      },
+      {
+        "Code": 118,
+        "Name": "HW",
+        "Material": "Ave. mode,N=7, 6th value"
+      },
+      {
+        "Code": 119,
+        "Name": "HW",
+        "Material": "Ave. mode,N=7, 7th value"
+      },
+      {
+        "Code": 129,
+        "Name": "HW",
+        "Material": "Ave. mode,N=8, 1st value"
+      },
+      {
+        "Code": 130,
+        "Name": "HW",
+        "Material": "Ave. mode,N=8, 2nd value"
+      },
+      {
+        "Code": 131,
+        "Name": "HW",
+        "Material": "Ave. mode,N=8, 3rd value"
+      },
+      {
+        "Code": 132,
+        "Name": "HW",
+        "Material": "Ave. mode,N=8, 4th value"
+      },
+      {
+        "Code": 133,
+        "Name": "HW",
+        "Material": "Ave. mode,N=8, 5th value"
+      },
+      {
+        "Code": 134,
+        "Name": "HW",
+        "Material": "Ave. mode,N=8, 6th value"
+      },
+      {
+        "Code": 135,
+        "Name": "HW",
+        "Material": "Ave. mode,N=8, 7th value"
+      },
+      {
+        "Code": 136,
+        "Name": "HW",
+        "Material": "Ave. mode,N=8, 8th value"
+      },
+      {
+        "Code": 145,
+        "Name": "HW",
+        "Material": "Ave. mode,N=9, 1st value"
+      },
+      {
+        "Code": 146,
+        "Name": "HW",
+        "Material": "Ave. mode,N=9, 2nd value"
+      },
+      {
+        "Code": 147,
+        "Name": "HW",
+        "Material": "Ave. mode,N=9, 3rd value"
+      },
+      {
+        "Code": 148,
+        "Name": "HW",
+        "Material": "Ave. mode,N=9, 4th value"
+      },
+      {
+        "Code": 149,
+        "Name": "HW",
+        "Material": "Ave. mode,N=9, 5th value"
+      },
+      {
+        "Code": 150,
+        "Name": "HW",
+        "Material": "Ave. mode,N=9, 6th value"
+      },
+      {
+        "Code": 151,
+        "Name": "HW",
+        "Material": "Ave. mode,N=9, 7th value"
+      },
+      {
+        "Code": 152,
+        "Name": "HW",
+        "Material": "Ave. mode,N=9, 8th value"
+      },
+      {
+        "Code": 153,
+        "Name": "HW",
+        "Material": "Ave. mode,N=9, 9th value"
+      }
+    ]
+  },
+  {
+    "DevName": "Window Tint Meter",
+    "Code": 17,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "%",
+        "Material": "Light Transmittance"
+      },
+      {
+        "Code": 17,
+        "Name": "%",
+        "Material": "Infrared Light Transmittance"
+      },
+      {
+        "Code": 18,
+        "Name": "%",
+        "Material": "Ultraviolet Light Transmittance"
+      }
+    ]
+  },
+  {
+    "DevName": "Surface Profile Gauge",
+    "Code": 9,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "um",
+        "Material": "Surface Depth"
+      },
+      {
+        "Code": 17,
+        "Name": "um",
+        "Material": "Ave. mode,N=2, 1st value"
+      },
+      {
+        "Code": 18,
+        "Name": "um",
+        "Material": "Ave. mode,N=2, 2nd value"
+      },
+      {
+        "Code": 19,
+        "Name": "um",
+        "Material": "Ave. mode,N=1, 1st value"
+      },
+      {
+        "Code": 20,
+        "Name": "um",
+        "Material": "Cont. mode"
+      },
+      {
+        "Code": 33,
+        "Name": "um",
+        "Material": "Ave. mode, N=1，Average"
+      },
+      {
+        "Code": 34,
+        "Name": "um",
+        "Material": "Ave. mode, N=2，Average"
+      },
+      {
+        "Code": 35,
+        "Name": "um",
+        "Material": "Ave. mode, N=3，Average"
+      },
+      {
+        "Code": 36,
+        "Name": "um",
+        "Material": "Ave. mode, N=4，Average"
+      },
+      {
+        "Code": 37,
+        "Name": "um",
+        "Material": "Ave. mode, N=5，Average"
+      },
+      {
+        "Code": 38,
+        "Name": "um",
+        "Material": "Ave. mode, N=6，Average"
+      },
+      {
+        "Code": 39,
+        "Name": "um",
+        "Material": "Ave. mode, N=7，Average"
+      },
+      {
+        "Code": 40,
+        "Name": "um",
+        "Material": "Ave. mode, N=8，Average"
+      },
+      {
+        "Code": 41,
+        "Name": "um",
+        "Material": "Ave. mode, N=9，Average"
+      },
+      {
+        "Code": 49,
+        "Name": "um",
+        "Material": "Ave. mode,N=3, 1st value"
+      },
+      {
+        "Code": 50,
+        "Name": "um",
+        "Material": "Ave. mode,N=3, 2nd value"
+      },
+      {
+        "Code": 51,
+        "Name": "um",
+        "Material": "Ave. mode,N=3, 3rd value"
+      },
+      {
+        "Code": 65,
+        "Name": "um",
+        "Material": "Ave. mode,N=4, 1st value"
+      },
+      {
+        "Code": 66,
+        "Name": "um",
+        "Material": "Ave. mode,N=4, 2nd value"
+      },
+      {
+        "Code": 67,
+        "Name": "um",
+        "Material": "Ave. mode,N=4, 3rd value"
+      },
+      {
+        "Code": 68,
+        "Name": "um",
+        "Material": "Ave. mode,N=4, 4th value"
+      },
+      {
+        "Code": 81,
+        "Name": "um",
+        "Material": "Ave. mode,N=5, 1st value"
+      },
+      {
+        "Code": 82,
+        "Name": "um",
+        "Material": "Ave. mode,N=5, 2nd value"
+      },
+      {
+        "Code": 83,
+        "Name": "um",
+        "Material": "Ave. mode,N=5, 3rd value"
+      },
+      {
+        "Code": 84,
+        "Name": "um",
+        "Material": "Ave. mode,N=5, 4th value"
+      },
+      {
+        "Code": 85,
+        "Name": "um",
+        "Material": "Ave. mode,N=5, 5th value"
+      },
+      {
+        "Code": 97,
+        "Name": "um",
+        "Material": "Ave. mode,N=6, 1st value"
+      },
+      {
+        "Code": 98,
+        "Name": "um",
+        "Material": "Ave. mode,N=6, 2nd value"
+      },
+      {
+        "Code": 99,
+        "Name": "um",
+        "Material": "Ave. mode,N=6, 3rd value"
+      },
+      {
+        "Code": 100,
+        "Name": "um",
+        "Material": "Ave. mode,N=6, 4th value"
+      },
+      {
+        "Code": 101,
+        "Name": "um",
+        "Material": "Ave. mode,N=6, 5th value"
+      },
+      {
+        "Code": 102,
+        "Name": "um",
+        "Material": "Ave. mode,N=6, 6th value"
+      },
+      {
+        "Code": 113,
+        "Name": "um",
+        "Material": "Ave. mode,N=7, 1st value"
+      },
+      {
+        "Code": 114,
+        "Name": "um",
+        "Material": "Ave. mode,N=7, 2nd value"
+      },
+      {
+        "Code": 115,
+        "Name": "um",
+        "Material": "Ave. mode,N=7, 3rd value"
+      },
+      {
+        "Code": 116,
+        "Name": "um",
+        "Material": "Ave. mode,N=7, 4th value"
+      },
+      {
+        "Code": 117,
+        "Name": "um",
+        "Material": "Ave. mode,N=7, 5th value"
+      },
+      {
+        "Code": 118,
+        "Name": "um",
+        "Material": "Ave. mode,N=7, 6th value"
+      },
+      {
+        "Code": 119,
+        "Name": "um",
+        "Material": "Ave. mode,N=7, 7th value"
+      },
+      {
+        "Code": 129,
+        "Name": "um",
+        "Material": "Ave. mode,N=8, 1st value"
+      },
+      {
+        "Code": 130,
+        "Name": "um",
+        "Material": "Ave. mode,N=8, 2nd value"
+      },
+      {
+        "Code": 131,
+        "Name": "um",
+        "Material": "Ave. mode,N=8, 3rd value"
+      },
+      {
+        "Code": 132,
+        "Name": "um",
+        "Material": "Ave. mode,N=8, 4th value"
+      },
+      {
+        "Code": 133,
+        "Name": "um",
+        "Material": "Ave. mode,N=8, 5th value"
+      },
+      {
+        "Code": 134,
+        "Name": "um",
+        "Material": "Ave. mode,N=8, 6th value"
+      },
+      {
+        "Code": 135,
+        "Name": "um",
+        "Material": "Ave. mode,N=8, 7th value"
+      },
+      {
+        "Code": 136,
+        "Name": "um",
+        "Material": "Ave. mode,N=8, 8th value"
+      },
+      {
+        "Code": 145,
+        "Name": "um",
+        "Material": "Ave. mode,N=9, 1st value"
+      },
+      {
+        "Code": 146,
+        "Name": "um",
+        "Material": "Ave. mode,N=9, 2nd value"
+      },
+      {
+        "Code": 147,
+        "Name": "um",
+        "Material": "Ave. mode,N=9, 3rd value"
+      },
+      {
+        "Code": 148,
+        "Name": "um",
+        "Material": "Ave. mode,N=9, 4th value"
+      },
+      {
+        "Code": 149,
+        "Name": "um",
+        "Material": "Ave. mode,N=9, 5th value"
+      },
+      {
+        "Code": 150,
+        "Name": "um",
+        "Material": "Ave. mode,N=9, 6th value"
+      },
+      {
+        "Code": 151,
+        "Name": "um",
+        "Material": "Ave. mode,N=9, 7th value"
+      },
+      {
+        "Code": 152,
+        "Name": "um",
+        "Material": "Ave. mode,N=9, 8th value"
+      },
+      {
+        "Code": 153,
+        "Name": "um",
+        "Material": "Ave. mode,N=9, 9th value"
+      }
+    ]
+  },
+  {
+    "DevName": "Surface Profile Gauge",
+    "Code": 16,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "mil",
+        "Material": "Surface Depth"
+      },
+      {
+        "Code": 17,
+        "Name": "mil",
+        "Material": "Ave. mode,N=2, 1st value"
+      },
+      {
+        "Code": 18,
+        "Name": "mil",
+        "Material": "Ave. mode,N=2, 2nd value"
+      },
+      {
+        "Code": 19,
+        "Name": "mil",
+        "Material": "Ave. mode,N=1, 1st value"
+      },
+      {
+        "Code": 20,
+        "Name": "mil",
+        "Material": "Cont. mode"
+      },
+      {
+        "Code": 33,
+        "Name": "mil",
+        "Material": "Ave. mode, N=1，Average"
+      },
+      {
+        "Code": 34,
+        "Name": "mil",
+        "Material": "Ave. mode, N=2，Average"
+      },
+      {
+        "Code": 35,
+        "Name": "mil",
+        "Material": "Ave. mode, N=3，Average"
+      },
+      {
+        "Code": 36,
+        "Name": "mil",
+        "Material": "Ave. mode, N=4，Average"
+      },
+      {
+        "Code": 37,
+        "Name": "mil",
+        "Material": "Ave. mode, N=5，Average"
+      },
+      {
+        "Code": 38,
+        "Name": "mil",
+        "Material": "Ave. mode, N=6，Average"
+      },
+      {
+        "Code": 39,
+        "Name": "mil",
+        "Material": "Ave. mode, N=7，Average"
+      },
+      {
+        "Code": 40,
+        "Name": "mil",
+        "Material": "Ave. mode, N=8，Average"
+      },
+      {
+        "Code": 41,
+        "Name": "mil",
+        "Material": "Ave. mode, N=9，Average"
+      },
+      {
+        "Code": 49,
+        "Name": "mil",
+        "Material": "Ave. mode,N=3, 1st value"
+      },
+      {
+        "Code": 50,
+        "Name": "mil",
+        "Material": "Ave. mode,N=3, 2nd value"
+      },
+      {
+        "Code": 51,
+        "Name": "mil",
+        "Material": "Ave. mode,N=3, 3rd value"
+      },
+      {
+        "Code": 65,
+        "Name": "mil",
+        "Material": "Ave. mode,N=4, 1st value"
+      },
+      {
+        "Code": 66,
+        "Name": "mil",
+        "Material": "Ave. mode,N=4, 2nd value"
+      },
+      {
+        "Code": 67,
+        "Name": "mil",
+        "Material": "Ave. mode,N=4, 3rd value"
+      },
+      {
+        "Code": 68,
+        "Name": "mil",
+        "Material": "Ave. mode,N=4, 4th value"
+      },
+      {
+        "Code": 81,
+        "Name": "mil",
+        "Material": "Ave. mode,N=5, 1st value"
+      },
+      {
+        "Code": 82,
+        "Name": "mil",
+        "Material": "Ave. mode,N=5, 2nd value"
+      },
+      {
+        "Code": 83,
+        "Name": "mil",
+        "Material": "Ave. mode,N=5, 3rd value"
+      },
+      {
+        "Code": 84,
+        "Name": "mil",
+        "Material": "Ave. mode,N=5, 4th value"
+      },
+      {
+        "Code": 85,
+        "Name": "mil",
+        "Material": "Ave. mode,N=5, 5th value"
+      },
+      {
+        "Code": 97,
+        "Name": "mil",
+        "Material": "Ave. mode,N=6, 1st value"
+      },
+      {
+        "Code": 98,
+        "Name": "mil",
+        "Material": "Ave. mode,N=6, 2nd value"
+      },
+      {
+        "Code": 99,
+        "Name": "mil",
+        "Material": "Ave. mode,N=6, 3rd value"
+      },
+      {
+        "Code": 100,
+        "Name": "mil",
+        "Material": "Ave. mode,N=6, 4th value"
+      },
+      {
+        "Code": 101,
+        "Name": "mil",
+        "Material": "Ave. mode,N=6, 5th value"
+      },
+      {
+        "Code": 102,
+        "Name": "mil",
+        "Material": "Ave. mode,N=6, 6th value"
+      },
+      {
+        "Code": 113,
+        "Name": "mil",
+        "Material": "Ave. mode,N=7, 1st value"
+      },
+      {
+        "Code": 114,
+        "Name": "mil",
+        "Material": "Ave. mode,N=7, 2nd value"
+      },
+      {
+        "Code": 115,
+        "Name": "mil",
+        "Material": "Ave. mode,N=7, 3rd value"
+      },
+      {
+        "Code": 116,
+        "Name": "mil",
+        "Material": "Ave. mode,N=7, 4th value"
+      },
+      {
+        "Code": 117,
+        "Name": "mil",
+        "Material": "Ave. mode,N=7, 5th value"
+      },
+      {
+        "Code": 118,
+        "Name": "mil",
+        "Material": "Ave. mode,N=7, 6th value"
+      },
+      {
+        "Code": 119,
+        "Name": "mil",
+        "Material": "Ave. mode,N=7, 7th value"
+      },
+      {
+        "Code": 129,
+        "Name": "mil",
+        "Material": "Ave. mode,N=8, 1st value"
+      },
+      {
+        "Code": 130,
+        "Name": "mil",
+        "Material": "Ave. mode,N=8, 2nd value"
+      },
+      {
+        "Code": 131,
+        "Name": "mil",
+        "Material": "Ave. mode,N=8, 3rd value"
+      },
+      {
+        "Code": 132,
+        "Name": "mil",
+        "Material": "Ave. mode,N=8, 4th value"
+      },
+      {
+        "Code": 133,
+        "Name": "mil",
+        "Material": "Ave. mode,N=8, 5th value"
+      },
+      {
+        "Code": 134,
+        "Name": "mil",
+        "Material": "Ave. mode,N=8, 6th value"
+      },
+      {
+        "Code": 135,
+        "Name": "mil",
+        "Material": "Ave. mode,N=8, 7th value"
+      },
+      {
+        "Code": 136,
+        "Name": "mil",
+        "Material": "Ave. mode,N=8, 8th value"
+      },
+      {
+        "Code": 145,
+        "Name": "mil",
+        "Material": "Ave. mode,N=9, 1st value"
+      },
+      {
+        "Code": 146,
+        "Name": "mil",
+        "Material": "Ave. mode,N=9, 2nd value"
+      },
+      {
+        "Code": 147,
+        "Name": "mil",
+        "Material": "Ave. mode,N=9, 3rd value"
+      },
+      {
+        "Code": 148,
+        "Name": "mil",
+        "Material": "Ave. mode,N=9, 4th value"
+      },
+      {
+        "Code": 149,
+        "Name": "mil",
+        "Material": "Ave. mode,N=9, 5th value"
+      },
+      {
+        "Code": 150,
+        "Name": "mil",
+        "Material": "Ave. mode,N=9, 6th value"
+      },
+      {
+        "Code": 151,
+        "Name": "mil",
+        "Material": "Ave. mode,N=9, 7th value"
+      },
+      {
+        "Code": 152,
+        "Name": "mil",
+        "Material": "Ave. mode,N=9, 8th value"
+      },
+      {
+        "Code": 153,
+        "Name": "mil",
+        "Material": "Ave. mode,N=9, 9th value"
+      }
+    ]
+  },
+  {
+    "DevName": "Gloss Meter",
+    "Code": 2,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "GU",
+        "Material": "20°"
+      },
+      {
+        "Code": 17,
+        "Name": "GU",
+        "Material": "60°"
+      },
+      {
+        "Code": 18,
+        "Name": "GU",
+        "Material": "85°"
+      },
+      {
+        "Code": 19,
+        "Name": "GU",
+        "Material": "45°"
+      },
+      {
+        "Code": 20,
+        "Name": "GU",
+        "Material": "75°"
+      }
+    ]
+  },
+  {
+    "DevName": "Grain Moisture Meter",
+    "Code": 49,
+    "UnitLst": [
+      {
+        "Code": 1,
+        "Name": "%",
+        "Material": "Code=01, Wheat/Rye"
+      },
+      {
+        "Code": 2,
+        "Name": "%",
+        "Material": "Code=02, Maize/Corn 1"
+      },
+      {
+        "Code": 3,
+        "Name": "%",
+        "Material": "Code=03, Rice(Milled)"
+      },
+      {
+        "Code": 4,
+        "Name": "%",
+        "Material": "Code=04, Paddy 1"
+      },
+      {
+        "Code": 5,
+        "Name": "%",
+        "Material": "Code=05, Paddy 2"
+      },
+      {
+        "Code": 6,
+        "Name": "%",
+        "Material": "Code=06, Soya Beans"
+      },
+      {
+        "Code": 7,
+        "Name": "%",
+        "Material": "Code=07, Coffee Bean"
+      },
+      {
+        "Code": 8,
+        "Name": "%",
+        "Material": "Code=08, Coco Bean"
+      },
+      {
+        "Code": 9,
+        "Name": "%",
+        "Material": "Code=09, Barley/Oats"
+      },
+      {
+        "Code": 16,
+        "Name": "%",
+        "Material": "Code=10, Sorghum/Milo"
+      },
+      {
+        "Code": 17,
+        "Name": "%",
+        "Material": "Code=11, Sesame"
+      },
+      {
+        "Code": 18,
+        "Name": "%",
+        "Material": "Code=12, Peanut"
+      },
+      {
+        "Code": 19,
+        "Name": "%",
+        "Material": "Code=13, Rape Seed"
+      },
+      {
+        "Code": 20,
+        "Name": "%",
+        "Material": "Code=14, Soybean Meal"
+      },
+      {
+        "Code": 21,
+        "Name": "%",
+        "Material": "Code=15, Rape Seed Meal"
+      },
+      {
+        "Code": 22,
+        "Name": "%",
+        "Material": "Code=16, Sunflower Seed"
+      },
+      {
+        "Code": 23,
+        "Name": "%",
+        "Material": "Code=17, Watermelon Seed"
+      },
+      {
+        "Code": 24,
+        "Name": "%",
+        "Material": "Code=18, Cotton Seed"
+      },
+      {
+        "Code": 25,
+        "Name": "%",
+        "Material": "Code=19, Cotton Seed Meal"
+      },
+      {
+        "Code": 32,
+        "Name": "%",
+        "Material": "Code=20, Maize/Corn 2"
+      },
+      {
+        "Code": 33,
+        "Name": "%",
+        "Material": "Code=21, White Wheat"
+      },
+      {
+        "Code": 34,
+        "Name": "%",
+        "Material": "Code=22, Granulated Feed"
+      }
+    ]
+  },
+  {
+    "DevName": "Barcol Hardness Tester",
+    "Code": 38,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "HB",
+        "Material": "Max. Value "
+      },
+      {
+        "Code": 17,
+        "Name": "HB",
+        "Material": "Ave. mode,N=2, 1st value"
+      },
+      {
+        "Code": 18,
+        "Name": "HB",
+        "Material": "Ave. mode,N=2, 2nd value"
+      },
+      {
+        "Code": 19,
+        "Name": "HB",
+        "Material": "Ave. mode,N=1, 1st value"
+      },
+      {
+        "Code": 20,
+        "Name": "HB",
+        "Material": "Cont. mode"
+      },
+      {
+        "Code": 33,
+        "Name": "HB",
+        "Material": "Ave. mode, N=1，Average"
+      },
+      {
+        "Code": 34,
+        "Name": "HB",
+        "Material": "Ave. mode, N=2，Average"
+      },
+      {
+        "Code": 35,
+        "Name": "HB",
+        "Material": "Ave. mode, N=3，Average"
+      },
+      {
+        "Code": 36,
+        "Name": "HB",
+        "Material": "Ave. mode, N=4，Average"
+      },
+      {
+        "Code": 37,
+        "Name": "HB",
+        "Material": "Ave. mode, N=5，Average"
+      },
+      {
+        "Code": 38,
+        "Name": "HB",
+        "Material": "Ave. mode, N=6，Average"
+      },
+      {
+        "Code": 39,
+        "Name": "HB",
+        "Material": "Ave. mode, N=7，Average"
+      },
+      {
+        "Code": 40,
+        "Name": "HB",
+        "Material": "Ave. mode, N=8，Average"
+      },
+      {
+        "Code": 41,
+        "Name": "HB",
+        "Material": "Ave. mode, N=9，Average"
+      },
+      {
+        "Code": 49,
+        "Name": "HB",
+        "Material": "Ave. mode,N=3, 1st value"
+      },
+      {
+        "Code": 50,
+        "Name": "HB",
+        "Material": "Ave. mode,N=3, 2nd value"
+      },
+      {
+        "Code": 51,
+        "Name": "HB",
+        "Material": "Ave. mode,N=3, 3rd value"
+      },
+      {
+        "Code": 65,
+        "Name": "HB",
+        "Material": "Ave. mode,N=4, 1st value"
+      },
+      {
+        "Code": 66,
+        "Name": "HB",
+        "Material": "Ave. mode,N=4, 2nd value"
+      },
+      {
+        "Code": 67,
+        "Name": "HB",
+        "Material": "Ave. mode,N=4, 3rd value"
+      },
+      {
+        "Code": 68,
+        "Name": "HB",
+        "Material": "Ave. mode,N=4, 4th value"
+      },
+      {
+        "Code": 81,
+        "Name": "HB",
+        "Material": "Ave. mode,N=5, 1st value"
+      },
+      {
+        "Code": 82,
+        "Name": "HB",
+        "Material": "Ave. mode,N=5, 2nd value"
+      },
+      {
+        "Code": 83,
+        "Name": "HB",
+        "Material": "Ave. mode,N=5, 3rd value"
+      },
+      {
+        "Code": 84,
+        "Name": "HB",
+        "Material": "Ave. mode,N=5, 4th value"
+      },
+      {
+        "Code": 85,
+        "Name": "HB",
+        "Material": "Ave. mode,N=5, 5th value"
+      },
+      {
+        "Code": 97,
+        "Name": "HB",
+        "Material": "Ave. mode,N=6, 1st value"
+      },
+      {
+        "Code": 98,
+        "Name": "HB",
+        "Material": "Ave. mode,N=6, 2nd value"
+      },
+      {
+        "Code": 99,
+        "Name": "HB",
+        "Material": "Ave. mode,N=6, 3rd value"
+      },
+      {
+        "Code": 100,
+        "Name": "HB",
+        "Material": "Ave. mode,N=6, 4th value"
+      },
+      {
+        "Code": 101,
+        "Name": "HB",
+        "Material": "Ave. mode,N=6, 5th value"
+      },
+      {
+        "Code": 102,
+        "Name": "HB",
+        "Material": "Ave. mode,N=6, 6th value"
+      },
+      {
+        "Code": 113,
+        "Name": "HB",
+        "Material": "Ave. mode,N=7, 1st value"
+      },
+      {
+        "Code": 114,
+        "Name": "HB",
+        "Material": "Ave. mode,N=7, 2nd value"
+      },
+      {
+        "Code": 115,
+        "Name": "HB",
+        "Material": "Ave. mode,N=7, 3rd value"
+      },
+      {
+        "Code": 116,
+        "Name": "HB",
+        "Material": "Ave. mode,N=7, 4th value"
+      },
+      {
+        "Code": 117,
+        "Name": "HB",
+        "Material": "Ave. mode,N=7, 5th value"
+      },
+      {
+        "Code": 118,
+        "Name": "HB",
+        "Material": "Ave. mode,N=7, 6th value"
+      },
+      {
+        "Code": 119,
+        "Name": "HB",
+        "Material": "Ave. mode,N=7, 7th value"
+      },
+      {
+        "Code": 129,
+        "Name": "HB",
+        "Material": "Ave. mode,N=8, 1st value"
+      },
+      {
+        "Code": 130,
+        "Name": "HB",
+        "Material": "Ave. mode,N=8, 2nd value"
+      },
+      {
+        "Code": 131,
+        "Name": "HB",
+        "Material": "Ave. mode,N=8, 3rd value"
+      },
+      {
+        "Code": 132,
+        "Name": "HB",
+        "Material": "Ave. mode,N=8, 4th value"
+      },
+      {
+        "Code": 133,
+        "Name": "HB",
+        "Material": "Ave. mode,N=8, 5th value"
+      },
+      {
+        "Code": 134,
+        "Name": "HB",
+        "Material": "Ave. mode,N=8, 6th value"
+      },
+      {
+        "Code": 135,
+        "Name": "HB",
+        "Material": "Ave. mode,N=8, 7th value"
+      },
+      {
+        "Code": 136,
+        "Name": "HB",
+        "Material": "Ave. mode,N=8, 8th value"
+      },
+      {
+        "Code": 145,
+        "Name": "HB",
+        "Material": "Ave. mode,N=9, 1st value"
+      },
+      {
+        "Code": 146,
+        "Name": "HB",
+        "Material": "Ave. mode,N=9, 2nd value"
+      },
+      {
+        "Code": 147,
+        "Name": "HB",
+        "Material": "Ave. mode,N=9, 3rd value"
+      },
+      {
+        "Code": 148,
+        "Name": "HB",
+        "Material": "Ave. mode,N=9, 4th value"
+      },
+      {
+        "Code": 149,
+        "Name": "HB",
+        "Material": "Ave. mode,N=9, 5th value"
+      },
+      {
+        "Code": 150,
+        "Name": "HB",
+        "Material": "Ave. mode,N=9, 6th value"
+      },
+      {
+        "Code": 151,
+        "Name": "HB",
+        "Material": "Ave. mode,N=9, 7th value"
+      },
+      {
+        "Code": 152,
+        "Name": "HB",
+        "Material": "Ave. mode,N=9, 8th value"
+      },
+      {
+        "Code": 153,
+        "Name": "HB",
+        "Material": "Ave. mode,N=9, 9th value"
+      }
+    ]
+  },
+  {
+    "DevName": "Barcol Hardness Tester",
+    "Code": 39,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "HV",
+        "Material": "Max. Value "
+      },
+      {
+        "Code": 17,
+        "Name": "HV",
+        "Material": "Ave. mode,N=2, 1st value"
+      },
+      {
+        "Code": 18,
+        "Name": "HV",
+        "Material": "Ave. mode,N=2, 2nd value"
+      },
+      {
+        "Code": 19,
+        "Name": "HV",
+        "Material": "Ave. mode,N=1, 1st value"
+      },
+      {
+        "Code": 20,
+        "Name": "HV",
+        "Material": "Cont. mode"
+      },
+      {
+        "Code": 33,
+        "Name": "HV",
+        "Material": "Ave. mode, N=1，Average"
+      },
+      {
+        "Code": 34,
+        "Name": "HV",
+        "Material": "Ave. mode, N=2，Average"
+      },
+      {
+        "Code": 35,
+        "Name": "HV",
+        "Material": "Ave. mode, N=3，Average"
+      },
+      {
+        "Code": 36,
+        "Name": "HV",
+        "Material": "Ave. mode, N=4，Average"
+      },
+      {
+        "Code": 37,
+        "Name": "HV",
+        "Material": "Ave. mode, N=5，Average"
+      },
+      {
+        "Code": 38,
+        "Name": "HV",
+        "Material": "Ave. mode, N=6，Average"
+      },
+      {
+        "Code": 39,
+        "Name": "HV",
+        "Material": "Ave. mode, N=7，Average"
+      },
+      {
+        "Code": 40,
+        "Name": "HV",
+        "Material": "Ave. mode, N=8，Average"
+      },
+      {
+        "Code": 41,
+        "Name": "HV",
+        "Material": "Ave. mode, N=9，Average"
+      },
+      {
+        "Code": 49,
+        "Name": "HV",
+        "Material": "Ave. mode,N=3, 1st value"
+      },
+      {
+        "Code": 50,
+        "Name": "HV",
+        "Material": "Ave. mode,N=3, 2nd value"
+      },
+      {
+        "Code": 51,
+        "Name": "HV",
+        "Material": "Ave. mode,N=3, 3rd value"
+      },
+      {
+        "Code": 65,
+        "Name": "HV",
+        "Material": "Ave. mode,N=4, 1st value"
+      },
+      {
+        "Code": 66,
+        "Name": "HV",
+        "Material": "Ave. mode,N=4, 2nd value"
+      },
+      {
+        "Code": 67,
+        "Name": "HV",
+        "Material": "Ave. mode,N=4, 3rd value"
+      },
+      {
+        "Code": 68,
+        "Name": "HV",
+        "Material": "Ave. mode,N=4, 4th value"
+      },
+      {
+        "Code": 81,
+        "Name": "HV",
+        "Material": "Ave. mode,N=5, 1st value"
+      },
+      {
+        "Code": 82,
+        "Name": "HV",
+        "Material": "Ave. mode,N=5, 2nd value"
+      },
+      {
+        "Code": 83,
+        "Name": "HV",
+        "Material": "Ave. mode,N=5, 3rd value"
+      },
+      {
+        "Code": 84,
+        "Name": "HV",
+        "Material": "Ave. mode,N=5, 4th value"
+      },
+      {
+        "Code": 85,
+        "Name": "HV",
+        "Material": "Ave. mode,N=5, 5th value"
+      },
+      {
+        "Code": 97,
+        "Name": "HV",
+        "Material": "Ave. mode,N=6, 1st value"
+      },
+      {
+        "Code": 98,
+        "Name": "HV",
+        "Material": "Ave. mode,N=6, 2nd value"
+      },
+      {
+        "Code": 99,
+        "Name": "HV",
+        "Material": "Ave. mode,N=6, 3rd value"
+      },
+      {
+        "Code": 100,
+        "Name": "HV",
+        "Material": "Ave. mode,N=6, 4th value"
+      },
+      {
+        "Code": 101,
+        "Name": "HV",
+        "Material": "Ave. mode,N=6, 5th value"
+      },
+      {
+        "Code": 102,
+        "Name": "HV",
+        "Material": "Ave. mode,N=6, 6th value"
+      },
+      {
+        "Code": 113,
+        "Name": "HV",
+        "Material": "Ave. mode,N=7, 1st value"
+      },
+      {
+        "Code": 114,
+        "Name": "HV",
+        "Material": "Ave. mode,N=7, 2nd value"
+      },
+      {
+        "Code": 115,
+        "Name": "HV",
+        "Material": "Ave. mode,N=7, 3rd value"
+      },
+      {
+        "Code": 116,
+        "Name": "HV",
+        "Material": "Ave. mode,N=7, 4th value"
+      },
+      {
+        "Code": 117,
+        "Name": "HV",
+        "Material": "Ave. mode,N=7, 5th value"
+      },
+      {
+        "Code": 118,
+        "Name": "HV",
+        "Material": "Ave. mode,N=7, 6th value"
+      },
+      {
+        "Code": 119,
+        "Name": "HV",
+        "Material": "Ave. mode,N=7, 7th value"
+      },
+      {
+        "Code": 129,
+        "Name": "HV",
+        "Material": "Ave. mode,N=8, 1st value"
+      },
+      {
+        "Code": 130,
+        "Name": "HV",
+        "Material": "Ave. mode,N=8, 2nd value"
+      },
+      {
+        "Code": 131,
+        "Name": "HV",
+        "Material": "Ave. mode,N=8, 3rd value"
+      },
+      {
+        "Code": 132,
+        "Name": "HV",
+        "Material": "Ave. mode,N=8, 4th value"
+      },
+      {
+        "Code": 133,
+        "Name": "HV",
+        "Material": "Ave. mode,N=8, 5th value"
+      },
+      {
+        "Code": 134,
+        "Name": "HV",
+        "Material": "Ave. mode,N=8, 6th value"
+      },
+      {
+        "Code": 135,
+        "Name": "HV",
+        "Material": "Ave. mode,N=8, 7th value"
+      },
+      {
+        "Code": 136,
+        "Name": "HV",
+        "Material": "Ave. mode,N=8, 8th value"
+      },
+      {
+        "Code": 145,
+        "Name": "HV",
+        "Material": "Ave. mode,N=9, 1st value"
+      },
+      {
+        "Code": 146,
+        "Name": "HV",
+        "Material": "Ave. mode,N=9, 2nd value"
+      },
+      {
+        "Code": 147,
+        "Name": "HV",
+        "Material": "Ave. mode,N=9, 3rd value"
+      },
+      {
+        "Code": 148,
+        "Name": "HV",
+        "Material": "Ave. mode,N=9, 4th value"
+      },
+      {
+        "Code": 149,
+        "Name": "HV",
+        "Material": "Ave. mode,N=9, 5th value"
+      },
+      {
+        "Code": 150,
+        "Name": "HV",
+        "Material": "Ave. mode,N=9, 6th value"
+      },
+      {
+        "Code": 151,
+        "Name": "HV",
+        "Material": "Ave. mode,N=9, 7th value"
+      },
+      {
+        "Code": 152,
+        "Name": "HV",
+        "Material": "Ave. mode,N=9, 8th value"
+      },
+      {
+        "Code": 153,
+        "Name": "HV",
+        "Material": "Ave. mode,N=9, 9th value"
+      }
+    ]
+  },
+  {
+    "DevName": "Barcol Hardness Tester",
+    "Code": 40,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "HRB",
+        "Material": "Max. Value "
+      },
+      {
+        "Code": 17,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=2, 1st value"
+      },
+      {
+        "Code": 18,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=2, 2nd value"
+      },
+      {
+        "Code": 19,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=1, 1st value"
+      },
+      {
+        "Code": 20,
+        "Name": "HRB",
+        "Material": "Cont. mode"
+      },
+      {
+        "Code": 33,
+        "Name": "HRB",
+        "Material": "Ave. mode, N=1，Average"
+      },
+      {
+        "Code": 34,
+        "Name": "HRB",
+        "Material": "Ave. mode, N=2，Average"
+      },
+      {
+        "Code": 35,
+        "Name": "HRB",
+        "Material": "Ave. mode, N=3，Average"
+      },
+      {
+        "Code": 36,
+        "Name": "HRB",
+        "Material": "Ave. mode, N=4，Average"
+      },
+      {
+        "Code": 37,
+        "Name": "HRB",
+        "Material": "Ave. mode, N=5，Average"
+      },
+      {
+        "Code": 38,
+        "Name": "HRB",
+        "Material": "Ave. mode, N=6，Average"
+      },
+      {
+        "Code": 39,
+        "Name": "HRB",
+        "Material": "Ave. mode, N=7，Average"
+      },
+      {
+        "Code": 40,
+        "Name": "HRB",
+        "Material": "Ave. mode, N=8，Average"
+      },
+      {
+        "Code": 41,
+        "Name": "HRB",
+        "Material": "Ave. mode, N=9，Average"
+      },
+      {
+        "Code": 49,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=3, 1st value"
+      },
+      {
+        "Code": 50,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=3, 2nd value"
+      },
+      {
+        "Code": 51,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=3, 3rd value"
+      },
+      {
+        "Code": 65,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=4, 1st value"
+      },
+      {
+        "Code": 66,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=4, 2nd value"
+      },
+      {
+        "Code": 67,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=4, 3rd value"
+      },
+      {
+        "Code": 68,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=4, 4th value"
+      },
+      {
+        "Code": 81,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=5, 1st value"
+      },
+      {
+        "Code": 82,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=5, 2nd value"
+      },
+      {
+        "Code": 83,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=5, 3rd value"
+      },
+      {
+        "Code": 84,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=5, 4th value"
+      },
+      {
+        "Code": 85,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=5, 5th value"
+      },
+      {
+        "Code": 97,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=6, 1st value"
+      },
+      {
+        "Code": 98,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=6, 2nd value"
+      },
+      {
+        "Code": 99,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=6, 3rd value"
+      },
+      {
+        "Code": 100,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=6, 4th value"
+      },
+      {
+        "Code": 101,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=6, 5th value"
+      },
+      {
+        "Code": 102,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=6, 6th value"
+      },
+      {
+        "Code": 113,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=7, 1st value"
+      },
+      {
+        "Code": 114,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=7, 2nd value"
+      },
+      {
+        "Code": 115,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=7, 3rd value"
+      },
+      {
+        "Code": 116,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=7, 4th value"
+      },
+      {
+        "Code": 117,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=7, 5th value"
+      },
+      {
+        "Code": 118,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=7, 6th value"
+      },
+      {
+        "Code": 119,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=7, 7th value"
+      },
+      {
+        "Code": 129,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=8, 1st value"
+      },
+      {
+        "Code": 130,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=8, 2nd value"
+      },
+      {
+        "Code": 131,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=8, 3rd value"
+      },
+      {
+        "Code": 132,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=8, 4th value"
+      },
+      {
+        "Code": 133,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=8, 5th value"
+      },
+      {
+        "Code": 134,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=8, 6th value"
+      },
+      {
+        "Code": 135,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=8, 7th value"
+      },
+      {
+        "Code": 136,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=8, 8th value"
+      },
+      {
+        "Code": 145,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=9, 1st value"
+      },
+      {
+        "Code": 146,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=9, 2nd value"
+      },
+      {
+        "Code": 147,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=9, 3rd value"
+      },
+      {
+        "Code": 148,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=9, 4th value"
+      },
+      {
+        "Code": 149,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=9, 5th value"
+      },
+      {
+        "Code": 150,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=9, 6th value"
+      },
+      {
+        "Code": 151,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=9, 7th value"
+      },
+      {
+        "Code": 152,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=9, 8th value"
+      },
+      {
+        "Code": 153,
+        "Name": "HRB",
+        "Material": "Ave. mode,N=9, 9th value"
+      }
+    ]
+  },
+  {
+    "DevName": "Barcol Hardness Tester",
+    "Code": 41,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "HRE",
+        "Material": "Max. Value "
+      },
+      {
+        "Code": 17,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=2, 1st value"
+      },
+      {
+        "Code": 18,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=2, 2nd value"
+      },
+      {
+        "Code": 19,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=1, 1st value"
+      },
+      {
+        "Code": 20,
+        "Name": "HRE",
+        "Material": "Cont. mode"
+      },
+      {
+        "Code": 33,
+        "Name": "HRE",
+        "Material": "Ave. mode, N=1，Average"
+      },
+      {
+        "Code": 34,
+        "Name": "HRE",
+        "Material": "Ave. mode, N=2，Average"
+      },
+      {
+        "Code": 35,
+        "Name": "HRE",
+        "Material": "Ave. mode, N=3，Average"
+      },
+      {
+        "Code": 36,
+        "Name": "HRE",
+        "Material": "Ave. mode, N=4，Average"
+      },
+      {
+        "Code": 37,
+        "Name": "HRE",
+        "Material": "Ave. mode, N=5，Average"
+      },
+      {
+        "Code": 38,
+        "Name": "HRE",
+        "Material": "Ave. mode, N=6，Average"
+      },
+      {
+        "Code": 39,
+        "Name": "HRE",
+        "Material": "Ave. mode, N=7，Average"
+      },
+      {
+        "Code": 40,
+        "Name": "HRE",
+        "Material": "Ave. mode, N=8，Average"
+      },
+      {
+        "Code": 41,
+        "Name": "HRE",
+        "Material": "Ave. mode, N=9，Average"
+      },
+      {
+        "Code": 49,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=3, 1st value"
+      },
+      {
+        "Code": 50,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=3, 2nd value"
+      },
+      {
+        "Code": 51,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=3, 3rd value"
+      },
+      {
+        "Code": 65,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=4, 1st value"
+      },
+      {
+        "Code": 66,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=4, 2nd value"
+      },
+      {
+        "Code": 67,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=4, 3rd value"
+      },
+      {
+        "Code": 68,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=4, 4th value"
+      },
+      {
+        "Code": 81,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=5, 1st value"
+      },
+      {
+        "Code": 82,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=5, 2nd value"
+      },
+      {
+        "Code": 83,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=5, 3rd value"
+      },
+      {
+        "Code": 84,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=5, 4th value"
+      },
+      {
+        "Code": 85,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=5, 5th value"
+      },
+      {
+        "Code": 97,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=6, 1st value"
+      },
+      {
+        "Code": 98,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=6, 2nd value"
+      },
+      {
+        "Code": 99,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=6, 3rd value"
+      },
+      {
+        "Code": 100,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=6, 4th value"
+      },
+      {
+        "Code": 101,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=6, 5th value"
+      },
+      {
+        "Code": 102,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=6, 6th value"
+      },
+      {
+        "Code": 113,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=7, 1st value"
+      },
+      {
+        "Code": 114,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=7, 2nd value"
+      },
+      {
+        "Code": 115,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=7, 3rd value"
+      },
+      {
+        "Code": 116,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=7, 4th value"
+      },
+      {
+        "Code": 117,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=7, 5th value"
+      },
+      {
+        "Code": 118,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=7, 6th value"
+      },
+      {
+        "Code": 119,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=7, 7th value"
+      },
+      {
+        "Code": 129,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=8, 1st value"
+      },
+      {
+        "Code": 130,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=8, 2nd value"
+      },
+      {
+        "Code": 131,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=8, 3rd value"
+      },
+      {
+        "Code": 132,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=8, 4th value"
+      },
+      {
+        "Code": 133,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=8, 5th value"
+      },
+      {
+        "Code": 134,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=8, 6th value"
+      },
+      {
+        "Code": 135,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=8, 7th value"
+      },
+      {
+        "Code": 136,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=8, 8th value"
+      },
+      {
+        "Code": 145,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=9, 1st value"
+      },
+      {
+        "Code": 146,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=9, 2nd value"
+      },
+      {
+        "Code": 147,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=9, 3rd value"
+      },
+      {
+        "Code": 148,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=9, 4th value"
+      },
+      {
+        "Code": 149,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=9, 5th value"
+      },
+      {
+        "Code": 150,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=9, 6th value"
+      },
+      {
+        "Code": 151,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=9, 7th value"
+      },
+      {
+        "Code": 152,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=9, 8th value"
+      },
+      {
+        "Code": 153,
+        "Name": "HRE",
+        "Material": "Ave. mode,N=9, 9th value"
+      }
+    ]
+  },
+  {
+    "DevName": "Barcol Hardness Tester",
+    "Code": 42,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "HRF",
+        "Material": "Max. Value "
+      },
+      {
+        "Code": 17,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=2, 1st value"
+      },
+      {
+        "Code": 18,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=2, 2nd value"
+      },
+      {
+        "Code": 19,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=1, 1st value"
+      },
+      {
+        "Code": 20,
+        "Name": "HRF",
+        "Material": "Cont. mode"
+      },
+      {
+        "Code": 33,
+        "Name": "HRF",
+        "Material": "Ave. mode, N=1，Average"
+      },
+      {
+        "Code": 34,
+        "Name": "HRF",
+        "Material": "Ave. mode, N=2，Average"
+      },
+      {
+        "Code": 35,
+        "Name": "HRF",
+        "Material": "Ave. mode, N=3，Average"
+      },
+      {
+        "Code": 36,
+        "Name": "HRF",
+        "Material": "Ave. mode, N=4，Average"
+      },
+      {
+        "Code": 37,
+        "Name": "HRF",
+        "Material": "Ave. mode, N=5，Average"
+      },
+      {
+        "Code": 38,
+        "Name": "HRF",
+        "Material": "Ave. mode, N=6，Average"
+      },
+      {
+        "Code": 39,
+        "Name": "HRF",
+        "Material": "Ave. mode, N=7，Average"
+      },
+      {
+        "Code": 40,
+        "Name": "HRF",
+        "Material": "Ave. mode, N=8，Average"
+      },
+      {
+        "Code": 41,
+        "Name": "HRF",
+        "Material": "Ave. mode, N=9，Average"
+      },
+      {
+        "Code": 49,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=3, 1st value"
+      },
+      {
+        "Code": 50,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=3, 2nd value"
+      },
+      {
+        "Code": 51,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=3, 3rd value"
+      },
+      {
+        "Code": 65,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=4, 1st value"
+      },
+      {
+        "Code": 66,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=4, 2nd value"
+      },
+      {
+        "Code": 67,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=4, 3rd value"
+      },
+      {
+        "Code": 68,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=4, 4th value"
+      },
+      {
+        "Code": 81,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=5, 1st value"
+      },
+      {
+        "Code": 82,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=5, 2nd value"
+      },
+      {
+        "Code": 83,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=5, 3rd value"
+      },
+      {
+        "Code": 84,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=5, 4th value"
+      },
+      {
+        "Code": 85,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=5, 5th value"
+      },
+      {
+        "Code": 97,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=6, 1st value"
+      },
+      {
+        "Code": 98,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=6, 2nd value"
+      },
+      {
+        "Code": 99,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=6, 3rd value"
+      },
+      {
+        "Code": 100,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=6, 4th value"
+      },
+      {
+        "Code": 101,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=6, 5th value"
+      },
+      {
+        "Code": 102,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=6, 6th value"
+      },
+      {
+        "Code": 113,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=7, 1st value"
+      },
+      {
+        "Code": 114,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=7, 2nd value"
+      },
+      {
+        "Code": 115,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=7, 3rd value"
+      },
+      {
+        "Code": 116,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=7, 4th value"
+      },
+      {
+        "Code": 117,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=7, 5th value"
+      },
+      {
+        "Code": 118,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=7, 6th value"
+      },
+      {
+        "Code": 119,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=7, 7th value"
+      },
+      {
+        "Code": 129,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=8, 1st value"
+      },
+      {
+        "Code": 130,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=8, 2nd value"
+      },
+      {
+        "Code": 131,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=8, 3rd value"
+      },
+      {
+        "Code": 132,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=8, 4th value"
+      },
+      {
+        "Code": 133,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=8, 5th value"
+      },
+      {
+        "Code": 134,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=8, 6th value"
+      },
+      {
+        "Code": 135,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=8, 7th value"
+      },
+      {
+        "Code": 136,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=8, 8th value"
+      },
+      {
+        "Code": 145,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=9, 1st value"
+      },
+      {
+        "Code": 146,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=9, 2nd value"
+      },
+      {
+        "Code": 147,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=9, 3rd value"
+      },
+      {
+        "Code": 148,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=9, 4th value"
+      },
+      {
+        "Code": 149,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=9, 5th value"
+      },
+      {
+        "Code": 150,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=9, 6th value"
+      },
+      {
+        "Code": 151,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=9, 7th value"
+      },
+      {
+        "Code": 152,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=9, 8th value"
+      },
+      {
+        "Code": 153,
+        "Name": "HRF",
+        "Material": "Ave. mode,N=9, 9th value"
+      }
+    ]
+  },
+  {
+    "DevName": "Barcol Hardness Tester",
+    "Code": 43,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "HRH",
+        "Material": "Max. Value "
+      },
+      {
+        "Code": 17,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=2, 1st value"
+      },
+      {
+        "Code": 18,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=2, 2nd value"
+      },
+      {
+        "Code": 19,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=1, 1st value"
+      },
+      {
+        "Code": 20,
+        "Name": "HRH",
+        "Material": "Cont. mode"
+      },
+      {
+        "Code": 33,
+        "Name": "HRH",
+        "Material": "Ave. mode, N=1，Average"
+      },
+      {
+        "Code": 34,
+        "Name": "HRH",
+        "Material": "Ave. mode, N=2，Average"
+      },
+      {
+        "Code": 35,
+        "Name": "HRH",
+        "Material": "Ave. mode, N=3，Average"
+      },
+      {
+        "Code": 36,
+        "Name": "HRH",
+        "Material": "Ave. mode, N=4，Average"
+      },
+      {
+        "Code": 37,
+        "Name": "HRH",
+        "Material": "Ave. mode, N=5，Average"
+      },
+      {
+        "Code": 38,
+        "Name": "HRH",
+        "Material": "Ave. mode, N=6，Average"
+      },
+      {
+        "Code": 39,
+        "Name": "HRH",
+        "Material": "Ave. mode, N=7，Average"
+      },
+      {
+        "Code": 40,
+        "Name": "HRH",
+        "Material": "Ave. mode, N=8，Average"
+      },
+      {
+        "Code": 41,
+        "Name": "HRH",
+        "Material": "Ave. mode, N=9，Average"
+      },
+      {
+        "Code": 49,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=3, 1st value"
+      },
+      {
+        "Code": 50,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=3, 2nd value"
+      },
+      {
+        "Code": 51,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=3, 3rd value"
+      },
+      {
+        "Code": 65,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=4, 1st value"
+      },
+      {
+        "Code": 66,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=4, 2nd value"
+      },
+      {
+        "Code": 67,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=4, 3rd value"
+      },
+      {
+        "Code": 68,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=4, 4th value"
+      },
+      {
+        "Code": 81,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=5, 1st value"
+      },
+      {
+        "Code": 82,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=5, 2nd value"
+      },
+      {
+        "Code": 83,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=5, 3rd value"
+      },
+      {
+        "Code": 84,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=5, 4th value"
+      },
+      {
+        "Code": 85,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=5, 5th value"
+      },
+      {
+        "Code": 97,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=6, 1st value"
+      },
+      {
+        "Code": 98,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=6, 2nd value"
+      },
+      {
+        "Code": 99,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=6, 3rd value"
+      },
+      {
+        "Code": 100,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=6, 4th value"
+      },
+      {
+        "Code": 101,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=6, 5th value"
+      },
+      {
+        "Code": 102,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=6, 6th value"
+      },
+      {
+        "Code": 113,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=7, 1st value"
+      },
+      {
+        "Code": 114,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=7, 2nd value"
+      },
+      {
+        "Code": 115,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=7, 3rd value"
+      },
+      {
+        "Code": 116,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=7, 4th value"
+      },
+      {
+        "Code": 117,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=7, 5th value"
+      },
+      {
+        "Code": 118,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=7, 6th value"
+      },
+      {
+        "Code": 119,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=7, 7th value"
+      },
+      {
+        "Code": 129,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=8, 1st value"
+      },
+      {
+        "Code": 130,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=8, 2nd value"
+      },
+      {
+        "Code": 131,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=8, 3rd value"
+      },
+      {
+        "Code": 132,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=8, 4th value"
+      },
+      {
+        "Code": 133,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=8, 5th value"
+      },
+      {
+        "Code": 134,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=8, 6th value"
+      },
+      {
+        "Code": 135,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=8, 7th value"
+      },
+      {
+        "Code": 136,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=8, 8th value"
+      },
+      {
+        "Code": 145,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=9, 1st value"
+      },
+      {
+        "Code": 146,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=9, 2nd value"
+      },
+      {
+        "Code": 147,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=9, 3rd value"
+      },
+      {
+        "Code": 148,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=9, 4th value"
+      },
+      {
+        "Code": 149,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=9, 5th value"
+      },
+      {
+        "Code": 150,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=9, 6th value"
+      },
+      {
+        "Code": 151,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=9, 7th value"
+      },
+      {
+        "Code": 152,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=9, 8th value"
+      },
+      {
+        "Code": 153,
+        "Name": "HRH",
+        "Material": "Ave. mode,N=9, 9th value"
+      }
+    ]
+  },
+  {
+    "DevName": "Push Pull Force Gauge",
+    "Code": 50,
+    "UnitLst": [
+      {
+        "Code": 9,
+        "Name": "",
+        "Material": "Over range"
+      },
+      {
+        "Code": 16,
+        "Name": "gf",
+        "Material": "Push Force"
+      },
+      {
+        "Code": 17,
+        "Name": "Kgf",
+        "Material": "Push Force"
+      },
+      {
+        "Code": 18,
+        "Name": "N",
+        "Material": "Push Force"
+      },
+      {
+        "Code": 19,
+        "Name": "lbf",
+        "Material": "Push Force"
+      },
+      {
+        "Code": 32,
+        "Name": "gf",
+        "Material": "Push Force,Peak Value"
+      },
+      {
+        "Code": 33,
+        "Name": "Kgf",
+        "Material": "Push Force, Peak Value"
+      },
+      {
+        "Code": 34,
+        "Name": "N",
+        "Material": "Push Force, Peak Value"
+      },
+      {
+        "Code": 35,
+        "Name": "lbf",
+        "Material": "Push Force, Peak Value"
+      },
+      {
+        "Code": 48,
+        "Name": "gf",
+        "Material": "Pull Force"
+      },
+      {
+        "Code": 49,
+        "Name": "Kgf",
+        "Material": "Pull Force"
+      },
+      {
+        "Code": 51,
+        "Name": "lbf",
+        "Material": "Pull Force"
+      },
+      {
+        "Code": 50,
+        "Name": "N",
+        "Material": "Pull Force"
+      },
+      {
+        "Code": 64,
+        "Name": "gf",
+        "Material": "Pull Force,Peak Value"
+      },
+      {
+        "Code": 65,
+        "Name": "Kgf",
+        "Material": "Pull Force, Peak Value"
+      },
+      {
+        "Code": 66,
+        "Name": "N",
+        "Material": "Pull Force, Peak Value"
+      },
+      {
+        "Code": 67,
+        "Name": "lbf",
+        "Material": "Pull Force, Peak Value"
+      }
+    ]
+  },
+  {
+    "DevName": "Reflectance Meter",
+    "Code": 51,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "%",
+        "Material": "Reflectance"
+      }
+    ]
+  },
+  {
+    "DevName": "Water Activity Meter",
+    "Code": 52,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "aw",
+        "Material": "Water Activity"
+      },
+      {
+        "Code": 17,
+        "Name": "℃",
+        "Material": "Temperature"
+      },
+      {
+        "Code": 18,
+        "Name": "℉",
+        "Material": "Temperature"
+      }
+    ]
+  },
+  {
+    "DevName": "Color Meter",
+    "Code": 53,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "",
+        "Material": "Color Difference Δ(L*，a*,b*)-ΔL*"
+      },
+      {
+        "Code": 17,
+        "Name": "",
+        "Material": "Color Difference Δ(L*，a*,b*)-Δa*"
+      },
+      {
+        "Code": 18,
+        "Name": "",
+        "Material": "Color Difference Δ(L*，a*,b*)-Δb*"
+      },
+      {
+        "Code": 19,
+        "Name": "",
+        "Material": "Color Difference Δ(E*ab，C*ab,H*ab)-ΔE*ab"
+      },
+      {
+        "Code": 20,
+        "Name": "",
+        "Material": "Color Difference Δ(E*ab，C*ab,H*ab)-ΔC*ab"
+      },
+      {
+        "Code": 21,
+        "Name": "",
+        "Material": "Color Difference Δ(E*ab，C*ab,H*ab)-ΔH*ab"
+      },
+      {
+        "Code": 22,
+        "Name": "",
+        "Material": "Color Difference Δ(Y，x,y)-ΔY"
+      },
+      {
+        "Code": 23,
+        "Name": "",
+        "Material": "Color Difference Δ(Y，x,y)-Δx"
+      },
+      {
+        "Code": 24,
+        "Name": "",
+        "Material": "Color Difference Δ(Y，x,y)-Δy"
+      },
+      {
+        "Code": 25,
+        "Name": "",
+        "Material": "Color Difference Δ(X，Y,Z)-ΔX"
+      },
+      {
+        "Code": 26,
+        "Name": "",
+        "Material": "Color Difference Δ(X，Y,Z)-ΔY"
+      },
+      {
+        "Code": 27,
+        "Name": "",
+        "Material": "Color Difference Δ(X，Y,Z)-ΔZ"
+      },
+      {
+        "Code": 28,
+        "Name": "",
+        "Material": "Color Difference Δ(Rs，Gs,Bs)-ΔRs"
+      },
+      {
+        "Code": 29,
+        "Name": "",
+        "Material": "Color Difference Δ(Rs，Gs,Bs)-ΔGs"
+      },
+      {
+        "Code": 30,
+        "Name": "",
+        "Material": "Color Difference Δ(Rs，Gs,Bs)-ΔBs"
+      },
+      {
+        "Code": 32,
+        "Name": "",
+        "Material": "Color Difference Δ(WI，YI,Tw)-ΔWI"
+      },
+      {
+        "Code": 33,
+        "Name": "",
+        "Material": "Color Difference Δ(WI，YI,Tw)-ΔYI"
+      },
+      {
+        "Code": 34,
+        "Name": "",
+        "Material": "Color Difference Δ(WI，YI,Tw)-ΔTw"
+      },
+      {
+        "Code": 48,
+        "Name": "",
+        "Material": "Color Space (L*，a*,b*)-L*"
+      },
+      {
+        "Code": 49,
+        "Name": "",
+        "Material": "Color Space (L*，a*,b*)-a*"
+      },
+      {
+        "Code": 50,
+        "Name": "",
+        "Material": "Color Space (L*，a*,b*)-b*"
+      },
+      {
+        "Code": 51,
+        "Name": "",
+        "Material": "Color Space (L*，C*ab,hab)-L*"
+      },
+      {
+        "Code": 52,
+        "Name": "",
+        "Material": "Color Space (L*，C*ab,hab)-C*ab"
+      },
+      {
+        "Code": 53,
+        "Name": "",
+        "Material": "Color Space (L*，C*ab,hab)-hab"
+      },
+      {
+        "Code": 54,
+        "Name": "",
+        "Material": "Color space (Y，x,y)-Y"
+      },
+      {
+        "Code": 55,
+        "Name": "",
+        "Material": "Color space (Y，x,y)-x"
+      },
+      {
+        "Code": 56,
+        "Name": "",
+        "Material": "Color space (Y，x,y)-z"
+      },
+      {
+        "Code": 57,
+        "Name": "",
+        "Material": "Color space (X，Y,Z)-X"
+      },
+      {
+        "Code": 58,
+        "Name": "",
+        "Material": "Color space (X，Y,Z)-Y"
+      },
+      {
+        "Code": 59,
+        "Name": "",
+        "Material": "Color space (X，Y,Z)-Z"
+      },
+      {
+        "Code": 60,
+        "Name": "",
+        "Material": "Color space (Rs，Gs,Bs)-Rs"
+      },
+      {
+        "Code": 61,
+        "Name": "",
+        "Material": "Color space (Rs，Gs,Bs)-Gs"
+      },
+      {
+        "Code": 62,
+        "Name": "",
+        "Material": "Color space (Rs，Gs,Bs)-Bs"
+      },
+      {
+        "Code": 64,
+        "Name": "",
+        "Material": "Color space (WI，YI,Tw)-WI"
+      },
+      {
+        "Code": 65,
+        "Name": "",
+        "Material": "Color space (WI，YI,Tw)-YI"
+      },
+      {
+        "Code": 66,
+        "Name": "",
+        "Material": "Color space (WI，YI,Tw)-Tw"
+      }
+    ]
+  },
+  {
+    "DevName": "Cholorophyll Meter",
+    "Code": 54,
+    "UnitLst": [
+      {
+        "Code": 9,
+        "Name": "",
+        "Material": "空行"
+      },
+      {
+        "Code": 16,
+        "Name": "SPAD",
+        "Material": "Real time Measurement"
+      },
+      {
+        "Code": 17,
+        "Name": "SPAD",
+        "Material": "Data Stored"
+      },
+      {
+        "Code": 32,
+        "Name": "",
+        "Material": "UP Key"
+      },
+      {
+        "Code": 33,
+        "Name": "",
+        "Material": "DOWN Key"
+      },
+      {
+        "Code": 34,
+        "Name": "",
+        "Material": "ENTER Key"
+      },
+      {
+        "Code": 35,
+        "Name": "",
+        "Material": "ESC Key"
+      },
+      {
+        "Code": 36,
+        "Name": "",
+        "Material": "Power Key"
+      }
+    ]
+  },
+  {
+    "DevName": "Haze Gloss Meter",
+    "Code": 10,
+    "UnitLst": [
+      {
+        "Code": 19,
+        "Name": "HU",
+        "Material": "Haze"
+      },
+      {
+        "Code": 18,
+        "Name": "GU",
+        "Material": "Gloss 85°"
+      },
+      {
+        "Code": 17,
+        "Name": "GU",
+        "Material": "Gloss 60°"
+      },
+      {
+        "Code": 16,
+        "Name": "GU",
+        "Material": "Gloss 20°"
+      }
+    ]
+  },
+  {
+    "DevName": "Reflectance Meter",
+    "Code": 55,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "%",
+        "Material": "Whiteness"
+      },
+      {
+        "Code": 32,
+        "Name": "%",
+        "Material": "Brightness"
+      }
+    ]
+  },
+  {
+    "DevName": "Air Pressure Meter",
+    "Code": 56,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "Kpa",
+        "Material": "Air Pressure"
+      },
+      {
+        "Code": 32,
+        "Name": "℃",
+        "Material": "Air Temperature (Dry)"
+      },
+      {
+        "Code": 48,
+        "Name": "℉",
+        "Material": "Air Temperature (Dry)"
+      },
+      {
+        "Code": 21,
+        "Name": "Kpa",
+        "Material": "Air Pressure   Max. Hold"
+      },
+      {
+        "Code": 37,
+        "Name": "℃",
+        "Material": "Air Temperature (Dry) Max. Hold"
+      },
+      {
+        "Code": 53,
+        "Name": "℉",
+        "Material": "Air Temperature  (Dry) Max. Hold"
+      },
+      {
+        "Code": 64,
+        "Name": "RH%",
+        "Material": "Air Humidity"
+      },
+      {
+        "Code": 69,
+        "Name": "RH%",
+        "Material": "Air Humidity  Max. Hold"
+      },
+      {
+        "Code": 33,
+        "Name": "℃",
+        "Material": "Air Temperature (Wet)"
+      },
+      {
+        "Code": 38,
+        "Name": "℃",
+        "Material": "Air Temperature (Wet) Max. Hold"
+      },
+      {
+        "Code": 49,
+        "Name": "℉",
+        "Material": "Air Temperature (Wet)"
+      },
+      {
+        "Code": 54,
+        "Name": "℉",
+        "Material": "Air Temperature  (Wet) Max. Hold"
+      }
+    ]
+  },
+  {
+    "DevName": "Optical Density Meter",
+    "Code": 57,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "%",
+        "Material": "Light Transmittance"
+      },
+      {
+        "Code": 32,
+        "Name": "%",
+        "Material": "Dot Area"
+      },
+      {
+        "Code": 48,
+        "Name": "OD",
+        "Material": "Optical Density"
+      }
+    ]
+  },
+  {
+    "DevName": "Hand Transmitted  Vibration Meter",
+    "Code": 58,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "m/s²",
+        "Material": "Acceleration"
+      },
+      {
+        "Code": 17,
+        "Name": "ft/s²",
+        "Material": "Acceleration"
+      }
+    ]
+  },
+  {
+    "DevName": "UV Light Meter",
+    "Code": 59,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "uW/cm²",
+        "Material": "UV Lihgt Meter     Max Hold"
+      },
+      {
+        "Code": 17,
+        "Name": "uW/cm²",
+        "Material": "UV Lihgt Meter"
+      }
+    ]
+  },
+  {
+    "DevName": "Elevator Tachometer",
+    "Code": 60,
+    "UnitLst": [
+      {
+        "Code": 16,
+        "Name": "r/min",
+        "Material": "CH1"
+      },
+      {
+        "Code": 17,
+        "Name": "r/min",
+        "Material": "CH2"
+      },
+      {
+        "Code": 18,
+        "Name": "r/min",
+        "Material": "Max"
+      },
+      {
+        "Code": 32,
+        "Name": "mm",
+        "Material": "CH1"
+      },
+      {
+        "Code": 33,
+        "Name": "mm",
+        "Material": "CH2"
+      },
+      {
+        "Code": 34,
+        "Name": "mm",
+        "Material": "Max"
+      },
+      {
+        "Code": 48,
+        "Name": "m/min",
+        "Material": "CH1"
+      },
+      {
+        "Code": 49,
+        "Name": "m/min",
+        "Material": "CH2"
+      },
+      {
+        "Code": 50,
+        "Name": "m/min",
+        "Material": "Max"
+      }
+    ]
+  }
+]
+}
