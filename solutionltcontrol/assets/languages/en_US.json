@@ -1,13 +1,13 @@
 {
-	"verify_tag":"Language",
-  "name": "English",
-  "code": "en_US",
-  "version":"1.0.0",
+	"VerifyTag":"Language",
+  "Name": "English",
+  "Code": "en_US",
+  "Version":"2.0.0",
   
   
   "app_name": "Data Sync System",
   
-  "scan": "Scan",
+  "scan": "Scan2.0",
   "collection": "Collection",
   "inspection": "Inspection",
   "report": "Report",
