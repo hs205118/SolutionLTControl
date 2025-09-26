@@ -9,6 +9,8 @@ namespace LTControlServer.Entity
 {
     public class SettingConfigEntity : BaseEntity
     {
+        public string Code { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
         public string Version { get; set; } = string.Empty;
 
         public string FileMD5 { get; set; } = string.Empty;

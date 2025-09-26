@@ -8,7 +8,10 @@ namespace LTControlServer.Service.Dto
 {
     public class SettingConfigDto : BaseDto
     {
+        public string Code { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
         public string Version { get; set; } = string.Empty;
+
         public string FileMD5 { get; set; } = string.Empty;
 
         public string FileName { get; set; } = string.Empty;
