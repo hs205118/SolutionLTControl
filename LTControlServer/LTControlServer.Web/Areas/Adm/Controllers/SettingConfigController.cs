@@ -49,7 +49,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
             //此处要查询出所有的当前用户的文件
             if (!queryBase.SearchKey.IsBlank())
                 exp = exp.And(item => (item.FileName.Contains(queryBase.SearchKey) 
-                //|| item.Path.Contains(queryBase.SearchKey)
+                || item.Code.Contains(queryBase.SearchKey)
                 //|| item.Md5.Contains(queryBase.SearchKey)
                 //|| item.CreateDateTime.ToString().Contains(queryBase.SearchKey)
                 ));
@@ -64,6 +64,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                 {
                     Id = d.Id,
                     UId = d.UId,
+                    Code=d.Code,
                     Version = d.Version,
                     FileName = d.FileName,
                     CreateDateTime = d.CreateDateTime,
@@ -104,33 +105,33 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                 }
                 catch
                 {
-                    return Json(new { success = false, message = "不是JSON格式" });
+                    return Json(new { Success = false, Message = "不是JSON格式" });
                 }
                 string strVerifyTag = obj["VerifyTag"]?.ToString();
                 if (strVerifyTag == null)
                 {
-                    return Json(new { success = false, message = "缺少字段VerifyTag" });
+                    return Json(new { Success = false, Message = "缺少字段VerifyTag" });
                 }
                 if (strVerifyTag != "LTConfig")
                 {
-                    return Json(new { success = false, message = "无效字段VerifyTag" });
+                    return Json(new { Success = false, Message = "无效字段VerifyTag" });
                 }
 
                 string strName = obj["Name"]?.ToString();
                 if (strName == null)
                 {
-                    return Json(new { success = false, message = "缺少字段Name" });
+                    return Json(new { Success = false, Message = "缺少字段Name" });
                 }
                 string strCode = obj["Code"]?.ToString();
                 if (strCode == null)
                 {
-                    return Json(new { success = false, message = "缺少字段Code" });
+                    return Json(new { Success = false, Message = "缺少字段Code" });
                 }
                 string strVersion = obj["Version"]?.ToString();
 
                 if (strVersion == null)
                 {
-                    return Json(new { success = false, message = "缺少字段Version" });
+                    return Json(new { Success = false, Message = "缺少字段Version" });
                 }
 
                 string strPathName = Path.GetFileName(strSaveFilePath);
