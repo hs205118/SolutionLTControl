@@ -1,8 +1,8 @@
 {
 	"verify_tag":"Language",
-  "language_name": "English",
-  "language_code": "en_US",
-  "language_version":"1.0.0",
+  "name": "English",
+  "code": "en_US",
+  "version":"1.0.0",
   
   
   "app_name": "Data Sync System",
