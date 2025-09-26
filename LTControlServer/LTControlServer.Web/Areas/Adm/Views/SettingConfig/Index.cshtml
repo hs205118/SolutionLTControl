@@ -28,6 +28,7 @@
                             + e.FileName + '</a>';
                     }, name: "FileName", orderable: true
                 },
+                { data: "Code", name: "Code", orderable: true },
                 { data: "Version", name: "Version", orderable: true },
                 {
                     data: function(e) {
@@ -96,7 +97,10 @@
                             名字
                         </th>
                         <th>
-                            版本
+                            Code
+                        </th>
+                        <th>
+                            版本号
                         </th>
                         <th>
                             创建日期
