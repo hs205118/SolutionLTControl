@@ -57,21 +57,31 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                 {
                     return Json(new { success = false, message = "不是JSON格式" });
                 }
-                string strName = obj["language_name"]?.ToString();
+                string strVerifyTag = obj["VerifyTag"]?.ToString();
+                if (strVerifyTag == null)
+                {
+                    return Json(new { success = false, message = "缺少字段VerifyTag" });
+                }
+                if (strVerifyTag != "Language")
+                {
+                    return Json(new { success = false, message = "无效字段VerifyTag" });
+                }
+
+                string strName = obj["Name"]?.ToString();
                 if (strName == null)
                 {
-                    return Json(new { success = false, message = "缺少字段language_name" });
+                    return Json(new { success = false, message = "缺少字段Name" });
                 }
-                string strCode = obj["language_code"]?.ToString();
+                string strCode = obj["Code"]?.ToString();
                 if (strCode == null)
                 {
-                    return Json(new { success = false, message = "缺少字段language_code" });
+                    return Json(new { success = false, message = "缺少字段Code" });
                 }
-                string strVersion = obj["language_version"]?.ToString();
+                string strVersion = obj["Version"]?.ToString();
 
                 if (strVersion == null)
                 {
-                    return Json(new { success = false, message = "缺少字段language_version" });
+                    return Json(new { success = false, message = "缺少字段Version" });
                 }
 
                 string strPathName = Path.GetFileName(strSaveFilePath);

@@ -86,6 +86,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
 
         protected override ActionResult ActionSaveFile(string strSaveFilePath, string strFileName, string strLocalMd5)
         {
+            //解析获取code
             try
             {
                 // 1. 读取文件内容
@@ -103,29 +104,47 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                 }
                 catch
                 {
-                    return Json(new { Success = false, Message = "不是JSON格式" });
+                    return Json(new { success = false, message = "不是JSON格式" });
                 }
-                string strVersion = obj["version"]?.ToString();
+                string strVerifyTag = obj["VerifyTag"]?.ToString();
+                if (strVerifyTag == null)
+                {
+                    return Json(new { success = false, message = "缺少字段VerifyTag" });
+                }
+                if (strVerifyTag != "LTConfig")
+                {
+                    return Json(new { success = false, message = "无效字段VerifyTag" });
+                }
+
+                string strName = obj["Name"]?.ToString();
+                if (strName == null)
+                {
+                    return Json(new { success = false, message = "缺少字段Name" });
+                }
+                string strCode = obj["Code"]?.ToString();
+                if (strCode == null)
+                {
+                    return Json(new { success = false, message = "缺少字段Code" });
+                }
+                string strVersion = obj["Version"]?.ToString();
 
                 if (strVersion == null)
                 {
-                    return Json(new { Success = false, Message = "缺少字段version" });
-                }
-                string strTag = obj["Tag"]?.ToString();
-
-                if (strTag == null || strTag != "LTConfig")
-                {
-                    return Json(new { Success = false, Message = "缺少字段Tag" });
+                    return Json(new { success = false, message = "缺少字段Version" });
                 }
 
                 string strPathName = Path.GetFileName(strSaveFilePath);
-                var model = settingConfigService.GetOne(item => !item.IsDeleted);
+
+                var model = settingConfigService.GetOne(item => !item.IsDeleted
+                    && item.Code == strCode);
                 if (model == null)
                 {
                     //文件不存在，则新建添加
                     SettingConfigDto dto = new SettingConfigDto();
                     dto.IsDeleted = false;
                     dto.FileMD5 = strLocalMd5;
+                    dto.Name = strName;
+                    dto.Code = strCode;
                     dto.Version = strVersion;
                     dto.FileName = strFileName;
                     dto.FilePath = strPathName;
@@ -151,6 +170,8 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
 
                     model.IsDeleted = false;
                     model.FileMD5 = strLocalMd5;
+                    model.Name = strName;
+                    model.Code = strCode;
                     model.Version = strVersion;
                     model.FileName = strFileName;
                     model.FilePath = strPathName;
