@@ -146,7 +146,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         //languageProvider.changeLanguage(newValue);
                       }
                     },
-                    items: languageProvider.availablePackages.map((
+                    items: languageProvider.supportedPackages.map((
                       LanguagePack pack,
                     ) {
                       return DropdownMenuItem<String>(
