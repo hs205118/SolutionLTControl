@@ -10,6 +10,7 @@ import 'package:solutionltcontrol/config/app_config.dart';
 import 'dart:ui' as ui;
 import 'dart:math' as math;
 import 'package:path/path.dart' as path; // 添加path包导入
+import '../core/utils/log.dart';
 import 'language_pack.dart';
 import 'dart:io';
 import 'dart:convert';
@@ -30,15 +31,14 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
   //获取设备信息
   final DeviceInfoPlugin deviceInfoPlugin = DeviceInfoPlugin();
 
+  //对外提供给个人中心支持的语言使用
   List<T> _availablePackages = [];
 
   ///下载页面可用于下载的数据包，这个包会带uId方便下载
   List<T> _downloadedPackages = [];
-  List<T> _supportedPackages = [];
 
   List<T> get availablePackages => _availablePackages;
   List<T> get downloadedPackages => _downloadedPackages;
-  List<T> get supportedPackages => _supportedPackages;
 
   // 抽象属性和方法
   String get verifyTag; // 'languages' 或 'configs'
@@ -59,8 +59,7 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
 
   // 加载支持的包， 先加载下载的语言包
   Future<void> _loadSupportedPackages() async {
-    _supportedPackages.clear();
-    _downloadedPackages.clear();
+    _availablePackages.clear();
 
     try {
       // 加载外部下载的包
@@ -69,21 +68,20 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
       // 读取assets中的包
       final manifestContent = await rootBundle.loadString('AssetManifest.json');
       final Map<String, dynamic> manifestMap = json.decode(manifestContent);
-
+      Log.i('manifestMap: $manifestMap');
       final packageFiles = manifestMap.keys
           .where(
             (String key) => key.startsWith(assetsPath) && key.endsWith('.json'),
           )
           .toList();
 
-      print('发现的${verifyTag}文件: $packageFiles');
+      Log.i('发现的内部${verifyTag}文件: $packageFiles');
 
       for (String filePath in packageFiles) {
         _addPackages(filePath);
       }
-    } catch (e) {
-      print('加载支持的${verifyTag}失败: $e');
-      //await _ensureBasicPackages();
+    } catch (e, st) {
+      Log.e("加载支持的${verifyTag}失败", error: e, stackTrace: st);
     }
   }
 
@@ -99,10 +97,9 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
         return;
       }
 
-      _supportedPackages.add(package);
-      _downloadedPackages.add(package);
-    } catch (e) {
-      print('解析${verifyTag}文件失败 $filePath: $e');
+      _availablePackages.add(package);
+    } catch (e, st) {
+      Log.e('解析${verifyTag}文件失败 $filePath', error: e, stackTrace: st);
     }
   }
 
@@ -119,12 +116,13 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
       if (await directory.exists()) {
         await for (FileSystemEntity entity in directory.list()) {
           if (entity is File && entity.path.endsWith('.json')) {
+            Log.i('发现外部文件：' + entity.path);
             _addPackages(entity.path);
           }
         }
       }
-    } catch (e) {
-      print('加载外部${verifyTag}失败: $e');
+    } catch (e, st) {
+      Log.e("_loadExternalPackages异常", error: e, stackTrace: st);
     }
   }
 
@@ -264,8 +262,8 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
     */
   }
 
-  // 获取可用包
-  Future<void> fetchAvailablePackages() async {
+  // 去请求服务器获取可用包
+  Future<bool> fetchAvailablePackages() async {
     try {
       final response = await http
           .get(
@@ -310,11 +308,16 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
           }
 
           notifyListeners();
+
+          return true;
         }
+        Log.w("fetchAvailablePackages 返回内容失败");
       }
-    } catch (e) {
-      //print('获取${packageType}列表失败: $e');
-      rethrow;
+      Log.w("fetchAvailablePackages 失败");
+      return false;
+    } catch (e, st) {
+      Log.e("fetchAvailablePackages", error: e, stackTrace: st);
+      return false;
     }
   }
 

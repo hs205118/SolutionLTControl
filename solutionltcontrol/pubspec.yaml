@@ -35,7 +35,8 @@ dependencies:
 
   #申请权限
   permission_handler: ^11.0.1
-
+  # 获取设备信息（用于检查Android版本）
+  device_info_plus: ^9.1.0
   # 数据存储
   sqflite: ^2.3.0
   #windows端数据库
@@ -65,8 +66,6 @@ dependencies:
   # 网络状态检测
   connectivity_plus: ^5.0.1
   
-  # 设备信息
-  device_info_plus: ^9.1.0
 
   image_picker: ^1.0.4
   location: ^5.0.3
@@ -74,6 +73,8 @@ dependencies:
 
   flutter_colorpicker: ^1.0.3
 
+  # 日志
+  logger: ^2.0.2
 dev_dependencies:
   flutter_test:
     sdk: flutter
