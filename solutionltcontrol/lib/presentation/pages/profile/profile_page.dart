@@ -62,6 +62,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       children: [
                         // 设置
                         _buildSettingSection(
+                          userProvider,
                           configProvider,
                           languageProvider,
                           themeProvider,
@@ -133,6 +134,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _buildSettingSection(
+    UserProvider userProvider,
     ConfigProvider configProvider,
     LanguageProvider languageProvider,
     ThemeProvider themeProvider,
@@ -140,119 +142,153 @@ class _ProfilePageState extends State<ProfilePage> {
     return Card(
       child: Column(
         children: [
-          ListTile(
-            leading: const Icon(Icons.language),
-            title: Text(languageProvider.translate('settings')),
-            //subtitle: Text(languageProvider.translate('current_language')),
-            onTap: _onTileTap,
-          ),
+          //顶部设置按钮
+          _buildSettingSectionSettings(languageProvider),
           const Divider(),
           // 当前语言显示
-          ListTile(
-            title: Text(languageProvider.translate('current_language')),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min, // 避免占满整行
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: DropdownButton<String>(
-                    value: languageProvider.currentLanguageCode,
-                    onChanged: (String? newValue) async {
-                      if (newValue != null) {
-                        await languageProvider.changePackage(newValue);
-                        //改多语言的时候，也修改配置文件
-                        await configProvider.changePackage(newValue);
-                      }
-                    },
-                    items: languageProvider.supportedPackages.map((
-                      LanguagePack pack,
-                    ) {
-                      return DropdownMenuItem<String>(
-                        value: pack.code,
-                        child: Text(pack.name),
-                      );
-                    }).toList(),
-                  ),
-                ),
-                const SizedBox(width: 20), // 保持一点间距
-                const Icon(Icons.arrow_forward_ios, size: 16),
-              ],
-            ),
-            onTap: () => _showLanguagePacksPage(languageProvider),
-          ),
-
+          _buildSettingSectionLanguage(configProvider, languageProvider),
           const Divider(),
+
           //更新配置
-          ListTile(
-            title: Text(languageProvider.translate('config_update')),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min, // 避免占满整行
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: DropdownButton<String>(
-                    value: configProvider.currentLanguageCode,
-                    onChanged: (String? newValue) async {
-                      if (newValue != null) {
-                        await configProvider.changePackage(newValue);
-                      }
-                    },
-                    items: configProvider.supportedPackages.map((
-                      ConfigPack pack,
-                    ) {
-                      return DropdownMenuItem<String>(
-                        value: pack.code,
-                        child: Text(pack.name),
-                      );
-                    }).toList(),
-                  ),
-                ),
-                const SizedBox(width: 20), // 保持一点间距
-                const Icon(Icons.arrow_forward_ios, size: 16),
-              ],
-            ),
-            onTap: () => _showConfigUpgradePage(languageProvider),
-          ),
+          _buildSettingSectionConfigUpdate(configProvider, languageProvider),
+          const Divider(),
 
-          const Divider(),
-          ListTile(
-            title: Text(languageProvider.translate('data_sync')), // 数据同步
-            trailing: FutureBuilder<bool>(
-              future: AppConfig.instance.getSyncData(), // 异步获取默认值
-              builder: (context, snapshot) {
-                bool enabled = snapshot.data ?? false; // 默认关闭
-                return StatefulBuilder(
-                  builder: (context, setState) {
-                    return Switch(
-                      value: enabled,
-                      onChanged: (bool value) async {
-                        setState(() => enabled = value);
-                        await AppConfig.instance.setSyncData(value); // 保存到配置
-                      },
-                    );
-                  },
-                );
-              },
-            ),
-          ),
+          //同步数据
+          if (userProvider.isLoggedIn) ...[
+            _buildSettingSectionDataSync(languageProvider),
+            const Divider(),
+          ],
 
-          const Divider(),
           // 当前主题显示，点击弹出选择
-          ListTile(
-            title: Text(languageProvider.translate('current_theme')),
-            trailing: Icon(Icons.arrow_forward_ios),
-            onTap: () =>
-                _showThemeSelectionDialog(themeProvider, languageProvider),
-          ),
+          _buildSettingSectionCurrentTheme(themeProvider, languageProvider),
           const Divider(),
+
           // 当前主题显示，点击弹出选择
-          ListTile(
-            title: Text(languageProvider.translate('config_settings')),
-            trailing: Icon(Icons.arrow_forward_ios),
-            onTap: () => _showSettingConfigPage(),
-          ),
+          _buildSettingSectionConfigSetting(languageProvider),
         ],
       ),
+    );
+  }
+
+  Widget _buildSettingSectionSettings(LanguageProvider languageProvider) {
+    return ListTile(
+      leading: const Icon(Icons.language),
+      title: Text(languageProvider.translate('settings')),
+      onTap: _onTileTap,
+    );
+  }
+
+  Widget _buildSettingSectionLanguage(
+    ConfigProvider configProvider,
+    LanguageProvider languageProvider,
+  ) {
+    return ListTile(
+      title: Text(languageProvider.translate('current_language')),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min, // 避免占满整行
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: DropdownButton<String>(
+              value: languageProvider.currentLanguageCode,
+              onChanged: (String? newValue) async {
+                if (newValue != null) {
+                  await languageProvider.changePackage(newValue);
+                  //改多语言的时候，也修改配置文件
+                  await configProvider.changePackage(newValue);
+                }
+              },
+              items: languageProvider.supportedPackages.map((
+                LanguagePack pack,
+              ) {
+                return DropdownMenuItem<String>(
+                  value: pack.code,
+                  child: Text(pack.name),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(width: 20), // 保持一点间距
+          const Icon(Icons.arrow_forward_ios, size: 16),
+        ],
+      ),
+      onTap: () => _showLanguagePacksPage(languageProvider),
+    );
+  }
+
+  Widget _buildSettingSectionConfigUpdate(
+    ConfigProvider configProvider,
+    LanguageProvider languageProvider,
+  ) {
+    return ListTile(
+      title: Text(languageProvider.translate('config_update')),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min, // 避免占满整行
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: DropdownButton<String>(
+              value: configProvider.currentLanguageCode,
+              onChanged: (String? newValue) async {
+                if (newValue != null) {
+                  await configProvider.changePackage(newValue);
+                }
+              },
+              items: configProvider.supportedPackages.map((ConfigPack pack) {
+                return DropdownMenuItem<String>(
+                  value: pack.code,
+                  child: Text(pack.name),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(width: 20), // 保持一点间距
+          const Icon(Icons.arrow_forward_ios, size: 16),
+        ],
+      ),
+      onTap: () => _showConfigUpgradePage(languageProvider),
+    );
+  }
+
+  Widget _buildSettingSectionDataSync(LanguageProvider languageProvider) {
+    return ListTile(
+      title: Text(languageProvider.translate('data_sync')), // 数据同步
+      trailing: FutureBuilder<bool>(
+        future: AppConfig.instance.getSyncData(), // 异步获取默认值
+        builder: (context, snapshot) {
+          bool enabled = snapshot.data ?? false; // 默认关闭
+          return StatefulBuilder(
+            builder: (context, setState) {
+              return Switch(
+                value: enabled,
+                onChanged: (bool value) async {
+                  setState(() => enabled = value);
+                  await AppConfig.instance.setSyncData(value); // 保存到配置
+                },
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildSettingSectionCurrentTheme(
+    ThemeProvider themeProvider,
+    LanguageProvider languageProvider,
+  ) {
+    return ListTile(
+      title: Text(languageProvider.translate('current_theme')),
+      trailing: Icon(Icons.arrow_forward_ios),
+      onTap: () => _showThemeSelectionDialog(themeProvider, languageProvider),
+    );
+  }
+
+  Widget _buildSettingSectionConfigSetting(LanguageProvider languageProvider) {
+    return ListTile(
+      title: Text(languageProvider.translate('config_settings')),
+      trailing: Icon(Icons.arrow_forward_ios),
+      onTap: () => _showSettingConfigPage(),
     );
   }
 
