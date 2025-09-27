@@ -48,6 +48,12 @@ class ConfigProvider extends DownloadBaseProvider<ConfigPack> {
     return AppConfig.instance.language;
   }
 
+  @override
+  bool setCurrentLanguageCode(String curLanguageCode) {
+    AppConfig.instance.setLanguage(curLanguageCode);
+    return true;
+  }
+
   late SettingsConfig currentSettingsConfigData;
 
   @override

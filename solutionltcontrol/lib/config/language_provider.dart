@@ -120,6 +120,12 @@ class LanguageProvider extends DownloadBaseProvider<LanguagePack> {
   }
 
   @override
+  bool setCurrentLanguageCode(String curLanguageCode) {
+    AppConfig.instance.setLanguage(curLanguageCode);
+    return true;
+  }
+
+  @override
   Future<void> initialize() async {
     Log.i('LanguageProvider.initialize: 开始初始化语言提供者');
 

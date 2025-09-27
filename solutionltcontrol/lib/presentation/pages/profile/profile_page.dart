@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/config_provider.dart';
 
 import '../../../config/download_base_pack.dart';
 import '../common/login_page.dart';
@@ -32,34 +33,51 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer3<UserProvider, LanguageProvider, ThemeProvider>(
-      builder: (context, userProvider, languageProvider, themeProvider, child) {
-        return Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 用户信息卡片
-              _buildUserInfoCard(userProvider, languageProvider),
-              const SizedBox(height: 16),
+    return Consumer4<
+      UserProvider,
+      LanguageProvider,
+      ThemeProvider,
+      ConfigProvider
+    >(
+      builder:
+          (
+            context,
+            userProvider,
+            languageProvider,
+            themeProvider,
+            configProvider,
+            child,
+          ) {
+            return Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 用户信息卡片
+                  _buildUserInfoCard(userProvider, languageProvider),
+                  const SizedBox(height: 16),
 
-              // 设置选项
-              Expanded(
-                child: ListView(
-                  children: [
-                    // 设置
-                    _buildSettingSection(languageProvider, themeProvider),
-                    const SizedBox(height: 16),
+                  // 设置选项
+                  Expanded(
+                    child: ListView(
+                      children: [
+                        // 设置
+                        _buildSettingSection(
+                          configProvider,
+                          languageProvider,
+                          themeProvider,
+                        ),
+                        const SizedBox(height: 16),
 
-                    // 关于和退出
-                    _buildOtherSection(userProvider, languageProvider),
-                  ],
-                ),
+                        // 关于和退出
+                        _buildOtherSection(userProvider, languageProvider),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        );
-      },
+            );
+          },
     );
   }
 
@@ -116,6 +134,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _buildSettingSection(
+    ConfigProvider configProvider,
     LanguageProvider languageProvider,
     ThemeProvider themeProvider,
   ) {
@@ -141,9 +160,8 @@ class _ProfilePageState extends State<ProfilePage> {
                     value: AppConfig.instance.language,
                     onChanged: (String? newValue) async {
                       if (newValue != null) {
-                        // 保存语言设置到仓库
-                        await AppConfig.instance.setLanguage(newValue);
-                        //languageProvider.changeLanguage(newValue);
+                        await languageProvider.changeLanguage(newValue);
+                        await configProvider.changePackage(newValue);
                       }
                     },
                     items: languageProvider.supportedPackages.map((
