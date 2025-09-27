@@ -1,3 +1,6 @@
+import 'dart:ui';
+import 'dart:ui' as ui;
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppConfig {
@@ -6,7 +9,8 @@ class AppConfig {
   static final AppConfig instance = AppConfig._privateConstructor();
 
   // 内存缓存
-  String _language = 'en';
+  String _languageCode = '';
+  String _configLanguageCode = '';
   int _themeIndex = 0;
   //String _urlServer = 'http://localhost:37297';
   String _urlServer = 'http://8.148.231.141:6688';
@@ -14,8 +18,23 @@ class AppConfig {
 
   // SharedPreferences 初始化
   Future<void> init() async {
+    await setConfigLanguageCode('');
+    await setLanguage('');
+
     final prefs = await SharedPreferences.getInstance();
-    _language = prefs.getString('app_language') ?? _language;
+    String strDefaultLanguageCode = _getDefaultLanguageByRegion();
+    //如果配置数据没有则根据操作系统获取默认语言
+    final languageCode = prefs.getString('language_code');
+    _languageCode = (languageCode == null || languageCode.isEmpty)
+        ? strDefaultLanguageCode
+        : languageCode;
+
+    final configLanguageCode = prefs.getString('config_language_code');
+    _configLanguageCode =
+        (configLanguageCode == null || configLanguageCode.isEmpty)
+        ? strDefaultLanguageCode
+        : configLanguageCode;
+
     _themeIndex = prefs.getInt('app_theme') ?? _themeIndex;
     _urlServer = prefs.getString('url_server') ?? _urlServer;
     _syncData = prefs.getBool('sync_data') ?? _syncData;
@@ -24,7 +43,8 @@ class AppConfig {
   // --------------------
   // Getter
   // --------------------
-  String get language => _language;
+  String get language => _languageCode;
+  String get configLanguageCode => _configLanguageCode;
   int get themeIndex => _themeIndex;
   String get urlServer => _urlServer;
   bool get syncData => _syncData;
@@ -32,10 +52,17 @@ class AppConfig {
   // --------------------
   // Setter（同时写入 SharedPreferences）
   // --------------------
-  Future<void> setLanguage(String lang) async {
-    _language = lang;
+
+  Future<void> setConfigLanguageCode(String configLangaugeCode) async {
+    _configLanguageCode = configLangaugeCode;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('app_language', lang);
+    await prefs.setString('config_language_code', configLangaugeCode);
+  }
+
+  Future<void> setLanguage(String lang) async {
+    _languageCode = lang;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('language_code', lang);
   }
 
   Future<void> setThemeIndex(int index) async {
@@ -58,5 +85,22 @@ class AppConfig {
 
   Future<bool> getSyncData() async {
     return _syncData;
+  }
+
+  // 根据区域获取默认语言
+  String _getDefaultLanguageByRegion() {
+    Locale systemLocale = ui.window.locale;
+    String? countryCode = systemLocale.countryCode;
+
+    // 中国、新加坡、台湾、香港使用中文
+    if (countryCode == 'CN' ||
+        countryCode == 'SG' ||
+        countryCode == 'TW' ||
+        countryCode == 'HK') {
+      return 'zh_CN';
+    }
+
+    // 其他国家使用英文
+    return 'en_US';
   }
 }

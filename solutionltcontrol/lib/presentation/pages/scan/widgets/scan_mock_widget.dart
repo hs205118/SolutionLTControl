@@ -5,7 +5,6 @@ import 'package:solutionltcontrol/data/models/device_type.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
 import '../../../../services/communication/multi_comm_manager.dart';
 import '../../../../data/repositories/settings_config.dart';
-import '../../../../data/repositories/settings_repository_impl.dart';
 import 'package:provider/provider.dart';
 
 // 模拟设备扫描组件
@@ -47,14 +46,19 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
         child: Column(
           children: [
             DropdownButtonFormField<DeviceConfig>(
-              value: selectedDeviceConfig,
+              value:
+                  settingsConfig.currentSettingsConfigData.deviceList.contains(
+                    selectedDeviceConfig,
+                  )
+                  ? selectedDeviceConfig
+                  : null,
               hint: Text("选择设备类型"),
               decoration: InputDecoration(
                 border: OutlineInputBorder(),
                 labelText: "设备类型",
               ),
               items:
-                  settingsConfig?.currentSettingsConfigData.deviceList.map((
+                  settingsConfig.currentSettingsConfigData.deviceList.map((
                     deviceConfig,
                   ) {
                     return DropdownMenuItem<DeviceConfig>(

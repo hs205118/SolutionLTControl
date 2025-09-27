@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/config_provider.dart';
 import '../../../../data/repositories/alarm_config.dart';
 import '../../../../config/config_storage.dart';
-import '../../../../data/repositories/settings_repository_impl.dart';
 
 class AlarmSettingsPage extends StatefulWidget {
   const AlarmSettingsPage({Key? key}) : super(key: key);
@@ -33,11 +33,11 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
 
   Future<void> _loadConfigs() async {
     print("111=============================");
-    final settingsRepository = context.read<SettingsRepositoryImpl>();
+    final settingsRepository = context.read<ConfigProvider>();
     print("222=============================");
     final savedConfigs = await ConfigStorage.loadAlarmConfigs();
     print("3333=============================");
-    final deviceList = settingsRepository.currentConfig.deviceList;
+    final deviceList = settingsRepository.currentSettingsConfigData.deviceList;
     print("4444=============================");
     if (deviceList.isEmpty) {
       setState(() {
@@ -243,8 +243,8 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final settingsRepository = context.watch<SettingsRepositoryImpl>();
-    final deviceList = settingsRepository.currentConfig.deviceList;
+    final settingsRepository = context.watch<ConfigProvider>();
+    final deviceList = settingsRepository.currentSettingsConfigData.deviceList;
 
     return Scaffold(
       body: deviceList.isEmpty

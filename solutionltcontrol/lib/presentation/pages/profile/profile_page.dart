@@ -16,7 +16,6 @@ import '../../../config/app_theme.dart';
 import '../../../config/app_config.dart';
 import 'widgets/url_setting_dialog.dart';
 import 'widgets/upgrade_config_page.dart';
-import '../../../data/repositories/settings_repository_impl.dart';
 import '../../../data/repositories/settings_config.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -157,10 +156,11 @@ class _ProfilePageState extends State<ProfilePage> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: DropdownButton<String>(
-                    value: AppConfig.instance.language,
+                    value: languageProvider.currentLanguageCode,
                     onChanged: (String? newValue) async {
                       if (newValue != null) {
-                        await languageProvider.changeLanguage(newValue);
+                        await languageProvider.changePackage(newValue);
+                        //改多语言的时候，也修改配置文件
                         await configProvider.changePackage(newValue);
                       }
                     },
@@ -180,28 +180,40 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             onTap: () => _showLanguagePacksPage(languageProvider),
           ),
-          const Divider(),
-          // 当前主题显示，点击弹出选择
-          ListTile(
-            title: Text(languageProvider.translate('current_theme')),
-            trailing: Icon(Icons.arrow_forward_ios),
-            onTap: () =>
-                _showThemeSelectionDialog(themeProvider, languageProvider),
-          ),
-          const Divider(),
-          // 当前主题显示，点击弹出选择
-          ListTile(
-            title: Text(languageProvider.translate('config_settings')),
-            trailing: Icon(Icons.arrow_forward_ios),
-            onTap: () => _showSettingConfigPage(),
-          ),
+
           const Divider(),
           //更新配置
           ListTile(
             title: Text(languageProvider.translate('config_update')),
-            trailing: Icon(Icons.arrow_forward_ios),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min, // 避免占满整行
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: DropdownButton<String>(
+                    value: configProvider.currentLanguageCode,
+                    onChanged: (String? newValue) async {
+                      if (newValue != null) {
+                        await configProvider.changePackage(newValue);
+                      }
+                    },
+                    items: configProvider.supportedPackages.map((
+                      ConfigPack pack,
+                    ) {
+                      return DropdownMenuItem<String>(
+                        value: pack.code,
+                        child: Text(pack.name),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(width: 20), // 保持一点间距
+                const Icon(Icons.arrow_forward_ios, size: 16),
+              ],
+            ),
             onTap: () => _showConfigUpgradePage(languageProvider),
           ),
+
           const Divider(),
           ListTile(
             title: Text(languageProvider.translate('data_sync')), // 数据同步
@@ -222,6 +234,22 @@ class _ProfilePageState extends State<ProfilePage> {
                 );
               },
             ),
+          ),
+
+          const Divider(),
+          // 当前主题显示，点击弹出选择
+          ListTile(
+            title: Text(languageProvider.translate('current_theme')),
+            trailing: Icon(Icons.arrow_forward_ios),
+            onTap: () =>
+                _showThemeSelectionDialog(themeProvider, languageProvider),
+          ),
+          const Divider(),
+          // 当前主题显示，点击弹出选择
+          ListTile(
+            title: Text(languageProvider.translate('config_settings')),
+            trailing: Icon(Icons.arrow_forward_ios),
+            onTap: () => _showSettingConfigPage(),
           ),
         ],
       ),
@@ -303,7 +331,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _showConfigUpgradePage(LanguageProvider languageProvider) async {
-    final settingsRepository = context.read<SettingsRepositoryImpl>();
+    final settingsRepository = context.read<ConfigProvider>();
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => UpgradeConfigPage(

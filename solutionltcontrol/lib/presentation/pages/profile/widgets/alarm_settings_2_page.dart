@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/config_provider.dart';
 import '../../../../data/repositories/alarm_config.dart';
 import '../../../../config/config_storage.dart';
-import '../../../../data/repositories/settings_repository_impl.dart';
 
 class AlarmSettings2Page extends StatefulWidget {
   const AlarmSettings2Page({Key? key}) : super(key: key);
@@ -47,9 +47,9 @@ class _AlarmSettings2PageState extends State<AlarmSettings2Page> {
   }
 
   Future<void> _loadConfigs() async {
-    final settingsRepository = context.read<SettingsRepositoryImpl>();
+    final settingsRepository = context.read<ConfigProvider>();
     final savedConfigs = await ConfigStorage.loadAlarmConfigs();
-    final deviceList = settingsRepository.currentConfig.deviceList;
+    final deviceList = settingsRepository.currentSettingsConfigData.deviceList;
 
     if (deviceList.isEmpty) {
       return;
@@ -152,8 +152,8 @@ class _AlarmSettings2PageState extends State<AlarmSettings2Page> {
 
   @override
   Widget build(BuildContext context) {
-    final settingsConfig = context.watch<SettingsRepositoryImpl>();
-    final deviceList = settingsConfig.currentConfig.deviceList;
+    final settingsConfig = context.watch<ConfigProvider>();
+    final deviceList = settingsConfig.currentSettingsConfigData.deviceList;
 
     return Scaffold(
       body: deviceList.isEmpty
