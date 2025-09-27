@@ -34,7 +34,7 @@ namespace LTControlServer.WebApi.Controllers
         /// </summary>
         /// <returns></returns>
         [HttpGet]
-        [Route("api/languages/getLanguaes")]
+        [Route("api/languages/getLanguages")]
         public HttpResponseMessage GetAvailableLanguages()
         {
             var vLanguages = languageService.Query(s=>!s.IsDeleted,
