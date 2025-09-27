@@ -32,8 +32,6 @@ void main() async {
   await configProvider.initialize();
 
   final multi = MultiCommManager([]);
-  //final settingsRepo = SettingsRepositoryImpl("assets/config/config.json");
-  //settingsRepo.loadConfig();
 
   final pipeline = DataPipeline(
     multiManager: multi,
