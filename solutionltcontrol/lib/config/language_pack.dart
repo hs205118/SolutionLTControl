@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 // 语言包模型
-class LanguagePack {
+class Language2Pack {
   final String code;
   final String name;
   final String version;
@@ -10,7 +10,7 @@ class LanguagePack {
   bool isDownloaded;
   String? localVersion; // 本地版本
 
-  LanguagePack({
+  Language2Pack({
     required this.code,
     required this.name,
     required this.version,
@@ -20,7 +20,7 @@ class LanguagePack {
     this.localVersion,
   });
 
-  LanguagePack copyWith({
+  Language2Pack copyWith({
     String? code,
     String? name,
     String? version,
@@ -29,7 +29,7 @@ class LanguagePack {
     bool? isDownloaded,
     String? localVersion,
   }) {
-    return LanguagePack(
+    return Language2Pack(
       code: code ?? this.code,
       name: name ?? this.name,
       version: version ?? this.version,
@@ -51,8 +51,8 @@ class LanguagePack {
     return version1.compareTo(version2);
   }
 
-  factory LanguagePack.fromJson(Map<String, dynamic> json) {
-    return LanguagePack(
+  factory Language2Pack.fromJson(Map<String, dynamic> json) {
+    return Language2Pack(
       code: json['Code'] ?? '',
       name: json['Name'] ?? '',
       version: json['Version'] ?? '',

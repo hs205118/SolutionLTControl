@@ -66,7 +66,7 @@ void main() async {
                 theme: themeProvider.theme,
                 home: HomePage(pipeline: pipeline),
                 // 设置应用的本地化
-                locale: Locale(langProvider.getCurrentLocale()),
+                //locale: Locale(langProvider.getCurrentLocale()),
               );
             },
           );
