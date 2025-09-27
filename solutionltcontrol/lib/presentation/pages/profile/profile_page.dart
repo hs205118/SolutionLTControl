@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../config/download_base_pack.dart';
 import '../common/login_page.dart';
-import 'widgets/language_packs_page.dart';
+import 'widgets/upgrade_language_page.dart';
 import 'widgets/setting_config_page.dart';
 
 import '../../../config/language_provider.dart';
@@ -137,15 +138,15 @@ class _ProfilePageState extends State<ProfilePage> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: DropdownButton<String>(
-                    value: languageProvider.currentLanguage,
+                    value: AppConfig.instance.language,
                     onChanged: (String? newValue) async {
                       if (newValue != null) {
                         // 保存语言设置到仓库
                         await AppConfig.instance.setLanguage(newValue);
-                        languageProvider.changeLanguage(newValue);
+                        //languageProvider.changeLanguage(newValue);
                       }
                     },
-                    items: languageProvider.downloadedLanguages.map((
+                    items: languageProvider.availablePackages.map((
                       LanguagePack pack,
                     ) {
                       return DropdownMenuItem<String>(
@@ -278,7 +279,7 @@ class _ProfilePageState extends State<ProfilePage> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) =>
-            LanguagePacksPage(languageProvider: languageProvider),
+            UpgradeLanguagePage(languageProvider: languageProvider),
       ),
     );
   }
