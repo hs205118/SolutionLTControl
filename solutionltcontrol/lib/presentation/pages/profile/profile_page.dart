@@ -14,7 +14,7 @@ import '../../../config/app_theme.dart';
 
 import '../../../config/app_config.dart';
 import 'widgets/url_setting_dialog.dart';
-import 'widgets/config_upgrade_page.dart';
+import 'widgets/upgrade_config_page.dart';
 import '../../../data/repositories/settings_repository_impl.dart';
 import '../../../data/repositories/settings_config.dart';
 
@@ -182,7 +182,7 @@ class _ProfilePageState extends State<ProfilePage> {
           ListTile(
             title: Text(languageProvider.translate('config_update')),
             trailing: Icon(Icons.arrow_forward_ios),
-            onTap: () => _showConfigUpgradePage(),
+            onTap: () => _showConfigUpgradePage(languageProvider),
           ),
           const Divider(),
           ListTile(
@@ -284,12 +284,13 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  void _showConfigUpgradePage() async {
+  void _showConfigUpgradePage(LanguageProvider languageProvider) async {
     final settingsRepository = context.read<SettingsRepositoryImpl>();
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (context) =>
-            ConfigUpgradePage(settingsRepository: settingsRepository),
+        builder: (context) => UpgradeConfigPage(
+          languageProvider: languageProvider,
+        ), //settingsRepository: settingsRepository),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
+import 'package:solutionltcontrol/config/config_provider.dart';
 import 'core/utils/log.dart';
 import 'presentation/pages/home_page.dart';
 import 'services/communication/multi_comm_manager.dart';
@@ -28,15 +29,18 @@ void main() async {
   final languageProvider = LanguageProvider();
   await languageProvider.initialize();
 
+  final configProvider = ConfigProvider();
+  await configProvider.initialize();
+
   final multi = MultiCommManager([]);
-  final settingsRepo = SettingsRepositoryImpl("assets/config/config.json");
-  settingsRepo.loadConfig();
+  //final settingsRepo = SettingsRepositoryImpl("assets/config/config.json");
+  //settingsRepo.loadConfig();
 
   final pipeline = DataPipeline(
     multiManager: multi,
     protocolParser: SimpleProtocolParser(),
     processor: SimpleDataProcessor(storage: DatabaseDataStorage()),
-    settingsRepository: settingsRepo,
+    configProvider: configProvider,
   );
 
   // 启动管道（异步）
@@ -49,11 +53,9 @@ void main() async {
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<SettingsRepositoryImpl>.value(
-          value: settingsRepo,
-        ),
         ChangeNotifierProvider<ThemeProvider>.value(value: themeProvider),
         ChangeNotifierProvider<LanguageProvider>.value(value: languageProvider),
+        ChangeNotifierProvider<ConfigProvider>.value(value: configProvider),
         ChangeNotifierProvider<UserProvider>.value(value: userProvider),
         ChangeNotifierProvider<SimpleDataProcessor>.value(
           value: pipeline.processor,

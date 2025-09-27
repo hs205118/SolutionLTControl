@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solutionltcontrol/config/config_provider.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
@@ -37,7 +38,7 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
   //开始绘制UI
   @override
   Widget build(BuildContext context) {
-    final settingsConfig = context.watch<SettingsRepositoryImpl>();
+    final settingsConfig = context.watch<ConfigProvider>();
 
     return Scaffold(
       //appBar: AppBar(title: const Text("网络连接")),
@@ -53,7 +54,9 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
                 labelText: "设备类型",
               ),
               items:
-                  settingsConfig?.currentConfig.deviceList.map((deviceConfig) {
+                  settingsConfig?.currentSettingsConfigData.deviceList.map((
+                    deviceConfig,
+                  ) {
                     return DropdownMenuItem<DeviceConfig>(
                       value: deviceConfig,
                       child: Text(deviceConfig.deviceName),
