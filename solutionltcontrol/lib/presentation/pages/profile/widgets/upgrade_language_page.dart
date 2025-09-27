@@ -25,6 +25,7 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
     _fetchLanguagePacks();
   }
 
+  //请求服务器获取可以更新的数据包
   Future<void> _fetchLanguagePacks() async {
     if (!mounted) return;
 

@@ -1,5 +1,6 @@
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
+import 'core/utils/log.dart';
 import 'presentation/pages/home_page.dart';
 import 'services/communication/multi_comm_manager.dart';
 import 'services/communication/parsers/protocol_parser.dart';
@@ -17,6 +18,9 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   //runApp(MyAppBluetoothScan());
   //return;
+
+  await Log.init(); // 初始化日志文件
+  Log.d("调试日志", tag: "Init");
 
   await AppConfig.instance.init(); // 读取本地存储
 

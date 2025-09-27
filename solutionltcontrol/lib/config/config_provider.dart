@@ -19,7 +19,7 @@ class ConfigProvider extends DownloadBaseProvider<ConfigPack> {
   String get verifyTag => 'LTConfig';
 
   @override
-  String get assetsPath => 'config';
+  String get assetsPath => 'assets/config';
 
   @override
   String get apiEndpointGetPacket => '/api/languages/getLanguaes';

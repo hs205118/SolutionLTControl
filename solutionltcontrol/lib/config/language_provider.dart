@@ -24,7 +24,7 @@ class LanguageProvider extends DownloadBaseProvider<LanguagePack> {
   String get verifyTag => 'Language';
 
   @override
-  String get assetsPath => 'languages';
+  String get assetsPath => 'assets/languages';
 
   @override
   String get apiEndpointGetPacket => '/api/languages/getLanguaes';
