@@ -401,36 +401,6 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
     return 0;
   }
 
-  // 从文件获取包信息
-  Future<Map<String, String>> _getPackageInfoFromFile(String filePath) async {
-    Log.i('DownloadBaseProvider._getPackageInfoFromFile: 读取包信息：$filePath');
-
-    try {
-      final file = File(filePath);
-      final content = await file.readAsString();
-      final data = json.decode(content);
-
-      String packageCode = path.basenameWithoutExtension(filePath);
-
-      final info = {
-        'name': data['Name'] as String? ?? '',
-        'version': data['Version'] as String? ?? '',
-        'verifyTag': data['VerifyTag'] as String? ?? '',
-        'code': data['Code'] as String? ?? packageCode,
-      };
-
-      Log.i('DownloadBaseProvider._getPackageInfoFromFile: 包信息：$info');
-      return info;
-    } catch (e, st) {
-      Log.e(
-        'DownloadBaseProvider._getPackageInfoFromFile: 读取 $verifyTag 文件失败 $filePath',
-        error: e,
-        stackTrace: st,
-      );
-      throw Exception('读取${verifyTag}文件失败 $filePath: $e');
-    }
-  }
-
   // 确定当前包（抽象方法，子类实现）
   Future<void> _determineCurrentPackage() async {
     Log.i('DownloadBaseProvider._determineCurrentPackage: 子类需要实现此方法');
@@ -719,6 +689,12 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
     setCurrentLanguageCode(packageCode);
     await loadCurrentPackageData();
 
+    notifyListeners();
+  }
+
+  // 刷新包列表
+  Future<void> refreshPackages() async {
+    await loadSupportedPackages();
     notifyListeners();
   }
 

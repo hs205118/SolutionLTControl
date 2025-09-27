@@ -1,8 +1,9 @@
 // ignore_settings_page.dart - 忽略设置页面
 import 'package:flutter/material.dart';
+import 'package:solutionltcontrol/config/config_provider.dart';
+import 'package:solutionltcontrol/config/download_base_pack.dart';
 import '../../../../data/repositories/ignore_config.dart';
 import '../../../../config/config_storage.dart';
-import '../../../../data/repositories/settings_repository_impl.dart';
 import 'package:provider/provider.dart';
 
 class IgnoreSettingsPage extends StatefulWidget {
@@ -30,9 +31,9 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
   }
 
   Future<void> _loadConfigs() async {
-    final settingsRepository = context.read<SettingsRepositoryImpl>();
+    final settingsRepository = context.read<ConfigProvider>();
     final savedConfigs = await ConfigStorage.loadIgnoreConfigs();
-    final deviceList = settingsRepository.currentConfig.deviceList;
+    final deviceList = settingsRepository.currentSettingsConfigData.deviceList;
 
     if (deviceList.isEmpty) {
       print('Warning: Device list is empty for Ignore Settings!');
@@ -148,8 +149,8 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final settingsRepository = context.watch<SettingsRepositoryImpl>();
-    final deviceList = settingsRepository.currentConfig.deviceList;
+    final settingsRepository = context.watch<ConfigProvider>();
+    final deviceList = settingsRepository.currentSettingsConfigData.deviceList;
 
     return Scaffold(
       body: deviceList.isEmpty

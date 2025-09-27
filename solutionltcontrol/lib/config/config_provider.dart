@@ -39,18 +39,12 @@ class ConfigProvider extends DownloadBaseProvider<ConfigPack> {
 
   @override
   String get currentLanguageCode {
-    //如果还没有设置语言则根据操作系统去获取语言
-    if (AppConfig.instance.language == "") {
-      //获取默认语言，根据操作系统，暂时临时处理成zh_CN
-      AppConfig.instance.setLanguage('zh_CN');
-    }
-
-    return AppConfig.instance.language;
+    return AppConfig.instance.configLanguageCode;
   }
 
   @override
   bool setCurrentLanguageCode(String curLanguageCode) {
-    AppConfig.instance.setLanguage(curLanguageCode);
+    AppConfig.instance.setConfigLanguageCode(curLanguageCode);
     return true;
   }
 

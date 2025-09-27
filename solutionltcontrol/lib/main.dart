@@ -7,7 +7,6 @@ import 'services/communication/multi_comm_manager.dart';
 import 'services/communication/parsers/protocol_parser.dart';
 import 'services/data/data_processor.dart';
 import 'services/data/data_pipeline.dart';
-import 'data/repositories/settings_repository_impl.dart';
 import 'config/theme_provider.dart';
 import 'config/language_provider.dart';
 import 'config/language_pack.dart';

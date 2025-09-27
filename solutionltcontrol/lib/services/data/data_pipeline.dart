@@ -5,7 +5,6 @@ import '../communication/multi_comm_manager.dart';
 import '../communication/parsers/protocol_parser.dart';
 import '../data/data_processor.dart';
 import '../../../data/repositories/settings_config.dart';
-import '../../../data/repositories/settings_repository_impl.dart';
 
 class DataPipeline {
   final MultiCommManager multiManager;
