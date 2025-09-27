@@ -57,12 +57,12 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
           (config) => config.deviceCode == device.deviceCode,
           orElse: () => AlarmConfig(
             deviceCode: device.deviceCode,
-            enableMaxAlarm: device.enableMaxAlarm,
-            maxValue: device.maxValue,
-            maxAlarmColor: device.maxAlarmColor,
-            enableMinAlarm: device.enableMinAlarm,
-            minValue: device.minValue,
-            minAlarmColor: device.minAlarmColor,
+            enableMaxAlarm: false,
+            maxValue: 0,
+            maxAlarmColor: '',
+            enableMinAlarm: false,
+            minValue: 0,
+            minAlarmColor: '',
           ),
         );
 

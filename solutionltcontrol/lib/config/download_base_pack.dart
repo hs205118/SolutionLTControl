@@ -11,6 +11,9 @@ class DownloadBasePack {
   ///用于显示到界面
   String localVersion = '';
 
+  //如果去读取数据时候需要这个路径
+  late String filePath = '';
+
   DownloadBasePack({
     required this.code,
     required this.name,
@@ -36,6 +39,10 @@ class DownloadBasePack {
   ///更新本地的版本用于显示到界面
   void updateLocalVersion(String localVersion) {
     this.localVersion = localVersion;
+  }
+
+  void setFilePath(String curFilePath) {
+    filePath = curFilePath;
   }
 
   // 版本比较函数

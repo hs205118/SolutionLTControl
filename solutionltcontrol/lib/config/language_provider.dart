@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:solutionltcontrol/config/app_config.dart';
 import 'download_base_pack.dart';
 import 'download_base_provider.dart';
 import 'language_pack.dart';
@@ -106,6 +107,17 @@ class LanguageProvider extends DownloadBaseProvider<LanguagePack> {
 
   @override
   String get apiEndpointDownloadPacket => '/api/languages/download';
+
+  @override
+  String get currentLanguageCode {
+    //如果还没有设置语言则根据操作系统去获取语言
+    if (AppConfig.instance.language == "") {
+      //获取默认语言，根据操作系统，暂时临时处理成zh_CN
+      AppConfig.instance.setLanguage('zh_CN');
+    }
+
+    return AppConfig.instance.language;
+  }
 
   @override
   Future<void> initialize() async {

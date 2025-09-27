@@ -1,5 +1,6 @@
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
+import '../../config/config_provider.dart';
 import '../communication/multi_comm_manager.dart';
 import '../communication/parsers/protocol_parser.dart';
 import '../data/data_processor.dart';
@@ -10,32 +11,16 @@ class DataPipeline {
   final MultiCommManager multiManager;
   final ProtocolParser protocolParser;
   final SimpleDataProcessor processor;
-  final SettingsRepositoryImpl settingsRepository;
-  SettingsConfig? latestConfig;
+  final ConfigProvider configProvider;
 
   DataPipeline({
     required this.multiManager,
     required this.protocolParser,
     required this.processor,
-    required this.settingsRepository,
-  }) {
-    // 🔑 用 ChangeNotifier 监听配置变化
-    settingsRepository.addListener(_onConfigChanged);
+    required this.configProvider,
+  }) {}
 
-    // 初始化读取一次
-    settingsRepository.loadConfig().then((c) {
-      latestConfig = c;
-    });
-  }
-
-  void _onConfigChanged() {
-    latestConfig = settingsRepository.currentConfig;
-  }
-
-  void dispose() {
-    // ⚠️ 记得释放监听
-    settingsRepository.removeListener(_onConfigChanged);
-  }
+  void dispose() {}
 
   Future<void> start({Map<String, dynamic> config = const {}}) async {
     await multiManager.initAll(config);
@@ -50,11 +35,10 @@ class DataPipeline {
       );
       for (var p in pkts) {
         //先找到设备
-        var matchingDevices =
-            latestConfig?.deviceList.where(
-              (device) => device.deviceCode == p.mtypeCode,
-            ) ??
-            [];
+        var matchingDevices = configProvider
+            .currentSettingsConfigData
+            .deviceList
+            .where((device) => device.deviceCode == p.mtypeCode);
 
         if (matchingDevices.isEmpty) {
           print("未找到设备: ${p.mtypeCode}");

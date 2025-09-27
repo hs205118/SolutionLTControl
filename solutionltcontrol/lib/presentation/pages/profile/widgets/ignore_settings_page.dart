@@ -54,9 +54,9 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
           orElse: () => IgnoreConfig(
             deviceCode: device.deviceCode,
             enableMaxIgnore: false, // 默认不启用忽略大值
-            maxValue: device.maxValue, // 可以从设备默认值初始化
+            maxValue: 0, // 可以从设备默认值初始化
             enableMinIgnore: false, // 默认不启用忽略小值
-            minValue: device.minValue, // 可以从设备默认值初始化
+            minValue: 0, // 可以从设备默认值初始化
           ),
         );
 

@@ -38,8 +38,11 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
   String get assetsPath; // assets路径
   String get apiEndpointGetPacket; // API端点获取支持的文件列表
   String get apiEndpointDownloadPacket; // API端点下载文件
+  ///当前对应的语言code  zh_CN  配置文件和多语言都是这个
+  ///在子类中去从配置文件读取
+  String get currentLanguageCode;
 
-  String _appConfigPathName = 'LTControl';
+  final String _appConfigPathName = 'LTControl';
 
   DownloadBaseProvider() {
     Log.i('DownloadBaseProvider: 初始化 $verifyTag 提供者');
@@ -52,7 +55,7 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
     try {
       await loadSupportedPackages();
       await _determineCurrentPackage();
-      await _loadCurrentPackageData();
+      await loadCurrentPackageData();
 
       Log.i('DownloadBaseProvider.initialize: $verifyTag 提供者初始化完成');
     } catch (e, st) {
@@ -108,6 +111,17 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
     }
   }
 
+  Future<String> getConfigPath() async {
+    var vConfig = _supportedPackages
+        .where((curPack) => curPack.code == currentLanguageCode)
+        .firstOrNull;
+    if (vConfig == null) {
+      //没有读取到配置文件
+      return "";
+    }
+    return vConfig.filePath;
+  }
+
   // 从Assets添加包
   Future<void> _addPackageFromAssets(String filePath) async {
     Log.i('DownloadBaseProvider._addPackageFromAssets: 开始处理文件 $filePath');
@@ -144,6 +158,7 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
           .firstOrNull;
       if (vFind == null) {
         //如果扩展有，则默认语言的不添加
+        package.setFilePath(filePath);
         _supportedPackages.add(package);
       }
 
@@ -192,7 +207,7 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
         Log.w('DownloadBaseProvider._addPackageFromFile: 创建包失败: $filePath');
         return;
       }
-
+      package.setFilePath(filePath);
       _supportedPackages.add(package);
 
       Log.i(
@@ -421,7 +436,7 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
   }
 
   // 加载当前包数据（抽象方法，子类实现）
-  Future<void> _loadCurrentPackageData() async {
+  Future<void> loadCurrentPackageData() async {
     Log.i('DownloadBaseProvider._loadCurrentPackageData: 子类需要实现此方法');
     // 子类可以重写此方法来实现特定的逻辑
   }
