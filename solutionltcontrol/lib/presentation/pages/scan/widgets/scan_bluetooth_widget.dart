@@ -29,7 +29,7 @@ class _ScanBluetoothWidgetState extends State<ScanBluetoothWidget> {
   @override
   void initState() {
     super.initState();
-    initBluetooth();
+    //initBluetooth();
   }
 
   @override

@@ -6,18 +6,16 @@ class DownloadBasePack {
   final String name;
   final String version;
   final String uId;
-  final bool isDefault;
-  bool isDownloaded;
-  String? localVersion; // 本地版本
+
+  ///对于从服务器拿到的数据包要与本地对比，所以加一个字段记录本地的版本
+  ///用于显示到界面
+  String localVersion = '';
 
   DownloadBasePack({
     required this.code,
     required this.name,
     required this.version,
     required this.uId,
-    this.isDefault = false,
-    this.isDownloaded = false,
-    this.localVersion,
   });
 
   DownloadBasePack copyWith({
@@ -25,8 +23,6 @@ class DownloadBasePack {
     String? name,
     String? version,
     String? uId,
-    bool? isDefault,
-    bool? isDownloaded,
     String? localVersion,
   }) {
     return DownloadBasePack(
@@ -34,16 +30,12 @@ class DownloadBasePack {
       name: name ?? this.name,
       version: version ?? this.version,
       uId: uId ?? this.uId,
-      isDefault: isDefault ?? this.isDefault,
-      isDownloaded: isDownloaded ?? this.isDownloaded,
-      localVersion: localVersion ?? this.localVersion,
     );
   }
 
-  // 是否需要更新
-  bool get needsUpdate {
-    if (!isDownloaded || localVersion == null) return false;
-    return compareVersions(version, localVersion!) > 0;
+  ///更新本地的版本用于显示到界面
+  void updateLocalVersion(String localVersion) {
+    this.localVersion = localVersion;
   }
 
   // 版本比较函数
@@ -57,22 +49,11 @@ class DownloadBasePack {
       name: json['Name'] ?? '',
       version: json['Version'] ?? '',
       uId: json['UId'] ?? '',
-      //id: json['Id'] ?? 0,
-      //createDateTime: json['CreateDateTime'] ?? '',
-      //isDeleted: json['IsDeleted'] ?? false,
     );
   }
 
   Map<String, dynamic> toJson() {
-    return {
-      'code': code,
-      'name': name,
-      'version': version,
-      'uId': uId,
-      'isDefault': isDefault,
-      'isDownloaded': isDownloaded,
-      'localVersion': localVersion,
-    };
+    return {'code': code, 'name': name, 'version': version, 'uId': uId};
   }
 }
 
@@ -85,10 +66,10 @@ class ConfigPack extends DownloadBasePack {
   });
 
   factory ConfigPack.fromJson(Map<String, dynamic> json) => ConfigPack(
-    code: json['code'] ?? "0.0.1",
-    name: json['name'] ?? "0.0.1",
-    version: json['version'] ?? "0.0.1",
-    uId: json['uId'] ?? "0.0.1",
+    code: json['Code'] ?? "",
+    name: json['Name'] ?? "",
+    version: json['Version'] ?? "",
+    uId: json['UId'] ?? "",
   );
 }
 
@@ -101,9 +82,9 @@ class LanguagePack extends DownloadBasePack {
   });
 
   factory LanguagePack.fromJson(Map<String, dynamic> json) => LanguagePack(
-    code: json['code'] ?? "0.0.1",
-    name: json['name'] ?? "0.0.1",
-    version: json['version'] ?? "0.0.1",
-    uId: json['uId'] ?? "0.0.1",
+    code: json['Code'] ?? "",
+    name: json['Name'] ?? "",
+    version: json['Version'] ?? "",
+    uId: json['UId'] ?? "",
   );
 }
