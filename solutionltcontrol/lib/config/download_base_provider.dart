@@ -41,6 +41,8 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
   ///当前对应的语言code  zh_CN  配置文件和多语言都是这个
   ///在子类中去从配置文件读取
   String get currentLanguageCode;
+  //更新语言
+  bool setCurrentLanguageCode(String curLanguageCode);
 
   final String _appConfigPathName = 'LTControl';
 
@@ -709,6 +711,15 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
         stackTrace: st,
       );
     }
+  }
+
+  // 切换包
+  Future<void> changePackage(String packageCode) async {
+    if (currentLanguageCode == packageCode) return;
+    setCurrentLanguageCode(packageCode);
+    await loadCurrentPackageData();
+
+    notifyListeners();
   }
 
   @override
