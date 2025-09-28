@@ -2,14 +2,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 
 import 'scan/scan_page.dart';
-
-import '../../../services/data/data_processor.dart';
 import '../../../services/data/data_pipeline.dart';
-
-import 'home/setting_page.dart';
-import '../../config/theme_provider.dart';
-import '../../config/app_theme.dart';
-
 import 'inspection/inspection_page.dart';
 import 'home/data_page.dart';
 import '../../config/language_provider.dart';
