@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solutionltcontrol/config/config_provider.dart';
 import '../../../../config/download_base_pack.dart';
 import '../../../../config/language_provider.dart';
 import '../../../../config/language_pack.dart';
@@ -6,9 +7,12 @@ import '../../../../core/utils/log.dart';
 
 class UpgradeConfigPage extends StatefulWidget {
   final LanguageProvider languageProvider;
-
-  const UpgradeConfigPage({Key? key, required this.languageProvider})
-    : super(key: key);
+  final ConfigProvider configProvider;
+  const UpgradeConfigPage({
+    Key? key,
+    required this.configProvider,
+    required this.languageProvider,
+  }) : super(key: key);
 
   @override
   _UpgradeConfigPageState createState() => _UpgradeConfigPageState();
@@ -23,7 +27,6 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
   @override
   void initState() {
     super.initState();
-    Log.i('UpgradeLanguagePage.initState: 页面初始化');
     _fetchLanguagePacks();
   }
 
@@ -48,8 +51,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
     });
 
     try {
-      final bool success = await widget.languageProvider
-          .fetchAvailablePackages();
+      final bool success = await widget.configProvider.fetchAvailablePackages();
 
       if (mounted) {
         setState(() {
@@ -112,7 +114,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
         '未知错误：$errorStr';
   }
 
-  Future<void> _downloadLanguagePack(LanguagePack pack) async {
+  Future<void> _downloadLanguagePack(ConfigPack pack) async {
     Log.i('UpgradeLanguagePage._downloadLanguagePack: 开始下载语言包: ${pack.code}');
 
     if (!mounted) {
@@ -136,7 +138,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
     String message = '';
 
     try {
-      success = await widget.languageProvider.downloadPackage(pack);
+      success = await widget.configProvider.downloadPackage(pack);
 
       if (success) {
         message =
@@ -167,7 +169,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
         _downloadingPacks.remove(pack.code);
         //移除需要下载的包
         if (success) {
-          widget.languageProvider.downloadedPackages.removeWhere(
+          widget.configProvider.downloadedPackages.removeWhere(
             (curPack) => curPack.code == pack.code,
           );
         }
@@ -179,7 +181,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
   }
 
   // 显示下载结果
-  void _showDownloadResult(bool success, String message, LanguagePack pack) {
+  void _showDownloadResult(bool success, String message, ConfigPack pack) {
     if (!mounted) return;
 
     final snackBar = SnackBar(
@@ -370,7 +372,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
     );
   }
 
-  Widget _buildLanguagePackItem(LanguagePack pack) {
+  Widget _buildLanguagePackItem(ConfigPack pack) {
     final isDownloading = _downloadingPacks.contains(pack.code);
     //如果还没有记录这个语言已经下载了就是需要下载
     //如果有本地版本则是更新否则是下载
@@ -609,7 +611,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
     //设置需要下载的语言包
 
     // 空状态
-    if (widget.languageProvider.downloadedPackages.isEmpty) {
+    if (widget.configProvider.downloadedPackages.isEmpty) {
       return _buildEmptyState();
     }
 
@@ -659,9 +661,9 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
                         .translate('available_packs_count')
                         ?.replaceFirst(
                           '{count}',
-                          '${widget.languageProvider.downloadedPackages.length}',
+                          '${widget.configProvider.downloadedPackages.length}',
                         ) ??
-                    '共找到 ${widget.languageProvider.downloadedPackages.length} 个可用语言包',
+                    '共找到 ${widget.configProvider.downloadedPackages.length} 个可用语言包',
                 style: TextStyle(
                   fontSize: 12,
                   color: Theme.of(context).primaryColor.withOpacity(0.8),
@@ -677,10 +679,10 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
             onRefresh: _fetchLanguagePacks,
             child: ListView.builder(
               padding: EdgeInsets.symmetric(horizontal: 16),
-              itemCount: widget.languageProvider.downloadedPackages.length,
+              itemCount: widget.configProvider.downloadedPackages.length,
               itemBuilder: (context, index) {
                 return _buildLanguagePackItem(
-                  widget.languageProvider.downloadedPackages[index],
+                  widget.configProvider.downloadedPackages[index],
                 );
               },
             ),

@@ -676,18 +676,42 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
   }
 
   // 切换包
-  Future<void> changePackage(String packageCode) async {
-    if (currentLanguageCode == packageCode) return;
+  Future<bool> changePackage(String packageCode) async {
+    if (currentLanguageCode == packageCode) return true;
+    if (!isPackageSupported(packageCode)) {
+      Log.w('DownloadBaseProvider.changePackage: 语言包 $packageCode 不受支持');
+      return false;
+    }
+    //设置当前语言保存
     setCurrentLanguageCode(packageCode);
+    //重新加载当前语言包
     await loadCurrentPackageData();
 
     notifyListeners();
+
+    return true;
   }
 
   // 刷新包列表
   Future<void> refreshPackages() async {
     await loadSupportedPackages();
     notifyListeners();
+  }
+
+  bool isPackageSupported(String packageCode) {
+    try {
+      var vFind = _supportedPackages
+          .where((curPack) => curPack.code == packageCode)
+          .firstOrNull;
+      return vFind != null;
+    } catch (e, st) {
+      Log.e(
+        'DownloadBaseProvider.isPackageSupported: 检查包是否支持失败',
+        error: e,
+        stackTrace: st,
+      );
+      return false;
+    }
   }
 
   @override
