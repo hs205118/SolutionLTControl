@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'alarm_settings_page.dart';
 import 'ignore_settings_page.dart';
-import 'alarm_settings_2_page.dart';
+import 'alarm_settings_page.dart';
 
 class SettingConfigPage extends StatefulWidget {
   const SettingConfigPage({Key? key}) : super(key: key);
@@ -29,7 +29,7 @@ class _SettingConfigState extends State<SettingConfigPage>
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 2,
       child: Scaffold(
         appBar: AppBar(
           title: const Text("配置设置"),
@@ -37,17 +37,10 @@ class _SettingConfigState extends State<SettingConfigPage>
             tabs: [
               Tab(text: "预警设置"),
               Tab(text: "忽略设置"),
-              Tab(text: "忽略设置(样式2)"),
             ],
           ),
         ),
-        body: TabBarView(
-          children: [
-            AlarmSettingsPage(),
-            IgnoreSettingsPage(),
-            AlarmSettings2Page(),
-          ],
-        ),
+        body: TabBarView(children: [AlarmSettingsPage(), IgnoreSettingsPage()]),
       ),
     );
   }
