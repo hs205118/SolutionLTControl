@@ -3,7 +3,7 @@ import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/config_provider.dart';
 import '../../../../data/repositories/alarm_config.dart';
-import '../../../../config/config_storage.dart';
+import '../../../../config/config_storage_provider.dart';
 import '../../../../services/communication/multi_comm_manager.dart';
 
 class AlarmSettingsPage extends StatefulWidget {
@@ -66,9 +66,8 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
         _isLoading = true;
         _hasError = false;
       });
-
+      final configStorageProvider = context.read<ConfigStorageProvider>();
       final settingsRepository = context.read<ConfigProvider>();
-      final savedConfigs = await ConfigStorage.loadAlarmConfigs();
       final deviceList =
           settingsRepository.currentSettingsConfigData.deviceList;
       final connectedDeviceCodes = _getConnectedDeviceCodes();
@@ -93,7 +92,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
 
       for (final device in filteredDevices) {
         // 查找已保存的配置
-        final savedConfig = savedConfigs.firstWhere(
+        final savedConfig = configStorageProvider.listAlarmConfig.firstWhere(
           (config) => config.deviceCode == device.deviceCode,
           orElse: () => AlarmConfig(
             deviceCode: device.deviceCode,
@@ -141,9 +140,9 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
     minValueControllers.clear();
   }
 
-  Future<void> _saveConfigs() async {
+  Future<void> _saveConfigs(ConfigStorageProvider configStorageProvider) async {
     try {
-      await ConfigStorage.saveAlarmConfigs(alarmConfigs);
+      await configStorageProvider.saveAlarmConfigs(alarmConfigs);
       if (mounted) {
         ScaffoldMessenger.of(
           context,
@@ -158,16 +157,24 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
     }
   }
 
-  void _updateAlarmConfig(int index, AlarmConfig newConfig) {
+  void _updateAlarmConfig(
+    ConfigStorageProvider configStorageProvider,
+    int index,
+    AlarmConfig newConfig,
+  ) {
     if (index >= 0 && index < alarmConfigs.length) {
       setState(() {
         alarmConfigs[index] = newConfig;
       });
-      _saveConfigs();
+      _saveConfigs(configStorageProvider);
     }
   }
 
-  Future<void> _showColorPicker(int index, bool isMaxAlarm) async {
+  Future<void> _showColorPicker(
+    ConfigStorageProvider configStorageProvider,
+    int index,
+    bool isMaxAlarm,
+  ) async {
     if (index >= alarmConfigs.length) return;
 
     final currentConfig = alarmConfigs[index];
@@ -209,7 +216,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                     ? currentConfig.minAlarmColor
                     : colorString,
               );
-              _updateAlarmConfig(index, updatedConfig);
+              _updateAlarmConfig(configStorageProvider, index, updatedConfig);
               Navigator.pop(context);
             },
             child: const Text('确定'),
@@ -268,7 +275,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
     );
   }
 
-  Widget _buildDeviceList() {
+  Widget _buildDeviceList(ConfigStorageProvider configStorageProvider) {
     final settingsConfig = context.watch<ConfigProvider>();
     final deviceList = settingsConfig.currentSettingsConfigData.deviceList;
     final connectedDeviceCodes = _getConnectedDeviceCodes();
@@ -346,7 +353,11 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                             minValue: config.minValue,
                             minAlarmColor: config.minAlarmColor,
                           );
-                          _updateAlarmConfig(index, updatedConfig);
+                          _updateAlarmConfig(
+                            configStorageProvider,
+                            index,
+                            updatedConfig,
+                          );
                         },
                       ),
                     ],
@@ -377,7 +388,11 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                                 minValue: config.minValue,
                                 minAlarmColor: config.minAlarmColor,
                               );
-                              _updateAlarmConfig(index, updatedConfig);
+                              _updateAlarmConfig(
+                                configStorageProvider,
+                                index,
+                                updatedConfig,
+                              );
                             },
                           ),
                         ),
@@ -385,7 +400,11 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                         Expanded(
                           flex: 1,
                           child: GestureDetector(
-                            onTap: () => _showColorPicker(index, true),
+                            onTap: () => _showColorPicker(
+                              configStorageProvider,
+                              index,
+                              true,
+                            ),
                             child: Container(
                               height: 50,
                               decoration: BoxDecoration(
@@ -425,7 +444,11 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                             minValue: config.minValue,
                             minAlarmColor: config.minAlarmColor,
                           );
-                          _updateAlarmConfig(index, updatedConfig);
+                          _updateAlarmConfig(
+                            configStorageProvider,
+                            index,
+                            updatedConfig,
+                          );
                         },
                       ),
                     ],
@@ -456,7 +479,11 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                                 minValue: doubleValue,
                                 minAlarmColor: config.minAlarmColor,
                               );
-                              _updateAlarmConfig(index, updatedConfig);
+                              _updateAlarmConfig(
+                                configStorageProvider,
+                                index,
+                                updatedConfig,
+                              );
                             },
                           ),
                         ),
@@ -464,7 +491,11 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                         Expanded(
                           flex: 1,
                           child: GestureDetector(
-                            onTap: () => _showColorPicker(index, false),
+                            onTap: () => _showColorPicker(
+                              configStorageProvider,
+                              index,
+                              false,
+                            ),
                             child: Container(
                               height: 50,
                               decoration: BoxDecoration(
@@ -495,6 +526,8 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final configStorageProvider = context.read<ConfigStorageProvider>();
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('报警设置'),
@@ -511,7 +544,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
           ? _buildLoadingWidget()
           : _hasError
           ? _buildErrorWidget()
-          : _buildDeviceList(),
+          : _buildDeviceList(configStorageProvider),
     );
   }
 

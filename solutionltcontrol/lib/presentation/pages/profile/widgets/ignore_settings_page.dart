@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/config/config_provider.dart';
 import '../../../../data/repositories/ignore_config.dart';
-import '../../../../config/config_storage.dart';
+import '../../../../config/config_storage_provider.dart';
 import 'package:provider/provider.dart';
 import '../../../../services/communication/multi_comm_manager.dart';
 
@@ -53,7 +53,8 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
       });
 
       final settingsRepository = context.read<ConfigProvider>();
-      final savedConfigs = await ConfigStorage.loadIgnoreConfigs();
+
+      final configStorageProvider = context.read<ConfigStorageProvider>();
       final deviceList =
           settingsRepository.currentSettingsConfigData.deviceList;
       final connectedDeviceCodes = _getConnectedDeviceCodes();
@@ -82,7 +83,7 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
         deviceNames[device.deviceCode] = device.deviceName;
 
         // 查找已保存的配置
-        final savedConfig = savedConfigs.firstWhere(
+        final savedConfig = configStorageProvider.listIgnoreConfig.firstWhere(
           (config) => config.deviceCode == device.deviceCode,
           orElse: () => IgnoreConfig(
             deviceCode: device.deviceCode,
@@ -133,17 +134,23 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
   }
 
   // 修改为直接保存到内存，并立即触发持久化存储
-  void _updateIgnoreConfigAndSave(int index, IgnoreConfig newConfig) {
+  void _updateIgnoreConfigAndSave(
+    ConfigStorageProvider configStorageProvider,
+    int index,
+    IgnoreConfig newConfig,
+  ) {
     if (index >= 0 && index < ignoreConfigs.length) {
       setState(() {
         ignoreConfigs[index] = newConfig;
       });
-      _saveCurrentConfigs(); // 立即保存
+      _saveCurrentConfigs(configStorageProvider); // 立即保存
     }
   }
 
   // 提取保存逻辑，每次配置改变时调用
-  Future<void> _saveCurrentConfigs() async {
+  Future<void> _saveCurrentConfigs(
+    ConfigStorageProvider configStorageProvider,
+  ) async {
     try {
       final List<IgnoreConfig> updatedIgnoreConfigs = [];
       for (int i = 0; i < ignoreConfigs.length; i++) {
@@ -179,7 +186,7 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
         });
       }
 
-      await ConfigStorage.saveIgnoreConfigs(ignoreConfigs);
+      await configStorageProvider.saveIgnoreConfigs(ignoreConfigs);
       // 自动保存无需显示SnackBar
     } catch (e) {
       if (mounted) {
@@ -254,7 +261,7 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
     );
   }
 
-  Widget _buildDeviceList() {
+  Widget _buildDeviceList(ConfigStorageProvider configStorageProvider) {
     final settingsRepository = context.watch<ConfigProvider>();
     final deviceList = settingsRepository.currentSettingsConfigData.deviceList;
     final connectedDeviceCodes = _getConnectedDeviceCodes();
@@ -327,7 +334,11 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
                           final updatedConfig = config.copyWith(
                             enableMaxIgnore: value,
                           );
-                          _updateIgnoreConfigAndSave(index, updatedConfig);
+                          _updateIgnoreConfigAndSave(
+                            configStorageProvider,
+                            index,
+                            updatedConfig,
+                          );
                         },
                       ),
                     ],
@@ -356,7 +367,11 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
                               final updatedConfig = config.copyWith(
                                 maxValue: doubleValue,
                               );
-                              _updateIgnoreConfigAndSave(index, updatedConfig);
+                              _updateIgnoreConfigAndSave(
+                                configStorageProvider,
+                                index,
+                                updatedConfig,
+                              );
                             },
                           ),
                         ),
@@ -382,7 +397,11 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
                           final updatedConfig = config.copyWith(
                             enableMinIgnore: value,
                           );
-                          _updateIgnoreConfigAndSave(index, updatedConfig);
+                          _updateIgnoreConfigAndSave(
+                            configStorageProvider,
+                            index,
+                            updatedConfig,
+                          );
                         },
                       ),
                     ],
@@ -411,7 +430,11 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
                               final updatedConfig = config.copyWith(
                                 minValue: doubleValue,
                               );
-                              _updateIgnoreConfigAndSave(index, updatedConfig);
+                              _updateIgnoreConfigAndSave(
+                                configStorageProvider,
+                                index,
+                                updatedConfig,
+                              );
                             },
                           ),
                         ),
@@ -434,6 +457,8 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final configStorageProvider = context.read<ConfigStorageProvider>();
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('忽略设置'),
@@ -450,7 +475,7 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
           ? _buildLoadingWidget()
           : _hasError
           ? _buildErrorWidget()
-          : _buildDeviceList(),
+          : _buildDeviceList(configStorageProvider),
     );
   }
 
