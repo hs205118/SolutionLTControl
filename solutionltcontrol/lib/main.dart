@@ -1,6 +1,7 @@
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/config/config_provider.dart';
+import 'package:solutionltcontrol/config/config_storage_provider.dart';
 import 'package:solutionltcontrol/error_app.dart';
 import 'core/utils/log.dart';
 import 'presentation/pages/home_page.dart';
@@ -32,6 +33,9 @@ void main() async {
     final configProvider = ConfigProvider();
     await configProvider.initialize();
 
+    final configStorageProvider = ConfigStorageProvider();
+    await configStorageProvider.initialize();
+
     final multi = MultiCommManager([]);
 
     final pipeline = DataPipeline(
@@ -51,6 +55,9 @@ void main() async {
     runApp(
       MultiProvider(
         providers: [
+          ChangeNotifierProvider<ConfigStorageProvider>.value(
+            value: configStorageProvider,
+          ),
           ChangeNotifierProvider<ThemeProvider>.value(value: themeProvider),
           ChangeNotifierProvider<LanguageProvider>.value(
             value: languageProvider,

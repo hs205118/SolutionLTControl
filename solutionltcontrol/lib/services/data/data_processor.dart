@@ -1,3 +1,5 @@
+import 'package:solutionltcontrol/config/app_config.dart';
+
 import '../../data/models/parsed_data.dart';
 import '../../data/entity/data_inspection_record_entity.dart';
 import 'package:flutter/foundation.dart';
@@ -50,6 +52,7 @@ class SimpleDataProcessor extends ChangeNotifier {
 
   Future<void> process(ParsedData d) async {
     //await storage.saveData(d);
+    //if(d.dtypeCode)
 
     //添加一条数据
     addDataToGroup(d);
