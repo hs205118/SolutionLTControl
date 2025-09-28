@@ -4,12 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:solutionltcontrol/config/app_config.dart';
-import 'dart:ui' as ui;
-import 'dart:math' as math;
-import 'package:path/path.dart' as path;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import '../core/utils/log.dart';
@@ -52,14 +48,10 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
 
   // 初始化
   Future<void> initialize() async {
-    Log.i('DownloadBaseProvider.initialize: 开始初始化 $verifyTag 提供者');
-
     try {
       await loadSupportedPackages();
       await _determineCurrentPackage();
       await loadCurrentPackageData();
-
-      Log.i('DownloadBaseProvider.initialize: $verifyTag 提供者初始化完成');
     } catch (e, st) {
       Log.e('DownloadBaseProvider.initialize: 初始化失败', error: e, stackTrace: st);
       rethrow;
