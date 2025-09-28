@@ -19,14 +19,14 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
   List<AlarmConfig> alarmConfigs = [];
   final Map<int, TextEditingController> maxValueControllers = {};
   final Map<int, TextEditingController> minValueControllers = {};
+  bool _isLoading = true;
+  bool _hasError = false;
+  String _errorMessage = '';
 
   @override
   void initState() {
     super.initState();
-    // 延迟加载，确保Provider已经初始化
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await _loadConfigs();
-    });
+    _loadConfigs();
   }
 
   // 安全的颜色解析方法
@@ -49,17 +49,49 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
     }
   }
 
-  Future<void> _loadConfigs() async {
-    final settingsRepository = context.read<ConfigProvider>();
-    final savedConfigs = await ConfigStorage.loadAlarmConfigs();
-    final deviceList = settingsRepository.currentSettingsConfigData.deviceList;
-
-    if (deviceList.isEmpty) {
-      return;
+  // 获取已连接设备的代码列表
+  List<int> _getConnectedDeviceCodes() {
+    try {
+      return widget.multi.managers
+          .map((manager) => manager.getDeviceCode())
+          .toList();
+    } catch (e) {
+      return [];
     }
+  }
 
-    setState(() {
-      alarmConfigs = deviceList.map((device) {
+  Future<void> _loadConfigs() async {
+    try {
+      setState(() {
+        _isLoading = true;
+        _hasError = false;
+      });
+
+      final settingsRepository = context.read<ConfigProvider>();
+      final savedConfigs = await ConfigStorage.loadAlarmConfigs();
+      final deviceList =
+          settingsRepository.currentSettingsConfigData.deviceList;
+      final connectedDeviceCodes = _getConnectedDeviceCodes();
+
+      if (connectedDeviceCodes.isEmpty) {
+        setState(() {
+          _isLoading = false;
+          alarmConfigs = [];
+        });
+        return;
+      }
+
+      // 只保留已连接的设备配置
+      final filteredDevices = deviceList
+          .where((device) => connectedDeviceCodes.contains(device.deviceCode))
+          .toList();
+
+      final List<AlarmConfig> configs = [];
+
+      // 清理旧的控制器
+      _disposeControllers();
+
+      for (final device in filteredDevices) {
         // 查找已保存的配置
         final savedConfig = savedConfigs.firstWhere(
           (config) => config.deviceCode == device.deviceCode,
@@ -82,28 +114,62 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
           text: savedConfig.minValue.toString(),
         );
 
-        return savedConfig;
-      }).toList();
-    });
+        configs.add(savedConfig);
+      }
+
+      if (mounted) {
+        setState(() {
+          alarmConfigs = configs;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _hasError = true;
+          _errorMessage = '加载配置失败: $e';
+        });
+      }
+    }
+  }
+
+  void _disposeControllers() {
+    maxValueControllers.values.forEach((controller) => controller.dispose());
+    minValueControllers.values.forEach((controller) => controller.dispose());
+    maxValueControllers.clear();
+    minValueControllers.clear();
   }
 
   Future<void> _saveConfigs() async {
-    await ConfigStorage.saveAlarmConfigs(alarmConfigs);
-    if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('配置已保存')));
+    try {
+      await ConfigStorage.saveAlarmConfigs(alarmConfigs);
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('配置已保存')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('保存失败: $e')));
+      }
     }
   }
 
   void _updateAlarmConfig(int index, AlarmConfig newConfig) {
-    setState(() {
-      alarmConfigs[index] = newConfig;
-    });
-    _saveConfigs();
+    if (index >= 0 && index < alarmConfigs.length) {
+      setState(() {
+        alarmConfigs[index] = newConfig;
+      });
+      _saveConfigs();
+    }
   }
 
   Future<void> _showColorPicker(int index, bool isMaxAlarm) async {
+    if (index >= alarmConfigs.length) return;
+
     final currentConfig = alarmConfigs[index];
     Color currentColor = _parseColor(
       isMaxAlarm ? currentConfig.maxAlarmColor : currentConfig.minAlarmColor,
@@ -153,219 +219,305 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildLoadingWidget() {
+    return const Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CircularProgressIndicator(),
+          SizedBox(height: 16),
+          Text('加载配置中...'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorWidget() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.error, size: 64, color: Colors.red),
+          const SizedBox(height: 16),
+          Text('加载失败', style: TextStyle(fontSize: 18, color: Colors.red[700])),
+          const SizedBox(height: 8),
+          Text(
+            _errorMessage,
+            style: const TextStyle(color: Colors.grey),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton(onPressed: _loadConfigs, child: const Text('重新加载')),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyDeviceWidget() {
+    return const Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.device_hub_outlined, size: 64, color: Colors.grey),
+          SizedBox(height: 16),
+          Text('没有已连接设备', style: TextStyle(fontSize: 18, color: Colors.grey)),
+          SizedBox(height: 8),
+          Text('请连接设备后再配置', style: TextStyle(color: Colors.grey)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDeviceList() {
     final settingsConfig = context.watch<ConfigProvider>();
     final deviceList = settingsConfig.currentSettingsConfigData.deviceList;
+    final connectedDeviceCodes = _getConnectedDeviceCodes();
 
-    return Scaffold(
-      body: deviceList.isEmpty
-          ? const Center(
+    // 过滤出已连接的设备
+    final filteredDevices = deviceList
+        .where((device) => connectedDeviceCodes.contains(device.deviceCode))
+        .toList();
+
+    if (filteredDevices.isEmpty) {
+      return _buildEmptyDeviceWidget();
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadConfigs,
+      child: ListView.builder(
+        itemCount: alarmConfigs.length,
+        itemBuilder: (context, index) {
+          if (index >= alarmConfigs.length || index >= filteredDevices.length) {
+            return const SizedBox.shrink();
+          }
+
+          final config = alarmConfigs[index];
+          final device = filteredDevices[index];
+
+          return Card(
+            margin: const EdgeInsets.all(8.0),
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.warning, size: 64, color: Colors.grey),
-                  SizedBox(height: 16),
-                  Text(
-                    '没有找到设备数据',
-                    style: TextStyle(fontSize: 18, color: Colors.grey),
+                  Row(
+                    children: [
+                      Text(
+                        device.deviceName,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8.0,
+                          vertical: 4.0,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.green[100],
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '已连接',
+                          style: TextStyle(
+                            color: Colors.green[700],
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  SizedBox(height: 8),
-                  Text('请确保设备列表已正确配置', style: TextStyle(color: Colors.grey)),
-                ],
-              ),
-            )
-          : ListView.builder(
-              itemCount: deviceList.length,
-              itemBuilder: (context, index) {
-                final config = alarmConfigs[index];
-                final device = deviceList[index];
+                  const SizedBox(height: 16),
 
-                return Card(
-                  margin: const EdgeInsets.all(8.0),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  // 最大预警设置
+                  Row(
+                    children: [
+                      const Text('启用最大预警值'),
+                      const Spacer(),
+                      Switch(
+                        value: config.enableMaxAlarm,
+                        onChanged: (value) {
+                          final updatedConfig = AlarmConfig(
+                            deviceCode: config.deviceCode,
+                            enableMaxAlarm: value,
+                            maxValue: config.maxValue,
+                            maxAlarmColor: config.maxAlarmColor,
+                            enableMinAlarm: config.enableMinAlarm,
+                            minValue: config.minValue,
+                            minAlarmColor: config.minAlarmColor,
+                          );
+                          _updateAlarmConfig(index, updatedConfig);
+                        },
+                      ),
+                    ],
+                  ),
+
+                  if (config.enableMaxAlarm) ...[
+                    const SizedBox(height: 8),
+                    Row(
                       children: [
-                        Text(
-                          device.deviceName,
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 16),
-
-                        // 最大预警设置
-                        Row(
-                          children: [
-                            const Text('启用最大预警值'),
-                            const Spacer(),
-                            Switch(
-                              value: config.enableMaxAlarm,
-                              onChanged: (value) {
-                                final updatedConfig = AlarmConfig(
-                                  deviceCode: config.deviceCode,
-                                  enableMaxAlarm: value,
-                                  maxValue: config.maxValue,
-                                  maxAlarmColor: config.maxAlarmColor,
-                                  enableMinAlarm: config.enableMinAlarm,
-                                  minValue: config.minValue,
-                                  minAlarmColor: config.minAlarmColor,
-                                );
-                                _updateAlarmConfig(index, updatedConfig);
-                              },
+                        Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: maxValueControllers[config.deviceCode],
+                            decoration: const InputDecoration(
+                              labelText: '最大值',
+                              border: OutlineInputBorder(),
                             ),
-                          ],
-                        ),
-
-                        if (config.enableMaxAlarm) ...[
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(
-                                flex: 2,
-                                child: TextField(
-                                  controller:
-                                      maxValueControllers[config.deviceCode],
-                                  decoration: const InputDecoration(
-                                    labelText: '最大值',
-                                    border: OutlineInputBorder(),
-                                  ),
-                                  keyboardType: TextInputType.number,
-                                  onChanged: (value) {
-                                    final doubleValue =
-                                        double.tryParse(value) ??
-                                        config.maxValue;
-                                    final updatedConfig = AlarmConfig(
-                                      deviceCode: config.deviceCode,
-                                      enableMaxAlarm: config.enableMaxAlarm,
-                                      maxValue: doubleValue,
-                                      maxAlarmColor: config.maxAlarmColor,
-                                      enableMinAlarm: config.enableMinAlarm,
-                                      minValue: config.minValue,
-                                      minAlarmColor: config.minAlarmColor,
-                                    );
-                                    _updateAlarmConfig(index, updatedConfig);
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                flex: 1,
-                                child: GestureDetector(
-                                  onTap: () => _showColorPicker(index, true),
-                                  child: Container(
-                                    height: 50,
-                                    decoration: BoxDecoration(
-                                      color: _parseColor(config.maxAlarmColor),
-                                      border: Border.all(color: Colors.grey),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: const Center(
-                                      child: Text(
-                                        '预警颜色',
-                                        style: TextStyle(color: Colors.white),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                            keyboardType: TextInputType.number,
+                            onChanged: (value) {
+                              final doubleValue =
+                                  double.tryParse(value) ?? config.maxValue;
+                              final updatedConfig = AlarmConfig(
+                                deviceCode: config.deviceCode,
+                                enableMaxAlarm: config.enableMaxAlarm,
+                                maxValue: doubleValue,
+                                maxAlarmColor: config.maxAlarmColor,
+                                enableMinAlarm: config.enableMinAlarm,
+                                minValue: config.minValue,
+                                minAlarmColor: config.minAlarmColor,
+                              );
+                              _updateAlarmConfig(index, updatedConfig);
+                            },
                           ),
-                        ],
-
-                        const SizedBox(height: 16),
-
-                        // 最小预警设置
-                        Row(
-                          children: [
-                            const Text('启用最小预警值'),
-                            const Spacer(),
-                            Switch(
-                              value: config.enableMinAlarm,
-                              onChanged: (value) {
-                                final updatedConfig = AlarmConfig(
-                                  deviceCode: config.deviceCode,
-                                  enableMaxAlarm: config.enableMaxAlarm,
-                                  maxValue: config.maxValue,
-                                  maxAlarmColor: config.maxAlarmColor,
-                                  enableMinAlarm: value,
-                                  minValue: config.minValue,
-                                  minAlarmColor: config.minAlarmColor,
-                                );
-                                _updateAlarmConfig(index, updatedConfig);
-                              },
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          flex: 1,
+                          child: GestureDetector(
+                            onTap: () => _showColorPicker(index, true),
+                            child: Container(
+                              height: 50,
+                              decoration: BoxDecoration(
+                                color: _parseColor(config.maxAlarmColor),
+                                border: Border.all(color: Colors.grey),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Center(
+                                child: Text(
+                                  '预警颜色',
+                                  style: TextStyle(color: Colors.white),
+                                ),
+                              ),
                             ),
-                          ],
-                        ),
-
-                        if (config.enableMinAlarm) ...[
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(
-                                flex: 2,
-                                child: TextField(
-                                  controller:
-                                      minValueControllers[config.deviceCode],
-                                  decoration: const InputDecoration(
-                                    labelText: '最小值',
-                                    border: OutlineInputBorder(),
-                                  ),
-                                  keyboardType: TextInputType.number,
-                                  onChanged: (value) {
-                                    final doubleValue =
-                                        double.tryParse(value) ??
-                                        config.minValue;
-                                    final updatedConfig = AlarmConfig(
-                                      deviceCode: config.deviceCode,
-                                      enableMaxAlarm: config.enableMaxAlarm,
-                                      maxValue: config.maxValue,
-                                      maxAlarmColor: config.maxAlarmColor,
-                                      enableMinAlarm: config.enableMinAlarm,
-                                      minValue: doubleValue,
-                                      minAlarmColor: config.minAlarmColor,
-                                    );
-                                    _updateAlarmConfig(index, updatedConfig);
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                flex: 1,
-                                child: GestureDetector(
-                                  onTap: () => _showColorPicker(index, false),
-                                  child: Container(
-                                    height: 50,
-                                    decoration: BoxDecoration(
-                                      color: _parseColor(config.minAlarmColor),
-                                      border: Border.all(color: Colors.grey),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: const Center(
-                                      child: Text(
-                                        '预警颜色',
-                                        style: TextStyle(color: Colors.white),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
                           ),
-                        ],
+                        ),
                       ],
                     ),
+                  ],
+
+                  const SizedBox(height: 16),
+
+                  // 最小预警设置
+                  Row(
+                    children: [
+                      const Text('启用最小预警值'),
+                      const Spacer(),
+                      Switch(
+                        value: config.enableMinAlarm,
+                        onChanged: (value) {
+                          final updatedConfig = AlarmConfig(
+                            deviceCode: config.deviceCode,
+                            enableMaxAlarm: config.enableMaxAlarm,
+                            maxValue: config.maxValue,
+                            maxAlarmColor: config.maxAlarmColor,
+                            enableMinAlarm: value,
+                            minValue: config.minValue,
+                            minAlarmColor: config.minAlarmColor,
+                          );
+                          _updateAlarmConfig(index, updatedConfig);
+                        },
+                      ),
+                    ],
                   ),
-                );
-              },
+
+                  if (config.enableMinAlarm) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: minValueControllers[config.deviceCode],
+                            decoration: const InputDecoration(
+                              labelText: '最小值',
+                              border: OutlineInputBorder(),
+                            ),
+                            keyboardType: TextInputType.number,
+                            onChanged: (value) {
+                              final doubleValue =
+                                  double.tryParse(value) ?? config.minValue;
+                              final updatedConfig = AlarmConfig(
+                                deviceCode: config.deviceCode,
+                                enableMaxAlarm: config.enableMaxAlarm,
+                                maxValue: config.maxValue,
+                                maxAlarmColor: config.maxAlarmColor,
+                                enableMinAlarm: config.enableMinAlarm,
+                                minValue: doubleValue,
+                                minAlarmColor: config.minAlarmColor,
+                              );
+                              _updateAlarmConfig(index, updatedConfig);
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          flex: 1,
+                          child: GestureDetector(
+                            onTap: () => _showColorPicker(index, false),
+                            child: Container(
+                              height: 50,
+                              decoration: BoxDecoration(
+                                color: _parseColor(config.minAlarmColor),
+                                border: Border.all(color: Colors.grey),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Center(
+                                child: Text(
+                                  '预警颜色',
+                                  style: TextStyle(color: Colors.white),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
             ),
+          );
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('报警设置'),
+        actions: [
+          if (!_isLoading && alarmConfigs.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              onPressed: _loadConfigs,
+              tooltip: '刷新',
+            ),
+        ],
+      ),
+      body: _isLoading
+          ? _buildLoadingWidget()
+          : _hasError
+          ? _buildErrorWidget()
+          : _buildDeviceList(),
     );
   }
 
   @override
   void dispose() {
-    maxValueControllers.values.forEach((controller) => controller.dispose());
-    minValueControllers.values.forEach((controller) => controller.dispose());
+    _disposeControllers();
     super.dispose();
   }
 }

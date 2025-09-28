@@ -9,6 +9,8 @@ class MultiCommManager {
   final _controller = StreamController<ConnectionData>.broadcast();
   final List<StreamSubscription> _subs = [];
 
+  List<ICommManager> get managers => _managers;
+
   MultiCommManager(this._managers);
 
   Stream<ConnectionData> get connectionDataStream => _controller.stream;
