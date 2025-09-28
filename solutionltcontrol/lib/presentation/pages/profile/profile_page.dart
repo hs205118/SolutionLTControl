@@ -195,6 +195,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 if (newValue != null) {
                   await languageProvider.changePackage(newValue);
                   //改多语言的时候，也修改配置文件
+                  //如果该语言不存在，会返回失败，不执行修改
                   await configProvider.changePackage(newValue);
                 }
               },
@@ -246,7 +247,7 @@ class _ProfilePageState extends State<ProfilePage> {
           const Icon(Icons.arrow_forward_ios, size: 16),
         ],
       ),
-      onTap: () => _showConfigUpgradePage(languageProvider),
+      onTap: () => _showConfigUpgradePage(configProvider, languageProvider),
     );
   }
 
@@ -366,13 +367,16 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  void _showConfigUpgradePage(LanguageProvider languageProvider) async {
-    final settingsRepository = context.read<ConfigProvider>();
+  void _showConfigUpgradePage(
+    ConfigProvider configProvider,
+    LanguageProvider languageProvider,
+  ) async {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => UpgradeConfigPage(
+          configProvider: configProvider,
           languageProvider: languageProvider,
-        ), //settingsRepository: settingsRepository),
+        ),
       ),
     );
   }

@@ -1,23 +1,16 @@
-import 'package:solutionltcontrol/data/repositories/settings_config.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import '../core/utils/log.dart';
 import 'app_config.dart';
 import 'download_base_provider.dart';
 import 'download_base_pack.dart';
-
-import 'dart:ui' as ui;
 import 'dart:convert';
-import 'package:rxdart/rxdart.dart';
-import 'dart:io';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart';
 
 // 配置包提供者
 class LanguageProvider extends DownloadBaseProvider<LanguagePack> {
   @override
   LanguagePack createPackage(data) {
-    return new LanguagePack(
+    return LanguagePack(
       code: data['Code'],
       name: data['Name'],
       version: data['Version'],
@@ -39,7 +32,7 @@ class LanguageProvider extends DownloadBaseProvider<LanguagePack> {
 
   @override
   String get currentLanguageCode {
-    return AppConfig.instance.language;
+    return AppConfig.instance.languageCode;
   }
 
   @override

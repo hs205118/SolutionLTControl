@@ -43,7 +43,7 @@ class AppConfig {
   // --------------------
   // Getter
   // --------------------
-  String get language => _languageCode;
+  String get languageCode => _languageCode;
   String get configLanguageCode => _configLanguageCode;
   int get themeIndex => _themeIndex;
   String get urlServer => _urlServer;
