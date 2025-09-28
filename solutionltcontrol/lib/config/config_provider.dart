@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:solutionltcontrol/data/repositories/settings_config.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import '../core/utils/log.dart';
@@ -32,10 +34,10 @@ class ConfigProvider extends DownloadBaseProvider<ConfigPack> {
   String get assetsPath => 'assets/config';
 
   @override
-  String get apiEndpointGetPacket => '/api/languages/getLanguaes';
+  String get apiEndpointGetPacket => '/api/settingConfig/getConfigs';
 
   @override
-  String get apiEndpointDownloadPacket => '/api/languages/download';
+  String get apiEndpointDownloadPacket => '/api/settingConfig/download';
 
   @override
   String get currentLanguageCode {
@@ -51,13 +53,27 @@ class ConfigProvider extends DownloadBaseProvider<ConfigPack> {
   late SettingsConfig currentSettingsConfigData;
 
   @override
-  Future<void> loadCurrentPackageData() async {
+  Future<bool> loadCurrentPackageData() async {
     try {
       String strPath = await getConfigPath();
-      final jsonStr = await rootBundle.loadString(strPath);
+      final file = File(strPath);
+      if (!await file.exists()) {
+        Log.w('DownloadBaseProvider._addPackageFromFile: 文件不存在: $strPath');
+        return false;
+      }
+
+      final jsonStr = await file.readAsString();
       final jsonMap = json.decode(jsonStr) as Map<String, dynamic>;
       currentSettingsConfigData = SettingsConfig.fromJson(jsonMap);
-    } catch (e) {}
+      return false;
+    } catch (e, st) {
+      Log.e(
+        'LanguageProvider.createPackageFromJson: 从JSON创建语言包失败',
+        error: e,
+        stackTrace: st,
+      );
+      rethrow;
+    }
   }
 
   @override

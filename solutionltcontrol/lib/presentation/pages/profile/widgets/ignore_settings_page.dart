@@ -1,13 +1,16 @@
 // ignore_settings_page.dart - 忽略设置页面
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/config/config_provider.dart';
-import 'package:solutionltcontrol/config/download_base_pack.dart';
 import '../../../../data/repositories/ignore_config.dart';
 import '../../../../config/config_storage.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../services/communication/multi_comm_manager.dart';
+
 class IgnoreSettingsPage extends StatefulWidget {
-  const IgnoreSettingsPage({Key? key}) : super(key: key);
+  final MultiCommManager multi;
+
+  const IgnoreSettingsPage({Key? key, required this.multi}) : super(key: key);
 
   @override
   State<IgnoreSettingsPage> createState() => _IgnoreSettingsPageState();
@@ -25,9 +28,6 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadConfigs();
-    });
   }
 
   Future<void> _loadConfigs() async {

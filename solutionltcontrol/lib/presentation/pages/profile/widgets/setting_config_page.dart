@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import '../../../../services/communication/multi_comm_manager.dart';
 import 'alarm_settings_page.dart';
 import 'ignore_settings_page.dart';
 import 'alarm_settings_page.dart';
 
 class SettingConfigPage extends StatefulWidget {
-  const SettingConfigPage({Key? key}) : super(key: key);
+  final MultiCommManager multi;
+
+  const SettingConfigPage({Key? key, required this.multi}) : super(key: key);
 
   @override
   State<SettingConfigPage> createState() => _SettingConfigState();
@@ -17,7 +20,7 @@ class _SettingConfigState extends State<SettingConfigPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 2, vsync: this);
   }
 
   @override
@@ -40,7 +43,12 @@ class _SettingConfigState extends State<SettingConfigPage>
             ],
           ),
         ),
-        body: TabBarView(children: [AlarmSettingsPage(), IgnoreSettingsPage()]),
+        body: TabBarView(
+          children: [
+            AlarmSettingsPage(multi: widget.multi),
+            IgnoreSettingsPage(multi: widget.multi),
+          ],
+        ),
       ),
     );
   }

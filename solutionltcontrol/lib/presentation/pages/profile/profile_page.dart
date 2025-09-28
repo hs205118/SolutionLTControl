@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/config_provider.dart';
 
 import '../../../config/download_base_pack.dart';
+import '../../../services/communication/multi_comm_manager.dart';
 import '../common/login_page.dart';
 import 'widgets/upgrade_language_page.dart';
 import 'widgets/setting_config_page.dart';
@@ -19,7 +20,9 @@ import 'widgets/upgrade_config_page.dart';
 import '../../../data/repositories/settings_config.dart';
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  final MultiCommManager multi;
+
+  const ProfilePage({Key? key, required this.multi}) : super(key: key);
 
   @override
   // ignore: library_private_types_in_public_api
@@ -160,6 +163,10 @@ class _ProfilePageState extends State<ProfilePage> {
           _buildSettingSectionConfigUpdate(configProvider, languageProvider),
           const Divider(),
 
+          // 当前主题显示，点击弹出选择
+          _buildSettingSectionConfigSetting(languageProvider),
+          const Divider(),
+
           //同步数据
           if (userProvider.isLoggedIn) ...[
             _buildSettingSectionDataSync(languageProvider),
@@ -173,10 +180,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
           // 当前主题显示，点击弹出选择
           _buildSettingSectionCurrentTheme(themeProvider, languageProvider),
-          const Divider(),
-
-          // 当前主题显示，点击弹出选择
-          _buildSettingSectionConfigSetting(languageProvider),
         ],
       ),
     );
@@ -450,9 +453,11 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _showSettingConfigPage() async {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (context) => SettingConfigPage()));
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => SettingConfigPage(multi: widget.multi),
+      ),
+    );
   }
 
   Widget _buildOtherSection(

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart' show rootBundle;
 import '../core/utils/log.dart';
 import 'app_config.dart';
@@ -45,10 +47,16 @@ class LanguageProvider extends DownloadBaseProvider<LanguagePack> {
   Map<String, String> currentLanguageData = {};
 
   @override
-  Future<void> loadCurrentPackageData() async {
+  Future<bool> loadCurrentPackageData() async {
     try {
       String strPath = await getConfigPath();
-      final jsonStr = await rootBundle.loadString(strPath);
+      final file = File(strPath);
+      if (!await file.exists()) {
+        Log.w('DownloadBaseProvider._addPackageFromFile: 文件不存在: $strPath');
+        return false;
+      }
+
+      final jsonStr = await file.readAsString();
       final jsonMap = json.decode(jsonStr) as Map<String, dynamic>;
       jsonMap.forEach((key, value) {
         if (value is String &&
@@ -56,7 +64,15 @@ class LanguageProvider extends DownloadBaseProvider<LanguagePack> {
           currentLanguageData[key] = value;
         }
       });
-    } catch (e) {}
+      return true;
+    } catch (e, st) {
+      Log.e(
+        'LanguageProvider.createPackageFromJson: 从JSON创建语言包失败',
+        error: e,
+        stackTrace: st,
+      );
+      rethrow;
+    }
   }
 
   @override

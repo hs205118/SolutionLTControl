@@ -32,6 +32,8 @@ abstract class ICommManager {
   ///获取设备名字
   String? getDeviceName();
 
+  int getDeviceCode();
+
   /// 如果该 manager 有向外统一事件（例如 server 层整合），也可以提供
   /// Stream<ConnectionData> get aggregatedData;
 }
