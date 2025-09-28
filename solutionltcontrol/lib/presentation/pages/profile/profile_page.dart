@@ -29,6 +29,13 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   int _tapCount = 0;
   DateTime? _lastTapTime;
+  int _deviceQuantity = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _deviceQuantity = AppConfig.instance.deviceQuantity;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -157,6 +164,11 @@ class _ProfilePageState extends State<ProfilePage> {
           if (userProvider.isLoggedIn) ...[
             _buildSettingSectionDataSync(languageProvider),
             const Divider(),
+            _buildSettingSectionDeviceQtySetting(
+              configProvider,
+              languageProvider,
+            ),
+            const Divider(),
           ],
 
           // 当前主题显示，点击弹出选择
@@ -282,6 +294,62 @@ class _ProfilePageState extends State<ProfilePage> {
       title: Text(languageProvider.translate('current_theme')),
       trailing: Icon(Icons.arrow_forward_ios),
       onTap: () => _showThemeSelectionDialog(themeProvider, languageProvider),
+    );
+  }
+
+  Widget _buildSettingSectionDeviceQtySetting(
+    ConfigProvider configProvider,
+    LanguageProvider languageProvider,
+  ) {
+    // 下拉选项
+    final List<Map<String, dynamic>> deviceQtyOptions = [
+      {'value': 1, 'label': '1'},
+      {'value': 2, 'label': '2'},
+      {'value': 3, 'label': '3'},
+      {'value': 4, 'label': '4'},
+      {'value': 5, 'label': '5'},
+      {'value': 6, 'label': '6'},
+      {'value': 7, 'label': '7'},
+      {'value': 8, 'label': '8'},
+      {'value': 9, 'label': '9'},
+      {'value': 10, 'label': '10'},
+      {
+        'value': -1,
+        'label': languageProvider.translate('device_quantity_not_limited'),
+      },
+    ];
+
+    return ListTile(
+      title: Text(languageProvider.translate('device_quantity_settings')),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: DropdownButton<int>(
+              value: _deviceQuantity, // 当前选中项
+              onChanged: (int? newQty) async {
+                // 写入配置文件（持久化）并通知刷新
+                if (newQty == null) return;
+                setState(() {
+                  _deviceQuantity = newQty;
+                });
+                await AppConfig.instance.setDeviceQuantity(newQty);
+              },
+              items: deviceQtyOptions.map((Map<String, dynamic> label) {
+                return DropdownMenuItem<int>(
+                  value: label['value'],
+                  child: Text(label['label']),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(width: 20),
+          const Icon(Icons.arrow_forward_ios, size: 16),
+        ],
+      ),
+      // 可选：如果你也想点击整行进入详页，这里可以跳转到“设备数量说明/帮助页”
+      // onTap: () => _showDeviceQtyHelpPage(),
     );
   }
 
