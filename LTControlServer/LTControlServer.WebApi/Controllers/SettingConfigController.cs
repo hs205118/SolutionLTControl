@@ -55,16 +55,17 @@ namespace LTControlServer.WebApi.Controllers
             return RetuenJson(new { success = true, data = vLanguages, message = "" });
         }
 
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="uId"></param>
-        /// <returns></returns>
-        [Route("api/settingConfig/download")]
+        [Route("api/settingConfig/download/{uId}")]
         [HttpGet]
-        public HttpResponseMessage DownloadLanguagePack()
+        public HttpResponseMessage DownloadLanguagePack(string uId)
         {
-            var vFind = settingConfigService.GetOne(s => !s.IsDeleted);
+            if (string.IsNullOrEmpty(uId))
+            {
+                return Request.CreateResponse(HttpStatusCode.BadRequest,
+                    new { success = false, message = "参数无效" });
+            }
+
+            var vFind = settingConfigService.GetOne(s => !s.IsDeleted && s.UId == uId);
             if (vFind == null)
             {
                 return Request.CreateResponse(HttpStatusCode.BadRequest,
@@ -94,5 +95,6 @@ namespace LTControlServer.WebApi.Controllers
                     new { success = false, message = "内部错误" });
             }
         }
+
     }
 }
