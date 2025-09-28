@@ -400,9 +400,10 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
   }
 
   // 加载当前包数据（抽象方法，子类实现）
-  Future<void> loadCurrentPackageData() async {
+  Future<bool> loadCurrentPackageData() async {
     Log.i('DownloadBaseProvider._loadCurrentPackageData: 子类需要实现此方法');
     // 子类可以重写此方法来实现特定的逻辑
+    return true;
   }
 
   // 去请求服务器获取可用包

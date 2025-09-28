@@ -4,9 +4,12 @@ import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/config_provider.dart';
 import '../../../../data/repositories/alarm_config.dart';
 import '../../../../config/config_storage.dart';
+import '../../../../services/communication/multi_comm_manager.dart';
 
 class AlarmSettingsPage extends StatefulWidget {
-  const AlarmSettingsPage({Key? key}) : super(key: key);
+  final MultiCommManager multi;
+
+  const AlarmSettingsPage({Key? key, required this.multi}) : super(key: key);
 
   @override
   State<AlarmSettingsPage> createState() => _AlarmSettingsPageState();
@@ -21,8 +24,8 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
   void initState() {
     super.initState();
     // 延迟加载，确保Provider已经初始化
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadConfigs();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _loadConfigs();
     });
   }
 

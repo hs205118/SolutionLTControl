@@ -36,7 +36,7 @@ class _HomePageState extends State<HomePage> {
       Center(child: DeviceMonitorScreen()),
       Center(child: InspectionPage()),
       Center(child: ReportPage(multi: widget.pipeline.multiManager)),
-      Center(child: ProfilePage()),
+      Center(child: ProfilePage(multi: widget.pipeline.multiManager)),
     ];
 
     return Scaffold(
