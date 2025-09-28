@@ -54,6 +54,11 @@ class SocketClientDataSource implements BaseCommunicationDataSource {
   }
 
   @override
+  int getDeviceCode() {
+    return 0;
+  }
+
+  @override
   Future<void> disconnect() async {
     _connected = false;
     await _socket?.close();

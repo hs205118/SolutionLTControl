@@ -21,4 +21,6 @@ abstract class BaseCommunicationDataSource {
   Future<void> send(List<int> data);
 
   String getDeviceName();
+
+  int getDeviceCode();
 }
