@@ -11,7 +11,7 @@ import 'package:provider/provider.dart';
 class ScanMockWidget extends StatefulWidget {
   final MultiCommManager multi;
 
-  const ScanMockWidget({Key? key, required this.multi}) : super(key: key);
+  const ScanMockWidget({super.key, required this.multi});
 
   @override
   State<ScanMockWidget> createState() => _ScanMockWidgetState();
@@ -169,13 +169,12 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 ElevatedButton(
-                                  onPressed: () =>
-                                      _showDisconnectDialog(device),
+                                  onPressed: () => _startStopConnect(device),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.red,
+                                    backgroundColor: Colors.blue,
                                     foregroundColor: Colors.white,
                                   ),
-                                  child: const Text("暂停"),
+                                  child: Text(_getStartStopButtonText(device)),
                                 ),
                                 ElevatedButton(
                                   onPressed: () =>
@@ -197,6 +196,19 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
         ),
       ),
     );
+  }
+
+  String _getStartStopButtonText(ICommManager manager) {
+    switch (manager.status) {
+      case CommStatus.connected:
+        return "暂停";
+      case CommStatus.stoped:
+        return "连接";
+      case CommStatus.disconnectedAfterConnected:
+        return "已断开";
+      default:
+        return "未知状态";
+    }
   }
 
   Future<void> _connect() async {
@@ -264,6 +276,14 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
     }
   }
 
+  Future<void> _startStopConnect(ICommManager manager) async {
+    if (manager.status == CommStatus.connected) {
+      await _stopConnect(manager);
+    } else if (manager.status == CommStatus.stoped) {
+      await _startConnect(manager);
+    }
+  }
+
   Future<void> _startConnect(ICommManager manager) async {
     try {
       await widget.multi.startManager(manager);
@@ -310,10 +330,6 @@ class _ScanMockWidgetState extends State<ScanMockWidget> {
       selectedDeviceConfig = deviceConfig;
       selectedUnitConfig = null; // 重置单位选择
     });
-  }
-
-  void _startStopConnect(ICommManager manager) {
-    //
   }
 
   void _showDisconnectDialog(ICommManager manager) {

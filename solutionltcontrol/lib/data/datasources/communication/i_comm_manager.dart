@@ -3,8 +3,9 @@ import 'connection.dart';
 import '../../models/device_type.dart';
 
 enum CommStatus {
-  connected, // 已连接
-  disconnectedAfterConnected, // 连接后断开
+  connected, // 已连接了
+  stoped, // 停止，没有断开等待重新运行
+  disconnectedAfterConnected, // 连接后断开，连接断开了但是保留资源用于显示数据
 }
 
 /// 一个 CommManager 的抽象 — 管理若干连接（可能 0 或多）
