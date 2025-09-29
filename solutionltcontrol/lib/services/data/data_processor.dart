@@ -1,10 +1,12 @@
-import 'package:solutionltcontrol/config/app_config.dart';
-
-import '../../data/models/parsed_data.dart';
-import '../../data/entity/data_inspection_record_entity.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:solutionltcontrol/core/utils/exten_utils.dart';
+import '../../data/repositories/ignore_config.dart';
 import 'data_storage.dart';
 import 'dart:async';
+import '../../config/config_storage_provider.dart';
+import '../../data/models/parsed_data.dart';
+import '../../data/entity/data_inspection_record_entity.dart';
 
 class DataStatistics {
   double min = double.infinity;
@@ -44,16 +46,30 @@ class DeviceGroupData {
 
 class SimpleDataProcessor extends ChangeNotifier {
   final BaseDataStorage storage;
+  final ConfigStorageProvider configStorageProvider;
   final List<DeviceGroupData> listDeviceGroupData = [];
   //当前巡检的设备Id用于巡检数据的存储
   final String inspectionDeviceGroupId = '';
 
-  SimpleDataProcessor({required this.storage});
+  SimpleDataProcessor({
+    required this.storage,
+    required this.configStorageProvider,
+  });
 
   Future<void> process(ParsedData d) async {
-    //await storage.saveData(d);
-    //if(d.dtypeCode)
-
+    //找到有没有配置
+    IgnoreConfig? vFindIgnore = configStorageProvider.listIgnoreConfig
+        .firstWhereOrNull((element) => element.deviceCode == d.dtypeCode);
+    if (vFindIgnore != null) {
+      //当不为空的时候则去判断对应值是否在指定范围
+      if (vFindIgnore.enableMinIgnore && vFindIgnore.minValue >= d.dValue) {
+        //直接忽略
+        return;
+      }
+      if (vFindIgnore.enableMaxIgnore && vFindIgnore.maxValue <= d.dValue) {
+        return;
+      }
+    }
     //添加一条数据
     addDataToGroup(d);
 

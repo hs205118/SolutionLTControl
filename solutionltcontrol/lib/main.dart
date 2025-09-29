@@ -41,7 +41,10 @@ void main() async {
     final pipeline = DataPipeline(
       multiManager: multi,
       protocolParser: SimpleProtocolParser(),
-      processor: SimpleDataProcessor(storage: DatabaseDataStorage()),
+      processor: SimpleDataProcessor(
+        storage: DatabaseDataStorage(),
+        configStorageProvider: configStorageProvider,
+      ),
       configProvider: configProvider,
     );
 

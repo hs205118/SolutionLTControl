@@ -1,28 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:solutionltcontrol/config/config_provider.dart';
-
-import '../../../config/download_base_pack.dart';
-import '../../../services/communication/multi_comm_manager.dart';
-import '../common/login_page.dart';
 import 'widgets/upgrade_language_page.dart';
 import 'widgets/setting_config_page.dart';
-
+import 'widgets/url_setting_dialog.dart';
+import 'widgets/upgrade_config_page.dart';
+import '../common/login_page.dart';
 import '../../../config/language_provider.dart';
-import '../../../config/language_pack.dart';
 import '../../../config/user_provider.dart';
 import '../../../config/theme_provider.dart';
 import '../../../config/app_theme.dart';
-
 import '../../../config/app_config.dart';
-import 'widgets/url_setting_dialog.dart';
-import 'widgets/upgrade_config_page.dart';
-import '../../../data/repositories/settings_config.dart';
+import '../../../config/download_base_pack.dart';
+import '../../../config/config_provider.dart';
+import '../../../services/communication/multi_comm_manager.dart';
 
 class ProfilePage extends StatefulWidget {
   final MultiCommManager multi;
 
-  const ProfilePage({Key? key, required this.multi}) : super(key: key);
+  const ProfilePage({super.key, required this.multi});
 
   @override
   // ignore: library_private_types_in_public_api
