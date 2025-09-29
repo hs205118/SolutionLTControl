@@ -7,296 +7,249 @@ import '../../../../services/communication/multi_comm_manager.dart';
 import '../../../../data/repositories/settings_config.dart';
 import 'package:provider/provider.dart';
 
-// 模拟设备扫描组件
-class ScanBaseWidget extends StatefulWidget {
+// 基类抽象 Widget
+abstract class ScanBaseWidget extends StatefulWidget {
   final MultiCommManager multi;
-  final DeviceType deviceType;
 
-  const ScanBaseWidget({
-    super.key,
-    required this.multi,
-    required this.deviceType,
-  });
-
-  @override
-  State<ScanBaseWidget> createState() => _ScanBaseWidgetState();
+  const ScanBaseWidget({super.key, required this.multi});
 }
 
-class _ScanBaseWidgetState extends State<ScanBaseWidget> {
-  ///当前类型已经连接了的设备
-  late List<ICommManager> _networkDevices;
-
-  DeviceConfig? selectedDeviceConfig;
-  UnitConfig? selectedUnitConfig;
-
-  bool _isConnecting = false;
+// 基类 State
+abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
+  late List<ICommManager> _connectedDevices;
+  final Map<ICommManager, bool> _operatingDevices = {};
 
   @override
   void initState() {
     super.initState();
-    // 初始化时取一次
-    _networkDevices = widget.multi.managers
-        .where(
-          (manager) =>
-              manager.getDeviceType() == widget.deviceType &&
-              //只有明确断开了的设备（用户手动断开），才不显示
-              manager.status != CommStatus.disconnectedAfterConnected,
-        )
-        .toList();
+    refreshConnectedDevices();
   }
 
-  //开始绘制UI
+  // 子类需要实现的抽象方法
+  DeviceType get deviceType;
+  Widget buildScanningWidget(BuildContext context);
+
   @override
   Widget build(BuildContext context) {
-    final settingsConfig = context.watch<ConfigProvider>();
-
     return Scaffold(
-      //appBar: AppBar(title: const Text("网络连接")),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            _buildConnectedList(),
-            const SizedBox(height: 24),
-            const Divider(),
-          ],
-        ),
+      body: Column(
+        children: [
+          // 已连接设备列表 - 在顶部
+          Expanded(flex: 2, child: _buildConnectedDevicesList()),
+
+          const Divider(height: 1),
+
+          // 扫描/连接界面 - 在底部
+          Expanded(flex: 1, child: buildScanningWidget(context)),
+        ],
       ),
     );
   }
 
-  // 构建设备列表（单独作为一个 Widget 返回，放在 Expanded 中）
-  Widget _buildConnectedList() {
-    if (_networkDevices.isEmpty) {
-      return const Center(
-        child: Text(
-          "暂无已连接的设备",
-          style: TextStyle(color: Colors.grey, fontSize: 16),
+  Widget _buildConnectedDevicesList() {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                "已连接的设备",
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              IconButton(
+                icon: const Icon(Icons.refresh),
+                onPressed: refreshConnectedDevices,
+                tooltip: "刷新列表",
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          Expanded(
+            child: _connectedDevices.isEmpty
+                ? const Center(
+                    child: Text(
+                      "暂无已连接的设备",
+                      style: TextStyle(color: Colors.grey, fontSize: 16),
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: _connectedDevices.length,
+                    itemBuilder: (context, index) {
+                      final device = _connectedDevices[index];
+                      final isOperating = _operatingDevices[device] ?? false;
+
+                      return Card(
+                        child: ListTile(
+                          leading: Icon(
+                            _getDeviceIcon(),
+                            color: _getStatusColor(device.status),
+                          ),
+                          title: Text(_getDeviceDisplayName(device)),
+                          subtitle: Text(
+                            "状态: ${_getStatusText(device.status)}",
+                            style: TextStyle(
+                              color: _getStatusColor(device.status),
+                            ),
+                          ),
+                          trailing: _buildDeviceActions(device, isOperating),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDeviceActions(ICommManager device, bool isOperating) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // 暂停/连接按钮
+        if (device.status == CommStatus.connected ||
+            device.status == CommStatus.stoped)
+          ElevatedButton(
+            onPressed: isOperating ? null : () => _toggleConnection(device),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: device.status == CommStatus.connected
+                  ? Colors.orange
+                  : Colors.blue,
+              foregroundColor: Colors.white,
+            ),
+            child: isOperating
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Text(_getToggleButtonText(device)),
+          ),
+
+        const SizedBox(width: 8),
+
+        // 断开按钮
+        ElevatedButton(
+          onPressed: isOperating ? null : () => _showDisconnectDialog(device),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.red,
+            foregroundColor: Colors.white,
+          ),
+          child: const Text("断开"),
         ),
-      );
+      ],
+    );
+  }
+
+  IconData _getDeviceIcon() {
+    switch (deviceType) {
+      case DeviceType.mock:
+        return Icons.router;
+      case DeviceType.bluetoothClient:
+        return Icons.bluetooth;
+      default:
+        return Icons.device_unknown;
     }
-
-    return ListView.builder(
-      itemCount: _networkDevices.length,
-      itemBuilder: (context, index) {
-        final device = _networkDevices[index];
-        return Card(
-          child: ListTile(
-            leading: const Icon(Icons.router, color: Colors.green),
-            title: Text(_getDeviceDisplayName(device)),
-            subtitle: Text(
-              "状态: ", // 根据需要可显示更多状态信息
-              style: TextStyle(color: Colors.green),
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ElevatedButton(
-                  onPressed: () => _startStopConnect(device),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: Text(_getStartStopButtonText(device)),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: () => _showDisconnectDialog(device),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text("断开"),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
   }
 
-  Widget buildWaitConnectDeviceList() {
-    return ListView.builder(
-      itemCount: 0,
-      itemBuilder: (context, index) {
-        final device = null;
-        return Card(
-          child: ListTile(
-            leading: const Icon(Icons.router, color: Colors.grey),
-            title: Text("No Device"),
-            subtitle: Text(
-              "状态: 未连接", // 根据需要可显示更多状态信息
-              style: TextStyle(color: Colors.grey),
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ElevatedButton(
-                  onPressed: null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.grey,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: Text("连接"),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.grey,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text("断开"),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  String _getStartStopButtonText(ICommManager manager) {
-    switch (manager.status) {
+  Color _getStatusColor(CommStatus status) {
+    switch (status) {
       case CommStatus.connected:
-        return "暂停";
+        return Colors.green;
       case CommStatus.stoped:
-        return "连接";
+        return Colors.orange;
       case CommStatus.disconnectedAfterConnected:
-        return "已断开";
+        return Colors.red;
+      default:
+        return Colors.grey;
+    }
+  }
+
+  String _getStatusText(CommStatus status) {
+    switch (status) {
+      case CommStatus.connected:
+        return "已连接";
+      case CommStatus.stoped:
+        return "已暂停";
+      case CommStatus.disconnectedAfterConnected:
+        return "连接断开";
       default:
         return "未知状态";
     }
   }
 
-  Future<void> _connect() async {
-    if (selectedDeviceConfig == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("请选择设备类型")));
-      return;
+  String _getToggleButtonText(ICommManager device) {
+    switch (device.status) {
+      case CommStatus.connected:
+        return "暂停";
+      case CommStatus.stoped:
+        return "重连";
+      default:
+        return "连接";
     }
+  }
 
-    if (selectedUnitConfig == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("请选择单位配置")));
-      return;
-    }
-
+  Future<void> _toggleConnection(ICommManager device) async {
     setState(() {
-      _isConnecting = true;
+      _operatingDevices[device] = true;
     });
 
     try {
-      final newManager = GenericCommManager(
-        type: DeviceType.mock,
-        config: {
-          'interval': 1000,
-          "deviceName": selectedDeviceConfig?.deviceName,
-          "deviceCode": selectedDeviceConfig?.deviceCode,
-          "unitCode": selectedUnitConfig?.unitCode,
-        },
-      );
-
-      bool bSuccess = await widget.multi.addManager(newManager);
-      if (bSuccess == false) {
-        _showMessage("模拟失败");
-      } else {
-        _networkDevices = widget.multi.getManager(
-          DeviceType.mock,
-          CommStatus.connected,
-        );
-        _showMessage("模拟成功");
+      if (device.status == CommStatus.connected) {
+        // 暂停连接
+        await widget.multi.stopManager(device);
+        showMessage("设备已暂停");
+      } else if (device.status == CommStatus.stoped) {
+        // 重新连接
+        try {
+          await widget.multi.startManager(device);
+          showMessage("重新连接成功");
+        } catch (e) {
+          showMessage("重新连接失败: $e");
+          // 连接失败后设备状态可能变为断开状态
+        }
       }
     } catch (e) {
-      _showMessage("模拟失败: $e");
+      showMessage("操作失败: $e");
     } finally {
       setState(() {
-        _isConnecting = false;
+        _operatingDevices[device] = false;
       });
+      refreshConnectedDevices();
     }
   }
 
-  Future<void> _stopConnect(ICommManager manager) async {
-    try {
-      await widget.multi.stopManager(manager);
-      setState(() {
-        _networkDevices = widget.multi.getManager(
-          DeviceType.mock,
-          CommStatus.connected,
-        ); // 再取一次，刷新数据
-      });
-
-      _showMessage("断开连接成功");
-    } catch (e) {
-      _showMessage("断开连接失败: $e");
-    }
-  }
-
-  Future<void> _startStopConnect(ICommManager manager) async {
-    if (manager.status == CommStatus.connected) {
-      await _stopConnect(manager);
-    } else if (manager.status == CommStatus.stoped) {
-      await _startConnect(manager);
-    }
-  }
-
-  Future<void> _startConnect(ICommManager manager) async {
-    try {
-      await widget.multi.startManager(manager);
-      setState(() {
-        _networkDevices = widget.multi.getManager(
-          DeviceType.mock,
-          CommStatus.connected,
-        ); // 再取一次，刷新数据
-      });
-
-      _showMessage("断开连接成功");
-    } catch (e) {
-      _showMessage("断开连接失败: $e");
-    }
-  }
-
-  Future<void> _disconnect(ICommManager manager) async {
-    try {
-      await widget.multi.disconnectManager(manager);
-      setState(() {
-        _networkDevices = widget.multi.getManager(
-          DeviceType.mock,
-          CommStatus.connected,
-        ); // 再取一次，刷新数据
-      });
-
-      _showMessage("断开连接成功");
-    } catch (e) {
-      _showMessage("断开连接失败: $e");
-    }
-  }
-
-  void _showMessage(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-  }
-
-  String _getDeviceDisplayName(ICommManager manager) {
-    return manager.getDeviceName() ?? "NoName";
-  }
-
-  // 设备名称改变时更新单位选项
-  void _onDeviceChanged(DeviceConfig? deviceConfig) {
+  Future<void> _disconnect(ICommManager device) async {
     setState(() {
-      selectedDeviceConfig = deviceConfig;
-      selectedUnitConfig = null; // 重置单位选择
+      _operatingDevices[device] = true;
     });
+
+    try {
+      await widget.multi.disconnectManager(device);
+      showMessage("断开连接成功");
+      refreshConnectedDevices();
+    } catch (e) {
+      showMessage("断开连接失败: $e");
+    } finally {
+      setState(() {
+        _operatingDevices.remove(device);
+      });
+    }
   }
 
-  void _showDisconnectDialog(ICommManager manager) {
+  void _showDisconnectDialog(ICommManager device) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text("确认断开连接"),
-        content: Text("确定要断开与 ${_getDeviceDisplayName(manager)} 的连接吗？"),
+        content: Text("确定要断开与 ${_getDeviceDisplayName(device)} 的连接吗？"),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -305,7 +258,7 @@ class _ScanBaseWidgetState extends State<ScanBaseWidget> {
           ElevatedButton(
             onPressed: () {
               Navigator.of(context).pop();
-              _disconnect(manager);
+              _disconnect(device);
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             child: const Text("断开"),
@@ -315,8 +268,28 @@ class _ScanBaseWidgetState extends State<ScanBaseWidget> {
     );
   }
 
-  @override
-  void dispose() {
-    super.dispose();
+  @protected
+  void refreshConnectedDevices() {
+    setState(() {
+      _connectedDevices = widget.multi.getManager(
+        deviceType,
+        CommStatus.connected,
+      );
+      // 同时获取已暂停的设备
+      _connectedDevices.addAll(
+        widget.multi.getManager(deviceType, CommStatus.stoped),
+      );
+    });
+  }
+
+  @protected
+  void showMessage(String msg) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    }
+  }
+
+  String _getDeviceDisplayName(ICommManager manager) {
+    return manager.getDeviceName() ?? "NoName";
   }
 }
