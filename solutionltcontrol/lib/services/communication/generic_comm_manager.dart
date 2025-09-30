@@ -69,7 +69,8 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
   }
 
   @override
-  Future<void> stop() async {
+  Future<void> disconnect() async {
+    //断开连接资源，但是对象保留因为要查看数据
     await _client?.disconnect();
     await _connController.close();
   }

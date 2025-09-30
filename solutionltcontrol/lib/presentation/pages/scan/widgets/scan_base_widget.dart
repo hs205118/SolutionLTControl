@@ -35,12 +35,12 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       body: Column(
         children: [
           // 已连接设备列表 - 在顶部
-          Expanded(flex: 2, child: _buildConnectedDevicesList()),
+          Expanded(flex: 1, child: _buildConnectedDevicesList()),
 
           const Divider(height: 1),
 
           // 扫描/连接界面 - 在底部
-          Expanded(flex: 1, child: buildScanningWidget(context)),
+          Expanded(flex: 2, child: buildScanningWidget(context)),
         ],
       ),
     );

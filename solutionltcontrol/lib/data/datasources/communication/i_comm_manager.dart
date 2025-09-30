@@ -21,7 +21,7 @@ abstract class ICommManager {
   Future<bool> start();
 
   /// 停止（释放资源）
-  Future<void> stop();
+  Future<void> disconnect();
 
   /// 当有新连接时，返回 Connection 对象流（每个 Connection 表示一个 client）
   /// 注意：Connection.bytesStream 是该连接的原始 bytes 流

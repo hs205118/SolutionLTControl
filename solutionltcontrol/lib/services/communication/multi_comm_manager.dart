@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import '../../data/datasources/communication/connection.dart';
 import '../../data/datasources/communication/i_comm_manager.dart';
 import '../../../../data/models/device_type.dart';
@@ -27,20 +28,21 @@ class MultiCommManager {
   }
 
   Future<bool> disconnectManager(ICommManager manager) async {
-    await manager.stop();
+    await manager.disconnect();
     manager.status = CommStatus.disconnectedAfterConnected;
     return true;
   }
 
   Future<bool> stopManager(ICommManager manager) async {
-    await manager.stop();
-    manager.status = CommStatus.disconnectedAfterConnected;
+    manager.status = CommStatus.stoped;
     return true;
   }
 
   Future<bool> startManager(ICommManager manager) async {
-    await manager.stop();
-    manager.status = CommStatus.disconnectedAfterConnected;
+    //此处要判断是不是仍然在连接状态
+    var duration = const Duration(seconds: 5);
+    sleep(duration);
+    manager.status = CommStatus.connected;
     return true;
   }
 
@@ -112,7 +114,7 @@ class MultiCommManager {
     _subs.clear();
 
     for (var m in _managers) {
-      await m.stop();
+      m.status = CommStatus.stoped;
     }
     await _controller.close();
   }
