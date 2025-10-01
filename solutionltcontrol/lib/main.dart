@@ -28,7 +28,9 @@ void main() async {
 
     // 初始化语言提供者（需要在runApp之前初始化）
     final languageProvider = LanguageProvider();
-    await languageProvider.initialize();
+    if (!await languageProvider.initialize()) {
+      throw Exception("语言初始化失败");
+    }
 
     final configProvider = ConfigProvider();
     if (!await configProvider.initialize()) {
