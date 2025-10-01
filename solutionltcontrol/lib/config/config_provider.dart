@@ -82,7 +82,7 @@ class ConfigProvider extends DownloadBaseProvider<ConfigPack> {
       }
       final jsonMap = json.decode(jsonStr) as Map<String, dynamic>;
       currentSettingsConfigData = SettingsConfig.fromJson(jsonMap);
-      return false;
+      return true;
     } catch (e, st) {
       Log.e(
         'LanguageProvider.createPackageFromJson: 从JSON创建语言包失败',
