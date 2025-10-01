@@ -18,11 +18,22 @@ abstract class ScanBaseWidget extends StatefulWidget {
 abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   late List<ICommManager> _connectedDevices;
   final Map<ICommManager, bool> _operatingDevices = {};
+  String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
-    refreshConnectedDevices();
+    print('[$runtimeType] initState called');
+    try {
+      refreshConnectedDevices();
+      print('[$runtimeType] initState completed successfully');
+    } catch (e, stackTrace) {
+      print('[$runtimeType] Error in initState: $e');
+      print('[$runtimeType] StackTrace: $stackTrace');
+      setState(() {
+        _errorMessage = '初始化失败: $e';
+      });
+    }
   }
 
   // 子类需要实现的抽象方法
@@ -31,17 +42,104 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   @override
   Widget build(BuildContext context) {
+    print('[$runtimeType] build called, errorMessage: $_errorMessage');
+
+    // 如果有错误，显示错误页面
+    if (_errorMessage != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('错误'), backgroundColor: Colors.red),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.error_outline, size: 64, color: Colors.red),
+                const SizedBox(height: 16),
+                const Text(
+                  '页面加载失败',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _errorMessage!,
+                  style: const TextStyle(color: Colors.grey),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _errorMessage = null;
+                    });
+                    try {
+                      refreshConnectedDevices();
+                    } catch (e) {
+                      setState(() {
+                        _errorMessage = '重试失败: $e';
+                      });
+                    }
+                  },
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('重试'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
-      body: Column(
-        children: [
-          // 已连接设备列表 - 在顶部
-          Expanded(flex: 1, child: _buildConnectedDevicesList()),
+      body: SafeArea(
+        child: Column(
+          children: [
+            // 已连接设备列表 - 在顶部
+            Expanded(flex: 1, child: _buildConnectedDevicesList()),
 
-          const Divider(height: 1),
+            const Divider(height: 1, thickness: 2),
 
-          // 扫描/连接界面 - 在底部
-          Expanded(flex: 2, child: buildScanningWidget(context)),
-        ],
+            // 扫描/连接界面 - 在底部
+            Expanded(
+              flex: 1,
+              child: Builder(
+                builder: (context) {
+                  try {
+                    return buildScanningWidget(context);
+                  } catch (e, stackTrace) {
+                    print('[$runtimeType] Error in buildScanningWidget: $e');
+                    print('[$runtimeType] StackTrace: $stackTrace');
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.warning,
+                              size: 48,
+                              color: Colors.orange,
+                            ),
+                            const SizedBox(height: 8),
+                            const Text('扫描界面加载失败'),
+                            Text(
+                              '$e',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -61,7 +159,14 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
               ),
               IconButton(
                 icon: const Icon(Icons.refresh),
-                onPressed: refreshConnectedDevices,
+                onPressed: () {
+                  try {
+                    refreshConnectedDevices();
+                    showMessage("列表已刷新");
+                  } catch (e) {
+                    showMessage("刷新失败: $e");
+                  }
+                },
                 tooltip: "刷新列表",
               ),
             ],
@@ -110,7 +215,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // 暂停/连接按钮
+        // 暂停/重连按钮
         if (device.status == CommStatus.connected ||
             device.status == CommStatus.stoped)
           ElevatedButton(
@@ -175,7 +280,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   String _getStatusText(CommStatus status) {
     switch (status) {
       case CommStatus.connected:
-        return "已连接";
+        return "运行中";
       case CommStatus.stoped:
         return "已暂停";
       case CommStatus.disconnectedAfterConnected:
@@ -197,6 +302,16 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   }
 
   Future<void> _toggleConnection(ICommManager device) async {
+    print(
+      '[$runtimeType] _toggleConnection called for device: ${_getDeviceDisplayName(device)}, status: ${device.status}',
+    );
+
+    // 防止重复点击
+    if (_operatingDevices[device] == true) {
+      showMessage("操作进行中，请稍候...");
+      return;
+    }
+
     setState(() {
       _operatingDevices[device] = true;
     });
@@ -204,43 +319,124 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     try {
       if (device.status == CommStatus.connected) {
         // 暂停连接
+        print('[$runtimeType] Stopping device connection...');
+        showMessage("正在暂停连接...");
         await widget.multi.stopManager(device);
+        print('[$runtimeType] Device stopped successfully');
         showMessage("设备已暂停");
       } else if (device.status == CommStatus.stoped) {
-        // 重新连接
+        // 重新连接 - 需要检查连接状态
+        print('[$runtimeType] Attempting to reconnect device...');
+        showMessage("正在重新连接...");
+
         try {
+          // 先检查设备是否仍然可用
+          bool canReconnect = await _checkDeviceAvailability(device);
+
+          if (!canReconnect) {
+            showMessage("设备不可用，无法重连。请检查设备状态。");
+            print('[$runtimeType] Device not available for reconnection');
+            return;
+          }
+
+          // 尝试重新连接
           await widget.multi.startManager(device);
+          print('[$runtimeType] Device reconnected successfully');
           showMessage("重新连接成功");
         } catch (e) {
-          showMessage("重新连接失败: $e");
-          // 连接失败后设备状态可能变为断开状态
+          print('[$runtimeType] Reconnection failed: $e');
+          showMessage("重新连接失败: $e\n请检查设备是否可用");
+
+          // 显示详细错误对话框
+          if (mounted) {
+            showDialog(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: const Row(
+                  children: [
+                    Icon(Icons.error_outline, color: Colors.red),
+                    SizedBox(width: 8),
+                    Text("重连失败"),
+                  ],
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text("无法重新连接到设备。可能的原因："),
+                    const SizedBox(height: 8),
+                    const Text("• 设备已断开或超出范围"),
+                    const Text("• 设备已关闭或电量不足"),
+                    const Text("• 网络连接异常"),
+                    const SizedBox(height: 12),
+                    Text(
+                      "错误详情: $e",
+                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text("确定"),
+                  ),
+                ],
+              ),
+            );
+          }
         }
       }
-    } catch (e) {
+    } catch (e, stackTrace) {
+      print('[$runtimeType] Error in _toggleConnection: $e');
+      print('[$runtimeType] StackTrace: $stackTrace');
       showMessage("操作失败: $e");
     } finally {
-      setState(() {
-        _operatingDevices[device] = false;
-      });
-      refreshConnectedDevices();
+      if (mounted) {
+        setState(() {
+          _operatingDevices[device] = false;
+        });
+        refreshConnectedDevices();
+      }
+    }
+  }
+
+  // 检查设备是否可用（子类可以重写以实现特定逻辑）
+  Future<bool> _checkDeviceAvailability(ICommManager device) async {
+    // 基础检查 - 子类可以重写实现更具体的检查
+    try {
+      // 这里可以添加具体的设备可用性检查逻辑
+      return true;
+    } catch (e) {
+      print('[$runtimeType] Device availability check failed: $e');
+      return false;
     }
   }
 
   Future<void> _disconnect(ICommManager device) async {
+    print(
+      '[$runtimeType] _disconnect called for device: ${_getDeviceDisplayName(device)}',
+    );
+
     setState(() {
       _operatingDevices[device] = true;
     });
 
     try {
+      showMessage("正在断开连接...");
       await widget.multi.disconnectManager(device);
+      print('[$runtimeType] Device disconnected successfully');
       showMessage("断开连接成功");
       refreshConnectedDevices();
-    } catch (e) {
+    } catch (e, stackTrace) {
+      print('[$runtimeType] Error in _disconnect: $e');
+      print('[$runtimeType] StackTrace: $stackTrace');
       showMessage("断开连接失败: $e");
     } finally {
-      setState(() {
-        _operatingDevices.remove(device);
-      });
+      if (mounted) {
+        setState(() {
+          _operatingDevices.remove(device);
+        });
+      }
     }
   }
 
@@ -270,26 +466,46 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   @protected
   void refreshConnectedDevices() {
-    setState(() {
-      _connectedDevices = widget.multi.getManager(
+    print('[$runtimeType] _refreshConnectedDevices called');
+    try {
+      final connectedList = widget.multi.getManager(
         deviceType,
         CommStatus.connected,
       );
-      // 同时获取已暂停的设备
-      _connectedDevices.addAll(
-        widget.multi.getManager(deviceType, CommStatus.stoped),
+      final stoppedList = widget.multi.getManager(
+        deviceType,
+        CommStatus.stoped,
       );
-    });
+
+      print('[$runtimeType] Found ${connectedList.length} connected devices');
+      print('[$runtimeType] Found ${stoppedList.length} stopped devices');
+
+      setState(() {
+        _connectedDevices = [...connectedList, ...stoppedList];
+      });
+    } catch (e, stackTrace) {
+      print('[$runtimeType] Error in _refreshConnectedDevices: $e');
+      print('[$runtimeType] StackTrace: $stackTrace');
+      showMessage("刷新设备列表失败: $e");
+    }
   }
 
   @protected
   void showMessage(String msg) {
+    print('[$runtimeType] Message: $msg');
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg), duration: const Duration(seconds: 3)),
+      );
     }
   }
 
   String _getDeviceDisplayName(ICommManager manager) {
-    return manager.getDeviceName() ?? "NoName";
+    try {
+      return manager.getDeviceName() ?? "未命名设备";
+    } catch (e) {
+      print('[$runtimeType] Error getting device name: $e');
+      return "未知设备";
+    }
   }
 }

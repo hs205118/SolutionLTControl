@@ -47,14 +47,14 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
   }
 
   // 初始化
-  Future<void> initialize() async {
+  Future<bool> initialize() async {
     try {
       await loadSupportedPackages();
       await _determineCurrentPackage();
-      await loadCurrentPackageData();
+      return await loadCurrentPackageData();
     } catch (e, st) {
       Log.e('DownloadBaseProvider.initialize: 初始化失败', error: e, stackTrace: st);
-      rethrow;
+      return false;
     }
   }
 
@@ -105,15 +105,11 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
     }
   }
 
-  Future<String> getConfigPath() async {
+  Future<T?> getConfig() async {
     var vConfig = _supportedPackages
         .where((curPack) => curPack.code == currentLanguageCode)
         .firstOrNull;
-    if (vConfig == null) {
-      //没有读取到配置文件
-      return "";
-    }
-    return vConfig.filePath;
+    return vConfig;
   }
 
   // 从Assets添加包
@@ -202,6 +198,7 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
         return;
       }
       package.setFilePath(filePath);
+      package.isInternFile = false;
       _supportedPackages.add(package);
 
       Log.i(

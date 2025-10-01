@@ -14,6 +14,9 @@ class DownloadBasePack {
   //如果去读取数据时候需要这个路径
   late String filePath = '';
 
+  ///是否是内置目录下的文件
+  bool isInternFile = true;
+
   DownloadBasePack({
     required this.code,
     required this.name,

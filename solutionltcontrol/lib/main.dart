@@ -31,7 +31,9 @@ void main() async {
     await languageProvider.initialize();
 
     final configProvider = ConfigProvider();
-    await configProvider.initialize();
+    if (!await configProvider.initialize()) {
+      throw Exception("配置初始化失败");
+    }
 
     final configStorageProvider = ConfigStorageProvider();
     await configStorageProvider.initialize();

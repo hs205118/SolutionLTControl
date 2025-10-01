@@ -49,14 +49,31 @@ class LanguageProvider extends DownloadBaseProvider<LanguagePack> {
   @override
   Future<bool> loadCurrentPackageData() async {
     try {
-      String strPath = await getConfigPath();
-      final file = File(strPath);
-      if (!await file.exists()) {
-        Log.w('DownloadBaseProvider._addPackageFromFile: 文件不存在: $strPath');
+      var vConfig = await getConfig();
+      if (vConfig == null) {
+        Log.w('配置不存在');
         return false;
       }
+      String strPath = vConfig.filePath;
 
-      final jsonStr = await file.readAsString();
+      String jsonStr = "";
+      if (vConfig.isInternFile) {
+        //从打包的Assert目录下读取
+        try {
+          jsonStr = await rootBundle.loadString(strPath);
+        } catch (e) {
+          Log.e('Assets 文件不存在: $strPath', error: e);
+          return false; // 或者抛出异常
+        }
+      } else {
+        final file = File(strPath);
+        if (!await file.exists()) {
+          Log.w('文件不存在: $strPath');
+          return false;
+        }
+        //从外部文件读取
+        jsonStr = await file.readAsString();
+      }
       final jsonMap = json.decode(jsonStr) as Map<String, dynamic>;
       jsonMap.forEach((key, value) {
         if (value is String &&
