@@ -1,21 +1,101 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:path/path.dart' as p;
 
-class ErrorApp extends StatelessWidget {
+import 'core/utils/log.dart';
+
+class ErrorApp extends StatefulWidget {
   final String error;
 
-  const ErrorApp({required this.error});
+  const ErrorApp({required this.error, Key? key}) : super(key: key);
+
+  @override
+  _ErrorAppState createState() => _ErrorAppState();
+}
+
+class _ErrorAppState extends State<ErrorApp> {
+  late List<FileSystemEntity> logFiles;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLogFiles();
+  }
+
+  void _loadLogFiles() {
+    final dir = Log.getLogDir();
+    if (!dir.existsSync()) {
+      logFiles = [];
+      return;
+    }
+    logFiles = dir
+        .listSync()
+        .where((f) => f is File && p.extension(f.path) == '.txt')
+        .toList();
+    logFiles.sort(
+      (a, b) => b.statSync().modified.compareTo(a.statSync().modified),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Error',
       home: Scaffold(
-        appBar: AppBar(title: Text('Error')),
-        body: Center(
-          child: Text(
-            'Init Failed:\n$error',
-            style: TextStyle(color: Colors.red),
-            textAlign: TextAlign.center,
+        appBar: AppBar(title: const Text('Error')),
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              Text(
+                'Init Failed:\n${widget.error}',
+                style: const TextStyle(color: Colors.red, fontSize: 16),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              Expanded(
+                child: logFiles.isEmpty
+                    ? const Center(child: Text("日志目录为空"))
+                    : ListView.builder(
+                        itemCount: logFiles.length,
+                        itemBuilder: (context, index) {
+                          final file = logFiles[index] as File;
+                          final fileName = p.basename(file.path);
+                          return Card(
+                            child: ListTile(
+                              title: Text(fileName),
+                              subtitle: Text(
+                                '修改时间: ${file.statSync().modified.toLocal()}',
+                              ),
+                              trailing: PopupMenuButton<String>(
+                                onSelected: (value) async {
+                                  if (value == 'open') {
+                                    await OpenFilex.open(file.path);
+                                  } else if (value == 'share') {
+                                    await Share.shareXFiles([
+                                      XFile(file.path),
+                                    ], text: '错误日志文件');
+                                  }
+                                },
+                                itemBuilder: (context) => [
+                                  const PopupMenuItem(
+                                    value: 'open',
+                                    child: Text('打开'),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'share',
+                                    child: Text('分享'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
           ),
         ),
       ),

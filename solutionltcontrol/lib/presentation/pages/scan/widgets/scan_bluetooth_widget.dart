@@ -16,7 +16,6 @@ import '../../../../services/communication/multi_comm_manager.dart';
 import '../../../../data/repositories/settings_config.dart';
 import 'package:provider/provider.dart';
 
-//import 'package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart';
 // 蓝牙设备扫描组件
 class ScanBluetoothWidget extends ScanBaseWidget {
   const ScanBluetoothWidget({super.key, required super.multi});
@@ -38,8 +37,7 @@ class _ScanBluetoothWidgetState
   StreamSubscription<List<ScanResult>>? scanSubscription;
   List<StreamSubscription<BluetoothConnectionState>>? connectionSubscriptions =
       [];
-  BluetoothDevice? selectedDevice;
-  bool _isConnecting = false;
+  final Map<String, bool> _connectingDevices = {};
 
   @override
   void initState() {
@@ -57,23 +55,26 @@ class _ScanBluetoothWidgetState
   }
 
   Future<void> initBluetooth() async {
-    // 检查蓝牙状态
-    await checkBluetoothState();
+    try {
+      await checkBluetoothState();
 
-    // 监听蓝牙状态变化
-    FlutterBluePlus.adapterState.listen((state) {
-      if (mounted) {
-        setState(() {
-          bluetoothEnabled = state == BluetoothAdapterState.on;
-        });
-        if (!bluetoothEnabled) {
-          stopScan();
+      FlutterBluePlus.adapterState.listen((state) {
+        if (mounted) {
+          setState(() {
+            bluetoothEnabled = state == BluetoothAdapterState.on;
+          });
+          if (!bluetoothEnabled) {
+            stopScan();
+            showMessage("蓝牙已关闭");
+          }
         }
-      }
-    });
+      });
 
-    // 获取已连接的设备
-    getConnectedDevices();
+      await getConnectedDevices();
+    } catch (e) {
+      print('[_ScanBluetoothWidgetState] Error in initBluetooth: $e');
+      showMessage("蓝牙初始化失败: $e");
+    }
   }
 
   Future<void> requestPermissions() async {
@@ -114,7 +115,7 @@ class _ScanBluetoothWidgetState
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('确定'),
+                    child: const Text('取消'),
                   ),
                   TextButton(
                     onPressed: () {
@@ -133,37 +134,44 @@ class _ScanBluetoothWidgetState
   }
 
   Future<void> checkBluetoothState() async {
-    BluetoothAdapterState state = await FlutterBluePlus.adapterState.first;
-    if (mounted) {
-      setState(() {
-        bluetoothEnabled = state == BluetoothAdapterState.on;
-      });
+    try {
+      BluetoothAdapterState state = await FlutterBluePlus.adapterState.first;
+      if (mounted) {
+        setState(() {
+          bluetoothEnabled = state == BluetoothAdapterState.on;
+        });
+      }
+    } catch (e) {
+      print('[_ScanBluetoothWidgetState] Error checking bluetooth state: $e');
     }
   }
 
   Future<void> getConnectedDevices() async {
-    List<BluetoothDevice> connectedDevices =
-        await FlutterBluePlus.connectedDevices;
+    try {
+      List<BluetoothDevice> connectedDevices =
+          await FlutterBluePlus.connectedDevices;
 
-    for (BluetoothDevice device in connectedDevices) {
-      if (!devices.any((d) => d.remoteId == device.remoteId)) {
-        devices.add(device);
-        deviceStates[device.remoteId.toString()] =
-            BluetoothConnectionState.connected;
+      for (BluetoothDevice device in connectedDevices) {
+        if (!devices.any((d) => d.remoteId == device.remoteId)) {
+          devices.add(device);
+          deviceStates[device.remoteId.toString()] =
+              BluetoothConnectionState.connected;
 
-        // 监听连接状态变化
-        var subscription = device.connectionState.listen((state) {
-          if (mounted) {
-            setState(() {
-              deviceStates[device.remoteId.toString()] = state;
-            });
-          }
-        });
-        connectionSubscriptions?.add(subscription);
+          var subscription = device.connectionState.listen((state) {
+            if (mounted) {
+              setState(() {
+                deviceStates[device.remoteId.toString()] = state;
+              });
+            }
+          });
+          connectionSubscriptions?.add(subscription);
+        }
       }
-    }
-    if (mounted) {
-      setState(() {});
+      if (mounted) {
+        setState(() {});
+      }
+    } catch (e) {
+      print('[_ScanBluetoothWidgetState] Error getting connected devices: $e');
     }
   }
 
@@ -175,12 +183,14 @@ class _ScanBluetoothWidgetState
       return;
     }
 
-    if (isScanning) return;
+    if (isScanning) {
+      showMessage('正在扫描中...');
+      return;
+    }
 
     setState(() {
       isScanning = true;
       scanResults.clear();
-      selectedDevice = null;
     });
 
     try {
@@ -190,6 +200,7 @@ class _ScanBluetoothWidgetState
       }
 
       await FlutterBluePlus.startScan(timeout: const Duration(seconds: 10));
+      showMessage('开始扫描蓝牙设备...');
 
       scanSubscription = FlutterBluePlus.scanResults.listen(
         (results) {
@@ -201,7 +212,7 @@ class _ScanBluetoothWidgetState
           }
         },
         onError: (error) {
-          print('扫描错误: $error');
+          print('[_ScanBluetoothWidgetState] 扫描错误: $error');
           if (mounted) {
             showMessage('扫描出错: $error');
           }
@@ -214,7 +225,7 @@ class _ScanBluetoothWidgetState
         }
       });
     } catch (e) {
-      print('扫描异常: $e');
+      print('[_ScanBluetoothWidgetState] 扫描异常: $e');
       if (mounted) {
         showMessage('扫描失败: $e');
         setState(() {
@@ -231,7 +242,6 @@ class _ScanBluetoothWidgetState
         deviceStates[result.device.remoteId.toString()] =
             BluetoothConnectionState.disconnected;
 
-        // 监听连接状态变化
         var subscription = result.device.connectionState.listen((state) {
           if (mounted) {
             setState(() {
@@ -245,12 +255,21 @@ class _ScanBluetoothWidgetState
   }
 
   Future<void> stopScan() async {
-    await FlutterBluePlus.stopScan();
-    scanSubscription?.cancel();
-    if (mounted) {
-      setState(() {
-        isScanning = false;
-      });
+    try {
+      await FlutterBluePlus.stopScan();
+      scanSubscription?.cancel();
+      if (mounted) {
+        setState(() {
+          isScanning = false;
+        });
+        if (devices.isNotEmpty) {
+          showMessage('扫描完成，发现 ${devices.length} 个设备');
+        } else {
+          showMessage('扫描完成，未发现设备');
+        }
+      }
+    } catch (e) {
+      print('[_ScanBluetoothWidgetState] Error stopping scan: $e');
     }
   }
 
@@ -278,6 +297,19 @@ class _ScanBluetoothWidgetState
       case BluetoothConnectionState.disconnected:
       default:
         return Colors.grey;
+    }
+  }
+
+  // 重写设备可用性检查，针对蓝牙设备
+  @override
+  Future<bool> _checkDeviceAvailability(ICommManager device) async {
+    try {
+      // 这里可以添加蓝牙特定的检查逻辑
+      // 例如：检查蓝牙设备是否仍在范围内
+      return bluetoothEnabled;
+    } catch (e) {
+      print('[_ScanBluetoothWidgetState] Device availability check failed: $e');
+      return false;
     }
   }
 
@@ -381,14 +413,13 @@ class _ScanBluetoothWidgetState
           )
         : null;
 
-    bool isSelected = selectedDevice?.remoteId == device.remoteId;
+    bool isConnecting = _connectingDevices[deviceId] ?? false;
     bool canConnect =
         connectionState == BluetoothConnectionState.disconnected &&
-        !_isConnecting;
+        !isConnecting;
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      color: isSelected ? Colors.blue.withOpacity(0.1) : null,
       child: ListTile(
         leading: Icon(
           Icons.bluetooth,
@@ -450,21 +481,11 @@ class _ScanBluetoothWidgetState
             ),
           ],
         ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (canConnect && !isSelected)
-              ElevatedButton(
-                onPressed: () => _selectDevice(device),
-                child: const Text('选择'),
-              ),
-            if (isSelected && canConnect)
-              ElevatedButton(
-                onPressed: _isConnecting
-                    ? null
-                    : () => _connectToDevice(device),
+        trailing: canConnect
+            ? ElevatedButton(
+                onPressed: isConnecting ? null : () => _connectToDevice(device),
                 style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
-                child: _isConnecting
+                child: isConnecting
                     ? const SizedBox(
                         width: 16,
                         height: 16,
@@ -474,28 +495,30 @@ class _ScanBluetoothWidgetState
                         ),
                       )
                     : const Text('连接', style: TextStyle(color: Colors.white)),
-              ),
-          ],
-        ),
+              )
+            : null,
       ),
     );
   }
 
-  void _selectDevice(BluetoothDevice device) {
-    setState(() {
-      selectedDevice = device;
-    });
-  }
-
   Future<void> _connectToDevice(BluetoothDevice device) async {
+    String deviceId = device.remoteId.toString();
+
+    // 防止重复点击
+    if (_connectingDevices[deviceId] == true) {
+      showMessage('连接进行中，请稍候...');
+      return;
+    }
+
     setState(() {
-      _isConnecting = true;
+      _connectingDevices[deviceId] = true;
     });
 
     try {
-      showMessage(
-        '正在连接到 ${device.platformName.isNotEmpty ? device.platformName : "未知设备"}...',
-      );
+      String deviceName = device.platformName.isNotEmpty
+          ? device.platformName
+          : "未知设备";
+      showMessage('正在连接到 $deviceName...');
 
       final newManager = GenericCommManager(
         type: DeviceType.bluetoothClient,
@@ -507,18 +530,92 @@ class _ScanBluetoothWidgetState
       if (success) {
         showMessage('连接成功');
         refreshConnectedDevices();
-        setState(() {
-          selectedDevice = null;
-        });
       } else {
-        showMessage('连接失败');
+        showMessage('连接失败：设备可能已存在或无法连接');
+
+        // 显示详细错误对话框
+        if (mounted) {
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Row(
+                children: [
+                  Icon(Icons.warning, color: Colors.orange),
+                  SizedBox(width: 8),
+                  Text("连接失败"),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text("无法连接到蓝牙设备。可能的原因："),
+                  const SizedBox(height: 8),
+                  const Text("• 该设备已经连接"),
+                  const Text("• 设备超出蓝牙范围"),
+                  const Text("• 设备电量不足或已关闭"),
+                  const Text("• 蓝牙连接数量已达上限"),
+                  const SizedBox(height: 12),
+                  Text(
+                    "设备: $deviceName\nMAC: ${device.remoteId}",
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text("确定"),
+                ),
+              ],
+            ),
+          );
+        }
       }
-    } catch (e) {
+    } catch (e, stackTrace) {
+      print('[_ScanBluetoothWidgetState] Error connecting to device: $e');
+      print('[_ScanBluetoothWidgetState] StackTrace: $stackTrace');
       showMessage('连接失败: $e');
+
+      // 显示详细错误对话框
+      if (mounted) {
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Row(
+              children: [
+                Icon(Icons.error_outline, color: Colors.red),
+                SizedBox(width: 8),
+                Text("连接错误"),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text("连接过程中发生错误："),
+                const SizedBox(height: 8),
+                Text(
+                  '$e',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text("确定"),
+              ),
+            ],
+          ),
+        );
+      }
     } finally {
-      setState(() {
-        _isConnecting = false;
-      });
+      if (mounted) {
+        setState(() {
+          _connectingDevices[deviceId] = false;
+        });
+      }
     }
   }
 }

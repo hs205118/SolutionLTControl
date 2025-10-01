@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:intl/intl.dart';
 import 'package:flutter/foundation.dart';
 import 'package:logger/logger.dart';
 import 'package:path_provider/path_provider.dart';
@@ -15,26 +16,39 @@ class Log {
       printTime: true,
     ),
   );
-
-  static File? _logFile;
+  static Directory? _logDir;
+  static File? _currentLogFile;
 
   /// 初始化日志文件（在 app 启动时调用一次）
   static Future<void> init() async {
-    final dir = await getApplicationDocumentsDirectory(); // App 私有目录
-    final filePath = "${dir.path}/app_log.txt";
-    _logFile = File(filePath);
+    _logDir ??= await getApplicationDocumentsDirectory();
+    _logDir = Directory("${_logDir!.path}/logs");
 
-    if (!(await _logFile!.exists())) {
-      await _logFile!.create(recursive: true);
+    if (!await _logDir!.exists()) {
+      await _logDir!.create(recursive: true);
     }
+
+    final now = DateTime.now();
+    final formatted = DateFormat('yyyyMMdd_HHmmss').format(now);
+    _currentLogFile = File("${_logDir!.path}/app_log_$formatted.txt");
+
+    if (!await _currentLogFile!.exists()) {
+      await _currentLogFile!.create(recursive: true);
+    }
+  }
+
+  /// 获取日志目录
+  static Directory getLogDir() {
+    if (_logDir == null) throw Exception("LogManager 未初始化");
+    return _logDir!;
   }
 
   /// 内部写文件方法
   static Future<void> _writeToFile(String level, dynamic message) async {
-    if (_logFile == null) return;
+    if (_currentLogFile == null) await init();
     final time = DateTime.now().toIso8601String();
     final logLine = "[$time][$level] $message\n";
-    await _logFile!.writeAsString(logLine, mode: FileMode.append);
+    await _currentLogFile!.writeAsString(logLine, mode: FileMode.append);
   }
 
   static void d(dynamic message, {String? tag}) {
@@ -76,4 +90,7 @@ class Log {
       "[${tag ?? 'ERROR'}] $message | error=$error | stack=$stackTrace",
     );
   }
+
+  /// 获取当前日志文件
+  static File? getCurrentLogFile() => _currentLogFile;
 }
