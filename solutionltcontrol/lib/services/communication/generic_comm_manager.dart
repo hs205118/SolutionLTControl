@@ -18,6 +18,8 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
 
   BaseCommunicationDataSource? _client;
 
+  ///当前的连接在restart的时候不用重新创建
+  String _lastId = '';
   final DeviceType type;
   final _uuid = Uuid();
 
@@ -26,6 +28,7 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
 
   @override
   Future<void> init(Map<String, dynamic> config) async {
+    _lastId = _uuid.v4();
     _config.addAll(config);
   }
 
@@ -43,6 +46,11 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
   int getDeviceCode() {
     var vValue = _client?.getDeviceCode();
     return vValue ?? 0;
+  }
+
+  @override
+  Future<bool> restart() async {
+    return await start();
   }
 
   @override
@@ -83,16 +91,16 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
       print('GenericCommManager 启动失败');
       return false;
     }
-
-    final conn = Connection(
+    //所有连接都重置，只是id不变化
+    Connection connection = Connection(
       //为每个连接创建一个id
-      id: _uuid.v4(),
+      id: _lastId,
       bytesStream: _client!.dataStream,
       sendFn: _client!.send,
       disconnectFn: _client!.disconnect,
     );
 
-    _connController.add(conn);
+    _connController.add(connection);
 
     return true;
   }
@@ -101,13 +109,21 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
   Future<void> disconnect() async {
     //断开连接资源，但是对象保留因为要查看数据
     await _client?.disconnect();
+    _client = null;
+    _connController.close();
     await _clientEventSub?.cancel();
-    try {
-      await _eventController.close();
-    } catch (_) {}
-    await _connController.close();
+    _clientEventSub = null;
+    //其他资源先不释放
   }
 
   @override
   Stream<Connection> onNewConnection() => _connController.stream;
+
+  @override
+  Future<bool> isConnected() async {
+    if (_client == null) {
+      return false;
+    }
+    return await _client!.isConnected;
+  }
 }

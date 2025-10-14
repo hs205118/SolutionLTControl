@@ -28,7 +28,7 @@ class MockCommunicationDataSource extends BaseCommunicationDataSource {
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       _nSimulateCount++;
       //模拟40个数据包就给UI推送断开操作
-      if (_nSimulateCount > 40) {
+      if (_nSimulateCount > 10) {
         disconnect();
         connectionController.add(
           ConnectionEvent(
