@@ -10,6 +10,12 @@ import 'package:uuid/uuid.dart';
 class GenericCommManager extends ICommManager with CommStatusMixin {
   final Map<String, dynamic> _config;
   final _connController = StreamController<Connection>.broadcast();
+
+  //对外暴露来自 data source 的连接事件流
+  final _eventController = StreamController<ConnectionEvent>.broadcast();
+  Stream<ConnectionEvent> get connectionEvents => _eventController.stream;
+  StreamSubscription<ConnectionEvent>? _clientEventSub;
+
   BaseCommunicationDataSource? _client;
 
   final DeviceType type;
@@ -49,6 +55,29 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
       return false;
     }
 
+    // 订阅 data source 的连接事件并转发到 manager 层
+    try {
+      await _clientEventSub?.cancel();
+      _clientEventSub = _client!.connectionEventStream.listen(
+        (ev) {
+          // 转发事件
+          _eventController.add(ev);
+          // 根据事件更新 manager.status
+          // 如果是远程主动断开，才更新
+          if (ev.connected == false && ev.disconnectByRemote == true) {
+            //状态标记为停止，可以再去连接
+            status = CommStatus.stoped;
+          }
+          //其他的都是主动状态则暂时不在此处处理
+        },
+        onError: (e) {
+          print('[GenericCommManager] connectionEventStream error: $e');
+        },
+      );
+    } catch (e) {
+      print('[GenericCommManager] subscribe connectionEventStream failed: $e');
+    }
+
     bool ok = await _client!.connect(_config);
     if (!ok) {
       print('GenericCommManager 启动失败');
@@ -72,6 +101,10 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
   Future<void> disconnect() async {
     //断开连接资源，但是对象保留因为要查看数据
     await _client?.disconnect();
+    await _clientEventSub?.cancel();
+    try {
+      await _eventController.close();
+    } catch (_) {}
     await _connController.close();
   }
 

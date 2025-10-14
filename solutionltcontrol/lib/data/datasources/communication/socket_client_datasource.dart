@@ -3,7 +3,7 @@ import 'dart:io';
 import 'base_communication_datasource.dart';
 
 /// TCP 客户端数据源
-class SocketClientDataSource implements BaseCommunicationDataSource {
+class SocketClientDataSource extends BaseCommunicationDataSource {
   Socket? _socket;
   final _controller = StreamController<List<int>>.broadcast();
   bool _connected = false;
@@ -11,8 +11,14 @@ class SocketClientDataSource implements BaseCommunicationDataSource {
   @override
   Stream<List<int>> get dataStream => _controller.stream;
 
+  //向UI推送连接，断开状态
   @override
-  Future<bool> connect(Map<String, dynamic> config) async {
+  // TODO: implement connectionEventStream
+  Stream<ConnectionEvent> get connectionEventStream =>
+      throw UnimplementedError();
+
+  @override
+  Future<bool> connectSub(Map<String, dynamic> config) async {
     final String host = config['host'] ?? '127.0.0.1';
     final int port = config['port'] ?? 8080;
 
@@ -59,7 +65,7 @@ class SocketClientDataSource implements BaseCommunicationDataSource {
   }
 
   @override
-  Future<void> disconnect() async {
+  Future<void> disconnectSub() async {
     _connected = false;
     await _socket?.close();
     _socket = null;

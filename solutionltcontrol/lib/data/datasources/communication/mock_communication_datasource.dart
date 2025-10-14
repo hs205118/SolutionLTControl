@@ -3,18 +3,20 @@ import 'dart:math';
 import 'base_communication_datasource.dart';
 
 /// 模拟通信数据源，定时发送假数据
-class MockCommunicationDataSource implements BaseCommunicationDataSource {
+class MockCommunicationDataSource extends BaseCommunicationDataSource {
   final _controller = StreamController<List<int>>.broadcast();
   Timer? _timer;
   bool _connected = false;
   String _DeviceName = "";
   int _deviceCode = 0;
+  //模拟40个数据包就断开
+  int _nSimulateCount = 0;
 
   @override
   Stream<List<int>> get dataStream => _controller.stream;
 
   @override
-  Future<bool> connect(Map<String, dynamic> config) async {
+  Future<bool> connectSub(Map<String, dynamic> config) async {
     final int curMtType = config['deviceCode'] ?? 0x1;
     final int curDtType = config['unitCode'] ?? 0x74;
     _DeviceName = config['deviceName'] ?? 'Name';
@@ -24,6 +26,19 @@ class MockCommunicationDataSource implements BaseCommunicationDataSource {
     // 每 1 秒推送一个模拟数据包
     // 每秒发一个 [0xAA, 0x00, 0x01, 0xF4, 0x55] 代表值 = 500 / 100 = 5.0
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      _nSimulateCount++;
+      //模拟40个数据包就给UI推送断开操作
+      if (_nSimulateCount > 40) {
+        disconnect();
+        connectionController.add(
+          ConnectionEvent(
+            false,
+            reason: 'remote_disconnected',
+            disconnectByRemote: true,
+          ),
+        );
+        return;
+      }
       final fakePacket = generateMockPacket(curMtType, curDtType);
       _controller.add(fakePacket);
     });
@@ -78,7 +93,7 @@ class MockCommunicationDataSource implements BaseCommunicationDataSource {
   }
 
   @override
-  Future<void> disconnect() async {
+  Future<void> disconnectSub() async {
     _connected = false;
     _timer?.cancel();
     _controller.close();
@@ -89,4 +104,12 @@ class MockCommunicationDataSource implements BaseCommunicationDataSource {
 
   @override
   Future<void> send(List<int> data) async {}
+
+  @override
+  void dispose() {
+    _controller.close();
+    try {
+      super.dispose();
+    } catch (_) {}
+  }
 }
