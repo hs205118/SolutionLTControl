@@ -20,6 +20,9 @@ abstract class ICommManager {
   /// 启动（建立连接或监听）
   Future<bool> start();
 
+  /// 重启（如果是停止状态则重新连接）
+  Future<bool> restart();
+
   /// 停止（释放资源）
   Future<void> disconnect();
 
@@ -35,12 +38,16 @@ abstract class ICommManager {
 
   int getDeviceCode();
 
+  //有时候这个连接其实已经断开了或者正常
+  //true: 可用，false:不可用
+  Future<bool> isConnected();
+
   /// 如果该 manager 有向外统一事件（例如 server 层整合），也可以提供
   /// Stream<ConnectionData> get aggregatedData;
 }
 
 mixin CommStatusMixin on ICommManager {
-  CommStatus _status = CommStatus.connected;
+  CommStatus _status = CommStatus.stoped;
 
   @override
   CommStatus get status => _status;

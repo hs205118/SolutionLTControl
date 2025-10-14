@@ -335,7 +335,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
           }
 
           // 尝试重新连接
-          await widget.multi.startManager(device);
+          await widget.multi.restartManager(device);
           print('[$runtimeType] Device reconnected successfully');
           showMessage("重新连接成功");
         } catch (e) {

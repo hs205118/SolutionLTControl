@@ -22,30 +22,43 @@ class MultiCommManager {
     }
   }
 
+  // 添加一个新的 manager 并启动它,第一次启动
   Future<bool> addManager(ICommManager manager) async {
     _managers.add(manager);
-    return await _startOne(manager);
+    return await _startOne(manager, false);
   }
 
+  // 移除并断开一个 manager,完全断开,但是状态修改为disconnectedAfterConnected
+  //这个连接不能被再次连接，只能重新add一个新的连接
+  //只用于_managers中去维系UI还可以显示这一次连接过的设备
   Future<bool> disconnectManager(ICommManager manager) async {
     await manager.disconnect();
     manager.status = CommStatus.disconnectedAfterConnected;
     return true;
   }
 
+  //只是停止连接，数据其实还是在接收，只是接收后直接丢弃了
+  //所以只用修改状态
   Future<bool> stopManager(ICommManager manager) async {
+    //如果是主动去停止连接，数据其实还是在接收，只是接收后直接丢弃了
+    //所以只用修改状态
     manager.status = CommStatus.stoped;
     return true;
   }
 
-  Future<bool> startManager(ICommManager manager) async {
-    //此处要判断是不是仍然在连接状态
-    manager.status = CommStatus.connected;
-    return true;
-  }
-
-  Future<bool> removeManager(ICommManager manager) async {
-    return _managers.remove(manager);
+  /// 重新启动一个 manager（如果是停止状态则重新连接）
+  Future<bool> restartManager(ICommManager manager) async {
+    //如果是停止状态，则可以去重新启动
+    //可能有两种可能：
+    //1.之前是主动停止的，则其实只是需要修改下状态(如果我主动断开[虚假断开]又被动断开了需要处理下)
+    //2.之前是远端断开的，则需要再次去真实连接
+    //去再次执行连接操作，有可能这个连接还是正常的，则直接丢连接成功的消息
+    if (await _startOne(manager, true)) {
+      manager.status = CommStatus.connected;
+      return true;
+    } else {
+      return false;
+    }
   }
 
   List<ICommManager> getManager(DeviceType curType, CommStatus curStatus) {
@@ -57,23 +70,27 @@ class MultiCommManager {
         .toList();
   }
 
-  bool isManagerConnected(ICommManager manager) {
-    return true;
-  }
-
-  String getManagerDisplayName(ICommManager manager) {
-    return "123";
-  }
-
   Future<void> startAll() async {
     // 启动所有 managers，并监听它们的 onNewConnection
     for (var m in _managers) {
-      await _startOne(m);
+      await _startOne(m, false);
     }
   }
 
-  Future<bool> _startOne(ICommManager m) async {
-    print("m mmmmm");
+  Future<bool> _startOne(ICommManager m, bool bRestart) async {
+    //如果当前是连接状态，则直接返回true，不去重复连接
+    //被断开可能存在两个情况：
+    //1.直接主动断开：这个时候，状态被改为了disconnectedAfterConnected，对于这个连接不会再触发这个启动函数，所以没关系
+    //2.用户主动暂停，只是改了状态，连接其实还是存在的，这个connect状态其实还是true的不去主动连接
+    //3. 远端断开：这个时候，这个isConnected其实是false的，需要重新连接
+    //4. 用户主动暂停，只是改了状态，但是暂停的时候，被远程断开，这个isConnected也是false的，需要重新连接
+    if (m.isConnected() == true) {
+      return true;
+    }
+    //先把这个对象以前创建的订阅都取消掉
+    //暂时好像也没必要取消，这个只用于后面的release
+
+    //否则开始执行连接
     final sub = m.onNewConnection().listen((connection) {
       // 每个 connection 都有自己 bytesStream
       //每个连接连接成功后，则去订阅这个连接的数据流
@@ -96,7 +113,7 @@ class MultiCommManager {
 
       _subs.add(bytesSub);
     });
-    bool bSuccess = await m.start();
+    bool bSuccess = bRestart ? (await m.restart()) : (await m.start());
     if (bSuccess == false) {
       return false;
     }
