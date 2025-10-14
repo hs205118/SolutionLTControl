@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/config/config_provider.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
+import '../../../../data/datasources/communication/base_communication_datasource.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
 import '../../../../services/communication/multi_comm_manager.dart';
 import '../../../../data/repositories/settings_config.dart';
@@ -19,17 +22,15 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   late List<ICommManager> _connectedDevices;
   final Map<ICommManager, bool> _operatingDevices = {};
   String? _errorMessage;
+  // 订阅管理：只订阅实现了 connectionEvents 的 GenericCommManager
+  final Map<ICommManager, StreamSubscription<ConnectionEvent>> _mgrSubs = {};
 
   @override
   void initState() {
     super.initState();
-    print('[$runtimeType] initState called');
     try {
       refreshConnectedDevices();
-      print('[$runtimeType] initState completed successfully');
     } catch (e, stackTrace) {
-      print('[$runtimeType] Error in initState: $e');
-      print('[$runtimeType] StackTrace: $stackTrace');
       setState(() {
         _errorMessage = '初始化失败: $e';
       });
@@ -302,10 +303,6 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   }
 
   Future<void> _toggleConnection(ICommManager device) async {
-    print(
-      '[$runtimeType] _toggleConnection called for device: ${_getDeviceDisplayName(device)}, status: ${device.status}',
-    );
-
     // 防止重复点击
     if (_operatingDevices[device] == true) {
       showMessage("操作进行中，请稍候...");
@@ -315,18 +312,16 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     setState(() {
       _operatingDevices[device] = true;
     });
+    // 让一次事件循环/帧得以绘制（短延迟即可）
+    await Future.delayed(const Duration(milliseconds: 50));
 
     try {
       if (device.status == CommStatus.connected) {
-        // 暂停连接
-        print('[$runtimeType] Stopping device connection...');
         showMessage("正在暂停连接...");
+        //暂停连接只是标记状态
         await widget.multi.stopManager(device);
-        print('[$runtimeType] Device stopped successfully');
-        showMessage("设备已暂停");
       } else if (device.status == CommStatus.stoped) {
         // 重新连接 - 需要检查连接状态
-        print('[$runtimeType] Attempting to reconnect device...');
         showMessage("正在重新连接...");
 
         try {
@@ -483,6 +478,9 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       setState(() {
         _connectedDevices = [...connectedList, ...stoppedList];
       });
+
+      // 刷新后同步订阅（新增的 attach，移除不再存在的）
+      _attachAllManagers();
     } catch (e, stackTrace) {
       print('[$runtimeType] Error in _refreshConnectedDevices: $e');
       print('[$runtimeType] StackTrace: $stackTrace');
@@ -506,6 +504,68 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     } catch (e) {
       print('[$runtimeType] Error getting device name: $e');
       return "未知设备";
+    }
+  }
+
+  //处理主动断开相关的UI逻辑弹框
+  // 将指定 manager 的 connectionEvents 订阅并转发到 UI 处理
+  void _attachManager(ICommManager mgr) {
+    if (_mgrSubs.containsKey(mgr)) return;
+    // 只有 GenericCommManager 等提供 connectionEvents 时才订阅
+    try {
+      final any = mgr;
+      // 使用 dynamic 以兼容不同实现
+      final stream = (any is GenericCommManager) ? any.connectionEvents : null;
+      if (stream == null) return;
+      final sub = stream.listen(
+        (ConnectionEvent ev) {
+          // ev.connected == false 时表示断开，根据 reason 弹窗或提示
+          if (!ev.connected && mounted) {
+            if (ev.disconnectByRemote == true) {
+              showDialog(
+                context: context,
+                builder: (_) => AlertDialog(
+                  title: const Text('连接已断开'),
+                  content: Text('设备已主动断开：${_getDeviceDisplayName(mgr)}'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('确定'),
+                    ),
+                  ],
+                ),
+              );
+              // 同步刷新状态
+              refreshConnectedDevices();
+            }
+          }
+        },
+        onError: (e) {
+          debugPrint('[_attachManager] event error: $e');
+        },
+      );
+      _mgrSubs[mgr] = sub;
+    } catch (e) {
+      debugPrint('[_attachManager] attach failed: $e');
+    }
+  }
+
+  // 取消订阅指定 manager
+  void _detachManager(ICommManager mgr) {
+    _mgrSubs.remove(mgr)?.cancel();
+  }
+
+  // 对比当前列表与订阅列表：新增 attach，已移除 detach
+  void _attachAllManagers() {
+    final current = _connectedDevices;
+    // attach 新的
+    for (final m in current) {
+      _attachManager(m);
+    }
+    // detach 已移除的
+    final removed = _mgrSubs.keys.where((k) => !current.contains(k)).toList();
+    for (final r in removed) {
+      _detachManager(r);
     }
   }
 }

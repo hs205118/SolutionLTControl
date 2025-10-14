@@ -40,8 +40,6 @@ class MultiCommManager {
 
   Future<bool> startManager(ICommManager manager) async {
     //此处要判断是不是仍然在连接状态
-    var duration = const Duration(seconds: 5);
-    sleep(duration);
     manager.status = CommStatus.connected;
     return true;
   }
