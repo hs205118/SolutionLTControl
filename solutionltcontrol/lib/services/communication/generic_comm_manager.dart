@@ -1,7 +1,7 @@
 import 'dart:async';
 import '../../data/datasources/communication/connection.dart';
+import '../../data/datasources/communication/datasource_communication_base.dart';
 import '../../data/datasources/communication/i_comm_manager.dart';
-import '../../data/datasources/communication/base_communication_datasource.dart';
 import 'communication_factory.dart';
 import '../../data/models/device_type.dart';
 import 'package:uuid/uuid.dart';
