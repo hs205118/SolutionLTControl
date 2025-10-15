@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
+import 'connection.dart';
 import 'datasource_communication_base.dart';
 
 /// Android 使用 flutter_bluetooth_serial
