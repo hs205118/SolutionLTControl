@@ -18,6 +18,7 @@ import 'services/data/data_database_storage.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
   //runApp(MyAppBluetoothScan());
   //return;
   try {

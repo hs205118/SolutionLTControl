@@ -1,14 +1,15 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
-import 'base_communication_datasource.dart';
+import 'datasource_communication_base.dart';
 
 /// Android 使用 flutter_bluetooth_serial
 /// Windows/iOS/其他使用 flutter_blue_plus
 import 'package:flutter_blue_plus/flutter_blue_plus.dart' as fb_plus;
 
 /// 通用蓝牙客户端数据源
-class BluetoothClientDataSource extends BaseCommunicationDataSource {
+class DataSourceCommunicationBluetoothClient
+    extends DataSourceCommunicationBase {
   fb_plus.BluetoothDevice? _bleDevice; // for BLE (Win/iOS)
   StreamSubscription<List<int>>? _bleSub;
 
@@ -31,10 +32,7 @@ class BluetoothClientDataSource extends BaseCommunicationDataSource {
     }
 
     try {
-      if (Platform.isAndroid ||
-          Platform.isWindows ||
-          Platform.isIOS ||
-          Platform.isMacOS) {
+      if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
         // Windows/iOS/macOS: 使用 BLE
         _bleDevice = fb_plus.BluetoothDevice.fromId(deviceId);
         await _bleDevice!.connect();

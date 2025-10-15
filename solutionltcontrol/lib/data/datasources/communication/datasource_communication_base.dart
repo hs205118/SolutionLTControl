@@ -21,7 +21,7 @@ class ConnectionEvent {
 /// 所有通信方式都必须实现这个接口
 
 /// 基础通信数据源（单连接或 server 管理层）
-abstract class BaseCommunicationDataSource {
+abstract class DataSourceCommunicationBase {
   // 新增：连接状态流，true = 已连接，false = 已断开
   @protected
   StreamController<ConnectionEvent> connectionController =
@@ -48,7 +48,7 @@ abstract class BaseCommunicationDataSource {
       return result;
     } catch (e, st) {
       // 连接失败也可以记录/通知（根据需要）
-      debugPrint('BaseCommunicationDataSource.connect error: $e\n$st');
+      debugPrint('DataSourceCommunicationBase.connect error: $e\n$st');
       // 不要关闭流，这里仅返回 false
       return false;
     }

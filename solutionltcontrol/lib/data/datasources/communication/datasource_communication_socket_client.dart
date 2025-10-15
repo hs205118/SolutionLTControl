@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:io';
-import 'base_communication_datasource.dart';
+import 'datasource_communication_base.dart';
 
 /// TCP 客户端数据源
-class SocketClientDataSource extends BaseCommunicationDataSource {
+class DataSourceCommunicationSocketClient extends DataSourceCommunicationBase {
   Socket? _socket;
   final _controller = StreamController<List<int>>.broadcast();
   bool _connected = false;
