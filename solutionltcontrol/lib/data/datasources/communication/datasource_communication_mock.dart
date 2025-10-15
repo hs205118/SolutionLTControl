@@ -4,16 +4,11 @@ import 'datasource_communication_base.dart';
 
 /// 模拟通信数据源，定时发送假数据
 class DataSourceCommunicationMock extends DataSourceCommunicationBase {
-  final _controller = StreamController<List<int>>.broadcast();
   Timer? _timer;
-  bool _connected = false;
   String _DeviceName = "";
   int _deviceCode = 0;
   //模拟40个数据包就断开
   int _nSimulateCount = 0;
-
-  @override
-  Stream<List<int>> get dataStream => _controller.stream;
 
   @override
   Future<bool> connectSub(Map<String, dynamic> config) async {
@@ -22,7 +17,7 @@ class DataSourceCommunicationMock extends DataSourceCommunicationBase {
     _DeviceName = config['deviceName'] ?? 'Name';
     _deviceCode = curMtType;
 
-    _connected = true;
+    isConnected = true;
     // 每 1 秒推送一个模拟数据包
     // 每秒发一个 [0xAA, 0x00, 0x01, 0xF4, 0x55] 代表值 = 500 / 100 = 5.0
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -40,7 +35,7 @@ class DataSourceCommunicationMock extends DataSourceCommunicationBase {
         return;
       }
       final fakePacket = generateMockPacket(curMtType, curDtType);
-      _controller.add(fakePacket);
+      streamController.add(fakePacket);
     });
     return true;
   }
@@ -94,20 +89,16 @@ class DataSourceCommunicationMock extends DataSourceCommunicationBase {
 
   @override
   Future<void> disconnectSub() async {
-    _connected = false;
+    isConnected = false;
     _timer?.cancel();
-    _controller.close();
+    streamController.close();
   }
-
-  @override
-  bool get isConnected => _connected;
 
   @override
   Future<void> send(List<int> data) async {}
 
   @override
   void dispose() {
-    _controller.close();
     try {
       super.dispose();
     } catch (_) {}

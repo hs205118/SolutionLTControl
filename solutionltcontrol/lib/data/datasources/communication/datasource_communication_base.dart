@@ -27,12 +27,15 @@ abstract class DataSourceCommunicationBase {
   StreamController<ConnectionEvent> connectionController =
       StreamController<ConnectionEvent>.broadcast();
 
+  @protected
+  var streamController = StreamController<List<int>>.broadcast();
+
+  /// 输出原始字节数据流（来自各个客户端/设备的原始 bytes）
+  Stream<List<int>> get dataStream => streamController.stream;
+
   /// 子类应在连接/断开时通过此 Stream 推送 ConnectionEvent
   Stream<ConnectionEvent> get connectionEventStream =>
       connectionController.stream;
-
-  /// 输出原始字节数据流（来自各个客户端/设备的原始 bytes）
-  Stream<List<int>> get dataStream;
 
   /// 建立连接（或启动监听）
   Future<bool> connect(Map<String, dynamic> config) async {
@@ -77,7 +80,7 @@ abstract class DataSourceCommunicationBase {
   Future<void> disconnectSub();
 
   /// 是否已启动
-  bool get isConnected;
+  bool isConnected = false;
 
   /// 发送数据（对支持发送的实现）
   Future<void> send(List<int> data);
@@ -88,5 +91,6 @@ abstract class DataSourceCommunicationBase {
 
   void dispose() {
     connectionController.close();
+    streamController.close();
   }
 }
