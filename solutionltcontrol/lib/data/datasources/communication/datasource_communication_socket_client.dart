@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'connection.dart';
 import 'datasource_communication_base.dart';
 
 /// TCP 客户端数据源

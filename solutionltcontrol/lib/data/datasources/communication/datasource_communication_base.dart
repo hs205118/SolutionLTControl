@@ -2,20 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-//设备主动断开时，通知上层
-class ConnectionEvent {
-  final bool connected;
-
-  ///如果是远程断开是否是由远程断开引起的
-  ///true = 远程断开，false = 本地断开
-  final bool disconnectByRemote;
-  final String? reason;
-  ConnectionEvent(
-    this.connected, {
-    this.reason,
-    this.disconnectByRemote = false,
-  });
-}
+import 'connection.dart';
 
 /// 定义通信数据源的基础接口
 /// 所有通信方式都必须实现这个接口

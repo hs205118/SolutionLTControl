@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'connection.dart';
 import 'datasource_communication_base.dart';
 
 /// 模拟通信数据源，定时发送假数据

@@ -34,3 +34,18 @@ class ConnectionData {
     DateTime? timestamp,
   }) : timestamp = timestamp ?? DateTime.now();
 }
+
+//设备主动断开时，通知上层
+class ConnectionEvent {
+  final bool connected;
+
+  ///如果是远程断开是否是由远程断开引起的
+  ///true = 远程断开，false = 本地断开
+  final bool disconnectByRemote;
+  final String? reason;
+  ConnectionEvent(
+    this.connected, {
+    this.reason,
+    this.disconnectByRemote = false,
+  });
+}
