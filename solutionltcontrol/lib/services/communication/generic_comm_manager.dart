@@ -16,7 +16,7 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
   Stream<ConnectionEvent> get connectionEvents => _eventController.stream;
   StreamSubscription<ConnectionEvent>? _clientEventSub;
 
-  BaseCommunicationDataSource? _client;
+  DataSourceCommunicationBase? _client;
 
   ///当前的连接在restart的时候不用重新创建
   String _lastId = '';

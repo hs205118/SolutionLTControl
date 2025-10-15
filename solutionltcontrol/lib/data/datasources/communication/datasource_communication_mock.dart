@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:math';
-import 'base_communication_datasource.dart';
+import 'datasource_communication_base.dart';
 
 /// 模拟通信数据源，定时发送假数据
-class MockCommunicationDataSource extends BaseCommunicationDataSource {
+class DataSourceCommunicationMock extends DataSourceCommunicationBase {
   final _controller = StreamController<List<int>>.broadcast();
   Timer? _timer;
   bool _connected = false;

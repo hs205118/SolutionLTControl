@@ -1,19 +1,19 @@
-import '../../data/datasources/communication/base_communication_datasource.dart';
-import '../../data/datasources/communication/socket_client_datasource.dart';
-import '../../data/datasources/communication/mock_communication_datasource.dart';
-import '../../data/datasources/communication/bluetooth_client_datasource.dart';
+import '../../data/datasources/communication/datasource_communication_base.dart';
+import '../../data/datasources/communication/datasource_communication_socket_client.dart';
+import '../../data/datasources/communication/datasource_communication_mock.dart';
+import '../../data/datasources/communication/datasource_communication_bluetooth_client.dart';
 import '../../data/models/device_type.dart';
 
 /// 工厂类：根据类型创建对应通信数据源
 class CommunicationFactory {
-  static BaseCommunicationDataSource create(DeviceType type) {
+  static DataSourceCommunicationBase create(DeviceType type) {
     switch (type) {
       case DeviceType.socketClient:
-        return SocketClientDataSource();
+        return DataSourceCommunicationSocketClient();
       case DeviceType.mock:
-        return MockCommunicationDataSource();
+        return DataSourceCommunicationMock();
       case DeviceType.bluetoothClient:
-        return BluetoothClientDataSource();
+        return DataSourceCommunicationBluetoothClient();
       // 以后增加的类型在这里扩展
       // case CommunicationType.bluetoothClient:
       //   return BluetoothClientDataSource();
