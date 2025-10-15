@@ -13,14 +13,8 @@ class DataSourceCommunicationBluetoothClient
   fb_plus.BluetoothDevice? _bleDevice; // for BLE (Win/iOS)
   StreamSubscription<List<int>>? _bleSub;
 
-  final _controller = StreamController<List<int>>.broadcast();
-  bool _connected = false;
-
   // 监听底层设备连接状态
   StreamSubscription<fb_plus.BluetoothConnectionState>? _stateSub;
-
-  @override
-  Stream<List<int>> get dataStream => _controller.stream;
 
   @override
   Future<bool> connectSub(Map<String, dynamic> config) async {
@@ -36,7 +30,7 @@ class DataSourceCommunicationBluetoothClient
         // Windows/iOS/macOS: 使用 BLE
         _bleDevice = fb_plus.BluetoothDevice.fromId(deviceId);
         await _bleDevice!.connect();
-        _connected = true;
+        isConnected = true;
         debugPrint('✅ 已连接到 BLE 设备 $deviceId');
 
         // 订阅底层连接状态变化，若被动断开则发出断开通知
@@ -45,8 +39,8 @@ class DataSourceCommunicationBluetoothClient
           (fb_plus.BluetoothConnectionState s) {
             debugPrint('📶 BLE state changed: $s for $deviceId');
             if (s == fb_plus.BluetoothConnectionState.disconnected) {
-              if (_connected) {
-                _connected = false;
+              if (isConnected) {
+                isConnected = false;
                 // 取消特征通知订阅
                 _bleSub?.cancel();
                 _bleSub = null;
@@ -60,8 +54,8 @@ class DataSourceCommunicationBluetoothClient
                 );
               }
             } else if (s == fb_plus.BluetoothDeviceState.connected) {
-              if (!_connected) {
-                _connected = true;
+              if (!isConnected) {
+                isConnected = true;
                 connectionController.add(ConnectionEvent(true));
               }
             }
@@ -80,7 +74,7 @@ class DataSourceCommunicationBluetoothClient
               await c.setNotifyValue(true);
               _bleSub = c.lastValueStream.listen((data) {
                 debugPrint('📥 [BLE] 收到数据: $data');
-                _controller.add(data);
+                streamController.add(data);
               });
             }
           }
@@ -99,7 +93,7 @@ class DataSourceCommunicationBluetoothClient
 
   @override
   Future<void> disconnectSub() async {
-    _connected = false;
+    isConnected = false;
     await _bleSub?.cancel();
     await _stateSub?.cancel();
     if (_bleDevice != null) {
@@ -108,9 +102,6 @@ class DataSourceCommunicationBluetoothClient
     }
     debugPrint('🔌 蓝牙连接已断开');
   }
-
-  @override
-  bool get isConnected => _connected;
 
   @override
   String getDeviceName() {
@@ -124,7 +115,7 @@ class DataSourceCommunicationBluetoothClient
 
   @override
   Future<void> send(List<int> data) async {
-    if (!_connected) {
+    if (!isConnected) {
       debugPrint('❌ 未连接蓝牙，无法发送数据');
       return;
     }
@@ -156,7 +147,6 @@ class DataSourceCommunicationBluetoothClient
   void dispose() {
     _bleSub?.cancel();
     _stateSub?.cancel();
-    _controller.close();
     try {
       super.dispose();
     } catch (_) {}
