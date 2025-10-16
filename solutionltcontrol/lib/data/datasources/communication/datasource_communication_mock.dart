@@ -18,14 +18,13 @@ class DataSourceCommunicationMock extends DataSourceCommunicationBase {
     _DeviceName = config['deviceName'] ?? 'Name';
     _deviceCode = curMtType;
 
-    isConnected = true;
     // 每 1 秒推送一个模拟数据包
     // 每秒发一个 [0xAA, 0x00, 0x01, 0xF4, 0x55] 代表值 = 500 / 100 = 5.0
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       _nSimulateCount++;
       //模拟40个数据包就给UI推送断开操作
       if (_nSimulateCount > 10) {
-        disconnect();
+        disconnectSub();
         connectionController.add(
           ConnectionEvent(
             false,

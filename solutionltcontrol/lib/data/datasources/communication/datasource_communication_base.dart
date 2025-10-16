@@ -31,6 +31,7 @@ abstract class DataSourceCommunicationBase {
       final bool result = await connectSub(config);
       // 如果连接成功，通知上层
       if (result) {
+        isConnected = true;
         connectionController.add(
           ConnectionEvent(true, disconnectByRemote: false),
         );
@@ -52,6 +53,7 @@ abstract class DataSourceCommunicationBase {
     try {
       await disconnectSub();
     } finally {
+      isConnected = false;
       // 主动断开时发出事件
       connectionController.add(
         ConnectionEvent(
