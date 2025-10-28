@@ -130,31 +130,47 @@ class InspectionViewModel extends ChangeNotifier {
   // --- 逻辑方法 ---
 
   // 保存巡检基本信息
-  Future<void> saveInspectionInfo() async {
-    /*
-    if (strInspectionUId.isEmpty) return;
+  Future<bool> saveInspectionInfoName(String strName) async {
+    Map<String, dynamic> inspectionData = {'name': strName};
+    return await saveInspectionInfo(inspectionData);
+  }
 
-    final processor = context.read<SimpleDataProcessor>();
+  ///巡检人姓名
+  Future<bool> saveInspectionInfoUserName(String strName) async {
+    Map<String, dynamic> inspectionData = {'inspector': strName};
+    return await saveInspectionInfo(inspectionData);
+  }
+
+  Future<bool> saveInspectionInfoAddress(String strAddress) async {
+    Map<String, dynamic> inspectionData = {'address': strAddress};
+    return await saveInspectionInfo(inspectionData);
+  }
+
+  Future<bool> saveInspectionInfo(Map<String, dynamic> inspectionData) async {
+    if (_strInspectionUId.isEmpty) return false;
+
+    //final processor = context.read<SimpleDataProcessor>();
 
     // 构造要保存的数据
-    Map<String, dynamic> inspectionData = {
-      'name': _nameController.text,
-      'inspector': _inspectorController.text,
-      'address': _addressController.text,
-      'photo': currentInspection?.photo?.path ?? '',
-    };
+    //Map<String, dynamic> inspectionData = {
+    //  'name': _nameController.text,
+    //  'inspector': _inspectorController.text,
+    //  'address': _addressController.text,
+    //  'photo': currentInspection?.photo?.path ?? '',
+    //};
 
     // 调用数据处理器保存信息
     try {
-      await processor.updateInspection(strInspectionUId, inspectionData);
+      await _processor.updateInspection(_strInspectionUId, inspectionData);
       debugPrint("保存巡检信息成功");
+      return true;
     } catch (e) {
       debugPrint("保存巡检信息失败: $e");
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('保存失败: $e')));
+      //ScaffoldMessenger.of(
+      //  context,
+      //).showSnackBar(SnackBar(content: Text('保存失败: $e')));
+      return false;
     }
-    */
   }
 
   // 创建新巡检

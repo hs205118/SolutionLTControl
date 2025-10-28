@@ -80,7 +80,8 @@ class _InspectionBaseInfomationWidgetState
                     vertical: 12,
                   ),
                 ),
-                onChanged: (value) => viewModel.saveInspectionInfo(),
+                onChanged: (value) =>
+                    viewModel.saveInspectionInfoName(_nameController.text),
               ),
               SizedBox(height: 16),
               TextField(
@@ -96,7 +97,9 @@ class _InspectionBaseInfomationWidgetState
                     vertical: 12,
                   ),
                 ),
-                onChanged: (value) => viewModel.saveInspectionInfo(),
+                onChanged: (value) => viewModel.saveInspectionInfoUserName(
+                  _inspectorController.text,
+                ),
               ),
               SizedBox(height: 16),
               TextField(
@@ -112,7 +115,9 @@ class _InspectionBaseInfomationWidgetState
                     vertical: 12,
                   ),
                 ),
-                onChanged: (value) => viewModel.saveInspectionInfo(),
+                onChanged: (value) => viewModel.saveInspectionInfoAddress(
+                  _addressController.text,
+                ),
               ),
               SizedBox(height: 16),
               Container(
