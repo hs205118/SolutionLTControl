@@ -510,35 +510,49 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   //处理主动断开相关的UI逻辑弹框
   // 将指定 manager 的 connectionEvents 订阅并转发到 UI 处理
+  // ...existing code...
   void _attachManager(ICommManager mgr) {
     if (_mgrSubs.containsKey(mgr)) return;
-    // 只有 GenericCommManager 等提供 connectionEvents 时才订阅
     try {
       final any = mgr;
-      // 使用 dynamic 以兼容不同实现
       final stream = (any is GenericCommManager) ? any.connectionEvents : null;
       if (stream == null) return;
+
       final sub = stream.listen(
         (ConnectionEvent ev) {
-          // ev.connected == false 时表示断开，根据 reason 弹窗或提示
-          if (!ev.connected && mounted) {
-            if (ev.disconnectByRemote == true) {
-              showDialog(
-                context: context,
-                builder: (_) => AlertDialog(
-                  title: const Text('连接已断开'),
-                  content: Text('设备已主动断开：${_getDeviceDisplayName(mgr)}'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('确定'),
-                    ),
-                  ],
-                ),
-              );
-              // 同步刷新状态
+          try {
+            // 无论连接还是断开，都刷新设备列表和 UI（会触发 build，更新按钮文本等）
+            if (mounted) {
+              // refreshConnectedDevices 内部会调用 setState 并同步订阅关系
               refreshConnectedDevices();
             }
+
+            // 额外提示：连接成功或被动断开
+            if (ev.connected && mounted) {
+              showMessage('${_getDeviceDisplayName(mgr)} 已连接');
+            } else if (!ev.connected && mounted) {
+              if (ev.disconnectByRemote == true) {
+                // 远端主动断开，弹窗提示
+                showDialog(
+                  context: context,
+                  builder: (_) => AlertDialog(
+                    title: const Text('连接已断开'),
+                    content: Text('设备已主动断开：${_getDeviceDisplayName(mgr)}'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('确定'),
+                      ),
+                    ],
+                  ),
+                );
+              } else {
+                // 被动断开但非远端，可做轻提示
+                showMessage('${_getDeviceDisplayName(mgr)} 连接已断开');
+              }
+            }
+          } catch (e) {
+            debugPrint('[_attachManager] event handling error: $e');
           }
         },
         onError: (e) {
@@ -550,6 +564,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       debugPrint('[_attachManager] attach failed: $e');
     }
   }
+  // ...existing code...
 
   // 取消订阅指定 manager
   void _detachManager(ICommManager mgr) {
