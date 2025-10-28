@@ -86,9 +86,25 @@ class _InspectionPageState extends State<InspectionPage>
           ),
           SizedBox(height: 20),
           ElevatedButton.icon(
-            onPressed: () {
+            onPressed: () async {
               // 使用 ViewModel 创建新巡检（如果 ViewModel 提供此方法）
-              vm.createNewInspection();
+              bool bSuccess = await vm.createNewInspection();
+              if (!bSuccess) {
+                showDialog(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: Text("错误"),
+                    content: Text("创建失败，操作数据库失败！"),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: Text("确定"),
+                      ),
+                    ],
+                  ),
+                );
+                return;
+              }
             },
             icon: Icon(Icons.add),
             label: Text('新建巡检'),

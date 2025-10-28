@@ -70,6 +70,15 @@ class MultiCommManager {
         .toList();
   }
 
+  ///获取状态为 连接/停止 状态的设备
+  List<ICommManager> getManagerNotDisconnect() {
+    return _managers
+        .where(
+          (manager) => manager.status != CommStatus.disconnectedAfterConnected,
+        )
+        .toList();
+  }
+
   Future<void> startAll() async {
     // 启动所有 managers，并监听它们的 onNewConnection
     for (var m in _managers) {

@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import '../../../../services/data/data_processor.dart';
+import '../../../data/datasources/communication/i_comm_manager.dart';
 import '../../../services/communication/multi_comm_manager.dart';
 import 'models/inspection_models.dart';
 
@@ -82,6 +83,48 @@ class InspectionViewModel extends ChangeNotifier {
     }
 
     _setLoading(false);
+  }
+
+  List<ICommManager> getInspectionSupportDevice() {
+    return multi.getManagerNotDisconnect();
+  }
+
+  // 添加测试点
+  void _createTestPoint(String pointName) async {
+    /*
+    if (pointName.isEmpty) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final processor = context.read<SimpleDataProcessor>();
+    String strTestPointUId = await processor.createTestPoint(
+      strInspectionUId,
+      pointName,
+    );
+    if (strTestPointUId == '') {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text("错误"),
+          content: Text("创建失败，操作数据库失败！"),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text("确定"),
+            ),
+          ],
+        ),
+      );
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      currentInspection?.testPoints.add(
+        TestPoint(name: pointName, uId: strTestPointUId),
+      );
+    });
+    Navigator.of(context).pop();
+    */
   }
 
   // --- 逻辑方法 ---
