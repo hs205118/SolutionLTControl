@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'inspection_base_widget.dart';
 
 class InspectionTestPointWidget extends InspectionBaseWidget {
-  const InspectionTestPointWidget({super.key, required super.multi});
+  const InspectionTestPointWidget({super.key});
 
   @override
   State<InspectionTestPointWidget> createState() =>
@@ -15,6 +15,6 @@ class _InspectionTestPointWidgetState
   @override
   Widget build(BuildContext context) {
     // TODO: implement build
-    throw UnimplementedError();
+    return Text("123");
   }
 }
