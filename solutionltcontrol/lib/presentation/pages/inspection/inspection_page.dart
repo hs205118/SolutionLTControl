@@ -15,6 +15,7 @@ import 'package:permission_handler/permission_handler.dart'
     hide PermissionStatus;
 
 import '../../../services/communication/multi_comm_manager.dart';
+import 'inspection_view_model.dart';
 import 'models/inspection_models.dart';
 import 'widgets/inspection_base_infomation_widget.dart';
 import 'widgets/inspection_test_point_widget.dart';
@@ -44,6 +45,7 @@ class _InspectionPageState extends State<InspectionPage>
     super.dispose();
   }
 
+  // ...existing code...
   @override
   Widget build(BuildContext context) {
     // 3. 这里就是“提供 ChangeNotifierProvider” 的地方
@@ -58,25 +60,72 @@ class _InspectionPageState extends State<InspectionPage>
       ),
       // `ChangeNotifierProvider` 的 child 是页面的实际UI
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text("巡检管理"),
-          bottom: TabBar(
-            controller: _tabController, // 将 controller 关联到 TabBar
-            tabs: const [
-              Tab(text: "基本信息"),
-              Tab(text: "测试点"),
-            ],
-          ),
-        ),
-        body: TabBarView(
-          controller: _tabController, // 将 controller 关联到 TabBarView
-          children: [
-            // 子Widget现在可以直接从 Provider 获取 ViewModel，不再需要手动传递 multi
-            const InspectionBaseInfomationWidget(),
-            const InspectionTestPointWidget(),
-          ],
+        appBar: AppBar(title: Text('巡检管理'), elevation: 0),
+        body: Consumer<InspectionViewModel>(
+          builder: (context, vm, child) {
+            // 使用 ViewModel 中的 currentInspection
+            return vm.currentInspection == null
+                ? _buildInitialView(vm)
+                : _buildInspectionView(vm);
+          },
         ),
       ),
     );
   }
+
+  // 初始页面视图（改为接收 ViewModel）
+  Widget _buildInitialView(InspectionViewModel vm) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.assignment_add,
+            size: 100,
+            color: Theme.of(context).primaryColor,
+          ),
+          SizedBox(height: 20),
+          ElevatedButton.icon(
+            onPressed: () {
+              // 使用 ViewModel 创建新巡检（如果 ViewModel 提供此方法）
+              vm.createNewInspection();
+            },
+            icon: Icon(Icons.add),
+            label: Text('新建巡检'),
+            style: ElevatedButton.styleFrom(
+              padding: EdgeInsets.symmetric(horizontal: 30, vertical: 15),
+              textStyle: TextStyle(fontSize: 18),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 巡检页面视图（改为接收 ViewModel，方便在内部使用 vm）
+  Widget _buildInspectionView(InspectionViewModel vm) {
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          const TabBar(
+            tabs: [
+              Tab(text: "基本信息"),
+              Tab(text: "测试点"),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                InspectionBaseInfomationWidget(),
+                InspectionTestPointWidget(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ...existing code...
 }

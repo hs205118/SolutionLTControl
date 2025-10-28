@@ -17,6 +17,11 @@ class InspectionBaseInfomationWidget extends InspectionBaseWidget {
 class _InspectionBaseInfomationWidgetState
     extends InspectionBaseWidgetState<InspectionBaseInfomationWidget> {
   //基本信息区域 - 修改为上下布局
+
+  final _nameController = TextEditingController();
+  final _inspectorController = TextEditingController();
+  final _addressController = TextEditingController();
+
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<InspectionViewModel>();
@@ -63,7 +68,7 @@ class _InspectionBaseInfomationWidgetState
           Column(
             children: [
               TextField(
-                controller: viewModel.nameController,
+                controller: _nameController,
                 style: TextStyle(fontSize: 16),
                 decoration: InputDecoration(
                   labelText: '巡检名称',
@@ -79,7 +84,7 @@ class _InspectionBaseInfomationWidgetState
               ),
               SizedBox(height: 16),
               TextField(
-                controller: viewModel.inspectorController,
+                controller: _inspectorController,
                 style: TextStyle(fontSize: 16),
                 decoration: InputDecoration(
                   labelText: '巡检人姓名',
@@ -95,7 +100,7 @@ class _InspectionBaseInfomationWidgetState
               ),
               SizedBox(height: 16),
               TextField(
-                controller: viewModel.addressController,
+                controller: _addressController,
                 style: TextStyle(fontSize: 16),
                 decoration: InputDecoration(
                   labelText: '巡检地址',
