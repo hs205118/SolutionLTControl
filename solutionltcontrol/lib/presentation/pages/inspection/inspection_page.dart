@@ -16,16 +16,61 @@ import 'package:permission_handler/permission_handler.dart'
 
 import '../../../services/communication/multi_comm_manager.dart';
 import 'models/inspection_models.dart';
+import 'widgets/inspection_base_infomation_widget.dart';
+import 'widgets/inspection_test_point_widget.dart';
 
 class InspectionPage extends StatefulWidget {
   final MultiCommManager multi;
 
-  const InspectionPage({super.key, required this.multi});
+  const InspectionPage({Key? key, required this.multi}) : super(key: key);
+
   @override
-  _InspectionPageState createState() => _InspectionPageState();
+  State<InspectionPage> createState() => _InspectionPageState();
 }
 
-class _InspectionPageState extends State<InspectionPage> {
+class _InspectionPageState extends State<InspectionPage>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text("巡检管理"),
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: "基本信息"),
+              Tab(text: "测试点"),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            InspectionBaseInfomationWidget(multi: widget.multi),
+            //ScanNetworkWidget(multi: widget.multi),
+            InspectionTestPointWidget(multi: widget.multi),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InspectionPageState2 extends State<InspectionPage> {
   String? selectedDevice = "";
 
   ///当前创建的巡检Id
