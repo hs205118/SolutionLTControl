@@ -34,14 +34,8 @@ class InspectionViewModel extends ChangeNotifier {
 
   int? _currentCollectingPointIndex;
 
-  final nameController = TextEditingController();
-  final inspectorController = TextEditingController();
-  final addressController = TextEditingController();
-
   final ImagePicker _picker = ImagePicker();
   final Location _location = Location();
-
-  // --- 逻辑方法 ---
 
   // 加载最近一次未完成的巡检记录
   Future<void> _loadLastUnfinishedInspection() async {
@@ -50,19 +44,89 @@ class InspectionViewModel extends ChangeNotifier {
     // 注意：所有 setState({...}) 都替换为 notifyListeners()
     // 例如:
     // setState(() { ... }); -> _currentInspection = ...; notifyListeners();
+
+    try {
+      // 获取状态为0的最近一次巡检记录
+      final unfinishedInspection = await _processor
+          .getLastUnfinishedInspection();
+
+      if (unfinishedInspection != null) {
+        _strInspectionUId = unfinishedInspection['id'] ?? '';
+        _currentInspection = InspectionInfo(
+          time: DateTime.parse(
+            unfinishedInspection['time'] ?? DateTime.now().toIso8601String(),
+          ),
+        );
+
+        //_nameController.text = unfinishedInspection['name'] ?? '';
+        //_inspectorController.text = unfinishedInspection['inspector'] ?? '';
+        //_addressController.text = unfinishedInspection['address'] ?? '';
+
+        // 如果有照片路径，加载照片
+        if (unfinishedInspection['photo'] != null &&
+            unfinishedInspection['photo'].toString().isNotEmpty) {
+          final photoFile = File(unfinishedInspection['photo']);
+          if (photoFile.existsSync()) {
+            currentInspection!.photo = photoFile;
+          }
+        }
+
+        // 加载测试点和测试数据
+        //await _loadTestPointsForInspection(strInspectionUId);
+
+        //通知UI去刷新数据
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint("加载未完成巡检记录失败: $e");
+    }
+
     _setLoading(false);
   }
 
+  // --- 逻辑方法 ---
+
+  // 保存巡检基本信息
+  Future<void> saveInspectionInfo() async {
+    /*
+    if (strInspectionUId.isEmpty) return;
+
+    final processor = context.read<SimpleDataProcessor>();
+
+    // 构造要保存的数据
+    Map<String, dynamic> inspectionData = {
+      'name': _nameController.text,
+      'inspector': _inspectorController.text,
+      'address': _addressController.text,
+      'photo': currentInspection?.photo?.path ?? '',
+    };
+
+    // 调用数据处理器保存信息
+    try {
+      await processor.updateInspection(strInspectionUId, inspectionData);
+      debugPrint("保存巡检信息成功");
+    } catch (e) {
+      debugPrint("保存巡检信息失败: $e");
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('保存失败: $e')));
+    }
+    */
+  }
+
   // 创建新巡检
-  Future<void> createNewInspection() async {
-    // ... (从 inspection_page.dart 剪切 _createNewInspection 的全部逻辑)
-    // ...
+  Future<bool> createNewInspection() async {
+    //添加一条数据到数据库，状态为0
+    _strInspectionUId = await _processor.createInspection();
+    if (_strInspectionUId == '') {
+      return false;
+    }
+    //创建一个巡检成功
     _currentInspection = InspectionInfo(time: DateTime.now());
-    nameController.clear();
-    inspectorController.clear();
-    addressController.clear();
     _currentCollectingPointIndex = null;
     notifyListeners();
+
+    return true;
   }
 
   // 拍照并添加水印
@@ -111,9 +175,6 @@ class InspectionViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
-    nameController.dispose();
-    inspectorController.dispose();
-    addressController.dispose();
     super.dispose();
   }
 }
