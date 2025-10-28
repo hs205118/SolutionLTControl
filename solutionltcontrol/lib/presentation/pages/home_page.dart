@@ -34,7 +34,7 @@ class _HomePageState extends State<HomePage> {
     final List<Widget> _pages = [
       Center(child: ScanPage(multi: widget.pipeline.multiManager)),
       Center(child: DeviceMonitorScreen()),
-      Center(child: InspectionPage()),
+      Center(child: InspectionPage(multi: widget.pipeline.multiManager)),
       Center(child: ReportPage(multi: widget.pipeline.multiManager)),
       Center(child: ProfilePage(multi: widget.pipeline.multiManager)),
     ];

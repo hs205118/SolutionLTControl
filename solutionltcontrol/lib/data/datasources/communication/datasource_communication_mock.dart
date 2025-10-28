@@ -23,7 +23,8 @@ class DataSourceCommunicationMock extends DataSourceCommunicationBase {
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       _nSimulateCount++;
       //模拟40个数据包就给UI推送断开操作
-      if (_nSimulateCount > 10) {
+      //目前只是 发动机转速表  =>RPM 来测试这个逻辑
+      if (curMtType == 0x01 && curDtType == 113 && _nSimulateCount > 10) {
         disconnectSub();
         connectionController.add(
           ConnectionEvent(
