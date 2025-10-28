@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'connection.dart';
 import '../../models/device_type.dart';
+import 'package:uuid/uuid.dart';
 
 enum CommStatus {
   connected, // 已连接了
@@ -42,8 +43,12 @@ abstract class ICommManager {
   //true: 可用，false:不可用
   Future<bool> isConnected();
 
+  //为每一个对象创建一个guid
+  String commManagerId = Uuid().v4();
+
   /// 如果该 manager 有向外统一事件（例如 server 层整合），也可以提供
   /// Stream<ConnectionData> get aggregatedData;
+  ///
 }
 
 mixin CommStatusMixin on ICommManager {
