@@ -71,10 +71,17 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
           // 转发事件
           _eventController.add(ev);
           // 根据事件更新 manager.status
-          // 如果是远程主动断开，才更新
-          if (ev.connected == false && ev.disconnectByRemote == true) {
-            //状态标记为停止，可以再去连接
-            status = CommStatus.stoped;
+          if (ev.connected == false) {
+            if (ev.disconnectByRemote == true) {
+              //状态标记为停止，可以再去连接
+              status = CommStatus.stoped;
+            } else {
+              //主动断开
+              status = CommStatus.disconnectedAfterConnected;
+            }
+          } else if (ev.connected == true) {
+            //连接成功
+            status = CommStatus.connected;
           }
           //其他的都是主动状态则暂时不在此处处理
         },
@@ -91,6 +98,7 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
       print('GenericCommManager 启动失败');
       return false;
     }
+
     //所有连接都重置，只是id不变化
     Connection connection = Connection(
       //为每个连接创建一个id
