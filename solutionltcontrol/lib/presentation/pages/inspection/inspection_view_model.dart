@@ -32,6 +32,8 @@ class InspectionViewModel extends ChangeNotifier {
 
   WatermarkHelp _watermarkHelp = WatermarkHelp();
 
+  int? currentCollectingPointIndex; // 当前正在采集的测试点索引
+
   InspectionViewModel(this._processor, this._multi) {
     //初始化加载数据
     _loadLastUnfinishedInspection();
@@ -271,20 +273,49 @@ class InspectionViewModel extends ChangeNotifier {
   // --- 逻辑方法 ---
 
   // 添加测试点
-  Future<void> createTestPoint(String pointName) async {
-    // ... (从 inspection_page.dart 剪切 _createTestPoint 的全部逻辑)
-    // ...
-    // setState(() { ... }); -> _currentInspection?.testPoints.add(...); notifyListeners();
+  Future<bool> createTestPoint(String pointName) async {
+    if (pointName.isEmpty) {
+      return false;
+    }
+    if (_currentInspection == null || _currentInspection!.uid.isEmpty) {
+      return false;
+    }
+    String strTestPointUId = await _processor.createTestPoint(
+      _currentInspection!.uid,
+      pointName,
+    );
+    if (strTestPointUId == '') {
+      return false;
+    }
+    currentInspection?.testPoints.add(
+      TestPoint(name: pointName, uId: strTestPointUId),
+    );
+    notifyListeners();
+    return true;
   }
 
   // 开始/停止数据收集
   void toggleDataCollection(int pointIndex) {
-    // ... (从 inspection_page.dart 剪切 _toggleDataCollection 的全部逻辑)
-    // ...
-    // setState(() { ... }); -> ...; notifyListeners();
-    //if (point.isCollecting) {
-    // _collectDataFromDevice(pointIndex);
-    //}
+    final point = currentInspection!.testPoints[pointIndex];
+
+    if (point.isCollecting) {
+      // 如果当前测试点正在采集，则停止
+      point.isCollecting = false;
+      currentCollectingPointIndex = null;
+    } else {
+      // 如果当前有其他测试点正在采集，先停止它们
+      if (currentCollectingPointIndex != null) {
+        currentInspection!
+                .testPoints[currentCollectingPointIndex!]
+                .isCollecting =
+            false;
+      }
+
+      // 开始当前测试点的采集
+      point.isCollecting = true;
+      currentCollectingPointIndex = pointIndex;
+      _collectDataFromDevice(pointIndex);
+    }
   }
 
   // 从设备采集数据
