@@ -55,6 +55,7 @@ abstract class DataSourceCommunicationBase {
     } finally {
       isConnected = false;
       // 主动断开时发出事件
+      debugPrint("推送主动断开的消息");
       connectionController.add(
         ConnectionEvent(
           false,

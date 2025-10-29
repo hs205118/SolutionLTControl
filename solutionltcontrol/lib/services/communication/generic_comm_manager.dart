@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 
 import '../../data/datasources/communication/connection.dart';
@@ -66,16 +67,28 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
           // 转发事件
           _eventController.add(ev);
           // 根据事件更新 manager.status
+
           if (ev.connected == false) {
             if (ev.disconnectByRemote == true) {
+              debugPrint("收到远程断开消息");
               //状态标记为停止，可以再去连接
               status = CommStatus.stoped;
             } else {
+              debugPrint("收到用户主动断开消息");
               //主动断开
               status = CommStatus.disconnectedAfterConnected;
             }
+            try {
+              _client = null;
+              _connController.close();
+              _clientEventSub?.cancel();
+              _clientEventSub = null;
+            } catch (ex) {}
+
+            //其他资源先不释放
           } else if (ev.connected == true) {
             //连接成功
+            debugPrint("收到连接成功消息");
             status = CommStatus.connected;
           }
           //其他的都是主动状态则暂时不在此处处理
@@ -112,11 +125,8 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
   Future<void> disconnect() async {
     //断开连接资源，但是对象保留因为要查看数据
     await _client?.disconnect();
-    _client = null;
-    _connController.close();
-    await _clientEventSub?.cancel();
-    _clientEventSub = null;
-    //其他资源先不释放
+    //其他的释放放到 _clientEventSub 收到断开消息那去处理
+    //不然收不到断开消息
   }
 
   @override
