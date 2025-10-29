@@ -18,7 +18,6 @@ class InspectionTestPointWidget extends InspectionBaseWidget {
 class _InspectionTestPointWidgetState
     extends InspectionBaseWidgetState<InspectionTestPointWidget> {
   String? selectedDevice = "";
-  int? currentCollectingPointIndex; // 当前正在采集的测试点索引
 
   @override
   Widget build(BuildContext context) {
@@ -28,16 +27,16 @@ class _InspectionTestPointWidgetState
       children: [
         // 标题
         Container(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           alignment: Alignment.centerLeft,
-          child: Text(
+          child: const Text(
             '测试点数据',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
         ),
         // 设备选择和按钮区域
         Container(
-          padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(
             children: [
               // 第一行：设备选择下拉框
@@ -45,7 +44,7 @@ class _InspectionTestPointWidgetState
                 children: [
                   Expanded(
                     child: DropdownButtonFormField<String>(
-                      decoration: InputDecoration(
+                      decoration: const InputDecoration(
                         labelText: '选择数据源设备',
                         labelStyle: TextStyle(fontSize: 12),
                         border: OutlineInputBorder(),
@@ -69,7 +68,7 @@ class _InspectionTestPointWidgetState
                             );
                           })
                           .toList(),
-                      value:
+                      initialValue:
                           (selectedDevice != null && selectedDevice!.isNotEmpty)
                           ? selectedDevice
                           : null,
@@ -83,25 +82,32 @@ class _InspectionTestPointWidgetState
                   ),
                 ],
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               // 第二行：操作按钮
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: _addTestPoint,
-                      icon: Icon(Icons.add, size: 16),
-                      label: Text('添加测试点', style: TextStyle(fontSize: 12)),
+                      onPressed: () {
+                        _addTestPoint(viewModel);
+                      },
+                      icon: const Icon(Icons.add, size: 16),
+                      label: const Text(
+                        '添加测试点',
+                        style: TextStyle(fontSize: 12),
+                      ),
                       style: ElevatedButton.styleFrom(
-                        padding: EdgeInsets.symmetric(vertical: 8),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
                       ),
                     ),
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: _addTestPoint,
+                      onPressed: () {
+                        _addTestPoint(viewModel);
+                      },
                       icon: Icon(Icons.add, size: 16),
                       label: Text('导入测试点', style: TextStyle(fontSize: 12)),
                       style: ElevatedButton.styleFrom(
@@ -155,7 +161,8 @@ class _InspectionTestPointWidgetState
   // 测试点卡片
   Widget _buildTestPointCard(InspectionViewModel viewModel, int index) {
     final point = viewModel.currentInspection!.testPoints[index];
-    final isCurrentlyCollecting = currentCollectingPointIndex == index;
+    final isCurrentlyCollecting =
+        viewModel.currentCollectingPointIndex == index;
 
     return Card(
       margin: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -283,9 +290,8 @@ class _InspectionTestPointWidgetState
     );
   }
 
-  void _addTestPoint() {
-    final viewModel = context.watch<InspectionViewModel>();
-
+  void _addTestPoint(InspectionViewModel viewModel) {
+    debugPrint("添加测试点按钮点击");
     showDialog(
       context: context,
       builder: (BuildContext context) {
@@ -305,13 +311,33 @@ class _InspectionTestPointWidgetState
               child: Text('取消'),
             ),
             ElevatedButton(
-              onPressed: () => viewModel.createTestPoint(pointName),
+              onPressed: () => _createTestPoint(viewModel, pointName),
               child: Text('添加'),
             ),
           ],
         );
       },
     );
+  }
+
+  void _createTestPoint(InspectionViewModel viewModel, String pointName) async {
+    bool bSuccess = await viewModel.createTestPoint(pointName);
+    Navigator.of(context).pop();
+    if (!bSuccess) {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text("错误"),
+          content: Text("创建失败，操作数据库失败！"),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text("确定"),
+            ),
+          ],
+        ),
+      );
+    }
   }
 
   // 删除测试数据
@@ -346,20 +372,20 @@ class _InspectionTestPointWidgetState
       if (point.isCollecting) {
         // 如果当前测试点正在采集，则停止
         point.isCollecting = false;
-        currentCollectingPointIndex = null;
+        viewModel.currentCollectingPointIndex = null;
       } else {
         // 如果当前有其他测试点正在采集，先停止它们
-        if (currentCollectingPointIndex != null) {
+        if (viewModel.currentCollectingPointIndex != null) {
           viewModel
                   .currentInspection!
-                  .testPoints[currentCollectingPointIndex!]
+                  .testPoints[viewModel.currentCollectingPointIndex!]
                   .isCollecting =
               false;
         }
 
         // 开始当前测试点的采集
         point.isCollecting = true;
-        currentCollectingPointIndex = pointIndex;
+        viewModel.currentCollectingPointIndex = pointIndex;
         _collectDataFromDevice(viewModel, pointIndex);
       }
     });
@@ -375,12 +401,12 @@ class _InspectionTestPointWidgetState
 
     while (point.isCollecting &&
         mounted &&
-        currentCollectingPointIndex == pointIndex) {
+        viewModel.currentCollectingPointIndex == pointIndex) {
       await Future.delayed(const Duration(seconds: 2));
 
       if (point.isCollecting &&
           mounted &&
-          currentCollectingPointIndex == pointIndex) {
+          viewModel.currentCollectingPointIndex == pointIndex) {
         try {
           // 检查是否有选择的设备
           if (selectedDevice == null || selectedDevice!.isEmpty) {

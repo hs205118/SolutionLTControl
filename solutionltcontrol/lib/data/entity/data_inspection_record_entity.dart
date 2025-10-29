@@ -53,9 +53,7 @@ class DataInspectionRecordEntity extends BaseEntity {
     super.fromMap(map);
     dataInsepectionClassificationUid = map['dataInsepectionClassificationUid'];
     photo = map['photo'];
-    inspectionTime = map['inspectionTime'] != null
-        ? DateTime.parse(map['inspectionTime'])
-        : null;
+    inspectionTime = parseDateTime(map['inspectionTime']);
     location = map['location'];
     inspecetionPerson = map['inspecetionPerson'];
     inspecetionName = map['inspecetionName'];
