@@ -19,7 +19,6 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
   DataSourceCommunicationBase? _client;
 
   ///当前的连接在restart的时候不用重新创建
-  String _lastId = '';
   final DeviceType type;
   final _uuid = Uuid();
 
@@ -28,7 +27,7 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
 
   @override
   Future<void> init(Map<String, dynamic> config) async {
-    _lastId = _uuid.v4();
+    connectionId = _uuid.v4();
     _config.addAll(config);
   }
 
@@ -102,7 +101,7 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
     //所有连接都重置，只是id不变化
     Connection connection = Connection(
       //为每个连接创建一个id
-      id: _lastId,
+      connectionId: connectionId,
       bytesStream: _client!.dataStream,
       sendFn: _client!.send,
       disconnectFn: _client!.disconnect,

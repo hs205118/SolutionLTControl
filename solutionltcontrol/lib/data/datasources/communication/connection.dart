@@ -3,13 +3,13 @@ import 'dart:async';
 /// 单个连接（客户端）包装：统一接口
 class Connection {
   /// 针对这个连接创建一个ID
-  final String id;
+  final String connectionId;
   final Stream<List<int>> _bytesStream;
   final Future<void> Function(List<int>) sendFn;
   final Future<void> Function() disconnectFn;
 
   Connection({
-    required this.id,
+    required this.connectionId,
     required Stream<List<int>> bytesStream,
     required this.sendFn,
     required this.disconnectFn,

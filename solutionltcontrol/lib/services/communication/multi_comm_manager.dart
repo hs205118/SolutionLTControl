@@ -108,11 +108,11 @@ class MultiCommManager {
           print("new recv data:");
           print(bytes);
           _controller.add(
-            ConnectionData(connectionId: connection.id, bytes: bytes),
+            ConnectionData(connectionId: connection.connectionId, bytes: bytes),
           );
         },
         onError: (e) {
-          print('connection ${connection.id} bytes error: $e');
+          print('connection ${connection.connectionId} bytes error: $e');
         },
         onDone: () {
           // 可选：发一个空/结束事件

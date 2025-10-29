@@ -44,7 +44,7 @@ abstract class ICommManager {
   Future<bool> isConnected();
 
   //为每一个对象创建一个guid
-  String commManagerId = Uuid().v4();
+  String connectionId = Uuid().v4();
 
   /// 如果该 manager 有向外统一事件（例如 server 层整合），也可以提供
   /// Stream<ConnectionData> get aggregatedData;

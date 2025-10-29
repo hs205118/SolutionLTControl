@@ -28,6 +28,7 @@ class DataStatistics {
 
 //一组数据（一个连接可能对应多个设备分组数据）
 class DeviceGroupData {
+  final String connectionId;
   final String deviceGroupId;
 
   ///这个分组对应N份数据
@@ -35,6 +36,7 @@ class DeviceGroupData {
   //对应这个分组的统计数据
   final DataStatistics stats;
   DeviceGroupData({
+    required this.connectionId,
     required this.deviceGroupId,
     required this.data,
     required this.stats,
@@ -87,6 +89,7 @@ class SimpleDataProcessor extends ChangeNotifier {
       orElse: () {
         // 如果没有，就创建新的 group
         final newGroup = DeviceGroupData(
+          connectionId: newData.connectionId,
           deviceGroupId: newData.deviceGroupId,
           data: [],
           stats: DataStatistics(),
