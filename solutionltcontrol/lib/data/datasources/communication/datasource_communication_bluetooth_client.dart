@@ -114,11 +114,6 @@ class DataSourceCommunicationBluetoothClient
   }
 
   @override
-  int getDeviceCode() {
-    return 0;
-  }
-
-  @override
   Future<void> send(List<int> data) async {
     if (!isConnected) {
       debugPrint('❌ 未连接蓝牙，无法发送数据');

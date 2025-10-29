@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:solutionltcontrol/data/models/parsed_data.dart';
+
 import '../../data/datasources/communication/connection.dart';
 import '../../data/datasources/communication/datasource_communication_base.dart';
 import '../../data/datasources/communication/i_comm_manager.dart';
@@ -39,12 +41,6 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
   @override
   String? getDeviceName() {
     return _client?.getDeviceName();
-  }
-
-  @override
-  int getDeviceCode() {
-    var vValue = _client?.getDeviceCode();
-    return vValue ?? 0;
   }
 
   @override
@@ -132,5 +128,10 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
       return false;
     }
     return _client!.isConnected;
+  }
+
+  @override
+  set lastPacket(ParsedData value) {
+    _lastPacket = value;
   }
 }

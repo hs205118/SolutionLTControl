@@ -46,11 +46,6 @@ class DataSourceCommunicationMock extends DataSourceCommunicationBase {
     return _DeviceName;
   }
 
-  @override
-  int getDeviceCode() {
-    return _deviceCode;
-  }
-
   List<int> generateMockPacket(int mtype, int dtype) {
     final random = Random();
 

@@ -61,11 +61,6 @@ class DataSourceCommunicationSocketClient extends DataSourceCommunicationBase {
   }
 
   @override
-  int getDeviceCode() {
-    return 0;
-  }
-
-  @override
   Future<void> disconnectSub() async {
     _connected = false;
     await _socket?.close();
