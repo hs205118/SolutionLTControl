@@ -68,7 +68,7 @@ class _InspectionTestPointWidgetState
                             );
                           })
                           .toList(),
-                      initialValue:
+                      value:
                           (selectedDevice != null && selectedDevice!.isNotEmpty)
                           ? selectedDevice
                           : null,
