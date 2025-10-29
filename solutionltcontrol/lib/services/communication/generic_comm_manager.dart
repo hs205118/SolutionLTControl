@@ -131,6 +131,6 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
     if (_client == null) {
       return false;
     }
-    return await _client!.isConnected;
+    return _client!.isConnected;
   }
 }

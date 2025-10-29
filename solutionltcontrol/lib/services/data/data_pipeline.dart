@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 import '../../config/config_provider.dart';
@@ -17,7 +18,7 @@ class DataPipeline {
     required this.protocolParser,
     required this.processor,
     required this.configProvider,
-  }) {}
+  });
 
   void dispose() {}
 
@@ -54,7 +55,7 @@ class DataPipeline {
         var vUnit = vUnits.isNotEmpty ? vUnits.first : null;
         if (vUnit == null) {
           // 未找到单位，跳过
-          print(
+          debugPrint(
             "未找到单位: ${p.mtypeCode} - ${p.dtypeCode} in device ${vDevice.deviceName}",
           );
           continue;
