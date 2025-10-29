@@ -17,10 +17,7 @@ class InspectionBaseInfomationWidget extends InspectionBaseWidget {
 class _InspectionBaseInfomationWidgetState
     extends InspectionBaseWidgetState<InspectionBaseInfomationWidget> {
   //基本信息区域 - 修改为上下布局
-
-  final _nameController = TextEditingController();
-  final _inspectorController = TextEditingController();
-  final _addressController = TextEditingController();
+  //对应数据
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +41,7 @@ class _InspectionBaseInfomationWidgetState
               child: currentInspection?.photo != null
                   ? ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: Image.file(
+                      child: Image.memory(
                         currentInspection!.photo!,
                         fit: BoxFit.cover,
                         width: double.infinity,
@@ -68,7 +65,7 @@ class _InspectionBaseInfomationWidgetState
           Column(
             children: [
               TextField(
-                controller: _nameController,
+                controller: viewModel.nameController,
                 style: TextStyle(fontSize: 16),
                 decoration: InputDecoration(
                   labelText: '巡检名称',
@@ -80,12 +77,11 @@ class _InspectionBaseInfomationWidgetState
                     vertical: 12,
                   ),
                 ),
-                onChanged: (value) =>
-                    viewModel.saveInspectionInfoName(_nameController.text),
+                onChanged: (value) => viewModel.saveInspectionInfoName(),
               ),
               SizedBox(height: 16),
               TextField(
-                controller: _inspectorController,
+                controller: viewModel.inspectorController,
                 style: TextStyle(fontSize: 16),
                 decoration: InputDecoration(
                   labelText: '巡检人姓名',
@@ -97,13 +93,11 @@ class _InspectionBaseInfomationWidgetState
                     vertical: 12,
                   ),
                 ),
-                onChanged: (value) => viewModel.saveInspectionInfoUserName(
-                  _inspectorController.text,
-                ),
+                onChanged: (value) => viewModel.saveInspectionInfoUserName(),
               ),
               SizedBox(height: 16),
               TextField(
-                controller: _addressController,
+                controller: viewModel.addressController,
                 style: TextStyle(fontSize: 16),
                 decoration: InputDecoration(
                   labelText: '巡检地址',
@@ -115,9 +109,7 @@ class _InspectionBaseInfomationWidgetState
                     vertical: 12,
                   ),
                 ),
-                onChanged: (value) => viewModel.saveInspectionInfoAddress(
-                  _addressController.text,
-                ),
+                onChanged: (value) => viewModel.saveInspectionInfoAddress(),
               ),
               SizedBox(height: 16),
               Container(

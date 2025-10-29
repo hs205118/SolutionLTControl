@@ -64,6 +64,7 @@ class _InspectionPageState extends State<InspectionPage>
         body: Consumer<InspectionViewModel>(
           builder: (context, vm, child) {
             // 使用 ViewModel 中的 currentInspection
+            // 如果没有历史的巡检记录，则显示创建巡检按钮否则直接显示巡检页面
             return vm.currentInspection == null
                 ? _buildInitialView(vm)
                 : _buildInspectionView(vm);
@@ -87,24 +88,7 @@ class _InspectionPageState extends State<InspectionPage>
           SizedBox(height: 20),
           ElevatedButton.icon(
             onPressed: () async {
-              // 使用 ViewModel 创建新巡检（如果 ViewModel 提供此方法）
-              bool bSuccess = await vm.createNewInspection();
-              if (!bSuccess) {
-                showDialog(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: Text("错误"),
-                    content: Text("创建失败，操作数据库失败！"),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: Text("确定"),
-                      ),
-                    ],
-                  ),
-                );
-                return;
-              }
+              await _createNewInspection(vm);
             },
             icon: Icon(Icons.add),
             label: Text('新建巡检'),
@@ -116,6 +100,27 @@ class _InspectionPageState extends State<InspectionPage>
         ],
       ),
     );
+  }
+
+  Future<void> _createNewInspection(InspectionViewModel vm) async {
+    // 使用 ViewModel 创建新巡检（如果 ViewModel 提供此方法）
+    bool bSuccess = await vm.createNewInspection();
+    if (!bSuccess) {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text("错误"),
+          content: Text("创建失败，操作数据库失败！"),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text("确定"),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
   }
 
   // 巡检页面视图（改为接收 ViewModel，方便在内部使用 vm）

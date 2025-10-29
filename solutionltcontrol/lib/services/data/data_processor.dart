@@ -144,6 +144,12 @@ class SimpleDataProcessor extends ChangeNotifier {
     return await storage.getLastUnfinishedInspection();
   }
 
+  // 获取最近一次状态为0的巡检记录
+  Future<DataInspectionRecordEntity?>
+  getLastUnfinishedInspectionEntity() async {
+    return await storage.getLastUnfinishedInspectionEntity();
+  }
+
   // 获取巡检的测试点列表
   Future<List<Map<String, dynamic>>?> getTestPointsForInspection(
     String inspectionId,
