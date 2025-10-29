@@ -1,5 +1,8 @@
 // 数据模型
 import 'dart:io';
+import 'dart:typed_data';
+
+import '../../../../data/entity/data_inspection_record_entity.dart';
 
 class TestData {
   final DateTime receiveTime;
@@ -26,7 +29,9 @@ class TestPoint {
 }
 
 class InspectionInfo {
-  File? photo;
+  String uid;
+  //照片直接内存存储数据流
+  Uint8List? photo;
   String name;
   String inspector;
   String address;
@@ -34,6 +39,7 @@ class InspectionInfo {
   List<TestPoint> testPoints;
 
   InspectionInfo({
+    this.uid = '',
     this.photo,
     this.name = '',
     this.inspector = '',
@@ -41,4 +47,18 @@ class InspectionInfo {
     required this.time,
     List<TestPoint>? testPoints,
   }) : testPoints = testPoints != null ? List.from(testPoints) : [];
+
+  // --- 添加这个工厂构造函数 ---
+  factory InspectionInfo.fromEntity(DataInspectionRecordEntity entity) {
+    return InspectionInfo(
+      uid: entity.uid ?? '',
+      name: entity.inspecetionName ?? '',
+      inspector: entity.inspecetionPerson ?? '',
+      address: entity.location ?? '',
+      time: entity.createTime ?? DateTime.now(),
+      // 直接赋值 Uint8List
+      photo: entity.photo,
+      testPoints: [], // 测试点将在后续单独加载
+    );
+  }
 }

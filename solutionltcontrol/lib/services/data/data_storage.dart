@@ -1,3 +1,4 @@
+import '../../data/entity/data_inspection_record_entity.dart';
 import '../../data/models/parsed_data.dart';
 
 abstract class BaseDataStorage {
@@ -12,6 +13,9 @@ abstract class BaseDataStorage {
 
   // 获取最近一次状态为0的巡检记录
   Future<Map<String, dynamic>?> getLastUnfinishedInspection();
+
+  // 获取最近一次状态为0的巡检记录
+  Future<DataInspectionRecordEntity?> getLastUnfinishedInspectionEntity();
 
   // 获取巡检的测试点列表
   Future<List<Map<String, dynamic>>?> getTestPointsForInspection(

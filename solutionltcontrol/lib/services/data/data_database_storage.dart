@@ -172,6 +172,30 @@ class DatabaseDataStorage implements BaseDataStorage {
     }
   }
 
+  // 获取最近一次状态为0的巡检记录
+  @override
+  Future<DataInspectionRecordEntity?>
+  getLastUnfinishedInspectionEntity() async {
+    try {
+      final maps = await _db.query(
+        'DataInspectionRecord',
+        where:
+            'inspectionStatue = 0 AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        orderBy: 'createTime DESC',
+        limit: 1,
+      );
+
+      if (maps.isNotEmpty) {
+        // 将查询到的 Map 转换为 DataInspectionRecordEntity 对象
+        return DataInspectionRecordEntity.fromMap(maps.first);
+      }
+      return null;
+    } catch (e) {
+      debugPrint("获取未完成巡检实体失败: $e");
+      return null;
+    }
+  }
+
   // 获取巡检的测试点列表
   @override
   Future<List<Map<String, dynamic>>?> getTestPointsForInspection(
