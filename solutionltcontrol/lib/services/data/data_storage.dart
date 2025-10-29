@@ -1,3 +1,5 @@
+import '../../data/entity/data_inspection_packet_entity.dart';
+import '../../data/entity/data_inspection_point_entity.dart';
 import '../../data/entity/data_inspection_record_entity.dart';
 import '../../data/models/parsed_data.dart';
 
@@ -21,9 +23,17 @@ abstract class BaseDataStorage {
   Future<List<Map<String, dynamic>>?> getTestPointsForInspection(
     String inspectionId,
   );
+  // 获取巡检的测试点列表
+  Future<List<DataInspectionPointEntity>?> getTestPointsForInspectionEntity(
+    String inspectionId,
+  );
 
   // 获取测试点的测试数据
   Future<List<Map<String, dynamic>>?> getTestDataForPoint(String testPointId);
+
+  Future<List<DataInspectionPacketEntity>?> getTestDataForPointEntity(
+    String testPointId,
+  );
 
   // 更新巡检信息
   Future<void> updateInspection(String inspectionId, Map<String, dynamic> data);

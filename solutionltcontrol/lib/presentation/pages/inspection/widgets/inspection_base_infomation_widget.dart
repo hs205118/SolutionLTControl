@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -25,7 +24,7 @@ class _InspectionBaseInfomationWidgetState
     final currentInspection = viewModel.currentInspection;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.all(16),
+      padding: const EdgeInsets.all(16),
       child: Column(
         children: [
           // 上方照片区域
@@ -47,7 +46,7 @@ class _InspectionBaseInfomationWidgetState
                         width: double.infinity,
                       ),
                     )
-                  : Column(
+                  : const Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(Icons.camera_alt, size: 60, color: Colors.grey),
@@ -60,14 +59,14 @@ class _InspectionBaseInfomationWidgetState
                     ),
             ),
           ),
-          SizedBox(height: 20),
+          const SizedBox(height: 20),
           // 下方信息表单
           Column(
             children: [
               TextField(
                 controller: viewModel.nameController,
-                style: TextStyle(fontSize: 16),
-                decoration: InputDecoration(
+                style: const TextStyle(fontSize: 16),
+                decoration: const InputDecoration(
                   labelText: '巡检名称',
                   labelStyle: TextStyle(fontSize: 14),
                   border: OutlineInputBorder(),
@@ -79,11 +78,11 @@ class _InspectionBaseInfomationWidgetState
                 ),
                 onChanged: (value) => viewModel.saveInspectionInfoName(),
               ),
-              SizedBox(height: 16),
+              const SizedBox(height: 16),
               TextField(
                 controller: viewModel.inspectorController,
-                style: TextStyle(fontSize: 16),
-                decoration: InputDecoration(
+                style: const TextStyle(fontSize: 16),
+                decoration: const InputDecoration(
                   labelText: '巡检人姓名',
                   labelStyle: TextStyle(fontSize: 14),
                   border: OutlineInputBorder(),
@@ -95,11 +94,11 @@ class _InspectionBaseInfomationWidgetState
                 ),
                 onChanged: (value) => viewModel.saveInspectionInfoUserName(),
               ),
-              SizedBox(height: 16),
+              const SizedBox(height: 16),
               TextField(
                 controller: viewModel.addressController,
-                style: TextStyle(fontSize: 16),
-                decoration: InputDecoration(
+                style: const TextStyle(fontSize: 16),
+                decoration: const InputDecoration(
                   labelText: '巡检地址',
                   labelStyle: TextStyle(fontSize: 14),
                   border: OutlineInputBorder(),
@@ -111,10 +110,13 @@ class _InspectionBaseInfomationWidgetState
                 ),
                 onChanged: (value) => viewModel.saveInspectionInfoAddress(),
               ),
-              SizedBox(height: 16),
+              const SizedBox(height: 16),
               Container(
                 width: double.infinity,
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 16,
+                ),
                 decoration: BoxDecoration(
                   border: Border.all(color: Colors.grey),
                   borderRadius: BorderRadius.circular(4),
@@ -122,10 +124,10 @@ class _InspectionBaseInfomationWidgetState
                 child: Row(
                   children: [
                     Icon(Icons.access_time, color: Colors.grey[600], size: 20),
-                    SizedBox(width: 16),
+                    const SizedBox(width: 16),
                     Text(
                       '巡检时间: ${DateFormat('yyyy-MM-dd HH:mm').format(currentInspection!.time)}',
-                      style: TextStyle(fontSize: 16),
+                      style: const TextStyle(fontSize: 16),
                     ),
                   ],
                 ),
