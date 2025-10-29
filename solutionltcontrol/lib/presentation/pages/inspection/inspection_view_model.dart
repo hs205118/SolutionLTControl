@@ -211,6 +211,11 @@ class InspectionViewModel extends ChangeNotifier {
     }
   }
 
+  Future<List<DataInspectionRecordEntity>?>
+  getTestDataForRecordImportEntity() async {
+    return await _processor.getTestDataForRecordImportEntity();
+  }
+
   //测试点
 
   // --- 状态 ---
@@ -327,6 +332,61 @@ class InspectionViewModel extends ChangeNotifier {
 
   // ... 其他所有逻辑方法 (_saveInspectionInfo, _deleteTestData, _completeInspection, _cancelInspection 等)
   // 都从 _InspectionPageState 剪切到这里，并把 setState 替换为 notifyListeners()
+
+  Future<bool> cancelInspection() async {
+    if (_currentInspection == null || _currentInspection!.uid.isEmpty) {
+      return false;
+    }
+    try {
+      // 停止所有采集
+      for (var point in currentInspection!.testPoints) {
+        point.isCollecting = false;
+      }
+      currentCollectingPointIndex = null;
+      var strInspectionUId = _currentInspection!.uid;
+      // 删除巡检数据（包括测试点和测试数据）
+      await _processor.deleteInspection(strInspectionUId);
+      _currentInspection = null;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      debugPrint("取消巡检失败: $e");
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> completeInspection() async {
+    if (_currentInspection == null || _currentInspection!.uid.isEmpty) {
+      return false;
+    }
+
+    // 停止所有数据收集
+    for (var point in currentInspection!.testPoints) {
+      point.isCollecting = false;
+    }
+    currentCollectingPointIndex = null;
+
+    // 保存巡检信息
+    currentInspection!.name = nameController.text;
+    currentInspection!.inspector = inspectorController.text;
+    currentInspection!.address = addressController.text;
+    var strInspectionUId = _currentInspection!.uid;
+    // 更新巡检状态为完成（状态改为1）
+    bool bRet = false;
+    try {
+      bRet = await _processor.submitInspection(strInspectionUId);
+      if (bRet) {
+        //成功则让UI刷新将当前显示的巡检不显示，去显示创建巡检页面
+        _currentInspection = null;
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint("完成巡检失败: $e");
+      bRet = false;
+    }
+    return bRet;
+  }
 
   void setSelectedDevice(String? deviceId) {
     _selectedDevice = deviceId;

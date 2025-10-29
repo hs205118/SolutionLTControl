@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../inspection_view_model.dart';
 import '../models/inspection_models.dart';
 import 'inspection_base_widget.dart';
+import 'inspection_test_point_select_dialog.dart';
 
 class InspectionTestPointWidget extends InspectionBaseWidget {
   const InspectionTestPointWidget({super.key});
@@ -105,8 +106,8 @@ class _InspectionTestPointWidgetState
                   const SizedBox(width: 8),
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: () {
-                        _addTestPoint(viewModel);
+                      onPressed: () async {
+                        await _importTestPoint(viewModel);
                       },
                       icon: Icon(Icons.add, size: 16),
                       label: Text('导入测试点', style: TextStyle(fontSize: 12)),
@@ -118,7 +119,9 @@ class _InspectionTestPointWidgetState
                   SizedBox(width: 8),
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: _completeInspection,
+                      onPressed: () {
+                        _completeInspection(viewModel);
+                      },
                       icon: Icon(Icons.check, size: 16),
                       label: Text('完成巡检', style: TextStyle(fontSize: 12)),
                       style: ElevatedButton.styleFrom(
@@ -130,7 +133,9 @@ class _InspectionTestPointWidgetState
                   SizedBox(width: 8),
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: _cancelInspection,
+                      onPressed: () {
+                        _cancelInspection(viewModel);
+                      },
                       icon: Icon(Icons.cancel, size: 16),
                       label: Text('取消', style: TextStyle(fontSize: 12)),
                       style: ElevatedButton.styleFrom(
@@ -320,6 +325,30 @@ class _InspectionTestPointWidgetState
     );
   }
 
+  Future<void> _importTestPoint(InspectionViewModel viewModel) async {
+    final result = await InspectionTreeDialog.show(
+      context: context,
+      fetchRecords: viewModel.getTestDataForRecordImportEntity,
+    );
+    if (result != null) {
+      setState(() {
+        //selectedResult = result;
+      });
+
+      // 显示选择结果
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '已选择: ${result.recordName}, ${result.pointUids.length}个巡检点',
+            ),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    }
+  }
+
   void _createTestPoint(InspectionViewModel viewModel, String pointName) async {
     bool bSuccess = await viewModel.createTestPoint(pointName);
     Navigator.of(context).pop();
@@ -468,11 +497,10 @@ class _InspectionTestPointWidgetState
   }
 
   // 完成巡检（提交）
-  void _completeInspection() async {
-    /*
-    if (currentInspection != null) {
+  void _completeInspection(InspectionViewModel viewModel) async {
+    if (viewModel.currentInspection != null) {
       // 检查是否有测试点
-      if (currentInspection!.testPoints.isEmpty) {
+      if (viewModel.currentInspection!.testPoints.isEmpty) {
         showDialog(
           context: context,
           builder: (BuildContext context) {
@@ -491,22 +519,8 @@ class _InspectionTestPointWidgetState
         return;
       }
 
-      // 停止所有数据收集
-      for (var point in currentInspection!.testPoints) {
-        point.isCollecting = false;
-      }
-      currentCollectingPointIndex = null;
-
-      // 保存巡检信息
-      currentInspection!.name = _nameController.text;
-      currentInspection!.inspector = _inspectorController.text;
-      currentInspection!.address = _addressController.text;
-
-      // 更新巡检状态为完成（状态改为1）
-      final processor = context.read<SimpleDataProcessor>();
-      try {
-        await processor.submitInspection(strInspectionUId);
-
+      bool bSuccess = await viewModel.completeInspection();
+      if (bSuccess) {
         showDialog(
           context: context,
           builder: (BuildContext context) {
@@ -517,10 +531,6 @@ class _InspectionTestPointWidgetState
                 ElevatedButton(
                   onPressed: () {
                     Navigator.of(context).pop();
-                    setState(() {
-                      currentInspection = null;
-                      strInspectionUId = "";
-                    });
                   },
                   child: Text('确定'),
                 ),
@@ -528,52 +538,25 @@ class _InspectionTestPointWidgetState
             );
           },
         );
-      } catch (e) {
-        debugPrint("完成巡检失败: $e");
+      } else {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('完成巡检失败: $e')));
+        ).showSnackBar(SnackBar(content: Text('完成巡检失败')));
       }
     }
-    */
   }
 
   // 取消巡检 - 删除当前巡检数据
-  void _cancelInspection() async {
-    /*
-    if (strInspectionUId.isNotEmpty) {
-      final processor = context.read<SimpleDataProcessor>();
-
-      try {
-        // 停止所有采集
-        for (var point in currentInspection!.testPoints) {
-          point.isCollecting = false;
-        }
-        currentCollectingPointIndex = null;
-
-        // 删除巡检数据（包括测试点和测试数据）
-        await processor.deleteInspection(strInspectionUId);
-
-        setState(() {
-          currentInspection = null;
-          strInspectionUId = "";
-        });
-
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('已取消巡检并删除相关数据')));
-      } catch (e) {
-        debugPrint("取消巡检失败: $e");
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('取消巡检失败: $e')));
-      }
+  void _cancelInspection(InspectionViewModel viewModel) async {
+    bool bSuccess = await viewModel.cancelInspection();
+    if (bSuccess) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('已取消巡检并删除相关数据')));
     } else {
-      setState(() {
-        currentInspection = null;
-        strInspectionUId = "";
-      });
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('取消巡检失败')));
     }
-    */
   }
 }

@@ -35,6 +35,9 @@ abstract class BaseDataStorage {
     String testPointId,
   );
 
+  ///用于导入的测试点
+  Future<List<DataInspectionRecordEntity>?> getTestDataForRecordImportEntity();
+
   // 更新巡检信息
   Future<void> updateInspection(String inspectionId, Map<String, dynamic> data);
 
