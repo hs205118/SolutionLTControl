@@ -40,6 +40,7 @@ class InspectionViewModel extends ChangeNotifier {
       var curInspectionEntity = await _processor
           .getLastUnfinishedInspectionEntity();
       if (curInspectionEntity != null) {
+        debugPrint("查询到巡检历史记录: ${curInspectionEntity.uid}");
         _currentInspection = InspectionInfo.fromEntity(curInspectionEntity);
 
         //更新UI内容
@@ -48,7 +49,7 @@ class InspectionViewModel extends ChangeNotifier {
         addressController.text = _currentInspection!.address;
       } else {
         _currentInspection = null;
-
+        debugPrint("没有查询到巡检历史记录");
         //清空UI内容
         nameController.clear();
         inspectorController.clear();
