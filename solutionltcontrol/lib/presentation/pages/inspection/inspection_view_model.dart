@@ -17,6 +17,8 @@ import 'models/inspection_models.dart';
 
 class InspectionViewModel extends ChangeNotifier {
   final SimpleDataProcessor _processor;
+  SimpleDataProcessor get currentProcessor => _processor;
+
   final MultiCommManager _multi;
   //当前UI模型管控的数据
   InspectionInfo? _currentInspection;
