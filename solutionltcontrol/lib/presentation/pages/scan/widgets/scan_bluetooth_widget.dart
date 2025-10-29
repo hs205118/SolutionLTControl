@@ -12,6 +12,7 @@ import '../../../../services/communication/generic_comm_manager.dart';
 import 'ble_device_filter.dart';
 import 'scan_base_widget.dart';
 
+// 蓝牙设备扫描组件
 class ScanBluetoothWidget extends ScanBaseWidget {
   const ScanBluetoothWidget({super.key, required super.multi});
 
@@ -536,23 +537,31 @@ class _ScanBluetoothWidgetState
           ],
         ),
         trailing: isThisDeviceConnecting
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.orange,
+            ? SizedBox(
+                width: 80,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.orange,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  TextButton(
-                    onPressed: _cancelConnection,
-                    child: const Text('取消'),
-                  ),
-                ],
+                    const SizedBox(width: 4),
+                    TextButton(
+                      onPressed: _cancelConnection,
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: const Size(40, 32),
+                      ),
+                      child: const Text('取消', style: TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ),
               )
             : canConnect
             ? ElevatedButton(
