@@ -17,12 +17,22 @@ abstract class BaseEntity {
 
   void fromMap(Map<String, dynamic> map) {
     uid = map['uid'];
-    createTime = map['createTime'] != null
-        ? DateTime.parse(map['createTime'])
-        : null;
-    updateTime = map['updateTime'] != null
-        ? DateTime.parse(map['updateTime'])
-        : null;
+    createTime = parseDateTime(map['createTime']);
+    updateTime = parseDateTime(map['updateTime']);
     deleteFlag = map['deleteFlag'];
+  }
+
+  // 辅助函数，用于安全地解析 DateTime
+  DateTime? parseDateTime(dynamic value) {
+    if (value == null) return null;
+    // 如果是整数（时间戳）
+    if (value is int) {
+      return DateTime.fromMillisecondsSinceEpoch(value);
+    }
+    // 如果是字符串
+    if (value is String) {
+      return DateTime.tryParse(value); // 使用 tryParse 避免因格式错误而崩溃
+    }
+    return null;
   }
 }
