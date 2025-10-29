@@ -186,6 +186,7 @@ class DatabaseDataStorage implements BaseDataStorage {
       );
 
       if (maps.isNotEmpty) {
+        debugPrint("查询到未完成巡检实体: ${maps.first}");
         // 将查询到的 Map 转换为 DataInspectionRecordEntity 对象
         return DataInspectionRecordEntity.fromMap(maps.first);
       }
