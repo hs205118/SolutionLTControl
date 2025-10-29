@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../inspection_view_model.dart';
+import '../models/inspection_models.dart';
 import 'inspection_base_widget.dart';
 
 class InspectionTestPointWidget extends InspectionBaseWidget {
@@ -16,6 +18,7 @@ class InspectionTestPointWidget extends InspectionBaseWidget {
 class _InspectionTestPointWidgetState
     extends InspectionBaseWidgetState<InspectionTestPointWidget> {
   String? selectedDevice = "";
+  int? currentCollectingPointIndex; // 当前正在采集的测试点索引
 
   @override
   Widget build(BuildContext context) {
@@ -141,7 +144,7 @@ class _InspectionTestPointWidgetState
           child: ListView.builder(
             itemCount: viewModel.currentInspection?.testPoints.length ?? 0,
             itemBuilder: (context, index) {
-              return _buildTestPointCard(index);
+              return _buildTestPointCard(viewModel, index);
             },
           ),
         ),
@@ -150,10 +153,8 @@ class _InspectionTestPointWidgetState
   }
 
   // 测试点卡片
-  Widget _buildTestPointCard(int index) {
-    return Text("123");
-    /*
-    final point = currentInspection!.testPoints[index];
+  Widget _buildTestPointCard(InspectionViewModel viewModel, int index) {
+    final point = viewModel.currentInspection!.testPoints[index];
     final isCurrentlyCollecting = currentCollectingPointIndex == index;
 
     return Card(
@@ -187,7 +188,7 @@ class _InspectionTestPointWidgetState
                 ElevatedButton(
                   onPressed:
                       selectedDevice != null && selectedDevice!.isNotEmpty
-                      ? () => _toggleDataCollection(index)
+                      ? () => _toggleDataCollection(viewModel, index)
                       : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: point.isCollecting
@@ -267,7 +268,7 @@ class _InspectionTestPointWidgetState
                                   color: Colors.red,
                                 ),
                                 onPressed: () =>
-                                    _deleteTestData(index, data.id),
+                                    _deleteTestData(viewModel, index, data.id),
                               ),
                             ),
                           ],
@@ -280,7 +281,6 @@ class _InspectionTestPointWidgetState
         ],
       ),
     );
-    */
   }
 
   void _addTestPoint() {
@@ -312,6 +312,133 @@ class _InspectionTestPointWidgetState
         );
       },
     );
+  }
+
+  // 删除测试数据
+  void _deleteTestData(
+    InspectionViewModel viewModel,
+    int pointIndex,
+    String dataId,
+  ) async {
+    final processor = viewModel.currentProcessor;
+
+    try {
+      await processor?.deleteTestData(dataId);
+      setState(() {
+        viewModel.currentInspection!.testPoints[pointIndex].data.removeWhere(
+          (data) => data.id == dataId,
+        );
+      });
+      debugPrint("删除测试数据成功");
+    } catch (e) {
+      debugPrint("删除测试数据失败: $e");
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('删除测试数据失败: $e')));
+    }
+  }
+
+  // 开始/停止数据收集 - 修改为只允许一个测试点同时采集
+  void _toggleDataCollection(InspectionViewModel viewModel, int pointIndex) {
+    setState(() {
+      final point = viewModel.currentInspection!.testPoints[pointIndex];
+
+      if (point.isCollecting) {
+        // 如果当前测试点正在采集，则停止
+        point.isCollecting = false;
+        currentCollectingPointIndex = null;
+      } else {
+        // 如果当前有其他测试点正在采集，先停止它们
+        if (currentCollectingPointIndex != null) {
+          viewModel
+                  .currentInspection!
+                  .testPoints[currentCollectingPointIndex!]
+                  .isCollecting =
+              false;
+        }
+
+        // 开始当前测试点的采集
+        point.isCollecting = true;
+        currentCollectingPointIndex = pointIndex;
+        _collectDataFromDevice(viewModel, pointIndex);
+      }
+    });
+  }
+
+  // 从设备采集数据 - 使用真实设备数据
+  void _collectDataFromDevice(
+    InspectionViewModel viewModel,
+    int pointIndex,
+  ) async {
+    final point = viewModel.currentInspection!.testPoints[pointIndex];
+    final processor = viewModel.currentProcessor;
+
+    while (point.isCollecting &&
+        mounted &&
+        currentCollectingPointIndex == pointIndex) {
+      await Future.delayed(const Duration(seconds: 2));
+
+      if (point.isCollecting &&
+          mounted &&
+          currentCollectingPointIndex == pointIndex) {
+        try {
+          // 检查是否有选择的设备
+          if (selectedDevice == null || selectedDevice!.isEmpty) {
+            debugPrint("未选择设备");
+            continue;
+          }
+
+          // 找到对应的设备组
+          final deviceGroupIndex = processor.listDeviceGroupData.indexWhere(
+            (device) => device.deviceGroupId == selectedDevice,
+          );
+
+          if (deviceGroupIndex == -1) {
+            debugPrint("未找到设备组");
+            continue;
+          }
+
+          final device = processor.listDeviceGroupData[deviceGroupIndex];
+
+          if (device.data.isNotEmpty) {
+            var deviceData = device.data.last;
+
+            // 从 deviceData 提取数值
+            final value = deviceData.dValue;
+
+            final testData = TestData(
+              receiveTime: DateTime.now(),
+              value: value,
+              id: DateTime.now().millisecondsSinceEpoch.toString(),
+            );
+
+            setState(() {
+              point.data.add(testData);
+            });
+
+            // 保存测试数据到数据库
+            try {
+              await processor.createTestData(
+                point.uId,
+                testData.receiveTime,
+                value,
+                testData.id,
+              );
+              debugPrint("测试数据保存成功: ${testData.value}");
+            } catch (e) {
+              debugPrint("保存测试数据失败: $e");
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text('保存测试数据失败: $e')));
+            }
+          } else {
+            debugPrint("设备数据为空");
+          }
+        } catch (e) {
+          debugPrint("获取设备数据失败: $e");
+        }
+      }
+    }
   }
 
   // 完成巡检（提交）
