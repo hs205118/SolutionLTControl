@@ -129,9 +129,4 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
     }
     return _client!.isConnected;
   }
-
-  @override
-  set lastPacket(ParsedData value) {
-    _lastPacket = value;
-  }
 }

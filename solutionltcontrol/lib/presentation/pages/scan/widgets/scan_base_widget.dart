@@ -31,7 +31,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     super.initState();
     try {
       refreshConnectedDevices();
-    } catch (e, stackTrace) {
+    } catch (e) {
       setState(() {
         _errorMessage = '初始化失败: $e';
       });
@@ -491,12 +491,14 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   @protected
   void showMessage(String msg) {
-    print('[$runtimeType] Message: $msg');
+    debugPrint('[$runtimeType] Message: $msg');
+    /*
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(msg), duration: const Duration(seconds: 3)),
       );
     }
+    */
   }
 
   String _getDeviceDisplayName(ICommManager manager) {
