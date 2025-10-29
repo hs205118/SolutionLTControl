@@ -340,30 +340,6 @@ class _InspectionTestPointWidgetState
     }
   }
 
-  // 删除测试数据
-  void _deleteTestData(
-    InspectionViewModel viewModel,
-    int pointIndex,
-    String dataId,
-  ) async {
-    final processor = viewModel.currentProcessor;
-
-    try {
-      await processor?.deleteTestData(dataId);
-      setState(() {
-        viewModel.currentInspection!.testPoints[pointIndex].data.removeWhere(
-          (data) => data.id == dataId,
-        );
-      });
-      debugPrint("删除测试数据成功");
-    } catch (e) {
-      debugPrint("删除测试数据失败: $e");
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('删除测试数据失败: $e')));
-    }
-  }
-
   // 开始/停止数据收集 - 修改为只允许一个测试点同时采集
   void _toggleDataCollection(InspectionViewModel viewModel, int pointIndex) {
     setState(() {
@@ -389,6 +365,30 @@ class _InspectionTestPointWidgetState
         _collectDataFromDevice(viewModel, pointIndex);
       }
     });
+  }
+
+  // 删除测试数据
+  void _deleteTestData(
+    InspectionViewModel viewModel,
+    int pointIndex,
+    String dataId,
+  ) async {
+    final processor = viewModel.currentProcessor;
+
+    try {
+      await processor?.deleteTestData(dataId);
+      setState(() {
+        viewModel.currentInspection!.testPoints[pointIndex].data.removeWhere(
+          (data) => data.id == dataId,
+        );
+      });
+      debugPrint("删除测试数据成功");
+    } catch (e) {
+      debugPrint("删除测试数据失败: $e");
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('删除测试数据失败: $e')));
+    }
   }
 
   // 从设备采集数据 - 使用真实设备数据
