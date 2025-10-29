@@ -30,7 +30,7 @@ class InspectionViewModel extends ChangeNotifier {
   final inspectorController = TextEditingController();
   final addressController = TextEditingController();
 
-  WatermarkHelp _watermarkHelp = WatermarkHelp();
+  final WatermarkHelper _watermarkHelp = WatermarkHelper();
 
   int? currentCollectingPointIndex; // 当前正在采集的测试点索引
 
