@@ -2,6 +2,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../../data/entity/data_inspection_packet_entity.dart';
+import '../../../../data/entity/data_inspection_point_entity.dart';
 import '../../../../data/entity/data_inspection_record_entity.dart';
 
 class TestData {
@@ -10,6 +12,14 @@ class TestData {
   final String id;
 
   TestData({required this.receiveTime, required this.value, required this.id});
+
+  factory TestData.fromEntity(DataInspectionPacketEntity entity) {
+    return TestData(
+      id: entity.uid ?? '',
+      value: entity.value ?? 0.0,
+      receiveTime: entity.createTime ?? DateTime.now(),
+    );
+  }
 }
 
 class TestPoint {
@@ -26,6 +36,16 @@ class TestPoint {
     this.isCollecting = false,
     this.isExpanded = true,
   }) : data = List.from(data);
+
+  factory TestPoint.fromEntity(DataInspectionPointEntity entity) {
+    return TestPoint(
+      uId: entity.uid ?? '',
+      name: entity.pointName ?? '',
+      data: const [],
+      isCollecting: false,
+      isExpanded: true, // 测试点将在后续单独加载
+    );
+  }
 }
 
 class InspectionInfo {

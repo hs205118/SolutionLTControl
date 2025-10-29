@@ -218,6 +218,30 @@ class DatabaseDataStorage implements BaseDataStorage {
     }
   }
 
+  @override
+  Future<List<DataInspectionPointEntity>?> getTestPointsForInspectionEntity(
+    String inspectionId,
+  ) async {
+    try {
+      final maps = await _db.query(
+        'DataInspectionPoint',
+        where:
+            'dataInspectionRecordUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        whereArgs: [inspectionId],
+        orderBy: 'pointOrder ASC',
+      );
+      List<DataInspectionPointEntity> listEntities = [];
+      for (var map in maps) {
+        listEntities.add(DataInspectionPointEntity.fromMap(map));
+      }
+
+      return listEntities;
+    } catch (e) {
+      debugPrint("获取测试点失败: $e");
+      return null;
+    }
+  }
+
   // 获取测试点的测试数据
   @override
   Future<List<Map<String, dynamic>>?> getTestDataForPoint(
@@ -233,6 +257,31 @@ class DatabaseDataStorage implements BaseDataStorage {
       );
 
       return maps;
+    } catch (e) {
+      debugPrint("获取测试数据失败: $e");
+      return null;
+    }
+  }
+
+  @override
+  Future<List<DataInspectionPacketEntity>?> getTestDataForPointEntity(
+    String testPointId,
+  ) async {
+    try {
+      final maps = await _db.query(
+        'DataInspectionPacket',
+        where:
+            'dataInspectionPointUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        whereArgs: [testPointId],
+        orderBy: 'createTime ASC',
+      );
+
+      List<DataInspectionPacketEntity> listEntities = [];
+      for (var map in maps) {
+        listEntities.add(DataInspectionPacketEntity.fromMap(map));
+      }
+
+      return listEntities;
     } catch (e) {
       debugPrint("获取测试数据失败: $e");
       return null;

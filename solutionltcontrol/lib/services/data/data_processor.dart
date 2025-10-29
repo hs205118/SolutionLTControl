@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:solutionltcontrol/core/utils/exten_utils.dart';
+import '../../data/entity/data_inspection_packet_entity.dart';
+import '../../data/entity/data_inspection_point_entity.dart';
 import '../../data/repositories/ignore_config.dart';
 import 'data_storage.dart';
 import 'dart:async';
@@ -157,11 +159,23 @@ class SimpleDataProcessor extends ChangeNotifier {
     return await storage.getTestPointsForInspection(inspectionId);
   }
 
+  Future<List<DataInspectionPointEntity>?> getTestPointsForInspectionEntity(
+    String inspectionId,
+  ) async {
+    return await storage.getTestPointsForInspectionEntity(inspectionId);
+  }
+
   // 获取测试点的测试数据
   Future<List<Map<String, dynamic>>?> getTestDataForPoint(
     String testPointId,
   ) async {
     return await storage.getTestDataForPoint(testPointId);
+  }
+
+  Future<List<DataInspectionPacketEntity>?> getTestDataForPointEntity(
+    String testPointId,
+  ) async {
+    return await storage.getTestDataForPointEntity(testPointId);
   }
 
   // 更新巡检信息

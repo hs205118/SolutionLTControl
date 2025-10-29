@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:solutionltcontrol/presentation/pages/inspection/watermark_help.dart';
 import '../../../../services/data/data_processor.dart';
 import '../../../data/datasources/communication/i_comm_manager.dart';
 import '../../../data/entity/data_inspection_record_entity.dart';
@@ -27,6 +28,8 @@ class InspectionViewModel extends ChangeNotifier {
   final inspectorController = TextEditingController();
   final addressController = TextEditingController();
 
+  WatermarkHelp _watermarkHelp = WatermarkHelp();
+
   InspectionViewModel(this._processor, this._multi) {
     //初始化加载数据
     _loadLastUnfinishedInspection();
@@ -42,6 +45,9 @@ class InspectionViewModel extends ChangeNotifier {
       if (curInspectionEntity != null) {
         debugPrint("查询到巡检历史记录: ${curInspectionEntity.uid}");
         _currentInspection = InspectionInfo.fromEntity(curInspectionEntity);
+
+        // 加载测试点和测试数据
+        await _loadTestPointsForInspection(_currentInspection!.uid);
 
         //更新UI内容
         nameController.text = _currentInspection!.name;
@@ -73,6 +79,135 @@ class InspectionViewModel extends ChangeNotifier {
 
     _setLoading(false);
   }
+
+  // 加载巡检的测试点数据
+  Future<void> _loadTestPointsForInspection(String inspectionId) async {
+    try {
+      final testPoints = await _processor.getTestPointsForInspectionEntity(
+        inspectionId,
+      );
+      _currentInspection!.testPoints.clear();
+
+      if (testPoints != null && testPoints.isNotEmpty) {
+        //更新测试点列表
+        for (var testPointData in testPoints) {
+          final testPoint = TestPoint.fromEntity(testPointData);
+
+          // 加载该测试点的测试数据
+          _loadTestDataForPoint(testPoint, testPointData.uid ?? '');
+
+          currentInspection!.testPoints.add(testPoint);
+        }
+      }
+    } catch (e) {
+      debugPrint("加载测试点数据失败: $e");
+    }
+  }
+
+  // 加载测试点的测试数据
+  Future<void> _loadTestDataForPoint(
+    TestPoint testPoint,
+    String testPointId,
+  ) async {
+    try {
+      final testDataList = await _processor.getTestDataForPointEntity(
+        testPointId,
+      );
+
+      if (testDataList != null && testDataList.isNotEmpty) {
+        for (var data in testDataList) {
+          final testData = TestData.fromEntity(data);
+          testPoint.data.add(testData);
+        }
+      }
+    } catch (e) {
+      debugPrint("加载测试数据失败: $e");
+    }
+  }
+
+  // 创建新巡检
+  Future<bool> createNewInspection() async {
+    //添加一条数据到数据库，状态为0
+    final curId = await _processor.createInspection();
+    if (curId == '') {
+      return false;
+    }
+    //创建一个巡检成功
+    _currentInspection = InspectionInfo(uid: curId, time: DateTime.now());
+    _currentCollectingPointIndex = null;
+    notifyListeners();
+
+    return true;
+  }
+
+  // 拍照并添加水印
+  Future<void> takePictureWithWatermark() async {
+    final result = await _watermarkHelp.takePictureWithWatermark();
+    // 如果用户取消了拍照或过程中发生错误，result 会是 null
+    if (result == null) {
+      debugPrint("拍照操作被取消或失败。");
+      // 可以在这里设置一个错误状态，让UI显示SnackBar
+      // e.g., setErrorMessage("拍照失败！");
+      return;
+    }
+    // 操作成功，使用返回的结果来更新 ViewModel 的状态
+    if (_currentInspection != null) {
+      _currentInspection!.photo = result.imageBytes;
+      if (addressController.text.isEmpty && result.address != "位置获取失败") {
+        addressController.text = result.address;
+      }
+
+      // 通知UI更新
+      notifyListeners();
+
+      // 将包含新照片的数据保存到数据库
+      await saveInspectionInfoPhoto();
+    }
+  }
+
+  Future<bool> saveInspectionInfoPhoto() async {
+    if (_currentInspection == null) return false;
+    Map<String, dynamic> inspectionData = {'photo': _currentInspection!.photo};
+    return await saveInspectionInfo(inspectionData);
+  }
+
+  // 保存巡检基本信息
+  Future<bool> saveInspectionInfoName() async {
+    String strName = nameController.text;
+    Map<String, dynamic> inspectionData = {'name': strName};
+    return await saveInspectionInfo(inspectionData);
+  }
+
+  ///巡检人姓名
+  Future<bool> saveInspectionInfoUserName() async {
+    String strName = inspectorController.text;
+    Map<String, dynamic> inspectionData = {'inspector': strName};
+    return await saveInspectionInfo(inspectionData);
+  }
+
+  Future<bool> saveInspectionInfoAddress() async {
+    String strAddress = addressController.text;
+    Map<String, dynamic> inspectionData = {'address': strAddress};
+    return await saveInspectionInfo(inspectionData);
+  }
+
+  Future<bool> saveInspectionInfo(Map<String, dynamic> inspectionData) async {
+    if (_currentInspection == null) return false;
+    // 调用数据处理器保存信息
+    try {
+      await _processor.updateInspection(
+        _currentInspection?.uid ?? '',
+        inspectionData,
+      );
+      debugPrint("保存巡检信息成功");
+      return true;
+    } catch (e) {
+      debugPrint("保存巡检信息失败: $e");
+      return false;
+    }
+  }
+
+  //测试点
 
   // --- 状态 ---
 
@@ -132,78 +267,6 @@ class InspectionViewModel extends ChangeNotifier {
   }
 
   // --- 逻辑方法 ---
-
-  // 保存巡检基本信息
-  Future<bool> saveInspectionInfoName() async {
-    String strName = nameController.text;
-    Map<String, dynamic> inspectionData = {'name': strName};
-    return await saveInspectionInfo(inspectionData);
-  }
-
-  ///巡检人姓名
-  Future<bool> saveInspectionInfoUserName() async {
-    String strName = inspectorController.text;
-    Map<String, dynamic> inspectionData = {'inspector': strName};
-    return await saveInspectionInfo(inspectionData);
-  }
-
-  Future<bool> saveInspectionInfoAddress() async {
-    String strAddress = addressController.text;
-    Map<String, dynamic> inspectionData = {'address': strAddress};
-    return await saveInspectionInfo(inspectionData);
-  }
-
-  Future<bool> saveInspectionInfo(Map<String, dynamic> inspectionData) async {
-    if (_currentInspection == null) return false;
-
-    //final processor = context.read<SimpleDataProcessor>();
-
-    // 构造要保存的数据
-    //Map<String, dynamic> inspectionData = {
-    //  'name': _nameController.text,
-    //  'inspector': _inspectorController.text,
-    //  'address': _addressController.text,
-    //  'photo': currentInspection?.photo?.path ?? '',
-    //};
-
-    // 调用数据处理器保存信息
-    try {
-      await _processor.updateInspection(
-        _currentInspection?.uid ?? '',
-        inspectionData,
-      );
-      debugPrint("保存巡检信息成功");
-      return true;
-    } catch (e) {
-      debugPrint("保存巡检信息失败: $e");
-      //ScaffoldMessenger.of(
-      //  context,
-      //).showSnackBar(SnackBar(content: Text('保存失败: $e')));
-      return false;
-    }
-  }
-
-  // 创建新巡检
-  Future<bool> createNewInspection() async {
-    //添加一条数据到数据库，状态为0
-    final curId = await _processor.createInspection();
-    if (curId == '') {
-      return false;
-    }
-    //创建一个巡检成功
-    _currentInspection = InspectionInfo(uid: curId, time: DateTime.now());
-    _currentCollectingPointIndex = null;
-    notifyListeners();
-
-    return true;
-  }
-
-  // 拍照并添加水印
-  Future<void> takePictureWithWatermark() async {
-    // ... (从 inspection_page.dart 剪切 _takePictureWithWatermark 的全部逻辑)
-    // ...
-    // setState(() { ... }); -> _currentInspection?.photo = ...; notifyListeners();
-  }
 
   // 添加测试点
   Future<void> createTestPoint(String pointName) async {
