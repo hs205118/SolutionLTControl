@@ -60,7 +60,7 @@ class _InspectionTestPointWidgetState
                                 mgr.getDeviceName() ??
                                 mgr.getDeviceType().toString();
                             return DropdownMenuItem<String>(
-                              value: mgr.commManagerId,
+                              value: mgr.connectionId,
                               child: Text(
                                 name,
                                 style: const TextStyle(fontSize: 14),
@@ -416,7 +416,7 @@ class _InspectionTestPointWidgetState
 
           // 找到对应的设备组
           final deviceGroupIndex = processor.listDeviceGroupData.indexWhere(
-            (device) => device.deviceGroupId == selectedDevice,
+            (device) => device.connectionId == selectedDevice,
           );
 
           if (deviceGroupIndex == -1) {
