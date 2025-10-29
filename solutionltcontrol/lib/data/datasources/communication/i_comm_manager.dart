@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:solutionltcontrol/data/models/parsed_data.dart';
+
 import 'connection.dart';
 import '../../models/device_type.dart';
 import 'package:uuid/uuid.dart';
@@ -37,14 +39,26 @@ abstract class ICommManager {
   ///获取设备名字
   String? getDeviceName();
 
-  int getDeviceCode();
-
   //有时候这个连接其实已经断开了或者正常
   //true: 可用，false:不可用
   Future<bool> isConnected();
 
   //为每一个对象创建一个guid
-  String connectionId = Uuid().v4();
+  String connectionId = const Uuid().v4();
+
+  //存储一个最新的数据包，方便后面返回code等信息
+  // ignore: avoid_init_to_null
+  ParsedData? _lastPacket = null;
+  void setLastPacket(ParsedData value) {
+    _lastPacket = value;
+  }
+
+  int getConfigDeviceCode() {
+    if (_lastPacket == null) {
+      return -1;
+    }
+    return _lastPacket!.mtypeCode;
+  }
 
   /// 如果该 manager 有向外统一事件（例如 server 层整合），也可以提供
   /// Stream<ConnectionData> get aggregatedData;

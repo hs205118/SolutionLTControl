@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'dart:io';
+import 'package:solutionltcontrol/data/models/parsed_data.dart';
+
 import '../../data/datasources/communication/connection.dart';
 import '../../data/datasources/communication/i_comm_manager.dart';
 import '../../../../data/models/device_type.dart';
@@ -141,5 +142,24 @@ class MultiCommManager {
       m.status = CommStatus.stoped;
     }
     await _controller.close();
+  }
+
+  //存储一个最新的数据包，用于后面去获取设备名字 code等信息
+  bool setManagerLastPacket(ParsedData packet) {
+    //找到connectionId对象并存储packet对象
+    var curMgr = getManagerByConnectionId(packet.connectionId);
+    if (curMgr == null) {
+      return false;
+    }
+    curMgr.setLastPacket(packet);
+    return true;
+  }
+
+  ICommManager? getManagerByConnectionId(String connectionId) {
+    try {
+      return _managers.firstWhere((m) => m.connectionId == connectionId);
+    } catch (_) {
+      return null;
+    }
   }
 }

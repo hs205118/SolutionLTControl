@@ -9,7 +9,7 @@ import '../../../../services/communication/multi_comm_manager.dart';
 class IgnoreSettingsPage extends StatefulWidget {
   final MultiCommManager multi;
 
-  const IgnoreSettingsPage({Key? key, required this.multi}) : super(key: key);
+  const IgnoreSettingsPage({super.key, required this.multi});
 
   @override
   State<IgnoreSettingsPage> createState() => _IgnoreSettingsPageState();
@@ -38,7 +38,7 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
   List<int> _getConnectedDeviceCodes() {
     try {
       return widget.multi.managers
-          .map((manager) => manager.getDeviceCode())
+          .map((manager) => manager.getConfigDeviceCode())
           .toList();
     } catch (e) {
       return [];
@@ -123,12 +123,12 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
   }
 
   void _disposeControllers() {
-    ignoreMaxValueControllers.values.forEach(
-      (controller) => controller.dispose(),
-    );
-    ignoreMinValueControllers.values.forEach(
-      (controller) => controller.dispose(),
-    );
+    for (var controller in ignoreMaxValueControllers.values) {
+      controller.dispose();
+    }
+    for (var controller in ignoreMinValueControllers.values) {
+      controller.dispose();
+    }
     ignoreMaxValueControllers.clear();
     ignoreMinValueControllers.clear();
   }

@@ -68,6 +68,8 @@ class DataPipeline {
         p.unitName = vUnit.unitName;
         p.material = vUnit.material;
 
+        multiManager.setManagerLastPacket(p);
+
         // 3) 处理（存储/统计/缓存）
         processor.process(p);
       }

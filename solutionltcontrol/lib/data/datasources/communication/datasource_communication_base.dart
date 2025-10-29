@@ -76,8 +76,6 @@ abstract class DataSourceCommunicationBase {
 
   String getDeviceName();
 
-  int getDeviceCode();
-
   void dispose() {
     connectionController.close();
     streamController.close();
