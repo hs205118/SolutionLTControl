@@ -56,6 +56,10 @@ class _ScanBluetoothWidgetState
 
   Future<void> initBluetooth() async {
     try {
+      if (Platform.isWindows) {
+        debugPrint("initBluetooth windows 未运行");
+        return;
+      }
       await checkBluetoothState();
 
       FlutterBluePlus.adapterState.listen((state) {
