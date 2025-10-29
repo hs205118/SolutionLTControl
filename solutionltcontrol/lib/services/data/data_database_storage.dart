@@ -197,6 +197,32 @@ class DatabaseDataStorage implements BaseDataStorage {
     }
   }
 
+  @override
+  Future<List<DataInspectionRecordEntity>?>
+  getTestDataForRecordImportEntity() async {
+    try {
+      final maps = await _db.query(
+        'DataInspectionRecord',
+        where:
+            'inspectionStatue != 0 AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        orderBy: 'createTime DESC',
+      );
+      List<DataInspectionRecordEntity> listEntities = [];
+      for (var map in maps) {
+        var curRecordEntity = DataInspectionRecordEntity.fromMap(map);
+        curRecordEntity.points = await getTestPointsForInspectionEntity(
+          curRecordEntity.uid,
+        );
+        listEntities.add(curRecordEntity);
+      }
+
+      return listEntities;
+    } catch (e) {
+      debugPrint("获取导入测试点名字失败: $e");
+      return null;
+    }
+  }
+
   // 获取巡检的测试点列表
   @override
   Future<List<Map<String, dynamic>>?> getTestPointsForInspection(

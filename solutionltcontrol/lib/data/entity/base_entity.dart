@@ -2,7 +2,7 @@ import 'package:uuid/uuid.dart';
 
 // 基础实体类
 abstract class BaseEntity {
-  String? uid;
+  String uid;
   DateTime? createTime;
   DateTime? updateTime;
   int? deleteFlag;

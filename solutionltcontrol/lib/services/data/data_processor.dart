@@ -181,6 +181,11 @@ class SimpleDataProcessor extends ChangeNotifier {
     return await storage.getTestDataForPointEntity(testPointId);
   }
 
+  Future<List<DataInspectionRecordEntity>?>
+  getTestDataForRecordImportEntity() async {
+    return await storage.getTestDataForRecordImportEntity();
+  }
+
   // 更新巡检信息
   Future<void> updateInspection(
     String inspectionId,
