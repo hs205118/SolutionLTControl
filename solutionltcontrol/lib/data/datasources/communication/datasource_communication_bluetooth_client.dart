@@ -106,7 +106,11 @@ class DataSourceCommunicationBluetoothClient
 
   @override
   String getDeviceName() {
-    return "xxxx";
+    try {
+      final name = _bleDevice?.name;
+      if (name != null && name.isNotEmpty) return name;
+    } catch (_) {}
+    return 'Unknown BLE Device';
   }
 
   @override
