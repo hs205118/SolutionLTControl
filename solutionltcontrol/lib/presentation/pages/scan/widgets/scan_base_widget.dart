@@ -409,10 +409,6 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   }
 
   Future<void> _disconnect(ICommManager device) async {
-    print(
-      '[$runtimeType] _disconnect called for device: ${_getDeviceDisplayName(device)}',
-    );
-
     setState(() {
       _operatingDevices[device] = true;
     });

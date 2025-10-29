@@ -34,7 +34,8 @@ class MultiCommManager {
   //只用于_managers中去维系UI还可以显示这一次连接过的设备
   Future<bool> disconnectManager(ICommManager manager) async {
     await manager.disconnect();
-    manager.status = CommStatus.disconnectedAfterConnected;
+    //不修改状态，等底层抛出断开的消息
+    //manager.status = CommStatus.disconnectedAfterConnected;
     return true;
   }
 
@@ -55,7 +56,8 @@ class MultiCommManager {
     //2.之前是远端断开的，则需要再次去真实连接
     //去再次执行连接操作，有可能这个连接还是正常的，则直接丢连接成功的消息
     if (await _startOne(manager, true)) {
-      manager.status = CommStatus.connected;
+      //等底层抛出连接成功的消息
+      //manager.status = CommStatus.connected;
       return true;
     } else {
       return false;
