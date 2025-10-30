@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import '../../../../services/data/data_processor.dart';
 import '../../../data/datasources/communication/i_comm_manager.dart';
+import '../../../data/entity/data_inspection_point_entity.dart';
 import '../../../data/entity/data_inspection_record_entity.dart';
 import '../../../services/communication/multi_comm_manager.dart';
 import 'models/inspection_models.dart';
@@ -214,6 +215,12 @@ class InspectionViewModel extends ChangeNotifier {
   Future<List<DataInspectionRecordEntity>?>
   getTestDataForRecordImportEntity() async {
     return await _processor.getTestDataForRecordImportEntity();
+  }
+
+  Future<List<DataInspectionPointEntity>?> getTestDataForPointsImportEntity(
+    String inspectionId,
+  ) async {
+    return await _processor.getTestPointsForInspectionEntity(inspectionId);
   }
 
   //测试点

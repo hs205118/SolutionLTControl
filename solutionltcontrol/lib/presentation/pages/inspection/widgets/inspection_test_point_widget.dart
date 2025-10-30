@@ -329,6 +329,7 @@ class _InspectionTestPointWidgetState
     final result = await InspectionTreeDialog.show(
       context: context,
       fetchRecords: viewModel.getTestDataForRecordImportEntity,
+      fetchPointsForRecord: viewModel.getTestDataForPointsImportEntity,
     );
     if (result != null) {
       setState(() {
