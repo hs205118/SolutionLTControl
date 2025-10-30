@@ -470,8 +470,61 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // ... (顶部的 "巡检点（多选）" 标题栏保持不变) ...
-                          // ... (请确保这部分代码还在) ...
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade100,
+                              borderRadius: const BorderRadius.only(
+                                topLeft: Radius.circular(8),
+                                topRight: Radius.circular(8),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Text(
+                                  '巡检点（多选）',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                const Spacer(),
+                                if (_currentPoints != null &&
+                                    _currentPoints!.isNotEmpty)
+                                  Row(
+                                    children: [
+                                      TextButton.icon(
+                                        icon: const Icon(
+                                          Icons.select_all,
+                                          size: 18,
+                                        ),
+                                        label: const Text('全选'),
+                                        onPressed: () => _toggleAllPoints(true),
+                                        style: TextButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
+                                        ),
+                                      ),
+                                      TextButton.icon(
+                                        icon: const Icon(
+                                          Icons.deselect,
+                                          size: 18,
+                                        ),
+                                        label: const Text('全不选'),
+                                        onPressed: () =>
+                                            _toggleAllPoints(false),
+                                        style: TextButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                              ],
+                            ),
+                          ),
                           const Divider(height: 1),
                           Expanded(
                             child: () {
@@ -511,19 +564,88 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                       onChanged: point.uid != null
                                           ? (_) => _togglePoint(point.uid!)
                                           : null,
+                                      title: Row(
+                                        children: [
+                                          Container(
+                                            width: 32,
+                                            height: 32,
+                                            decoration: BoxDecoration(
+                                              color: Colors.blue.shade100,
+                                              borderRadius:
+                                                  BorderRadius.circular(16),
+                                            ),
+                                            child: Center(
+                                              child: Text(
+                                                '${point.pointOrder ?? index + 1}',
+                                                style: TextStyle(
+                                                  color: Colors.blue.shade700,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Text(
+                                              point.pointName ?? '未命名巡检点',
+                                              style: TextStyle(
+                                                fontWeight: isSelected
+                                                    ? FontWeight.bold
+                                                    : FontWeight.normal,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      subtitle: point.pointMark != null
+                                          ? Padding(
+                                              padding: const EdgeInsets.only(
+                                                left: 44,
+                                              ),
+                                              child: Text(
+                                                point.pointMark!,
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  color: Colors.grey,
+                                                ),
+                                              ),
+                                            )
+                                          : null,
                                     ),
                                   );
                                 },
                               );
                             }(),
                           ),
-                          // ... (底部的统计信息部分保持不变，但数据源现在是 _currentPoints) ...
-                          if (selectedRecord != null && !_isLoadingPoints)
+                          // 底部统计
+                          if (selectedRecord != null &&
+                              selectedRecord!.points != null &&
+                              selectedRecord!.points!.isNotEmpty)
                             Container(
-                              // ...
-                              child: Text(
-                                '已选择 ${selectedPointUids.length} / ${_currentPoints.length} 个巡检点',
-                                // ...
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.blue.shade50,
+                                border: Border(
+                                  top: BorderSide(color: Colors.grey.shade300),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.info_outline,
+                                    size: 16,
+                                    color: Colors.blue,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    '已选择 ${selectedPointUids.length} / ${selectedRecord!.points!.length} 个巡检点',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.blue,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                         ],
