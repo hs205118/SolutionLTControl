@@ -108,6 +108,7 @@ flutter:
   assets:
     - assets/config/
     - assets/languages/
+    - assets/images/
 
   uses-material-design: true
 
