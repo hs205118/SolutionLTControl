@@ -12,6 +12,11 @@ import 'package:uuid/uuid.dart';
 /// 通用通信管理器（基于工厂类）
 class GenericCommManager extends ICommManager with CommStatusMixin {
   final Map<String, dynamic> _config;
+
+  ///在连接的时候，把该对应的这个id传递过来
+  ///用于后面推送的事件去关联具体哪个对象
+  @protected
+  final String deviceId;
   final _connController = StreamController<Connection>.broadcast();
 
   //对外暴露来自 data source 的连接事件流
@@ -25,8 +30,11 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
   final DeviceType type;
   final _uuid = Uuid();
 
-  GenericCommManager({required this.type, required Map<String, dynamic> config})
-    : _config = config;
+  GenericCommManager({
+    required this.type,
+    required this.deviceId,
+    required Map<String, dynamic> config,
+  }) : _config = config;
 
   @override
   Future<void> init(Map<String, dynamic> config) async {
@@ -42,6 +50,11 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
   @override
   String? getDeviceName() {
     return _client?.getDeviceName();
+  }
+
+  @override
+  String getDeviceId() {
+    return deviceId;
   }
 
   @override
