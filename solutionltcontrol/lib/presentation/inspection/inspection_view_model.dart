@@ -139,7 +139,6 @@ class InspectionViewModel extends ChangeNotifier {
     }
     //创建一个巡检成功
     _currentInspection = InspectionInfo(uid: curId, time: DateTime.now());
-    _currentCollectingPointIndex = null;
     notifyListeners();
 
     return true;
@@ -233,53 +232,10 @@ class InspectionViewModel extends ChangeNotifier {
   String? _selectedDevice;
   String? get selectedDevice => _selectedDevice;
 
-  int? _currentCollectingPointIndex;
-
-  final ImagePicker _picker = ImagePicker();
-  final Location _location = Location();
-
   // 加载最近一次未完成的巡检记录
 
   List<ICommManager> getInspectionSupportDevice() {
     return _multi.getManagerNotDisconnect();
-  }
-
-  // 添加测试点
-  void _createTestPoint(String pointName) async {
-    /*
-    if (pointName.isEmpty) {
-      Navigator.of(context).pop();
-      return;
-    }
-    final processor = context.read<SimpleDataProcessor>();
-    String strTestPointUId = await processor.createTestPoint(
-      strInspectionUId,
-      pointName,
-    );
-    if (strTestPointUId == '') {
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text("错误"),
-          content: Text("创建失败，操作数据库失败！"),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text("确定"),
-            ),
-          ],
-        ),
-      );
-      Navigator.of(context).pop();
-      return;
-    }
-    setState(() {
-      currentInspection?.testPoints.add(
-        TestPoint(name: pointName, uId: strTestPointUId),
-      );
-    });
-    Navigator.of(context).pop();
-    */
   }
 
   // --- 逻辑方法 ---
