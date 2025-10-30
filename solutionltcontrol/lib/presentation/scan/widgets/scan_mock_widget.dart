@@ -204,11 +204,23 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
     setState(() {
       _isConnecting = true;
     });
-
+    String strDeviceId;
+    final deviceCode = selectedDeviceConfig?.deviceCode?.toString();
+    final unitCode = selectedUnitConfig?.unitCode?.toString();
+    if (deviceCode != null &&
+        deviceCode.isNotEmpty &&
+        unitCode != null &&
+        unitCode.isNotEmpty) {
+      strDeviceId = '${deviceCode}_${unitCode}';
+    } else {
+      // 若只有一个存在则返回那个值，两个都不存在则返回空字符串
+      strDeviceId = deviceCode ?? unitCode ?? '';
+    }
     try {
       print('[_ScanMockWidgetState] Creating GenericCommManager...');
       final newManager = GenericCommManager(
         type: DeviceType.mock,
+        deviceId: strDeviceId,
         config: {
           'interval': 1000,
           "deviceName": selectedDeviceConfig?.deviceName,
@@ -306,6 +318,9 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
       }
     }
   }
+
+  @override
+  void setConnected(ICommManager mgr) {}
 
   void _onDeviceChanged(DeviceConfig? deviceConfig) {
     setState(() {

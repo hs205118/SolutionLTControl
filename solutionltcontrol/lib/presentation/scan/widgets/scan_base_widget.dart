@@ -667,6 +667,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
             // 无论连接还是断开，都刷新设备列表和 UI（会触发 build，更新按钮文本等）
             if (mounted) {
               // refreshConnectedDevices 内部会调用 setState 并同步订阅关系
+              setConnected(mgr);
               refreshConnectedDevices();
             }
 
@@ -708,6 +709,8 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     }
   }
   // ...existing code...
+
+  void setConnected(ICommManager mgr);
 
   // 取消订阅指定 manager
   void _detachManager(ICommManager mgr) {

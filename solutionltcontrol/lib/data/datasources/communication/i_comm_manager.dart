@@ -60,6 +60,10 @@ abstract class ICommManager {
     return _lastPacket!.mtypeCode;
   }
 
+  ///在连接的时候，把该对应的这个id传递过来
+  ///用于后面推送的事件去关联具体哪个对象
+  String getDeviceId();
+
   /// 如果该 manager 有向外统一事件（例如 server 层整合），也可以提供
   /// Stream<ConnectionData> get aggregatedData;
   ///

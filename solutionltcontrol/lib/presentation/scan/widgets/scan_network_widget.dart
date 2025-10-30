@@ -62,6 +62,7 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
     try {
       final newManager = GenericCommManager(
         type: DeviceType.socketClient,
+        deviceId: ip,
         config: {'host': ip, 'port': port},
       );
 
