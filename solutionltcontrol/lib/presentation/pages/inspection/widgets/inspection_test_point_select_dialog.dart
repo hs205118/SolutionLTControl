@@ -336,20 +336,43 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            padding: const EdgeInsets.all(12),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
                             decoration: BoxDecoration(
-                              color: Colors.grey.shade100,
+                              // 1. 使用主题颜色，而不是固定的灰色
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.primaryContainer.withOpacity(0.5),
                               borderRadius: const BorderRadius.only(
                                 topLeft: Radius.circular(8),
                                 topRight: Radius.circular(8),
                               ),
                             ),
-                            child: const Text(
-                              '巡检记录（单选）',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
-                              ),
+                            child: Row(
+                              // 2. 添加图标和文字，使其更具视觉吸引力
+                              children: [
+                                Icon(
+                                  Icons.article_outlined,
+                                  size: 18,
+                                  // 3. 文字和图标颜色也使用主题色，保证可读性
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onPrimaryContainer,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '巡检记录（单选）',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onPrimaryContainer,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           const Divider(height: 1),
@@ -471,9 +494,15 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            padding: const EdgeInsets.all(12),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ), // 垂直内边距可以小一些，因为按钮自带高度
                             decoration: BoxDecoration(
-                              color: Colors.grey.shade100,
+                              // 1. 使用与左侧一致的主题色
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.primaryContainer.withOpacity(0.5),
                               borderRadius: const BorderRadius.only(
                                 topLeft: Radius.circular(8),
                                 topRight: Radius.circular(8),
@@ -481,42 +510,60 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                             ),
                             child: Row(
                               children: [
-                                const Text(
+                                Icon(
+                                  Icons.checklist_rtl,
+                                  size: 18,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onPrimaryContainer,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
                                   '巡检点（多选）',
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 14,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onPrimaryContainer,
                                   ),
                                 ),
                                 const Spacer(),
-                                if (_currentPoints != null &&
-                                    _currentPoints!.isNotEmpty)
+                                // 2. 使用 FilledButton.tonal 替代 TextButton，样式更美观
+                                if (_currentPoints.isNotEmpty)
                                   Row(
                                     children: [
-                                      TextButton.icon(
+                                      FilledButton.tonalIcon(
                                         icon: const Icon(
                                           Icons.select_all,
-                                          size: 18,
+                                          size: 16,
                                         ),
                                         label: const Text('全选'),
                                         onPressed: () => _toggleAllPoints(true),
-                                        style: TextButton.styleFrom(
+                                        style: FilledButton.styleFrom(
+                                          textStyle: const TextStyle(
+                                            fontSize: 12,
+                                          ),
                                           padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
+                                            horizontal: 10,
                                           ),
                                         ),
                                       ),
-                                      TextButton.icon(
+                                      const SizedBox(width: 8),
+                                      FilledButton.tonalIcon(
                                         icon: const Icon(
                                           Icons.deselect,
-                                          size: 18,
+                                          size: 16,
                                         ),
                                         label: const Text('全不选'),
                                         onPressed: () =>
                                             _toggleAllPoints(false),
-                                        style: TextButton.styleFrom(
+                                        style: FilledButton.styleFrom(
+                                          textStyle: const TextStyle(
+                                            fontSize: 12,
+                                          ),
                                           padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
+                                            horizontal: 10,
                                           ),
                                         ),
                                       ),
