@@ -21,10 +21,18 @@ abstract class ScanBaseWidget extends StatefulWidget {
 // 基类 State
 abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   late List<ICommManager> _connectedDevices;
-  final Map<ICommManager, bool> _operatingDevices = {};
   String? _errorMessage;
   // 订阅管理：只订阅实现了 connectionEvents 的 GenericCommManager
   final Map<ICommManager, StreamSubscription<ConnectionEvent>> _mgrSubs = {};
+
+  /// 记录当前是否有设备（key）处于操作中，true 表示正在执行耗时操作，UI 会据此禁用按钮
+  final Map<ICommManager, bool> _operatingDevices = {};
+  // 当前是否存在全局互斥操作（如“正在断开设备 A”），用来阻止其他设备同时触发相似操作
+  Object? _currentOperationToken;
+  // 当前互斥操作的文字描述，会在顶部横幅中提示用户
+  String? _currentOperationLabel;
+  // 防御性定时器：若某个操作超过指定时长未释放，会自动提示并清理锁
+  Timer? _operationTimeoutTimer;
 
   @override
   void initState() {
@@ -36,6 +44,16 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
         _errorMessage = '初始化失败: $e';
       });
     }
+  }
+
+  @override
+  void dispose() {
+    for (final sub in _mgrSubs.values) {
+      sub.cancel();
+    }
+    _mgrSubs.clear();
+    _operationTimeoutTimer?.cancel();
+    super.dispose();
   }
 
   // 子类需要实现的抽象方法
@@ -147,6 +165,9 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   }
 
   Widget _buildConnectedDevicesList() {
+    // 构建“操作中提示横幅”，若返回 null 表示目前没有全局互斥操作
+    final operationBanner = _buildOperationBanner();
+
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -174,7 +195,11 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
             ],
           ),
           const SizedBox(height: 12),
-
+          // 构建“操作中提示横幅”，若返回 null 表示目前没有全局互斥操作
+          if (operationBanner != null) ...[
+            operationBanner,
+            const SizedBox(height: 12),
+          ],
           Expanded(
             child: _connectedDevices.isEmpty
                 ? const Center(
@@ -212,6 +237,95 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       ),
     );
   }
+
+  Widget? _buildOperationBanner() {
+    if (_currentOperationLabel == null) return null;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.orange.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.orange.withOpacity(0.4)),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: Colors.orange,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              '正在执行：$_currentOperationLabel，请稍候...',
+              style: const TextStyle(color: Colors.orange),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 申请全局操作锁。
+  /// - label：当前操作的文字描述
+  /// - token：标识具体设备或操作的唯一对象
+  /// 若已有其他操作占用锁，会提示用户并返回 false。
+  @protected
+  bool acquireOperationLock(
+    String label, {
+    required Object token,
+    Duration timeout = const Duration(seconds: 30),
+  }) {
+    if (!mounted) return false;
+
+    if (_currentOperationToken != null && _currentOperationToken != token) {
+      showMessage('当前正在执行“$_currentOperationLabel”，请稍后再试');
+      return false;
+    }
+
+    _currentOperationToken = token;
+    _currentOperationLabel = label;
+    _operationTimeoutTimer?.cancel();
+    _operationTimeoutTimer = Timer(timeout, () {
+      if (_currentOperationToken == token) {
+        final message = '操作“$_currentOperationLabel”超时，请重试';
+        showMessage(message);
+        releaseOperationLock(token);
+      }
+    });
+
+    setState(() {});
+    return true;
+  }
+
+  /// 释放全局操作锁。
+  /// 只有持有锁的 token 才能释放；释放后会触发界面刷新以隐藏横幅。
+  @protected
+  void releaseOperationLock(Object token) {
+    if (_currentOperationToken != token) return;
+
+    _operationTimeoutTimer?.cancel();
+    _operationTimeoutTimer = null;
+    _currentOperationToken = null;
+    _currentOperationLabel = null;
+
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  /// 当前是否存在全局互斥操作。
+  @protected
+  bool get hasActiveOperation => _currentOperationToken != null;
+
+  /// 判断给定 token 是否为当前互斥锁的持有者。
+  @protected
+  bool isOperationOwnedBy(Object token) => _currentOperationToken == token;
 
   Widget _buildDeviceActions(ICommManager device, bool isOperating) {
     return Row(
@@ -307,6 +421,17 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     // 防止重复点击
     if (_operatingDevices[device] == true) {
       showMessage("操作进行中，请稍候...");
+      return;
+    }
+
+    // 使用设备实例作为互斥锁 token；操作文本用于横幅展示
+    final token = device;
+    final actionLabel = device.status == CommStatus.connected
+        ? "暂停 ${_getDeviceDisplayName(device)}"
+        : "重连 ${_getDeviceDisplayName(device)}";
+
+    // 如果 acquire 失败说明已有其他操作占用互斥锁
+    if (!acquireOperationLock(actionLabel, token: token)) {
       return;
     }
 
@@ -409,6 +534,16 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   }
 
   Future<void> _disconnect(ICommManager device) async {
+    final token = device;
+
+    // 申请互斥锁，确保断开过程中没有其他设备触发操作
+    if (!acquireOperationLock(
+      "断开 ${_getDeviceDisplayName(device)}",
+      token: token,
+    )) {
+      return;
+    }
+
     setState(() {
       _operatingDevices[device] = true;
     });
