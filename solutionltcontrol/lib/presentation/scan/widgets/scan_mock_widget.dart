@@ -5,6 +5,7 @@ import 'package:solutionltcontrol/data/models/device_type.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
 import '../../../../data/repositories/settings_config.dart';
 import 'package:provider/provider.dart';
+import '../../../config/app_config.dart';
 import 'scan_base_widget.dart';
 
 // 模拟设备扫描组件
@@ -185,6 +186,13 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
 
     if (selectedUnitConfig == null) {
       showMessage("请选择单位配置");
+      return;
+    }
+
+    //如果当前连接设备超过指定数量则不允许连接
+    var deviceQuantity = AppConfig.instance.deviceQuantity;
+    if (connectedDevices.length >= deviceQuantity) {
+      showMessageBottom("已达到最大连接设备数量 ($deviceQuantity)，无法连接更多设备");
       return;
     }
 
