@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'widgets/report_data_collection_widget.dart';
 import 'widgets/report_data_inspection_widget.dart';
 
-import '../../../services/communication/multi_comm_manager.dart';
+import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
 class ReportPage extends StatefulWidget {
   final MultiCommManager multi;

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 
 import '../../data/datasources/communication/connection.dart';
@@ -6,7 +7,7 @@ import '../../data/datasources/communication/i_comm_manager.dart';
 import '../../../../data/models/device_type.dart';
 
 /// MultiCommManager：聚合多个 ICommManager，暴露统一 ConnectionData 流
-class MultiCommManager {
+class MultiCommManager extends ChangeNotifier {
   final List<ICommManager> _managers;
   final _controller = StreamController<ConnectionData>.broadcast();
   final List<StreamSubscription> _subs = [];

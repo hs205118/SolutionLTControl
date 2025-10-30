@@ -4,7 +4,7 @@ import 'package:solutionltcontrol/config/config_provider.dart';
 import '../../../../data/repositories/ignore_config.dart';
 import '../../../../config/config_storage_provider.dart';
 import 'package:provider/provider.dart';
-import '../../../../services/communication/multi_comm_manager.dart';
+import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
 class IgnoreSettingsPage extends StatefulWidget {
   final MultiCommManager multi;
