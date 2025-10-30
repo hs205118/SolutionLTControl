@@ -1,13 +1,15 @@
 import 'dart:typed_data';
-import 'dart:ui' as ui;
-import 'dart:ui' as img;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:image/image.dart' hide Image;
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:geocoding/geocoding.dart';
 import 'dart:io';
+
+// --- 核心修正：修改 import 语句 ---
+// 1. 移除 'dart:ui' as img;
+// 2. 将 'package:image/image.dart' 的别名设为 img
+import 'package:image/image.dart' as img;
 
 class WatermarkResult {
   Uint8List? imageBytes;
@@ -21,6 +23,93 @@ class WatermarkHelper {
 
   /// 拍照并添加水印（位置和时间）
   Future<WatermarkResult?> takePictureWithWatermark({
+    BuildContext? context,
+    bool showLoading = true,
+  }) async {
+    if (Platform.isWindows) {
+      // 如果是 Windows 平台，调用桌面版的文件选择逻辑。
+      return await _pickImageWithWatermarkForDesktop(
+        context: context,
+        showLoading: showLoading,
+      );
+    } else {
+      // 否则，调用移动端的拍照逻辑。
+      return await _takePictureWithWatermarkForMobile(
+        context: context,
+        showLoading: showLoading,
+      );
+    }
+  }
+
+  Future<WatermarkResult?> _pickImageWithWatermarkForDesktop({
+    BuildContext? context,
+    bool showLoading = true,
+  }) async {
+    try {
+      // 1. 打开文件选择器让用户选择图片。
+      if (showLoading && context != null && context.mounted) {
+        _showMessage(context, '请选择一张照片...');
+      }
+      final XFile? photo = await _picker.pickImage(
+        source: ImageSource.gallery, // 从图库选择
+        imageQuality: 85,
+      );
+
+      if (photo == null) {
+        if (context != null && context.mounted) {
+          _showMessage(context, '取消选择');
+        }
+        return null;
+      }
+
+      // 2. 显示处理中提示。
+      if (showLoading && context != null && context.mounted) {
+        _showLoadingDialog(context, '正在处理照片...');
+      }
+
+      // 3. 使用固定的模拟位置信息进行测试。
+      const String address = "Windows 模拟测试地点";
+
+      // 4. 读取照片数据。
+      Uint8List imageBytes = await photo.readAsBytes();
+
+      // 5. 添加水印。
+      Uint8List? watermarkedImage = await _addWatermark(
+        imageBytes,
+        address: address,
+      );
+
+      // 6. 关闭加载对话框。
+      if (showLoading && context != null && context.mounted) {
+        Navigator.of(context).pop();
+      }
+
+      if (watermarkedImage == null) {
+        if (context != null && context.mounted) {
+          _showMessage(context, '添加水印失败');
+        }
+        return null;
+      }
+
+      // 7. 显示成功提示。
+      if (context != null && context.mounted) {
+        _showMessage(context, '处理成功');
+      }
+
+      return WatermarkResult(imageBytes: watermarkedImage, address: address);
+    } catch (e) {
+      print('[WatermarkHelper] Desktop Error: $e');
+      if (context != null && context.mounted) {
+        // 确保关闭可能存在的加载对话框
+        if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+        _showMessage(context, '处理失败: $e');
+      }
+      return null;
+    }
+  }
+
+  /// **移动端专用**: 拍照并添加水印。
+  Future<WatermarkResult?> _takePictureWithWatermarkForMobile({
     BuildContext? context,
     bool showLoading = true,
   }) async {
@@ -38,10 +127,9 @@ class WatermarkHelper {
       if (showLoading && context != null && context.mounted) {
         _showMessage(context, '正在打开相机...');
       }
-
       final XFile? photo = await _picker.pickImage(
         source: ImageSource.camera,
-        imageQuality: 85, // 图片质量 0-100
+        imageQuality: 85,
       );
 
       if (photo == null) {
@@ -56,7 +144,7 @@ class WatermarkHelper {
         _showLoadingDialog(context, '正在处理照片...');
       }
 
-      // 4. 获取位置信息
+      // 4. 获取真实位置信息
       String address = await _getLocationAddress(context);
 
       // 5. 读取照片数据
@@ -87,15 +175,85 @@ class WatermarkHelper {
 
       return WatermarkResult(imageBytes: watermarkedImage, address: address);
     } catch (e) {
-      print('[WatermarkHelper] Error: $e');
+      print('[WatermarkHelper] Mobile Error: $e');
       if (context != null && context.mounted) {
-        // 关闭可能存在的加载对话框
-        Navigator.of(
-          context,
-          rootNavigator: true,
-        ).popUntil((route) => route.isFirst);
+        if (Navigator.of(context).canPop()) Navigator.of(context).pop();
         _showMessage(context, '拍照失败: $e');
       }
+      return null;
+    }
+  }
+
+  /// 核心私有方法：添加水印到图片。
+  Future<Uint8List?> _addWatermark(
+    Uint8List imageBytes, {
+    required String address,
+  }) async {
+    try {
+      // 解码图片
+      img.Image? image = img.decodeImage(imageBytes);
+      if (image == null) {
+        print('[WatermarkHelper] Failed to decode image');
+        return null;
+      }
+
+      // 获取当前时间
+      DateTime now = DateTime.now();
+      String timeStr =
+          '${now.year}-${now.month.toString().padLeft(2, '0')}-'
+          '${now.day.toString().padLeft(2, '0')} '
+          '${now.hour.toString().padLeft(2, '0')}:'
+          '${now.minute.toString().padLeft(2, '0')}:'
+          '${now.second.toString().padLeft(2, '0')}';
+
+      // 设置水印文字
+      String watermarkText1 = '时间: $timeStr';
+      String watermarkText2 = '地点: $address';
+
+      // --- 使用 image 包绘制水印 ---
+      // 计算字体大小和位置
+      int padding = (image.width * 0.02).toInt().clamp(10, 50);
+      int fontSize = (image.width * 0.03).toInt().clamp(20, 48);
+
+      // 为了简单起见，我们使用预设的字体大小。
+      // 注意：image 包的字体渲染能力有限，这里使用 arial_48 字体。
+      // 如果需要更复杂的字体，需要加载自定义的 .zip 字体文件。
+      final font = img.arial48;
+
+      // 绘制半透明背景
+      img.fillRect(
+        image,
+        x1: 0,
+        y1: image.height - (font.lineHeight * 2) - (padding * 2),
+        x2: image.width,
+        y2: image.height,
+        color: img.ColorRgba8(0, 0, 0, 128), // 黑色，50%透明度
+      );
+
+      // 绘制文字
+      img.drawString(
+        image,
+        watermarkText1,
+        font: font,
+        x: padding,
+        y: image.height - (font.lineHeight * 2) - padding,
+        color: img.ColorRgb8(255, 255, 255),
+      );
+
+      img.drawString(
+        image,
+        watermarkText2,
+        font: font,
+        x: padding,
+        y: image.height - font.lineHeight - padding,
+        color: img.ColorRgb8(255, 255, 255),
+      );
+
+      // 编码为JPEG
+      List<int> jpg = img.encodeJpg(image, quality: 85);
+      return Uint8List.fromList(jpg);
+    } catch (e) {
+      print('[WatermarkHelper] Add watermark error: $e');
       return null;
     }
   }
@@ -231,88 +389,6 @@ class WatermarkHelper {
     } catch (e) {
       print('[WatermarkHelper] Get location error: $e');
       return '无法获取位置';
-    }
-  }
-
-  /// 添加水印到图片
-  Future<Uint8List?> _addWatermark(
-    Uint8List imageBytes, {
-    required String address,
-  }) async {
-    try {
-      /*
-      // 解码图片
-      img.Image? image = img.decodeImage(imageBytes);
-      if (image == null) {
-        print('[WatermarkHelper] Failed to decode image');
-        return null;
-      }
-
-      // 获取当前时间
-      DateTime now = DateTime.now();
-      String timeStr =
-          '${now.year}-${now.month.toString().padLeft(2, '0')}-'
-          '${now.day.toString().padLeft(2, '0')} '
-          '${now.hour.toString().padLeft(2, '0')}:'
-          '${now.minute.toString().padLeft(2, '0')}:'
-          '${now.second.toString().padLeft(2, '0')}';
-
-      // 计算字体大小（根据图片大小自适应）
-      int fontSize = (image.width * 0.03).toInt();
-      if (fontSize < 20) fontSize = 20;
-      if (fontSize > 60) fontSize = 60;
-
-      // 设置水印文字
-      String watermarkText1 = '时间: $timeStr';
-      String watermarkText2 = '地点: $address';
-
-      // 计算水印位置（左下角，带内边距）
-      int padding = (image.width * 0.02).toInt();
-      if (padding < 10) padding = 10;
-
-      int y1 = image.height - padding - fontSize * 3;
-      int y2 = image.height - padding - fontSize;
-
-      // 绘制半透明黑色背景
-      int bgHeight = fontSize * 4;
-      for (int y = image.height - bgHeight; y < image.height; y++) {
-        for (int x = 0; x < image.width; x++) {
-          img.Color pixel = image.getPixel(x, y);
-          // 混合黑色背景（透明度50%）
-          int r = (pixel.r * 0.5).toInt();
-          int g = (pixel.g * 0.5).toInt();
-          int b = (pixel.b * 0.5).toInt();
-          image.setPixel(x, y, img.ColorRgb8(r, g, b));
-        }
-      }
-
-      // 绘制文字水印（白色）
-      img.drawString(
-        image,
-        watermarkText1,
-        font: img.arial48,
-        x: padding,
-        y: y1,
-        color: img.ColorRgb8(255, 255, 255),
-      );
-
-      img.drawString(
-        image,
-        watermarkText2,
-        font: img.arial48,
-        x: padding,
-        y: y2,
-        color: img.ColorRgb8(255, 255, 255),
-      );
-
-      // 编码为JPEG
-      List<int> jpg = img.encodeJpg(image, quality: 85);
-      return Uint8List.fromList(jpg);
-      */
-      return imageBytes;
-    } catch (e) {
-      print('[WatermarkHelper] Add watermark error: $e');
-      return null;
     }
   }
 
