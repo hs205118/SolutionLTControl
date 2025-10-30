@@ -4,7 +4,7 @@ import 'package:solutionltcontrol/config/config_provider.dart';
 import 'package:solutionltcontrol/config/config_storage_provider.dart';
 import 'package:solutionltcontrol/error_app.dart';
 import 'core/utils/log.dart';
-import 'presentation/pages/home_page.dart';
+import 'presentation/home_page.dart';
 import 'services/communication/multi_comm_manager.dart';
 import 'services/communication/parsers/protocol_parser.dart';
 import 'services/data/data_processor.dart';
