@@ -1,5 +1,6 @@
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
+import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
 import 'scan/scan_page.dart';
 import '../../../services/data/data_pipeline.dart';
@@ -10,9 +11,7 @@ import 'profile/profile_page.dart';
 import 'report/report_page.dart';
 
 class HomePage extends StatefulWidget {
-  final DataPipeline pipeline;
-
-  const HomePage({required this.pipeline, super.key});
+  const HomePage({super.key});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -29,14 +28,17 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    debugPrint('build HomePage');
     final languageProvider = context.read<LanguageProvider>();
+    final multiManager = context.read<MultiCommManager>();
+    debugPrint('MultiCommManager in HomePage: $multiManager');
 
     final List<Widget> _pages = [
-      Center(child: ScanPage(multi: widget.pipeline.multiManager)),
+      Center(child: ScanPage(multi: multiManager)),
       Center(child: DeviceMonitorScreen()),
-      Center(child: InspectionPage(multi: widget.pipeline.multiManager)),
-      Center(child: ReportPage(multi: widget.pipeline.multiManager)),
-      Center(child: ProfilePage(multi: widget.pipeline.multiManager)),
+      Center(child: InspectionPage(multi: multiManager)),
+      Center(child: ReportPage(multi: multiManager)),
+      Center(child: ProfilePage(multi: multiManager)),
     ];
 
     return Scaffold(

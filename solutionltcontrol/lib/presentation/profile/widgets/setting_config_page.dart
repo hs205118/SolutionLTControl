@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../services/communication/multi_comm_manager.dart';
+import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 import 'alarm_settings_page.dart';
 import 'ignore_settings_page.dart';
 import 'alarm_settings_page.dart';

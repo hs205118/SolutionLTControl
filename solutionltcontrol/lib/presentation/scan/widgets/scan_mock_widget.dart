@@ -3,7 +3,6 @@ import 'package:solutionltcontrol/config/config_provider.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
-import '../../../../services/communication/multi_comm_manager.dart';
 import '../../../../data/repositories/settings_config.dart';
 import 'package:provider/provider.dart';
 import 'scan_base_widget.dart';

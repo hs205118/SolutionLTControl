@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
-import '../../../../services/communication/multi_comm_manager.dart';
+import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
 class ScanNetworkWidget extends StatefulWidget {
   final MultiCommManager multi;

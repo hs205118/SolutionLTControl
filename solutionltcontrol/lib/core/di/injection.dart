@@ -1,29 +1,85 @@
 import 'package:get_it/get_it.dart';
+
+import '../../config/app_config.dart';
+import '../../config/config_provider.dart';
+import '../../config/config_storage_provider.dart';
+import '../../config/language_provider.dart';
+import '../../config/theme_provider.dart';
+import '../../config/user_provider.dart';
+import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
+import '../../services/communication/parsers/protocol_parser.dart';
+import '../../services/data/data_database_storage.dart';
+import '../../services/data/data_pipeline.dart';
+import '../../services/data/data_processor.dart';
+import '../utils/log.dart';
 //import '../../services/communication/communication_manager.dart';
 //import '../../services/data/data_processor.dart';
 //import '../../data/datasources/local/data_local_datasource.dart';
 //import '../../data/repositories/data_repository_impl.dart';
 //import '../../domain/repositories/data_repository.dart';
 
-final GetIt getIt = GetIt.instance;
+final GetIt sl = GetIt.instance;
 
 Future<void> configureDependencies() async {
-  /*
-  // 服务层
-  getIt.registerLazySingleton<CommunicationManager>(
-    () => CommunicationManager(),
+  // -------------------
+  // 1. 核心初始化任务 (按顺序执行)
+  // -------------------
+  await Log.init();
+  Log.d("Service Locator: Initialization started.", tag: "DI");
+
+  await AppConfig.instance.init();
+  sl.registerSingleton<AppConfig>(AppConfig.instance);
+  Log.d("AppConfig initialized and registered.", tag: "DI");
+
+  // -------------------
+  // 2. 注册服务和 Provider (从底层到上层)
+  // -------------------
+
+  // 外部依赖 & 核心服务
+  sl.registerLazySingleton<MultiCommManager>(() => MultiCommManager([]));
+  sl.registerLazySingleton<DatabaseDataStorage>(() => DatabaseDataStorage());
+  sl.registerLazySingleton<ProtocolParser>(() => SimpleProtocolParser());
+
+  // 配置存储 Provider (有异步初始化，所以先创建再注册)
+  final configStorageProvider = ConfigStorageProvider();
+  await configStorageProvider.initialize();
+  sl.registerSingleton<ConfigStorageProvider>(configStorageProvider);
+
+  // 数据处理器 (依赖于其他服务)
+  sl.registerLazySingleton<SimpleDataProcessor>(
+    () => SimpleDataProcessor(
+      storage: sl<DatabaseDataStorage>(),
+      configStorageProvider: sl<ConfigStorageProvider>(),
+    ),
   );
 
-  getIt.registerLazySingleton<DataProcessor>(() => DataProcessor());
+  // 其他需要异步初始化的 Provider
+  final languageProvider = LanguageProvider();
+  await languageProvider.initialize();
+  sl.registerSingleton<LanguageProvider>(languageProvider);
 
-  // 数据源层
-  getIt.registerLazySingleton<DataLocalDataSource>(
-    () => DataLocalDataSourceImpl(),
-  );
+  final configProvider = ConfigProvider();
+  await configProvider.initialize();
+  sl.registerSingleton<ConfigProvider>(configProvider);
 
-  // 仓库层
-  getIt.registerLazySingleton<DataRepository>(
-    () => DataRepositoryImpl(localDataSource: getIt<DataLocalDataSource>()),
+  // 无需异步初始化的 Provider
+  sl.registerLazySingleton<ThemeProvider>(() => ThemeProvider());
+  sl.registerLazySingleton<UserProvider>(() => UserProvider());
+
+  // -------------------
+  // 3. 注册并启动数据管道 (DataPipeline)
+  // -------------------
+  // 由于 DataPipeline 需要在启动时就开始工作，我们在这里直接创建它
+  // 并调用 start() 方法。我们也可以将它注册，以便在需要时访问。
+  final pipeline = DataPipeline(
+    multiManager: sl<MultiCommManager>(),
+    protocolParser: sl<ProtocolParser>(),
+    processor: sl<SimpleDataProcessor>(),
+    configProvider: sl<ConfigProvider>(),
   );
-  */
+  pipeline.start();
+  sl.registerSingleton<DataPipeline>(pipeline); // 注册管道实例
+  Log.d("DataPipeline created and started.", tag: "DI");
+
+  Log.d("Service Locator: All services registered.", tag: "DI");
 }

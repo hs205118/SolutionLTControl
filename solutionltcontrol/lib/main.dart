@@ -1,7 +1,9 @@
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
+import 'package:solutionltcontrol/app.dart';
 import 'package:solutionltcontrol/config/config_provider.dart';
 import 'package:solutionltcontrol/config/config_storage_provider.dart';
+import 'package:solutionltcontrol/core/di/injection.dart' as di;
 import 'package:solutionltcontrol/error_app.dart';
 import 'core/utils/log.dart';
 import 'presentation/home_page.dart';
@@ -22,79 +24,11 @@ void main() async {
   //runApp(MyAppBluetoothScan());
   //return;
   try {
-    await Log.init(); // 初始化日志文件
-    Log.d("调试日志", tag: "Init");
+    // 一行代码完成所有服务的初始化和注册
+    await di.configureDependencies();
 
-    await AppConfig.instance.init(); // 读取本地存储
-
-    // 初始化语言提供者（需要在runApp之前初始化）
-    final languageProvider = LanguageProvider();
-    if (!await languageProvider.initialize()) {
-      throw Exception("语言初始化失败");
-    }
-
-    final configProvider = ConfigProvider();
-    if (!await configProvider.initialize()) {
-      throw Exception("配置初始化失败");
-    }
-
-    final configStorageProvider = ConfigStorageProvider();
-    await configStorageProvider.initialize();
-
-    final multi = MultiCommManager([]);
-
-    final pipeline = DataPipeline(
-      multiManager: multi,
-      protocolParser: SimpleProtocolParser(),
-      processor: SimpleDataProcessor(
-        storage: DatabaseDataStorage(),
-        configStorageProvider: configStorageProvider,
-      ),
-      configProvider: configProvider,
-    );
-
-    // 启动管道（异步）
-    pipeline.start();
-
-    // 启动一个简单的 UI，用于查看部分统计（轮询读取内存）
-    final ThemeProvider themeProvider = ThemeProvider();
-    final UserProvider userProvider = UserProvider();
-
-    runApp(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider<ConfigStorageProvider>.value(
-            value: configStorageProvider,
-          ),
-          ChangeNotifierProvider<ThemeProvider>.value(value: themeProvider),
-          ChangeNotifierProvider<LanguageProvider>.value(
-            value: languageProvider,
-          ),
-          ChangeNotifierProvider<ConfigProvider>.value(value: configProvider),
-          ChangeNotifierProvider<UserProvider>.value(value: userProvider),
-          ChangeNotifierProvider<SimpleDataProcessor>.value(
-            value: pipeline.processor,
-          ),
-        ],
-        child: AnimatedBuilder(
-          animation: themeProvider,
-          builder: (context, _) {
-            return Consumer<LanguageProvider>(
-              builder: (context, langProvider, _) {
-                return MaterialApp(
-                  debugShowCheckedModeBanner: false,
-                  title: langProvider.translate('app_name'),
-                  theme: themeProvider.theme,
-                  home: HomePage(pipeline: pipeline),
-                  // 设置应用的本地化
-                  //locale: Locale(langProvider.getCurrentLocale()),
-                );
-              },
-            );
-          },
-        ),
-      ),
-    );
+    // 运行应用
+    runApp(const MyApp());
   } catch (e) {
     runApp(ErrorApp(error: e.toString()));
   }

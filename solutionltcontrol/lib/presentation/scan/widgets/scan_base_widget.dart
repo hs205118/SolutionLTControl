@@ -7,7 +7,7 @@ import 'package:solutionltcontrol/data/models/device_type.dart';
 import '../../../../data/datasources/communication/connection.dart';
 import '../../../../data/datasources/communication/datasource_communication_base.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
-import '../../../../services/communication/multi_comm_manager.dart';
+import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 import '../../../../data/repositories/settings_config.dart';
 import 'package:provider/provider.dart';
 

@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 import '../../config/config_provider.dart';
-import '../communication/multi_comm_manager.dart';
+import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 import '../communication/parsers/protocol_parser.dart';
 import '../data/data_processor.dart';
 import '../../../data/repositories/settings_config.dart';

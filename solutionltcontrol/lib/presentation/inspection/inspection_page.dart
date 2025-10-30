@@ -14,7 +14,7 @@ import 'package:provider/provider.dart';
 import 'package:permission_handler/permission_handler.dart'
     hide PermissionStatus;
 
-import '../../../services/communication/multi_comm_manager.dart';
+import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 import 'inspection_view_model.dart';
 import 'models/inspection_models.dart';
 import 'widgets/inspection_base_infomation_widget.dart';

@@ -12,7 +12,7 @@ import '../../../../services/data/data_processor.dart';
 import '../../../data/datasources/communication/i_comm_manager.dart';
 import '../../../data/entity/data_inspection_point_entity.dart';
 import '../../../data/entity/data_inspection_record_entity.dart';
-import '../../../services/communication/multi_comm_manager.dart';
+import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 import 'models/inspection_models.dart';
 import 'watermark_help.dart';
 
