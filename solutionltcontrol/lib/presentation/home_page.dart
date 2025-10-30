@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
 import 'scan/scan_page.dart';
-import '../../../services/data/data_pipeline.dart';
 import 'inspection/inspection_page.dart';
 import 'home/data_page.dart';
 import '../../config/language_provider.dart';

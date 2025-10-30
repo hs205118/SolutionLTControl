@@ -14,9 +14,14 @@ import '../../config/download_base_pack.dart';
 import '../../config/config_provider.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
+/// “我的”页面 - 应用程序的主要设置和用户信息中心。
+/// 这是一个 StatefulWidget，因为它需要管理一些内部状态，例如连续点击次数。
 class ProfilePage extends StatefulWidget {
+  /// 通信管理器实例，从父级 Widget (HomePage) 传递而来。
+  /// 用于后续可能需要与硬件设备交互的功能，例如在设置页面中。
   final MultiCommManager multi;
 
+  /// 构造函数，接收一个必需的 `multi` 参数。
   const ProfilePage({super.key, required this.multi});
 
   @override
@@ -24,19 +29,28 @@ class ProfilePage extends StatefulWidget {
   _ProfilePageState createState() => _ProfilePageState();
 }
 
+/// `ProfilePage` 的状态管理类。
 class _ProfilePageState extends State<ProfilePage> {
+  // 用于实现“连续点击10次进入隐藏设置”功能的计数器。
   int _tapCount = 0;
+  // 记录上一次点击的时间，用于判断是否重置计数器。
   DateTime? _lastTapTime;
+  // 用于存储和显示当前设置的设备数量。
   int _deviceQuantity = 1;
 
   @override
   void initState() {
     super.initState();
+    // 在 Widget 初始化时，从 AppConfig 单例中读取持久化的设备数量设置。
+    // 这确保了每次进入页面时都能显示正确的配置值。
     _deviceQuantity = AppConfig.instance.deviceQuantity;
   }
 
   @override
   Widget build(BuildContext context) {
+    // 使用 Consumer4 来同时监听四个不同的 Provider。
+    // 当 UserProvider, LanguageProvider, ThemeProvider 或 ConfigProvider 中的任何一个
+    // 调用了 notifyListeners() 时，这个 builder 函数就会被重新执行，从而更新UI。
     return Consumer4<
       UserProvider,
       LanguageProvider,
@@ -52,20 +66,21 @@ class _ProfilePageState extends State<ProfilePage> {
             configProvider,
             child,
           ) {
+            // 使用 Padding 作为根布局，为整个页面提供边距。
             return Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 用户信息卡片
+                  // 顶部区域：显示用户信息或登录提示。
                   _buildUserInfoCard(userProvider, languageProvider),
                   const SizedBox(height: 16),
 
-                  // 设置选项
+                  // 中间区域：包含所有设置选项的滚动列表。
                   Expanded(
                     child: ListView(
                       children: [
-                        // 设置
+                        // “设置”部分，包含语言、配置、主题等。
                         _buildSettingSection(
                           userProvider,
                           configProvider,
@@ -74,7 +89,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         ),
                         const SizedBox(height: 16),
 
-                        // 关于和退出
+                        // “其他”部分，包含关于和退出登录。
                         _buildOtherSection(userProvider, languageProvider),
                       ],
                     ),
@@ -86,12 +101,14 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  /// 构建用户信息卡片UI。
   Widget _buildUserInfoCard(
     UserProvider userProvider,
     LanguageProvider languageProvider,
   ) {
     return Card(
       child: InkWell(
+        // 如果用户未登录，则允许点击卡片以导航到登录页面。
         onTap: !userProvider.isLoggedIn ? () => _navigateToLogin() : null,
         child: Padding(
           padding: const EdgeInsets.all(16.0),
@@ -99,10 +116,12 @@ class _ProfilePageState extends State<ProfilePage> {
             children: [
               CircleAvatar(
                 radius: 40,
+                // 根据登录状态显示不同的背景色。
                 backgroundColor: userProvider.isLoggedIn
                     ? Theme.of(context).primaryColor
                     : Colors.grey,
                 child: Icon(
+                  // 根据登录状态显示不同的图标。
                   userProvider.isLoggedIn ? Icons.person : Icons.person_outline,
                   size: 40,
                   color: Colors.white,
@@ -110,6 +129,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               const SizedBox(height: 16),
               Text(
+                // 根据登录状态和用户名是否存在，显示不同的文本。
                 userProvider.isLoggedIn && userProvider.username != null
                     ? userProvider.username!
                     : userProvider.isLoggedIn
@@ -118,6 +138,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),
+              // 如果未登录，显示“点击登录”提示。
               if (!userProvider.isLoggedIn)
                 Text(
                   languageProvider.translate('click_to_login'),
@@ -126,6 +147,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     fontSize: 14,
                   ),
                 ),
+              // 如果已登录，显示用户名。
               if (userProvider.isLoggedIn && userProvider.username != null)
                 Text(
                   '${languageProvider.translate('logged_in_as')}: ${userProvider.username}',
@@ -138,6 +160,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  /// 构建包含多个设置项的卡片UI。
   Widget _buildSettingSection(
     UserProvider userProvider,
     ConfigProvider configProvider,
@@ -147,47 +170,47 @@ class _ProfilePageState extends State<ProfilePage> {
     return Card(
       child: Column(
         children: [
-          //顶部设置按钮
+          // “设置”标题，也是触发隐藏功能的入口。
           _buildSettingSectionSettings(languageProvider),
           const Divider(),
-          // 当前语言显示
+          // 语言切换设置。
           _buildSettingSectionLanguage(configProvider, languageProvider),
           const Divider(),
-
-          //更新配置
+          // 配置文件更新设置。
           _buildSettingSectionConfigUpdate(configProvider, languageProvider),
           const Divider(),
-
-          // 当前主题显示，点击弹出选择
+          // 配置设置入口。
           _buildSettingSectionConfigSetting(languageProvider),
           const Divider(),
-
-          //同步数据
+          // 仅在用户登录后才显示的设置项。
           if (userProvider.isLoggedIn) ...[
+            // 数据同步开关。
             _buildSettingSectionDataSync(languageProvider),
             const Divider(),
+            // 设备数量设置。
             _buildSettingSectionDeviceQtySetting(
               configProvider,
               languageProvider,
             ),
             const Divider(),
           ],
-
-          // 当前主题显示，点击弹出选择
+          // 主题切换设置。
           _buildSettingSectionCurrentTheme(themeProvider, languageProvider),
         ],
       ),
     );
   }
 
+  /// 构建“设置”标题栏，并绑定连续点击事件。
   Widget _buildSettingSectionSettings(LanguageProvider languageProvider) {
     return ListTile(
       leading: const Icon(Icons.language),
       title: Text(languageProvider.translate('settings')),
-      onTap: _onTileTap,
+      onTap: _onTileTap, // 绑定点击事件处理函数。
     );
   }
 
+  /// 构建语言切换下拉菜单和入口。
   Widget _buildSettingSectionLanguage(
     ConfigProvider configProvider,
     LanguageProvider languageProvider,
@@ -195,20 +218,21 @@ class _ProfilePageState extends State<ProfilePage> {
     return ListTile(
       title: Text(languageProvider.translate('current_language')),
       trailing: Row(
-        mainAxisSize: MainAxisSize.min, // 避免占满整行
+        mainAxisSize: MainAxisSize.min, // 使 Row 的宽度适应其子组件。
         children: [
           Align(
             alignment: Alignment.centerLeft,
             child: DropdownButton<String>(
-              value: languageProvider.currentLanguageCode,
+              value: languageProvider.currentLanguageCode, // 当前选中的语言代码。
               onChanged: (String? newValue) async {
                 if (newValue != null) {
+                  // 调用 LanguageProvider 切换语言包。
                   await languageProvider.changePackage(newValue);
-                  //改多语言的时候，也修改配置文件
-                  //如果该语言不存在，会返回失败，不执行修改
+                  // 同时尝试切换 ConfigProvider 中的语言，以保持一致。
                   await configProvider.changePackage(newValue);
                 }
               },
+              // 从 LanguageProvider 获取支持的语言包列表并构建菜单项。
               items: languageProvider.supportedPackages.map((
                 LanguagePack pack,
               ) {
@@ -219,14 +243,16 @@ class _ProfilePageState extends State<ProfilePage> {
               }).toList(),
             ),
           ),
-          const SizedBox(width: 20), // 保持一点间距
+          const SizedBox(width: 20),
           const Icon(Icons.arrow_forward_ios, size: 16),
         ],
       ),
+      // 点击整行可以进入语言包下载/管理页面。
       onTap: () => _showLanguagePacksPage(languageProvider),
     );
   }
 
+  /// 构建配置文件更新下拉菜单和入口。
   Widget _buildSettingSectionConfigUpdate(
     ConfigProvider configProvider,
     LanguageProvider languageProvider,
@@ -234,7 +260,7 @@ class _ProfilePageState extends State<ProfilePage> {
     return ListTile(
       title: Text(languageProvider.translate('config_update')),
       trailing: Row(
-        mainAxisSize: MainAxisSize.min, // 避免占满整行
+        mainAxisSize: MainAxisSize.min,
         children: [
           Align(
             alignment: Alignment.centerLeft,
@@ -253,7 +279,7 @@ class _ProfilePageState extends State<ProfilePage> {
               }).toList(),
             ),
           ),
-          const SizedBox(width: 20), // 保持一点间距
+          const SizedBox(width: 20),
           const Icon(Icons.arrow_forward_ios, size: 16),
         ],
       ),
@@ -261,20 +287,26 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  /// 构建数据同步开关UI。
   Widget _buildSettingSectionDataSync(LanguageProvider languageProvider) {
     return ListTile(
-      title: Text(languageProvider.translate('data_sync')), // 数据同步
+      title: Text(languageProvider.translate('data_sync')),
       trailing: FutureBuilder<bool>(
-        future: AppConfig.instance.getSyncData(), // 异步获取默认值
+        // 使用 FutureBuilder 来异步获取 `sync_data` 的初始值。
+        future: AppConfig.instance.getSyncData(),
         builder: (context, snapshot) {
-          bool enabled = snapshot.data ?? false; // 默认关闭
+          // 如果 future 完成，则使用其结果；否则使用默认值 false。
+          bool enabled = snapshot.data ?? false;
+          // 使用 StatefulBuilder 来管理 Switch 的局部状态，避免整个页面重绘。
           return StatefulBuilder(
             builder: (context, setState) {
               return Switch(
                 value: enabled,
                 onChanged: (bool value) async {
+                  // 更新局部UI状态。
                   setState(() => enabled = value);
-                  await AppConfig.instance.setSyncData(value); // 保存到配置
+                  // 将新值持久化到 AppConfig 中。
+                  await AppConfig.instance.setSyncData(value);
                 },
               );
             },
@@ -284,22 +316,24 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  /// 构建主题切换入口。
   Widget _buildSettingSectionCurrentTheme(
     ThemeProvider themeProvider,
     LanguageProvider languageProvider,
   ) {
     return ListTile(
       title: Text(languageProvider.translate('current_theme')),
-      trailing: Icon(Icons.arrow_forward_ios),
+      trailing: const Icon(Icons.arrow_forward_ios),
       onTap: () => _showThemeSelectionDialog(themeProvider, languageProvider),
     );
   }
 
+  /// 构建设备数量设置下拉菜单。
   Widget _buildSettingSectionDeviceQtySetting(
     ConfigProvider configProvider,
     LanguageProvider languageProvider,
   ) {
-    // 下拉选项
+    // 定义下拉菜单的选项。
     final List<Map<String, dynamic>> deviceQtyOptions = [
       {'value': 1, 'label': '1'},
       {'value': 2, 'label': '2'},
@@ -312,7 +346,7 @@ class _ProfilePageState extends State<ProfilePage> {
       {'value': 9, 'label': '9'},
       {'value': 10, 'label': '10'},
       {
-        'value': -1,
+        'value': -1, // -1 代表不限制。
         'label': languageProvider.translate('device_quantity_not_limited'),
       },
     ];
@@ -325,13 +359,14 @@ class _ProfilePageState extends State<ProfilePage> {
           Align(
             alignment: Alignment.centerLeft,
             child: DropdownButton<int>(
-              value: _deviceQuantity, // 当前选中项
+              value: _deviceQuantity, // 使用 state 变量作为当前值。
               onChanged: (int? newQty) async {
-                // 写入配置文件（持久化）并通知刷新
                 if (newQty == null) return;
+                // 更新UI状态。
                 setState(() {
                   _deviceQuantity = newQty;
                 });
+                // 将新值持久化到 AppConfig。
                 await AppConfig.instance.setDeviceQuantity(newQty);
               },
               items: deviceQtyOptions.map((Map<String, dynamic> label) {
@@ -346,36 +381,37 @@ class _ProfilePageState extends State<ProfilePage> {
           const Icon(Icons.arrow_forward_ios, size: 16),
         ],
       ),
-      // 可选：如果你也想点击整行进入详页，这里可以跳转到“设备数量说明/帮助页”
-      // onTap: () => _showDeviceQtyHelpPage(),
     );
   }
 
+  /// 构建“配置设置”入口。
   Widget _buildSettingSectionConfigSetting(LanguageProvider languageProvider) {
     return ListTile(
       title: Text(languageProvider.translate('config_settings')),
-      trailing: Icon(Icons.arrow_forward_ios),
+      trailing: const Icon(Icons.arrow_forward_ios),
       onTap: () => _showSettingConfigPage(),
     );
   }
 
+  /// 处理连续点击事件，用于触发隐藏功能。
   void _onTileTap() {
     final now = DateTime.now();
+    // 如果距离上次点击超过1秒，则重置计数器。
     if (_lastTapTime == null ||
         now.difference(_lastTapTime!) > const Duration(seconds: 1)) {
-      // 超过2秒，重置计数
       _tapCount = 0;
     }
     _lastTapTime = now;
     _tapCount++;
 
+    // 如果连续点击达到10次，则显示URL设置对话框并重置计数器。
     if (_tapCount >= 10) {
       _tapCount = 0;
       showUrlSettingDialog(context);
     }
   }
 
-  // 显示主题选择对话框
+  /// 显示主题选择对话框。
   void _showThemeSelectionDialog(
     ThemeProvider themeProvider,
     LanguageProvider languageProvider,
@@ -385,10 +421,10 @@ class _ProfilePageState extends State<ProfilePage> {
       builder: (BuildContext context) {
         return AlertDialog(
           title: Text(languageProvider.translate('theme_settings')),
-          content: Container(
+          content: SizedBox(
             width: double.maxFinite,
             child: ListView.builder(
-              shrinkWrap: true,
+              shrinkWrap: true, // 使 ListView 的高度适应其内容。
               itemCount: AppThemes.themes.length,
               itemBuilder: (context, index) {
                 final theme = AppThemes.themes[index];
@@ -396,17 +432,20 @@ class _ProfilePageState extends State<ProfilePage> {
                 return ListTile(
                   leading: CircleAvatar(backgroundColor: scheme.primary),
                   title: Text(
+                    // 尝试从语言包获取主题名称，如果失败则使用默认名称。
                     languageProvider.translate('theme_${index + 1}') ??
                         "${languageProvider.translate('theme')} ${index + 1}",
                   ),
+                  // 如果是当前主题，则显示一个勾选标记。
                   trailing: themeProvider.themeIndex == index
                       ? const Icon(Icons.check, color: Colors.green)
                       : null,
                   onTap: () async {
-                    // 保存主题设置到仓库
+                    // 将选择的主题索引持久化。
                     await AppConfig.instance.setThemeIndex(index);
+                    // 更新 ThemeProvider 以应用新主题。
                     themeProvider.setTheme(index);
-                    Navigator.of(context).pop();
+                    Navigator.of(context).pop(); // 关闭对话框。
                   },
                 );
               },
@@ -423,7 +462,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  // 显示语言包下载页面
+  /// 导航到语言包下载/管理页面。
   void _showLanguagePacksPage(LanguageProvider languageProvider) async {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -433,6 +472,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  /// 导航到配置文件更新页面。
   void _showConfigUpgradePage(
     ConfigProvider configProvider,
     LanguageProvider languageProvider,
@@ -447,14 +487,17 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  /// 导航到配置设置页面。
   void _showSettingConfigPage() async {
     Navigator.of(context).push(
       MaterialPageRoute(
+        // 将 multi 管理器实例传递给下一页。
         builder: (context) => SettingConfigPage(multi: widget.multi),
       ),
     );
   }
 
+  /// 构建“其他”部分的UI，包含“关于”和“退出登录”。
   Widget _buildOtherSection(
     UserProvider userProvider,
     LanguageProvider languageProvider,
@@ -463,21 +506,21 @@ class _ProfilePageState extends State<ProfilePage> {
       child: Column(
         children: [
           ListTile(
-            leading: Icon(Icons.info),
+            leading: const Icon(Icons.info),
             title: Text(languageProvider.translate('about')),
-            trailing: Icon(Icons.arrow_forward_ios),
+            trailing: const Icon(Icons.arrow_forward_ios),
             onTap: () => _showAboutDialog(languageProvider),
           ),
-          // 只有在已登录时才显示退出登录选项
+          // 仅在用户登录后才显示“退出登录”选项。
           if (userProvider.isLoggedIn) ...[
-            Divider(),
+            const Divider(),
             ListTile(
-              leading: Icon(Icons.logout, color: Colors.red),
+              leading: const Icon(Icons.logout, color: Colors.red),
               title: Text(
                 languageProvider.translate('logout'),
-                style: TextStyle(color: Colors.red),
+                style: const TextStyle(color: Colors.red),
               ),
-              trailing: Icon(Icons.arrow_forward_ios),
+              trailing: const Icon(Icons.arrow_forward_ios),
               onTap: () => _showLogoutDialog(userProvider, languageProvider),
             ),
           ],
@@ -486,17 +529,17 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  /// 导航到登录页面。
   void _navigateToLogin() {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => LoginPage(
           onLoginSuccess: () {
-            // 登录成功后的回调，刷新当前页面状态
-            Navigator.of(context).pop();
+            // 定义一个登录成功后的回调函数。
+            Navigator.of(context).pop(); // 关闭登录页。
             if (mounted) {
-              setState(() {
-                // 触发页面重建以反映登录状态变化
-              });
+              // 检查 Widget 是否仍在树中，然后调用 setState 刷新UI。
+              setState(() {});
             }
           },
         ),
@@ -504,6 +547,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  /// 显示“关于”对话框。
   void _showAboutDialog(LanguageProvider languageProvider) {
     showDialog(
       context: context,
@@ -528,6 +572,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  /// 显示确认退出登录的对话框。
   void _showLogoutDialog(
     UserProvider userProvider,
     LanguageProvider languageProvider,
@@ -545,12 +590,11 @@ class _ProfilePageState extends State<ProfilePage> {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
+              // 调用 UserProvider 的 logout 方法来清除用户信息。
               userProvider.logout();
-              // 退出登录后刷新页面状态
+              // 刷新UI以反映未登录状态。
               if (mounted) {
-                setState(() {
-                  // 触发页面重建以反映登录状态变化
-                });
+                setState(() {});
               }
             },
             child: Text(languageProvider.translate('confirm')),
