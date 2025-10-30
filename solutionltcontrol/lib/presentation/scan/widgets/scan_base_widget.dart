@@ -20,7 +20,8 @@ abstract class ScanBaseWidget extends StatefulWidget {
 
 // 基类 State
 abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
-  late List<ICommManager> _connectedDevices;
+  @protected
+  late List<ICommManager> connectedDevices;
   String? _errorMessage;
   // 订阅管理：只订阅实现了 connectionEvents 的 GenericCommManager
   final Map<ICommManager, StreamSubscription<ConnectionEvent>> _mgrSubs = {};
@@ -201,7 +202,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
             const SizedBox(height: 12),
           ],
           Expanded(
-            child: _connectedDevices.isEmpty
+            child: connectedDevices.isEmpty
                 ? const Center(
                     child: Text(
                       "暂无已连接的设备",
@@ -209,9 +210,9 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
                     ),
                   )
                 : ListView.builder(
-                    itemCount: _connectedDevices.length,
+                    itemCount: connectedDevices.length,
                     itemBuilder: (context, index) {
-                      final device = _connectedDevices[index];
+                      final device = connectedDevices[index];
                       final isOperating = _operatingDevices[device] ?? false;
 
                       return Card(
@@ -608,7 +609,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       print('[$runtimeType] Found ${stoppedList.length} stopped devices');
 
       setState(() {
-        _connectedDevices = [...connectedList, ...stoppedList];
+        connectedDevices = [...connectedList, ...stoppedList];
       });
 
       // 刷新后同步订阅（新增的 attach，移除不再存在的）
@@ -621,15 +622,24 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   }
 
   @protected
-  void showMessage(String msg) {
+  void showMessageBottom(String msg) {
     debugPrint('[$runtimeType] Message: $msg');
-    /*
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(msg), duration: const Duration(seconds: 3)),
       );
     }
-    */
+  }
+
+  @protected
+  void showMessage(String msg) {
+    debugPrint('[$runtimeType] Message: $msg');
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg), duration: const Duration(seconds: 3)),
+      );
+    }
   }
 
   String _getDeviceDisplayName(ICommManager manager) {
@@ -706,7 +716,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   // 对比当前列表与订阅列表：新增 attach，已移除 detach
   void _attachAllManagers() {
-    final current = _connectedDevices;
+    final current = connectedDevices;
     // attach 新的
     for (final m in current) {
       _attachManager(m);

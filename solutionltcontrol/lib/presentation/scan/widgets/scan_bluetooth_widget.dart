@@ -9,6 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../../data/datasources/communication/i_comm_manager.dart';
 import '../../../../data/models/device_type.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
+import '../../../config/app_config.dart';
 import 'ble_device_filter.dart';
 import 'scan_base_widget.dart';
 
@@ -596,6 +597,12 @@ class _ScanBluetoothWidgetState
     // 检查是否有其他设备正在连接
     if (_currentConnectingDeviceId != null) {
       showMessage('有其他设备正在连接中，请稍后再试');
+      return;
+    }
+
+    var deviceQuantity = AppConfig.instance.deviceQuantity;
+    if (connectedDevices.length >= deviceQuantity) {
+      showMessageBottom("已达到最大连接设备数量 ($deviceQuantity)，无法连接更多设备");
       return;
     }
 
