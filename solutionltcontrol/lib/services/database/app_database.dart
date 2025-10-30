@@ -786,6 +786,7 @@ class AppDatabase {
   }
 
   Future<bool> updateInspectionStatus(String uid, int status) async {
+    debugPrint("更新巡检记录状态: uid=$uid, status=$status");
     return await update(
           'DataInspectionRecord',
           {

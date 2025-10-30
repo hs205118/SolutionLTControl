@@ -210,11 +210,12 @@ class DatabaseDataStorage implements BaseDataStorage {
       List<DataInspectionRecordEntity> listEntities = [];
       for (var map in maps) {
         var curRecordEntity = DataInspectionRecordEntity.fromMap(map);
-        curRecordEntity.points = await getTestPointsForInspectionEntity(
-          curRecordEntity.uid,
-        );
         listEntities.add(curRecordEntity);
       }
+
+      debugPrint(
+        "获取导入测试点名字成功, 数量: ${listEntities.length}, 内容: ${listEntities}",
+      );
 
       return listEntities;
     } catch (e) {
