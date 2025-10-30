@@ -19,7 +19,7 @@ dependencies:
   equatable: ^2.0.5
 
   # 依赖注入
-  get_it: ^7.6.4
+  get_it: ^7.6.7
   injectable: ^2.3.2
 
   # 网络和通信
