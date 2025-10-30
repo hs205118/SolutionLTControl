@@ -269,7 +269,26 @@ class _ScanBluetoothWidgetState
   @override
   void setConnected(ICommManager mgr) {
     debugPrint("设置设备连接成功");
-    deviceStates[mgr.getDeviceId()] = BluetoothConnectionState.connected;
+    // 安全查找 device（避免 first 抛异常）
+    final idx = devices.indexWhere(
+      (d) => d.remoteId.toString() == mgr.getDeviceId(),
+    );
+    final BluetoothDevice? device = idx != -1 ? devices[idx] : null;
+
+    if (device != null) {
+      // 如果需要额外监听底层 connectionState，可以在这里订阅并更新 deviceStates
+      //（注意：避免重复订阅 — 若已有订阅逻辑，应复用或先取消旧订阅）
+      device.connectionState.listen((state) {
+        if (mounted) {
+          setState(() {
+            deviceStates[device.remoteId.toString()] = state;
+          });
+        }
+      });
+    }
+
+    // 保留原本通过 mgr 更新 UI 状态的行为（前提：mgr.getDeviceId() 与 device.remoteId.toString() 格式一致）
+    //deviceStates[mgr.getDeviceId()] = BluetoothConnectionState.connected;
   }
 
   void updateDeviceList() {
@@ -650,27 +669,7 @@ class _ScanBluetoothWidgetState
       }
 
       if (success) {
-        // 不要立即认为连接成功，等待底层设备报告已连接状态（带超时）
-        try {
-          // 等待设备进入 connected 状态（最多等待 15 秒）
-          await device.connectionState
-              .firstWhere((s) => s == BluetoothConnectionState.connected)
-              .timeout(const Duration(seconds: 15));
-
-          // 再次检查是否被取消
-          if (_currentConnectingDeviceId != deviceId) {
-            showMessage('连接已取消');
-            return;
-          }
-
-          showMessage('连接成功');
-          refreshConnectedDevices();
-        } on TimeoutException {
-          // 超时未进入 connected，视作连接失败（不更新 UI 为已连接）
-          showMessage('连接超时，未建立物理连接，请重试');
-        } catch (e) {
-          showMessage('连接失败: $e');
-        }
+        debugPrint("连接成功了但是不修改状态一直等到UI丢出消息");
       } else {
         showMessage('连接失败：设备可能已存在或无法连接');
 
