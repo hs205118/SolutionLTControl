@@ -534,15 +534,10 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('报警设置'),
-        actions: [
-          if (!_isLoading && alarmConfigs.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              onPressed: _loadConfigs,
-              tooltip: '刷新',
-            ),
-        ],
+        // title: const Text('报警设置'),
+        title: const SizedBox.shrink(), // 不显示标题
+        // 可选：左对齐，减少中间占位
+        centerTitle: false,
       ),
       body: _isLoading
           ? _buildLoadingWidget()
