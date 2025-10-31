@@ -46,6 +46,22 @@
   "confirm": "确定",
   "cancel": "取消",
   "app_name": "SolutionLTControl",
-  "features_desc": "功能包括：\n• 用户登录注册\n• 数据采集\n• 巡检\n• 多语言支持\n• 主题切换"
-
+  "features_desc": "功能包括：\n• 用户登录注册\n• 数据采集\n• 巡检\n• 多语言支持\n• 主题切换",
+	
+	"page_profile_alarm_settings_page":"page_profile_alarm_settings_page start",
+	"alarm_config_saved": "配置已保存",
+  "alarm_config_save_failed_prefix": "保存失败",
+  "select_max_alarm_color": "选择最大预警颜色",
+  "select_min_alarm_color": "选择最小预警颜色",
+  "alarm_color": "预警颜色",
+  "max_value_label": "最大值",
+  "min_value_label": "最小值",
+  "loading_configs": "加载配置中...",
+  "load_failed": "加载失败",
+  "reload": "重新加载",
+  "no_connected_devices": "没有已连接设备",
+  "connect_devices_first": "请连接设备后再配置",
+  "connected": "已连接",
+  "enable_max_alarm": "启用最大预警值",
+  "enable_min_alarm": "启用最小预警值"
 }
