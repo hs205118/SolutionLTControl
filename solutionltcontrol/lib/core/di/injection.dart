@@ -79,7 +79,15 @@ Future<void> configureDependencies() async {
   );
   pipeline.start();
   sl.registerSingleton<DataPipeline>(pipeline); // 注册管道实例
+
   Log.d("DataPipeline created and started.", tag: "DI");
 
   Log.d("Service Locator: All services registered.", tag: "DI");
+
+  // —— 这里初始化主题（根据持久化的 AppConfig）——
+  final themeProvider = sl<ThemeProvider>(); // 触发实例化
+  final savedThemeIndex =
+      AppConfig.instance.themeIndex; // 假设已在 AppConfig.init() 里加载
+  themeProvider.setTheme(savedThemeIndex);
+  Log.d("Theme initialized. index=${themeProvider.themeIndex}", tag: "DI");
 }
