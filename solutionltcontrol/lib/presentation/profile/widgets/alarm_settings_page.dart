@@ -538,6 +538,8 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
         title: const SizedBox.shrink(), // 不显示标题
         // 可选：左对齐，减少中间占位
         centerTitle: false,
+        //不显示返回按钮
+        automaticallyImplyLeading: false,
       ),
       body: _isLoading
           ? _buildLoadingWidget()
