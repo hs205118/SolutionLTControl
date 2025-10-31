@@ -27,11 +27,13 @@ class MultiCommManager extends ChangeNotifier {
   // 添加一个新的 manager 并启动它,第一次启动
   Future<bool> addManager(ICommManager manager) async {
     _managers.add(manager);
-    return true;
-  }
-
-  Future<bool> startOne(ICommManager manager) async {
-    return await _startOne(manager, false);
+    bool bSuccess = await _startOne(manager, false);
+    if (bSuccess) {
+      return true;
+    }
+    //如果启动失败，移除这个对象
+    _managers.remove(manager);
+    return false;
   }
 
   // 移除并断开一个 manager,完全断开,但是状态修改为disconnectedAfterConnected

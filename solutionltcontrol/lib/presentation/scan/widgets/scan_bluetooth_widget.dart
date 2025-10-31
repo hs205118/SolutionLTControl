@@ -597,11 +597,10 @@ class _ScanBluetoothWidgetState
       );
 
       //只运行，只有运行成功才添加这个对象
-      bool success = await widget.multi.startOne(newManager);
+      bool success = await widget.multi.addManager(newManager);
       operationCompleted = true;
 
       if (success) {
-        await widget.multi.addManager(newManager);
         debugPrint("连接成功");
         // 连接成功后立即刷新已连接设备列表
         if (mounted) {
