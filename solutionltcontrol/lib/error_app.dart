@@ -25,15 +25,28 @@ class _ErrorAppState extends State<ErrorApp> {
   }
 
   void _loadLogFiles() {
+    const int daysBack = 5;
+
     final dir = Log.getLogDir();
     if (!dir.existsSync()) {
       logFiles = [];
       return;
     }
+    final DateTime cutoff = DateTime.now().subtract(
+      const Duration(days: daysBack),
+    );
+
     logFiles = dir
         .listSync()
-        .where((f) => f is File && p.extension(f.path) == '.txt')
+        .where((f) => f is File && p.extension(f.path).toLowerCase() == '.txt')
+        .where((f) {
+          // 仅保留修改时间在 cutoff 之后的文件
+          final modified = (f as File).statSync().modified;
+          return modified.isAfter(cutoff);
+        })
         .toList();
+
+    // 按修改时间倒序排列（最近的在前）
     logFiles.sort(
       (a, b) => b.statSync().modified.compareTo(a.statSync().modified),
     );
