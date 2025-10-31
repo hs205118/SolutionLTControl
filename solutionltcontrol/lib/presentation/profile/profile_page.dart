@@ -385,8 +385,6 @@ class _ProfilePageState extends State<ProfilePage> {
               }).toList(),
             ),
           ),
-          const SizedBox(width: 20),
-          const Icon(Icons.arrow_forward_ios, size: 16),
         ],
       ),
     );
