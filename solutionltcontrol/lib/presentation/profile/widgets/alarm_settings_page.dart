@@ -6,6 +6,8 @@ import '../../../../data/repositories/alarm_config.dart';
 import '../../../../config/config_storage_provider.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
+import '../../../config/language_provider.dart';
+
 class AlarmSettingsPage extends StatefulWidget {
   final MultiCommManager multi;
 
@@ -148,15 +150,21 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
     try {
       await configStorageProvider.saveAlarmConfigs(alarmConfigs);
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('配置已保存')));
+        final lang = context.read<LanguageProvider>();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(lang.translate('alarm_config_saved'))),
+        );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('保存失败: $e')));
+        final lang = context.read<LanguageProvider>();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${lang.translate('alarm_config_save_failed_prefix')}: $e',
+            ),
+          ),
+        );
       }
     }
   }
@@ -185,11 +193,15 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
     Color currentColor = _parseColor(
       isMaxAlarm ? currentConfig.maxAlarmColor : currentConfig.minAlarmColor,
     );
-
+    final lang = context.read<LanguageProvider>();
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(isMaxAlarm ? '选择最大预警颜色' : '选择最小预警颜色'),
+        title: Text(
+          isMaxAlarm
+              ? lang.translate('select_max_alarm_color')
+              : lang.translate('select_min_alarm_color'),
+        ),
         content: SingleChildScrollView(
           child: ColorPicker(
             pickerColor: currentColor,
@@ -201,7 +213,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(lang.translate('cancel')),
           ),
           TextButton(
             onPressed: () {
@@ -223,7 +235,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
               _updateAlarmConfig(configStorageProvider, index, updatedConfig);
               Navigator.pop(context);
             },
-            child: const Text('确定'),
+            child: Text(lang.translate('confirm')),
           ),
         ],
       ),
@@ -231,26 +243,31 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
   }
 
   Widget _buildLoadingWidget() {
-    return const Center(
+    final lang = context.read<LanguageProvider>();
+    return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          CircularProgressIndicator(),
-          SizedBox(height: 16),
-          Text('加载配置中...'),
+          const CircularProgressIndicator(),
+          const SizedBox(height: 16),
+          Text(lang.translate('loading_configs')),
         ],
       ),
     );
   }
 
   Widget _buildErrorWidget() {
+    final lang = context.read<LanguageProvider>();
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const Icon(Icons.error, size: 64, color: Colors.red),
           const SizedBox(height: 16),
-          Text('加载失败', style: TextStyle(fontSize: 18, color: Colors.red[700])),
+          Text(
+            lang.translate('load_failed'),
+            style: TextStyle(fontSize: 18, color: Colors.red[700]),
+          ),
           const SizedBox(height: 8),
           Text(
             _errorMessage,
@@ -258,22 +275,32 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
-          ElevatedButton(onPressed: _loadConfigs, child: const Text('重新加载')),
+          ElevatedButton(
+            onPressed: _loadConfigs,
+            child: Text(lang.translate('reload')),
+          ),
         ],
       ),
     );
   }
 
   Widget _buildEmptyDeviceWidget() {
-    return const Center(
+    final lang = context.read<LanguageProvider>();
+    return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.device_hub_outlined, size: 64, color: Colors.grey),
-          SizedBox(height: 16),
-          Text('没有已连接设备', style: TextStyle(fontSize: 18, color: Colors.grey)),
-          SizedBox(height: 8),
-          Text('请连接设备后再配置', style: TextStyle(color: Colors.grey)),
+          const Icon(Icons.device_hub_outlined, size: 64, color: Colors.grey),
+          const SizedBox(height: 16),
+          Text(
+            lang.translate('no_connected_devices'),
+            style: const TextStyle(fontSize: 18, color: Colors.grey),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            lang.translate('connect_devices_first'),
+            style: const TextStyle(color: Colors.grey),
+          ),
         ],
       ),
     );
@@ -319,22 +346,27 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8.0,
-                          vertical: 4.0,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.green[100],
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          '已连接',
-                          style: TextStyle(
-                            color: Colors.green[700],
-                            fontSize: 12,
-                          ),
-                        ),
+                      Builder(
+                        builder: (context) {
+                          final lang = context.read<LanguageProvider>();
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8.0,
+                              vertical: 4.0,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.green[100],
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              lang.translate('connected'),
+                              style: TextStyle(
+                                color: Colors.green[700],
+                                fontSize: 12,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -343,7 +375,12 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                   // 最大预警设置
                   Row(
                     children: [
-                      const Text('启用最大预警值'),
+                      Builder(
+                        builder: (context) {
+                          final lang = context.read<LanguageProvider>();
+                          return Text(lang.translate('enable_max_alarm'));
+                        },
+                      ),
                       const Spacer(),
                       Switch(
                         value: config.enableMaxAlarm,
@@ -373,29 +410,35 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                       children: [
                         Expanded(
                           flex: 2,
-                          child: TextField(
-                            controller: maxValueControllers[config.deviceCode],
-                            decoration: const InputDecoration(
-                              labelText: '最大值',
-                              border: OutlineInputBorder(),
-                            ),
-                            keyboardType: TextInputType.number,
-                            onChanged: (value) {
-                              final doubleValue =
-                                  double.tryParse(value) ?? config.maxValue;
-                              final updatedConfig = AlarmConfig(
-                                deviceCode: config.deviceCode,
-                                enableMaxAlarm: config.enableMaxAlarm,
-                                maxValue: doubleValue,
-                                maxAlarmColor: config.maxAlarmColor,
-                                enableMinAlarm: config.enableMinAlarm,
-                                minValue: config.minValue,
-                                minAlarmColor: config.minAlarmColor,
-                              );
-                              _updateAlarmConfig(
-                                configStorageProvider,
-                                index,
-                                updatedConfig,
+                          child: Builder(
+                            builder: (context) {
+                              final lang = context.read<LanguageProvider>();
+                              return TextField(
+                                controller:
+                                    maxValueControllers[config.deviceCode],
+                                decoration: InputDecoration(
+                                  labelText: lang.translate('max_value_label'),
+                                  border: const OutlineInputBorder(),
+                                ),
+                                keyboardType: TextInputType.number,
+                                onChanged: (value) {
+                                  final doubleValue =
+                                      double.tryParse(value) ?? config.maxValue;
+                                  final updatedConfig = AlarmConfig(
+                                    deviceCode: config.deviceCode,
+                                    enableMaxAlarm: config.enableMaxAlarm,
+                                    maxValue: doubleValue,
+                                    maxAlarmColor: config.maxAlarmColor,
+                                    enableMinAlarm: config.enableMinAlarm,
+                                    minValue: config.minValue,
+                                    minAlarmColor: config.minAlarmColor,
+                                  );
+                                  _updateAlarmConfig(
+                                    configStorageProvider,
+                                    index,
+                                    updatedConfig,
+                                  );
+                                },
                               );
                             },
                           ),
@@ -409,19 +452,26 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                               index,
                               true,
                             ),
-                            child: Container(
-                              height: 50,
-                              decoration: BoxDecoration(
-                                color: _parseColor(config.maxAlarmColor),
-                                border: Border.all(color: Colors.grey),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Center(
-                                child: Text(
-                                  '预警颜色',
-                                  style: TextStyle(color: Colors.white),
-                                ),
-                              ),
+                            child: Builder(
+                              builder: (context) {
+                                final lang = context.read<LanguageProvider>();
+                                return Container(
+                                  height: 50,
+                                  decoration: BoxDecoration(
+                                    color: _parseColor(config.maxAlarmColor),
+                                    border: Border.all(color: Colors.grey),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      lang.translate('alarm_color'),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ),
                         ),
@@ -434,7 +484,12 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                   // 最小预警设置
                   Row(
                     children: [
-                      const Text('启用最小预警值'),
+                      Builder(
+                        builder: (context) {
+                          final lang = context.read<LanguageProvider>();
+                          return Text(lang.translate('enable_min_alarm'));
+                        },
+                      ),
                       const Spacer(),
                       Switch(
                         value: config.enableMinAlarm,
@@ -464,29 +519,35 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                       children: [
                         Expanded(
                           flex: 2,
-                          child: TextField(
-                            controller: minValueControllers[config.deviceCode],
-                            decoration: const InputDecoration(
-                              labelText: '最小值',
-                              border: OutlineInputBorder(),
-                            ),
-                            keyboardType: TextInputType.number,
-                            onChanged: (value) {
-                              final doubleValue =
-                                  double.tryParse(value) ?? config.minValue;
-                              final updatedConfig = AlarmConfig(
-                                deviceCode: config.deviceCode,
-                                enableMaxAlarm: config.enableMaxAlarm,
-                                maxValue: config.maxValue,
-                                maxAlarmColor: config.maxAlarmColor,
-                                enableMinAlarm: config.enableMinAlarm,
-                                minValue: doubleValue,
-                                minAlarmColor: config.minAlarmColor,
-                              );
-                              _updateAlarmConfig(
-                                configStorageProvider,
-                                index,
-                                updatedConfig,
+                          child: Builder(
+                            builder: (context) {
+                              final lang = context.read<LanguageProvider>();
+                              return TextField(
+                                controller:
+                                    minValueControllers[config.deviceCode],
+                                decoration: InputDecoration(
+                                  labelText: lang.translate('min_value_label'),
+                                  border: const OutlineInputBorder(),
+                                ),
+                                keyboardType: TextInputType.number,
+                                onChanged: (value) {
+                                  final doubleValue =
+                                      double.tryParse(value) ?? config.minValue;
+                                  final updatedConfig = AlarmConfig(
+                                    deviceCode: config.deviceCode,
+                                    enableMaxAlarm: config.enableMaxAlarm,
+                                    maxValue: config.maxValue,
+                                    maxAlarmColor: config.maxAlarmColor,
+                                    enableMinAlarm: config.enableMinAlarm,
+                                    minValue: doubleValue,
+                                    minAlarmColor: config.minAlarmColor,
+                                  );
+                                  _updateAlarmConfig(
+                                    configStorageProvider,
+                                    index,
+                                    updatedConfig,
+                                  );
+                                },
                               );
                             },
                           ),
@@ -500,19 +561,26 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                               index,
                               false,
                             ),
-                            child: Container(
-                              height: 50,
-                              decoration: BoxDecoration(
-                                color: _parseColor(config.minAlarmColor),
-                                border: Border.all(color: Colors.grey),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Center(
-                                child: Text(
-                                  '预警颜色',
-                                  style: TextStyle(color: Colors.white),
-                                ),
-                              ),
+                            child: Builder(
+                              builder: (context) {
+                                final lang = context.read<LanguageProvider>();
+                                return Container(
+                                  height: 50,
+                                  decoration: BoxDecoration(
+                                    color: _parseColor(config.minAlarmColor),
+                                    border: Border.all(color: Colors.grey),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      lang.translate('alarm_color'),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ),
                         ),
