@@ -67,12 +67,6 @@
   "alarm_config_load_failed":"Loading configuration failed",
   
   "page_profile_ignore_settings_page":"page_profile_ignore_settings_page start",
-   "loading_configs": "Loading configurations...",
-  "load_failed": "Load failed",
-  "reload": "Reload",
-  "no_connected_devices": "No connected devices",
-  "connect_devices_first": "Please connect a device first",
-  "connected": "Connected",
   "enable_max_ignore": "Enable ignore max value",
   "enable_min_ignore": "Enable ignore min value",
   "ignore_max_value_label": "Ignore max value",
