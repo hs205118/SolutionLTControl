@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
+import '../../config/language_provider.dart';
 import 'widgets/scan_bluetooth_widget.dart';
 import 'widgets/scan_mock_widget.dart';
 //import 'widgets/scan_network_widget.dart';
@@ -31,16 +33,17 @@ class _ScanPageState extends State<ScanPage>
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.read<LanguageProvider>();
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text("扫描设备"),
-          bottom: const TabBar(
+          title: Text(lang.translate('scanning_device')),
+          bottom: TabBar(
             tabs: [
-              Tab(text: "蓝牙"),
+              Tab(text: lang.translate('bluetooth')),
               //Tab(text: "网络"),
-              Tab(text: "模拟"),
+              Tab(text: lang.translate('simulation')),
             ],
           ),
         ),

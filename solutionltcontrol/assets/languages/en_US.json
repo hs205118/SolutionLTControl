@@ -171,6 +171,10 @@
   "register.error_min_password_len": "Password must be at least 6 characters",
   "register.error_required_confirm_password": "Please confirm password",
   "register.error_password_mismatch": "Passwords do not match",
-  "register.error_required_captcha": "Please enter captcha"
-
+  "register.error_required_captcha": "Please enter captcha",
+	
+	"page_scan_page":"start",
+	"scanning_device":"Scanning device",
+	"bluetooth":"Bluetooth",
+	"simulation":"Simulation",
 }
