@@ -27,6 +27,10 @@ class MultiCommManager extends ChangeNotifier {
   // 添加一个新的 manager 并启动它,第一次启动
   Future<bool> addManager(ICommManager manager) async {
     _managers.add(manager);
+    return true;
+  }
+
+  Future<bool> startOne(ICommManager manager) async {
     return await _startOne(manager, false);
   }
 
