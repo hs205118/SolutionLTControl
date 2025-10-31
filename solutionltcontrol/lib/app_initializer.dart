@@ -91,7 +91,7 @@ class _AppInitializerState extends State<AppInitializer> {
               const SizedBox(height: 24),
               Text(
                 lang?.translate('initializing') ?? 'Initializing...',
-                style: TextStyle(
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 18,
                   letterSpacing: 1.2,

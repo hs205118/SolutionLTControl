@@ -629,7 +629,7 @@ class _ScanBluetoothWidgetState
     }
 
     var deviceQuantity = AppConfig.instance.deviceQuantity;
-    if (connectedDevices.length >= deviceQuantity) {
+    if (deviceQuantity > 0 && connectedDevices.length >= deviceQuantity) {
       showMessageBottom("已达到最大连接设备数量 ($deviceQuantity)，无法连接更多设备");
       return;
     }
