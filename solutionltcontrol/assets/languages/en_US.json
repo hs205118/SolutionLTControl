@@ -125,4 +125,20 @@
   "download_language_pack": "Language packs",
   "language_pack_description": "Select the language packs to download, then switch in Language settings.",
   "available_packs_count": "{count} language packs available"
+  
+  
+  
+  {
+  "set_server_address": "Set server address",
+  "enter_server_url": "Please enter the server URL:",
+  "url_hint": "https://example.com",
+  "validating_url": "Validating URL...",
+  "url_empty": "URL cannot be empty",
+  "url_format_invalid": "Invalid URL. Please enter a valid HTTP or HTTPS address",
+  "url_connect_failed": "Unable to connect to the URL. Please check the address or your network",
+  "url_test_failed_prefix": "Connection test failed",
+  "url_set_success": "URL set successfully!",
+  "cancel": "Cancel",
+  "confirm": "OK"
+}
 }
