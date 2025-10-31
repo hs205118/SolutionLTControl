@@ -245,6 +245,7 @@ class _ScanBluetoothWidgetState
   @override
   void setConnected(ICommManager mgr) {
     debugPrint("设置设备连接成功");
+    /*
     final idx = devices.indexWhere(
       (d) => d.remoteId.toString() == mgr.getDeviceId(),
     );
@@ -259,6 +260,7 @@ class _ScanBluetoothWidgetState
         }
       });
     }
+    */
   }
 
   void updateDeviceList() {
@@ -594,10 +596,12 @@ class _ScanBluetoothWidgetState
         config: {'deviceId': device.remoteId.toString()},
       );
 
-      bool success = await widget.multi.addManager(newManager);
+      //只运行，只有运行成功才添加这个对象
+      bool success = await widget.multi.startOne(newManager);
       operationCompleted = true;
 
       if (success) {
+        await widget.multi.addManager(newManager);
         debugPrint("连接成功");
         // 连接成功后立即刷新已连接设备列表
         if (mounted) {
