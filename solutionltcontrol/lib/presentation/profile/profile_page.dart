@@ -210,7 +210,9 @@ class _ProfilePageState extends State<ProfilePage> {
     return ListTile(
       leading: const Icon(Icons.language),
       title: Text(languageProvider.translate('settings')),
-      onTap: _onTileTap, // 绑定点击事件处理函数。
+      onTap: () {
+        _onTileTap(languageProvider);
+      }, // 绑定点击事件处理函数。
     );
   }
 
@@ -400,7 +402,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   /// 处理连续点击事件，用于触发隐藏功能。
-  void _onTileTap() {
+  void _onTileTap(LanguageProvider languageProvider) {
     final now = DateTime.now();
     // 如果距离上次点击超过1秒，则重置计数器。
     if (_lastTapTime == null ||
@@ -413,7 +415,7 @@ class _ProfilePageState extends State<ProfilePage> {
     // 如果连续点击达到10次，则显示URL设置对话框并重置计数器。
     if (_tapCount >= 10) {
       _tapCount = 0;
-      showUrlSettingDialog(context);
+      showUrlSettingDialog(context, languageProvider);
     }
   }
 

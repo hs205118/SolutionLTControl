@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/app_config.dart';
 import 'dart:convert';
 
 import '../../../config/language_provider.dart';
 
 class UrlSettingDialog extends StatefulWidget {
-  const UrlSettingDialog({Key? key}) : super(key: key);
+  final LanguageProvider languageProvider;
+
+  const UrlSettingDialog({super.key, required this.languageProvider});
 
   @override
   State<UrlSettingDialog> createState() => _UrlSettingDialogState();
@@ -96,7 +97,6 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
 
   // 处理URL验证和保存
   Future<void> _handleUrlValidation() async {
-    final lang = context.read<LanguageProvider>(); // 多语言
     final url = _urlController.text.trim()..replaceAll(RegExp(r'/+$'), '');
 
     // 清除之前的错误信息
@@ -107,7 +107,7 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
     // 检查URL是否为空
     if (url.isEmpty) {
       setState(() {
-        _errorMessage = lang.translate('url_empty');
+        _errorMessage = widget.languageProvider.translate('url_empty');
       });
       return;
     }
@@ -115,7 +115,7 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
     // 检查URL格式
     if (!_isValidUrl(url)) {
       setState(() {
-        _errorMessage = lang.translate('url_format_invalid');
+        _errorMessage = widget.languageProvider.translate('url_format_invalid');
       });
       return;
     }
@@ -137,7 +137,9 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(lang.translate('url_set_success')),
+              content: Text(
+                widget.languageProvider.translate('url_set_success'),
+              ),
               backgroundColor: Colors.green,
               duration: const Duration(seconds: 2),
             ),
@@ -146,13 +148,15 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
         }
       } else {
         setState(() {
-          _errorMessage = lang.translate('url_connect_failed');
+          _errorMessage = widget.languageProvider.translate(
+            'url_connect_failed',
+          );
         });
       }
     } catch (e) {
       setState(() {
         _errorMessage =
-            '${lang.translate('url_test_failed_prefix')}: ${e.toString()}';
+            '${widget.languageProvider.translate('url_test_failed_prefix')}: ${e.toString()}';
       });
     } finally {
       setState(() {
@@ -163,17 +167,15 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final lang = context.read<LanguageProvider>(); // 多语言
-
     return AlertDialog(
-      title: Text(lang.translate('set_server_address')),
+      title: Text(widget.languageProvider.translate('set_server_address')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              lang.translate('enter_server_url'),
+              widget.languageProvider.translate('enter_server_url'),
               style: const TextStyle(fontSize: 14),
             ),
             const SizedBox(height: 12),
@@ -181,7 +183,7 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
               controller: _urlController,
               enabled: !_isLoading,
               decoration: InputDecoration(
-                hintText: lang.translate('url_hint'),
+                hintText: widget.languageProvider.translate('url_hint'),
                 border: const OutlineInputBorder(),
                 errorText: _errorMessage,
                 prefixIcon: const Icon(Icons.link),
@@ -200,7 +202,7 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
                   const SizedBox(width: 12),
-                  Text(lang.translate('validating_url')),
+                  Text(widget.languageProvider.translate('validating_url')),
                 ],
               ),
             ],
@@ -210,7 +212,7 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
       actions: [
         TextButton(
           onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
-          child: Text(lang.translate('cancel')),
+          child: Text(widget.languageProvider.translate('cancel')),
         ),
         ElevatedButton(
           onPressed: _isLoading ? null : _handleUrlValidation,
@@ -220,7 +222,7 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Text(lang.translate('confirm')),
+              : Text(widget.languageProvider.translate('confirm')),
         ),
       ],
     );
@@ -228,10 +230,13 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
 }
 
 // 显示对话框的方法
-void showUrlSettingDialog(BuildContext context) {
+void showUrlSettingDialog(
+  BuildContext context,
+  LanguageProvider languageProvider,
+) {
   showDialog(
     context: context,
     barrierDismissible: false, // 防止在加载时误触关闭
-    builder: (context) => const UrlSettingDialog(),
+    builder: (context) => UrlSettingDialog(languageProvider: languageProvider),
   );
 }
