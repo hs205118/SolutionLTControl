@@ -124,9 +124,8 @@
   "no_updates_available": "当前没有可下载或更新的语言包",
   "download_language_pack": "语言包下载",
   "language_pack_description": "选择要下载的语言包，下载后即可在语言设置中切换使用。",
-  "available_packs_count": "共找到 {count} 个可用语言包"
+  "available_packs_count": "共找到 {count} 个可用语言包",
 
-  {
   "set_server_address": "设置服务器地址",
   "enter_server_url": "请输入服务器URL地址：",
   "url_hint": "https://example.com",
@@ -138,5 +137,4 @@
   "url_set_success": "URL设置成功！",
   "cancel": "取消",
   "confirm": "确定"
-}
 }
