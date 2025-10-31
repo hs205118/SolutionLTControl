@@ -78,4 +78,9 @@
   "alert_settings":"预警设置",
   "ignore_settings":"忽略设置",
   
+  "page_profile_setting_section_current_theme_dialog":"page_profile_setting_section_current_theme_dialog start",
+  "theme_settings": "主题设置",
+  "theme": "主题",
+  "logger": "日志查看器"
+  
 }

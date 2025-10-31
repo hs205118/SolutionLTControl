@@ -16,8 +16,8 @@ void showThemeSelectionDialog(
     context: context,
     builder: (BuildContext context) {
       // 隐藏彩蛋计数：5 秒内点击超过 10 次触发
-      int _titleTapCount = 0;
-      DateTime? _windowStart;
+      int titleTapCount = 0;
+      DateTime? windowStart;
 
       return AlertDialog(
         title: GestureDetector(
@@ -25,16 +25,16 @@ void showThemeSelectionDialog(
           onTap: () {
             final now = DateTime.now();
             // 若无窗口或已超出 5 秒，重置窗口与计数
-            if (_windowStart == null ||
-                now.difference(_windowStart!) > const Duration(seconds: 5)) {
-              _windowStart = now;
-              _titleTapCount = 1;
+            if (windowStart == null ||
+                now.difference(windowStart!) > const Duration(seconds: 5)) {
+              windowStart = now;
+              titleTapCount = 1;
             } else {
-              _titleTapCount++;
+              titleTapCount++;
             }
 
             // 超过 10 次（第 11 次起）触发彩蛋
-            if (_titleTapCount > 10) {
+            if (titleTapCount > 10) {
               // 先关闭当前对话框
               Navigator.of(context, rootNavigator: true).pop();
 
@@ -42,7 +42,8 @@ void showThemeSelectionDialog(
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 Navigator.of(context, rootNavigator: true).push(
                   MaterialPageRoute(
-                    builder: (_) => const ErrorApp(error: 'Logger'),
+                    builder: (_) =>
+                        ErrorApp(error: languageProvider.translate('logger')),
                   ),
                 );
               });
@@ -57,15 +58,13 @@ void showThemeSelectionDialog(
             itemCount: AppThemes.themes.length,
             itemBuilder: (context, index) {
               final theme = AppThemes.themes[index];
-              final scheme = theme.colorScheme;
               return ListTile(
                 leading: CircleAvatar(
                   backgroundColor: theme.scaffoldBackgroundColor,
                 ),
                 title: Text(
                   // 尝试从语言包获取主题名称，如果失败则使用默认名称。
-                  languageProvider.translate('theme_${index + 1}') ??
-                      "${languageProvider.translate('theme')} ${index + 1}",
+                  languageProvider.translate('theme_${index + 1}'),
                 ),
                 // 如果是当前主题，则显示一个勾选标记。
                 trailing: themeProvider.themeIndex == index
