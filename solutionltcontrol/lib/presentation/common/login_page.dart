@@ -1,19 +1,21 @@
+// ignore_for_file: use_build_context_synchronously
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
-import '../../../config/theme_provider.dart';
 import '../../../config/app_config.dart';
+import '../../config/language_provider.dart';
 import 'register_page.dart';
 
 class LoginPage extends StatefulWidget {
   final VoidCallback onLoginSuccess;
 
-  LoginPage({required this.onLoginSuccess});
+  const LoginPage({super.key, required this.onLoginSuccess});
 
   @override
+  // ignore: library_private_types_in_public_api
   _LoginPageState createState() => _LoginPageState();
 }
 
@@ -23,13 +25,15 @@ class _LoginPageState extends State<LoginPage> {
   bool _isLoading = false;
 
   Future<void> _login() async {
+    final lang = context.read<LanguageProvider>();
+
     setState(() {
       _isLoading = true;
     });
 
     try {
       final response = await http.post(
-        Uri.parse(AppConfig.instance.urlServer + '/api/auth/login'),
+        Uri.parse('${AppConfig.instance.urlServer}/api/auth/login'),
         headers: {'Content-Type': 'application/json'},
         body: json.encode({
           'UserCode': _usernameController.text,
@@ -58,14 +62,16 @@ class _LoginPageState extends State<LoginPage> {
           ).showSnackBar(SnackBar(content: Text(data['Message'])));
         }
       } else {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('登录失败，请检查用户名和密码')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(lang.translate('login.error.invalid_credentials')),
+          ),
+        );
       }
     } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('网络错误: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${lang.translate('login.error.network')}: $e')),
+      );
     }
 
     setState(() {
@@ -81,15 +87,16 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<LanguageProvider>();
     return Scaffold(
-      appBar: AppBar(title: Text('登录')),
+      appBar: AppBar(title: Text(lang.translate('login.title'))),
       body: Padding(
-        padding: EdgeInsets.all(24.0),
+        padding: const EdgeInsets.all(24.0),
         child: Center(
           child: SingleChildScrollView(
             child: Card(
               child: Padding(
-                padding: EdgeInsets.all(24.0),
+                padding: const EdgeInsets.all(24.0),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -98,40 +105,45 @@ class _LoginPageState extends State<LoginPage> {
                       size: 80,
                       color: Theme.of(context).primaryColor,
                     ),
-                    SizedBox(height: 24),
+                    const SizedBox(height: 24),
                     TextField(
                       controller: _usernameController,
                       decoration: InputDecoration(
-                        labelText: '用户名',
-                        prefixIcon: Icon(Icons.person),
-                        border: OutlineInputBorder(),
+                        labelText: lang.translate('login.username'),
+                        prefixIcon: const Icon(Icons.person),
+                        border: const OutlineInputBorder(),
                       ),
                     ),
-                    SizedBox(height: 16),
+                    const SizedBox(height: 16),
                     TextField(
                       controller: _passwordController,
                       decoration: InputDecoration(
-                        labelText: '密码',
-                        prefixIcon: Icon(Icons.lock),
-                        border: OutlineInputBorder(),
+                        labelText: lang.translate('login.password'),
+                        prefixIcon: const Icon(Icons.lock),
+                        border: const OutlineInputBorder(),
                       ),
                       obscureText: true,
                     ),
-                    SizedBox(height: 24),
+                    const SizedBox(height: 24),
                     SizedBox(
                       width: double.infinity,
                       height: 48,
                       child: ElevatedButton(
                         onPressed: _isLoading ? null : _login,
                         child: _isLoading
-                            ? CircularProgressIndicator(color: Colors.white)
-                            : Text('登录', style: TextStyle(fontSize: 16)),
+                            ? const CircularProgressIndicator(
+                                color: Colors.white,
+                              )
+                            : Text(
+                                lang.translate('login.submit'),
+                                style: const TextStyle(fontSize: 16),
+                              ),
                       ),
                     ),
-                    SizedBox(height: 16),
+                    const SizedBox(height: 16),
                     TextButton(
                       onPressed: _navigateToRegister,
-                      child: Text('没有账号？点击注册'),
+                      child: Text(lang.translate('login.no_account_register')),
                     ),
                   ],
                 ),

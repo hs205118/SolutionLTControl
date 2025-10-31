@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:provider/provider.dart';
 import 'dart:convert';
 import 'dart:math';
 import '../../../config/app_config.dart';
+import '../../config/language_provider.dart';
 
 class RegisterPage extends StatefulWidget {
   @override
@@ -71,11 +73,11 @@ class _RegisterPageState extends State<RegisterPage> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-
+    final lang = context.read<LanguageProvider>();
     if (_captchaController.text.toUpperCase() != _captchaText.toUpperCase()) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('验证码错误')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(lang.translate('register.captcha_error'))),
+      );
       _generateCaptcha();
       _captchaController.clear();
       return;
@@ -87,7 +89,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
     try {
       final response = await http.post(
-        Uri.parse(AppConfig.instance.urlServer + '/api/auth/register'),
+        Uri.parse('${AppConfig.instance.urlServer}/api/auth/register'),
         headers: {'Content-Type': 'application/json'},
         body: json.encode({
           'UserCode': _accountController.text,
@@ -100,24 +102,26 @@ class _RegisterPageState extends State<RegisterPage> {
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         if (data['Success']) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('注册成功，请登录')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(lang.translate('register.success'))),
+          );
           Navigator.of(context).pop();
         } else {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(data['Message'] ?? '注册失败')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(lang.translate('register.fail_default'))),
+          );
         }
       } else {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('注册失败，请稍后重试')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(lang.translate('register.fail_retry_later'))),
+        );
       }
     } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('网络错误: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${lang.translate('register.network_error')}: $e'),
+        ),
+      );
     }
 
     setState(() {
@@ -127,8 +131,12 @@ class _RegisterPageState extends State<RegisterPage> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<LanguageProvider>();
     return Scaffold(
-      appBar: AppBar(title: Text('注册'), centerTitle: true),
+      appBar: AppBar(
+        title: Text(lang.translate('register.title')),
+        centerTitle: true,
+      ),
       body: Padding(
         padding: EdgeInsets.all(24.0),
         child: Center(
@@ -150,16 +158,20 @@ class _RegisterPageState extends State<RegisterPage> {
                       TextFormField(
                         controller: _accountController,
                         decoration: InputDecoration(
-                          labelText: '账号 *',
+                          labelText: '${lang.translate('register.account')} *',
                           prefixIcon: Icon(Icons.account_box),
                           border: OutlineInputBorder(),
                         ),
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
-                            return '请输入账号';
+                            return lang.translate(
+                              'register.error_required_account',
+                            );
                           }
                           if (value.length < 3) {
-                            return '账号至少3个字符';
+                            return lang.translate(
+                              'register.error_min_account_len',
+                            );
                           }
                           return null;
                         },
@@ -168,13 +180,15 @@ class _RegisterPageState extends State<RegisterPage> {
                       TextFormField(
                         controller: _nameController,
                         decoration: InputDecoration(
-                          labelText: '姓名 *',
+                          labelText: '${lang.translate('register.name')} *',
                           prefixIcon: Icon(Icons.person),
                           border: OutlineInputBorder(),
                         ),
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
-                            return '请输入姓名';
+                            return lang.translate(
+                              'register.error_required_name',
+                            );
                           }
                           return null;
                         },
@@ -183,7 +197,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       TextFormField(
                         controller: _emailController,
                         decoration: InputDecoration(
-                          labelText: '邮箱（选填）',
+                          labelText: lang.translate('register.email_optional'),
                           prefixIcon: Icon(Icons.email),
                           border: OutlineInputBorder(),
                         ),
@@ -193,7 +207,9 @@ class _RegisterPageState extends State<RegisterPage> {
                             if (!RegExp(
                               r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
                             ).hasMatch(value)) {
-                              return '请输入有效的邮箱地址';
+                              return lang.translate(
+                                'register.error_invalid_email',
+                              );
                             }
                           }
                           return null;
@@ -203,7 +219,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       TextFormField(
                         controller: _passwordController,
                         decoration: InputDecoration(
-                          labelText: '密码 *',
+                          labelText: '${lang.translate('register.password')} *',
                           prefixIcon: Icon(Icons.lock),
                           suffixIcon: IconButton(
                             icon: Icon(
@@ -222,10 +238,14 @@ class _RegisterPageState extends State<RegisterPage> {
                         obscureText: _obscurePassword,
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return '请输入密码';
+                            return lang.translate(
+                              'register.error_required_password',
+                            );
                           }
                           if (value.length < 6) {
-                            return '密码至少6个字符';
+                            return lang.translate(
+                              'register.error_min_password_len',
+                            );
                           }
                           return null;
                         },
@@ -234,7 +254,8 @@ class _RegisterPageState extends State<RegisterPage> {
                       TextFormField(
                         controller: _confirmPasswordController,
                         decoration: InputDecoration(
-                          labelText: '确认密码 *',
+                          labelText:
+                              '${lang.translate('register.confirm_password')} *',
                           prefixIcon: Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
                             icon: Icon(
@@ -254,10 +275,14 @@ class _RegisterPageState extends State<RegisterPage> {
                         obscureText: _obscureConfirmPassword,
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return '请确认密码';
+                            return lang.translate(
+                              'register.error_required_confirm_password',
+                            );
                           }
                           if (value != _passwordController.text) {
-                            return '两次输入的密码不一致';
+                            return lang.translate(
+                              'register.error_password_mismatch',
+                            );
                           }
                           return null;
                         },
@@ -269,13 +294,16 @@ class _RegisterPageState extends State<RegisterPage> {
                             child: TextFormField(
                               controller: _captchaController,
                               decoration: InputDecoration(
-                                labelText: '验证码 *',
+                                labelText:
+                                    '${lang.translate('register.captcha')} *',
                                 prefixIcon: Icon(Icons.verified_user),
                                 border: OutlineInputBorder(),
                               ),
                               validator: (value) {
                                 if (value == null || value.isEmpty) {
-                                  return '请输入验证码';
+                                  return lang.translate(
+                                    'register.error_required_captcha',
+                                  );
                                 }
                                 return null;
                               },
@@ -299,7 +327,10 @@ class _RegisterPageState extends State<RegisterPage> {
                           onPressed: _isLoading ? null : _register,
                           child: _isLoading
                               ? CircularProgressIndicator(color: Colors.white)
-                              : Text('注册', style: TextStyle(fontSize: 16)),
+                              : Text(
+                                  lang.translate('register.submit'),
+                                  style: TextStyle(fontSize: 16),
+                                ),
                         ),
                       ),
                       SizedBox(height: 16),
@@ -307,7 +338,7 @@ class _RegisterPageState extends State<RegisterPage> {
                         onPressed: () {
                           Navigator.of(context).pop();
                         },
-                        child: Text('已有账号？返回登录'),
+                        child: Text(lang.translate('register.back_to_login')),
                       ),
                     ],
                   ),
