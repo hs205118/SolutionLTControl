@@ -27,7 +27,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final languageProvider = context.read<LanguageProvider>();
+    final languageProvider = context.watch<LanguageProvider>();
     final multiManager = context.read<MultiCommManager>();
 
     final List<Widget> pages = [

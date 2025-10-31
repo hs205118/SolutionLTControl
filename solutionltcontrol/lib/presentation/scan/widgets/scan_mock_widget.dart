@@ -190,8 +190,9 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
     }
 
     //如果当前连接设备超过指定数量则不允许连接
+    //如果-1则不限制数量
     var deviceQuantity = AppConfig.instance.deviceQuantity;
-    if (connectedDevices.length >= deviceQuantity) {
+    if (deviceQuantity > 0 && connectedDevices.length >= deviceQuantity) {
       showMessageBottom("已达到最大连接设备数量 ($deviceQuantity)，无法连接更多设备");
       return;
     }
