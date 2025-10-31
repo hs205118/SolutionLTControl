@@ -150,6 +150,24 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
         //如果扩展有，则默认语言的不添加
         package.setFilePath(filePath);
         _supportedPackages.add(package);
+      } else {
+        // 包已存在：比较版本，若新的版本更高则替换已有包
+        try {
+          final cmp = DownloadBasePack.compareVersions(
+            package.version,
+            vFind.version ?? '',
+          );
+          if (cmp > 0) {
+            // 移除旧包并加入新包（保留 filePath 指向内置资源）
+            _supportedPackages.removeWhere((p) => p.code == vFind!.code);
+            package.setFilePath(filePath);
+            _supportedPackages.add(package);
+          } else {
+            Log.i(
+              'DownloadBaseProvider._addPackageFromAssets: 本地已存在相同或更高版本 ${package.code} v${vFind.version}，跳过添加',
+            );
+          }
+        } catch (e) {}
       }
 
       Log.i(
