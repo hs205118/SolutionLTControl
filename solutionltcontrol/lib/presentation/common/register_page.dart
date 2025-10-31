@@ -138,12 +138,12 @@ class _RegisterPageState extends State<RegisterPage> {
         centerTitle: true,
       ),
       body: Padding(
-        padding: EdgeInsets.all(24.0),
+        padding: const EdgeInsets.all(24.0),
         child: Center(
           child: SingleChildScrollView(
             child: Card(
               child: Padding(
-                padding: EdgeInsets.all(24.0),
+                padding: const EdgeInsets.all(24.0),
                 child: Form(
                   key: _formKey,
                   child: Column(
@@ -154,13 +154,13 @@ class _RegisterPageState extends State<RegisterPage> {
                         size: 80,
                         color: Theme.of(context).primaryColor,
                       ),
-                      SizedBox(height: 24),
+                      const SizedBox(height: 24),
                       TextFormField(
                         controller: _accountController,
                         decoration: InputDecoration(
                           labelText: '${lang.translate('register.account')} *',
-                          prefixIcon: Icon(Icons.account_box),
-                          border: OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.account_box),
+                          border: const OutlineInputBorder(),
                         ),
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
@@ -176,13 +176,13 @@ class _RegisterPageState extends State<RegisterPage> {
                           return null;
                         },
                       ),
-                      SizedBox(height: 16),
+                      const SizedBox(height: 16),
                       TextFormField(
                         controller: _nameController,
                         decoration: InputDecoration(
                           labelText: '${lang.translate('register.name')} *',
-                          prefixIcon: Icon(Icons.person),
-                          border: OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.person),
+                          border: const OutlineInputBorder(),
                         ),
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
@@ -193,13 +193,13 @@ class _RegisterPageState extends State<RegisterPage> {
                           return null;
                         },
                       ),
-                      SizedBox(height: 16),
+                      const SizedBox(height: 16),
                       TextFormField(
                         controller: _emailController,
                         decoration: InputDecoration(
                           labelText: lang.translate('register.email_optional'),
-                          prefixIcon: Icon(Icons.email),
-                          border: OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.email),
+                          border: const OutlineInputBorder(),
                         ),
                         keyboardType: TextInputType.emailAddress,
                         validator: (value) {
@@ -215,12 +215,12 @@ class _RegisterPageState extends State<RegisterPage> {
                           return null;
                         },
                       ),
-                      SizedBox(height: 16),
+                      const SizedBox(height: 16),
                       TextFormField(
                         controller: _passwordController,
                         decoration: InputDecoration(
                           labelText: '${lang.translate('register.password')} *',
-                          prefixIcon: Icon(Icons.lock),
+                          prefixIcon: const Icon(Icons.lock),
                           suffixIcon: IconButton(
                             icon: Icon(
                               _obscurePassword
@@ -233,7 +233,7 @@ class _RegisterPageState extends State<RegisterPage> {
                               });
                             },
                           ),
-                          border: OutlineInputBorder(),
+                          border: const OutlineInputBorder(),
                         ),
                         obscureText: _obscurePassword,
                         validator: (value) {
@@ -250,13 +250,13 @@ class _RegisterPageState extends State<RegisterPage> {
                           return null;
                         },
                       ),
-                      SizedBox(height: 16),
+                      const SizedBox(height: 16),
                       TextFormField(
                         controller: _confirmPasswordController,
                         decoration: InputDecoration(
                           labelText:
                               '${lang.translate('register.confirm_password')} *',
-                          prefixIcon: Icon(Icons.lock_outline),
+                          prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
                             icon: Icon(
                               _obscureConfirmPassword
@@ -270,7 +270,7 @@ class _RegisterPageState extends State<RegisterPage> {
                               });
                             },
                           ),
-                          border: OutlineInputBorder(),
+                          border: const OutlineInputBorder(),
                         ),
                         obscureText: _obscureConfirmPassword,
                         validator: (value) {
@@ -287,7 +287,7 @@ class _RegisterPageState extends State<RegisterPage> {
                           return null;
                         },
                       ),
-                      SizedBox(height: 16),
+                      const SizedBox(height: 16),
                       Row(
                         children: [
                           Expanded(
@@ -296,8 +296,8 @@ class _RegisterPageState extends State<RegisterPage> {
                               decoration: InputDecoration(
                                 labelText:
                                     '${lang.translate('register.captcha')} *',
-                                prefixIcon: Icon(Icons.verified_user),
-                                border: OutlineInputBorder(),
+                                prefixIcon: const Icon(Icons.verified_user),
+                                border: const OutlineInputBorder(),
                               ),
                               validator: (value) {
                                 if (value == null || value.isEmpty) {
@@ -309,7 +309,7 @@ class _RegisterPageState extends State<RegisterPage> {
                               },
                             ),
                           ),
-                          SizedBox(width: 16),
+                          const SizedBox(width: 16),
                           GestureDetector(
                             onTap: () {
                               _generateCaptcha();
@@ -319,21 +319,23 @@ class _RegisterPageState extends State<RegisterPage> {
                           ),
                         ],
                       ),
-                      SizedBox(height: 8),
+                      const SizedBox(height: 8),
                       SizedBox(
                         width: double.infinity,
                         height: 48,
                         child: ElevatedButton(
                           onPressed: _isLoading ? null : _register,
                           child: _isLoading
-                              ? CircularProgressIndicator(color: Colors.white)
+                              ? const CircularProgressIndicator(
+                                  color: Colors.white,
+                                )
                               : Text(
                                   lang.translate('register.submit'),
-                                  style: TextStyle(fontSize: 16),
+                                  style: const TextStyle(fontSize: 16),
                                 ),
                         ),
                       ),
-                      SizedBox(height: 16),
+                      const SizedBox(height: 16),
                       TextButton(
                         onPressed: () {
                           Navigator.of(context).pop();
