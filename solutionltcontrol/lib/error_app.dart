@@ -59,26 +59,22 @@ class _ErrorAppState extends State<ErrorApp> {
     final lang = GetIt.I<LanguageProvider>(); // 多语言提供者
 
     return MaterialApp(
-      title: lang.translate('error_title') ?? 'Error',
+      title: lang.translate('error_title'),
       home: Scaffold(
-        appBar: AppBar(title: Text(lang.translate('error_title') ?? 'Error')),
+        appBar: AppBar(title: Text(lang.translate('error_title'))),
         body: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
               Text(
-                '${lang.translate('init_failed') ?? 'Init Failed'}:\n${widget.error}',
+                '${lang.translate('init_failed')}:\n${widget.error}',
                 style: const TextStyle(color: Colors.red, fontSize: 16),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 20),
               Expanded(
                 child: logFiles.isEmpty
-                    ? Center(
-                        child: Text(
-                          lang.translate('log_dir_empty') ?? "日志目录为空",
-                        ),
-                      )
+                    ? Center(child: Text(lang.translate('log_dir_empty')))
                     : ListView.builder(
                         itemCount: logFiles.length,
                         itemBuilder: (context, index) {
@@ -88,31 +84,26 @@ class _ErrorAppState extends State<ErrorApp> {
                             child: ListTile(
                               title: Text(fileName),
                               subtitle: Text(
-                                '${lang.translate('modified_time') ?? '修改时间'}: ${file.statSync().modified.toLocal()}',
+                                '${lang.translate('modified_time')}: ${file.statSync().modified.toLocal()}',
                               ),
                               trailing: PopupMenuButton<String>(
                                 onSelected: (value) async {
                                   if (value == 'open') {
                                     await OpenFilex.open(file.path);
                                   } else if (value == 'share') {
-                                    await Share.shareXFiles(
-                                      [XFile(file.path)],
-                                      text:
-                                          lang.translate('share_log_file') ??
-                                          '错误日志文件',
-                                    );
+                                    await Share.shareXFiles([
+                                      XFile(file.path),
+                                    ], text: lang.translate('share_log_file'));
                                   }
                                 },
                                 itemBuilder: (context) => [
                                   PopupMenuItem(
                                     value: 'open',
-                                    child: Text(lang.translate('open') ?? '打开'),
+                                    child: Text(lang.translate('open')),
                                   ),
                                   PopupMenuItem(
                                     value: 'share',
-                                    child: Text(
-                                      lang.translate('share') ?? '分享',
-                                    ),
+                                    child: Text(lang.translate('share')),
                                   ),
                                 ],
                               ),
