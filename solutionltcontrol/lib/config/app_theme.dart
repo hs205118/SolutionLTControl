@@ -24,29 +24,18 @@ class AppThemes {
 
   /// 预设的主题列表
   static final List<ThemeData> themes = [
-    // 科技蓝 (深色)
-    _makeTheme(
-      dark: true,
-      seed: const Color(0xFF3B82F6),
-      scaffoldBg: const Color(0xFF0F172A),
-    ),
-    // 清新绿 (浅色)
-    _makeTheme(
-      dark: false,
-      seed: const Color(0xFF10B981),
-      scaffoldBg: const Color(0xFFF0FFF4),
-    ),
-    // 暖日落红 (深色)
-    _makeTheme(
-      dark: true,
-      seed: const Color(0xFFFF5A5F),
-      scaffoldBg: const Color(0xFF1C0F0F),
-    ),
     // 优雅紫 (浅色)
     _makeTheme(
       dark: false,
       seed: const Color(0xFF7C3AED),
       scaffoldBg: const Color(0xFFF6F0FF),
+    ),
+
+    // 暖日落红 (深色)
+    _makeTheme(
+      dark: true,
+      seed: const Color(0xFFFF5A5F),
+      scaffoldBg: const Color(0xFF1C0F0F),
     ),
   ];
 }

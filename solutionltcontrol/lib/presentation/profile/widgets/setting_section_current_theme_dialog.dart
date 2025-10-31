@@ -25,7 +25,9 @@ void showThemeSelectionDialog(
               final theme = AppThemes.themes[index];
               final scheme = theme.colorScheme;
               return ListTile(
-                leading: CircleAvatar(backgroundColor: scheme.primary),
+                leading: CircleAvatar(
+                  backgroundColor: theme.scaffoldBackgroundColor,
+                ),
                 title: Text(
                   // 尝试从语言包获取主题名称，如果失败则使用默认名称。
                   languageProvider.translate('theme_${index + 1}') ??
