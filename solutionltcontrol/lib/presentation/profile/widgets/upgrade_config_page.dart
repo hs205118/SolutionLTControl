@@ -1,20 +1,22 @@
+// ignore_for_file: deprecated_member_use, use_build_context_synchronously
+
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/config/config_provider.dart';
 import '../../../../config/download_base_pack.dart';
 import '../../../../config/language_provider.dart';
-import '../../../../config/language_pack.dart';
 import '../../../../core/utils/log.dart';
 
 class UpgradeConfigPage extends StatefulWidget {
   final LanguageProvider languageProvider;
   final ConfigProvider configProvider;
   const UpgradeConfigPage({
-    Key? key,
+    super.key,
     required this.configProvider,
     required this.languageProvider,
-  }) : super(key: key);
+  });
 
   @override
+  // ignore: library_private_types_in_public_api
   _UpgradeConfigPageState createState() => _UpgradeConfigPageState();
 }
 
@@ -22,7 +24,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
   bool _isLoading = false;
   bool _isInitialized = false;
   String? _error;
-  Set<String> _downloadingPacks = {};
+  final Set<String> _downloadingPacks = {};
 
   @override
   void initState() {
@@ -32,16 +34,12 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
 
   @override
   void dispose() {
-    Log.i('UpgradeLanguagePage.dispose: 页面销毁');
     super.dispose();
   }
 
   // 请求服务器获取可以更新的数据包
   Future<void> _fetchLanguagePacks() async {
-    Log.i('UpgradeLanguagePage._fetchLanguagePacks: 开始获取语言包');
-
     if (!mounted) {
-      Log.w('UpgradeLanguagePage._fetchLanguagePacks: 页面已卸载，取消操作');
       return;
     }
 
@@ -58,9 +56,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
           _isLoading = false;
           _isInitialized = true;
           if (!success) {
-            _error =
-                widget.languageProvider.translate('network_error') ??
-                '网络请求失败，请检查网络连接';
+            _error = widget.languageProvider.translate('network_error');
           }
         });
 
@@ -91,27 +87,23 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
     if (errorStr.contains('SocketException') ||
         errorStr.contains('TimeoutException') ||
         errorStr.contains('Connection')) {
-      return widget.languageProvider.translate('network_connection_failed') ??
-          '网络连接失败，请检查网络设置';
+      return widget.languageProvider.translate('network_connection_failed');
     }
 
     // 权限相关错误
     if (errorStr.contains('Permission') || errorStr.contains('权限')) {
-      return widget.languageProvider.translate('permission_denied') ??
-          '权限被拒绝，请检查应用权限';
+      return widget.languageProvider.translate('permission_denied');
     }
 
     // 服务器错误
     if (errorStr.contains('500') ||
         errorStr.contains('502') ||
         errorStr.contains('503')) {
-      return widget.languageProvider.translate('server_error') ??
-          '服务器暂时不可用，请稍后重试';
+      return widget.languageProvider.translate('server_error');
     }
 
     // 默认错误
-    return widget.languageProvider.translate('unknown_error') ??
-        '未知错误：$errorStr';
+    return widget.languageProvider.translate('unknown_error');
   }
 
   Future<void> _downloadLanguagePack(ConfigPack pack) async {
@@ -141,14 +133,12 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
       success = await widget.configProvider.downloadPackage(pack);
 
       if (success) {
-        message =
-            widget.languageProvider.translate('download_success') ?? '下载成功';
+        message = widget.languageProvider.translate('download_success');
         Log.i(
           'UpgradeLanguagePage._downloadLanguagePack: 语言包下载成功: ${pack.code}',
         );
       } else {
-        message =
-            widget.languageProvider.translate('download_failed') ?? '下载失败';
+        message = widget.languageProvider.translate('download_failed');
         Log.w(
           'UpgradeLanguagePage._downloadLanguagePack: 语言包下载失败: ${pack.code}',
         );
@@ -159,9 +149,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
         error: e,
         stackTrace: st,
       );
-      message =
-          widget.languageProvider.translate('download_error') ??
-          '下载失败：${_getErrorMessage(e)}';
+      message = widget.languageProvider.translate('download_error');
     }
 
     if (mounted) {
@@ -192,7 +180,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
             color: Colors.white,
             size: 20,
           ),
-          SizedBox(width: 8),
+          const SizedBox(width: 8),
           Expanded(child: Text(message)),
         ],
       ),
@@ -200,7 +188,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
       duration: Duration(seconds: success ? 2 : 4),
       action: !success
           ? SnackBarAction(
-              label: widget.languageProvider.translate('retry') ?? '重试',
+              label: widget.languageProvider.translate('retry'),
               textColor: Colors.white,
               onPressed: () => _downloadLanguagePack(pack),
             )
@@ -213,26 +201,23 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
   Widget _buildErrorState() {
     return Center(
       child: Padding(
-        padding: EdgeInsets.all(32.0),
+        padding: const EdgeInsets.all(32.0),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.cloud_off_rounded, size: 80, color: Colors.red[300]),
-            SizedBox(height: 24),
+            const SizedBox(height: 24),
             Text(
-              widget.languageProvider.translate(
-                    'fetch_language_packs_failed',
-                  ) ??
-                  '获取语言包失败',
+              widget.languageProvider.translate('fetch_config_packs_failed'),
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 color: Colors.red[700],
                 fontWeight: FontWeight.bold,
               ),
               textAlign: TextAlign.center,
             ),
-            SizedBox(height: 16),
+            const SizedBox(height: 16),
             Container(
-              padding: EdgeInsets.all(16),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: Colors.red[50],
                 borderRadius: BorderRadius.circular(8),
@@ -241,31 +226,32 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
               child: Text(
                 _error ??
                     (widget.languageProvider.translate(
-                          'network_connection_failed',
-                        ) ??
-                        '网络连接失败'),
+                      'network_connection_failed',
+                    )),
                 style: TextStyle(color: Colors.red[700], fontSize: 14),
                 textAlign: TextAlign.center,
               ),
             ),
-            SizedBox(height: 32),
+            const SizedBox(height: 32),
             ElevatedButton.icon(
               onPressed: _isLoading ? null : _fetchLanguagePacks,
               icon: _isLoading
-                  ? SizedBox(
+                  ? const SizedBox(
                       width: 16,
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : Icon(Icons.refresh_rounded),
+                  : const Icon(Icons.refresh_rounded),
               label: Text(
                 _isLoading
-                    ? (widget.languageProvider.translate('retrying') ??
-                          '重试中...')
-                    : (widget.languageProvider.translate('retry') ?? '重试'),
+                    ? (widget.languageProvider.translate('retrying'))
+                    : (widget.languageProvider.translate('retry')),
               ),
               style: ElevatedButton.styleFrom(
-                padding: EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
               ),
             ),
           ],
@@ -279,16 +265,15 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          CircularProgressIndicator(strokeWidth: 3),
-          SizedBox(height: 24),
+          const CircularProgressIndicator(strokeWidth: 3),
+          const SizedBox(height: 24),
           Text(
-            widget.languageProvider.translate('loading_language_packs') ??
-                '正在获取语言包...',
+            widget.languageProvider.translate('loading_config_packs'),
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          SizedBox(height: 8),
+          const SizedBox(height: 8),
           Text(
-            widget.languageProvider.translate('please_wait') ?? '请稍候',
+            widget.languageProvider.translate('please_wait'),
             style: TextStyle(fontSize: 14, color: Colors.grey[600]),
           ),
         ],
@@ -299,7 +284,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
   Widget _buildEmptyState() {
     return Center(
       child: Padding(
-        padding: EdgeInsets.all(32.0),
+        padding: const EdgeInsets.all(32.0),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -318,20 +303,18 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
                 color: Colors.green[500],
               ),
             ),
-            SizedBox(height: 32),
+            const SizedBox(height: 32),
             Text(
-              widget.languageProvider.translate('all_up_to_date') ??
-                  '所有语言包都是最新版本',
+              widget.languageProvider.translate('config_all_up_to_date'),
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 color: Colors.green[700],
                 fontWeight: FontWeight.bold,
               ),
               textAlign: TextAlign.center,
             ),
-            SizedBox(height: 16),
+            const SizedBox(height: 16),
             Text(
-              widget.languageProvider.translate('no_updates_available') ??
-                  '当前没有可下载或更新的语言包',
+              widget.languageProvider.translate('config_no_updates_available'),
               style: TextStyle(
                 fontSize: 16,
                 color: Colors.grey[600],
@@ -339,30 +322,26 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
               ),
               textAlign: TextAlign.center,
             ),
-            SizedBox(height: 32),
+            const SizedBox(height: 32),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 OutlinedButton.icon(
                   onPressed: _isLoading ? null : _fetchLanguagePacks,
                   icon: _isLoading
-                      ? SizedBox(
+                      ? const SizedBox(
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : Icon(Icons.refresh_rounded),
-                  label: Text(
-                    widget.languageProvider.translate('check_again') ?? '重新检查',
-                  ),
+                      : const Icon(Icons.refresh_rounded),
+                  label: Text(widget.languageProvider.translate('check_again')),
                 ),
-                SizedBox(width: 16),
+                const SizedBox(width: 16),
                 TextButton.icon(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(Icons.arrow_back_rounded),
-                  label: Text(
-                    widget.languageProvider.translate('back') ?? '返回',
-                  ),
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  label: Text(widget.languageProvider.translate('back')),
                 ),
               ],
             ),
@@ -380,11 +359,11 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
     // pack.needsUpdate;
 
     return Card(
-      margin: EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 8),
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: ListTile(
-        contentPadding: EdgeInsets.all(16),
+        contentPadding: const EdgeInsets.all(16),
         leading: CircleAvatar(
           radius: 24,
           backgroundColor: isUpdate
@@ -410,21 +389,23 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
             Expanded(
               child: Text(
                 pack.name.isNotEmpty ? pack.name : pack.code,
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 16,
+                ),
               ),
             ),
             if (isUpdate) ...[
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Container(
-                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: Colors.orange,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  widget.languageProvider.translate('update_available') ??
-                      '有更新',
-                  style: TextStyle(
+                  widget.languageProvider.translate('update_available'),
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
@@ -437,11 +418,11 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(height: 8),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Icon(Icons.code, size: 14, color: Colors.grey[600]),
-                SizedBox(width: 4),
+                const SizedBox(width: 4),
                 Text(
                   pack.code,
                   style: TextStyle(
@@ -449,9 +430,9 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
                     fontFamily: 'monospace',
                   ),
                 ),
-                SizedBox(width: 16),
+                const SizedBox(width: 16),
                 Icon(Icons.tag, size: 14, color: Colors.grey[600]),
-                SizedBox(width: 4),
+                const SizedBox(width: 4),
                 Text(
                   'v${pack.version}',
                   style: TextStyle(
@@ -459,8 +440,8 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                if (isUpdate && pack.localVersion != null) ...[
-                  SizedBox(width: 8),
+                if (isUpdate && pack.localVersion != '') ...[
+                  const SizedBox(width: 8),
                   Text(
                     '← v${pack.localVersion}',
                     style: TextStyle(
@@ -473,7 +454,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
               ],
             ),
             if (isDownloading) ...[
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   SizedBox(
@@ -486,13 +467,11 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
                       ),
                     ),
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Text(
                     isUpdate
-                        ? (widget.languageProvider.translate('updating') ??
-                              '正在更新...')
-                        : (widget.languageProvider.translate('downloading') ??
-                              '正在下载...'),
+                        ? (widget.languageProvider.translate('updating'))
+                        : (widget.languageProvider.translate('downloading')),
                     style: TextStyle(
                       fontSize: 12,
                       color: Theme.of(context).primaryColor,
@@ -505,7 +484,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
           ],
         ),
         trailing: isDownloading
-            ? Container(
+            ? SizedBox(
                 width: 32,
                 height: 32,
                 child: CircularProgressIndicator(
@@ -523,8 +502,8 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
                   size: 24,
                 ),
                 tooltip: isUpdate
-                    ? (widget.languageProvider.translate('update') ?? '更新')
-                    : (widget.languageProvider.translate('download') ?? '下载'),
+                    ? (widget.languageProvider.translate('update'))
+                    : (widget.languageProvider.translate('download')),
                 onPressed: () => _downloadLanguagePack(pack),
                 style: IconButton.styleFrom(
                   backgroundColor: Theme.of(
@@ -549,25 +528,19 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
             context: context,
             builder: (context) => AlertDialog(
               title: Text(
-                widget.languageProvider.translate('loading_in_progress') ??
-                    '正在获取语言包',
+                widget.languageProvider.translate('loading_in_progress'),
               ),
               content: Text(
-                widget.languageProvider.translate('loading_confirmation') ??
-                    '数据正在加载中，确定要返回吗？',
+                widget.languageProvider.translate('loading_confirmation'),
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(false),
-                  child: Text(
-                    widget.languageProvider.translate('cancel') ?? '取消',
-                  ),
+                  child: Text(widget.languageProvider.translate('cancel')),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(true),
-                  child: Text(
-                    widget.languageProvider.translate('confirm') ?? '确定',
-                  ),
+                  child: Text(widget.languageProvider.translate('confirm')),
                 ),
               ],
             ),
@@ -581,14 +554,13 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(
-            widget.languageProvider.translate('download_language_pack') ??
-                '语言包下载',
+            widget.languageProvider.translate('download_config_pack'),
           ),
           actions: [
             IconButton(
-              icon: Icon(Icons.refresh_rounded),
+              icon: const Icon(Icons.refresh_rounded),
               onPressed: _isLoading ? null : _fetchLanguagePacks,
-              tooltip: widget.languageProvider.translate('refresh') ?? '刷新',
+              tooltip: widget.languageProvider.translate('refresh'),
             ),
           ],
         ),
@@ -621,8 +593,8 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
         // 顶部提示信息
         Container(
           width: double.infinity,
-          margin: EdgeInsets.all(16),
-          padding: EdgeInsets.all(16),
+          margin: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Theme.of(context).primaryColor.withOpacity(0.1),
             borderRadius: BorderRadius.circular(12),
@@ -640,13 +612,12 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
                     color: Theme.of(context).primaryColor,
                     size: 20,
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       widget.languageProvider.translate(
-                            'language_pack_description',
-                          ) ??
-                          '选择要下载的语言包，下载后即可在语言设置中切换使用。',
+                        'config_pack_description',
+                      ),
                       style: TextStyle(
                         color: Theme.of(context).primaryColor,
                         fontWeight: FontWeight.w500,
@@ -655,15 +626,14 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
                   ),
                 ],
               ),
-              SizedBox(height: 8),
+              const SizedBox(height: 8),
               Text(
                 widget.languageProvider
-                        .translate('available_packs_count')
-                        ?.replaceFirst(
-                          '{count}',
-                          '${widget.configProvider.downloadedPackages.length}',
-                        ) ??
-                    '共找到 ${widget.configProvider.downloadedPackages.length} 个可用语言包',
+                    .translate('config_available_packs_count')
+                    .replaceFirst(
+                      '{count}',
+                      '${widget.configProvider.downloadedPackages.length}',
+                    ),
                 style: TextStyle(
                   fontSize: 12,
                   color: Theme.of(context).primaryColor.withOpacity(0.8),
@@ -678,7 +648,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
           child: RefreshIndicator(
             onRefresh: _fetchLanguagePacks,
             child: ListView.builder(
-              padding: EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: widget.configProvider.downloadedPackages.length,
               itemBuilder: (context, index) {
                 return _buildLanguagePackItem(
