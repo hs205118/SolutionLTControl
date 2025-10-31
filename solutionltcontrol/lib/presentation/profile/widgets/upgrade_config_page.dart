@@ -440,6 +440,8 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
+                //宽度不够 把这个版本信息去掉
+                /*
                 if (isUpdate && pack.localVersion != '') ...[
                   const SizedBox(width: 8),
                   Text(
@@ -451,6 +453,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
                     ),
                   ),
                 ],
+                */
               ],
             ),
             if (isDownloading) ...[

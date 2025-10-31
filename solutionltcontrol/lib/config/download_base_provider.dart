@@ -322,6 +322,9 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
 
   // 请求存储权限
   Future<bool> _requestStoragePermission() async {
+    //保存在应用私有目录getApplicationDocumentsDirectory  不需要权限
+    return true;
+    /*
     Log.i('DownloadBaseProvider._requestStoragePermission: 开始请求存储权限');
 
     if (Platform.isAndroid) {
@@ -385,6 +388,7 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
 
     Log.i('DownloadBaseProvider._requestStoragePermission: iOS平台，无需额外权限');
     return true; // iOS 不需要额外权限
+    */
   }
 
   // 获取Android版本
