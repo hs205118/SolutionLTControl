@@ -181,7 +181,7 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
               controller: _urlController,
               enabled: !_isLoading,
               decoration: InputDecoration(
-                hintText: 'https://example.com',
+                hintText: lang.translate('url_hint'),
                 border: const OutlineInputBorder(),
                 errorText: _errorMessage,
                 prefixIcon: const Icon(Icons.link),
@@ -225,13 +225,13 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
       ],
     );
   }
+}
 
-  // 显示对话框的方法
-  void showUrlSettingDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      barrierDismissible: false, // 防止在加载时误触关闭
-      builder: (context) => const UrlSettingDialog(),
-    );
-  }
+// 显示对话框的方法
+void showUrlSettingDialog(BuildContext context) {
+  showDialog(
+    context: context,
+    barrierDismissible: false, // 防止在加载时误触关闭
+    builder: (context) => const UrlSettingDialog(),
+  );
 }

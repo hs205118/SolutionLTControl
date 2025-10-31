@@ -124,11 +124,9 @@
   "no_updates_available": "No language packs to download or update",
   "download_language_pack": "Language packs",
   "language_pack_description": "Select the language packs to download, then switch in Language settings.",
-  "available_packs_count": "{count} language packs available"
+  "available_packs_count": "{count} language packs available",
   
-  
-  
-  {
+  "page_profile_url_setting_dialog":"start",
   "set_server_address": "Set server address",
   "enter_server_url": "Please enter the server URL:",
   "url_hint": "https://example.com",
@@ -140,5 +138,5 @@
   "url_set_success": "URL set successfully!",
   "cancel": "Cancel",
   "confirm": "OK"
-}
+
 }
