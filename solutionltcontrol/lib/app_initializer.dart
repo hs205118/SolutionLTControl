@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:get_it/get_it.dart';
 import 'package:solutionltcontrol/app.dart';
 import 'package:solutionltcontrol/core/di/injection.dart' as di;
 import 'package:solutionltcontrol/error_app.dart';
+
+import 'config/language_provider.dart' show LanguageProvider;
 
 /// 应用初始化加载页面
 /// 这个 Widget 会在应用启动时立即显示，并负责执行异步的初始化任务。
@@ -47,6 +50,10 @@ class _AppInitializerState extends State<AppInitializer> {
 
   @override
   Widget build(BuildContext context) {
+    final LanguageProvider? lang = GetIt.I.isRegistered<LanguageProvider>()
+        ? GetIt.I<LanguageProvider>()
+        : null; // 多语言提供者
+
     return Scaffold(
       body: Stack(
         fit: StackFit.expand,
@@ -82,8 +89,8 @@ class _AppInitializerState extends State<AppInitializer> {
                 ),
               ),
               const SizedBox(height: 24),
-              const Text(
-                '正在初始化...',
+              Text(
+                lang?.translate('initializing') ?? 'Initializing...',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 18,
