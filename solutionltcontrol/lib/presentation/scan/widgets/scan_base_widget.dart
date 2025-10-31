@@ -291,7 +291,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     _currentOperationLabel = label;
     _operationTimeoutTimer?.cancel();
     _operationTimeoutTimer = Timer(timeout, () {
-      if (_currentOperationToken == token) {
+      if (mounted && _currentOperationToken == token) {
         showMessage('操作"$_currentOperationLabel"超时，已自动取消');
         releaseOperationLock(token);
       }
@@ -602,15 +602,20 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       final sub = stream.listen(
         (ConnectionEvent ev) {
           try {
-            if (mounted) {
-              setConnected(mgr);
-              refreshConnectedDevices();
-            }
+            if (!mounted) return;
 
-            if (ev.connected && mounted) {
+            setConnected(mgr);
+
+            if (ev.connected) {
+              // 连接成功：立即刷新设备列表并显示提示
+              refreshConnectedDevices();
               showMessage('${_getDeviceDisplayName(mgr)} 已连接');
-            } else if (!ev.connected && mounted) {
+            } else if (!ev.connected) {
+              // 断开连接：刷新设备列表
+              refreshConnectedDevices();
+
               if (ev.disconnectByRemote == true) {
+                // 远端主动断开，弹窗提示
                 showDialog(
                   context: context,
                   builder: (_) => AlertDialog(
@@ -625,6 +630,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
                   ),
                 );
               } else {
+                // 被动断开但非远端，轻提示
                 showMessage('${_getDeviceDisplayName(mgr)} 连接已断开');
               }
             }
