@@ -585,6 +585,8 @@ class _ScanBluetoothWidgetState
       return;
     }
 
+    bool operationCompleted = false;
+
     try {
       final newManager = GenericCommManager(
         type: DeviceType.bluetoothClient,
@@ -593,10 +595,14 @@ class _ScanBluetoothWidgetState
       );
 
       bool success = await widget.multi.addManager(newManager);
+      operationCompleted = true;
 
       if (success) {
         debugPrint("连接成功");
-        // 连接成功后会通过事件流触发 UI 更新
+        // 连接成功后立即刷新已连接设备列表
+        if (mounted) {
+          refreshConnectedDevices();
+        }
       } else {
         showMessage('连接失败：设备可能已存在或无法连接');
 
@@ -639,6 +645,7 @@ class _ScanBluetoothWidgetState
         }
       }
     } catch (e, stackTrace) {
+      operationCompleted = true;
       print('[_ScanBluetoothWidgetState] Error connecting to device: $e');
       print('[_ScanBluetoothWidgetState] StackTrace: $stackTrace');
       showMessage('连接失败: $e');
@@ -676,8 +683,10 @@ class _ScanBluetoothWidgetState
         );
       }
     } finally {
-      // 释放锁
-      releaseOperationLock(deviceId);
+      // 确保锁被释放（无论操作是否完成）
+      if (mounted) {
+        releaseOperationLock(deviceId);
+      }
     }
   }
 }
