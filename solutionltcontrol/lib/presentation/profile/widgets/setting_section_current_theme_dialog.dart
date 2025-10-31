@@ -1,0 +1,58 @@
+import 'package:flutter/material.dart';
+
+import '../../../config/app_config.dart';
+import '../../../config/app_theme.dart';
+import '../../../config/language_provider.dart';
+import '../../../config/theme_provider.dart';
+
+/// 显示主题选择对话框。
+void showThemeSelectionDialog(
+  BuildContext context,
+  ThemeProvider themeProvider,
+  LanguageProvider languageProvider,
+) {
+  showDialog(
+    context: context,
+    builder: (BuildContext context) {
+      return AlertDialog(
+        title: Text(languageProvider.translate('theme_settings')),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView.builder(
+            shrinkWrap: true, // 使 ListView 的高度适应其内容。
+            itemCount: AppThemes.themes.length,
+            itemBuilder: (context, index) {
+              final theme = AppThemes.themes[index];
+              final scheme = theme.colorScheme;
+              return ListTile(
+                leading: CircleAvatar(backgroundColor: scheme.primary),
+                title: Text(
+                  // 尝试从语言包获取主题名称，如果失败则使用默认名称。
+                  languageProvider.translate('theme_${index + 1}') ??
+                      "${languageProvider.translate('theme')} ${index + 1}",
+                ),
+                // 如果是当前主题，则显示一个勾选标记。
+                trailing: themeProvider.themeIndex == index
+                    ? const Icon(Icons.check, color: Colors.green)
+                    : null,
+                onTap: () async {
+                  // 将选择的主题索引持久化。
+                  await AppConfig.instance.setThemeIndex(index);
+                  // 更新 ThemeProvider 以应用新主题。
+                  themeProvider.setTheme(index);
+                  Navigator.of(context).pop(); // 关闭对话框。
+                },
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(languageProvider.translate('cancel')),
+          ),
+        ],
+      );
+    },
+  );
+}
