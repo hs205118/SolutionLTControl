@@ -19,20 +19,44 @@
   "page_app_initializer":"page_app_initializer start",
   "initializing":"正在初始化...",
   
+  "page_home_page":"page_home_page start",
   "scan": "扫描连接",
   "collection": "数据采集",
   "inspection": "数据巡检",
   "report": "数据报告",
   "profile": "个人中心",
   
+  "page_profile_page":"page_profile_page start",
+  "logged_in_user": "已登录",
+  "not_logged_in": "未登录",
+  "click_to_login": "点击登录",
+  "logged_in_as": "当前用户",
+  "settings": "设置",
+  "current_language": "当前语言",
+  "config_update": "配置更新",
+  "data_sync": "数据同步",
+  "device_quantity_not_limited": "不限制",
+  "device_quantity_settings": "设备数量设置",
+  "config_settings": "配置设置",
+  "current_theme": "当前主题",
+  "about": "关于",
+  "logout": "退出登录",
+  "confirm_logout": "确认退出登录",
+  "logout_message": "确定要退出当前账号吗？",
+  "confirm": "确定",
+  "cancel": "取消",
+  "app_name": "SolutionLTControl",
+  "features_desc": "功能包括：\n• 用户登录注册\n• 数据采集\n• 巡检\n• 多语言支持\n• 主题切换",
+
+
+  
+  
+  
   "config_settings":"配置设置",
   "config_update":"配置更新",
   "data_sync":"同步数据",
   
   
-  "not_logged_in": "未登录",
-  "click_to_login": "点击登录",
-  "logged_in_as": "当前用户",
   "language_settings": "语言设置",
   "current_language": "当前语言",
   "download_language_pack": "下载语言包",
@@ -83,7 +107,6 @@
   "upload": "上传",
   "download": "下载",
   "sync": "同步",
-  "settings": "设置",
   "help": "帮助",
   "version": "版本",
   "app_version": "应用版本 1.0.0",
