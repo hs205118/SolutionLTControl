@@ -4,7 +4,20 @@
   "Code": "zh_CN",
   "Version":"1.0.0",
   
+  "page_error_app":"page_error_app start",
+  "error_title": "错误",
+  "init_failed": "初始化失败",
+  "log_dir_empty": "日志目录为空",
+  "modified_time": "修改时间",
+  "open": "打开",
+  "share": "分享",
+  "share_log_file": "错误日志文件"
+  
+  "page_app":"page_app start",
   "app_name": "数据同步系统",
+  
+  "page_app_initializer":"page_app_initializer start",
+  "initializing":"正在初始化...",
   
   "scan": "扫描连接",
   "collection": "数据采集",
