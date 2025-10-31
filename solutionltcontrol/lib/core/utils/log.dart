@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:intl/intl.dart';
 import 'package:flutter/foundation.dart';
@@ -33,7 +34,13 @@ class Log {
     _currentLogFile = File("${_logDir!.path}/app_log_$formatted.txt");
 
     if (!await _currentLogFile!.exists()) {
-      await _currentLogFile!.create(recursive: true);
+      //await _currentLogFile!.create(recursive: true);
+      // 写入 UTF-8 BOM，便于 Windows 记事本自动识别编码
+      await _currentLogFile!.writeAsBytes(const [
+        0xEF,
+        0xBB,
+        0xBF,
+      ], mode: FileMode.write);
     }
   }
 
@@ -48,7 +55,12 @@ class Log {
     if (_currentLogFile == null) await init();
     final time = DateTime.now().toIso8601String();
     final logLine = "[$time][$level] $message\n";
-    await _currentLogFile!.writeAsString(logLine, mode: FileMode.append);
+
+    await _currentLogFile!.writeAsString(
+      logLine,
+      mode: FileMode.append,
+      encoding: utf8,
+    );
   }
 
   static void d(dynamic message, {String? tag}) {
