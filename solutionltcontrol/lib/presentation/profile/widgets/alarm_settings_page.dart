@@ -68,6 +68,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
         _isLoading = true;
         _hasError = false;
       });
+
       final configStorageProvider = context.read<ConfigStorageProvider>();
       final settingsRepository = context.read<ConfigProvider>();
       final deviceList =
@@ -129,7 +130,8 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
         setState(() {
           _isLoading = false;
           _hasError = true;
-          _errorMessage = '加载配置失败: $e';
+          final lang = context.read<LanguageProvider>();
+          _errorMessage = '${lang.translate('alarm_config_load_failed')}: $e';
         });
       }
     }
