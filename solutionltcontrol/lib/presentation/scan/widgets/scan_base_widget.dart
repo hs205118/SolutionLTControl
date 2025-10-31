@@ -117,7 +117,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
             // 扫描/连接界面 - 在底部
             Expanded(
-              flex: 1,
+              flex: 2,
               child: Builder(
                 builder: (context) {
                   try {
