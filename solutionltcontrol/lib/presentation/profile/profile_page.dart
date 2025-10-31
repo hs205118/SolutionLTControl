@@ -9,7 +9,6 @@ import '../common/login_page.dart';
 import '../../config/language_provider.dart';
 import '../../config/user_provider.dart';
 import '../../config/theme_provider.dart';
-import '../../config/app_theme.dart';
 import '../../config/app_config.dart';
 import '../../config/download_base_pack.dart';
 import '../../config/config_provider.dart';
@@ -510,13 +509,8 @@ class _ProfilePageState extends State<ProfilePage> {
       builder: (context) => AlertDialog(
         title: Text(languageProvider.translate('about')),
         content: Text(
-          '${languageProvider.translate('app_name')} v1.0\n\n'
-          '功能包括：\n'
-          '• 用户登录注册\n'
-          '• 数据采集\n'
-          '• 巡检\n'
-          '• 多语言支持\n'
-          '• 主题切换',
+          '${languageProvider.translate('app_name')}\n\n'
+          '${languageProvider.translate('features_desc')}',
         ),
         actions: [
           TextButton(

@@ -19,11 +19,37 @@
   "page_app_initializer":"page_app_initializer start",
   "initializing":"Initializing...",
   
-  "scan": "Scan2.0",
+  "page_home_page":"page_home_page start",
+  "scan": "Scan",
   "collection": "Collection",
   "inspection": "Inspection",
   "report": "Report",
   "profile": "Profile",
+  
+  "page_profile_page":"page_profile_page start",
+  "logged_in_user": "Logged in",
+  "not_logged_in": "Not logged in",
+  "click_to_login": "Tap to sign in",
+  "logged_in_as": "Logged in as",
+  "settings": "Settings",
+  "current_language": "Current language",
+  "config_update": "Config update",
+  "data_sync": "Data sync",
+  "device_quantity_not_limited": "Unlimited",
+  "device_quantity_settings": "Device quantity",
+  "config_settings": "Configuration",
+  "current_theme": "Current theme",
+  "about": "About",
+  "logout": "Sign out",
+  "confirm_logout": "Confirm sign out",
+  "logout_message": "Do you want to sign out?",
+  "confirm": "OK",
+  "cancel": "Cancel",
+  "app_name": "SolutionLTControl",
+  "features_desc": "Features:User sign-in\nData collection\nInspection\nMulti-language\nTheme switching",
+
+  
+  
   
   
   
