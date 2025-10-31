@@ -3,9 +3,21 @@
   "Name": "English",
   "Code": "en_US",
   "Version":"1.0.0",
+
+  "page_error_app":"page_error_app start",
+  "error_title": "Error",
+  "init_failed": "Init Failed",
+  "log_dir_empty": "No log files",
+  "modified_time": "Modified",
+  "open": "Open",
+  "share": "Share",
+  "share_log_file": "Error log file"
   
-  
+  "page_app":"page_app start",
   "app_name": "Data Sync System",
+  
+  "page_app_initializer":"page_app_initializer start",
+  "initializing":"Initializing...",
   
   "scan": "Scan2.0",
   "collection": "Collection",
