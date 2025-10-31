@@ -63,5 +63,20 @@
   "connect_devices_first": "请连接设备后再配置",
   "connected": "已连接",
   "enable_max_alarm": "启用最大预警值",
-  "enable_min_alarm": "启用最小预警值"
+  "enable_min_alarm": "启用最小预警值",
+  "alarm_config_load_failed":"加载配置失败",
+  
+  "page_profile_ignore_settings_page":"page_profile_ignore_settings_page start",
+   "loading_configs": "加载配置中...",
+  "load_failed": "加载失败",
+  "reload": "重新加载",
+  "no_connected_devices": "没有已连接设备",
+  "connect_devices_first": "请连接设备后再配置",
+  "connected": "已连接",
+  "enable_max_ignore": "启用忽略大值",
+  "enable_min_ignore": "启用忽略小值",
+  "ignore_max_value_label": "忽略大值",
+  "ignore_min_value_label": "忽略小值",
+  "load_configs_failed_prefix": "加载配置失败",
+  "save_failed_prefix": "保存失败"
 }

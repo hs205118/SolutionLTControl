@@ -6,6 +6,8 @@ import '../../../../config/config_storage_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
+import '../../../config/language_provider.dart';
+
 class IgnoreSettingsPage extends StatefulWidget {
   final MultiCommManager multi;
 
@@ -113,10 +115,11 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
       }
     } catch (e) {
       if (mounted) {
+        final lang = context.read<LanguageProvider>();
         setState(() {
           _isLoading = false;
           _hasError = true;
-          _errorMessage = '加载配置失败: $e';
+          _errorMessage = '${lang.translate('load_configs_failed_prefix')}: $e';
         });
       }
     }
@@ -162,7 +165,7 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
         if (parsedMaxValue != null) {
           currentConfig = currentConfig.copyWith(maxValue: parsedMaxValue);
         } else if (maxText != null && maxText.isNotEmpty) {
-          print(
+          debugPrint(
             'Warning: Invalid ignore max value for device $deviceCode: $maxText',
           );
         }
@@ -172,7 +175,7 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
         if (parsedMinValue != null) {
           currentConfig = currentConfig.copyWith(minValue: parsedMinValue);
         } else if (minText != null && minText.isNotEmpty) {
-          print(
+          debugPrint(
             'Warning: Invalid ignore min value for device $deviceCode: $minText',
           );
         }
@@ -190,9 +193,12 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
       // 自动保存无需显示SnackBar
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('保存失败: $e')));
+        final lang = context.read<LanguageProvider>();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${lang.translate('save_failed_prefix')}: $e'),
+          ),
+        );
       }
     }
   }
@@ -213,26 +219,31 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
   }
 
   Widget _buildLoadingWidget() {
-    return const Center(
+    final lang = context.read<LanguageProvider>();
+    return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          CircularProgressIndicator(),
-          SizedBox(height: 16),
-          Text('加载配置中...'),
+          const CircularProgressIndicator(),
+          const SizedBox(height: 16),
+          Text(lang.translate('loading_configs')),
         ],
       ),
     );
   }
 
   Widget _buildErrorWidget() {
+    final lang = context.read<LanguageProvider>();
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const Icon(Icons.error, size: 64, color: Colors.red),
           const SizedBox(height: 16),
-          Text('加载失败', style: TextStyle(fontSize: 18, color: Colors.red[700])),
+          Text(
+            lang.translate('load_failed'),
+            style: TextStyle(fontSize: 18, color: Colors.red[700]),
+          ),
           const SizedBox(height: 8),
           Text(
             _errorMessage,
@@ -240,22 +251,32 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
-          ElevatedButton(onPressed: _loadConfigs, child: const Text('重新加载')),
+          ElevatedButton(
+            onPressed: _loadConfigs,
+            child: Text(lang.translate('reload')),
+          ),
         ],
       ),
     );
   }
 
   Widget _buildEmptyDeviceWidget() {
-    return const Center(
+    final lang = context.read<LanguageProvider>();
+    return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.device_hub_outlined, size: 64, color: Colors.grey),
-          SizedBox(height: 16),
-          Text('没有已连接设备', style: TextStyle(fontSize: 18, color: Colors.grey)),
-          SizedBox(height: 8),
-          Text('请连接设备后再配置', style: TextStyle(color: Colors.grey)),
+          const Icon(Icons.device_hub_outlined, size: 64, color: Colors.grey),
+          const SizedBox(height: 16),
+          Text(
+            lang.translate('no_connected_devices'),
+            style: TextStyle(fontSize: 18, color: Colors.grey),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            lang.translate('connect_devices_first'),
+            style: TextStyle(color: Colors.grey),
+          ),
         ],
       ),
     );
@@ -302,22 +323,27 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8.0,
-                          vertical: 4.0,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.green[100],
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          '已连接',
-                          style: TextStyle(
-                            color: Colors.green[700],
-                            fontSize: 12,
-                          ),
-                        ),
+                      Builder(
+                        builder: (context) {
+                          final lang = context.read<LanguageProvider>();
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8.0,
+                              vertical: 4.0,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.green[100],
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              lang.translate('connected'),
+                              style: TextStyle(
+                                color: Colors.green[700],
+                                fontSize: 12,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -326,7 +352,12 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
                   // 最大忽略设置
                   Row(
                     children: [
-                      const Text('启用忽略大值'),
+                      Builder(
+                        builder: (context) {
+                          final lang = context.read<LanguageProvider>();
+                          return Text(lang.translate('enable_max_ignore'));
+                        },
+                      ),
                       const Spacer(),
                       Switch(
                         value: config.enableMaxIgnore,
@@ -350,36 +381,42 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
                       children: [
                         Expanded(
                           flex: 2,
-                          child: TextField(
-                            controller:
-                                ignoreMaxValueControllers[config.deviceCode],
-                            decoration: const InputDecoration(
-                              labelText: '忽略大值',
-                              border: OutlineInputBorder(),
-                            ),
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                              signed: true,
-                            ),
-                            onChanged: (value) {
-                              final doubleValue =
-                                  double.tryParse(value) ?? config.maxValue;
-                              final updatedConfig = config.copyWith(
-                                maxValue: doubleValue,
-                              );
-                              _updateIgnoreConfigAndSave(
-                                configStorageProvider,
-                                index,
-                                updatedConfig,
+                          child: Builder(
+                            builder: (context) {
+                              final lang = context.read<LanguageProvider>();
+                              return TextField(
+                                controller:
+                                    ignoreMaxValueControllers[config
+                                        .deviceCode],
+                                decoration: InputDecoration(
+                                  labelText: lang.translate(
+                                    'ignore_max_value_label',
+                                  ),
+                                  border: const OutlineInputBorder(),
+                                ),
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                      signed: true,
+                                    ),
+                                onChanged: (value) {
+                                  final doubleValue =
+                                      double.tryParse(value) ?? config.maxValue;
+                                  final updatedConfig = config.copyWith(
+                                    maxValue: doubleValue,
+                                  );
+                                  _updateIgnoreConfigAndSave(
+                                    configStorageProvider,
+                                    index,
+                                    updatedConfig,
+                                  );
+                                },
                               );
                             },
                           ),
                         ),
                         const SizedBox(width: 16),
-                        const Expanded(
-                          flex: 1,
-                          child: SizedBox(), // 占位，保持布局一致性
-                        ),
+                        const Expanded(flex: 1, child: SizedBox()),
                       ],
                     ),
                   ],
@@ -389,7 +426,12 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
                   // 最小忽略设置
                   Row(
                     children: [
-                      const Text('启用忽略小值'),
+                      Builder(
+                        builder: (context) {
+                          final lang = context.read<LanguageProvider>();
+                          return Text(lang.translate('enable_min_ignore'));
+                        },
+                      ),
                       const Spacer(),
                       Switch(
                         value: config.enableMinIgnore,
@@ -413,36 +455,42 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
                       children: [
                         Expanded(
                           flex: 2,
-                          child: TextField(
-                            controller:
-                                ignoreMinValueControllers[config.deviceCode],
-                            decoration: const InputDecoration(
-                              labelText: '忽略小值',
-                              border: OutlineInputBorder(),
-                            ),
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                              signed: true,
-                            ),
-                            onChanged: (value) {
-                              final doubleValue =
-                                  double.tryParse(value) ?? config.minValue;
-                              final updatedConfig = config.copyWith(
-                                minValue: doubleValue,
-                              );
-                              _updateIgnoreConfigAndSave(
-                                configStorageProvider,
-                                index,
-                                updatedConfig,
+                          child: Builder(
+                            builder: (context) {
+                              final lang = context.read<LanguageProvider>();
+                              return TextField(
+                                controller:
+                                    ignoreMinValueControllers[config
+                                        .deviceCode],
+                                decoration: InputDecoration(
+                                  labelText: lang.translate(
+                                    'ignore_min_value_label',
+                                  ),
+                                  border: const OutlineInputBorder(),
+                                ),
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                      signed: true,
+                                    ),
+                                onChanged: (value) {
+                                  final doubleValue =
+                                      double.tryParse(value) ?? config.minValue;
+                                  final updatedConfig = config.copyWith(
+                                    minValue: doubleValue,
+                                  );
+                                  _updateIgnoreConfigAndSave(
+                                    configStorageProvider,
+                                    index,
+                                    updatedConfig,
+                                  );
+                                },
                               );
                             },
                           ),
                         ),
                         const SizedBox(width: 16),
-                        const Expanded(
-                          flex: 1,
-                          child: SizedBox(), // 占位，保持布局一致性
-                        ),
+                        const Expanded(flex: 1, child: SizedBox()),
                       ],
                     ),
                   ],
