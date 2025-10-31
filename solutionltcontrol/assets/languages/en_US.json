@@ -115,6 +115,14 @@
   "refresh": "Refresh",
   "download_config_pack": "Config packages",
   "config_pack_description": "Select the config packages to download, then apply them in Settings.",
-  "config_available_packs_count": "{count} config packages available"
+  "config_available_packs_count": "{count} config packages available",
 
+"page_profile_upgrade_language_page":"page_profile_upgrade_language_page start",
+"fetch_language_packs_failed": "Failed to fetch language packs",
+  "loading_language_packs": "Loading language packs...",
+  "all_up_to_date": "All language packs are up to date",
+  "no_updates_available": "No language packs to download or update",
+  "download_language_pack": "Language packs",
+  "language_pack_description": "Select the language packs to download, then switch in Language settings.",
+  "available_packs_count": "{count} language packs available"
 }
