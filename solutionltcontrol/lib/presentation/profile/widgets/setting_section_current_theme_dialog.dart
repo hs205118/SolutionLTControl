@@ -4,6 +4,7 @@ import '../../../config/app_config.dart';
 import '../../../config/app_theme.dart';
 import '../../../config/language_provider.dart';
 import '../../../config/theme_provider.dart';
+import '../../../error_app.dart';
 
 /// 显示主题选择对话框。
 void showThemeSelectionDialog(
@@ -14,8 +15,41 @@ void showThemeSelectionDialog(
   showDialog(
     context: context,
     builder: (BuildContext context) {
+      // 隐藏彩蛋计数：5 秒内点击超过 10 次触发
+      int _titleTapCount = 0;
+      DateTime? _windowStart;
+
       return AlertDialog(
-        title: Text(languageProvider.translate('theme_settings')),
+        title: GestureDetector(
+          // 目的：捕获点击标题的次数，在 5 秒窗口内超过 10 次则跳转到 ErrorApp
+          onTap: () {
+            final now = DateTime.now();
+            // 若无窗口或已超出 5 秒，重置窗口与计数
+            if (_windowStart == null ||
+                now.difference(_windowStart!) > const Duration(seconds: 5)) {
+              _windowStart = now;
+              _titleTapCount = 1;
+            } else {
+              _titleTapCount++;
+            }
+
+            // 超过 10 次（第 11 次起）触发彩蛋
+            if (_titleTapCount > 10) {
+              // 先关闭当前对话框
+              Navigator.of(context, rootNavigator: true).pop();
+
+              // 下一帧再跳转，避免与 pop 冲突
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute(
+                    builder: (_) => const ErrorApp(error: 'Logger'),
+                  ),
+                );
+              });
+            }
+          },
+          child: Text(languageProvider.translate('theme_settings')),
+        ),
         content: SizedBox(
           width: double.maxFinite,
           child: ListView.builder(
