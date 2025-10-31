@@ -126,5 +126,17 @@
   "language_pack_description": "选择要下载的语言包，下载后即可在语言设置中切换使用。",
   "available_packs_count": "共找到 {count} 个可用语言包"
 
-  
+  {
+  "set_server_address": "设置服务器地址",
+  "enter_server_url": "请输入服务器URL地址：",
+  "url_hint": "https://example.com",
+  "validating_url": "正在验证URL...",
+  "url_empty": "URL不能为空",
+  "url_format_invalid": "URL格式不正确，请输入有效的HTTP或HTTPS地址",
+  "url_connect_failed": "无法连接到该URL，请检查地址是否正确或网络是否正常",
+  "url_test_failed_prefix": "连接测试失败",
+  "url_set_success": "URL设置成功！",
+  "cancel": "取消",
+  "confirm": "确定"
+}
 }
