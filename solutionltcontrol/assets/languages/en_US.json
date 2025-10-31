@@ -72,6 +72,10 @@
   "ignore_max_value_label": "Ignore max value",
   "ignore_min_value_label": "Ignore min value",
   "load_configs_failed_prefix": "Failed to load",
-  "save_failed_prefix": "Save failed"
+  "save_failed_prefix": "Save failed",
+  
+  "page_profile_setting_config_page":"page_profile_setting_config_page start",
+  "alert_settings":"Alert settings",
+  "ignore_settings":"Ignore settings",
 
 }
