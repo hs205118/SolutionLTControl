@@ -170,6 +170,10 @@
   "register.error_min_password_len": "密码至少6个字符",
   "register.error_required_confirm_password": "请确认密码",
   "register.error_password_mismatch": "两次输入的密码不一致",
-  "register.error_required_captcha": "请输入验证码"
-
+  "register.error_required_captcha": "请输入验证码",
+	
+	"page_scan_page":"start",
+	"scanning_device":"扫描设备",
+	"bluetooth":"蓝牙",
+	"simulation":"模拟",
 }
