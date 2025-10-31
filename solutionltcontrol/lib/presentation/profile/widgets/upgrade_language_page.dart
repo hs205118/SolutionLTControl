@@ -13,10 +13,10 @@ class UpgradeLanguagePage extends StatefulWidget {
   /// 语言包 Provider，由外部注入，用于发起请求/下载/多语言文案
   final LanguageProvider languageProvider;
 
-  const UpgradeLanguagePage({Key? key, required this.languageProvider})
-    : super(key: key);
+  const UpgradeLanguagePage({super.key, required this.languageProvider});
 
   @override
+  // ignore: library_private_types_in_public_api
   _UpgradeLanguagePageState createState() => _UpgradeLanguagePageState();
 }
 
@@ -31,7 +31,7 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
   String? _error;
 
   /// 正在下载的语言包 code 集合（用来禁用重复点击、防止重复请求）
-  Set<String> _downloadingPacks = {};
+  final Set<String> _downloadingPacks = {};
 
   @override
   void initState() {
@@ -491,6 +491,9 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
+                //注释掉显示当前本地版本
+                //因为宽度会超出所以删除
+                /*
                 if (isUpdate && pack.localVersion != null) ...[
                   SizedBox(width: 8),
                   Text(
@@ -502,6 +505,7 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
                     ),
                   ),
                 ],
+                */
               ],
             ),
             // 下载中显示进度条与文案
