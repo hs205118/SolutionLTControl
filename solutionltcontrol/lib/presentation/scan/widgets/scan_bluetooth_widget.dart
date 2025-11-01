@@ -244,7 +244,8 @@ class _ScanBluetoothWidgetState
 
   @override
   void setConnected(ICommManager mgr) {
-    debugPrint("setConnected 被调用: ${mgr.getDeviceId()}");
+    debugPrint("设置设备连接成功");
+    /*
     final idx = devices.indexWhere(
       (d) => d.remoteId.toString() == mgr.getDeviceId(),
     );
@@ -256,6 +257,7 @@ class _ScanBluetoothWidgetState
             BluetoothConnectionState.connected;
       });
     }
+    */
   }
 
   void updateDeviceList() {
@@ -335,6 +337,7 @@ class _ScanBluetoothWidgetState
 
   @override
   Widget buildScanningWidget(BuildContext context) {
+    // 检查是否有全局操作正在进行（来自父类）
     final hasGlobalOperation = super.hasActiveOperation;
 
     return Column(
@@ -362,6 +365,7 @@ class _ScanBluetoothWidgetState
               ),
               const Spacer(),
               ElevatedButton(
+                // 如果有全局操作正在进行，禁用扫描按钮
                 onPressed: hasGlobalOperation
                     ? null
                     : (isScanning ? stopScan : startScan),
@@ -437,18 +441,11 @@ class _ScanBluetoothWidgetState
           )
         : null;
 
-    // 检查该设备是否在业务层的已连接列表中
-    final isInConnectedList = connectedDevices.any(
-      (mgr) => mgr.getDeviceId() == deviceId,
-    );
-
-    final isThisDeviceOperating = super.isOperationOwnedBy(deviceId);
+    // 使用父类的全局锁检查，确保只有一个设备可以操作
+    final isThisDeviceConnecting = super.isOperationOwnedBy(deviceId);
     final hasOtherOperation =
-        super.hasActiveOperation && !isThisDeviceOperating;
-
-    // 只有当设备不在已连接列表中，且底层蓝牙状态是未连接时，才允许连接
+        super.hasActiveOperation && !isThisDeviceConnecting;
     final canConnect =
-        !isInConnectedList &&
         connectionState == BluetoothConnectionState.disconnected &&
         !super.hasActiveOperation;
 
@@ -457,10 +454,7 @@ class _ScanBluetoothWidgetState
       child: ListTile(
         leading: Icon(
           Icons.bluetooth,
-          color: isInConnectedList
-              ? Colors
-                    .green // 如果在业务层已连接列表中，显示绿色
-              : getConnectionStateColor(connectionState),
+          color: getConnectionStateColor(connectionState),
           size: 28,
         ),
         title: Text(
@@ -479,27 +473,19 @@ class _ScanBluetoothWidgetState
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color:
-                        (isInConnectedList
-                                ? Colors.green
-                                : getConnectionStateColor(connectionState))
-                            .withOpacity(0.1),
+                    color: getConnectionStateColor(
+                      connectionState,
+                    ).withOpacity(0.1),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: isInConnectedList
-                          ? Colors.green
-                          : getConnectionStateColor(connectionState),
+                      color: getConnectionStateColor(connectionState),
                       width: 1,
                     ),
                   ),
                   child: Text(
-                    isInConnectedList
-                        ? '已连接'
-                        : getConnectionStateText(connectionState),
+                    getConnectionStateText(connectionState),
                     style: TextStyle(
-                      color: isInConnectedList
-                          ? Colors.green
-                          : getConnectionStateColor(connectionState),
+                      color: getConnectionStateColor(connectionState),
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
                     ),
@@ -526,7 +512,7 @@ class _ScanBluetoothWidgetState
             ),
           ],
         ),
-        trailing: isThisDeviceOperating
+        trailing: isThisDeviceConnecting
             ? SizedBox(
                 width: 80,
                 child: Row(
@@ -553,11 +539,6 @@ class _ScanBluetoothWidgetState
                   ],
                 ),
               )
-            : isInConnectedList
-            ? const Text(
-                '已在列表',
-                style: TextStyle(color: Colors.green, fontSize: 12),
-              )
             : canConnect
             ? ElevatedButton(
                 onPressed: () => _connectToDevice(device),
@@ -575,6 +556,7 @@ class _ScanBluetoothWidgetState
   }
 
   void _cancelConnection(String deviceId) {
+    // 使用父类的 releaseOperationLock 释放锁
     super.releaseOperationLock(deviceId);
     showMessage('已取消连接');
   }
@@ -593,7 +575,7 @@ class _ScanBluetoothWidgetState
         ? device.platformName
         : "未知设备";
 
-    // 使用父类的全局锁机制
+    // 使用父类的全局锁机制，确保同一时间只有一个连接操作
     if (!acquireOperationLock(
       "正在连接 $deviceName",
       token: deviceId,
@@ -602,39 +584,29 @@ class _ScanBluetoothWidgetState
       return;
     }
 
-    GenericCommManager? newManager;
+    bool operationCompleted = false;
 
     try {
-      newManager = GenericCommManager(
+      final newManager = GenericCommManager(
         type: DeviceType.bluetoothClient,
         deviceId: deviceId,
         config: {'deviceId': device.remoteId.toString()},
       );
 
-      debugPrint("[_connectToDevice] 开始调用 addManager");
+      //只运行，只有运行成功才添加这个对象
       bool success = await widget.multi.addManager(newManager);
-      debugPrint("[_connectToDevice] addManager 返回: $success");
+      operationCompleted = true;
 
       if (success) {
-        // 连接成功
-        debugPrint("[_connectToDevice] 连接成功，刷新设备列表");
+        debugPrint("连接成功");
+        // 连接成功后立即刷新已连接设备列表
         if (mounted) {
-          // 立即刷新已连接设备列表
           refreshConnectedDevices();
-          // 短暂延迟后再次刷新，确保状态同步
-          Future.delayed(const Duration(milliseconds: 100), () {
-            if (mounted) {
-              refreshConnectedDevices();
-            }
-          });
-          showMessage('$deviceName 连接成功');
         }
       } else {
-        // 连接失败 - addManager 返回 false，说明 manager 已被移除
-        debugPrint("[_connectToDevice] 连接失败，manager 已被移除");
-        if (mounted) {
-          showMessage('连接失败：$deviceName');
+        showMessage('连接失败：设备可能已存在或无法连接');
 
+        if (mounted) {
           showDialog(
             context: context,
             builder: (context) => AlertDialog(
@@ -651,9 +623,9 @@ class _ScanBluetoothWidgetState
                 children: [
                   const Text("无法连接到蓝牙设备。可能的原因："),
                   const SizedBox(height: 8),
+                  const Text("• 该设备已经连接"),
                   const Text("• 设备超出蓝牙范围"),
                   const Text("• 设备电量不足或已关闭"),
-                  const Text("• 设备正在被其他应用使用"),
                   const Text("• 蓝牙连接数量已达上限"),
                   const SizedBox(height: 12),
                   Text(
@@ -673,12 +645,12 @@ class _ScanBluetoothWidgetState
         }
       }
     } catch (e, stackTrace) {
-      debugPrint('[_connectToDevice] 连接异常: $e');
-      debugPrint('[_connectToDevice] StackTrace: $stackTrace');
+      operationCompleted = true;
+      print('[_ScanBluetoothWidgetState] Error connecting to device: $e');
+      print('[_ScanBluetoothWidgetState] StackTrace: $stackTrace');
+      showMessage('连接失败: $e');
 
       if (mounted) {
-        showMessage('连接异常: $e');
-
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
@@ -711,11 +683,9 @@ class _ScanBluetoothWidgetState
         );
       }
     } finally {
-      // 确保锁被释放
+      // 确保锁被释放（无论操作是否完成）
       if (mounted) {
         releaseOperationLock(deviceId);
-        // 最后再刷新一次，确保 UI 状态正确
-        refreshConnectedDevices();
       }
     }
   }
