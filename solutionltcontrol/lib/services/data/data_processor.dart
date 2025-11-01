@@ -94,7 +94,7 @@ class SimpleDataProcessor extends ChangeNotifier {
           data: [],
           stats: DataStatistics(),
         );
-        listDeviceGroupData.add(newGroup);
+        listDeviceGroupData.insert(0, newGroup);
         return newGroup;
       },
     );

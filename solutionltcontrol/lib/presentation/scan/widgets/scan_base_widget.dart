@@ -1,14 +1,14 @@
+// ignore_for_file: deprecated_member_use
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:solutionltcontrol/config/config_provider.dart';
+import 'package:solutionltcontrol/config/language_provider.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
 import '../../../../data/datasources/communication/connection.dart';
-import '../../../../data/datasources/communication/datasource_communication_base.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
-import '../../../../data/repositories/settings_config.dart';
 import 'package:provider/provider.dart';
 
 // 基类抽象 Widget
@@ -60,10 +60,14 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<LanguageProvider>();
     // 如果有错误，显示错误页面
     if (_errorMessage != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('错误'), backgroundColor: Colors.red),
+        appBar: AppBar(
+          title: Text(lang.translate('common.error_title')),
+          backgroundColor: Colors.red,
+        ),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -72,9 +76,12 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
               children: [
                 const Icon(Icons.error_outline, size: 64, color: Colors.red),
                 const SizedBox(height: 16),
-                const Text(
-                  '页面加载失败',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                Text(
+                  lang.translate('scan.page_load_failed'),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -92,12 +99,13 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
                       refreshConnectedDevices();
                     } catch (e) {
                       setState(() {
-                        _errorMessage = '重试失败: $e';
+                        _errorMessage =
+                            '${lang.translate('common.retry_failed_prefix')}$e';
                       });
                     }
                   },
                   icon: const Icon(Icons.refresh),
-                  label: const Text('重试'),
+                  label: Text(lang.translate('common.retry')),
                 ),
               ],
             ),
@@ -123,8 +131,10 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
                   try {
                     return buildScanningWidget(context);
                   } catch (e, stackTrace) {
-                    print('[$runtimeType] Error in buildScanningWidget: $e');
-                    print('[$runtimeType] StackTrace: $stackTrace');
+                    debugPrint(
+                      '[$runtimeType] Error in buildScanningWidget: $e',
+                    );
+                    debugPrint('[$runtimeType] StackTrace: $stackTrace');
                     return Center(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
@@ -137,7 +147,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
                               color: Colors.orange,
                             ),
                             const SizedBox(height: 8),
-                            const Text('扫描界面加载失败'),
+                            Text(lang.translate('scan.ui_load_failed')),
                             Text(
                               '$e',
                               style: const TextStyle(
@@ -162,7 +172,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   Widget _buildConnectedDevicesList() {
     final operationBanner = _buildOperationBanner();
-
+    final lang = context.watch<LanguageProvider>();
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -171,9 +181,12 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                "已连接的设备",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              Text(
+                lang.translate('scan.connected_devices'),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               IconButton(
                 icon: const Icon(Icons.refresh),
@@ -182,12 +195,14 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
                     : () {
                         try {
                           refreshConnectedDevices();
-                          showMessage("列表已刷新");
+                          showMessage(lang.translate('scan.list_refreshed'));
                         } catch (e) {
-                          showMessage("刷新失败: $e");
+                          showMessage(
+                            '${lang.translate('scan.refresh_failed_prefix')}$e',
+                          );
                         }
                       },
-                tooltip: "刷新列表",
+                tooltip: lang.translate('scan.refresh_list'),
               ),
             ],
           ),
@@ -201,10 +216,10 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
           Expanded(
             child: connectedDevices.isEmpty
-                ? const Center(
+                ? Center(
                     child: Text(
-                      "暂无已连接的设备",
-                      style: TextStyle(color: Colors.grey, fontSize: 16),
+                      lang.translate('scan.no_connected_devices'),
+                      style: const TextStyle(color: Colors.grey, fontSize: 16),
                     ),
                   )
                 : ListView.builder(
@@ -221,7 +236,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
                           ),
                           title: Text(_getDeviceDisplayName(device)),
                           subtitle: Text(
-                            "状态: ${_getStatusText(device.status)}",
+                            "${lang.translate('scan.status')}: ${_getStatusText(device.status)}",
                             style: TextStyle(
                               color: _getStatusColor(device.status),
                             ),
@@ -242,7 +257,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   Widget? _buildOperationBanner() {
     if (_currentOperationLabel == null) return null;
-
+    final lang = context.read<LanguageProvider>();
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -264,7 +279,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              '$_currentOperationLabel，请稍候...',
+              '$_currentOperationLabel${lang.translate('common.please_wait_ellipsis')}',
               style: const TextStyle(color: Colors.orange),
             ),
           ),
@@ -281,9 +296,11 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     Duration timeout = const Duration(seconds: 30),
   }) {
     if (!mounted) return false;
-
+    final lang = context.read<LanguageProvider>();
     if (_currentOperationToken != null && _currentOperationToken != token) {
-      showMessage('正在执行"$_currentOperationLabel"，请稍后再试');
+      showMessage(
+        '${lang.translate('common.executing')} "$_currentOperationLabel"${lang.translate('common.please_try_later')}',
+      );
       return false;
     }
 
@@ -292,7 +309,9 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     _operationTimeoutTimer?.cancel();
     _operationTimeoutTimer = Timer(timeout, () {
       if (mounted && _currentOperationToken == token) {
-        showMessage('操作"$_currentOperationLabel"超时，已自动取消');
+        showMessage(
+          '${lang.translate('common.operation')} "$_currentOperationLabel" ${lang.translate('common.timeout_auto_canceled')}',
+        );
         releaseOperationLock(token);
       }
     });
@@ -329,7 +348,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   Widget _buildDeviceActions(ICommManager device, bool isThisDeviceOperating) {
     // 如果有其他设备在操作，则禁用所有按钮
     final hasOtherOperation = hasActiveOperation && !isThisDeviceOperating;
-
+    final lang = context.read<LanguageProvider>();
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -369,7 +388,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
             backgroundColor: Colors.red,
             foregroundColor: Colors.white,
           ),
-          child: const Text("断开"),
+          child: Text(lang.translate('scan.disconnect')),
         ),
       ],
     );
@@ -394,40 +413,39 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
         return Colors.orange;
       case CommStatus.disconnectedAfterConnected:
         return Colors.red;
-      default:
-        return Colors.grey;
     }
   }
 
   String _getStatusText(CommStatus status) {
+    final lang = context.read<LanguageProvider>();
     switch (status) {
       case CommStatus.connected:
-        return "运行中";
+        return lang.translate('status.running');
       case CommStatus.stoped:
-        return "已暂停";
+        return lang.translate('status.paused');
       case CommStatus.disconnectedAfterConnected:
-        return "连接断开";
-      default:
-        return "未知状态";
+        return lang.translate('status.disconnected');
     }
   }
 
   String _getToggleButtonText(ICommManager device) {
+    final lang = context.read<LanguageProvider>();
     switch (device.status) {
       case CommStatus.connected:
-        return "暂停";
+        return lang.translate('action.pause');
       case CommStatus.stoped:
-        return "重连";
+        return lang.translate('action.reconnect');
       default:
-        return "连接";
+        return lang.translate('action.connect');
     }
   }
 
   Future<void> _toggleConnection(ICommManager device) async {
+    final lang = context.read<LanguageProvider>();
     final token = device;
     final actionLabel = device.status == CommStatus.connected
-        ? "正在暂停 ${_getDeviceDisplayName(device)}"
-        : "正在重连 ${_getDeviceDisplayName(device)}";
+        ? '${lang.translate('op.pausing_with_name')} ${_getDeviceDisplayName(device)}'
+        : '${lang.translate('op.reconnecting_with_name')} ${_getDeviceDisplayName(device)}';
 
     if (!acquireOperationLock(actionLabel, token: token)) {
       return;
@@ -436,39 +454,41 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     try {
       if (device.status == CommStatus.connected) {
         await widget.multi.stopManager(device);
-        showMessage("已暂停连接");
+        showMessage(lang.translate('scan.paused_ok'));
       } else if (device.status == CommStatus.stoped) {
         // 检查设备是否可用
         bool canReconnect = await _checkDeviceAvailability(device);
         if (!canReconnect) {
-          showMessage("设备不可用，无法重连");
+          showMessage(lang.translate('scan.device_unavailable_reconnect'));
           return;
         }
 
         await widget.multi.restartManager(device);
-        showMessage("重新连接成功");
+        showMessage(lang.translate('scan.reconnect_ok'));
       }
     } catch (e, stackTrace) {
-      print('[$runtimeType] Error in _toggleConnection: $e');
-      print('[$runtimeType] StackTrace: $stackTrace');
-      showMessage("操作失败: $e");
+      debugPrint('[$runtimeType] Error in _toggleConnection: $e');
+      debugPrint('[$runtimeType] StackTrace: $stackTrace');
+      showMessage('${lang.translate('common.operation_failed_prefix')}$e');
 
       if (mounted) {
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Row(
+            title: Row(
               children: [
-                Icon(Icons.error_outline, color: Colors.red),
-                SizedBox(width: 8),
-                Text("操作失败"),
+                const Icon(Icons.error_outline, color: Colors.red),
+                const SizedBox(width: 8),
+                Text(lang.translate('common.operation_failed')),
               ],
             ),
-            content: Text("无法完成操作: $e"),
+            content: Text(
+              '${lang.translate('common.cannot_complete_prefix')}$e',
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text("确定"),
+                child: Text(lang.translate('common.ok')),
               ),
             ],
           ),
@@ -487,16 +507,16 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     try {
       return true;
     } catch (e) {
-      print('[$runtimeType] Device availability check failed: $e');
+      debugPrint('[$runtimeType] Device availability check failed: $e');
       return false;
     }
   }
 
   Future<void> _disconnect(ICommManager device) async {
     final token = device;
-
+    final lang = context.read<LanguageProvider>();
     if (!acquireOperationLock(
-      "正在断开 ${_getDeviceDisplayName(device)}",
+      '${lang.translate('op.disconnecting_with_name')} ${_getDeviceDisplayName(device)}',
       token: token,
     )) {
       return;
@@ -504,27 +524,30 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
     try {
       await widget.multi.disconnectManager(device);
-      showMessage("断开连接成功");
+      showMessage(lang.translate('scan.disconnect_ok'));
       refreshConnectedDevices();
     } catch (e, stackTrace) {
-      print('[$runtimeType] Error in _disconnect: $e');
-      print('[$runtimeType] StackTrace: $stackTrace');
-      showMessage("断开连接失败: $e");
+      debugPrint('[$runtimeType] Error in _disconnect: $e');
+      debugPrint('[$runtimeType] StackTrace: $stackTrace');
+      showMessage('${lang.translate('scan.disconnect_failed_prefix')}$e');
     } finally {
       releaseOperationLock(token);
     }
   }
 
   void _showDisconnectDialog(ICommManager device) {
+    final lang = context.read<LanguageProvider>();
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("确认断开连接"),
-        content: Text("确定要断开与 ${_getDeviceDisplayName(device)} 的连接吗？"),
+        title: Text(lang.translate('scan.confirm_disconnect_title')),
+        content: Text(
+          '${lang.translate('scan.confirm_disconnect_content_prefix')} ${_getDeviceDisplayName(device)} ${lang.translate('scan.confirm_disconnect_content_suffix')}',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text("取消"),
+            child: Text(lang.translate('common.cancel')),
           ),
           ElevatedButton(
             onPressed: () {
@@ -532,7 +555,10 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
               _disconnect(device);
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text("断开", style: TextStyle(color: Colors.white)),
+            child: Text(
+              lang.translate('scan.disconnect'),
+              style: const TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -567,7 +593,8 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     } catch (e, stackTrace) {
       debugPrint('[$runtimeType] Error in refreshConnectedDevices: $e');
       debugPrint('[$runtimeType] StackTrace: $stackTrace');
-      showMessage("刷新设备列表失败: $e");
+      final lang = context.read<LanguageProvider>();
+      showMessage('${lang.translate('scan.refresh_list_failed_prefix')}$e');
     }
   }
 
@@ -592,11 +619,12 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   }
 
   String _getDeviceDisplayName(ICommManager manager) {
+    final lang = context.read<LanguageProvider>();
     try {
-      return manager.getDeviceName() ?? "未命名设备";
+      return manager.getDeviceName() ?? lang.translate('scan.unknown_device');
     } catch (e) {
-      print('[$runtimeType] Error getting device name: $e');
-      return "未知设备";
+      debugPrint('[$runtimeType] Error getting device name: $e');
+      return lang.translate('scan.unknown_device');
     }
   }
 
@@ -611,7 +639,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
         (ConnectionEvent ev) {
           try {
             if (!mounted) return;
-
+            final lang = context.read<LanguageProvider>();
             debugPrint(
               '[_attachManager] 收到连接事件: connected=${ev.connected}, device=${_getDeviceDisplayName(mgr)}',
             );
@@ -622,7 +650,9 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
               // 连接成功：立即刷新设备列表
               debugPrint('[_attachManager] 设备已连接，刷新列表');
               refreshConnectedDevices();
-              showMessage('${_getDeviceDisplayName(mgr)} 已连接');
+              showMessage(
+                '${_getDeviceDisplayName(mgr)} ${lang.translate('scan.connected')}',
+              );
             } else if (!ev.connected) {
               // 断开连接：刷新设备列表
               debugPrint('[_attachManager] 设备已断开，刷新列表');
@@ -633,19 +663,23 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
                 showDialog(
                   context: context,
                   builder: (_) => AlertDialog(
-                    title: const Text('连接已断开'),
-                    content: Text('设备已主动断开：${_getDeviceDisplayName(mgr)}'),
+                    title: Text(lang.translate('scan.disconnected')),
+                    content: Text(
+                      '${lang.translate('scan.device_disconnected_by_remote_prefix')}${_getDeviceDisplayName(mgr)}',
+                    ),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('确定'),
+                        child: Text(lang.translate('common.ok')),
                       ),
                     ],
                   ),
                 );
               } else {
                 // 被动断开但非远端，轻提示
-                showMessage('${_getDeviceDisplayName(mgr)} 连接已断开');
+                showMessage(
+                  '${_getDeviceDisplayName(mgr)} ${lang.translate('scan.disconnected')}',
+                );
               }
             }
           } catch (e) {
