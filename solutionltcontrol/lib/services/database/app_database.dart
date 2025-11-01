@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart';
+import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../data/entity/data_collection_classification_entity.dart';
@@ -387,6 +388,230 @@ class AppDatabase {
     return records;
   }
 
+  /// 获取数据采集记录总数
+  Future<int> getDataCollectionRecordsCountClaudi({
+    DateTime? startTime,
+    DateTime? endTime,
+    String? searchKeyword,
+  }) async {
+    final db = await database;
+
+    String whereClause = 'deleteFlag = 0';
+    List<dynamic> whereArgs = [];
+
+    if (startTime != null) {
+      whereClause += ' AND createTime >= ?';
+      whereArgs.add(startTime.toIso8601String());
+    }
+
+    if (endTime != null) {
+      whereClause += ' AND createTime <= ?';
+      whereArgs.add(endTime.toIso8601String());
+    }
+
+    if (searchKeyword != null && searchKeyword.isNotEmpty) {
+      whereClause += ' AND (deviceName LIKE ? OR materialName LIKE ?)';
+      whereArgs.add('%$searchKeyword%');
+      whereArgs.add('%$searchKeyword%');
+    }
+
+    final result = await db.rawQuery(
+      'SELECT COUNT(*) as count FROM data_collection_records WHERE $whereClause',
+      whereArgs,
+    );
+
+    return Sqflite.firstIntValue(result) ?? 0;
+  }
+
+  /// 获取巡检记录总数
+  Future<int> getDataInspectionRecordsCount({
+    DateTime? startTime,
+    DateTime? endTime,
+    String? searchKeyword,
+  }) async {
+    final db = await database;
+
+    String whereClause = 'deleteFlag = 0';
+    List<dynamic> whereArgs = [];
+
+    if (startTime != null) {
+      whereClause += ' AND inspectionTime >= ?';
+      whereArgs.add(startTime.toIso8601String());
+    }
+
+    if (endTime != null) {
+      whereClause += ' AND inspectionTime <= ?';
+      whereArgs.add(endTime.toIso8601String());
+    }
+
+    if (searchKeyword != null && searchKeyword.isNotEmpty) {
+      whereClause +=
+          ' AND (inspecetionName LIKE ? OR inspecetionPerson LIKE ? OR inspecetionMark LIKE ?)';
+      whereArgs.add('%$searchKeyword%');
+      whereArgs.add('%$searchKeyword%');
+      whereArgs.add('%$searchKeyword%');
+    }
+
+    final result = await db.rawQuery(
+      'SELECT COUNT(*) as count FROM data_inspection_records WHERE $whereClause',
+      whereArgs,
+    );
+
+    return Sqflite.firstIntValue(result) ?? 0;
+  }
+
+  /// 分页查询巡检记录（包含测试点和数据包）
+  Future<List<DataInspectionRecordEntity>> queryDataInspectionRecordsPaginated({
+    DateTime? startTime,
+    DateTime? endTime,
+    String? searchKeyword,
+    int page = 0,
+    int pageSize = 20,
+  }) async {
+    final db = await database;
+
+    // 构建主记录查询条件
+    String whereClause = 'deleteFlag = 0';
+    List<dynamic> whereArgs = [];
+
+    if (startTime != null) {
+      whereClause += ' AND inspectionTime >= ?';
+      whereArgs.add(startTime.toIso8601String());
+    }
+
+    if (endTime != null) {
+      whereClause += ' AND inspectionTime <= ?';
+      whereArgs.add(endTime.toIso8601String());
+    }
+
+    if (searchKeyword != null && searchKeyword.isNotEmpty) {
+      whereClause +=
+          ' AND (inspecetionName LIKE ? OR inspecetionPerson LIKE ? OR inspecetionMark LIKE ?)';
+      whereArgs.add('%$searchKeyword%');
+      whereArgs.add('%$searchKeyword%');
+      whereArgs.add('%$searchKeyword%');
+    }
+
+    // 查询主记录（分页）
+    final recordMaps = await db.query(
+      'data_inspection_records',
+      where: whereClause,
+      whereArgs: whereArgs,
+      orderBy: 'inspectionTime DESC',
+      limit: pageSize,
+      offset: page * pageSize,
+    );
+
+    List<DataInspectionRecordEntity> records = [];
+
+    for (var recordMap in recordMaps) {
+      // 创建主记录对象
+      DataInspectionRecordEntity record = DataInspectionRecordEntity(
+        uid: recordMap['uid'] as String?,
+        createTime: recordMap['createTime'] != null
+            ? DateTime.parse(recordMap['createTime'] as String)
+            : null,
+        updateTime: recordMap['updateTime'] != null
+            ? DateTime.parse(recordMap['updateTime'] as String)
+            : null,
+        deleteFlag: recordMap['deleteFlag'] as int?,
+        dataInsepectionClassificationUid:
+            recordMap['dataInsepectionClassificationUid'] as String?,
+        photo: recordMap['photo'] as Uint8List?,
+        inspectionTime: recordMap['inspectionTime'] != null
+            ? DateTime.parse(recordMap['inspectionTime'] as String)
+            : null,
+        location: recordMap['location'] as String?,
+        inspecetionPerson: recordMap['inspecetionPerson'] as String?,
+        inspecetionName: recordMap['inspecetionName'] as String?,
+        inspecetionMark: recordMap['inspecetionMark'] as String?,
+        inspectionStatue: recordMap['inspectionStatue'] as int?,
+      );
+
+      // 查询该记录的所有测试点
+      final pointMaps = await db.query(
+        'data_inspection_points',
+        where: 'dataInspectionRecordUid = ? AND deleteFlag = 0',
+        whereArgs: [record.uid],
+        orderBy: 'createTime ASC',
+      );
+
+      List<DataInspectionPointEntity> points = [];
+
+      for (var pointMap in pointMaps) {
+        // 创建测试点对象
+        DataInspectionPointEntity point = DataInspectionPointEntity(
+          uid: pointMap['uid'] as String?,
+          createTime: pointMap['createTime'] != null
+              ? DateTime.parse(pointMap['createTime'] as String)
+              : null,
+          updateTime: pointMap['updateTime'] != null
+              ? DateTime.parse(pointMap['updateTime'] as String)
+              : null,
+          deleteFlag: pointMap['deleteFlag'] as int?,
+          dataInspectionRecordUId:
+              pointMap['dataInspectionRecordUid'] as String?,
+          pointName: pointMap['pointName'] as String?,
+          pointMark: pointMap['pointMark'] as String?,
+        );
+
+        // 查询该测试点的所有数据包
+        final packetMaps = await db.query(
+          'data_inspection_packets',
+          where: 'dataInspectionPointUid = ? AND deleteFlag = 0',
+          whereArgs: [point.uid],
+          orderBy: 'createTime ASC',
+        );
+
+        List<DataInspectionPacketEntity> packets = [];
+
+        for (var packetMap in packetMaps) {
+          DataInspectionPacketEntity packet = DataInspectionPacketEntity(
+            uid: packetMap['uid'] as String?,
+            createTime: packetMap['createTime'] != null
+                ? DateTime.parse(packetMap['createTime'] as String)
+                : null,
+            updateTime: packetMap['updateTime'] != null
+                ? DateTime.parse(packetMap['updateTime'] as String)
+                : null,
+            deleteFlag: packetMap['deleteFlag'] as int?,
+            dataInspectionPointUId:
+                packetMap['dataInspectionPointUid'] as String?,
+            mtName: packetMap['mtName'] as String?,
+            uniteName: packetMap['uniteName'] as String?,
+            value: packetMap['value'] as double?,
+          );
+
+          packets.add(packet);
+        }
+
+        point.packets = packets;
+        points.add(point);
+      }
+
+      record.points = points;
+      records.add(record);
+    }
+
+    return records;
+  }
+
+  /// 修改原有的 queryDataInspectionRecords 方法，保持兼容性
+  Future<List<DataInspectionRecordEntity>> queryDataInspectionRecordsClaudi({
+    DateTime? startTime,
+    DateTime? endTime,
+    String? searchKeyword,
+  }) async {
+    // 使用新的分页方法，但返回所有数据
+    return await queryDataInspectionRecordsPaginated(
+      startTime: startTime,
+      endTime: endTime,
+      searchKeyword: searchKeyword,
+      page: 0,
+      pageSize: 10000, // 设置一个很大的值来获取所有数据
+    );
+  }
+
   // 分页查询巡检记录
   Future<List<DataInspectionRecordEntity>> getDataInspectionRecordsPaged({
     String? where,
@@ -415,7 +640,7 @@ class AppDatabase {
   }
 
   // 获取巡检记录总数
-  Future<int> getDataInspectionRecordsCount({
+  Future<int> getDataInspectionRecordsCountClaudi({
     DateTime? startTime,
     DateTime? endTime,
     String? searchKeyword,

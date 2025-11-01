@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:excel/excel.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'dart:io';
 import '../../../../data/entity/data_collection_record_entity.dart';
 import '../../../../services/database/app_database.dart';
 
@@ -25,6 +29,7 @@ class _DataCollectionWidgetState extends State<DataCollectionWidget> {
   int currentPage = 0;
   final int pageSize = 20;
   int totalCount = 0;
+  bool isQueryPanelExpanded = false;
 
   final AppDatabase _database = AppDatabase();
 
@@ -104,7 +109,6 @@ class _DataCollectionWidgetState extends State<DataCollectionWidget> {
     }
 
     try {
-      // 先获取总数
       if (isRefresh) {
         totalCount = await _database.getDataCollectionRecordsCount(
           startTime: startTime,
@@ -125,7 +129,6 @@ class _DataCollectionWidgetState extends State<DataCollectionWidget> {
         pageSize: pageSize,
       );
 
-      // 过滤有子数据的记录
       final filteredResults = results
           .where((item) => item.subDataCount > 0)
           .toList();
@@ -134,11 +137,11 @@ class _DataCollectionWidgetState extends State<DataCollectionWidget> {
         if (isRefresh) {
           dataList = filteredResults;
           selectedItems.clear();
+          isQueryPanelExpanded = false; // 查询后自动折叠面板
         } else {
           dataList.addAll(filteredResults);
         }
 
-        // 检查是否还有更多数据
         hasMoreData =
             dataList.length < totalCount && filteredResults.isNotEmpty;
 
@@ -147,9 +150,11 @@ class _DataCollectionWidgetState extends State<DataCollectionWidget> {
         }
       });
     } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('查询失败: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('查询失败: $e')));
+      }
     } finally {
       setState(() {
         isLoading = false;
@@ -181,10 +186,90 @@ class _DataCollectionWidgetState extends State<DataCollectionWidget> {
   }
 
   Future<void> _exportToExcel() async {
-    // 实现导出到Excel的逻辑
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('导出功能待实现')));
+    if (dataList.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('没有数据可导出')));
+      return;
+    }
+
+    try {
+      var excel = Excel.createExcel();
+      Sheet sheetObject = excel['数据采集记录'];
+
+      // 添加表头
+      sheetObject.appendRow([
+        TextCellValue('设备名称'),
+        TextCellValue('材料名称'),
+        TextCellValue('创建时间'),
+        TextCellValue('子数据数量'),
+        TextCellValue('测量项'),
+        TextCellValue('单位'),
+        TextCellValue('值'),
+        TextCellValue('测量时间'),
+      ]);
+
+      // 添加数据
+      for (var record in dataList) {
+        if (record.packets != null && record.packets!.isNotEmpty) {
+          for (var packet in record.packets!) {
+            sheetObject.appendRow([
+              TextCellValue(record.deviceName ?? ''),
+              TextCellValue(record.materialName ?? ''),
+              TextCellValue(
+                record.createTime?.toString().substring(0, 19) ?? '',
+              ),
+              TextCellValue(record.subDataCount.toString()),
+              TextCellValue(packet.mtName ?? ''),
+              TextCellValue(packet.uniteName ?? ''),
+              TextCellValue(packet.value?.toString() ?? ''),
+              TextCellValue(
+                packet.createTime?.toString().substring(0, 19) ?? '',
+              ),
+            ]);
+          }
+        } else {
+          sheetObject.appendRow([
+            TextCellValue(record.deviceName ?? ''),
+            TextCellValue(record.materialName ?? ''),
+            TextCellValue(record.createTime?.toString().substring(0, 19) ?? ''),
+            TextCellValue(record.subDataCount.toString()),
+            TextCellValue(''),
+            TextCellValue(''),
+            TextCellValue(''),
+            TextCellValue(''),
+          ]);
+        }
+      }
+
+      // 保存文件
+      final directory = await getApplicationDocumentsDirectory();
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final filePath = '${directory.path}/data_collection_$timestamp.xlsx';
+
+      File(filePath)
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(excel.encode()!);
+
+      // 分享到微信
+      await Share.shareXFiles(
+        [XFile(filePath)],
+        subject: '数据采集记录',
+        text: '共导出 ${dataList.length} 条记录',
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('导出成功，请选择分享方式')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('导出失败: $e')));
+      }
+    }
   }
 
   Future<void> _deleteSelected() async {
@@ -208,6 +293,7 @@ class _DataCollectionWidgetState extends State<DataCollectionWidget> {
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('确定'),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
           ),
         ],
       ),
@@ -216,260 +302,380 @@ class _DataCollectionWidgetState extends State<DataCollectionWidget> {
     if (confirmed == true) {
       try {
         await _database.deleteDataCollectionRecords(selectedItems.toList());
-        await _queryData(); // 重新查询数据
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('删除成功')));
+        await _queryData();
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('删除成功')));
+        }
       } catch (e) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('删除失败: $e')));
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('删除失败: $e')));
+        }
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: Column(
-        children: [
-          // 查询条件区域
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _startTimeController,
-                          decoration: const InputDecoration(
-                            labelText: '开始时间',
-                            suffixIcon: Icon(Icons.calendar_today),
-                          ),
-                          readOnly: true,
-                          onTap: () => _selectDateTime(context, true),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: TextField(
-                          controller: _endTimeController,
-                          decoration: const InputDecoration(
-                            labelText: '结束时间',
-                            suffixIcon: Icon(Icons.calendar_today),
-                          ),
-                          readOnly: true,
-                          onTap: () => _selectDateTime(context, false),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _searchController,
-                    decoration: const InputDecoration(
-                      labelText: '搜索框',
-                      prefixIcon: Icon(Icons.search),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      ElevatedButton.icon(
-                        onPressed: isLoading ? null : _queryData,
-                        icon: const Icon(Icons.search),
-                        label: const Text('查询'),
-                      ),
-                      ElevatedButton.icon(
-                        onPressed: _resetFilters,
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('重置'),
-                      ),
-                      ElevatedButton.icon(
-                        onPressed: _exportToExcel,
-                        icon: const Icon(Icons.download),
-                        label: const Text('导出Excel'),
-                      ),
-                      ElevatedButton.icon(
-                        onPressed: _deleteSelected,
-                        icon: const Icon(Icons.delete),
-                        label: const Text('删除选中'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+    return Column(
+      children: [
+        // 可折叠的查询条件区域
+        Card(
+          margin: const EdgeInsets.all(8.0),
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.filter_list),
+                title: const Text('查询条件'),
+                trailing: Icon(
+                  isQueryPanelExpanded
+                      ? Icons.keyboard_arrow_up
+                      : Icons.keyboard_arrow_down,
+                ),
+                onTap: () {
+                  setState(() {
+                    isQueryPanelExpanded = !isQueryPanelExpanded;
+                  });
+                },
               ),
+              if (isQueryPanelExpanded)
+                Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _startTimeController,
+                              decoration: const InputDecoration(
+                                labelText: '开始时间',
+                                suffixIcon: Icon(Icons.calendar_today),
+                                border: OutlineInputBorder(),
+                                isDense: true,
+                              ),
+                              readOnly: true,
+                              onTap: () => _selectDateTime(context, true),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: TextField(
+                              controller: _endTimeController,
+                              decoration: const InputDecoration(
+                                labelText: '结束时间',
+                                suffixIcon: Icon(Icons.calendar_today),
+                                border: OutlineInputBorder(),
+                                isDense: true,
+                              ),
+                              readOnly: true,
+                              onTap: () => _selectDateTime(context, false),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _searchController,
+                        decoration: const InputDecoration(
+                          labelText: '关键词搜索',
+                          prefixIcon: Icon(Icons.search),
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          ElevatedButton.icon(
+                            onPressed: isLoading ? null : () => _queryData(),
+                            icon: const Icon(Icons.search, size: 18),
+                            label: const Text('查询'),
+                            style: ElevatedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _resetFilters,
+                            icon: const Icon(Icons.refresh, size: 18),
+                            label: const Text('重置'),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _exportToExcel,
+                            icon: const Icon(Icons.download, size: 18),
+                            label: const Text('导出'),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _deleteSelected,
+                            icon: const Icon(Icons.delete, size: 18),
+                            label: const Text('删除'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.red,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+
+        // 数据统计信息
+        if (dataList.isNotEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '共 $totalCount 条，已显示 ${dataList.length} 条',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                if (selectedItems.isNotEmpty)
+                  Chip(
+                    label: Text('已选 ${selectedItems.length} 条'),
+                    deleteIcon: const Icon(Icons.close, size: 16),
+                    onDeleted: () {
+                      setState(() {
+                        selectedItems.clear();
+                      });
+                    },
+                  ),
+              ],
             ),
           ),
-          const SizedBox(height: 16),
-          // 数据列表区域
-          Expanded(
-            child: isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : dataList.isEmpty
-                ? const Center(child: Text('暂无数据'))
-                : Column(
+
+        // 数据列表区域
+        Expanded(
+          child: isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : dataList.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // 显示数据统计信息
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8.0),
-                        child: Text(
-                          '共找到 $totalCount 条记录，已显示 ${dataList.length} 条',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
+                      Icon(
+                        Icons.inbox_outlined,
+                        size: 64,
+                        color: Colors.grey[400],
                       ),
-                      Expanded(
-                        child: ListView.builder(
-                          controller: _scrollController,
-                          itemCount: dataList.length + (hasMoreData ? 1 : 0),
-                          itemBuilder: (context, index) {
-                            // 如果是最后一项且还有更多数据，显示加载指示器
-                            if (index == dataList.length) {
-                              return Container(
-                                padding: const EdgeInsets.all(16.0),
-                                child: Center(
-                                  child: isLoadingMore
-                                      ? const CircularProgressIndicator()
-                                      : const Text('已加载全部数据'),
-                                ),
-                              );
-                            }
-
-                            final item = dataList[index];
-                            final isSelected = selectedItems.contains(item.uid);
-
-                            return Card(
-                              child: ExpansionTile(
-                                leading: Checkbox(
-                                  value: isSelected,
-                                  onChanged: (bool? value) {
-                                    setState(() {
-                                      if (value == true) {
-                                        selectedItems.add(item.uid!);
-                                      } else {
-                                        selectedItems.remove(item.uid);
-                                      }
-                                    });
-                                  },
-                                ),
-                                title: Text('设备名称: ${item.deviceName}'),
-                                subtitle: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '时间: ${item.createTime?.toString().substring(0, 19) ?? ''}',
-                                    ),
-                                    Text('材料: ${item.materialName}'),
-                                    Text('子数据数量: ${item.subDataCount}'),
-                                  ],
-                                ),
-                                children:
-                                    item.packets
-                                        ?.map(
-                                          (packet) => ListTile(
-                                            title: Text(packet.mtName ?? ''),
-                                            subtitle: Text(
-                                              '${packet.uniteName ?? ''}: ${packet.value ?? ''}',
-                                            ),
-                                            trailing: Text(
-                                              packet.createTime
-                                                      ?.toString()
-                                                      .substring(0, 19) ??
-                                                  '',
-                                            ),
-                                            leading: IconButton(
-                                              icon: const Icon(
-                                                Icons.delete,
-                                                color: Colors.red,
-                                              ),
-                                              onPressed: () async {
-                                                final confirmed =
-                                                    await showDialog<bool>(
-                                                      context: context,
-                                                      builder: (context) =>
-                                                          AlertDialog(
-                                                            title: const Text(
-                                                              '确认删除',
-                                                            ),
-                                                            content: const Text(
-                                                              '确定要删除这条子数据吗？',
-                                                            ),
-                                                            actions: [
-                                                              TextButton(
-                                                                onPressed: () =>
-                                                                    Navigator.of(
-                                                                      context,
-                                                                    ).pop(
-                                                                      false,
-                                                                    ),
-                                                                child:
-                                                                    const Text(
-                                                                      '取消',
-                                                                    ),
-                                                              ),
-                                                              TextButton(
-                                                                onPressed: () =>
-                                                                    Navigator.of(
-                                                                      context,
-                                                                    ).pop(true),
-                                                                child:
-                                                                    const Text(
-                                                                      '确定',
-                                                                    ),
-                                                              ),
-                                                            ],
-                                                          ),
-                                                    );
-
-                                                if (confirmed == true) {
-                                                  try {
-                                                    await _database
-                                                        .deleteDataCollectionPackets(
-                                                          [packet.uid!],
-                                                        );
-                                                    await _queryData();
-                                                    ScaffoldMessenger.of(
-                                                      context,
-                                                    ).showSnackBar(
-                                                      const SnackBar(
-                                                        content: Text('删除成功'),
-                                                      ),
-                                                    );
-                                                  } catch (e) {
-                                                    ScaffoldMessenger.of(
-                                                      context,
-                                                    ).showSnackBar(
-                                                      SnackBar(
-                                                        content: Text(
-                                                          '删除失败: $e',
-                                                        ),
-                                                      ),
-                                                    );
-                                                  }
-                                                }
-                                              },
-                                            ),
-                                          ),
-                                        )
-                                        .toList() ??
-                                    [],
-                              ),
-                            );
-                          },
-                        ),
+                      const SizedBox(height: 16),
+                      Text(
+                        '暂无数据',
+                        style: TextStyle(fontSize: 16, color: Colors.grey[600]),
                       ),
                     ],
                   ),
-          ),
-        ],
-      ),
+                )
+              : ListView.builder(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.all(8),
+                  itemCount: dataList.length + (hasMoreData ? 1 : 0),
+                  itemBuilder: (context, index) {
+                    if (index == dataList.length) {
+                      return Container(
+                        padding: const EdgeInsets.all(16.0),
+                        child: Center(
+                          child: isLoadingMore
+                              ? const CircularProgressIndicator()
+                              : const Text('已加载全部数据'),
+                        ),
+                      );
+                    }
+
+                    final item = dataList[index];
+                    final isSelected = selectedItems.contains(item.uid);
+
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      elevation: isSelected ? 4 : 1,
+                      child: ExpansionTile(
+                        leading: Checkbox(
+                          value: isSelected,
+                          onChanged: (bool? value) {
+                            setState(() {
+                              if (value == true) {
+                                selectedItems.add(item.uid!);
+                              } else {
+                                selectedItems.remove(item.uid);
+                              }
+                            });
+                          },
+                        ),
+                        title: Text(
+                          item.deviceName ?? '未知设备',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 8.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(Icons.access_time, size: 14),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    item.createTime?.toString().substring(
+                                          0,
+                                          19,
+                                        ) ??
+                                        '',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  const Icon(Icons.category, size: 14),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    item.materialName ?? '',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Chip(
+                                    label: Text(
+                                      '${item.subDataCount} 条子数据',
+                                      style: const TextStyle(fontSize: 11),
+                                    ),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        children:
+                            item.packets
+                                ?.map(
+                                  (packet) => ListTile(
+                                    dense: true,
+                                    leading: const Icon(
+                                      Icons.data_usage,
+                                      size: 20,
+                                    ),
+                                    title: Text(packet.mtName ?? ''),
+                                    subtitle: Text(
+                                      '${packet.uniteName ?? ''}: ${packet.value ?? ''}',
+                                    ),
+                                    trailing: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          packet.createTime
+                                                  ?.toString()
+                                                  .substring(11, 19) ??
+                                              '',
+                                          style: const TextStyle(fontSize: 11),
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(
+                                            Icons.delete_outline,
+                                            color: Colors.red,
+                                            size: 20,
+                                          ),
+                                          onPressed: () async {
+                                            final confirmed = await showDialog<bool>(
+                                              context: context,
+                                              builder: (context) => AlertDialog(
+                                                title: const Text('确认删除'),
+                                                content: const Text(
+                                                  '确定要删除这条子数据吗？',
+                                                ),
+                                                actions: [
+                                                  TextButton(
+                                                    onPressed: () =>
+                                                        Navigator.of(
+                                                          context,
+                                                        ).pop(false),
+                                                    child: const Text('取消'),
+                                                  ),
+                                                  TextButton(
+                                                    onPressed: () =>
+                                                        Navigator.of(
+                                                          context,
+                                                        ).pop(true),
+                                                    child: const Text('确定'),
+                                                    style: TextButton.styleFrom(
+                                                      foregroundColor:
+                                                          Colors.red,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            );
+
+                                            if (confirmed == true) {
+                                              try {
+                                                await _database
+                                                    .deleteDataCollectionPackets(
+                                                      [packet.uid!],
+                                                    );
+                                                await _queryData();
+                                                if (mounted) {
+                                                  ScaffoldMessenger.of(
+                                                    context,
+                                                  ).showSnackBar(
+                                                    const SnackBar(
+                                                      content: Text('删除成功'),
+                                                    ),
+                                                  );
+                                                }
+                                              } catch (e) {
+                                                if (mounted) {
+                                                  ScaffoldMessenger.of(
+                                                    context,
+                                                  ).showSnackBar(
+                                                    SnackBar(
+                                                      content: Text('删除失败: $e'),
+                                                    ),
+                                                  );
+                                                }
+                                              }
+                                            }
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                                .toList() ??
+                            [],
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }
