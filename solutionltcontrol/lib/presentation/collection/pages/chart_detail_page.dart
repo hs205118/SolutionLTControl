@@ -4,6 +4,7 @@ import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'dart:math' as math;
 import 'dart:async';
 import '../../../../services/data/data_processor.dart';
+import '../../../config/language_provider.dart';
 import '../device_monitor_view_model.dart';
 
 class ChartDetailPage extends StatefulWidget {
@@ -59,6 +60,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<LanguageProvider>();
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final device = _currentDevice; // 使用最新数据
@@ -105,7 +107,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    '实时',
+                    lang.translate('chart_detail.realtime'),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -121,7 +123,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
               });
             },
             icon: const Icon(Icons.refresh),
-            tooltip: '重置视图',
+            tooltip: lang.translate('chart_detail.reset_view'),
           ),
         ],
       ),
@@ -133,7 +135,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
             child: Column(
               children: [
                 Text(
-                  '实时值',
+                  lang.translate('chart_detail.realtime_value'),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -172,7 +174,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '更新时间: ${_formatTime(vLast.timestamp)}',
+                  '${lang.translate('chart_detail.updated_at')}: ${_formatTime(vLast.timestamp)}',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant.withOpacity(0.7),
                   ),
@@ -189,7 +191,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                 Expanded(
                   child: _buildStatCard(
                     context,
-                    '最大',
+                    lang.translate('chart_detail.max'),
                     device.stats.max.toStringAsFixed(2),
                     scheme.error,
                   ),
@@ -198,7 +200,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                 Expanded(
                   child: _buildStatCard(
                     context,
-                    '最小',
+                    lang.translate('chart_detail.min'),
                     device.stats.min.toStringAsFixed(2),
                     scheme.primary,
                   ),
@@ -207,7 +209,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                 Expanded(
                   child: _buildStatCard(
                     context,
-                    '平均',
+                    lang.translate('chart_detail.avg'),
                     device.stats.avg.toStringAsFixed(2),
                     scheme.secondary,
                   ),
@@ -225,7 +227,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '双指缩放 · 单指滑动浏览',
+                  lang.translate('chart_detail.gesture_hint'),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -233,14 +235,14 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                 Row(
                   children: [
                     Text(
-                      '共 ${device.data.length} 条',
+                      '${lang.translate('chart_detail.total')}: ${device.data.length}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(width: 12),
                     Text(
-                      '缩放: ${_localChartState.scale.toStringAsFixed(1)}x',
+                      '${lang.translate('chart_detail.scale')}: ${_localChartState.scale.toStringAsFixed(1)}x',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: scheme.primary,
                         fontWeight: FontWeight.bold,
@@ -329,13 +331,13 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '开始: ${_formatDateTime(device.data.first.timestamp)}',
+                  '${lang.translate('chart_detail.start')}: ${_formatDateTime(device.data.first.timestamp)}',
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
                 Text(
-                  '结束: ${_formatDateTime(device.data.last.timestamp)}',
+                  '${lang.translate('chart_detail.end')}: ${_formatDateTime(device.data.last.timestamp)}',
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),

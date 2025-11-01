@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/language_provider.dart';
 import '../../../../services/data/data_processor.dart';
 import 'device_monitor_view_model.dart';
 import 'widgets/device_card_widget.dart';
@@ -7,9 +8,10 @@ import 'widgets/device_card_widget.dart';
 class DeviceMonitorScreen extends StatefulWidget {
   final dynamic multi; // 如果需要传递 multi manager
 
-  const DeviceMonitorScreen({Key? key, this.multi}) : super(key: key);
+  const DeviceMonitorScreen({super.key, this.multi});
 
   @override
+  // ignore: library_private_types_in_public_api
   _DeviceMonitorScreenState createState() => _DeviceMonitorScreenState();
 }
 
@@ -43,6 +45,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
   ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final lang = context.watch<LanguageProvider>();
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 40, 16, 16),
@@ -50,7 +53,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            '设备监控系统',
+            lang.translate('device_monitor.title'),
             style: theme.textTheme.titleMedium?.copyWith(
               color: scheme.onSurface,
               fontWeight: FontWeight.bold,
@@ -68,7 +71,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
   ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-
+    final lang = context.watch<LanguageProvider>();
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       child: ElevatedButton(
@@ -93,7 +96,9 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
             ),
             const SizedBox(width: 8),
             Text(
-              viewModel.allCardsCollapsed ? '展开全部' : '折叠全部',
+              viewModel.allCardsCollapsed
+                  ? lang.translate('device_monitor.expand_all')
+                  : lang.translate('device_monitor.collapse_all'),
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
@@ -106,6 +111,8 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<LanguageProvider>();
+
     return ChangeNotifierProvider(
       create: (context) =>
           DeviceMonitorViewModel(context.read<SimpleDataProcessor>()),
@@ -115,7 +122,11 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
           final scheme = theme.colorScheme;
 
           if (viewModel.deviceList.isEmpty) {
-            return const Scaffold(body: Center(child: Text("暂无设备数据")));
+            return Scaffold(
+              body: Center(
+                child: Text(lang.translate('device_monitor.no_data')),
+              ),
+            );
           }
 
           return Scaffold(
