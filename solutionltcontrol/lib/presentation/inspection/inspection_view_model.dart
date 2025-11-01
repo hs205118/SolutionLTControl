@@ -21,7 +21,7 @@ class InspectionViewModel extends ChangeNotifier {
   SimpleDataProcessor get currentProcessor => _processor;
 
   final MultiCommManager _multi;
-  //当前UI模型管控的数据
+
   InspectionInfo? _currentInspection;
   InspectionInfo? get currentInspection => _currentInspection;
 
@@ -33,10 +33,15 @@ class InspectionViewModel extends ChangeNotifier {
 
   final WatermarkHelper _watermarkHelp = WatermarkHelper();
 
-  int? currentCollectingPointIndex; // 当前正在采集的测试点索引
+  int? currentCollectingPointIndex;
+
+  bool _isLoading = false;
+  bool get isLoading => _isLoading;
+
+  String? _selectedDevice;
+  String? get selectedDevice => _selectedDevice;
 
   InspectionViewModel(this._processor, this._multi) {
-    //初始化加载数据
     _loadLastUnfinishedInspection();
   }
 
@@ -44,45 +49,36 @@ class InspectionViewModel extends ChangeNotifier {
   Future<void> _loadLastUnfinishedInspection() async {
     _setLoading(true);
     try {
-      // 获取状态为0的最近一次巡检记录
       var curInspectionEntity = await _processor
           .getLastUnfinishedInspectionEntity();
       if (curInspectionEntity != null) {
         debugPrint("查询到巡检历史记录: ${curInspectionEntity.uid}");
         _currentInspection = InspectionInfo.fromEntity(curInspectionEntity);
 
-        // 加载测试点和测试数据
         await _loadTestPointsForInspection(_currentInspection!.uid);
 
-        //更新UI内容
         nameController.text = _currentInspection!.name;
         inspectorController.text = _currentInspection!.inspector;
         addressController.text = _currentInspection!.address;
       } else {
         _currentInspection = null;
         debugPrint("没有查询到巡检历史记录");
-        //清空UI内容
-        nameController.clear();
-        inspectorController.clear();
-        addressController.clear();
+        _clearControllers();
       }
-      //对应测试点也查询出来
     } catch (e) {
       debugPrint("加载未完成巡检记录失败: $e");
-      //查询失败的时候，则默认没有这个记录
-      //当没有历史巡检记录的时候，UI就显示创建巡检对话框
       _currentInspection = null;
-
-      //清空UI内容
-      nameController.clear();
-      inspectorController.clear();
-      addressController.clear();
+      _clearControllers();
     }
 
-    //通知UI去刷新
     notifyListeners();
-
     _setLoading(false);
+  }
+
+  void _clearControllers() {
+    nameController.clear();
+    inspectorController.clear();
+    addressController.clear();
   }
 
   // 加载巡检的测试点数据
@@ -94,13 +90,9 @@ class InspectionViewModel extends ChangeNotifier {
       _currentInspection!.testPoints.clear();
 
       if (testPoints != null && testPoints.isNotEmpty) {
-        //更新测试点列表
         for (var testPointData in testPoints) {
           final testPoint = TestPoint.fromEntity(testPointData);
-
-          // 加载该测试点的测试数据
-          _loadTestDataForPoint(testPoint, testPointData.uid ?? '');
-
+          await _loadTestDataForPoint(testPoint, testPointData.uid ?? '');
           currentInspection!.testPoints.add(testPoint);
         }
       }
@@ -132,72 +124,89 @@ class InspectionViewModel extends ChangeNotifier {
 
   // 创建新巡检
   Future<bool> createNewInspection() async {
-    //添加一条数据到数据库，状态为0
     final curId = await _processor.createInspection();
     if (curId == '') {
       return false;
     }
-    //创建一个巡检成功
     _currentInspection = InspectionInfo(uid: curId, time: DateTime.now());
     notifyListeners();
-
     return true;
   }
 
-  // 拍照并添加水印
+  // 拍照并添加水印 - 优化错误处理
   Future<void> takePictureWithWatermark() async {
-    final result = await _watermarkHelp.takePictureWithWatermark();
-    // 如果用户取消了拍照或过程中发生错误，result 会是 null
-    if (result == null) {
-      debugPrint("拍照操作被取消或失败。");
-      // 可以在这里设置一个错误状态，让UI显示SnackBar
-      // e.g., setErrorMessage("拍照失败！");
-      return;
-    }
-    // 操作成功，使用返回的结果来更新 ViewModel 的状态
-    if (_currentInspection != null) {
+    try {
+      final result = await _watermarkHelp.takePictureWithWatermark();
+
+      if (result == null) {
+        debugPrint("拍照操作被取消或失败。");
+        return;
+      }
+
+      if (_currentInspection == null) {
+        debugPrint("当前没有巡检记录，无法保存照片");
+        return;
+      }
+
+      // 更新照片
       _currentInspection!.photo = result.imageBytes;
-      if (addressController.text.isEmpty && result.address != "位置获取失败") {
+
+      // 如果地址为空且获取到了有效地址，则更新地址
+      if (addressController.text.isEmpty &&
+          result.address.isNotEmpty &&
+          result.address != "位置获取失败" &&
+          result.address != "无法获取位置") {
         addressController.text = result.address;
+        _currentInspection!.address = result.address;
       }
 
       // 通知UI更新
       notifyListeners();
 
-      // 将包含新照片的数据保存到数据库
-      await saveInspectionInfoPhoto();
+      // 保存到数据库
+      bool success = await saveInspectionInfoPhoto();
+      if (!success) {
+        debugPrint("保存照片到数据库失败");
+      } else {
+        debugPrint("照片已成功保存");
+      }
+    } catch (e) {
+      debugPrint("拍照添加水印过程出错: $e");
     }
   }
 
   Future<bool> saveInspectionInfoPhoto() async {
-    if (_currentInspection == null) return false;
+    if (_currentInspection == null || _currentInspection!.photo == null) {
+      return false;
+    }
     Map<String, dynamic> inspectionData = {'photo': _currentInspection!.photo};
     return await saveInspectionInfo(inspectionData);
   }
 
-  // 保存巡检基本信息
   Future<bool> saveInspectionInfoName() async {
     String strName = nameController.text;
+    _currentInspection?.name = strName;
     Map<String, dynamic> inspectionData = {'name': strName};
     return await saveInspectionInfo(inspectionData);
   }
 
-  ///巡检人姓名
   Future<bool> saveInspectionInfoUserName() async {
     String strName = inspectorController.text;
+    _currentInspection?.inspector = strName;
     Map<String, dynamic> inspectionData = {'inspector': strName};
     return await saveInspectionInfo(inspectionData);
   }
 
   Future<bool> saveInspectionInfoAddress() async {
     String strAddress = addressController.text;
+    _currentInspection?.address = strAddress;
     Map<String, dynamic> inspectionData = {'address': strAddress};
     return await saveInspectionInfo(inspectionData);
   }
 
   Future<bool> saveInspectionInfo(Map<String, dynamic> inspectionData) async {
     if (_currentInspection == null) return false;
-    // 调用数据处理器保存信息
+
     try {
       await _processor.updateInspection(
         _currentInspection?.uid ?? '',
@@ -222,23 +231,9 @@ class InspectionViewModel extends ChangeNotifier {
     return await _processor.getTestPointsForInspectionEntity(inspectionId);
   }
 
-  //测试点
-
-  // --- 状态 ---
-
-  bool _isLoading = false;
-  bool get isLoading => _isLoading;
-
-  String? _selectedDevice;
-  String? get selectedDevice => _selectedDevice;
-
-  // 加载最近一次未完成的巡检记录
-
   List<ICommManager> getInspectionSupportDevice() {
     return _multi.getManagerNotDisconnect();
   }
-
-  // --- 逻辑方法 ---
 
   // 添加测试点
   Future<bool> createTestPoint(String pointName) async {
@@ -248,13 +243,16 @@ class InspectionViewModel extends ChangeNotifier {
     if (_currentInspection == null || _currentInspection!.uid.isEmpty) {
       return false;
     }
+
     String strTestPointUId = await _processor.createTestPoint(
       _currentInspection!.uid,
       pointName,
     );
+
     if (strTestPointUId == '') {
       return false;
     }
+
     currentInspection?.testPoints.add(
       TestPoint(name: pointName, uId: strTestPointUId),
     );
@@ -262,93 +260,165 @@ class InspectionViewModel extends ChangeNotifier {
     return true;
   }
 
-  // 开始/停止数据收集
-  void toggleDataCollection(int pointIndex) {
-    final point = currentInspection!.testPoints[pointIndex];
+  // 导入测试点 - 新增功能
+  Future<bool> importTestPoints(
+    List<String> pointUids,
+    List<String> pointNames,
+  ) async {
+    if (_currentInspection == null || _currentInspection!.uid.isEmpty) {
+      debugPrint("当前没有巡检记录，无法导入测试点");
+      return false;
+    }
 
-    if (point.isCollecting) {
-      // 如果当前测试点正在采集，则停止
-      point.isCollecting = false;
-      currentCollectingPointIndex = null;
-    } else {
-      // 如果当前有其他测试点正在采集，先停止它们
-      if (currentCollectingPointIndex != null) {
-        currentInspection!
-                .testPoints[currentCollectingPointIndex!]
-                .isCollecting =
-            false;
+    if (pointUids.isEmpty ||
+        pointNames.isEmpty ||
+        pointUids.length != pointNames.length) {
+      debugPrint("导入数据无效");
+      return false;
+    }
+
+    try {
+      // 批量导入测试点
+      for (int i = 0; i < pointUids.length; i++) {
+        String pointName = pointNames[i];
+
+        // 创建测试点
+        String newPointUid = await _processor.createTestPoint(
+          _currentInspection!.uid,
+          pointName,
+        );
+
+        if (newPointUid.isNotEmpty) {
+          currentInspection?.testPoints.add(
+            TestPoint(name: pointName, uId: newPointUid),
+          );
+        } else {
+          debugPrint("导入测试点失败: $pointName");
+        }
       }
 
-      // 开始当前测试点的采集
-      point.isCollecting = true;
-      currentCollectingPointIndex = pointIndex;
-      _collectDataFromDevice(pointIndex);
+      notifyListeners();
+      debugPrint("成功导入 ${pointUids.length} 个测试点");
+      return true;
+    } catch (e) {
+      debugPrint("导入测试点失败: $e");
+      return false;
     }
   }
 
-  // 从设备采集数据
-  Future<void> _collectDataFromDevice(int pointIndex) async {
-    // ... (从 inspection_page.dart 剪切 _collectDataFromDevice 的全部逻辑)
-    // ...
-    // setState(() { ... }); -> ...; notifyListeners();
+  // 验证巡检信息完整性 - 新增功能
+  ValidationResult validateInspectionInfo() {
+    List<String> errors = [];
+
+    // 检查巡检名称
+    if (nameController.text.trim().isEmpty) {
+      errors.add("请输入巡检名称");
+    }
+
+    // 检查巡检人姓名
+    if (inspectorController.text.trim().isEmpty) {
+      errors.add("请输入巡检人姓名");
+    }
+
+    // 检查巡检地址
+    if (addressController.text.trim().isEmpty) {
+      errors.add("请输入巡检地址");
+    }
+
+    // 检查照片
+    if (_currentInspection?.photo == null) {
+      errors.add("请拍摄巡检照片");
+    }
+
+    // 检查测试点
+    if (_currentInspection?.testPoints.isEmpty ?? true) {
+      errors.add("至少需要添加一个测试点");
+    } else {
+      // 检查是否有测试点没有数据
+      int emptyPointCount = 0;
+      for (var point in _currentInspection!.testPoints) {
+        if (point.data.isEmpty) {
+          emptyPointCount++;
+        }
+      }
+      if (emptyPointCount > 0) {
+        errors.add("有 $emptyPointCount 个测试点没有采集数据");
+      }
+    }
+
+    return ValidationResult(isValid: errors.isEmpty, errors: errors);
   }
 
-  // ... 其他所有逻辑方法 (_saveInspectionInfo, _deleteTestData, _completeInspection, _cancelInspection 等)
-  // 都从 _InspectionPageState 剪切到这里，并把 setState 替换为 notifyListeners()
+  // 完成巡检 - 优化验证逻辑
+  Future<bool> completeInspection() async {
+    if (_currentInspection == null || _currentInspection!.uid.isEmpty) {
+      return false;
+    }
 
+    // 验证信息完整性
+    ValidationResult validation = validateInspectionInfo();
+    if (!validation.isValid) {
+      debugPrint("巡检信息不完整: ${validation.errors.join(', ')}");
+      return false;
+    }
+
+    try {
+      // 停止所有数据收集
+      for (var point in currentInspection!.testPoints) {
+        point.isCollecting = false;
+      }
+      currentCollectingPointIndex = null;
+
+      // 保存最新的基本信息
+      _currentInspection!.name = nameController.text.trim();
+      _currentInspection!.inspector = inspectorController.text.trim();
+      _currentInspection!.address = addressController.text.trim();
+
+      var strInspectionUId = _currentInspection!.uid;
+
+      // 更新巡检状态为完成
+      bool bRet = await _processor.submitInspection(strInspectionUId);
+
+      if (bRet) {
+        _currentInspection = null;
+        _clearControllers();
+        notifyListeners();
+        debugPrint("巡检完成并提交成功");
+      }
+
+      return bRet;
+    } catch (e) {
+      debugPrint("完成巡检失败: $e");
+      return false;
+    }
+  }
+
+  // 取消巡检
   Future<bool> cancelInspection() async {
     if (_currentInspection == null || _currentInspection!.uid.isEmpty) {
       return false;
     }
+
     try {
       // 停止所有采集
       for (var point in currentInspection!.testPoints) {
         point.isCollecting = false;
       }
       currentCollectingPointIndex = null;
+
       var strInspectionUId = _currentInspection!.uid;
-      // 删除巡检数据（包括测试点和测试数据）
       await _processor.deleteInspection(strInspectionUId);
+
       _currentInspection = null;
+      _clearControllers();
       notifyListeners();
+
+      debugPrint("巡检已取消并删除");
       return true;
     } catch (e) {
       debugPrint("取消巡检失败: $e");
-      notifyListeners();
       return false;
     }
-  }
-
-  Future<bool> completeInspection() async {
-    if (_currentInspection == null || _currentInspection!.uid.isEmpty) {
-      return false;
-    }
-
-    // 停止所有数据收集
-    for (var point in currentInspection!.testPoints) {
-      point.isCollecting = false;
-    }
-    currentCollectingPointIndex = null;
-
-    // 保存巡检信息
-    currentInspection!.name = nameController.text;
-    currentInspection!.inspector = inspectorController.text;
-    currentInspection!.address = addressController.text;
-    var strInspectionUId = _currentInspection!.uid;
-    // 更新巡检状态为完成（状态改为1）
-    bool bRet = false;
-    try {
-      bRet = await _processor.submitInspection(strInspectionUId);
-      if (bRet) {
-        //成功则让UI刷新将当前显示的巡检不显示，去显示创建巡检页面
-        _currentInspection = null;
-        notifyListeners();
-      }
-    } catch (e) {
-      debugPrint("完成巡检失败: $e");
-      bRet = false;
-    }
-    return bRet;
   }
 
   void setSelectedDevice(String? deviceId) {
@@ -363,9 +433,17 @@ class InspectionViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
-    super.dispose();
     nameController.dispose();
     inspectorController.dispose();
     addressController.dispose();
+    super.dispose();
   }
+}
+
+// 验证结果类
+class ValidationResult {
+  final bool isValid;
+  final List<String> errors;
+
+  ValidationResult({required this.isValid, required this.errors});
 }
