@@ -36,7 +36,10 @@ Future<void> configureDependencies() async {
   // 2. 注册服务和 Provider (从底层到上层)
   // -------------------
 
-  sl.registerLazySingleton<ConfigUserProvider>(() => ConfigUserProvider());
+  final configUserProvider = ConfigUserProvider();
+  await configUserProvider.initialize();
+  sl.registerSingleton<ConfigUserProvider>(configUserProvider);
+
   // 外部依赖 & 核心服务
   sl.registerLazySingleton<MultiCommManager>(() => MultiCommManager([]));
   sl.registerLazySingleton<DatabaseDataStorage>(() => DatabaseDataStorage());
