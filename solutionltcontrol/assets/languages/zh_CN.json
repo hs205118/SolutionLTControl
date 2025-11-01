@@ -244,7 +244,16 @@
 
 "page_device_card_widget":"start",
   "device_card.view_details": "查看详情",
-  "device_card.collapse_details": "收起详情"
+  "device_card.collapse_details": "收起详情",
+
+"page_realtime_data_widget":"start",
+  "device_monitor.no_data": "暂无数据",
+  "chart_detail.realtime_value": "实时值",
+  "chart_detail.updated_at": "更新时间",
+  "table.stat.max": "最大值",
+  "table.stat.min": "最小值",
+  "table.stat.avg": "平均值",
+  "table.stat.total_records": "记录数"
 
 
 

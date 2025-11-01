@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/language_provider.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import '../../../services/data/data_processor.dart';
 import '../device_monitor_view_model.dart';
@@ -166,7 +168,7 @@ class DeviceCardWidget extends StatelessWidget {
   Widget _buildExpandButton(BuildContext context, bool isExpanded) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-
+    final lang = context.watch<LanguageProvider>();
     return InkWell(
       onTap: () => viewModel.toggleDeviceExpansion(device.deviceGroupId),
       child: Container(
@@ -178,7 +180,9 @@ class DeviceCardWidget extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              isExpanded ? '收起详情' : '查看详情',
+              isExpanded
+                  ? lang.translate('device_card.collapse_details')
+                  : lang.translate('device_card.view_details'),
               style: theme.textTheme.titleSmall?.copyWith(
                 color: scheme.primary,
                 fontWeight: FontWeight.w600,

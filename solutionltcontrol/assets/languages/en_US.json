@@ -246,6 +246,15 @@
 
 "page_device_card_widget":"start",
   "device_card.view_details": "View details",
-  "device_card.collapse_details": "Collapse details"
+  "device_card.collapse_details": "Collapse details",
 
+"page_realtime_data_widget":"start",
+  "device_monitor.no_data": "No data",
+  "chart_detail.realtime_value": "Realtime Value",
+  "chart_detail.updated_at": "Updated At",
+  "table.stat.max": "Max",
+  "table.stat.min": "Min",
+  "table.stat.avg": "Avg",
+  "table.stat.total_records": "Count"
+}
 }

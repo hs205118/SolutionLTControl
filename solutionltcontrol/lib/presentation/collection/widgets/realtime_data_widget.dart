@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/language_provider.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 
 import '../../../services/data/data_processor.dart';
@@ -13,13 +15,13 @@ class RealtimeDataWidget extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final vLast = device.data.isNotEmpty ? device.data.last : null;
-
+    final lang = context.watch<LanguageProvider>();
     if (vLast == null) {
       return Container(
         padding: const EdgeInsets.all(20),
         child: Center(
           child: Text(
-            '暂无数据',
+            lang.translate('device_monitor.no_data'),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
@@ -41,7 +43,7 @@ class RealtimeDataWidget extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      '实时值',
+                      lang.translate('chart_detail.realtime_value'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -101,7 +103,7 @@ class RealtimeDataWidget extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '更新时间: ${_formatTime(vLast.timestamp)}',
+                  '${lang.translate('chart_detail.updated_at')}: ${_formatTime(vLast.timestamp)}',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant.withOpacity(0.7),
                   ),
@@ -129,7 +131,7 @@ class RealtimeDataWidget extends StatelessWidget {
                     Expanded(
                       child: _buildStatItem(
                         context,
-                        '最大值',
+                        lang.translate('table.stat.max'),
                         device.stats.max.toStringAsFixed(2),
                         scheme.error,
                       ),
@@ -138,7 +140,7 @@ class RealtimeDataWidget extends StatelessWidget {
                     Expanded(
                       child: _buildStatItem(
                         context,
-                        '最小值',
+                        lang.translate('table.stat.min'),
                         device.stats.min.toStringAsFixed(2),
                         scheme.primary,
                       ),
@@ -155,7 +157,7 @@ class RealtimeDataWidget extends StatelessWidget {
                     Expanded(
                       child: _buildStatItem(
                         context,
-                        '平均值',
+                        lang.translate('table.stat.avg'),
                         device.stats.avg.toStringAsFixed(2),
                         scheme.secondary,
                       ),
@@ -164,7 +166,7 @@ class RealtimeDataWidget extends StatelessWidget {
                     Expanded(
                       child: _buildStatItem(
                         context,
-                        '记录数',
+                        lang.translate('table.stat.total_records'),
                         device.stats.count.toString(),
                         scheme.tertiary,
                       ),
