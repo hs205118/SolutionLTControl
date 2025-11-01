@@ -2,8 +2,6 @@ import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
-import '../config/app_config.dart';
-import '../config/config_provider.dart';
 import '../config/config_user_provider.dart';
 import '../config/user_provider.dart';
 import 'collection/device_monitor_screen.dart';
