@@ -2,6 +2,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
+import 'collection/device_monitor_screen.dart';
 import 'scan/scan_page.dart';
 import 'inspection/inspection_page.dart';
 import 'home/data_page.dart';

@@ -1,0 +1,265 @@
+import 'package:flutter/material.dart';
+import 'package:solutionltcontrol/data/models/parsed_data.dart';
+import 'dart:math' as math;
+
+import '../../../services/data/data_processor.dart';
+
+class DataTableWidget extends StatelessWidget {
+  final DeviceGroupData device;
+  static const int maxDisplayRows = 20; // 最多显示20条
+
+  const DataTableWidget({Key? key, required this.device}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+      decoration: BoxDecoration(
+        color: scheme.surface.withOpacity(
+          theme.brightness == Brightness.dark ? 0.6 : 1.0,
+        ),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildTableHeader(context),
+          _buildTableColumnHeaders(context),
+          _buildTableBody(context),
+          _buildViewMoreButton(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTableHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surfaceVariant.withOpacity(
+          theme.brightness == Brightness.dark ? 0.5 : 0.8,
+        ),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.table_chart, color: scheme.primary, size: 18),
+              const SizedBox(width: 8),
+              Text(
+                '历史记录',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              '${device.data.length}条',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onPrimaryContainer,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTableColumnHeaders(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: scheme.surfaceVariant.withOpacity(
+          theme.brightness == Brightness.dark ? 0.3 : 0.7,
+        ),
+        border: Border(bottom: BorderSide(color: theme.dividerColor)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 2,
+            child: Text(
+              '时间',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 1,
+            child: Text(
+              '数值',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          Expanded(
+            flex: 1,
+            child: Text(
+              '单位',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTableBody(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final displayCount = math.min(maxDisplayRows, device.data.length);
+
+    return SizedBox(
+      height: 240, // 固定高度，避免超出
+      child: ListView.builder(
+        itemCount: displayCount,
+        itemBuilder: (context, index) {
+          final record = device.data[device.data.length - 1 - index];
+          final isLatest = index == 0;
+
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: isLatest
+                  ? scheme.primary.withOpacity(0.05)
+                  : Colors.transparent,
+              border: Border(
+                bottom: BorderSide(
+                  color: theme.dividerColor.withOpacity(0.7),
+                  width: 0.5,
+                ),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _formatDateTime(record.timestamp),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: isLatest ? scheme.primary : scheme.onSurface,
+                          fontWeight: isLatest
+                              ? FontWeight.w600
+                              : FontWeight.normal,
+                        ),
+                      ),
+                      if (isLatest)
+                        Text(
+                          '最新',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.tertiary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  flex: 1,
+                  child: Text(
+                    record.dValue.toStringAsFixed(1),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: isLatest
+                          ? scheme.onSurface
+                          : scheme.onSurfaceVariant,
+                      fontWeight: isLatest
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                Expanded(
+                  flex: 1,
+                  child: Text(
+                    record.unitName,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildViewMoreButton(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    if (device.data.length <= maxDisplayRows) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: theme.dividerColor)),
+      ),
+      child: Center(
+        child: TextButton(
+          onPressed: () {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('共有 ${device.data.length} 条历史记录'),
+                backgroundColor: scheme.primary,
+              ),
+            );
+          },
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '查看全部记录 (${device.data.length - maxDisplayRows}条更多)',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: scheme.primary,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(Icons.arrow_forward_ios, color: scheme.primary, size: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _formatDateTime(DateTime time) {
+    return '${time.month.toString().padLeft(2, '0')}-${time.day.toString().padLeft(2, '0')} ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}:${time.second.toString().padLeft(2, '0')}';
+  }
+}

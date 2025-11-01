@@ -5,12 +5,12 @@ import 'dart:async';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import '../../../../services/data/data_processor.dart';
 
-class DeviceMonitorScreen extends StatefulWidget {
+class DeviceMonitorScreenOld extends StatefulWidget {
   @override
-  _DeviceMonitorScreenState createState() => _DeviceMonitorScreenState();
+  _DeviceMonitorScreenOldState createState() => _DeviceMonitorScreenOldState();
 }
 
-class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
+class _DeviceMonitorScreenOldState extends State<DeviceMonitorScreenOld>
     with TickerProviderStateMixin {
   int activeTab = 0;
   Map<String, bool> expandedDevices = {};

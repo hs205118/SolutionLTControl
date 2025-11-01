@@ -1,0 +1,182 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../../../services/data/data_processor.dart';
+import 'device_monitor_view_model.dart';
+import 'widgets/device_card_widget.dart';
+
+class DeviceMonitorScreen extends StatefulWidget {
+  final dynamic multi; // 如果需要传递 multi manager
+
+  const DeviceMonitorScreen({Key? key, this.multi}) : super(key: key);
+
+  @override
+  _DeviceMonitorScreenState createState() => _DeviceMonitorScreenState();
+}
+
+class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
+    with TickerProviderStateMixin {
+  late AnimationController _pulseController;
+  late Animation<double> _pulseAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      duration: const Duration(seconds: 2),
+      vsync: this,
+    )..repeat();
+
+    _pulseAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    super.dispose();
+  }
+
+  Widget _buildStatusBar(
+    BuildContext context,
+    DeviceMonitorViewModel viewModel,
+  ) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 40, 16, 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            '设备监控系统',
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          _buildToggleAllButton(context, viewModel),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildToggleAllButton(
+    BuildContext context,
+    DeviceMonitorViewModel viewModel,
+  ) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: ElevatedButton(
+        onPressed: viewModel.toggleAllCards,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: scheme.primaryContainer,
+          foregroundColor: scheme.onPrimaryContainer,
+          elevation: 2,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              viewModel.allCardsCollapsed
+                  ? Icons.expand_more
+                  : Icons.expand_less,
+              size: 20,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              viewModel.allCardsCollapsed ? '展开全部' : '折叠全部',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (context) =>
+          DeviceMonitorViewModel(context.read<SimpleDataProcessor>()),
+      child: Consumer<DeviceMonitorViewModel>(
+        builder: (context, viewModel, child) {
+          final theme = Theme.of(context);
+          final scheme = theme.colorScheme;
+
+          if (viewModel.deviceList.isEmpty) {
+            return const Scaffold(body: Center(child: Text("暂无设备数据")));
+          }
+
+          return Scaffold(
+            backgroundColor: theme.scaffoldBackgroundColor,
+            body: Stack(
+              children: [
+                // 背景装饰
+                Positioned(
+                  top: -150,
+                  left: -100,
+                  child: Container(
+                    width: 400,
+                    height: 400,
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        colors: [
+                          scheme.primary.withOpacity(0.08),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: -150,
+                  right: -100,
+                  child: Container(
+                    width: 400,
+                    height: 400,
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        colors: [
+                          scheme.tertiary.withOpacity(0.08),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+                // 主体内容
+                Column(
+                  children: [
+                    _buildStatusBar(context, viewModel),
+                    Expanded(
+                      child: ListView.builder(
+                        itemCount: viewModel.deviceList.length,
+                        itemBuilder: (context, index) => DeviceCardWidget(
+                          device: viewModel.deviceList[index],
+                          viewModel: viewModel,
+                          pulseAnimation: _pulseAnimation,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
