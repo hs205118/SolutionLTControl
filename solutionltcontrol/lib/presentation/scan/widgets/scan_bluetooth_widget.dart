@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/language_provider.dart';
 
 import '../../../../data/datasources/communication/i_comm_manager.dart';
 import '../../../../data/models/device_type.dart';
@@ -67,7 +69,8 @@ class _ScanBluetoothWidgetState
           });
           if (!bluetoothEnabled) {
             stopScan();
-            showMessage("蓝牙已关闭");
+            final lang = context.read<LanguageProvider>();
+            showMessage(lang.translate('ble.turned_off'));
           }
         }
       });
@@ -75,7 +78,8 @@ class _ScanBluetoothWidgetState
       await getConnectedDevices();
     } catch (e) {
       print('[_ScanBluetoothWidgetState] Error in initBluetooth: $e');
-      showMessage("蓝牙初始化失败: $e");
+      final lang = context.read<LanguageProvider>();
+      showMessage('${lang.translate('ble.init_failed_prefix')}$e');
     }
   }
 
@@ -109,22 +113,23 @@ class _ScanBluetoothWidgetState
 
         if (!hasRequiredPermissions) {
           if (mounted) {
+            final lang = context.read<LanguageProvider>();
             showDialog(
               context: context,
               builder: (context) => AlertDialog(
-                title: const Text('权限需求'),
-                content: const Text('应用需要蓝牙相关权限才能正常工作，请在设置中手动开启权限'),
+                title: Text(lang.translate('ble.perm_title')),
+                content: Text(lang.translate('ble.perm_content')),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('取消'),
+                    child: Text(lang.translate('common.cancel')),
                   ),
                   TextButton(
                     onPressed: () {
                       Navigator.pop(context);
                       openAppSettings();
                     },
-                    child: const Text('去设置'),
+                    child: Text(lang.translate('ble.go_settings')),
                   ),
                 ],
               ),
@@ -178,14 +183,14 @@ class _ScanBluetoothWidgetState
 
   Future<void> startScan() async {
     await requestPermissions();
-
+    final lang = context.read<LanguageProvider>();
     if (!bluetoothEnabled) {
-      showMessage('请先开启蓝牙');
+      showMessage(lang.translate('ble.please_enable'));
       return;
     }
 
     if (isScanning) {
-      showMessage('正在扫描中...');
+      showMessage(lang.translate('ble.scanning_ellipsis'));
       return;
     }
 
@@ -205,7 +210,7 @@ class _ScanBluetoothWidgetState
         timeout: const Duration(seconds: 10),
         androidUsesFineLocation: true,
       );
-      showMessage('开始扫描 BLE 设备...');
+      showMessage(lang.translate('ble.start_scanning'));
 
       scanSubscription = FlutterBluePlus.scanResults.listen(
         (results) {
@@ -221,7 +226,7 @@ class _ScanBluetoothWidgetState
         onError: (error) {
           print('[_ScanBluetoothWidgetState] 扫描错误: $error');
           if (mounted) {
-            showMessage('扫描出错: $error');
+            showMessage('${lang.translate('ble.scan_error_prefix')}$error');
           }
         },
       );
@@ -234,7 +239,7 @@ class _ScanBluetoothWidgetState
     } catch (e) {
       print('[_ScanBluetoothWidgetState] 扫描异常: $e');
       if (mounted) {
-        showMessage('扫描失败: $e');
+        showMessage('${lang.translate('ble.scan_failed_prefix')}$e');
         setState(() {
           isScanning = false;
         });
@@ -288,9 +293,15 @@ class _ScanBluetoothWidgetState
           isScanning = false;
         });
         if (devices.isNotEmpty) {
-          showMessage('扫描完成，发现 ${devices.length} 个设备');
+          final lang = context.read<LanguageProvider>();
+          showMessage(
+            '${lang.translate('ble.scan_complete')}, ${lang.translate('ble.found')} ${devices.length} ${lang.translate('ble.devices')}',
+          );
         } else {
-          showMessage('扫描完成，未发现符合条件的设备');
+          final lang = context.read<LanguageProvider>();
+          showMessage(
+            '${lang.translate('ble.scan_complete')}, ${lang.translate('ble.no_matching_devices')}',
+          );
         }
       }
     } catch (e) {
@@ -299,16 +310,17 @@ class _ScanBluetoothWidgetState
   }
 
   String getConnectionStateText(BluetoothConnectionState state) {
+    final lang = context.read<LanguageProvider>();
     switch (state) {
       case BluetoothConnectionState.connected:
-        return '已连接';
+        return lang.translate('ble.state.connected');
       case BluetoothConnectionState.connecting:
-        return '连接中';
+        return lang.translate('ble.state.connecting');
       case BluetoothConnectionState.disconnecting:
-        return '断开中';
+        return lang.translate('ble.state.disconnecting');
       case BluetoothConnectionState.disconnected:
       default:
-        return '未连接';
+        return lang.translate('ble.state.disconnected');
     }
   }
 
@@ -339,7 +351,7 @@ class _ScanBluetoothWidgetState
   Widget buildScanningWidget(BuildContext context) {
     // 检查是否有全局操作正在进行（来自父类）
     final hasGlobalOperation = super.hasActiveOperation;
-
+    final lang = context.watch<LanguageProvider>();
     return Column(
       children: [
         // 蓝牙状态栏
@@ -357,7 +369,9 @@ class _ScanBluetoothWidgetState
               ),
               const SizedBox(width: 8),
               Text(
-                bluetoothEnabled ? '蓝牙已开启' : '蓝牙未开启',
+                bluetoothEnabled
+                    ? lang.translate('ble.on')
+                    : lang.translate('ble.off'),
                 style: TextStyle(
                   color: bluetoothEnabled ? Colors.green : Colors.red,
                   fontWeight: FontWeight.bold,
@@ -370,7 +384,7 @@ class _ScanBluetoothWidgetState
                     ? null
                     : (isScanning ? stopScan : startScan),
                 child: isScanning
-                    ? const Row(
+                    ? Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           SizedBox(
@@ -379,10 +393,10 @@ class _ScanBluetoothWidgetState
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
                           SizedBox(width: 8),
-                          Text('扫描中'),
+                          Text(lang.translate('ble.scanning')),
                         ],
                       )
-                    : const Text('开始扫描'),
+                    : Text(lang.translate('ble.start_scan')),
               ),
             ],
           ),
@@ -401,13 +415,15 @@ class _ScanBluetoothWidgetState
                         color: Colors.grey,
                       ),
                       const SizedBox(height: 16),
-                      const Text(
-                        '暂无发现设备',
+                      Text(
+                        lang.translate('ble.no_devices_found'),
                         style: TextStyle(fontSize: 18, color: Colors.grey),
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        isScanning ? '正在扫描中...' : '点击扫描按钮开始搜索',
+                        isScanning
+                            ? lang.translate('ble.scanning_ellipsis')
+                            : lang.translate('ble.tap_to_scan'),
                         style: const TextStyle(
                           fontSize: 14,
                           color: Colors.grey,
@@ -428,6 +444,7 @@ class _ScanBluetoothWidgetState
   }
 
   Widget buildDeviceCard(BluetoothDevice device) {
+    final lang = context.read<LanguageProvider>();
     String deviceId = device.remoteId.toString();
     BluetoothConnectionState connectionState =
         deviceStates[deviceId] ?? BluetoothConnectionState.disconnected;
@@ -458,13 +475,15 @@ class _ScanBluetoothWidgetState
           size: 28,
         ),
         title: Text(
-          device.platformName.isNotEmpty ? device.platformName : '未知设备',
+          device.platformName.isNotEmpty
+              ? device.platformName
+              : lang.translate('scan.unknown_device'),
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('MAC: ${device.remoteId}'),
+            Text('${lang.translate('ble.mac')}: ${device.remoteId}'),
             Row(
               children: [
                 Container(
@@ -503,7 +522,7 @@ class _ScanBluetoothWidgetState
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      'RSSI: ${scanResult.rssi} dBm',
+                      '${lang.translate('ble.rssi')}: ${scanResult.rssi} dBm',
                       style: const TextStyle(color: Colors.blue, fontSize: 10),
                     ),
                   ),
@@ -534,7 +553,10 @@ class _ScanBluetoothWidgetState
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         minimumSize: const Size(40, 32),
                       ),
-                      child: const Text('取消', style: TextStyle(fontSize: 12)),
+                      child: Text(
+                        lang.translate('common.cancel'),
+                        style: const TextStyle(fontSize: 12),
+                      ),
                     ),
                   ],
                 ),
@@ -543,11 +565,14 @@ class _ScanBluetoothWidgetState
             ? ElevatedButton(
                 onPressed: () => _connectToDevice(device),
                 style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
-                child: const Text('连接', style: TextStyle(color: Colors.white)),
+                child: Text(
+                  lang.translate('action.connect'),
+                  style: const TextStyle(color: Colors.white),
+                ),
               )
             : hasOtherOperation
-            ? const Text(
-                '等待中',
+            ? Text(
+                lang.translate('common.waiting'),
                 style: TextStyle(color: Colors.grey, fontSize: 12),
               )
             : null,
@@ -558,26 +583,29 @@ class _ScanBluetoothWidgetState
   void _cancelConnection(String deviceId) {
     // 使用父类的 releaseOperationLock 释放锁
     super.releaseOperationLock(deviceId);
-    showMessage('已取消连接');
+    final lang = context.read<LanguageProvider>();
+    showMessage(lang.translate('ble.cancel_connect_ok'));
   }
 
   Future<void> _connectToDevice(BluetoothDevice device) async {
     String deviceId = device.remoteId.toString();
-
+    final lang = context.read<LanguageProvider>();
     // 检查设备数量限制
     var deviceQuantity = AppConfig.instance.deviceQuantity;
     if (deviceQuantity > 0 && connectedDevices.length >= deviceQuantity) {
-      showMessageBottom("已达到最大连接设备数量 ($deviceQuantity)，无法连接更多设备");
+      showMessageBottom(
+        '${lang.translate('ble.max_reached_prefix')} ($deviceQuantity) ${lang.translate('ble.max_reached_suffix')}',
+      );
       return;
     }
 
     String deviceName = device.platformName.isNotEmpty
         ? device.platformName
-        : "未知设备";
+        : lang.translate('scan.unknown_device');
 
     // 使用父类的全局锁机制，确保同一时间只有一个连接操作
     if (!acquireOperationLock(
-      "正在连接 $deviceName",
+      '${lang.translate('op.connecting_with_name')} $deviceName',
       token: deviceId,
       timeout: const Duration(seconds: 30),
     )) {
@@ -604,32 +632,34 @@ class _ScanBluetoothWidgetState
           refreshConnectedDevices();
         }
       } else {
-        showMessage('连接失败：设备可能已存在或无法连接');
+        showMessage(lang.translate('ble.connect_failed_maybe_exists'));
 
         if (mounted) {
           showDialog(
             context: context,
             builder: (context) => AlertDialog(
-              title: const Row(
+              title: Row(
                 children: [
                   Icon(Icons.warning, color: Colors.orange),
                   SizedBox(width: 8),
-                  Text("连接失败"),
+                  Text(lang.translate('ble.connect_failed_title')),
                 ],
               ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text("无法连接到蓝牙设备。可能的原因："),
+                  Text(lang.translate('ble.cannot_connect_reasons')),
                   const SizedBox(height: 8),
-                  const Text("• 该设备已经连接"),
-                  const Text("• 设备超出蓝牙范围"),
-                  const Text("• 设备电量不足或已关闭"),
-                  const Text("• 蓝牙连接数量已达上限"),
+                  Text('• ${lang.translate('ble.reason_already_connected')}'),
+                  Text('• ${lang.translate('ble.reason_out_of_range')}'),
+                  Text('• ${lang.translate('ble.reason_low_power_or_off')}'),
+                  Text(
+                    '• ${lang.translate('ble.reason_max_connections_reached')}',
+                  ),
                   const SizedBox(height: 12),
                   Text(
-                    "设备: $deviceName\nMAC: ${device.remoteId}",
+                    '${lang.translate('common.device')}: $deviceName\n${lang.translate('ble.mac')}: ${device.remoteId}',
                     style: const TextStyle(fontSize: 12, color: Colors.grey),
                   ),
                 ],
@@ -637,7 +667,7 @@ class _ScanBluetoothWidgetState
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text("确定"),
+                  child: Text(lang.translate('common.ok')),
                 ),
               ],
             ),
@@ -648,24 +678,24 @@ class _ScanBluetoothWidgetState
       operationCompleted = true;
       print('[_ScanBluetoothWidgetState] Error connecting to device: $e');
       print('[_ScanBluetoothWidgetState] StackTrace: $stackTrace');
-      showMessage('连接失败: $e');
+      showMessage('${lang.translate('ble.connect_failed_prefix')}$e');
 
       if (mounted) {
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Row(
+            title: Row(
               children: [
                 Icon(Icons.error_outline, color: Colors.red),
                 SizedBox(width: 8),
-                Text("连接错误"),
+                Text(lang.translate('ble.connect_error_title')),
               ],
             ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text("连接过程中发生错误："),
+                Text(lang.translate('ble.connect_error_prefix')),
                 const SizedBox(height: 8),
                 Text(
                   '$e',
@@ -676,7 +706,7 @@ class _ScanBluetoothWidgetState
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text("确定"),
+                child: Text(lang.translate('common.ok')),
               ),
             ],
           ),
