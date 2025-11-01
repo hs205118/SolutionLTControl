@@ -3,6 +3,7 @@ import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'dart:math' as math;
 import '../../../services/data/data_processor.dart';
 import '../device_monitor_view_model.dart';
+import '../pages/chart_detail_page.dart';
 
 class ChartWidget extends StatefulWidget {
   final DeviceGroupData device;
@@ -16,8 +17,8 @@ class ChartWidget extends StatefulWidget {
 }
 
 class _ChartWidgetState extends State<ChartWidget> {
-  double _currentScale = 1.0;
-  double _currentOffset = 0.0;
+  double _baseScale = 1.0;
+  double _baseOffset = 0.0;
 
   @override
   Widget build(BuildContext context) {
@@ -42,56 +43,94 @@ class _ChartWidgetState extends State<ChartWidget> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              Text(
-                '最近${widget.device.data.length}条记录',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+              Row(
+                children: [
+                  Text(
+                    '最近${widget.device.data.length}条',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  // 全屏查看按钮
+                  IconButton(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => ChartDetailPage(
+                            device: widget.device,
+                            viewModel: widget.viewModel,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: Icon(Icons.fullscreen, color: scheme.primary),
+                    tooltip: '全屏查看',
+                  ),
+                ],
               ),
             ],
           ),
           const SizedBox(height: 12),
 
           // 缩放提示
-          Text(
-            '双指缩放查看 · 滑动浏览历史',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant.withOpacity(0.6),
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '双指缩放查看 · 单指滑动浏览',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant.withOpacity(0.6),
+                ),
+              ),
+              // 重置按钮
+              TextButton.icon(
+                onPressed: () {
+                  widget.viewModel.resetChartViewState(
+                    widget.device.deviceGroupId,
+                  );
+                },
+                icon: Icon(Icons.refresh, size: 14, color: scheme.primary),
+                label: Text(
+                  '重置',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.primary,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
 
           // 可交互的图表
           GestureDetector(
             onScaleStart: (details) {
-              _currentScale = chartState.scale;
-              _currentOffset = chartState.offset;
+              _baseScale = chartState.scale;
+              _baseOffset = chartState.offset;
             },
             onScaleUpdate: (details) {
-              setState(() {
-                // 更新缩放
-                double newScale = (_currentScale * details.scale).clamp(
-                  0.5,
-                  5.0,
-                );
+              // 更新缩放
+              double newScale = (_baseScale * details.scale).clamp(0.5, 5.0);
 
-                // 更新偏移（水平滑动）
-                num newOffset = _currentOffset + details.focalPointDelta.dx;
+              // 更新偏移（水平滑动）
+              double newOffset = _baseOffset + details.focalPointDelta.dx;
 
-                // 限制偏移范围
-                num maxOffset = 0;
-                num minOffset = -(widget.device.data.length * newScale - 300)
-                    .clamp(0, double.infinity);
-                newOffset = newOffset.clamp(minOffset, maxOffset);
+              // 计算最大偏移范围
+              final totalWidth = widget.device.data.length * 10.0 * newScale;
+              final viewWidth = MediaQuery.of(context).size.width - 100;
+              double maxOffset = 0;
+              double minOffset = math.max(
+                -(totalWidth - viewWidth),
+                -totalWidth,
+              );
 
-                widget.viewModel.updateChartViewState(
-                  widget.device.deviceGroupId,
-                  chartState.copyWith(
-                    scale: newScale,
-                    offset: newOffset.toDouble(),
-                  ),
-                );
-              });
+              newOffset = newOffset.clamp(minOffset, maxOffset);
+
+              widget.viewModel.updateChartViewState(
+                widget.device.deviceGroupId,
+                chartState.copyWith(scale: newScale, offset: newOffset),
+              );
             },
             child: Container(
               height: 200,
@@ -231,28 +270,26 @@ class InteractiveLineChartPainter extends CustomPainter {
     canvas.save();
     canvas.clipRect(drawRect);
 
-    // 计算可见数据点
-    final maxVisiblePoints = chartState.maxVisiblePoints;
-    final totalPoints = data.length;
+    // 根据偏移和缩放计算可见数据范围
+    final dataPerPixel = data.length / drawWidth;
+    final visibleDataCount = (drawWidth * dataPerPixel / chartState.scale)
+        .round();
 
-    // 根据缩放和偏移计算显示范围
-    int startIndex = 0;
-    int endIndex = totalPoints;
-
-    if (totalPoints > maxVisiblePoints) {
-      final visibleCount = (maxVisiblePoints / chartState.scale).round();
-      final offsetRatio = -chartState.offset / (totalPoints * chartState.scale);
-      startIndex = (totalPoints * offsetRatio).floor().clamp(
-        0,
-        totalPoints - visibleCount,
-      );
-      endIndex = (startIndex + visibleCount).clamp(visibleCount, totalPoints);
-    }
+    // 计算起始索引
+    final offsetRatio = (-chartState.offset / (drawWidth * chartState.scale))
+        .clamp(0.0, 1.0);
+    final startIndex = ((data.length - visibleDataCount) * offsetRatio)
+        .round()
+        .clamp(0, data.length - 1);
+    final endIndex = (startIndex + visibleDataCount).clamp(0, data.length);
 
     final visibleData = data.sublist(startIndex, endIndex);
 
+    // 应用平移变换
+    canvas.translate(chartState.offset, 0);
+
     // 绘制数据
-    _drawData(canvas, drawRect, visibleData, minValue, valueRange);
+    _drawData(canvas, drawRect, visibleData, minValue, valueRange, startIndex);
 
     canvas.restore();
   }
@@ -308,6 +345,7 @@ class InteractiveLineChartPainter extends CustomPainter {
     List<ParsedData> visibleData,
     double minValue,
     double valueRange,
+    int startIndex,
   ) {
     if (visibleData.isEmpty) return;
 
@@ -331,8 +369,10 @@ class InteractiveLineChartPainter extends CustomPainter {
     Path fillPath = Path();
     List<Offset> points = [];
 
+    final pointWidth = rect.width * chartState.scale / data.length;
+
     for (int i = 0; i < visibleData.length; i++) {
-      double x = rect.left + (i / (visibleData.length - 1)) * rect.width;
+      double x = rect.left + ((startIndex + i) * pointWidth);
       double normalizedValue = (visibleData[i].dValue - minValue) / valueRange;
       double y = rect.bottom - (normalizedValue * rect.height);
 
@@ -348,15 +388,17 @@ class InteractiveLineChartPainter extends CustomPainter {
       }
     }
 
-    fillPath.lineTo(rect.right, rect.bottom);
-    fillPath.close();
+    if (visibleData.isNotEmpty) {
+      fillPath.lineTo(points.last.dx, rect.bottom);
+      fillPath.close();
+    }
 
     // 绘制填充、线条和点
     canvas.drawPath(fillPath, fillPaint);
     canvas.drawPath(linePath, paint);
 
     // 只在数据点不太密集时绘制点
-    if (visibleData.length < 100) {
+    if (visibleData.length < 100 && chartState.scale > 0.8) {
       for (Offset point in points) {
         canvas.drawCircle(point, 3, pointPaint);
         canvas.drawCircle(point, 2, Paint()..color = Colors.white);
