@@ -201,6 +201,27 @@
   "chart_detail.total": "Total",
   "chart_detail.scale": "Scale",
   "chart_detail.start": "Start",
-  "chart_detail.end": "End"
+  "chart_detail.end": "End",
+  
+  "page_device_table_detail_page":"start",
+  "table.history": "History",
+  "table.realtime": "Live",
+  "table.sort.time": "Sort by time",
+  "table.sort.value_asc": "Value ascending",
+  "table.sort.value_desc": "Value descending",
+  "table.back_to_top": "Back to top",
+  "table.stat.total_records": "Total",
+  "table.stat.max": "Max",
+  "table.stat.min": "Min",
+  "table.stat.avg": "Avg",
+  "table.search_hint": "Search time or value...",
+  "table.show_all": "Showing all",
+  "table.records": "records",
+  "table.found": "Found",
+  "table.match_records": "matching records",
+  "table.no_match": "No matching records",
+  "table.header.time": "Time",
+  "table.header.value": "Value",
+  "table.header.unit": "Unit"
 
 }
