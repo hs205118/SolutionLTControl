@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Data.Entity;
 using System.Linq;
+using System.Security.Claims;
 using System.Web;
 using System.Web.Http;
 
@@ -60,6 +61,50 @@ namespace LTControlServer.WebApi.Controllers
                     Message = "登录成功",
                     UserName = vFind.RealName,
                     Token = token
+                });
+            }
+            catch (Exception)
+            {
+                return Ok(new { Success = false, Message = "服务器错误" });
+            }
+        }
+        #endregion
+
+        #region Login
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="req"></param>
+        /// <returns></returns>
+        [HttpGet]
+        [Route("api/auth/authToken")]
+        public IHttpActionResult authToken()
+        {
+            try
+            {
+                var authHeader = Request.Headers.Authorization;
+                if (authHeader == null || string.IsNullOrWhiteSpace(authHeader.Parameter))
+                {
+                    return Ok(new { Success = false, Message = "缺少Authorization头" });
+                }
+
+                // 支持 Authorization: Bearer {token}
+                var token = authHeader.Parameter;
+                var principal = JwtHelper.ValidateToken(token);
+                if (principal == null)
+                {
+                    return Ok(new { Success = false, Message = "无效或已过期的Token" });
+                }
+
+                var userId = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                var userName = principal.FindFirst(ClaimTypes.Name)?.Value;
+
+                return Ok(new
+                {
+                    Success = true,
+                    Message = "校验成功",
+                    UserId = userId,
+                    UserName = userName
                 });
             }
             catch (Exception)
