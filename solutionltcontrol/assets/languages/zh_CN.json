@@ -176,5 +176,30 @@
 	"page_scan_page":"start",
 	"scanning_device":"扫描设备",
 	"bluetooth":"蓝牙",
-	"simulation":"模拟"
+	"simulation":"模拟",
+	
+	
+	
+	"page_device_monitor_screen":"start",
+  "device_monitor.title": "设备监控系统",
+  "device_monitor.expand_all": "展开全部",
+  "device_monitor.collapse_all": "折叠全部",
+  "device_monitor.no_data": "暂无设备数据",
+  
+  
+  "page_device_monitor_chart_detail_page":"start",
+  "chart_detail.realtime": "实时",
+  "chart_detail.reset_view": "重置视图",
+  "chart_detail.realtime_value": "实时值",
+  "chart_detail.updated_at": "更新时间",
+  "chart_detail.max": "最大",
+  "chart_detail.min": "最小",
+  "chart_detail.avg": "平均",
+  "chart_detail.gesture_hint": "双指缩放 · 单指滑动浏览",
+  "chart_detail.total": "总数",
+  "chart_detail.scale": "缩放",
+  "chart_detail.start": "开始",
+  "chart_detail.end": "结束"
+
+
 }

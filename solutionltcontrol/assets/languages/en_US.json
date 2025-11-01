@@ -177,5 +177,30 @@
 	"page_scan_page":"start",
 	"scanning_device":"Scanning device",
 	"bluetooth":"Bluetooth",
-	"simulation":"Simulation"
+	"simulation":"Simulation",
+	
+	
+	
+	
+	
+	"page_device_monitor_screen":"start",
+  "device_monitor.title": "Device Monitoring System",
+  "device_monitor.expand_all": "Expand All",
+  "device_monitor.collapse_all": "Collapse All",
+  "device_monitor.no_data": "No device data",
+	
+	"page_device_monitor_chart_detail_page":"start",
+  "chart_detail.realtime": "Live",
+  "chart_detail.reset_view": "Reset View",
+  "chart_detail.realtime_value": "Realtime Value",
+  "chart_detail.updated_at": "Updated At",
+  "chart_detail.max": "Max",
+  "chart_detail.min": "Min",
+  "chart_detail.avg": "Avg",
+  "chart_detail.gesture_hint": "Pinch to zoom · Drag to pan",
+  "chart_detail.total": "Total",
+  "chart_detail.scale": "Scale",
+  "chart_detail.start": "Start",
+  "chart_detail.end": "End"
+
 }
