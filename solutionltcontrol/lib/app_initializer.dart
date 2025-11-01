@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:solutionltcontrol/app.dart';
+import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/di/injection.dart' as di;
 import 'package:solutionltcontrol/error_app.dart';
 
@@ -28,6 +29,11 @@ class _AppInitializerState extends State<AppInitializer> {
     try {
       // 1. 执行依赖注入和所有服务的初始化。
       await di.configureDependencies();
+
+      //尝试登录
+      if (GetIt.I.isRegistered<UserProvider>()) {
+        await GetIt.I<UserProvider>().tryAutoLogin();
+      }
 
       // 2. 初始化成功后，跳转到主应用页面 (MyApp)。
       // 使用 pushReplacement 是为了防止用户可以按返回键回到这个加载页面。
