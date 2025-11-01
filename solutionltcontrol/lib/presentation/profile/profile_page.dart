@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/config_user_provider.dart';
 import 'widgets/setting_section_current_theme_dialog.dart';
 import 'widgets/upgrade_language_page.dart';
 import 'widgets/setting_config_page.dart';
@@ -51,11 +52,12 @@ class _ProfilePageState extends State<ProfilePage> {
     // 使用 Consumer4 来同时监听四个不同的 Provider。
     // 当 UserProvider, LanguageProvider, ThemeProvider 或 ConfigProvider 中的任何一个
     // 调用了 notifyListeners() 时，这个 builder 函数就会被重新执行，从而更新UI。
-    return Consumer4<
+    return Consumer5<
       UserProvider,
       LanguageProvider,
       ThemeProvider,
-      ConfigProvider
+      ConfigProvider,
+      ConfigUserProvider
     >(
       builder:
           (
@@ -64,6 +66,7 @@ class _ProfilePageState extends State<ProfilePage> {
             languageProvider,
             themeProvider,
             configProvider,
+            configUserProvider,
             child,
           ) {
             // 使用 Padding 作为根布局，为整个页面提供边距。
@@ -86,6 +89,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           configProvider,
                           languageProvider,
                           themeProvider,
+                          configUserProvider,
                         ),
                         const SizedBox(height: 16),
 
@@ -166,6 +170,7 @@ class _ProfilePageState extends State<ProfilePage> {
     ConfigProvider configProvider,
     LanguageProvider languageProvider,
     ThemeProvider themeProvider,
+    ConfigUserProvider configUserProvider,
   ) {
     return Card(
       child: Column(
@@ -185,7 +190,10 @@ class _ProfilePageState extends State<ProfilePage> {
           // 仅在用户登录后才显示的设置项。
           if (userProvider.isLoggedIn) ...[
             // 启用巡检的功能
-            _buildSettingSectionUseInspection(languageProvider),
+            _buildSettingSectionUseInspection(
+              languageProvider,
+              configUserProvider,
+            ),
             const Divider(),
             // 数据同步开关。
             _buildSettingSectionDataSync(languageProvider),
@@ -297,12 +305,15 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   //启用或者不启用巡检
-  Widget _buildSettingSectionUseInspection(LanguageProvider languageProvider) {
+  Widget _buildSettingSectionUseInspection(
+    LanguageProvider languageProvider,
+    ConfigUserProvider configUserProvider,
+  ) {
     return ListTile(
       title: Text(languageProvider.translate('enable_inspection')),
       trailing: FutureBuilder<bool>(
         // 使用 FutureBuilder 来异步获取 `enable_inspection` 的初始值。
-        future: AppConfig.instance.getEnableInspection(),
+        future: configUserProvider.getEnableInspection(),
         builder: (context, snapshot) {
           // 如果 future 完成，则使用其结果；否则使用默认值 false。
           bool enabled = snapshot.data ?? true;
@@ -315,7 +326,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   // 更新局部UI状态。
                   setState(() => enabled = value);
                   // 将新值持久化到 AppConfig 中。
-                  await AppConfig.instance.setEnableInspection(value);
+                  await configUserProvider.setEnableInspection(value);
                 },
               );
             },

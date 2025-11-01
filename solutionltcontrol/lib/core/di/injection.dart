@@ -1,4 +1,5 @@
 import 'package:get_it/get_it.dart';
+import 'package:solutionltcontrol/config/config_user_provider.dart';
 
 import '../../config/app_config.dart';
 import '../../config/config_provider.dart';
@@ -35,6 +36,7 @@ Future<void> configureDependencies() async {
   // 2. 注册服务和 Provider (从底层到上层)
   // -------------------
 
+  sl.registerLazySingleton<ConfigUserProvider>(() => ConfigUserProvider());
   // 外部依赖 & 核心服务
   sl.registerLazySingleton<MultiCommManager>(() => MultiCommManager([]));
   sl.registerLazySingleton<DatabaseDataStorage>(() => DatabaseDataStorage());

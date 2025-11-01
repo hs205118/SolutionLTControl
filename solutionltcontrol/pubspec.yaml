@@ -80,7 +80,7 @@ dependencies:
   geocoding: ^3.0.0
 
   flutter_colorpicker: ^1.0.3
-
+  excel: ^4.0.3
   # 日志
   logger: ^2.0.2
 dev_dependencies:
