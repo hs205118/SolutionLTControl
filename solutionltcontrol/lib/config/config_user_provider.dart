@@ -5,11 +5,9 @@ class ConfigUserProvider extends ChangeNotifier {
   ///启用巡检
   bool _enableInspection = true;
 
-  ConfigUserProvider() {
-    _init();
-  }
+  ConfigUserProvider() {}
 
-  Future<void> _init() async {
+  Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
     _enableInspection = prefs.getBool('enable_inspection') ?? _enableInspection;
   }
