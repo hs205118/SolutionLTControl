@@ -15,6 +15,9 @@ class AppConfig {
   //String _urlServer = 'http://localhost:37297';
   String _urlServer = 'http://8.148.231.141:6688';
   bool _syncData = false;
+
+  ///启用巡检
+  bool _enableInspection = true;
   //默认一个
   int _deviceQuantity = 1;
 
@@ -39,6 +42,7 @@ class AppConfig {
 
     _themeIndex = prefs.getInt('app_theme') ?? _themeIndex;
     _urlServer = prefs.getString('url_server') ?? _urlServer;
+    _enableInspection = prefs.getBool('enable_inspection') ?? _enableInspection;
     _syncData = prefs.getBool('sync_data') ?? _syncData;
     _deviceQuantity = prefs.getInt('device_quantity') ?? _deviceQuantity;
   }
@@ -50,6 +54,7 @@ class AppConfig {
   String get configLanguageCode => _configLanguageCode;
   int get themeIndex => _themeIndex;
   String get urlServer => _urlServer;
+  bool get enableInspection => _enableInspection;
   bool get syncData => _syncData;
   int get deviceQuantity => _deviceQuantity;
   // --------------------
@@ -86,6 +91,12 @@ class AppConfig {
     await prefs.setBool('sync_data', _syncData);
   }
 
+  Future<void> setEnableInspection(bool enableInspection) async {
+    _enableInspection = enableInspection;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('enable_inspection', _enableInspection);
+  }
+
   Future<void> setDeviceQuantity(int quantity) async {
     _deviceQuantity = quantity;
     final prefs = await SharedPreferences.getInstance();
@@ -94,6 +105,10 @@ class AppConfig {
 
   Future<bool> getSyncData() async {
     return _syncData;
+  }
+
+  Future<bool> getEnableInspection() async {
+    return _enableInspection;
   }
 
   // 根据区域获取默认语言

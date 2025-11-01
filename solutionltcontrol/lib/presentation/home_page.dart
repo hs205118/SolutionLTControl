@@ -5,7 +5,6 @@ import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart
 import 'collection/device_monitor_screen.dart';
 import 'scan/scan_page.dart';
 import 'inspection/inspection_page.dart';
-import 'home/data_page.dart';
 import '../../config/language_provider.dart';
 import 'profile/profile_page.dart';
 import 'report/report_page.dart';
@@ -33,7 +32,7 @@ class _HomePageState extends State<HomePage> {
 
     final List<Widget> pages = [
       Center(child: ScanPage(multi: multiManager)),
-      Center(child: DeviceMonitorScreen()),
+      const Center(child: DeviceMonitorScreen()),
       Center(child: InspectionPage(multi: multiManager)),
       Center(child: ReportPage(multi: multiManager)),
       Center(child: ProfilePage(multi: multiManager)),
