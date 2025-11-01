@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import '../../../../services/data/data_processor.dart';
 import 'dart:async';
 

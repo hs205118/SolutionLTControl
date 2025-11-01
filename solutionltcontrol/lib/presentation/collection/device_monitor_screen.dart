@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:solutionltcontrol/presentation/collection/device_monitor_view_model.dart';
 import '../../../../services/data/data_processor.dart';
+import 'device_monitor_view_model.dart';
 import 'widgets/device_card_widget.dart';
 
 class DeviceMonitorScreen extends StatefulWidget {

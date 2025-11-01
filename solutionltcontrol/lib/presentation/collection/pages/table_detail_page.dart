@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
-
-import '../../../services/data/data_processor.dart';
+import 'dart:async';
+import '../../../../services/data/data_processor.dart';
 
 class TableDetailPage extends StatefulWidget {
   final DeviceGroupData device;
@@ -16,15 +17,38 @@ class _TableDetailPageState extends State<TableDetailPage> {
   final ScrollController _scrollController = ScrollController();
   String _searchQuery = '';
   String _sortBy = 'time'; // 'time', 'value_asc', 'value_desc'
+  Timer? _refreshTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    // 启动自动刷新
+    _refreshTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (mounted) {
+        setState(() {}); // 每秒刷新UI
+      }
+    });
+  }
 
   @override
   void dispose() {
     _scrollController.dispose();
+    _refreshTimer?.cancel();
     super.dispose();
   }
 
+  // 获取最新的设备数据
+  DeviceGroupData get _currentDevice {
+    final processor = context.read<SimpleDataProcessor>();
+    return processor.listDeviceGroupData.firstWhere(
+      (d) => d.deviceGroupId == widget.device.deviceGroupId,
+      orElse: () => widget.device,
+    );
+  }
+
   List<ParsedData> get _filteredAndSortedData {
-    var data = widget.device.data.toList();
+    final device = _currentDevice;
+    var data = device.data.toList();
 
     // 搜索过滤
     if (_searchQuery.isNotEmpty) {
@@ -54,7 +78,10 @@ class _TableDetailPageState extends State<TableDetailPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final vLast = widget.device.data.last;
+    final device = _currentDevice;
+    final vLast = device.data.isNotEmpty
+        ? device.data.last
+        : widget.device.data.last;
     final filteredData = _filteredAndSortedData;
 
     return Scaffold(
@@ -73,6 +100,38 @@ class _TableDetailPageState extends State<TableDetailPage> {
           ],
         ),
         actions: [
+          // 实时刷新指示器
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Center(
+              child: Row(
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: scheme.tertiary,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: scheme.tertiary.withOpacity(0.5),
+                          blurRadius: 4,
+                          spreadRadius: 1,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '实时',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           // 排序菜单
           PopupMenuButton<String>(
             icon: const Icon(Icons.sort),
@@ -141,7 +200,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
       ),
       body: Column(
         children: [
-          // 统计信息卡片
+          // 统计信息卡片 - 添加动画
           Container(
             margin: const EdgeInsets.all(16),
             padding: const EdgeInsets.all(20),
@@ -168,25 +227,25 @@ class _TableDetailPageState extends State<TableDetailPage> {
                     _buildStatItem(
                       context,
                       '总记录',
-                      '${widget.device.data.length}',
+                      '${device.data.length}',
                       Icons.storage,
                     ),
                     _buildStatItem(
                       context,
                       '最大值',
-                      widget.device.stats.max.toStringAsFixed(2),
+                      device.stats.max.toStringAsFixed(2),
                       Icons.trending_up,
                     ),
                     _buildStatItem(
                       context,
                       '最小值',
-                      widget.device.stats.min.toStringAsFixed(2),
+                      device.stats.min.toStringAsFixed(2),
                       Icons.trending_down,
                     ),
                     _buildStatItem(
                       context,
                       '平均值',
-                      widget.device.stats.avg.toStringAsFixed(2),
+                      device.stats.avg.toStringAsFixed(2),
                       Icons.show_chart,
                     ),
                   ],
@@ -234,12 +293,16 @@ class _TableDetailPageState extends State<TableDetailPage> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  _searchQuery.isEmpty
-                      ? '显示全部 ${filteredData.length} 条记录'
-                      : '找到 ${filteredData.length} 条匹配记录',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  child: Text(
+                    _searchQuery.isEmpty
+                        ? '显示全部 ${filteredData.length} 条记录'
+                        : '找到 ${filteredData.length} 条匹配记录',
+                    key: ValueKey('${filteredData.length}-$_searchQuery'),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
                 Text(
@@ -276,7 +339,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                       ],
                     ),
                   )
-                : _buildDataTable(context, filteredData),
+                : _buildDataTable(context, filteredData, device),
           ),
         ],
       ),
@@ -296,11 +359,18 @@ class _TableDetailPageState extends State<TableDetailPage> {
       children: [
         Icon(icon, color: scheme.onPrimaryContainer, size: 24),
         const SizedBox(height: 8),
-        Text(
-          value,
-          style: theme.textTheme.titleLarge?.copyWith(
-            color: scheme.onPrimaryContainer,
-            fontWeight: FontWeight.bold,
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          transitionBuilder: (child, animation) {
+            return FadeTransition(opacity: animation, child: child);
+          },
+          child: Text(
+            value,
+            key: ValueKey(value),
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: scheme.onPrimaryContainer,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
         const SizedBox(height: 4),
@@ -314,7 +384,11 @@ class _TableDetailPageState extends State<TableDetailPage> {
     );
   }
 
-  Widget _buildDataTable(BuildContext context, List<ParsedData> data) {
+  Widget _buildDataTable(
+    BuildContext context,
+    List<ParsedData> data,
+    DeviceGroupData device,
+  ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
@@ -393,8 +467,8 @@ class _TableDetailPageState extends State<TableDetailPage> {
               itemBuilder: (context, index) {
                 final record = data[index];
                 final isEven = index % 2 == 0;
-                final isMax = record.dValue == widget.device.stats.max;
-                final isMin = record.dValue == widget.device.stats.min;
+                final isMax = record.dValue == device.stats.max;
+                final isMin = record.dValue == device.stats.min;
 
                 return Container(
                   padding: const EdgeInsets.symmetric(
