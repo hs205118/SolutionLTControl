@@ -645,12 +645,7 @@ class _ScanBluetoothWidgetState
                 children: [
                   Text(lang.translate('ble.cannot_connect_reasons')),
                   const SizedBox(height: 8),
-                  Text('• ${lang.translate('ble.reason_already_connected')}'),
-                  Text('• ${lang.translate('ble.reason_out_of_range')}'),
-                  Text('• ${lang.translate('ble.reason_low_power_or_off')}'),
-                  Text(
-                    '• ${lang.translate('ble.reason_max_connections_reached')}',
-                  ),
+                  Text(lang.translate('ble.cannot_connect_reasons_details')),
                   const SizedBox(height: 12),
                   Text(
                     '${lang.translate('common.device')}: $deviceName\n${lang.translate('ble.mac')}: ${device.remoteId}',

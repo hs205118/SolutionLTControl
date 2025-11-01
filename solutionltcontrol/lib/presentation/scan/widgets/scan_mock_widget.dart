@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/config/config_provider.dart';
+import 'package:solutionltcontrol/config/language_provider.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
@@ -29,12 +30,13 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
     print('[_ScanMockWidgetState] buildScanningWidget called');
 
     try {
+      final lang = context.watch<LanguageProvider>();
       final settingsConfig = Provider.of<ConfigProvider>(context, listen: true);
       print('[_ScanMockWidgetState] ConfigProvider obtained');
 
       if (settingsConfig.currentSettingsConfigData.deviceList.isEmpty) {
         print('[_ScanMockWidgetState] Device list is empty');
-        return const Center(
+        return Center(
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Column(
@@ -43,12 +45,12 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
                 Icon(Icons.warning_amber, size: 48, color: Colors.orange),
                 SizedBox(height: 16),
                 Text(
-                  '暂无设备配置',
+                  lang.translate('mock.no_device_config'),
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 SizedBox(height: 8),
                 Text(
-                  '请先在设置中添加设备配置',
+                  lang.translate('mock.add_device_config_hint'),
                   style: TextStyle(color: Colors.grey),
                   textAlign: TextAlign.center,
                 ),
@@ -63,8 +65,8 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              "模拟设备连接",
+            Text(
+              lang.translate('mock.title'),
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
@@ -77,10 +79,10 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
                   )
                   ? selectedDeviceConfig
                   : null,
-              hint: const Text("选择设备类型"),
-              decoration: const InputDecoration(
+              hint: Text(lang.translate('mock.select_device_type')),
+              decoration: InputDecoration(
                 border: OutlineInputBorder(),
-                labelText: "设备类型",
+                labelText: lang.translate('mock.device_type_label'),
               ),
               items: settingsConfig.currentSettingsConfigData.deviceList.map((
                 deviceConfig,
@@ -98,10 +100,10 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
             // 单位选择下拉框
             DropdownButtonFormField<UnitConfig>(
               value: selectedUnitConfig,
-              hint: const Text("选择单位配置"),
-              decoration: const InputDecoration(
+              hint: Text(lang.translate('mock.select_unit_config')),
+              decoration: InputDecoration(
                 border: OutlineInputBorder(),
-                labelText: "单位配置",
+                labelText: lang.translate('mock.unit_config_label'),
               ),
               items:
                   selectedDeviceConfig?.listUnit.map((unitConfig) {
@@ -129,7 +131,7 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
                 child: _isConnecting
-                    ? const Row(
+                    ? Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           SizedBox(
@@ -138,10 +140,13 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
                           SizedBox(width: 8),
-                          Text("连接中..."),
+                          Text(lang.translate('common.connecting_ellipsis')),
                         ],
                       )
-                    : const Text("连接", style: TextStyle(fontSize: 16)),
+                    : Text(
+                        lang.translate('action.connect'),
+                        style: const TextStyle(fontSize: 16),
+                      ),
               ),
             ),
           ],
@@ -150,7 +155,7 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
     } catch (e, stackTrace) {
       print('[_ScanMockWidgetState] Error in buildScanningWidget: $e');
       print('[_ScanMockWidgetState] StackTrace: $stackTrace');
-
+      final lang = context.watch<LanguageProvider>();
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -159,13 +164,13 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
             children: [
               const Icon(Icons.error_outline, size: 48, color: Colors.red),
               const SizedBox(height: 16),
-              const Text(
-                '页面加载失败',
+              Text(
+                lang.translate('scan.page_load_failed'),
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               Text(
-                '错误信息: $e',
+                '${lang.translate('common.error_info_prefix')}$e',
                 style: const TextStyle(color: Colors.grey, fontSize: 12),
                 textAlign: TextAlign.center,
               ),
@@ -178,14 +183,14 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
 
   Future<void> _connect() async {
     print('[_ScanMockWidgetState] _connect called');
-
+    final lang = context.read<LanguageProvider>();
     if (selectedDeviceConfig == null) {
-      showMessage("请选择设备类型");
+      showMessage(lang.translate('mock.please_select_device_type'));
       return;
     }
 
     if (selectedUnitConfig == null) {
-      showMessage("请选择单位配置");
+      showMessage(lang.translate('mock.please_select_unit_config'));
       return;
     }
 
@@ -193,12 +198,14 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
     //如果-1则不限制数量
     var deviceQuantity = AppConfig.instance.deviceQuantity;
     if (deviceQuantity > 0 && connectedDevices.length >= deviceQuantity) {
-      showMessageBottom("已达到最大连接设备数量 ($deviceQuantity)，无法连接更多设备");
+      showMessageBottom(
+        '${lang.translate('ble.max_reached_prefix')} ($deviceQuantity) ${lang.translate('ble.max_reached_suffix')}',
+      );
       return;
     }
 
     if (_isConnecting) {
-      showMessage("连接进行中，请稍候...");
+      showMessage(lang.translate('common.connecting_ellipsis'));
       return;
     }
 
@@ -235,7 +242,7 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
       print('[_ScanMockWidgetState] addManager result: $success');
 
       if (success) {
-        showMessage("模拟连接成功");
+        showMessage(lang.translate('mock.connect_success'));
         refreshConnectedDevices();
         // 清空选择
         setState(() {
@@ -243,30 +250,27 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
           selectedUnitConfig = null;
         });
       } else {
-        showMessage("模拟连接失败：设备可能已存在或无法添加");
-
+        showMessage(lang.translate('mock.connect_failed_maybe_exists'));
         // 显示详细错误对话框
         if (mounted) {
           showDialog(
             context: context,
             builder: (context) => AlertDialog(
-              title: const Row(
+              title: Row(
                 children: [
                   Icon(Icons.warning, color: Colors.orange),
                   SizedBox(width: 8),
-                  Text("连接失败"),
+                  Text(lang.translate('ble.connect_failed_title')),
                 ],
               ),
-              content: const Text(
-                "无法添加模拟设备。可能的原因：\n"
-                "• 该设备配置已经存在\n"
-                "• 设备管理器未正确初始化\n"
-                "• 配置参数不正确",
+              content: Text(
+                '${lang.translate('mock.cannot_connect_reasons')}\n'
+                '${lang.translate('mock.cannot_connect_reasons_details')}',
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text("确定"),
+                  child: Text(lang.translate('common.ok')),
                 ),
               ],
             ),
@@ -276,25 +280,25 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
     } catch (e, stackTrace) {
       print('[_ScanMockWidgetState] Error in _connect: $e');
       print('[_ScanMockWidgetState] StackTrace: $stackTrace');
-      showMessage("模拟连接失败: $e");
+      showMessage('${lang.translate('mock.connect_failed_prefix')}$e');
 
       // 显示详细错误对话框
       if (mounted) {
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Row(
+            title: Row(
               children: [
                 Icon(Icons.error_outline, color: Colors.red),
                 SizedBox(width: 8),
-                Text("连接错误"),
+                Text(lang.translate('ble.connect_error_title')),
               ],
             ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text("连接过程中发生错误："),
+                Text(lang.translate('ble.connect_error_prefix')),
                 const SizedBox(height: 8),
                 Text(
                   '$e',
@@ -305,7 +309,7 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text("确定"),
+                child: Text(lang.translate('common.ok')),
               ),
             ],
           ),

@@ -258,10 +258,7 @@
   "ble.connect_failed_maybe_exists": "Connection failed: device may already exist or cannot be connected",
   "ble.connect_failed_title": "Connection Failed",
   "ble.cannot_connect_reasons": "Unable to connect to the Bluetooth device. Possible reasons:",
-  "ble.reason_already_connected": "The device is already connected",
-  "ble.reason_out_of_range": "The device is out of range",
-  "ble.reason_low_power_or_off": "The device is low on power or turned off",
-  "ble.reason_max_connections_reached": "Maximum number of Bluetooth connections reached",
+  "ble.cannot_connect_reasons_details": "• The device is already connected\n• The device is out of range\n• The device is low on power or turned off\n• Maximum number of Bluetooth connections reached",
   "ble.connect_failed_prefix": "Connection failed: ",
   "ble.connect_error_title": "Connection Error",
   "ble.connect_error_prefix": "An error occurred during connection:",
@@ -273,7 +270,23 @@
 
 	
 	
-	
+"page_scan_mock_widget":"start scan_mock_widget",
+  "mock.title": "Mock Device Connection",
+  "mock.no_device_config": "No device configuration",
+  "mock.add_device_config_hint": "Please add device configuration in Settings first",
+  "mock.select_device_type": "Select device type",
+  "mock.device_type_label": "Device Type",
+  "mock.select_unit_config": "Select unit configuration",
+  "mock.unit_config_label": "Unit Configuration",
+  "mock.please_select_device_type": "Please select a device type",
+  "mock.please_select_unit_config": "Please select a unit configuration",
+  "mock.connect_success": "Mock connection succeeded",
+  "mock.connect_failed_prefix": "Mock connection failed: ",
+  "mock.connect_failed_maybe_exists": "Mock connection failed: device may already exist or cannot be added",
+  "mock.cannot_connect_reasons": "Unable to add mock device. Possible reasons:The device configuration already exists\nDevice manager not initialized correctly\nInvalid configuration parameters",
+  "mock.cannot_connect_reasons_details": "• The device configuration already exists\n• Device manager not initialized correctly\n• Invalid configuration parameters",
+  "common.connecting_ellipsis": "Connecting, please wait...",
+  "common.error_info_prefix": "Error: ",
 	
 	
 	"page_device_monitor_screen":"start",

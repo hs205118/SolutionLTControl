@@ -255,10 +255,7 @@
   "ble.connect_failed_maybe_exists": "连接失败：设备可能已存在或无法连接",
   "ble.connect_failed_title": "连接失败",
   "ble.cannot_connect_reasons": "无法连接到蓝牙设备。可能的原因：",
-  "ble.reason_already_connected": "该设备已经连接",
-  "ble.reason_out_of_range": "设备超出蓝牙范围",
-  "ble.reason_low_power_or_off": "设备电量不足或已关闭",
-  "ble.reason_max_connections_reached": "蓝牙连接数量已达上限",
+  "ble.cannot_connect_reasons_details": "• 该设备已经连接\n• 设备超出蓝牙范围\n• 设备电量不足或已关闭\n• 蓝牙连接数量已达上限",
   "ble.connect_failed_prefix": "连接失败: ",
   "ble.connect_error_title": "连接错误",
   "ble.connect_error_prefix": "连接过程中发生错误：",
@@ -269,7 +266,24 @@
   "scan.unknown_device": "未知设备",
 
 
-	
+"page_scan_mock_widget":"start scan_mock_widget",
+  "mock.title": "模拟设备连接",
+  "mock.no_device_config": "暂无设备配置",
+  "mock.add_device_config_hint": "请先在设置中添加设备配置",
+  "mock.select_device_type": "选择设备类型",
+  "mock.device_type_label": "设备类型",
+  "mock.select_unit_config": "选择单位配置",
+  "mock.unit_config_label": "单位配置",
+  "mock.please_select_device_type": "请选择设备类型",
+  "mock.please_select_unit_config": "请选择单位配置",
+  "mock.connect_success": "模拟连接成功",
+  "mock.connect_failed_prefix": "模拟连接失败: ",
+  "mock.connect_failed_maybe_exists": "模拟连接失败：设备可能已存在或无法添加",
+  "mock.cannot_connect_reasons": "无法添加模拟设备。可能的原因：",
+  "mock.cannot_connect_reasons_details": "• 该设备配置已经存在\n• 设备管理器未正确初始化\n• 配置参数不正确",
+  "common.connecting_ellipsis": "连接进行中，请稍候...",
+  "common.error_info_prefix": "错误信息: ",
+
 	
 	
 	
