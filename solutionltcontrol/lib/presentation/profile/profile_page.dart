@@ -184,6 +184,9 @@ class _ProfilePageState extends State<ProfilePage> {
           const Divider(),
           // 仅在用户登录后才显示的设置项。
           if (userProvider.isLoggedIn) ...[
+            // 启用巡检的功能
+            _buildSettingSectionUseInspection(languageProvider),
+            const Divider(),
             // 数据同步开关。
             _buildSettingSectionDataSync(languageProvider),
             const Divider(),
@@ -290,6 +293,35 @@ class _ProfilePageState extends State<ProfilePage> {
         ],
       ),
       onTap: () => _showConfigUpgradePage(configProvider, languageProvider),
+    );
+  }
+
+  //启用或者不启用巡检
+  Widget _buildSettingSectionUseInspection(LanguageProvider languageProvider) {
+    return ListTile(
+      title: Text(languageProvider.translate('enable_inspection')),
+      trailing: FutureBuilder<bool>(
+        // 使用 FutureBuilder 来异步获取 `enable_inspection` 的初始值。
+        future: AppConfig.instance.getEnableInspection(),
+        builder: (context, snapshot) {
+          // 如果 future 完成，则使用其结果；否则使用默认值 false。
+          bool enabled = snapshot.data ?? true;
+          // 使用 StatefulBuilder 来管理 Switch 的局部状态，避免整个页面重绘。
+          return StatefulBuilder(
+            builder: (context, setState) {
+              return Switch(
+                value: enabled,
+                onChanged: (bool value) async {
+                  // 更新局部UI状态。
+                  setState(() => enabled = value);
+                  // 将新值持久化到 AppConfig 中。
+                  await AppConfig.instance.setEnableInspection(value);
+                },
+              );
+            },
+          );
+        },
+      ),
     );
   }
 
