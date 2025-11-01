@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/language_provider.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'dart:async';
 import '../../../../services/data/data_processor.dart';
@@ -83,7 +84,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
         ? device.data.last
         : widget.device.data.last;
     final filteredData = _filteredAndSortedData;
-
+    final lang = context.watch<LanguageProvider>();
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
@@ -92,7 +93,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
           children: [
             Text(vLast.deviceName),
             Text(
-              '${vLast.material} - 历史数据',
+              '${vLast.material} - ${lang.translate('table.history')}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
@@ -123,7 +124,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    '实时',
+                    lang.translate('table.realtime'),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -150,7 +151,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                       size: 18,
                     ),
                     const SizedBox(width: 8),
-                    const Text('按时间排序'),
+                    Text(lang.translate('table.sort.time')),
                   ],
                 ),
               ),
@@ -163,7 +164,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                       size: 18,
                     ),
                     const SizedBox(width: 8),
-                    const Text('数值升序'),
+                    Text(lang.translate('table.sort.value_asc')),
                   ],
                 ),
               ),
@@ -178,7 +179,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                       size: 18,
                     ),
                     const SizedBox(width: 8),
-                    const Text('数值降序'),
+                    Text(lang.translate('table.sort.value_desc')),
                   ],
                 ),
               ),
@@ -194,7 +195,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
               );
             },
             icon: const Icon(Icons.vertical_align_top),
-            tooltip: '回到顶部',
+            tooltip: lang.translate('table.back_to_top'),
           ),
         ],
       ),
@@ -226,25 +227,25 @@ class _TableDetailPageState extends State<TableDetailPage> {
                   children: [
                     _buildStatItem(
                       context,
-                      '总记录',
+                      lang.translate('table.stat.total_records'),
                       '${device.data.length}',
                       Icons.storage,
                     ),
                     _buildStatItem(
                       context,
-                      '最大值',
+                      lang.translate('table.stat.max'),
                       device.stats.max.toStringAsFixed(2),
                       Icons.trending_up,
                     ),
                     _buildStatItem(
                       context,
-                      '最小值',
+                      lang.translate('table.stat.min'),
                       device.stats.min.toStringAsFixed(2),
                       Icons.trending_down,
                     ),
                     _buildStatItem(
                       context,
-                      '平均值',
+                      lang.translate('table.stat.avg'),
                       device.stats.avg.toStringAsFixed(2),
                       Icons.show_chart,
                     ),
@@ -264,7 +265,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                 });
               },
               decoration: InputDecoration(
-                hintText: '搜索时间或数值...',
+                hintText: lang.translate('table.search_hint'),
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
@@ -297,8 +298,8 @@ class _TableDetailPageState extends State<TableDetailPage> {
                   duration: const Duration(milliseconds: 300),
                   child: Text(
                     _searchQuery.isEmpty
-                        ? '显示全部 ${filteredData.length} 条记录'
-                        : '找到 ${filteredData.length} 条匹配记录',
+                        ? '${lang.translate('table.show_all')} ${filteredData.length} ${lang.translate('table.records')}'
+                        : '${lang.translate('table.found')} ${filteredData.length} ${lang.translate('table.match_records')}',
                     key: ValueKey('${filteredData.length}-$_searchQuery'),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
@@ -331,7 +332,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          '没有找到匹配的记录',
+                          lang.translate('table.no_match'),
                           style: theme.textTheme.titleMedium?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -391,7 +392,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
   ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-
+    final lang = context.read<LanguageProvider>();
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       decoration: BoxDecoration(
@@ -426,7 +427,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                 Expanded(
                   flex: 3,
                   child: Text(
-                    '时间',
+                    lang.translate('table.header.time'),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurface,
                       fontWeight: FontWeight.w600,
@@ -436,7 +437,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                 Expanded(
                   flex: 2,
                   child: Text(
-                    '数值',
+                    lang.translate('table.header.value'),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurface,
                       fontWeight: FontWeight.w600,
@@ -447,7 +448,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                 Expanded(
                   flex: 1,
                   child: Text(
-                    '单位',
+                    lang.translate('table.header.unit'),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurface,
                       fontWeight: FontWeight.w600,
@@ -559,13 +560,14 @@ class _TableDetailPageState extends State<TableDetailPage> {
   }
 
   String _getSortLabel() {
+    final lang = context.read<LanguageProvider>();
     switch (_sortBy) {
       case 'time':
-        return '按时间排序';
+        return lang.translate('table.sort.time');
       case 'value_asc':
-        return '数值升序';
+        return lang.translate('table.sort.value_asc');
       case 'value_desc':
-        return '数值降序';
+        return lang.translate('table.sort.value_desc');
       default:
         return '';
     }

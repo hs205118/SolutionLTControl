@@ -199,7 +199,29 @@
   "chart_detail.total": "总数",
   "chart_detail.scale": "缩放",
   "chart_detail.start": "开始",
-  "chart_detail.end": "结束"
+  "chart_detail.end": "结束",
+  
+  "page_device_table_detail_page":"start",
+  "table.history": "历史数据",
+  "table.realtime": "实时",
+  "table.sort.time": "按时间排序",
+  "table.sort.value_asc": "数值升序",
+  "table.sort.value_desc": "数值降序",
+  "table.back_to_top": "回到顶部",
+  "table.stat.total_records": "总记录",
+  "table.stat.max": "最大值",
+  "table.stat.min": "最小值",
+  "table.stat.avg": "平均值",
+  "table.search_hint": "搜索时间或数值...",
+  "table.show_all": "显示全部",
+  "table.records": "条记录",
+  "table.found": "找到",
+  "table.match_records": "条匹配记录",
+  "table.no_match": "没有找到匹配的记录",
+  "table.header.time": "时间",
+  "table.header.value": "数值",
+  "table.header.unit": "单位"
+
 
 
 }
