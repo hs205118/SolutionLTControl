@@ -111,7 +111,7 @@ class _InspectionTestPointWidgetState
                       },
                       icon: const Icon(Icons.file_download, size: 16),
                       label: const Text(
-                        '导入测试点',
+                        '导入测试点2',
                         style: TextStyle(fontSize: 12),
                       ),
                       style: ElevatedButton.styleFrom(
@@ -379,6 +379,7 @@ class _InspectionTestPointWidgetState
 
   // 优化导入测试点功能
   Future<void> _importTestPoint(InspectionViewModel viewModel) async {
+    BuildContext? loadingDialogContext;
     try {
       final result = await InspectionTreeDialog.show(
         context: context,
@@ -386,67 +387,85 @@ class _InspectionTestPointWidgetState
         fetchPointsForRecord: viewModel.getTestDataForPointsImportEntity,
       );
 
-      if (result != null && mounted) {
-        // 显示导入中的加载对话框
-        showDialog(
-          context: context,
-          barrierDismissible: false,
-          builder: (context) => const Center(
-            child: Card(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircularProgressIndicator(),
-                    SizedBox(height: 16),
-                    Text('正在导入测试点...'),
-                  ],
+      if (result == null || !mounted) return;
+      // 显示导入中的加载对话框，保存对话框的 context
+
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) {
+          loadingDialogContext = dialogContext;
+          return WillPopScope(
+            onWillPop: () async => false, // 防止返回键关闭
+            child: const Center(
+              child: Card(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(),
+                      SizedBox(height: 16),
+                      Text('正在导入测试点...'),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        );
+          );
+        },
+      );
 
-        // 执行导入
-        bool success = await viewModel.importTestPoints(
+      // 执行导入
+      bool success = false;
+      try {
+        success = await viewModel.importTestPoints(
           result.pointUids,
           result.pointNames,
         );
-
-        // 关闭加载对话框
-        if (mounted) {
-          Navigator.of(context).pop();
+      } finally {
+        // 确保加载对话框被关闭
+        if (loadingDialogContext != null) {
+          Navigator.of(loadingDialogContext!).pop();
+          loadingDialogContext = null;
         }
+      }
 
-        // 显示结果
-        if (mounted) {
-          if (success) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('成功导入 ${result.pointUids.length} 个测试点'),
-                backgroundColor: Colors.green,
-                duration: const Duration(seconds: 2),
-              ),
-            );
-          } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('导入测试点失败，请重试'),
-                backgroundColor: Colors.red,
-                duration: Duration(seconds: 2),
-              ),
-            );
-          }
-        }
+      // 显示结果
+      if (!mounted) return;
+
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('成功导入 ${result.pointUids.length} 个测试点'),
+            backgroundColor: Colors.green,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('导入测试点失败，请重试'),
+            backgroundColor: Colors.red,
+            duration: Duration(seconds: 2),
+          ),
+        );
       }
     } catch (e) {
       debugPrint("导入测试点出错: $e");
+
+      // 确保关闭可能打开的加载对话框
       if (mounted) {
-        // 尝试关闭可能打开的加载对话框
-        if (Navigator.of(context).canPop()) {
-          Navigator.of(context).pop();
+        // 尝试关闭可能存在的加载对话框
+        try {
+          if (loadingDialogContext != null) {
+            Navigator.of(loadingDialogContext!).pop();
+            loadingDialogContext = null;
+          }
+        } catch (_) {
+          // 忽略关闭失败的错误
         }
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('导入失败: $e'), backgroundColor: Colors.red),
         );
@@ -535,16 +554,16 @@ class _InspectionTestPointWidgetState
     // 确认删除
     bool? confirm = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('确认删除'),
         content: const Text('确定要删除这条测试数据吗？'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('取消'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red,
               foregroundColor: Colors.white,
@@ -555,32 +574,35 @@ class _InspectionTestPointWidgetState
       ),
     );
 
-    if (confirm != true) return;
+    if (confirm != true || !mounted) return;
 
     try {
       await processor.deleteTestData(dataId);
+
+      if (!mounted) return;
+
       setState(() {
         viewModel.currentInspection!.testPoints[pointIndex].data.removeWhere(
           (data) => data.id == dataId,
         );
       });
+
       debugPrint("删除测试数据成功");
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('测试数据已删除'),
-            duration: Duration(seconds: 1),
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('测试数据已删除'),
+          duration: Duration(seconds: 1),
+        ),
+      );
     } catch (e) {
       debugPrint("删除测试数据失败: $e");
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('删除测试数据失败: $e')));
-      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('删除测试数据失败: $e')));
     }
   }
 
@@ -668,7 +690,7 @@ class _InspectionTestPointWidgetState
       // 显示验证错误
       showDialog(
         context: context,
-        builder: (BuildContext context) {
+        builder: (dialogContext) {
           return AlertDialog(
             title: const Row(
               children: [
@@ -702,7 +724,7 @@ class _InspectionTestPointWidgetState
             ),
             actions: [
               ElevatedButton(
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () => Navigator.of(dialogContext).pop(),
                 child: const Text('知道了'),
               ),
             ],
@@ -715,17 +737,17 @@ class _InspectionTestPointWidgetState
     // 二次确认
     bool? confirm = await showDialog<bool>(
       context: context,
-      builder: (BuildContext context) {
+      builder: (confirmDialogContext) {
         return AlertDialog(
           title: const Text('确认提交'),
           content: const Text('确定要完成并提交本次巡检吗？提交后将无法修改。'),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
+              onPressed: () => Navigator.of(confirmDialogContext).pop(false),
               child: const Text('取消'),
             ),
             ElevatedButton(
-              onPressed: () => Navigator.of(context).pop(true),
+              onPressed: () => Navigator.of(confirmDialogContext).pop(true),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.green,
                 foregroundColor: Colors.white,
@@ -737,70 +759,73 @@ class _InspectionTestPointWidgetState
       },
     );
 
-    if (confirm != true) return;
+    if (confirm != true || !mounted) return;
 
     // 显示提交中
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => const Center(
-        child: Card(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircularProgressIndicator(),
-                SizedBox(height: 16),
-                Text('正在提交巡检数据...'),
-              ],
+      builder: (loadingContext) => WillPopScope(
+        onWillPop: () async => false,
+        child: const Center(
+          child: Card(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('正在提交巡检数据...'),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
 
-    bool bSuccess = await viewModel.completeInspection();
-
-    if (mounted) {
-      Navigator.of(context).pop(); // 关闭加载对话框
+    bool bSuccess = false;
+    try {
+      bSuccess = await viewModel.completeInspection();
+    } finally {
+      // 确保关闭加载对话框
+      if (mounted && Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
     }
 
+    if (!mounted) return;
+
     if (bSuccess) {
-      if (mounted) {
-        showDialog(
-          context: context,
-          builder: (BuildContext context) {
-            return AlertDialog(
-              title: const Row(
-                children: [
-                  Icon(Icons.check_circle, color: Colors.green),
-                  SizedBox(width: 8),
-                  Text('巡检完成'),
-                ],
-              ),
-              content: const Text('巡检数据已保存成功！'),
-              actions: [
-                ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                  },
-                  child: const Text('确定'),
-                ),
+      showDialog(
+        context: context,
+        builder: (successDialogContext) {
+          return AlertDialog(
+            title: const Row(
+              children: [
+                Icon(Icons.check_circle, color: Colors.green),
+                SizedBox(width: 8),
+                Text('巡检完成'),
               ],
-            );
-          },
-        );
-      }
+            ),
+            content: const Text('巡检数据已保存成功！'),
+            actions: [
+              ElevatedButton(
+                onPressed: () => Navigator.of(successDialogContext).pop(),
+                child: const Text('确定'),
+              ),
+            ],
+          );
+        },
+      );
     } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('完成巡检失败，请重试'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('完成巡检失败，请重试'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -809,16 +834,16 @@ class _InspectionTestPointWidgetState
     // 确认取消
     bool? confirm = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('确认取消'),
         content: const Text('确定要取消本次巡检吗？所有数据将被删除且无法恢复。'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('不取消'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red,
               foregroundColor: Colors.white,
@@ -829,23 +854,23 @@ class _InspectionTestPointWidgetState
       ),
     );
 
-    if (confirm != true) return;
+    if (confirm != true || !mounted) return;
 
     bool bSuccess = await viewModel.cancelInspection();
 
-    if (mounted) {
-      if (bSuccess) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('已取消巡检并删除相关数据'),
-            backgroundColor: Colors.orange,
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('取消巡检失败'), backgroundColor: Colors.red),
-        );
-      }
+    if (!mounted) return;
+
+    if (bSuccess) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('已取消巡检并删除相关数据'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('取消巡检失败'), backgroundColor: Colors.red),
+      );
     }
   }
 }

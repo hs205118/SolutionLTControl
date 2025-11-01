@@ -41,6 +41,9 @@ class InspectionViewModel extends ChangeNotifier {
   String? _selectedDevice;
   String? get selectedDevice => _selectedDevice;
 
+  // 添加释放标志
+  bool _disposed = false;
+
   InspectionViewModel(this._processor, this._multi) {
     _loadLastUnfinishedInspection();
   }
@@ -71,7 +74,9 @@ class InspectionViewModel extends ChangeNotifier {
       _clearControllers();
     }
 
-    notifyListeners();
+    if (!_disposed) {
+      notifyListeners();
+    }
     _setLoading(false);
   }
 
@@ -129,7 +134,10 @@ class InspectionViewModel extends ChangeNotifier {
       return false;
     }
     _currentInspection = InspectionInfo(uid: curId, time: DateTime.now());
-    notifyListeners();
+
+    if (!_disposed) {
+      notifyListeners();
+    }
     return true;
   }
 
@@ -161,7 +169,9 @@ class InspectionViewModel extends ChangeNotifier {
       }
 
       // 通知UI更新
-      notifyListeners();
+      if (!_disposed) {
+        notifyListeners();
+      }
 
       // 保存到数据库
       bool success = await saveInspectionInfoPhoto();
@@ -256,7 +266,11 @@ class InspectionViewModel extends ChangeNotifier {
     currentInspection?.testPoints.add(
       TestPoint(name: pointName, uId: strTestPointUId),
     );
-    notifyListeners();
+
+    // 检查是否已被释放
+    if (!_disposed) {
+      notifyListeners();
+    }
     return true;
   }
 
@@ -297,7 +311,9 @@ class InspectionViewModel extends ChangeNotifier {
         }
       }
 
-      notifyListeners();
+      if (!_disposed) {
+        notifyListeners();
+      }
       debugPrint("成功导入 ${pointUids.length} 个测试点");
       return true;
     } catch (e) {
@@ -382,7 +398,9 @@ class InspectionViewModel extends ChangeNotifier {
       if (bRet) {
         _currentInspection = null;
         _clearControllers();
-        notifyListeners();
+        if (!_disposed) {
+          notifyListeners();
+        }
         debugPrint("巡检完成并提交成功");
       }
 
@@ -411,7 +429,10 @@ class InspectionViewModel extends ChangeNotifier {
 
       _currentInspection = null;
       _clearControllers();
-      notifyListeners();
+
+      if (!_disposed) {
+        notifyListeners();
+      }
 
       debugPrint("巡检已取消并删除");
       return true;
@@ -423,16 +444,21 @@ class InspectionViewModel extends ChangeNotifier {
 
   void setSelectedDevice(String? deviceId) {
     _selectedDevice = deviceId;
-    notifyListeners();
+    if (!_disposed) {
+      notifyListeners();
+    }
   }
 
   void _setLoading(bool loading) {
     _isLoading = loading;
-    notifyListeners();
+    if (!_disposed) {
+      notifyListeners();
+    }
   }
 
   @override
   void dispose() {
+    _disposed = true; // 标记为已释放
     nameController.dispose();
     inspectorController.dispose();
     addressController.dispose();

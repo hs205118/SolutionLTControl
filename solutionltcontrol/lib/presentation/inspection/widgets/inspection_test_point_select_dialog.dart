@@ -45,39 +45,59 @@ class InspectionTreeDialog extends StatefulWidget {
   static Future<InspectionSelectionResult?> show({
     required BuildContext context,
     required Future<List<DataInspectionRecordEntity>?> Function() fetchRecords,
-    // 3. 在 show 方法中也添加这个函数参数
     required Future<List<DataInspectionPointEntity>?> Function(String recordId)
     fetchPointsForRecord,
   }) async {
+    BuildContext? loadingDialogContext;
+    var loadingShown = false;
+    Future<void> closeLoading() async {
+      if (!loadingShown) return;
+      try {
+        if (loadingDialogContext != null) {
+          Navigator.of(loadingDialogContext!, rootNavigator: true).pop();
+        } else {
+          // 兜底关闭最顶层对话框
+          Navigator.of(context, rootNavigator: true).pop();
+        }
+      } catch (_) {
+        // 忽略重复关闭或层级不匹配导致的异常
+      } finally {
+        loadingDialogContext = null;
+        loadingShown = false;
+        // 等待一帧，确保路由栈更新后再继续弹后续对话框
+        await Future.delayed(const Duration(milliseconds: 10));
+      }
+    }
+
     try {
       // 显示加载对话框
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (context) => const Center(
-          child: Card(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('正在加载巡检记录...'),
-                ],
+        builder: (dialogContext) {
+          loadingDialogContext = dialogContext;
+          return const Center(
+            child: Card(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 16),
+                    Text('正在加载巡检记录...'),
+                  ],
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       );
+      loadingShown = true;
 
       // 获取数据
       final records = await fetchRecords();
-
-      // 关闭加载对话框
-      if (context.mounted) {
-        Navigator.of(context).pop();
-      }
+      await closeLoading();
 
       // 检查数据
       if (records == null || records.isEmpty) {
@@ -103,15 +123,14 @@ class InspectionTreeDialog extends StatefulWidget {
 
       return null;
     } catch (e) {
-      // 关闭可能存在的加载对话框
+      await closeLoading();
       if (context.mounted) {
-        Navigator.of(context).pop();
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('加载失败: $e')));
       }
-      return null;
     }
+    return null;
   }
 }
 
