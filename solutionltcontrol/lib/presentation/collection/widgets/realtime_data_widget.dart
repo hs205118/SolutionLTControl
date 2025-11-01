@@ -12,46 +12,99 @@ class RealtimeDataWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final vLast = device.data.last;
+    final vLast = device.data.isNotEmpty ? device.data.last : null;
+
+    if (vLast == null) {
+      return Container(
+        padding: const EdgeInsets.all(20),
+        child: Center(
+          child: Text(
+            '暂无数据',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 实时值
+          // 实时值 - 添加动画效果
           Center(
             child: Column(
               children: [
-                Text(
-                  '实时值',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 8),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
                   children: [
                     Text(
-                      vLast.dValue.toStringAsFixed(2),
-                      style: theme.textTheme.displaySmall?.copyWith(
-                        color: scheme.onSurface,
-                        fontSize: 48,
-                        fontWeight: FontWeight.bold,
+                      '实时值',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      vLast.unitName,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: scheme.onSurface,
-                        fontWeight: FontWeight.w600,
+                    // 实时刷新指示器
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: scheme.tertiary,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: scheme.tertiary.withOpacity(0.5),
+                            blurRadius: 4,
+                            spreadRadius: 1,
+                          ),
+                        ],
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 8),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  transitionBuilder: (child, animation) {
+                    return FadeTransition(
+                      opacity: animation,
+                      child: ScaleTransition(scale: animation, child: child),
+                    );
+                  },
+                  child: Row(
+                    key: ValueKey(vLast.dValue),
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        vLast.dValue.toStringAsFixed(2),
+                        style: theme.textTheme.displaySmall?.copyWith(
+                          color: scheme.onSurface,
+                          fontSize: 48,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        vLast.unitName,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '更新时间: ${_formatTime(vLast.timestamp)}',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant.withOpacity(0.7),
+                  ),
                 ),
               ],
             ),
@@ -59,7 +112,7 @@ class RealtimeDataWidget extends StatelessWidget {
 
           const SizedBox(height: 20),
 
-          // 统计信息网格 - 移除单位显示
+          // 统计信息网格 - 移除单位显示，添加动画
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -144,14 +197,25 @@ class RealtimeDataWidget extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Text(
-          value,
-          style: theme.textTheme.titleLarge?.copyWith(
-            color: color,
-            fontWeight: FontWeight.bold,
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          transitionBuilder: (child, animation) {
+            return FadeTransition(opacity: animation, child: child);
+          },
+          child: Text(
+            value,
+            key: ValueKey(value),
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: color,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ],
     );
+  }
+
+  String _formatTime(DateTime time) {
+    return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}:${time.second.toString().padLeft(2, '0')}';
   }
 }

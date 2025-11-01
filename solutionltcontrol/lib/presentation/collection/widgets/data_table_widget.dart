@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'dart:math' as math;
-
 import '../../../services/data/data_processor.dart';
+import '../pages/table_detail_page.dart';
 
 class DataTableWidget extends StatelessWidget {
   final DeviceGroupData device;
@@ -64,18 +64,38 @@ class DataTableWidget extends StatelessWidget {
               ),
             ],
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: scheme.primaryContainer,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              '${device.data.length}条',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: scheme.onPrimaryContainer,
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '${device.data.length}条',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onPrimaryContainer,
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(width: 8),
+              // 全屏查看按钮
+              IconButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => TableDetailPage(device: device),
+                    ),
+                  );
+                },
+                icon: Icon(Icons.open_in_full, color: scheme.primary, size: 18),
+                tooltip: '全屏查看',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+              ),
+            ],
           ),
         ],
       ),
@@ -138,9 +158,11 @@ class DataTableWidget extends StatelessWidget {
     final scheme = theme.colorScheme;
     final displayCount = math.min(maxDisplayRows, device.data.length);
 
-    return SizedBox(
-      height: 240, // 固定高度，避免超出
+    return Container(
+      constraints: const BoxConstraints(maxHeight: 240),
       child: ListView.builder(
+        shrinkWrap: true,
+        physics: const ClampingScrollPhysics(),
         itemCount: displayCount,
         itemBuilder: (context, index) {
           final record = device.data[device.data.length - 1 - index];
@@ -234,10 +256,10 @@ class DataTableWidget extends StatelessWidget {
       child: Center(
         child: TextButton(
           onPressed: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('共有 ${device.data.length} 条历史记录'),
-                backgroundColor: scheme.primary,
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => TableDetailPage(device: device),
               ),
             );
           },
