@@ -1,4 +1,6 @@
 // 蓝牙设备扫描组件
+// ignore_for_file: use_build_context_synchronously, deprecated_member_use
+
 import 'dart:async';
 import 'dart:io';
 
@@ -77,7 +79,7 @@ class _ScanBluetoothWidgetState
 
       await getConnectedDevices();
     } catch (e) {
-      print('[_ScanBluetoothWidgetState] Error in initBluetooth: $e');
+      debugPrint('[_ScanBluetoothWidgetState] Error in initBluetooth: $e');
       final lang = context.read<LanguageProvider>();
       showMessage('${lang.translate('ble.init_failed_prefix')}$e');
     }
@@ -149,7 +151,9 @@ class _ScanBluetoothWidgetState
         });
       }
     } catch (e) {
-      print('[_ScanBluetoothWidgetState] Error checking bluetooth state: $e');
+      debugPrint(
+        '[_ScanBluetoothWidgetState] Error checking bluetooth state: $e',
+      );
     }
   }
 
@@ -177,7 +181,9 @@ class _ScanBluetoothWidgetState
         setState(() {});
       }
     } catch (e) {
-      print('[_ScanBluetoothWidgetState] Error getting connected devices: $e');
+      debugPrint(
+        '[_ScanBluetoothWidgetState] Error getting connected devices: $e',
+      );
     }
   }
 
@@ -224,7 +230,7 @@ class _ScanBluetoothWidgetState
           }
         },
         onError: (error) {
-          print('[_ScanBluetoothWidgetState] 扫描错误: $error');
+          debugPrint('[_ScanBluetoothWidgetState] 扫描错误: $error');
           if (mounted) {
             showMessage('${lang.translate('ble.scan_error_prefix')}$error');
           }
@@ -237,7 +243,7 @@ class _ScanBluetoothWidgetState
         }
       });
     } catch (e) {
-      print('[_ScanBluetoothWidgetState] 扫描异常: $e');
+      debugPrint('[_ScanBluetoothWidgetState] 扫描异常: $e');
       if (mounted) {
         showMessage('${lang.translate('ble.scan_failed_prefix')}$e');
         setState(() {
@@ -305,7 +311,7 @@ class _ScanBluetoothWidgetState
         }
       }
     } catch (e) {
-      print('[_ScanBluetoothWidgetState] Error stopping scan: $e');
+      debugPrint('[_ScanBluetoothWidgetState] Error stopping scan: $e');
     }
   }
 
@@ -319,7 +325,6 @@ class _ScanBluetoothWidgetState
       case BluetoothConnectionState.disconnecting:
         return lang.translate('ble.state.disconnecting');
       case BluetoothConnectionState.disconnected:
-      default:
         return lang.translate('ble.state.disconnected');
     }
   }
@@ -332,18 +337,7 @@ class _ScanBluetoothWidgetState
       case BluetoothConnectionState.disconnecting:
         return Colors.orange;
       case BluetoothConnectionState.disconnected:
-      default:
         return Colors.grey;
-    }
-  }
-
-  @override
-  Future<bool> _checkDeviceAvailability(ICommManager device) async {
-    try {
-      return bluetoothEnabled;
-    } catch (e) {
-      print('[_ScanBluetoothWidgetState] Device availability check failed: $e');
-      return false;
     }
   }
 
@@ -387,12 +381,12 @@ class _ScanBluetoothWidgetState
                     ? Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          SizedBox(
+                          const SizedBox(
                             width: 16,
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
-                          SizedBox(width: 8),
+                          const SizedBox(width: 8),
                           Text(lang.translate('ble.scanning')),
                         ],
                       )
@@ -417,7 +411,10 @@ class _ScanBluetoothWidgetState
                       const SizedBox(height: 16),
                       Text(
                         lang.translate('ble.no_devices_found'),
-                        style: TextStyle(fontSize: 18, color: Colors.grey),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          color: Colors.grey,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -573,7 +570,7 @@ class _ScanBluetoothWidgetState
             : hasOtherOperation
             ? Text(
                 lang.translate('common.waiting'),
-                style: TextStyle(color: Colors.grey, fontSize: 12),
+                style: const TextStyle(color: Colors.grey, fontSize: 12),
               )
             : null,
       ),
@@ -612,8 +609,6 @@ class _ScanBluetoothWidgetState
       return;
     }
 
-    bool operationCompleted = false;
-
     try {
       final newManager = GenericCommManager(
         type: DeviceType.bluetoothClient,
@@ -623,7 +618,6 @@ class _ScanBluetoothWidgetState
 
       //只运行，只有运行成功才添加这个对象
       bool success = await widget.multi.addManager(newManager);
-      operationCompleted = true;
 
       if (success) {
         debugPrint("连接成功");
@@ -640,8 +634,8 @@ class _ScanBluetoothWidgetState
             builder: (context) => AlertDialog(
               title: Row(
                 children: [
-                  Icon(Icons.warning, color: Colors.orange),
-                  SizedBox(width: 8),
+                  const Icon(Icons.warning, color: Colors.orange),
+                  const SizedBox(width: 8),
                   Text(lang.translate('ble.connect_failed_title')),
                 ],
               ),
@@ -675,9 +669,8 @@ class _ScanBluetoothWidgetState
         }
       }
     } catch (e, stackTrace) {
-      operationCompleted = true;
-      print('[_ScanBluetoothWidgetState] Error connecting to device: $e');
-      print('[_ScanBluetoothWidgetState] StackTrace: $stackTrace');
+      debugPrint('[_ScanBluetoothWidgetState] Error connecting to device: $e');
+      debugPrint('[_ScanBluetoothWidgetState] StackTrace: $stackTrace');
       showMessage('${lang.translate('ble.connect_failed_prefix')}$e');
 
       if (mounted) {
@@ -686,8 +679,8 @@ class _ScanBluetoothWidgetState
           builder: (context) => AlertDialog(
             title: Row(
               children: [
-                Icon(Icons.error_outline, color: Colors.red),
-                SizedBox(width: 8),
+                const Icon(Icons.error_outline, color: Colors.red),
+                const SizedBox(width: 8),
                 Text(lang.translate('ble.connect_error_title')),
               ],
             ),
