@@ -343,7 +343,8 @@ class _InspectionTestPointWidgetState
     debugPrint("添加测试点按钮点击");
     showDialog(
       context: context,
-      builder: (BuildContext context) {
+      builder: (BuildContext dialogContext) {
+        // ✅ 重命名为 dialogContext 避免混淆
         String pointName = '';
         return AlertDialog(
           title: const Text('添加测试点'),
@@ -357,11 +358,17 @@ class _InspectionTestPointWidgetState
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(), // ✅ 使用 dialogContext
               child: const Text('取消'),
             ),
             ElevatedButton(
-              onPressed: () => _createTestPoint(viewModel, pointName),
+              onPressed: () {
+                // ✅ 在这里关闭对话框，使用 dialogContext
+                Navigator.of(dialogContext).pop();
+                // ✅ 然后调用创建方法
+                _createTestPoint(viewModel, pointName);
+              },
               child: const Text('添加'),
             ),
           ],
@@ -436,6 +443,10 @@ class _InspectionTestPointWidgetState
     } catch (e) {
       debugPrint("导入测试点出错: $e");
       if (mounted) {
+        // 尝试关闭可能打开的加载对话框
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('导入失败: $e'), backgroundColor: Colors.red),
         );
@@ -444,20 +455,26 @@ class _InspectionTestPointWidgetState
   }
 
   void _createTestPoint(InspectionViewModel viewModel, String pointName) async {
+    // 1. 先验证输入
     if (pointName.trim().isEmpty) {
-      Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('请输入测试点名称'),
-          backgroundColor: Colors.orange,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('请输入测试点名称'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
       return;
     }
 
+    // 3. 再执行异步操作
     bool bSuccess = await viewModel.createTestPoint(pointName.trim());
-    Navigator.of(context).pop();
 
+    // 4. 检查 widget 是否还在树中
+    if (!mounted) return;
+
+    // 5. 显示结果
     if (!bSuccess) {
       showDialog(
         context: context,
