@@ -179,6 +179,58 @@
 	"bluetooth":"Bluetooth",
 	"simulation":"Simulation",
 	
+	"page_scan_base_widget":"start scan_base_widget",
+  "common.error_title": "Error",
+  "common.retry": "Retry",
+  "common.retry_failed_prefix": "Retry failed: ",
+  "common.executing": "Executing",
+  "common.please_try_later": ", please try again later",
+  "common.please_wait_ellipsis": ", please wait...",
+  "common.operation": "Operation",
+  "common.timeout_auto_canceled": "timed out and was canceled automatically",
+  "common.operation_failed": "Operation Failed",
+  "common.operation_failed_prefix": "Operation failed: ",
+  "common.cannot_complete_prefix": "Cannot complete: ",
+  "common.cancel": "Cancel",
+  "common.ok": "OK",
+  "scan.page_load_failed": "Page failed to load",
+  "scan.ui_load_failed": "Scanning UI failed to load",
+  "scan.connected_devices": "Connected Devices",
+  "scan.refresh_list": "Refresh list",
+  "scan.list_refreshed": "List refreshed",
+  "scan.refresh_failed_prefix": "Refresh failed: ",
+  "scan.no_connected_devices": "No connected devices",
+  "scan.status": "Status",
+  "scan.disconnect": "Disconnect",
+  "scan.confirm_disconnect_title": "Confirm Disconnect",
+  "scan.confirm_disconnect_content_prefix": "Are you sure to disconnect from",
+  "scan.confirm_disconnect_content_suffix": "?",
+  "scan.disconnect_ok": "Disconnected successfully",
+  "scan.disconnect_failed_prefix": "Disconnect failed: ",
+  "scan.connected": "connected",
+  "scan.disconnected": "disconnected",
+  "scan.device_disconnected_by_remote_prefix": "Device disconnected by remote: ",
+  "scan.paused_ok": "Connection paused",
+  "scan.device_unavailable_reconnect": "Device unavailable, cannot reconnect",
+  "scan.reconnect_ok": "Reconnected successfully",
+  "scan.unknown_device": "Unknown device",
+  "status.running": "Running",
+  "status.paused": "Paused",
+  "status.disconnected": "Disconnected",
+  "status.unknown": "Unknown",
+  "action.pause": "Pause",
+  "action.reconnect": "Reconnect",
+  "action.connect": "Connect",
+  "op.pausing_with_name": "Pausing",
+  "op.reconnecting_with_name": "Reconnecting",
+  "op.disconnecting_with_name": "Disconnecting",
+
+	
+	
+	
+	
+	
+	
 	
 	
 	
