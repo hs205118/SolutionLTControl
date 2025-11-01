@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/language_provider.dart';
-import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'dart:math' as math;
 import '../../../services/data/data_processor.dart';
 import '../pages/table_detail_page.dart';
@@ -10,7 +9,7 @@ class DataTableWidget extends StatelessWidget {
   final DeviceGroupData device;
   static const int maxDisplayRows = 20; // 最多显示20条
 
-  const DataTableWidget({Key? key, required this.device}) : super(key: key);
+  const DataTableWidget({super.key, required this.device});
 
   @override
   Widget build(BuildContext context) {
@@ -20,6 +19,7 @@ class DataTableWidget extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 10, 20, 20),
       decoration: BoxDecoration(
+        // ignore: deprecated_member_use
         color: scheme.surface.withOpacity(
           theme.brightness == Brightness.dark ? 0.6 : 1.0,
         ),
