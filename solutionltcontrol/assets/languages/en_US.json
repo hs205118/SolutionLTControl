@@ -174,7 +174,7 @@
   "register.error_password_mismatch": "Passwords do not match",
   "register.error_required_captcha": "Please enter captcha",
 	
-	"page_scan_page":"start",
+	"page_scan_page":"start scan_page",
 	"scanning_device":"Scanning device",
 	"bluetooth":"Bluetooth",
 	"simulation":"Simulation",
@@ -227,9 +227,50 @@
 
 	
 	
-	
-	
-	
+	"page_scan_bluetooth_widget":"start scan_bluetooth_widget",
+  "ble.on": "Bluetooth On",
+  "ble.off": "Bluetooth Off",
+  "ble.turned_off": "Bluetooth has been turned off",
+  "ble.please_enable": "Please enable Bluetooth first",
+  "ble.start_scanning": "Start scanning BLE devices...",
+  "ble.scanning": "Scanning",
+  "ble.scanning_ellipsis": "Scanning...",
+  "ble.scan_complete": "Scan completed",
+  "ble.found": "Found",
+  "ble.devices": "devices",
+  "ble.no_matching_devices": "No matching devices found",
+  "ble.no_devices_found": "No devices found",
+  "ble.scan_error_prefix": "Scan error: ",
+  "ble.scan_failed_prefix": "Scan failed: ",
+  "ble.init_failed_prefix": "Bluetooth init failed: ",
+  "ble.perm_title": "Permission required",
+  "ble.perm_content": "Bluetooth permissions are required to work properly. Please enable them in Settings.",
+  "ble.go_settings": "Open Settings",
+  "ble.mac": "MAC",
+  "ble.rssi": "RSSI",
+  "ble.state.connected": "Connected",
+  "ble.state.connecting": "Connecting",
+  "ble.state.disconnecting": "Disconnecting",
+  "ble.state.disconnected": "Disconnected",
+  "ble.cancel_connect_ok": "Connection canceled",
+  "ble.max_reached_prefix": "Reached maximum number of connected devices",
+  "ble.max_reached_suffix": ", cannot connect more devices",
+  "ble.connect_failed_maybe_exists": "Connection failed: device may already exist or cannot be connected",
+  "ble.connect_failed_title": "Connection Failed",
+  "ble.cannot_connect_reasons": "Unable to connect to the Bluetooth device. Possible reasons:",
+  "ble.reason_already_connected": "The device is already connected",
+  "ble.reason_out_of_range": "The device is out of range",
+  "ble.reason_low_power_or_off": "The device is low on power or turned off",
+  "ble.reason_max_connections_reached": "Maximum number of Bluetooth connections reached",
+  "ble.connect_failed_prefix": "Connection failed: ",
+  "ble.connect_error_title": "Connection Error",
+  "ble.connect_error_prefix": "An error occurred during connection:",
+  "common.cancel": "Cancel",
+  "common.ok": "OK",
+  "common.waiting": "Waiting",
+  "common.device": "Device",
+  "scan.unknown_device": "Unknown device",
+
 	
 	
 	
