@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'dart:math' as math;
-
-import '../../../services/data/data_processor.dart';
+import 'dart:async';
+import '../../../../services/data/data_processor.dart';
 import '../device_monitor_view_model.dart';
 
 class ChartDetailPage extends StatefulWidget {
@@ -23,6 +24,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
   double _baseScale = 1.0;
   double _baseOffset = 0.0;
   ChartViewState _localChartState = ChartViewState();
+  Timer? _refreshTimer;
 
   @override
   void initState() {
@@ -31,13 +33,38 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
     _localChartState = widget.viewModel.getChartViewState(
       widget.device.deviceGroupId,
     );
+
+    // 启动自动刷新
+    _refreshTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (mounted) {
+        setState(() {}); // 每秒刷新UI
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  // 获取最新的设备数据
+  DeviceGroupData get _currentDevice {
+    final processor = context.read<SimpleDataProcessor>();
+    return processor.listDeviceGroupData.firstWhere(
+      (d) => d.deviceGroupId == widget.device.deviceGroupId,
+      orElse: () => widget.device,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final vLast = widget.device.data.last;
+    final device = _currentDevice; // 使用最新数据
+    final vLast = device.data.isNotEmpty
+        ? device.data.last
+        : widget.device.data.last;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -55,6 +82,38 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
           ],
         ),
         actions: [
+          // 实时刷新指示器
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Center(
+              child: Row(
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: scheme.tertiary,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: scheme.tertiary.withOpacity(0.5),
+                          blurRadius: 4,
+                          spreadRadius: 1,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '实时',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           IconButton(
             onPressed: () {
               setState(() {
@@ -68,7 +127,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
       ),
       body: Column(
         children: [
-          // 实时数值显示
+          // 实时数值显示 - 添加动画
           Container(
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -80,32 +139,49 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      vLast.dValue.toStringAsFixed(2),
-                      style: theme.textTheme.displayLarge?.copyWith(
-                        color: scheme.primary,
-                        fontWeight: FontWeight.bold,
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  transitionBuilder: (child, animation) {
+                    return FadeTransition(
+                      opacity: animation,
+                      child: ScaleTransition(scale: animation, child: child),
+                    );
+                  },
+                  child: Row(
+                    key: ValueKey(vLast.dValue),
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        vLast.dValue.toStringAsFixed(2),
+                        style: theme.textTheme.displayLarge?.copyWith(
+                          color: scheme.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      vLast.unitName,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        color: scheme.onSurface,
+                      const SizedBox(width: 12),
+                      Text(
+                        vLast.unitName,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: scheme.onSurface,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '更新时间: ${_formatTime(vLast.timestamp)}',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant.withOpacity(0.7),
+                  ),
                 ),
               ],
             ),
           ),
 
-          // 统计信息
+          // 统计信息 - 添加动画
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
@@ -114,7 +190,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                   child: _buildStatCard(
                     context,
                     '最大',
-                    widget.device.stats.max.toStringAsFixed(2),
+                    device.stats.max.toStringAsFixed(2),
                     scheme.error,
                   ),
                 ),
@@ -123,7 +199,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                   child: _buildStatCard(
                     context,
                     '最小',
-                    widget.device.stats.min.toStringAsFixed(2),
+                    device.stats.min.toStringAsFixed(2),
                     scheme.primary,
                   ),
                 ),
@@ -132,7 +208,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                   child: _buildStatCard(
                     context,
                     '平均',
-                    widget.device.stats.avg.toStringAsFixed(2),
+                    device.stats.avg.toStringAsFixed(2),
                     scheme.secondary,
                   ),
                 ),
@@ -154,12 +230,23 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
-                Text(
-                  '缩放: ${_localChartState.scale.toStringAsFixed(1)}x',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
+                Row(
+                  children: [
+                    Text(
+                      '共 ${device.data.length} 条',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      '缩放: ${_localChartState.scale.toStringAsFixed(1)}x',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -188,8 +275,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                     double newOffset = _baseOffset + details.focalPointDelta.dx;
 
                     // 计算最大偏移范围
-                    final totalWidth =
-                        widget.device.data.length * 10.0 * newScale;
+                    final totalWidth = device.data.length * 10.0 * newScale;
                     final viewWidth = MediaQuery.of(context).size.width - 100;
                     double maxOffset = 0;
                     double minOffset = math.max(
@@ -218,8 +304,8 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                     child: CustomPaint(
                       size: Size.infinite,
                       painter: DetailChartPainter(
-                        widget.device.data,
-                        widget.device.data.last.unitName,
+                        device.data,
+                        device.data.last.unitName,
                         chartState: _localChartState,
                         lineColor: scheme.primary,
                         fillTopColor: scheme.primary.withOpacity(0.3),
@@ -243,13 +329,13 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '开始: ${_formatDateTime(widget.device.data.first.timestamp)}',
+                  '开始: ${_formatDateTime(device.data.first.timestamp)}',
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
                 Text(
-                  '结束: ${_formatDateTime(widget.device.data.last.timestamp)}',
+                  '结束: ${_formatDateTime(device.data.last.timestamp)}',
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -287,16 +373,27 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            value,
-            style: theme.textTheme.titleLarge?.copyWith(
-              color: color,
-              fontWeight: FontWeight.bold,
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            transitionBuilder: (child, animation) {
+              return FadeTransition(opacity: animation, child: child);
+            },
+            child: Text(
+              value,
+              key: ValueKey(value),
+              style: theme.textTheme.titleLarge?.copyWith(
+                color: color,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],
       ),
     );
+  }
+
+  String _formatTime(DateTime time) {
+    return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}:${time.second.toString().padLeft(2, '0')}';
   }
 
   String _formatDateTime(DateTime time) {
