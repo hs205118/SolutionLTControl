@@ -229,8 +229,22 @@
   "chart.gesture_hint": "双指缩放查看 · 单指滑动浏览",
   "chart.reset": "重置",
   "table.records": "条",
-  "table.header.time": "时间"
+  "table.header.time": "时间",
 
+"page_data_table_widget":"start",
+  "table.history": "历史记录",
+  "table.fullscreen": "全屏查看",
+  "table.header.time": "时间",
+  "table.header.value": "数值",
+  "table.header.unit": "单位",
+  "table.records": "条",
+  "table.latest": "最新",
+  "table.view_all": "查看全部记录",
+  "table.more_suffix": "条更多",
+
+"page_device_card_widget":"start",
+  "device_card.view_details": "查看详情",
+  "device_card.collapse_details": "收起详情"
 
 
 

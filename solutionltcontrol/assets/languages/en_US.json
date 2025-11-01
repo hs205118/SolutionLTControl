@@ -231,7 +231,21 @@
   "chart.gesture_hint": "Pinch to zoom · Drag to pan",
   "chart.reset": "Reset",
   "table.records": "records",
-  "table.header.time": "Time"
+  "table.header.time": "Time",
 
+"page_data_table_widget":"start",
+  "table.history": "History",
+  "table.fullscreen": "Fullscreen",
+  "table.header.time": "Time",
+  "table.header.value": "Value",
+  "table.header.unit": "Unit",
+  "table.records": "records",
+  "table.latest": "Latest",
+  "table.view_all": "View all records",
+  "table.more_suffix": " more",
+
+"page_device_card_widget":"start",
+  "device_card.view_details": "View details",
+  "device_card.collapse_details": "Collapse details"
 
 }
