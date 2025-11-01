@@ -23,7 +23,7 @@ class _InspectionTestPointWidgetState
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<InspectionViewModel>();
-    //final processor = viewModel.
+
     return Column(
       children: [
         // 标题
@@ -109,38 +109,43 @@ class _InspectionTestPointWidgetState
                       onPressed: () async {
                         await _importTestPoint(viewModel);
                       },
-                      icon: Icon(Icons.add, size: 16),
-                      label: Text('导入测试点', style: TextStyle(fontSize: 12)),
+                      icon: const Icon(Icons.file_download, size: 16),
+                      label: const Text(
+                        '导入测试点',
+                        style: TextStyle(fontSize: 12),
+                      ),
                       style: ElevatedButton.styleFrom(
-                        padding: EdgeInsets.symmetric(vertical: 8),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
                       ),
                     ),
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () {
                         _completeInspection(viewModel);
                       },
-                      icon: Icon(Icons.check, size: 16),
-                      label: Text('完成巡检', style: TextStyle(fontSize: 12)),
+                      icon: const Icon(Icons.check, size: 16),
+                      label: const Text('完成巡检', style: TextStyle(fontSize: 12)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.green,
-                        padding: EdgeInsets.symmetric(vertical: 8),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
                       ),
                     ),
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () {
                         _cancelInspection(viewModel);
                       },
-                      icon: Icon(Icons.cancel, size: 16),
-                      label: Text('取消', style: TextStyle(fontSize: 12)),
+                      icon: const Icon(Icons.cancel, size: 16),
+                      label: const Text('取消', style: TextStyle(fontSize: 12)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.grey,
-                        padding: EdgeInsets.symmetric(vertical: 8),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
                       ),
                     ),
                   ),
@@ -149,17 +154,42 @@ class _InspectionTestPointWidgetState
             ],
           ),
         ),
-        Divider(height: 1),
+        const Divider(height: 1),
         // 测试点列表
         Expanded(
-          child: ListView.builder(
-            itemCount: viewModel.currentInspection?.testPoints.length ?? 0,
-            itemBuilder: (context, index) {
-              return _buildTestPointCard(viewModel, index);
-            },
-          ),
+          child: viewModel.currentInspection?.testPoints.isEmpty ?? true
+              ? _buildEmptyState()
+              : ListView.builder(
+                  itemCount:
+                      viewModel.currentInspection?.testPoints.length ?? 0,
+                  itemBuilder: (context, index) {
+                    return _buildTestPointCard(viewModel, index);
+                  },
+                ),
         ),
       ],
+    );
+  }
+
+  // 空状态提示
+  Widget _buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.playlist_add, size: 80, color: Colors.grey[400]),
+          const SizedBox(height: 16),
+          Text(
+            '暂无测试点',
+            style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '点击"添加测试点"或"导入测试点"开始',
+            style: TextStyle(fontSize: 14, color: Colors.grey[500]),
+          ),
+        ],
+      ),
     );
   }
 
@@ -170,23 +200,30 @@ class _InspectionTestPointWidgetState
         viewModel.currentCollectingPointIndex == index;
 
     return Card(
-      margin: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      elevation: 2,
       child: Column(
         children: [
           // 测试点头部
           ListTile(
             title: Row(
               children: [
-                Text(point.name, style: TextStyle(fontWeight: FontWeight.bold)),
+                Text(
+                  point.name,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
                 if (isCurrentlyCollecting)
                   Container(
-                    margin: EdgeInsets.only(left: 8),
-                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    margin: const EdgeInsets.only(left: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.green,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Text(
+                    child: const Text(
                       '采集中',
                       style: TextStyle(color: Colors.white, fontSize: 10),
                     ),
@@ -206,6 +243,7 @@ class _InspectionTestPointWidgetState
                     backgroundColor: point.isCollecting
                         ? Colors.red
                         : Colors.green,
+                    foregroundColor: Colors.white,
                   ),
                   child: Text(point.isCollecting ? '停止采集' : '开始采集'),
                 ),
@@ -225,14 +263,14 @@ class _InspectionTestPointWidgetState
           // 数据表格（可折叠）
           if (point.isExpanded && point.data.isNotEmpty)
             Container(
-              margin: EdgeInsets.all(16),
+              margin: const EdgeInsets.all(16),
               child: Table(
                 border: TableBorder.all(color: Colors.grey),
                 children: [
                   // 表头
                   TableRow(
                     decoration: BoxDecoration(color: Colors.grey[200]),
-                    children: [
+                    children: const [
                       Padding(
                         padding: EdgeInsets.all(8),
                         child: Text(
@@ -257,37 +295,43 @@ class _InspectionTestPointWidgetState
                     ],
                   ),
                   // 数据行
-                  ...point.data
-                      .map(
-                        (data) => TableRow(
-                          children: [
-                            Padding(
-                              padding: EdgeInsets.all(8),
-                              child: Text(
-                                DateFormat('HH:mm:ss').format(data.receiveTime),
-                              ),
-                            ),
-                            Padding(
-                              padding: EdgeInsets.all(8),
-                              child: Text(data.value.toStringAsFixed(2)),
-                            ),
-                            Padding(
-                              padding: EdgeInsets.all(8),
-                              child: IconButton(
-                                icon: Icon(
-                                  Icons.delete,
-                                  size: 18,
-                                  color: Colors.red,
-                                ),
-                                onPressed: () =>
-                                    _deleteTestData(viewModel, index, data.id),
-                              ),
-                            ),
-                          ],
+                  ...point.data.map(
+                    (data) => TableRow(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Text(
+                            DateFormat('HH:mm:ss').format(data.receiveTime),
+                          ),
                         ),
-                      )
-                      .toList(),
+                        Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Text(data.value.toStringAsFixed(2)),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: IconButton(
+                            icon: const Icon(
+                              Icons.delete,
+                              size: 18,
+                              color: Colors.red,
+                            ),
+                            onPressed: () =>
+                                _deleteTestData(viewModel, index, data.id),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
+              ),
+            ),
+          if (point.isExpanded && point.data.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                '暂无数据，请开始采集',
+                style: TextStyle(color: Colors.grey[600]),
               ),
             ),
         ],
@@ -302,22 +346,23 @@ class _InspectionTestPointWidgetState
       builder: (BuildContext context) {
         String pointName = '';
         return AlertDialog(
-          title: Text('添加测试点'),
+          title: const Text('添加测试点'),
           content: TextField(
             onChanged: (value) => pointName = value,
-            decoration: InputDecoration(
+            decoration: const InputDecoration(
               hintText: '输入测试点名称',
               border: OutlineInputBorder(),
             ),
+            autofocus: true,
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text('取消'),
+              child: const Text('取消'),
             ),
             ElevatedButton(
               onPressed: () => _createTestPoint(viewModel, pointName),
-              child: Text('添加'),
+              child: const Text('添加'),
             ),
           ],
         );
@@ -325,62 +370,128 @@ class _InspectionTestPointWidgetState
     );
   }
 
+  // 优化导入测试点功能
   Future<void> _importTestPoint(InspectionViewModel viewModel) async {
-    final result = await InspectionTreeDialog.show(
-      context: context,
-      fetchRecords: viewModel.getTestDataForRecordImportEntity,
-      fetchPointsForRecord: viewModel.getTestDataForPointsImportEntity,
-    );
-    if (result != null) {
-      setState(() {
-        //selectedResult = result;
-      });
+    try {
+      final result = await InspectionTreeDialog.show(
+        context: context,
+        fetchRecords: viewModel.getTestDataForRecordImportEntity,
+        fetchPointsForRecord: viewModel.getTestDataForPointsImportEntity,
+      );
 
-      // 显示选择结果
+      if (result != null && mounted) {
+        // 显示导入中的加载对话框
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => const Center(
+            child: Card(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 16),
+                    Text('正在导入测试点...'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // 执行导入
+        bool success = await viewModel.importTestPoints(
+          result.pointUids,
+          result.pointNames,
+        );
+
+        // 关闭加载对话框
+        if (mounted) {
+          Navigator.of(context).pop();
+        }
+
+        // 显示结果
+        if (mounted) {
+          if (success) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('成功导入 ${result.pointUids.length} 个测试点'),
+                backgroundColor: Colors.green,
+                duration: const Duration(seconds: 2),
+              ),
+            );
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('导入测试点失败，请重试'),
+                backgroundColor: Colors.red,
+                duration: Duration(seconds: 2),
+              ),
+            );
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint("导入测试点出错: $e");
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '已选择: ${result.recordName}, ${result.pointUids.length}个巡检点',
-            ),
-            duration: const Duration(seconds: 3),
-          ),
+          SnackBar(content: Text('导入失败: $e'), backgroundColor: Colors.red),
         );
       }
     }
   }
 
   void _createTestPoint(InspectionViewModel viewModel, String pointName) async {
-    bool bSuccess = await viewModel.createTestPoint(pointName);
+    if (pointName.trim().isEmpty) {
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('请输入测试点名称'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    bool bSuccess = await viewModel.createTestPoint(pointName.trim());
     Navigator.of(context).pop();
+
     if (!bSuccess) {
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text("错误"),
-          content: Text("创建失败，操作数据库失败！"),
+          title: const Text("错误"),
+          content: const Text("创建失败，操作数据库失败！"),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text("确定"),
+              child: const Text("确定"),
             ),
           ],
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('测试点创建成功'),
+          backgroundColor: Colors.green,
+          duration: Duration(seconds: 1),
         ),
       );
     }
   }
 
-  // 开始/停止数据收集 - 修改为只允许一个测试点同时采集
+  // 开始/停止数据收集
   void _toggleDataCollection(InspectionViewModel viewModel, int pointIndex) {
     setState(() {
       final point = viewModel.currentInspection!.testPoints[pointIndex];
 
       if (point.isCollecting) {
-        // 如果当前测试点正在采集，则停止
         point.isCollecting = false;
         viewModel.currentCollectingPointIndex = null;
       } else {
-        // 如果当前有其他测试点正在采集，先停止它们
         if (viewModel.currentCollectingPointIndex != null) {
           viewModel
                   .currentInspection!
@@ -389,7 +500,6 @@ class _InspectionTestPointWidgetState
               false;
         }
 
-        // 开始当前测试点的采集
         point.isCollecting = true;
         viewModel.currentCollectingPointIndex = pointIndex;
         _collectDataFromDevice(viewModel, pointIndex);
@@ -405,23 +515,59 @@ class _InspectionTestPointWidgetState
   ) async {
     final processor = viewModel.currentProcessor;
 
+    // 确认删除
+    bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('确认删除'),
+        content: const Text('确定要删除这条测试数据吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
     try {
-      await processor?.deleteTestData(dataId);
+      await processor.deleteTestData(dataId);
       setState(() {
         viewModel.currentInspection!.testPoints[pointIndex].data.removeWhere(
           (data) => data.id == dataId,
         );
       });
       debugPrint("删除测试数据成功");
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('测试数据已删除'),
+            duration: Duration(seconds: 1),
+          ),
+        );
+      }
     } catch (e) {
       debugPrint("删除测试数据失败: $e");
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('删除测试数据失败: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('删除测试数据失败: $e')));
+      }
     }
   }
 
-  // 从设备采集数据 - 使用真实设备数据
+  // 从设备采集数据
   void _collectDataFromDevice(
     InspectionViewModel viewModel,
     int pointIndex,
@@ -438,13 +584,11 @@ class _InspectionTestPointWidgetState
           mounted &&
           viewModel.currentCollectingPointIndex == pointIndex) {
         try {
-          // 检查是否有选择的设备
           if (selectedDevice == null || selectedDevice!.isEmpty) {
             debugPrint("未选择设备");
             continue;
           }
 
-          // 找到对应的设备组
           final deviceGroupIndex = processor.listDeviceGroupData.indexWhere(
             (device) => device.connectionId == selectedDevice,
           );
@@ -458,8 +602,6 @@ class _InspectionTestPointWidgetState
 
           if (device.data.isNotEmpty) {
             var deviceData = device.data.last;
-
-            // 从 deviceData 提取数值
             final value = deviceData.dValue;
 
             final testData = TestData(
@@ -472,7 +614,6 @@ class _InspectionTestPointWidgetState
               point.data.add(testData);
             });
 
-            // 保存测试数据到数据库
             try {
               await processor.createTestData(
                 point.uId,
@@ -483,9 +624,11 @@ class _InspectionTestPointWidgetState
               debugPrint("测试数据保存成功: ${testData.value}");
             } catch (e) {
               debugPrint("保存测试数据失败: $e");
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(SnackBar(content: Text('保存测试数据失败: $e')));
+              if (mounted) {
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text('保存测试数据失败: $e')));
+              }
             }
           } else {
             debugPrint("设备数据为空");
@@ -497,67 +640,195 @@ class _InspectionTestPointWidgetState
     }
   }
 
-  // 完成巡检（提交）
+  // 完成巡检（提交）- 优化验证
   void _completeInspection(InspectionViewModel viewModel) async {
-    if (viewModel.currentInspection != null) {
-      // 检查是否有测试点
-      if (viewModel.currentInspection!.testPoints.isEmpty) {
-        showDialog(
-          context: context,
-          builder: (BuildContext context) {
-            return AlertDialog(
-              title: Text('提示'),
-              content: Text('至少需要添加一个测试点才能完成巡检！'),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text('确定'),
+    if (viewModel.currentInspection == null) return;
+
+    // 验证信息完整性
+    ValidationResult validation = viewModel.validateInspectionInfo();
+
+    if (!validation.isValid) {
+      // 显示验证错误
+      showDialog(
+        context: context,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            title: const Row(
+              children: [
+                Icon(Icons.warning, color: Colors.orange),
+                SizedBox(width: 8),
+                Text('信息不完整'),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '请完善以下信息后再提交：',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                ...validation.errors.map(
+                  (error) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('• ', style: TextStyle(fontSize: 16)),
+                        Expanded(child: Text(error)),
+                      ],
+                    ),
+                  ),
                 ),
               ],
-            );
-          },
-        );
-        return;
-      }
+            ),
+            actions: [
+              ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('知道了'),
+              ),
+            ],
+          );
+        },
+      );
+      return;
+    }
 
-      bool bSuccess = await viewModel.completeInspection();
-      if (bSuccess) {
+    // 二次确认
+    bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('确认提交'),
+          content: const Text('确定要完成并提交本次巡检吗？提交后将无法修改。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('取消'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('确认提交'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirm != true) return;
+
+    // 显示提交中
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(
+        child: Card(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16),
+                Text('正在提交巡检数据...'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    bool bSuccess = await viewModel.completeInspection();
+
+    if (mounted) {
+      Navigator.of(context).pop(); // 关闭加载对话框
+    }
+
+    if (bSuccess) {
+      if (mounted) {
         showDialog(
           context: context,
           builder: (BuildContext context) {
             return AlertDialog(
-              title: Text('巡检完成'),
-              content: Text('巡检数据已保存成功！'),
+              title: const Row(
+                children: [
+                  Icon(Icons.check_circle, color: Colors.green),
+                  SizedBox(width: 8),
+                  Text('巡检完成'),
+                ],
+              ),
+              content: const Text('巡检数据已保存成功！'),
               actions: [
                 ElevatedButton(
                   onPressed: () {
                     Navigator.of(context).pop();
                   },
-                  child: Text('确定'),
+                  child: const Text('确定'),
                 ),
               ],
             );
           },
         );
-      } else {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('完成巡检失败')));
+      }
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('完成巡检失败，请重试'),
+            backgroundColor: Colors.red,
+          ),
+        );
       }
     }
   }
 
-  // 取消巡检 - 删除当前巡检数据
+  // 取消巡检
   void _cancelInspection(InspectionViewModel viewModel) async {
+    // 确认取消
+    bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('确认取消'),
+        content: const Text('确定要取消本次巡检吗？所有数据将被删除且无法恢复。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('不取消'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('确认取消'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
     bool bSuccess = await viewModel.cancelInspection();
-    if (bSuccess) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('已取消巡检并删除相关数据')));
-    } else {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('取消巡检失败')));
+
+    if (mounted) {
+      if (bSuccess) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('已取消巡检并删除相关数据'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('取消巡检失败'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 }
