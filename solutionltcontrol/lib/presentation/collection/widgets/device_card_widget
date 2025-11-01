@@ -161,7 +161,7 @@ class DeviceCardWidget extends StatelessWidget {
   Widget _buildExpandButton(BuildContext context, bool isExpanded) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-
+final lang = context.watch<LanguageProvider>();
     return InkWell(
       onTap: () => viewModel.toggleDeviceExpansion(device.deviceGroupId),
       child: Container(
@@ -175,7 +175,8 @@ class DeviceCardWidget extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              isExpanded ? '收起详情' : '查看详情',
+              isExpanded ? lang.translate('device_card.collapse_details')
+                  : lang.translate('device_card.view_details'),
               style: theme.textTheme.titleSmall?.copyWith(
                 color: scheme.primary,
                 fontWeight: FontWeight.w600,

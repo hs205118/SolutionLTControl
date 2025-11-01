@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/language_provider.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'dart:math' as math;
 import '../../../services/data/data_processor.dart';
@@ -14,7 +16,7 @@ class DataTableWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-
+    final lang = context.watch<LanguageProvider>();
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 10, 20, 20),
       decoration: BoxDecoration(
@@ -27,16 +29,16 @@ class DataTableWidget extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildTableHeader(context),
-          _buildTableColumnHeaders(context),
+          _buildTableHeader(context, lang),
+          _buildTableColumnHeaders(context, lang),
           _buildTableBody(context),
-          _buildViewMoreButton(context),
+          _buildViewMoreButton(context, lang),
         ],
       ),
     );
   }
 
-  Widget _buildTableHeader(BuildContext context) {
+  Widget _buildTableHeader(BuildContext context, LanguageProvider lang) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
@@ -56,7 +58,7 @@ class DataTableWidget extends StatelessWidget {
               Icon(Icons.table_chart, color: scheme.primary, size: 18),
               const SizedBox(width: 8),
               Text(
-                '历史记录',
+                lang.translate('table.history'),
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: scheme.onSurface,
                   fontWeight: FontWeight.bold,
@@ -73,7 +75,7 @@ class DataTableWidget extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  '${device.data.length}条',
+                  '${device.data.length}${lang.translate('table.records')}',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: scheme.onPrimaryContainer,
                   ),
@@ -91,7 +93,7 @@ class DataTableWidget extends StatelessWidget {
                   );
                 },
                 icon: Icon(Icons.open_in_full, color: scheme.primary, size: 18),
-                tooltip: '全屏查看',
+                tooltip: lang.translate('table.fullscreen'),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
               ),
@@ -102,7 +104,7 @@ class DataTableWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildTableColumnHeaders(BuildContext context) {
+  Widget _buildTableColumnHeaders(BuildContext context, LanguageProvider lang) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
@@ -119,7 +121,7 @@ class DataTableWidget extends StatelessWidget {
           Expanded(
             flex: 2,
             child: Text(
-              '时间',
+              lang.translate('table.header.time'),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurface,
                 fontWeight: FontWeight.w600,
@@ -129,7 +131,7 @@ class DataTableWidget extends StatelessWidget {
           Expanded(
             flex: 1,
             child: Text(
-              '数值',
+              lang.translate('table.header.value'),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurface,
                 fontWeight: FontWeight.w600,
@@ -140,7 +142,7 @@ class DataTableWidget extends StatelessWidget {
           Expanded(
             flex: 1,
             child: Text(
-              '单位',
+              lang.translate('table.header.unit'),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurface,
                 fontWeight: FontWeight.w600,
@@ -157,7 +159,7 @@ class DataTableWidget extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final displayCount = math.min(maxDisplayRows, device.data.length);
-
+    final lang = context.read<LanguageProvider>();
     return Container(
       constraints: const BoxConstraints(maxHeight: 240),
       child: ListView.builder(
@@ -199,7 +201,7 @@ class DataTableWidget extends StatelessWidget {
                       ),
                       if (isLatest)
                         Text(
-                          '最新',
+                          lang.translate('table.latest'),
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: scheme.tertiary,
                           ),
@@ -240,7 +242,7 @@ class DataTableWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildViewMoreButton(BuildContext context) {
+  Widget _buildViewMoreButton(BuildContext context, LanguageProvider lang) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
@@ -267,7 +269,7 @@ class DataTableWidget extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '查看全部记录 (${device.data.length - maxDisplayRows}条更多)',
+                '${lang.translate('table.view_all')} (${device.data.length - maxDisplayRows}${lang.translate('table.more_suffix')})',
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: scheme.primary,
                 ),
