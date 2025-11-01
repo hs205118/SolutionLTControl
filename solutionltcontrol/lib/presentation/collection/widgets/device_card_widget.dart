@@ -14,11 +14,11 @@ class DeviceCardWidget extends StatelessWidget {
   final Animation<double> pulseAnimation;
 
   const DeviceCardWidget({
-    Key? key,
+    super.key,
     required this.device,
     required this.viewModel,
     required this.pulseAnimation,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +33,7 @@ class DeviceCardWidget extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
+            // ignore: deprecated_member_use
             scheme.surface.withOpacity(0.4),
             (theme.brightness == Brightness.dark
                     ? scheme.surfaceVariant
@@ -111,6 +112,7 @@ class DeviceCardWidget extends StatelessWidget {
             animation: pulseAnimation,
             builder: (context, child) {
               final ok = true;
+              // ignore: dead_code
               final dotColor = ok ? scheme.tertiary : scheme.error;
               return Container(
                 width: 12,
