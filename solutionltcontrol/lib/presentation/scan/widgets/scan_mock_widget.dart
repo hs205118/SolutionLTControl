@@ -27,31 +27,34 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
 
   @override
   Widget buildScanningWidget(BuildContext context) {
-    print('[_ScanMockWidgetState] buildScanningWidget called');
+    debugPrint('[_ScanMockWidgetState] buildScanningWidget called');
 
     try {
       final lang = context.watch<LanguageProvider>();
       final settingsConfig = Provider.of<ConfigProvider>(context, listen: true);
-      print('[_ScanMockWidgetState] ConfigProvider obtained');
+      debugPrint('[_ScanMockWidgetState] ConfigProvider obtained');
 
       if (settingsConfig.currentSettingsConfigData.deviceList.isEmpty) {
-        print('[_ScanMockWidgetState] Device list is empty');
+        debugPrint('[_ScanMockWidgetState] Device list is empty');
         return Center(
           child: Padding(
-            padding: EdgeInsets.all(24),
+            padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.warning_amber, size: 48, color: Colors.orange),
-                SizedBox(height: 16),
+                const Icon(Icons.warning_amber, size: 48, color: Colors.orange),
+                const SizedBox(height: 16),
                 Text(
                   lang.translate('mock.no_device_config'),
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
                 Text(
                   lang.translate('mock.add_device_config_hint'),
-                  style: TextStyle(color: Colors.grey),
+                  style: const TextStyle(color: Colors.grey),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -67,7 +70,7 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
           children: [
             Text(
               lang.translate('mock.title'),
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
 
@@ -81,7 +84,7 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
                   : null,
               hint: Text(lang.translate('mock.select_device_type')),
               decoration: InputDecoration(
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
                 labelText: lang.translate('mock.device_type_label'),
               ),
               items: settingsConfig.currentSettingsConfigData.deviceList.map((
@@ -102,7 +105,7 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
               value: selectedUnitConfig,
               hint: Text(lang.translate('mock.select_unit_config')),
               decoration: InputDecoration(
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
                 labelText: lang.translate('mock.unit_config_label'),
               ),
               items:
@@ -134,12 +137,12 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
                     ? Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          SizedBox(
+                          const SizedBox(
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
-                          SizedBox(width: 8),
+                          const SizedBox(width: 8),
                           Text(lang.translate('common.connecting_ellipsis')),
                         ],
                       )
@@ -153,8 +156,8 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
         ),
       );
     } catch (e, stackTrace) {
-      print('[_ScanMockWidgetState] Error in buildScanningWidget: $e');
-      print('[_ScanMockWidgetState] StackTrace: $stackTrace');
+      debugPrint('[_ScanMockWidgetState] Error in buildScanningWidget: $e');
+      debugPrint('[_ScanMockWidgetState] StackTrace: $stackTrace');
       final lang = context.watch<LanguageProvider>();
       return Center(
         child: Padding(
@@ -166,7 +169,10 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
               const SizedBox(height: 16),
               Text(
                 lang.translate('scan.page_load_failed'),
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -182,7 +188,7 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
   }
 
   Future<void> _connect() async {
-    print('[_ScanMockWidgetState] _connect called');
+    debugPrint('[_ScanMockWidgetState] _connect called');
     final lang = context.read<LanguageProvider>();
     if (selectedDeviceConfig == null) {
       showMessage(lang.translate('mock.please_select_device_type'));
@@ -213,19 +219,19 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
       _isConnecting = true;
     });
     String strDeviceId;
-    final deviceCode = selectedDeviceConfig?.deviceCode?.toString();
-    final unitCode = selectedUnitConfig?.unitCode?.toString();
+    final deviceCode = selectedDeviceConfig?.deviceCode.toString();
+    final unitCode = selectedUnitConfig?.unitCode.toString();
     if (deviceCode != null &&
         deviceCode.isNotEmpty &&
         unitCode != null &&
         unitCode.isNotEmpty) {
-      strDeviceId = '${deviceCode}_${unitCode}';
+      strDeviceId = '${deviceCode}_$unitCode';
     } else {
       // 若只有一个存在则返回那个值，两个都不存在则返回空字符串
       strDeviceId = deviceCode ?? unitCode ?? '';
     }
     try {
-      print('[_ScanMockWidgetState] Creating GenericCommManager...');
+      debugPrint('[_ScanMockWidgetState] Creating GenericCommManager...');
       final newManager = GenericCommManager(
         type: DeviceType.mock,
         deviceId: strDeviceId,
@@ -237,9 +243,9 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
         },
       );
 
-      print('[_ScanMockWidgetState] Adding manager to multi...');
+      debugPrint('[_ScanMockWidgetState] Adding manager to multi...');
       bool success = await widget.multi.addManager(newManager);
-      print('[_ScanMockWidgetState] addManager result: $success');
+      debugPrint('[_ScanMockWidgetState] addManager result: $success');
 
       if (success) {
         showMessage(lang.translate('mock.connect_success'));
@@ -258,8 +264,8 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
             builder: (context) => AlertDialog(
               title: Row(
                 children: [
-                  Icon(Icons.warning, color: Colors.orange),
-                  SizedBox(width: 8),
+                  const Icon(Icons.warning, color: Colors.orange),
+                  const SizedBox(width: 8),
                   Text(lang.translate('ble.connect_failed_title')),
                 ],
               ),
@@ -278,8 +284,8 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
         }
       }
     } catch (e, stackTrace) {
-      print('[_ScanMockWidgetState] Error in _connect: $e');
-      print('[_ScanMockWidgetState] StackTrace: $stackTrace');
+      debugPrint('[_ScanMockWidgetState] Error in _connect: $e');
+      debugPrint('[_ScanMockWidgetState] StackTrace: $stackTrace');
       showMessage('${lang.translate('mock.connect_failed_prefix')}$e');
 
       // 显示详细错误对话框
@@ -289,8 +295,8 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
           builder: (context) => AlertDialog(
             title: Row(
               children: [
-                Icon(Icons.error_outline, color: Colors.red),
-                SizedBox(width: 8),
+                const Icon(Icons.error_outline, color: Colors.red),
+                const SizedBox(width: 8),
                 Text(lang.translate('ble.connect_error_title')),
               ],
             ),
