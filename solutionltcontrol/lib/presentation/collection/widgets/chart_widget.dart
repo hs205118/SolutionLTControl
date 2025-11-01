@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/language_provider.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'dart:math' as math;
 import '../../../services/data/data_processor.dart';
@@ -27,7 +29,7 @@ class _ChartWidgetState extends State<ChartWidget> {
     final chartState = widget.viewModel.getChartViewState(
       widget.device.deviceGroupId,
     );
-
+    final lang = context.watch<LanguageProvider>();
     return Container(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -37,7 +39,7 @@ class _ChartWidgetState extends State<ChartWidget> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '数值趋势曲线',
+                lang.translate('chart.title'),
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: scheme.onSurface,
                   fontWeight: FontWeight.bold,
@@ -46,7 +48,7 @@ class _ChartWidgetState extends State<ChartWidget> {
               Row(
                 children: [
                   Text(
-                    '最近${widget.device.data.length}条',
+                    '${lang.translate('chart.latest')}${widget.device.data.length}${lang.translate('table.records')}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -66,7 +68,7 @@ class _ChartWidgetState extends State<ChartWidget> {
                       );
                     },
                     icon: Icon(Icons.fullscreen, color: scheme.primary),
-                    tooltip: '全屏查看',
+                    tooltip: lang.translate('chart.fullscreen'),
                   ),
                 ],
               ),
@@ -79,7 +81,7 @@ class _ChartWidgetState extends State<ChartWidget> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '双指缩放查看 · 单指滑动浏览',
+                lang.translate('chart.gesture_hint'),
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: scheme.onSurfaceVariant.withOpacity(0.6),
                 ),
@@ -93,7 +95,7 @@ class _ChartWidgetState extends State<ChartWidget> {
                 },
                 icon: Icon(Icons.refresh, size: 14, color: scheme.primary),
                 label: Text(
-                  '重置',
+                  lang.translate('chart.reset'),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: scheme.primary,
                   ),
@@ -173,6 +175,7 @@ class _ChartWidgetState extends State<ChartWidget> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final data = widget.device.data;
+    final lang = context.read<LanguageProvider>();
 
     if (data.isEmpty) return const SizedBox.shrink();
 
@@ -186,7 +189,7 @@ class _ChartWidgetState extends State<ChartWidget> {
           ),
         ),
         Text(
-          '时间',
+          lang.translate('table.header.time'),
           style: theme.textTheme.labelSmall?.copyWith(
             color: scheme.onSurfaceVariant,
           ),

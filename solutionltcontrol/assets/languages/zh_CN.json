@@ -220,7 +220,17 @@
   "table.no_match": "没有找到匹配的记录",
   "table.header.time": "时间",
   "table.header.value": "数值",
-  "table.header.unit": "单位"
+  "table.header.unit": "单位",
+  
+  "page_device_chart_widget":"start",
+  "chart.title": "数值趋势曲线",
+  "chart.latest": "最近",
+  "chart.fullscreen": "全屏查看",
+  "chart.gesture_hint": "双指缩放查看 · 单指滑动浏览",
+  "chart.reset": "重置",
+  "table.records": "条",
+  "table.header.time": "时间"
+
 
 
 

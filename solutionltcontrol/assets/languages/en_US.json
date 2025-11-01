@@ -222,6 +222,16 @@
   "table.no_match": "No matching records",
   "table.header.time": "Time",
   "table.header.value": "Value",
-  "table.header.unit": "Unit"
+  "table.header.unit": "Unit",
+  
+  "page_device_chart_widget":"start",
+  "chart.title": "Trend Curve",
+  "chart.latest": "Latest",
+  "chart.fullscreen": "Fullscreen",
+  "chart.gesture_hint": "Pinch to zoom · Drag to pan",
+  "chart.reset": "Reset",
+  "table.records": "records",
+  "table.header.time": "Time"
+
 
 }
