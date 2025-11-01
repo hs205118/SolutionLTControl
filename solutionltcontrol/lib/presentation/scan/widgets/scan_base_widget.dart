@@ -541,6 +541,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   @protected
   void refreshConnectedDevices() {
+    debugPrint('[$runtimeType] refreshConnectedDevices 开始');
     try {
       final connectedList = widget.multi.getManager(
         deviceType,
@@ -551,14 +552,21 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
         CommStatus.stoped,
       );
 
+      debugPrint('[$runtimeType] 找到 ${connectedList.length} 个已连接设备');
+      debugPrint('[$runtimeType] 找到 ${stoppedList.length} 个已暂停设备');
+
       setState(() {
         connectedDevices = [...connectedList, ...stoppedList];
       });
 
       _attachAllManagers();
+
+      debugPrint(
+        '[$runtimeType] refreshConnectedDevices 完成，当前列表: ${connectedDevices.length} 个设备',
+      );
     } catch (e, stackTrace) {
-      print('[$runtimeType] Error in refreshConnectedDevices: $e');
-      print('[$runtimeType] StackTrace: $stackTrace');
+      debugPrint('[$runtimeType] Error in refreshConnectedDevices: $e');
+      debugPrint('[$runtimeType] StackTrace: $stackTrace');
       showMessage("刷新设备列表失败: $e");
     }
   }
@@ -604,14 +612,20 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
           try {
             if (!mounted) return;
 
+            debugPrint(
+              '[_attachManager] 收到连接事件: connected=${ev.connected}, device=${_getDeviceDisplayName(mgr)}',
+            );
+
             setConnected(mgr);
 
             if (ev.connected) {
-              // 连接成功：立即刷新设备列表并显示提示
+              // 连接成功：立即刷新设备列表
+              debugPrint('[_attachManager] 设备已连接，刷新列表');
               refreshConnectedDevices();
               showMessage('${_getDeviceDisplayName(mgr)} 已连接');
             } else if (!ev.connected) {
               // 断开连接：刷新设备列表
+              debugPrint('[_attachManager] 设备已断开，刷新列表');
               refreshConnectedDevices();
 
               if (ev.disconnectByRemote == true) {
@@ -643,6 +657,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
         },
       );
       _mgrSubs[mgr] = sub;
+      debugPrint('[_attachManager] 订阅成功: ${_getDeviceDisplayName(mgr)}');
     } catch (e) {
       debugPrint('[_attachManager] attach failed: $e');
     }

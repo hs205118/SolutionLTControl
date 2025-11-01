@@ -31,8 +31,15 @@ class MultiCommManager extends ChangeNotifier {
     if (bSuccess) {
       return true;
     }
-    //如果启动失败，移除这个对象
+    //如果启动失败，不仅要移除，还要清理连接
     _managers.remove(manager);
+
+    // 建议添加：尝试断开底层连接
+    try {
+      await manager.disconnect(); // 确保底层蓝牙也断开
+    } catch (e) {
+      debugPrint('清理失败的连接时出错: $e');
+    }
     return false;
   }
 
