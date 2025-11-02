@@ -6,6 +6,7 @@ import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'package:solutionltcontrol/data/repositories/alarm_config.dart';
 import 'dart:async';
 import '../../../../services/data/data_processor.dart';
+import '../utils/display_utils.dart';
 
 class TableDetailPage extends StatefulWidget {
   final DeviceGroupData device;
@@ -75,40 +76,6 @@ class _TableDetailPageState extends State<TableDetailPage> {
     }
 
     return data;
-  }
-
-  // 辅助方法：根据告警配置获取颜色
-  Color _getAlarmColor(double value, AlarmConfig? config, ColorScheme scheme) {
-    if (config == null) {
-      return scheme.onSurface; // 默认颜色
-    }
-
-    // 检查是否超过最大值
-    if (config.enableMaxAlarm && value >= config.maxValue) {
-      return _parseColor(config.maxAlarmColor, scheme.error);
-    }
-
-    // 检查是否低于最小值
-    if (config.enableMinAlarm && value <= config.minValue) {
-      return _parseColor(config.minAlarmColor, scheme.primary);
-    }
-
-    return scheme.onSurface; // 正常范围内的颜色
-  }
-
-  // 解析颜色字符串
-  Color _parseColor(String colorStr, Color defaultColor) {
-    try {
-      final hexColor = colorStr.replaceAll('#', '');
-      if (hexColor.length == 6) {
-        return Color(int.parse('FF$hexColor', radix: 16));
-      } else if (hexColor.length == 8) {
-        return Color(int.parse(hexColor, radix: 16));
-      }
-    } catch (e) {
-      // 解析失败返回默认颜色
-    }
-    return defaultColor;
   }
 
   @override
@@ -411,7 +378,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
 
     // 如果提供了statValue，使用告警颜色，否则使用默认颜色
     final valueColor = statValue != null
-        ? _getAlarmColor(statValue, config, scheme)
+        ? getAlarmColor(statValue, config, scheme)
         : defaultColor;
 
     return Column(
@@ -535,7 +502,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                 final alarmConfig = configStorageProvider.getAlarmConfig(
                   record.mtypeCode,
                 );
-                final valueColor = _getAlarmColor(
+                final valueColor = getAlarmColor(
                   record.dValue,
                   alarmConfig,
                   scheme,
