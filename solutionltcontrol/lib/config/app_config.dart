@@ -8,12 +8,22 @@ class AppConfig {
   AppConfig._privateConstructor();
   static final AppConfig instance = AppConfig._privateConstructor();
 
+  //这个地址是固定的，不管任何用户这个地址都相同，不然没法登录
+  static const String _urlServerKey = 'url_server';
+  //String _urlServer = 'http://localhost:37297';
+  String _urlServer = 'http://8.148.231.141:6688';
+  String get urlServer => _urlServer;
+  Future<void> setUrlServer(String url) async {
+    _urlServer = url;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_urlServerKey, url);
+  }
+
   // 内存缓存
   String _languageCode = '';
   String _configLanguageCode = '';
   int _themeIndex = 0;
-  //String _urlServer = 'http://localhost:37297';
-  String _urlServer = 'http://8.148.231.141:6688';
+
   bool _syncData = false;
 
   //默认一个
@@ -39,7 +49,7 @@ class AppConfig {
         : configLanguageCode;
 
     _themeIndex = prefs.getInt('app_theme') ?? _themeIndex;
-    _urlServer = prefs.getString('url_server') ?? _urlServer;
+    _urlServer = prefs.getString(_urlServerKey) ?? _urlServer;
 
     _syncData = prefs.getBool('sync_data') ?? _syncData;
     _deviceQuantity = prefs.getInt('device_quantity') ?? _deviceQuantity;
@@ -51,7 +61,6 @@ class AppConfig {
   String get languageCode => _languageCode;
   String get configLanguageCode => _configLanguageCode;
   int get themeIndex => _themeIndex;
-  String get urlServer => _urlServer;
 
   bool get syncData => _syncData;
   int get deviceQuantity => _deviceQuantity;
@@ -75,12 +84,6 @@ class AppConfig {
     _themeIndex = index;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('app_theme', index);
-  }
-
-  Future<void> setUrlServer(String url) async {
-    _urlServer = url;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('url_server', url);
   }
 
   Future<void> setSyncData(bool syncData) async {
