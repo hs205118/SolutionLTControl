@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/config_storage_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
+import 'package:solutionltcontrol/data/repositories/alarm_config.dart';
 import 'dart:async';
 import '../../../../services/data/data_processor.dart';
 
@@ -75,6 +77,40 @@ class _TableDetailPageState extends State<TableDetailPage> {
     return data;
   }
 
+  // 辅助方法：根据告警配置获取颜色
+  Color _getAlarmColor(double value, AlarmConfig? config, ColorScheme scheme) {
+    if (config == null) {
+      return scheme.onSurface; // 默认颜色
+    }
+
+    // 检查是否超过最大值
+    if (config.enableMaxAlarm && value >= config.maxValue) {
+      return _parseColor(config.maxAlarmColor, scheme.error);
+    }
+
+    // 检查是否低于最小值
+    if (config.enableMinAlarm && value <= config.minValue) {
+      return _parseColor(config.minAlarmColor, scheme.primary);
+    }
+
+    return scheme.onSurface; // 正常范围内的颜色
+  }
+
+  // 解析颜色字符串
+  Color _parseColor(String colorStr, Color defaultColor) {
+    try {
+      final hexColor = colorStr.replaceAll('#', '');
+      if (hexColor.length == 6) {
+        return Color(int.parse('FF$hexColor', radix: 16));
+      } else if (hexColor.length == 8) {
+        return Color(int.parse(hexColor, radix: 16));
+      }
+    } catch (e) {
+      // 解析失败返回默认颜色
+    }
+    return defaultColor;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -85,6 +121,8 @@ class _TableDetailPageState extends State<TableDetailPage> {
         : widget.device.data.last;
     final filteredData = _filteredAndSortedData;
     final lang = context.watch<DownloadLanguageProvider>();
+    final configStorageProvider = context.watch<ConfigStorageProvider>();
+    final alarmConfig = configStorageProvider.getAlarmConfig(vLast.dtypeCode);
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
@@ -230,24 +268,36 @@ class _TableDetailPageState extends State<TableDetailPage> {
                       lang.translate('table.stat.total_records'),
                       '${device.data.length}',
                       Icons.storage,
+                      scheme.onPrimaryContainer,
+                      alarmConfig,
+                      null,
                     ),
                     _buildStatItem(
                       context,
                       lang.translate('table.stat.max'),
-                      device.stats.max.toStringAsFixed(2),
+                      device.stats.max.toStringAsFixed(vLast.nDecimalPlaces),
                       Icons.trending_up,
+                      scheme.onPrimaryContainer,
+                      alarmConfig,
+                      device.stats.max,
                     ),
                     _buildStatItem(
                       context,
                       lang.translate('table.stat.min'),
-                      device.stats.min.toStringAsFixed(2),
+                      device.stats.min.toStringAsFixed(vLast.nDecimalPlaces),
                       Icons.trending_down,
+                      scheme.onPrimaryContainer,
+                      alarmConfig,
+                      device.stats.min,
                     ),
                     _buildStatItem(
                       context,
                       lang.translate('table.stat.avg'),
-                      device.stats.avg.toStringAsFixed(2),
+                      device.stats.avg.toStringAsFixed(vLast.nDecimalPlaces),
                       Icons.show_chart,
+                      scheme.onPrimaryContainer,
+                      alarmConfig,
+                      device.stats.avg,
                     ),
                   ],
                 ),
@@ -352,13 +402,21 @@ class _TableDetailPageState extends State<TableDetailPage> {
     String label,
     String value,
     IconData icon,
+    Color defaultColor,
+    AlarmConfig? config,
+    double? statValue,
   ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
+    // 如果提供了statValue，使用告警颜色，否则使用默认颜色
+    final valueColor = statValue != null
+        ? _getAlarmColor(statValue, config, scheme)
+        : defaultColor;
+
     return Column(
       children: [
-        Icon(icon, color: scheme.onPrimaryContainer, size: 24),
+        Icon(icon, color: defaultColor, size: 24),
         const SizedBox(height: 8),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 300),
@@ -369,7 +427,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
             value,
             key: ValueKey(value),
             style: theme.textTheme.titleLarge?.copyWith(
-              color: scheme.onPrimaryContainer,
+              color: valueColor,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -378,7 +436,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
         Text(
           label,
           style: theme.textTheme.labelSmall?.copyWith(
-            color: scheme.onPrimaryContainer.withOpacity(0.8),
+            color: defaultColor.withOpacity(0.8),
           ),
         ),
       ],
@@ -393,6 +451,8 @@ class _TableDetailPageState extends State<TableDetailPage> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final lang = context.read<DownloadLanguageProvider>();
+
+    final configStorageProvider = context.watch<ConfigStorageProvider>();
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       decoration: BoxDecoration(
@@ -471,6 +531,16 @@ class _TableDetailPageState extends State<TableDetailPage> {
                 final isMax = record.dValue == device.stats.max;
                 final isMin = record.dValue == device.stats.min;
 
+                // 查找对应的告警配置
+                final alarmConfig = configStorageProvider.getAlarmConfig(
+                  record.mtypeCode,
+                );
+                final valueColor = _getAlarmColor(
+                  record.dValue,
+                  alarmConfig,
+                  scheme,
+                );
+
                 return Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -523,14 +593,13 @@ class _TableDetailPageState extends State<TableDetailPage> {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            record.dValue.toStringAsFixed(2),
+                            record.dValue.toStringAsFixed(
+                              record.nDecimalPlaces,
+                            ),
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              color: isMax
-                                  ? scheme.onErrorContainer
-                                  : isMin
-                                  ? scheme.onPrimaryContainer
-                                  : scheme.onSurface,
-                              fontWeight: (isMax || isMin)
+                              color: valueColor,
+                              fontWeight:
+                                  (isMax || isMin || alarmConfig != null)
                                   ? FontWeight.bold
                                   : FontWeight.normal,
                             ),

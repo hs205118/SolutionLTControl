@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/data/repositories/alarm_config.dart';
 
+import '../../../config/config_storage_provider.dart';
 import '../../../services/data/data_processor.dart';
 
 class RealtimeDataWidget extends StatelessWidget {
@@ -10,13 +11,58 @@ class RealtimeDataWidget extends StatelessWidget {
 
   const RealtimeDataWidget({Key? key, required this.device}) : super(key: key);
 
+  // 辅助方法：根据告警配置获取颜色
+  Color _getAlarmColor(
+    double value,
+    AlarmConfig? config,
+    ColorScheme scheme,
+    ThemeData theme,
+  ) {
+    if (config == null) {
+      return scheme.onSurface; // 默认颜色
+    }
+
+    // 检查是否超过最大值
+    if (config.enableMaxAlarm && value >= config.maxValue) {
+      return _parseColor(config.maxAlarmColor, scheme.error);
+    }
+
+    // 检查是否低于最小值
+    if (config.enableMinAlarm && value <= config.minValue) {
+      return _parseColor(config.minAlarmColor, scheme.primary);
+    }
+
+    return scheme.onSurface; // 正常范围内的颜色
+  }
+
+  // 解析颜色字符串
+  Color _parseColor(String colorStr, Color defaultColor) {
+    try {
+      final hexColor = colorStr.replaceAll('#', '');
+      if (hexColor.length == 6) {
+        return Color(int.parse('FF$hexColor', radix: 16));
+      } else if (hexColor.length == 8) {
+        return Color(int.parse(hexColor, radix: 16));
+      }
+    } catch (e) {
+      // 解析失败返回默认颜色
+    }
+    return defaultColor;
+  }
+
+  // 根据小数位数格式化数值
+  String _formatValue(double value, int decimalPlaces) {
+    return value.toStringAsFixed(decimalPlaces);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final vLast = device.data.isNotEmpty ? device.data.last : null;
     final lang = context.watch<DownloadLanguageProvider>();
-    final alarmConfig = context.watch<AlarmConfig>();
+    final configStorageProvider = context.watch<ConfigStorageProvider>();
+
     if (vLast == null) {
       return Container(
         padding: const EdgeInsets.all(20),
@@ -30,6 +76,13 @@ class RealtimeDataWidget extends StatelessWidget {
         ),
       );
     }
+
+    // 查找对应的告警配置
+    final config = configStorageProvider.getAlarmConfig(vLast.mtypeCode);
+    final realtimeColor = _getAlarmColor(vLast.dValue, config, scheme, theme);
+    final maxColor = _getAlarmColor(device.stats.max, config, scheme, theme);
+    final minColor = _getAlarmColor(device.stats.min, config, scheme, theme);
+    final avgColor = _getAlarmColor(device.stats.avg, config, scheme, theme);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -84,9 +137,9 @@ class RealtimeDataWidget extends StatelessWidget {
                     textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
-                        vLast.dValue.toStringAsFixed(2),
+                        _formatValue(vLast.dValue, vLast.nDecimalPlaces),
                         style: theme.textTheme.displaySmall?.copyWith(
-                          color: scheme.onSurface,
+                          color: realtimeColor,
                           fontSize: 48,
                           fontWeight: FontWeight.bold,
                         ),
@@ -95,7 +148,7 @@ class RealtimeDataWidget extends StatelessWidget {
                       Text(
                         vLast.unitName,
                         style: theme.textTheme.titleMedium?.copyWith(
-                          color: scheme.onSurface,
+                          color: realtimeColor,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -133,8 +186,8 @@ class RealtimeDataWidget extends StatelessWidget {
                       child: _buildStatItem(
                         context,
                         lang.translate('table.stat.max'),
-                        device.stats.max.toStringAsFixed(2),
-                        scheme.error,
+                        _formatValue(device.stats.max, vLast.nDecimalPlaces),
+                        maxColor,
                       ),
                     ),
                     Container(width: 1, height: 40, color: theme.dividerColor),
@@ -142,8 +195,8 @@ class RealtimeDataWidget extends StatelessWidget {
                       child: _buildStatItem(
                         context,
                         lang.translate('table.stat.min'),
-                        device.stats.min.toStringAsFixed(2),
-                        scheme.primary,
+                        _formatValue(device.stats.min, vLast.nDecimalPlaces),
+                        minColor,
                       ),
                     ),
                   ],
@@ -159,8 +212,8 @@ class RealtimeDataWidget extends StatelessWidget {
                       child: _buildStatItem(
                         context,
                         lang.translate('table.stat.avg'),
-                        device.stats.avg.toStringAsFixed(2),
-                        scheme.secondary,
+                        _formatValue(device.stats.avg, vLast.nDecimalPlaces),
+                        avgColor,
                       ),
                     ),
                     Container(width: 1, height: 40, color: theme.dividerColor),

@@ -94,4 +94,11 @@ class ConfigStorageProvider extends UserAwareProvider {
       return false;
     }
   }
+
+  AlarmConfig? getAlarmConfig(int nDeviceCode) {
+    for (final cfg in _listAlarmConfig) {
+      if (cfg.deviceCode == nDeviceCode) return cfg;
+    }
+    return null;
+  }
 }
