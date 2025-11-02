@@ -416,7 +416,7 @@ class AppDatabase {
     }
 
     final result = await db.rawQuery(
-      'SELECT COUNT(*) as count FROM data_collection_records WHERE $whereClause',
+      'SELECT COUNT(*) as count FROM DataCollectionRecord WHERE $whereClause',
       whereArgs,
     );
 
@@ -453,7 +453,7 @@ class AppDatabase {
     }
 
     final result = await db.rawQuery(
-      'SELECT COUNT(*) as count FROM data_inspection_records WHERE $whereClause',
+      'SELECT COUNT(*) as count FROM DataInspectionRecord WHERE $whereClause',
       whereArgs,
     );
 
@@ -494,7 +494,7 @@ class AppDatabase {
 
     // 查询主记录（分页）
     final recordMaps = await db.query(
-      'data_inspection_records',
+      'DataInspectionRecord',
       where: whereClause,
       whereArgs: whereArgs,
       orderBy: 'inspectionTime DESC',
