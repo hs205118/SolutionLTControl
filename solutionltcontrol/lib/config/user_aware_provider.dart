@@ -18,13 +18,14 @@ abstract class UserAwareProvider extends ChangeNotifier {
   bool get isLoggedIn => _isLoggedIn;
 
   /// 获取存储键名（自动添加用户前缀）
-  bool _isLogin() {
+  @protected
+  bool isLogin() {
     return (_isLoggedIn && _currentUsername != null);
   }
 
   /// 获取存储键名（自动添加用户前缀）
   String _getStorageKey(String baseKey) {
-    if (_isLoggedIn && _currentUsername != null) {
+    if (isLogin()) {
       return '$_userPrefix${_currentUsername}_$baseKey';
     }
     return '$_guestPrefix$baseKey';
@@ -51,7 +52,7 @@ abstract class UserAwareProvider extends ChangeNotifier {
       throw UnsupportedError('Unsupported type $T');
     }
 
-    if (_isLogin()) {
+    if (isLogin()) {
       //加载当前用户的，如果当前用户的没有配置则取读取未登录状态的数据
       final v = readTyped(_getStorageKeyLogined(key));
       if (v != null) return v;
@@ -62,7 +63,7 @@ abstract class UserAwareProvider extends ChangeNotifier {
   /// 通用保存（保存到当前“作用域”：登录用户或游客）
   Future<void> saveValue<T>(String key, T value) async {
     final prefs = await SharedPreferences.getInstance();
-    final fullKey = _isLogin()
+    final fullKey = isLogin()
         ? _getStorageKeyLogined(key)
         : _getStorageKeyUnLogin(key);
 
@@ -84,7 +85,7 @@ abstract class UserAwareProvider extends ChangeNotifier {
   /// 通用保存（保存到当前“作用域”：登录用户或游客）
   Future<void> removeValue<T>(String key) async {
     final prefs = await SharedPreferences.getInstance();
-    final fullKey = _isLogin()
+    final fullKey = isLogin()
         ? _getStorageKeyLogined(key)
         : _getStorageKeyUnLogin(key);
     await prefs.remove(fullKey);

@@ -5,31 +5,62 @@ class UserConfigProvider extends UserAwareProvider {
   ///是否允许启用巡检
   static const String _enableInspectionKey = 'enable_inspection';
 
-  bool _enableInspection = true;
+  ///允许同时连接的设备数量
+  static const String _deviceQuantityKey = 'device_quantity';
 
-  bool get enableInspection => _enableInspection;
+  bool _enableInspection = true;
+  //默认一个
+  int _deviceQuantity = 1;
+
+  //bool get enableInspection => _enableInspection;
+  //int get deviceQuantity => _deviceQuantity;
 
   Future<void> initialize() async {
     await initializeUser();
-    _enableInspection =
-        await getValue(_enableInspectionKey) ?? _enableInspection;
+    await initializeValue();
   }
 
   @override
   Future<void> onUserChanged() async {
-    // 用户切换时重新加载配置
-    final value = await getValue(_enableInspectionKey);
-    _enableInspection = value ?? true;
+    await initializeValue();
+  }
+
+  Future<void> initializeValue() async {
+    //此处只是登录后的值，没登录直接返回的是false
+    _enableInspection = await getValue<bool>(_enableInspectionKey) ?? true;
+    //没登录直接返回的是1
+    _deviceQuantity = await getValue<int>(_deviceQuantityKey) ?? 1;
   }
 
   Future<void> setEnableInspection(bool enableInspection) async {
     _enableInspection = enableInspection;
-    await saveValue(_enableInspectionKey, _enableInspection);
+    await saveValue<bool>(_enableInspectionKey, _enableInspection);
+    notifyListeners();
+  }
+
+  Future<void> setDeviceQuantity(int quantity) async {
+    _deviceQuantity = quantity;
+    await saveValue<int>(_deviceQuantityKey, _deviceQuantity);
     notifyListeners();
   }
 
   Future<bool> getEnableInspection() async {
+    if (!isLogin()) {
+      //只要没登录就不允许巡检
+      return false;
+    }
     return _enableInspection;
+  }
+
+  int getDeviceQuantity() {
+    if (!isLogin()) {
+      //只要没登录就默认1个
+      return 1;
+    }
+    if (_deviceQuantity < 0) {
+      return 9999;
+    }
+    return _deviceQuantity;
   }
 
   bool getShowInspectionFeatures(bool bLogin) {
