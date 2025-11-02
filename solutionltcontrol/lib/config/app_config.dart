@@ -1,6 +1,3 @@
-import 'dart:ui';
-import 'dart:ui' as ui;
-
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppConfig {
@@ -21,38 +18,9 @@ class AppConfig {
 
   // 内存缓存
 
-  String _configLanguageCode = '';
-
   // SharedPreferences 初始化
   Future<void> init() async {
-    await setConfigLanguageCode('');
-
     final prefs = await SharedPreferences.getInstance();
-    //如果配置数据没有则根据操作系统获取默认语言
-    final languageCode = prefs.getString('language_code');
-    String strDefaultLanguageCode = "zh_CN";
-
-    final configLanguageCode = prefs.getString('config_language_code');
-    _configLanguageCode =
-        (configLanguageCode == null || configLanguageCode.isEmpty)
-        ? strDefaultLanguageCode
-        : configLanguageCode;
-
     _urlServer = prefs.getString(_urlServerKey) ?? _urlServer;
-  }
-
-  // --------------------
-  // Getter
-  // --------------------
-  String get configLanguageCode => _configLanguageCode;
-
-  // --------------------
-  // Setter（同时写入 SharedPreferences）
-  // --------------------
-
-  Future<void> setConfigLanguageCode(String configLangaugeCode) async {
-    _configLanguageCode = configLangaugeCode;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('config_language_code', configLangaugeCode);
   }
 }

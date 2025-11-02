@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import '../core/utils/log.dart';
-import 'app_config.dart';
 import 'download_base_provider.dart';
 import 'download_base_pack.dart';
 import 'dart:convert';
@@ -39,11 +38,11 @@ class LanguageProvider extends DownloadBaseProvider<LanguagePack> {
   }
 
   @override
-  bool setCurrentLanguageCode(
+  Future<bool> setCurrentLanguageCode(
     String curLanguageCode,
     UserConfigProvider userConfigProvider,
-  ) {
-    userConfigProvider.setLanguage(curLanguageCode);
+  ) async {
+    await userConfigProvider.setLanguageCode(curLanguageCode);
     return true;
   }
 
