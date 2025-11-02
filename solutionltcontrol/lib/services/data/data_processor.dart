@@ -223,4 +223,9 @@ class SimpleDataProcessor extends ChangeNotifier {
   Future<void> deleteInspection(String inspectionId) async {
     await storage.deleteInspection(inspectionId);
   }
+
+  //删除巡检测试点
+  Future<bool> deleteInspectionTestPoint(String testPointId) async {
+    return await storage.deleteInspectionTestPoint(testPointId);
+  }
 }

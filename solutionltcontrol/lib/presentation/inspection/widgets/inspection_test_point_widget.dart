@@ -247,6 +247,23 @@ class _InspectionTestPointWidgetState
                   ),
                   child: Text(point.isCollecting ? '停止采集' : '开始采集'),
                 ),
+                const SizedBox(width: 8),
+                // 删除测试点按钮
+                OutlinedButton.icon(
+                  onPressed: () => _confirmDeleteTestPoint(viewModel, index),
+                  icon: const Icon(Icons.delete, size: 16, color: Colors.red),
+                  label: const Text(
+                    '删除',
+                    style: TextStyle(fontSize: 12, color: Colors.red),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
+                    side: const BorderSide(color: Colors.red),
+                  ),
+                ),
                 IconButton(
                   icon: Icon(
                     point.isExpanded ? Icons.expand_less : Icons.expand_more,
@@ -541,6 +558,133 @@ class _InspectionTestPointWidgetState
         _collectDataFromDevice(viewModel, pointIndex);
       }
     });
+  }
+
+  // 确认删除测试点
+  Future<void> _confirmDeleteTestPoint(
+    InspectionViewModel viewModel,
+    int index,
+  ) async {
+    final point = viewModel.currentInspection!.testPoints[index];
+    final int dataCount = point.data.length;
+
+    final bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('确认删除测试点'),
+        content: Text(
+          '确定要删除测试点 "${point.name}" 吗？\n将一并删除其 ${dataCount} 条测试数据。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true && mounted) {
+      await _deleteTestPoint(viewModel, index);
+    }
+  }
+
+  // 删除测试点及其数据
+  Future<void> _deleteTestPoint(
+    InspectionViewModel viewModel,
+    int index,
+  ) async {
+    final processor = viewModel.currentProcessor;
+    final point = viewModel.currentInspection!.testPoints[index];
+
+    // 如果正在采集该点，先停止
+    if (viewModel.currentCollectingPointIndex == index) {
+      setState(() {
+        point.isCollecting = false;
+        viewModel.currentCollectingPointIndex = null;
+      });
+    }
+
+    // 可选：显示简单的加载提示
+    BuildContext? dialogCtx;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) {
+        dialogCtx = c;
+        return const Center(
+          child: Card(
+            child: Padding(
+              padding: EdgeInsets.all(20),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  SizedBox(width: 12),
+                  Text('正在删除...'),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    bool ok = true;
+    String? err;
+    try {
+      // 删除该测试点的所有测试数据
+      ok = await processor.deleteInspectionTestPoint(point.uId);
+
+      if (!mounted) return;
+      setState(() {
+        viewModel.currentInspection!.testPoints.removeAt(index);
+        // 调整采集索引
+        if (viewModel.currentCollectingPointIndex != null) {
+          if (viewModel.currentCollectingPointIndex! > index) {
+            viewModel.currentCollectingPointIndex =
+                viewModel.currentCollectingPointIndex! - 1;
+          } else if (viewModel.currentCollectingPointIndex == index) {
+            viewModel.currentCollectingPointIndex = null;
+          }
+        }
+      });
+    } catch (e) {
+      ok = false;
+      err = e.toString();
+    } finally {
+      // 关闭加载提示
+      try {
+        if (dialogCtx != null) {
+          Navigator.of(dialogCtx!, rootNavigator: true).pop();
+        } else {
+          Navigator.of(context, rootNavigator: true).pop();
+        }
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+    if (ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('测试点已删除'), duration: Duration(seconds: 1)),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('删除测试点部分失败: $err'), backgroundColor: Colors.red),
+      );
+    }
   }
 
   // 删除测试数据
