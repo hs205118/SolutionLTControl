@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solutionltcontrol/config/user_config_provider.dart';
 
 import '../../../config/app_config.dart';
 import '../../../config/app_theme.dart';
@@ -11,6 +12,7 @@ void showThemeSelectionDialog(
   BuildContext context,
   ThemeProvider themeProvider,
   LanguageProvider languageProvider,
+  UserConfigProvider userConfigProvider,
 ) {
   showDialog(
     context: context,
@@ -72,7 +74,7 @@ void showThemeSelectionDialog(
                     : null,
                 onTap: () async {
                   // 将选择的主题索引持久化。
-                  await AppConfig.instance.setThemeIndex(index);
+                  await userConfigProvider.setThemeIndex(index);
                   // 更新 ThemeProvider 以应用新主题。
                   themeProvider.setTheme(index);
                   Navigator.of(context).pop(); // 关闭对话框。

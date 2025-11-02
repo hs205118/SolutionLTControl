@@ -11,11 +11,16 @@ class UserConfigProvider extends UserAwareProvider {
   ///是否启用同步数据到服务器
   static const String _syncDataKey = 'sync_data';
 
+  ///选择的主题 黑色 和 亮色
+  static const String _themeIndexKey = 'theme_index';
+
   bool _enableInspection = true;
   //默认一个
   int _deviceQuantity = 1;
 
   bool _syncData = false;
+
+  int _themeIndex = 0;
 
   //bool get enableInspection => _enableInspection;
   //int get deviceQuantity => _deviceQuantity;
@@ -37,6 +42,8 @@ class UserConfigProvider extends UserAwareProvider {
     _deviceQuantity = await getValue<int>(_deviceQuantityKey) ?? 1;
 
     _syncData = await getValue<bool>(_syncDataKey) ?? false;
+
+    _themeIndex = await getValue<int>(_themeIndexKey) ?? 0;
   }
 
   Future<void> setEnableInspection(bool enableInspection) async {
@@ -54,6 +61,12 @@ class UserConfigProvider extends UserAwareProvider {
   Future<void> setSyncData(bool syncData) async {
     _syncData = syncData;
     await saveValue<bool>(_syncDataKey, syncData);
+    notifyListeners();
+  }
+
+  Future<void> setThemeIndex(int index) async {
+    _themeIndex = index;
+    await saveValue<int>(_themeIndexKey, _themeIndex);
     notifyListeners();
   }
 
@@ -85,5 +98,9 @@ class UserConfigProvider extends UserAwareProvider {
 
   Future<bool> getSyncData() async {
     return _syncData;
+  }
+
+  int getThemeIndex() {
+    return _themeIndex;
   }
 }
