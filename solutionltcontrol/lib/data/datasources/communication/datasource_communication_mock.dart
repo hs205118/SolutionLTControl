@@ -8,6 +8,7 @@ class DataSourceCommunicationMock extends DataSourceCommunicationBase {
   Timer? _timer;
   String _DeviceName = "";
   int _deviceCode = 0;
+  var _decimal = 0;
   //模拟40个数据包就断开
   int _nSimulateCount = 0;
 
@@ -17,6 +18,8 @@ class DataSourceCommunicationMock extends DataSourceCommunicationBase {
     final int curDtType = config['unitCode'] ?? 0x74;
     _DeviceName = config['deviceName'] ?? 'Name';
     _deviceCode = curMtType;
+    final random = Random();
+    _decimal = random.nextInt(4);
 
     // 每 1 秒推送一个模拟数据包
     // 每秒发一个 [0xAA, 0x00, 0x01, 0xF4, 0x55] 代表值 = 500 / 100 = 5.0
@@ -62,7 +65,7 @@ class DataSourceCommunicationMock extends DataSourceCommunicationBase {
     final digits = List<int>.generate(5, (_) => random.nextInt(10));
 
     // 5. 小数点/符号 (0–6)
-    final decimal = random.nextInt(7);
+    final decimal = _decimal;
 
     // 6. 构造数据区
     final dataBytes = [mtype, dtype, ...digits, decimal];
