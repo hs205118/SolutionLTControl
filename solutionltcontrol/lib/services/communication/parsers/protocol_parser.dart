@@ -71,11 +71,10 @@ class SimpleProtocolParser implements ProtocolParser {
           getByteValue(packet[6]) * 100 +
           getByteValue(packet[7]) * 10 +
           getByteValue(packet[8]) * 1;
-      int nPositive = -1;
       decimal = decimal % 5;
-      nPositive = (decimal > 4) ? -1 : 1;
 
       double dTempValue = pow(10, decimal).toDouble();
+      dTempValue = nValue / dTempValue;
       String strTempValue = dTempValue.toStringAsFixed(decimal);
       // step8: 构造 ParsedData
       //解析的这个数据包，定义这个数据包对应值以及对应哪个连接
