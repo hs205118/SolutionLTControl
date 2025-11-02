@@ -2,6 +2,7 @@
 import 'user_aware_provider.dart';
 
 class UserConfigProvider extends UserAwareProvider {
+  ///是否允许启用巡检
   static const String _enableInspectionKey = 'enable_inspection';
 
   bool _enableInspection = true;
@@ -10,8 +11,8 @@ class UserConfigProvider extends UserAwareProvider {
 
   Future<void> initialize() async {
     await initializeUser();
-    final value = await getValue(_enableInspectionKey);
-    _enableInspection = value ?? true;
+    _enableInspection =
+        await getValue(_enableInspectionKey) ?? _enableInspection;
   }
 
   @override
