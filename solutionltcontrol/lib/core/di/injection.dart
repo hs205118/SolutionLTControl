@@ -1,5 +1,5 @@
 import 'package:get_it/get_it.dart';
-import 'package:solutionltcontrol/config/config_user_provider.dart';
+import 'package:solutionltcontrol/config/user_config_provider.dart';
 
 import '../../config/app_config.dart';
 import '../../config/config_provider.dart';
@@ -37,7 +37,7 @@ Future<void> configureDependencies() async {
   // -------------------
   final userProvider = UserProvider();
   final configStorageProvider = ConfigStorageProvider();
-  final configUserProvider = ConfigUserProvider();
+  final configUserProvider = UserConfigProvider();
 
   // 注册监听者
   userProvider.registerWatcher(configStorageProvider);
@@ -48,7 +48,7 @@ Future<void> configureDependencies() async {
   await configStorageProvider.initialize();
   await configUserProvider.initialize();
 
-  sl.registerSingleton<ConfigUserProvider>(configUserProvider);
+  sl.registerSingleton<UserConfigProvider>(configUserProvider);
   // 配置存储 Provider (有异步初始化，所以先创建再注册)
   sl.registerSingleton<ConfigStorageProvider>(configStorageProvider);
   sl.registerSingleton<UserProvider>(userProvider);

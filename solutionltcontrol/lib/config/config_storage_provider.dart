@@ -41,13 +41,13 @@ class ConfigStorageProvider extends UserAwareProvider {
   Future<void> saveAlarmConfigs(List<AlarmConfig> configs) async {
     _listAlarmConfig = configs;
     final jsonList = configs.map((config) => config.toJson()).toList();
-    await saveString(_alarmConfigKey, json.encode(jsonList));
+    await saveValue(_alarmConfigKey, json.encode(jsonList));
     notifyListeners();
   }
 
   // 加载预警配置（自动区分用户）
   Future<bool> loadAlarmConfigs() async {
-    final jsonString = await getString(_alarmConfigKey);
+    final jsonString = await getValue(_alarmConfigKey);
     if (jsonString == null) {
       _listAlarmConfig = [];
       return false;
@@ -70,13 +70,13 @@ class ConfigStorageProvider extends UserAwareProvider {
   Future<void> saveIgnoreConfigs(List<IgnoreConfig> configs) async {
     _listIgnoreConfig = configs;
     final jsonList = configs.map((config) => config.toJson()).toList();
-    await saveString(_ignoreConfigKey, json.encode(jsonList));
+    await saveValue(_ignoreConfigKey, json.encode(jsonList));
     notifyListeners();
   }
 
   // 加载忽略配置（自动区分用户）
   Future<bool> loadIgnoreConfigs() async {
-    final jsonString = await getString(_ignoreConfigKey);
+    final jsonString = await getValue(_ignoreConfigKey);
     if (jsonString == null) {
       _listIgnoreConfig = [];
       return false;

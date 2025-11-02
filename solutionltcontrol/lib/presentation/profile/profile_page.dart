@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:solutionltcontrol/config/config_user_provider.dart';
+import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'widgets/setting_section_current_theme_dialog.dart';
 import 'widgets/upgrade_language_page.dart';
 import 'widgets/setting_config_page.dart';
@@ -57,7 +57,7 @@ class _ProfilePageState extends State<ProfilePage> {
       LanguageProvider,
       ThemeProvider,
       ConfigProvider,
-      ConfigUserProvider
+      UserConfigProvider
     >(
       builder:
           (
@@ -170,7 +170,7 @@ class _ProfilePageState extends State<ProfilePage> {
     ConfigProvider configProvider,
     LanguageProvider languageProvider,
     ThemeProvider themeProvider,
-    ConfigUserProvider configUserProvider,
+    UserConfigProvider configUserProvider,
   ) {
     return Card(
       child: Column(
@@ -307,7 +307,7 @@ class _ProfilePageState extends State<ProfilePage> {
   //启用或者不启用巡检
   Widget _buildSettingSectionUseInspection(
     LanguageProvider languageProvider,
-    ConfigUserProvider configUserProvider,
+    UserConfigProvider configUserProvider,
   ) {
     return ListTile(
       title: Text(languageProvider.translate('enable_inspection')),
