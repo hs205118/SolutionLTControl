@@ -42,15 +42,15 @@ class ConfigProvider extends DownloadBaseProvider<ConfigPack> {
 
   @override
   String getLanguageCode(UserConfigProvider userConfigProvider) {
-    return AppConfig.instance.configLanguageCode;
+    return userConfigProvider.getConfigLanguageCode();
   }
 
   @override
-  bool setCurrentLanguageCode(
+  Future<bool> setCurrentLanguageCode(
     String curLanguageCode,
     UserConfigProvider userConfigProvider,
-  ) {
-    AppConfig.instance.setConfigLanguageCode(curLanguageCode);
+  ) async {
+    await userConfigProvider.setConfigLanguageCode(curLanguageCode);
     return true;
   }
 

@@ -40,7 +40,7 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
   String getLanguageCode(UserConfigProvider userConfigProvider);
 
   //更新语言
-  bool setCurrentLanguageCode(
+  Future<bool> setCurrentLanguageCode(
     String curLanguageCode,
     UserConfigProvider userConfigProvider,
   );
@@ -713,7 +713,7 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
       return false;
     }
     //设置当前语言保存
-    setCurrentLanguageCode(packageCode, userConfigProvider);
+    await setCurrentLanguageCode(packageCode, userConfigProvider);
     //重新加载当前语言包
     await loadCurrentPackageData(userConfigProvider);
 

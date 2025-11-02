@@ -19,6 +19,8 @@ class UserConfigProvider extends UserAwareProvider {
 
   //选择的程序的多语言
   static const String _languageCodeKey = 'language_code';
+  //选择程序的配置（设备名字那些）对应的语言
+  static const String _configLanguageCodeKey = 'config_language_code';
 
   bool _enableInspection = true;
   //默认一个
@@ -30,8 +32,7 @@ class UserConfigProvider extends UserAwareProvider {
 
   String _languageCode = '';
 
-  //bool get enableInspection => _enableInspection;
-  //int get deviceQuantity => _deviceQuantity;
+  String _configLanguageCode = '';
 
   Future<void> initialize() async {
     await initializeUser();
@@ -55,6 +56,10 @@ class UserConfigProvider extends UserAwareProvider {
 
     _languageCode =
         await getValue<String>(_languageCodeKey) ??
+        _getDefaultLanguageByRegion();
+
+    _configLanguageCode =
+        await getValue<String>(_configLanguageCodeKey) ??
         _getDefaultLanguageByRegion();
   }
 
@@ -82,9 +87,15 @@ class UserConfigProvider extends UserAwareProvider {
     notifyListeners();
   }
 
-  Future<void> setLanguage(String lang) async {
+  Future<void> setLanguageCode(String lang) async {
     _languageCode = lang;
     await saveValue<String>(_languageCodeKey, _languageCode);
+    notifyListeners();
+  }
+
+  Future<void> setConfigLanguageCode(String configLangaugeCode) async {
+    _configLanguageCode = configLangaugeCode;
+    await saveValue<String>(_configLanguageCodeKey, _configLanguageCode);
     notifyListeners();
   }
 
@@ -123,9 +134,15 @@ class UserConfigProvider extends UserAwareProvider {
   }
 
   String getLanguageCode() {
-    return (_languageCode == null || _languageCode.isEmpty)
+    return (_languageCode.isEmpty)
         ? _getDefaultLanguageByRegion()
         : _languageCode;
+  }
+
+  String getConfigLanguageCode() {
+    return (_configLanguageCode.isEmpty)
+        ? _getDefaultLanguageByRegion()
+        : _configLanguageCode;
   }
 
   // 根据区域获取默认语言
