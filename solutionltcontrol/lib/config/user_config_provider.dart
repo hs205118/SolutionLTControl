@@ -8,9 +8,14 @@ class UserConfigProvider extends UserAwareProvider {
   ///允许同时连接的设备数量
   static const String _deviceQuantityKey = 'device_quantity';
 
+  ///是否启用同步数据到服务器
+  static const String _syncDataKey = 'sync_data';
+
   bool _enableInspection = true;
   //默认一个
   int _deviceQuantity = 1;
+
+  bool _syncData = false;
 
   //bool get enableInspection => _enableInspection;
   //int get deviceQuantity => _deviceQuantity;
@@ -30,6 +35,8 @@ class UserConfigProvider extends UserAwareProvider {
     _enableInspection = await getValue<bool>(_enableInspectionKey) ?? true;
     //没登录直接返回的是1
     _deviceQuantity = await getValue<int>(_deviceQuantityKey) ?? 1;
+
+    _syncData = await getValue<bool>(_syncDataKey) ?? false;
   }
 
   Future<void> setEnableInspection(bool enableInspection) async {
@@ -41,6 +48,12 @@ class UserConfigProvider extends UserAwareProvider {
   Future<void> setDeviceQuantity(int quantity) async {
     _deviceQuantity = quantity;
     await saveValue<int>(_deviceQuantityKey, _deviceQuantity);
+    notifyListeners();
+  }
+
+  Future<void> setSyncData(bool syncData) async {
+    _syncData = syncData;
+    await saveValue<bool>(_syncDataKey, syncData);
     notifyListeners();
   }
 
@@ -68,5 +81,9 @@ class UserConfigProvider extends UserAwareProvider {
       return false;
     }
     return _enableInspection;
+  }
+
+  Future<bool> getSyncData() async {
+    return _syncData;
   }
 }
