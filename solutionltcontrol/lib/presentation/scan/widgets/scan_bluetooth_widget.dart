@@ -14,7 +14,6 @@ import 'package:solutionltcontrol/config/user_config_provider.dart';
 import '../../../../data/datasources/communication/i_comm_manager.dart';
 import '../../../../data/models/device_type.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
-import '../../../config/app_config.dart';
 import 'ble_device_filter.dart';
 import 'scan_base_widget.dart';
 

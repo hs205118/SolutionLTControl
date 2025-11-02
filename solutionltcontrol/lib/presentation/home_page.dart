@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
 import '../config/user_config_provider.dart';
-import '../config/user_provider.dart';
 import 'collection/device_monitor_screen.dart';
 import 'scan/scan_page.dart';
 import 'inspection/inspection_page.dart';
@@ -33,13 +32,9 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final lang = context.watch<DownloadLanguageProvider>();
     final multiManager = context.read<MultiCommManager>();
-    final userProvider = context.watch<UserProvider>();
     final appConfig = context.watch<UserConfigProvider>();
 
-    final bool isLoggedIn = userProvider.isLoggedIn;
-    final bool showInspectionFeatures = appConfig.getShowInspectionFeatures(
-      isLoggedIn,
-    );
+    final bool showInspectionFeatures = appConfig.getShowInspectionFeatures();
 
     // 动态组装页面与底部导航项
     final List<Widget> pages = [];
