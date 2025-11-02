@@ -196,7 +196,7 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             const Divider(),
             // 数据同步开关。
-            _buildSettingSectionDataSync(languageProvider),
+            _buildSettingSectionDataSync(languageProvider, userConfigProvider),
             const Divider(),
             // 设备数量设置。
             _buildSettingSectionDeviceQtySetting(
@@ -338,12 +338,15 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   /// 构建数据同步开关UI。
-  Widget _buildSettingSectionDataSync(LanguageProvider languageProvider) {
+  Widget _buildSettingSectionDataSync(
+    LanguageProvider languageProvider,
+    UserConfigProvider userConfigProvider,
+  ) {
     return ListTile(
       title: Text(languageProvider.translate('data_sync')),
       trailing: FutureBuilder<bool>(
         // 使用 FutureBuilder 来异步获取 `sync_data` 的初始值。
-        future: AppConfig.instance.getSyncData(),
+        future: userConfigProvider.getSyncData(),
         builder: (context, snapshot) {
           // 如果 future 完成，则使用其结果；否则使用默认值 false。
           bool enabled = snapshot.data ?? false;
@@ -356,7 +359,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   // 更新局部UI状态。
                   setState(() => enabled = value);
                   // 将新值持久化到 AppConfig 中。
-                  await AppConfig.instance.setSyncData(value);
+                  await userConfigProvider.setSyncData(value);
                 },
               );
             },

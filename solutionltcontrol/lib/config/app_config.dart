@@ -24,8 +24,6 @@ class AppConfig {
   String _configLanguageCode = '';
   int _themeIndex = 0;
 
-  bool _syncData = false;
-
   // SharedPreferences 初始化
   Future<void> init() async {
     await setConfigLanguageCode('');
@@ -47,8 +45,6 @@ class AppConfig {
 
     _themeIndex = prefs.getInt('app_theme') ?? _themeIndex;
     _urlServer = prefs.getString(_urlServerKey) ?? _urlServer;
-
-    _syncData = prefs.getBool('sync_data') ?? _syncData;
   }
 
   // --------------------
@@ -57,8 +53,6 @@ class AppConfig {
   String get languageCode => _languageCode;
   String get configLanguageCode => _configLanguageCode;
   int get themeIndex => _themeIndex;
-
-  bool get syncData => _syncData;
 
   // --------------------
   // Setter（同时写入 SharedPreferences）
@@ -80,16 +74,6 @@ class AppConfig {
     _themeIndex = index;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('app_theme', index);
-  }
-
-  Future<void> setSyncData(bool syncData) async {
-    _syncData = syncData;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('sync_data', _syncData);
-  }
-
-  Future<bool> getSyncData() async {
-    return _syncData;
   }
 
   // 根据区域获取默认语言
