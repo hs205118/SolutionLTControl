@@ -1,23 +1,15 @@
-import 'dart:math';
-
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/data/repositories/settings_config.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import '../core/utils/log.dart';
-import 'app_config.dart';
 import 'download_base_provider.dart';
 import 'download_base_pack.dart';
-
-import 'dart:ui' as ui;
 import 'dart:convert';
-import 'package:rxdart/rxdart.dart';
 import 'dart:io';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart';
 
 // 配置包提供者
-class ConfigProvider extends DownloadBaseProvider<ConfigPack> {
+class DownloadConfigProvider extends DownloadBaseProvider<ConfigPack> {
   @override
   ConfigPack createPackage(data) {
     return new ConfigPack(

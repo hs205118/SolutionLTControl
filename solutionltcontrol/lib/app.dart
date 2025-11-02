@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:solutionltcontrol/config/config_provider.dart';
+import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/config_storage_provider.dart';
-import 'package:solutionltcontrol/config/language_provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/theme_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/di/injection.dart';
@@ -28,7 +28,7 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider.value(value: sl<ConfigStorageProvider>()),
         ChangeNotifierProvider.value(value: sl<ThemeProvider>()),
         ChangeNotifierProvider.value(value: sl<LanguageProvider>()),
-        ChangeNotifierProvider.value(value: sl<ConfigProvider>()),
+        ChangeNotifierProvider.value(value: sl<DownloadConfigProvider>()),
         ChangeNotifierProvider.value(value: sl<UserProvider>()),
         ChangeNotifierProvider.value(value: sl<SimpleDataProcessor>()),
         ChangeNotifierProvider.value(value: sl<UserConfigProvider>()),

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:provider/provider.dart';
-import 'package:solutionltcontrol/config/config_provider.dart';
+import 'package:solutionltcontrol/config/download_config_provider.dart';
 import '../../../../data/repositories/alarm_config.dart';
 import '../../../../config/config_storage_provider.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
-import '../../../config/language_provider.dart';
+import '../../../config/download_language_provider.dart';
 
 class AlarmSettingsPage extends StatefulWidget {
   final MultiCommManager multi;
@@ -70,7 +70,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
       });
 
       final configStorageProvider = context.read<ConfigStorageProvider>();
-      final settingsRepository = context.read<ConfigProvider>();
+      final settingsRepository = context.read<DownloadConfigProvider>();
       final deviceList =
           settingsRepository.currentSettingsConfigData.deviceList;
       final connectedDeviceCodes = _getConnectedDeviceCodes();
@@ -309,7 +309,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
   }
 
   Widget _buildDeviceList(ConfigStorageProvider configStorageProvider) {
-    final settingsConfig = context.watch<ConfigProvider>();
+    final settingsConfig = context.watch<DownloadConfigProvider>();
     final deviceList = settingsConfig.currentSettingsConfigData.deviceList;
     final connectedDeviceCodes = _getConnectedDeviceCodes();
 

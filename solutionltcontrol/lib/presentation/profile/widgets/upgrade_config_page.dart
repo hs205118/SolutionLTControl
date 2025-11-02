@@ -1,14 +1,14 @@
 // ignore_for_file: deprecated_member_use, use_build_context_synchronously
 
 import 'package:flutter/material.dart';
-import 'package:solutionltcontrol/config/config_provider.dart';
+import 'package:solutionltcontrol/config/download_config_provider.dart';
 import '../../../../config/download_base_pack.dart';
-import '../../../../config/language_provider.dart';
+import '../../../config/download_language_provider.dart';
 import '../../../../core/utils/log.dart';
 
 class UpgradeConfigPage extends StatefulWidget {
   final LanguageProvider languageProvider;
-  final ConfigProvider configProvider;
+  final DownloadConfigProvider configProvider;
   const UpgradeConfigPage({
     super.key,
     required this.configProvider,

@@ -2,9 +2,9 @@ import 'package:get_it/get_it.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 
 import '../../config/app_config.dart';
-import '../../config/config_provider.dart';
+import '../../config/download_config_provider.dart';
 import '../../config/config_storage_provider.dart';
-import '../../config/language_provider.dart';
+import '../../config/download_language_provider.dart';
 import '../../config/theme_provider.dart';
 import '../../config/user_provider.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
@@ -71,9 +71,9 @@ Future<void> configureDependencies() async {
   await languageProvider.initialize(userConfigProvider);
   sl.registerSingleton<LanguageProvider>(languageProvider);
 
-  final configProvider = ConfigProvider();
+  final configProvider = DownloadConfigProvider();
   await configProvider.initialize(userConfigProvider);
-  sl.registerSingleton<ConfigProvider>(configProvider);
+  sl.registerSingleton<DownloadConfigProvider>(configProvider);
 
   // 无需异步初始化的 Provider
   sl.registerLazySingleton<ThemeProvider>(() => ThemeProvider());
@@ -87,7 +87,7 @@ Future<void> configureDependencies() async {
     multiManager: sl<MultiCommManager>(),
     protocolParser: sl<ProtocolParser>(),
     processor: sl<SimpleDataProcessor>(),
-    configProvider: sl<ConfigProvider>(),
+    configProvider: sl<DownloadConfigProvider>(),
   );
   pipeline.start();
   sl.registerSingleton<DataPipeline>(pipeline); // 注册管道实例
