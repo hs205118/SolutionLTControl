@@ -1,21 +1,29 @@
-import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+// config_user.dart - 重构版本
+import 'user_aware_provider.dart';
 
-class ConfigUserProvider extends ChangeNotifier {
-  ///启用巡检
+class ConfigUserProvider extends UserAwareProvider {
+  static const String _enableInspectionKey = 'enable_inspection';
+
   bool _enableInspection = true;
 
-  ConfigUserProvider() {}
+  bool get enableInspection => _enableInspection;
 
   Future<void> initialize() async {
-    final prefs = await SharedPreferences.getInstance();
-    _enableInspection = prefs.getBool('enable_inspection') ?? _enableInspection;
+    await initializeUser();
+    final value = await getBool(_enableInspectionKey);
+    _enableInspection = value ?? true;
+  }
+
+  @override
+  Future<void> onUserChanged() async {
+    // 用户切换时重新加载配置
+    final value = await getBool(_enableInspectionKey);
+    _enableInspection = value ?? true;
   }
 
   Future<void> setEnableInspection(bool enableInspection) async {
     _enableInspection = enableInspection;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('enable_inspection', _enableInspection);
+    await saveBool(_enableInspectionKey, _enableInspection);
     notifyListeners();
   }
 

@@ -1,12 +1,11 @@
-// config_storage.dart - 配置存储管理
+// config_storage.dart - 重构版本
 import 'dart:convert';
-import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../core/utils/log.dart';
 import '../data/repositories/alarm_config.dart';
 import '../data/repositories/ignore_config.dart';
+import 'user_aware_provider.dart';
 
-class ConfigStorageProvider extends ChangeNotifier {
+class ConfigStorageProvider extends UserAwareProvider {
   static const String _alarmConfigKey = 'alarm_configs4';
   static const String _ignoreConfigKey = 'ignore_configs4';
 
@@ -16,57 +15,83 @@ class ConfigStorageProvider extends ChangeNotifier {
   List<AlarmConfig> get listAlarmConfig => _listAlarmConfig;
   List<IgnoreConfig> get listIgnoreConfig => _listIgnoreConfig;
 
-  ConfigStorageProvider() {}
-
   Future<void> initialize() async {
     try {
+      await initializeUser();
       await loadAlarmConfigs();
       await loadIgnoreConfigs();
     } catch (e, st) {
-      Log.e('DownloadBaseProvider.initialize: 初始化失败', error: e, stackTrace: st);
+      Log.e(
+        'ConfigStorageProvider.initialize: 初始化失败',
+        error: e,
+        stackTrace: st,
+      );
       rethrow;
     }
   }
 
-  // 保存预警配置
+  @override
+  Future<void> onUserChanged() async {
+    // 用户切换时重新加载配置
+    await loadAlarmConfigs();
+    await loadIgnoreConfigs();
+  }
+
+  // 保存预警配置（自动区分用户）
   Future<void> saveAlarmConfigs(List<AlarmConfig> configs) async {
     _listAlarmConfig = configs;
-    final prefs = await SharedPreferences.getInstance();
     final jsonList = configs.map((config) => config.toJson()).toList();
-    await prefs.setString(_alarmConfigKey, json.encode(jsonList));
+    await saveString(_alarmConfigKey, json.encode(jsonList));
+    notifyListeners();
   }
 
-  // 加载预警配置
+  // 加载预警配置（自动区分用户）
   Future<bool> loadAlarmConfigs() async {
-    final prefs = await SharedPreferences.getInstance();
-    final jsonString = prefs.getString(_alarmConfigKey);
-    if (jsonString == null) return false;
-    //print(jsonString + "::::");
-    final jsonList = json.decode(jsonString) as List;
-    _listAlarmConfig = jsonList
-        .map((json) => AlarmConfig.fromJson(json))
-        .toList();
-    return true;
+    final jsonString = await getString(_alarmConfigKey);
+    if (jsonString == null) {
+      _listAlarmConfig = [];
+      return false;
+    }
+
+    try {
+      final jsonList = json.decode(jsonString) as List;
+      _listAlarmConfig = jsonList
+          .map((json) => AlarmConfig.fromJson(json))
+          .toList();
+      return true;
+    } catch (e) {
+      Log.e('加载预警配置失败', error: e);
+      _listAlarmConfig = [];
+      return false;
+    }
   }
 
-  // 保存忽略配置
+  // 保存忽略配置（自动区分用户）
   Future<void> saveIgnoreConfigs(List<IgnoreConfig> configs) async {
     _listIgnoreConfig = configs;
-    final prefs = await SharedPreferences.getInstance();
     final jsonList = configs.map((config) => config.toJson()).toList();
-    await prefs.setString(_ignoreConfigKey, json.encode(jsonList));
+    await saveString(_ignoreConfigKey, json.encode(jsonList));
+    notifyListeners();
   }
 
-  // 加载忽略配置
+  // 加载忽略配置（自动区分用户）
   Future<bool> loadIgnoreConfigs() async {
-    final prefs = await SharedPreferences.getInstance();
-    final jsonString = prefs.getString(_ignoreConfigKey);
-    if (jsonString == null) return false;
+    final jsonString = await getString(_ignoreConfigKey);
+    if (jsonString == null) {
+      _listIgnoreConfig = [];
+      return false;
+    }
 
-    final jsonList = json.decode(jsonString) as List;
-    _listIgnoreConfig = jsonList
-        .map((json) => IgnoreConfig.fromJson(json))
-        .toList();
-    return true;
+    try {
+      final jsonList = json.decode(jsonString) as List;
+      _listIgnoreConfig = jsonList
+          .map((json) => IgnoreConfig.fromJson(json))
+          .toList();
+      return true;
+    } catch (e) {
+      Log.e('加载忽略配置失败', error: e);
+      _listIgnoreConfig = [];
+      return false;
+    }
   }
 }
