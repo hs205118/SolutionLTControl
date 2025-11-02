@@ -166,6 +166,9 @@ class InspectionViewModel extends ChangeNotifier {
           result.address != "无法获取位置") {
         addressController.text = result.address;
         _currentInspection!.address = result.address;
+
+        // 保存地址到数据库
+        await saveInspectionInfoAddress();
       }
 
       // 通知UI更新
@@ -182,6 +185,55 @@ class InspectionViewModel extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint("拍照添加水印过程出错: $e");
+    }
+  }
+
+  // 刷新位置和水印 - 新增方法
+  Future<void> refreshLocationAndWatermark() async {
+    if (_currentInspection == null || _currentInspection!.photo == null) {
+      throw Exception("请先拍摄照片");
+    }
+
+    try {
+      // 获取当前位置
+      final result = await _watermarkHelp.getLocationOnly();
+
+      if (result.isEmpty || result == "位置获取失败" || result == "无法获取位置") {
+        throw Exception("无法获取位置信息");
+      }
+
+      // 更新地址
+      addressController.text = result;
+      _currentInspection!.address = result;
+
+      // 保存地址到数据库
+      await saveInspectionInfoAddress();
+
+      // 重新给原始照片添加水印（使用新地址）
+      final newWatermarkedImage = await _watermarkHelp
+          .addWatermarkToExistingImage(
+            _currentInspection!.photo!,
+            address: result,
+          );
+
+      if (newWatermarkedImage != null) {
+        _currentInspection!.photo = newWatermarkedImage;
+
+        // 保存更新后的照片
+        await saveInspectionInfoPhoto();
+
+        // 通知UI更新
+        if (!_disposed) {
+          notifyListeners();
+        }
+
+        debugPrint("位置和水印已更新");
+      } else {
+        throw Exception("更新水印失败");
+      }
+    } catch (e) {
+      debugPrint("刷新位置和水印失败: $e");
+      rethrow;
     }
   }
 

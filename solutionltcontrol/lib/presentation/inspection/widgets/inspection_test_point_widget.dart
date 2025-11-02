@@ -111,7 +111,7 @@ class _InspectionTestPointWidgetState
                       },
                       icon: const Icon(Icons.file_download, size: 16),
                       label: const Text(
-                        '导入测试点2',
+                        '导入测试点',
                         style: TextStyle(fontSize: 12),
                       ),
                       style: ElevatedButton.styleFrom(
