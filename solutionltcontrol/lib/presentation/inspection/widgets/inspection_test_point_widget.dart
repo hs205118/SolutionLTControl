@@ -762,37 +762,46 @@ class _InspectionTestPointWidgetState
     if (confirm != true || !mounted) return;
 
     // 显示提交中
+    BuildContext? submittingDialogContext;
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (loadingContext) => WillPopScope(
-        onWillPop: () async => false,
-        child: const Center(
-          child: Card(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('正在提交巡检数据...'),
-                ],
+      builder: (dialogContext) {
+        submittingDialogContext = dialogContext;
+        return WillPopScope(
+          onWillPop: () async => false,
+          child: const Center(
+            child: Card(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 16),
+                    Text('正在提交巡检数据...'),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
 
     bool bSuccess = false;
     try {
       bSuccess = await viewModel.completeInspection();
     } finally {
-      // 确保关闭加载对话框
-      if (mounted && Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
-      }
+      // 确保关闭加载对话框：优先用弹窗的 context 关闭，兜底用 rootNavigator
+      try {
+        if (submittingDialogContext != null) {
+          Navigator.of(submittingDialogContext!, rootNavigator: true).pop();
+          submittingDialogContext = null;
+        } else {
+          Navigator.of(context, rootNavigator: true).pop();
+        }
+      } catch (_) {}
     }
 
     if (!mounted) return;
