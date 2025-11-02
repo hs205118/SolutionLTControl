@@ -22,7 +22,6 @@ class AppConfig {
   // 内存缓存
   String _languageCode = '';
   String _configLanguageCode = '';
-  int _themeIndex = 0;
 
   // SharedPreferences 初始化
   Future<void> init() async {
@@ -43,7 +42,6 @@ class AppConfig {
         ? strDefaultLanguageCode
         : configLanguageCode;
 
-    _themeIndex = prefs.getInt('app_theme') ?? _themeIndex;
     _urlServer = prefs.getString(_urlServerKey) ?? _urlServer;
   }
 
@@ -52,7 +50,6 @@ class AppConfig {
   // --------------------
   String get languageCode => _languageCode;
   String get configLanguageCode => _configLanguageCode;
-  int get themeIndex => _themeIndex;
 
   // --------------------
   // Setter（同时写入 SharedPreferences）
@@ -68,12 +65,6 @@ class AppConfig {
     _languageCode = lang;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('language_code', lang);
-  }
-
-  Future<void> setThemeIndex(int index) async {
-    _themeIndex = index;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('app_theme', index);
   }
 
   // 根据区域获取默认语言

@@ -211,6 +211,7 @@ class _ProfilePageState extends State<ProfilePage> {
             context,
             themeProvider,
             languageProvider,
+            userConfigProvider,
           ),
         ],
       ),
@@ -374,12 +375,17 @@ class _ProfilePageState extends State<ProfilePage> {
     BuildContext context,
     ThemeProvider themeProvider,
     LanguageProvider languageProvider,
+    UserConfigProvider userConfigProvider,
   ) {
     return ListTile(
       title: Text(languageProvider.translate('current_theme')),
       trailing: const Icon(Icons.arrow_forward_ios),
-      onTap: () =>
-          showThemeSelectionDialog(context, themeProvider, languageProvider),
+      onTap: () => showThemeSelectionDialog(
+        context,
+        themeProvider,
+        languageProvider,
+        userConfigProvider,
+      ),
     );
   }
 

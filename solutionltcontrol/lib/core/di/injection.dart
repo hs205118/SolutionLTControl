@@ -98,8 +98,8 @@ Future<void> configureDependencies() async {
 
   // —— 这里初始化主题（根据持久化的 AppConfig）——
   final themeProvider = sl<ThemeProvider>(); // 触发实例化
-  final savedThemeIndex =
-      AppConfig.instance.themeIndex; // 假设已在 AppConfig.init() 里加载
+  // 假设已在 AppConfig.init() 里加载
+  final savedThemeIndex = configUserProvider.getThemeIndex();
   themeProvider.setTheme(savedThemeIndex);
   Log.d("Theme initialized. index=${themeProvider.themeIndex}", tag: "DI");
 }
