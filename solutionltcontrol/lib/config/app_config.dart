@@ -26,9 +26,6 @@ class AppConfig {
 
   bool _syncData = false;
 
-  //默认一个
-  int _deviceQuantity = 1;
-
   // SharedPreferences 初始化
   Future<void> init() async {
     await setConfigLanguageCode('');
@@ -52,7 +49,6 @@ class AppConfig {
     _urlServer = prefs.getString(_urlServerKey) ?? _urlServer;
 
     _syncData = prefs.getBool('sync_data') ?? _syncData;
-    _deviceQuantity = prefs.getInt('device_quantity') ?? _deviceQuantity;
   }
 
   // --------------------
@@ -63,7 +59,7 @@ class AppConfig {
   int get themeIndex => _themeIndex;
 
   bool get syncData => _syncData;
-  int get deviceQuantity => _deviceQuantity;
+
   // --------------------
   // Setter（同时写入 SharedPreferences）
   // --------------------
@@ -90,12 +86,6 @@ class AppConfig {
     _syncData = syncData;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('sync_data', _syncData);
-  }
-
-  Future<void> setDeviceQuantity(int quantity) async {
-    _deviceQuantity = quantity;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('device_quantity', quantity);
   }
 
   Future<bool> getSyncData() async {

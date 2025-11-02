@@ -42,9 +42,6 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
-    // 在 Widget 初始化时，从 AppConfig 单例中读取持久化的设备数量设置。
-    // 这确保了每次进入页面时都能显示正确的配置值。
-    _deviceQuantity = AppConfig.instance.deviceQuantity;
   }
 
   @override
@@ -69,6 +66,9 @@ class _ProfilePageState extends State<ProfilePage> {
             configUserProvider,
             child,
           ) {
+            //读取当前支持的设备数量
+            _deviceQuantity = configUserProvider.getDeviceQuantity();
+
             // 使用 Padding 作为根布局，为整个页面提供边距。
             return Padding(
               padding: const EdgeInsets.all(16.0),
@@ -170,7 +170,7 @@ class _ProfilePageState extends State<ProfilePage> {
     ConfigProvider configProvider,
     LanguageProvider languageProvider,
     ThemeProvider themeProvider,
-    UserConfigProvider configUserProvider,
+    UserConfigProvider userConfigProvider,
   ) {
     return Card(
       child: Column(
@@ -192,7 +192,7 @@ class _ProfilePageState extends State<ProfilePage> {
             // 启用巡检的功能
             _buildSettingSectionUseInspection(
               languageProvider,
-              configUserProvider,
+              userConfigProvider,
             ),
             const Divider(),
             // 数据同步开关。
@@ -202,6 +202,7 @@ class _ProfilePageState extends State<ProfilePage> {
             _buildSettingSectionDeviceQtySetting(
               configProvider,
               languageProvider,
+              userConfigProvider,
             ),
             const Divider(),
           ],
@@ -383,6 +384,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget _buildSettingSectionDeviceQtySetting(
     ConfigProvider configProvider,
     LanguageProvider languageProvider,
+    UserConfigProvider userConfigProvider,
   ) {
     // 定义下拉菜单的选项。
     final List<Map<String, dynamic>> deviceQtyOptions = [
@@ -418,7 +420,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   _deviceQuantity = newQty;
                 });
                 // 将新值持久化到 AppConfig。
-                await AppConfig.instance.setDeviceQuantity(newQty);
+                await userConfigProvider.setDeviceQuantity(newQty);
               },
               items: deviceQtyOptions.map((Map<String, dynamic> label) {
                 return DropdownMenuItem<int>(

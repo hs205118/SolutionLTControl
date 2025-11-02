@@ -9,6 +9,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/language_provider.dart';
+import 'package:solutionltcontrol/config/user_config_provider.dart';
 
 import '../../../../data/datasources/communication/i_comm_manager.dart';
 import '../../../../data/models/device_type.dart';
@@ -462,6 +463,7 @@ class _ScanBluetoothWidgetState
     final canConnect =
         connectionState == BluetoothConnectionState.disconnected &&
         !super.hasActiveOperation;
+    final userConfigProvider = context.watch<UserConfigProvider>();
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -560,7 +562,7 @@ class _ScanBluetoothWidgetState
               )
             : canConnect
             ? ElevatedButton(
-                onPressed: () => _connectToDevice(device),
+                onPressed: () => _connectToDevice(device, userConfigProvider),
                 style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
                 child: Text(
                   lang.translate('action.connect'),
@@ -584,12 +586,15 @@ class _ScanBluetoothWidgetState
     showMessage(lang.translate('ble.cancel_connect_ok'));
   }
 
-  Future<void> _connectToDevice(BluetoothDevice device) async {
+  Future<void> _connectToDevice(
+    BluetoothDevice device,
+    UserConfigProvider userConfigProvider,
+  ) async {
     String deviceId = device.remoteId.toString();
     final lang = context.read<LanguageProvider>();
     // 检查设备数量限制
-    var deviceQuantity = AppConfig.instance.deviceQuantity;
-    if (deviceQuantity > 0 && connectedDevices.length >= deviceQuantity) {
+    var deviceQuantity = userConfigProvider.getDeviceQuantity();
+    if (connectedDevices.length >= deviceQuantity) {
       showMessageBottom(
         '${lang.translate('ble.max_reached_prefix')} ($deviceQuantity) ${lang.translate('ble.max_reached_suffix')}',
       );

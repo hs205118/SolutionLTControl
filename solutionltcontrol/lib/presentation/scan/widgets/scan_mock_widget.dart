@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/config/config_provider.dart';
 import 'package:solutionltcontrol/config/language_provider.dart';
+import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
@@ -31,6 +32,8 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
 
     try {
       final lang = context.watch<LanguageProvider>();
+      final userConfigProvider = context.watch<UserConfigProvider>();
+
       final settingsConfig = Provider.of<ConfigProvider>(context, listen: true);
       debugPrint('[_ScanMockWidgetState] ConfigProvider obtained');
 
@@ -129,7 +132,11 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _isConnecting ? null : _connect,
+                onPressed: _isConnecting
+                    ? null
+                    : () {
+                        _connect(userConfigProvider);
+                      },
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
@@ -187,7 +194,7 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
     }
   }
 
-  Future<void> _connect() async {
+  Future<void> _connect(UserConfigProvider userConfigProvider) async {
     debugPrint('[_ScanMockWidgetState] _connect called');
     final lang = context.read<LanguageProvider>();
     if (selectedDeviceConfig == null) {
@@ -202,8 +209,8 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
 
     //如果当前连接设备超过指定数量则不允许连接
     //如果-1则不限制数量
-    var deviceQuantity = AppConfig.instance.deviceQuantity;
-    if (deviceQuantity > 0 && connectedDevices.length >= deviceQuantity) {
+    var deviceQuantity = userConfigProvider.getDeviceQuantity();
+    if (connectedDevices.length >= deviceQuantity) {
       showMessageBottom(
         '${lang.translate('ble.max_reached_prefix')} ($deviceQuantity) ${lang.translate('ble.max_reached_suffix')}',
       );
