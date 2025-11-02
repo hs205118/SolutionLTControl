@@ -35,20 +35,28 @@ Future<void> configureDependencies() async {
   // -------------------
   // 2. 注册服务和 Provider (从底层到上层)
   // -------------------
-
+  final userProvider = UserProvider();
+  final configStorageProvider = ConfigStorageProvider();
   final configUserProvider = ConfigUserProvider();
+
+  // 注册监听者
+  userProvider.registerWatcher(configStorageProvider);
+  userProvider.registerWatcher(configUserProvider);
+
+  // 初始化
+  await userProvider.tryAutoLogin();
+  await configStorageProvider.initialize();
   await configUserProvider.initialize();
+
   sl.registerSingleton<ConfigUserProvider>(configUserProvider);
+  // 配置存储 Provider (有异步初始化，所以先创建再注册)
+  sl.registerSingleton<ConfigStorageProvider>(configStorageProvider);
+  sl.registerSingleton<UserProvider>(userProvider);
 
   // 外部依赖 & 核心服务
   sl.registerLazySingleton<MultiCommManager>(() => MultiCommManager([]));
   sl.registerLazySingleton<DatabaseDataStorage>(() => DatabaseDataStorage());
   sl.registerLazySingleton<ProtocolParser>(() => SimpleProtocolParser());
-
-  // 配置存储 Provider (有异步初始化，所以先创建再注册)
-  final configStorageProvider = ConfigStorageProvider();
-  await configStorageProvider.initialize();
-  sl.registerSingleton<ConfigStorageProvider>(configStorageProvider);
 
   // 数据处理器 (依赖于其他服务)
   sl.registerLazySingleton<SimpleDataProcessor>(
@@ -69,7 +77,6 @@ Future<void> configureDependencies() async {
 
   // 无需异步初始化的 Provider
   sl.registerLazySingleton<ThemeProvider>(() => ThemeProvider());
-  sl.registerLazySingleton<UserProvider>(() => UserProvider());
 
   // -------------------
   // 3. 注册并启动数据管道 (DataPipeline)

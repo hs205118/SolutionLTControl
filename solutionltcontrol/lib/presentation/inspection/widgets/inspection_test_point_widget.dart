@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../data/datasources/communication/i_comm_manager.dart';
 import '../inspection_view_model.dart';
 import '../models/inspection_models.dart';
 import 'inspection_base_widget.dart';
@@ -20,9 +21,32 @@ class _InspectionTestPointWidgetState
     extends InspectionBaseWidgetState<InspectionTestPointWidget> {
   String? selectedDevice = "";
 
+  // 若当前未选择或已失效，则自动选择“最新设备”（这里按列表最后一个为最新）
+  String? _preferLatestDeviceId(List<ICommManager> managers) {
+    if (managers.isEmpty) return null;
+    final current = selectedDevice;
+    if (current != null &&
+        current.isNotEmpty &&
+        managers.any((m) => m.connectionId == current)) {
+      return current; // 保留用户当前选择
+    }
+    return managers.last.connectionId; // 自动选择最新（假定最后一个为最新）
+  }
+
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<InspectionViewModel>();
+    final managers = viewModel.getInspectionSupportDevice();
+    final autoSelectedId = _preferLatestDeviceId(managers);
+    // 若需要，延迟同步到本地状态，避免在 build 中直接 setState
+    if (autoSelectedId != selectedDevice) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          selectedDevice = autoSelectedId ?? '';
+        });
+      });
+    }
 
     return Column(
       children: [
@@ -70,8 +94,8 @@ class _InspectionTestPointWidgetState
                           })
                           .toList(),
                       value:
-                          (selectedDevice != null && selectedDevice!.isNotEmpty)
-                          ? selectedDevice
+                          (autoSelectedId != null && autoSelectedId.isNotEmpty)
+                          ? autoSelectedId
                           : null,
                       onChanged: (String? newValue) {
                         setState(() {
