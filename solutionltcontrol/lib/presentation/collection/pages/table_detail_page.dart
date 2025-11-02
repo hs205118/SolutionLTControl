@@ -89,7 +89,12 @@ class _TableDetailPageState extends State<TableDetailPage> {
     final filteredData = _filteredAndSortedData;
     final lang = context.watch<DownloadLanguageProvider>();
     final configStorageProvider = context.watch<ConfigStorageProvider>();
-    final alarmConfig = configStorageProvider.getAlarmConfig(vLast.dtypeCode);
+    final alarmConfig = configStorageProvider.getAlarmConfig(vLast.mtypeCode);
+    final realtimeColor = getAlarmColor(vLast.dValue, alarmConfig, scheme);
+    final maxColor = getAlarmColor(device.stats.max, alarmConfig, scheme);
+    final minColor = getAlarmColor(device.stats.min, alarmConfig, scheme);
+    final avgColor = getAlarmColor(device.stats.avg, alarmConfig, scheme);
+
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
@@ -232,10 +237,10 @@ class _TableDetailPageState extends State<TableDetailPage> {
                   children: [
                     _buildStatItem(
                       context,
-                      lang.translate('table.stat.total_records'),
-                      '${device.data.length}',
-                      Icons.storage,
-                      scheme.onPrimaryContainer,
+                      lang.translate('chart_detail.realtime_value'),
+                      vLast.dValue.toStringAsFixed(vLast.nDecimalPlaces),
+                      Icons.sensors,
+                      realtimeColor,
                       alarmConfig,
                       null,
                     ),
@@ -244,7 +249,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                       lang.translate('table.stat.max'),
                       device.stats.max.toStringAsFixed(vLast.nDecimalPlaces),
                       Icons.trending_up,
-                      scheme.onPrimaryContainer,
+                      maxColor,
                       alarmConfig,
                       device.stats.max,
                     ),
@@ -253,7 +258,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                       lang.translate('table.stat.min'),
                       device.stats.min.toStringAsFixed(vLast.nDecimalPlaces),
                       Icons.trending_down,
-                      scheme.onPrimaryContainer,
+                      minColor,
                       alarmConfig,
                       device.stats.min,
                     ),
@@ -262,7 +267,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                       lang.translate('table.stat.avg'),
                       device.stats.avg.toStringAsFixed(vLast.nDecimalPlaces),
                       Icons.show_chart,
-                      scheme.onPrimaryContainer,
+                      avgColor,
                       alarmConfig,
                       device.stats.avg,
                     ),
@@ -369,21 +374,16 @@ class _TableDetailPageState extends State<TableDetailPage> {
     String label,
     String value,
     IconData icon,
-    Color defaultColor,
+    Color valueColor,
     AlarmConfig? config,
     double? statValue,
   ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    // 如果提供了statValue，使用告警颜色，否则使用默认颜色
-    final valueColor = statValue != null
-        ? getAlarmColor(statValue, config, scheme)
-        : defaultColor;
-
     return Column(
       children: [
-        Icon(icon, color: defaultColor, size: 24),
+        Icon(icon, color: valueColor, size: 24),
         const SizedBox(height: 8),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 300),
@@ -403,7 +403,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
         Text(
           label,
           style: theme.textTheme.labelSmall?.copyWith(
-            color: defaultColor.withOpacity(0.8),
+            color: valueColor.withOpacity(0.8),
           ),
         ),
       ],
