@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 
-import '../../../config/app_config.dart';
 import '../../../config/app_theme.dart';
 import '../../../config/download_language_provider.dart';
 import '../../../config/theme_provider.dart';

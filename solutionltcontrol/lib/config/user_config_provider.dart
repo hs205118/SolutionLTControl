@@ -118,8 +118,8 @@ class UserConfigProvider extends UserAwareProvider {
     return _deviceQuantity;
   }
 
-  bool getShowInspectionFeatures(bool bLogin) {
-    if (!bLogin) {
+  bool getShowInspectionFeatures() {
+    if (!isLogin()) {
       return false;
     }
     return _enableInspection;

@@ -10,7 +10,6 @@ import '../common/login_page.dart';
 import '../../config/download_language_provider.dart';
 import '../../config/user_provider.dart';
 import '../../config/theme_provider.dart';
-import '../../config/app_config.dart';
 import '../../config/download_base_pack.dart';
 import '../../config/download_config_provider.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';

@@ -7,7 +7,6 @@ import 'package:solutionltcontrol/data/models/device_type.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
 import '../../../../data/repositories/settings_config.dart';
 import 'package:provider/provider.dart';
-import '../../../config/app_config.dart';
 import 'scan_base_widget.dart';
 
 // 模拟设备扫描组件
