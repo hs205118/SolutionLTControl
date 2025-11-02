@@ -67,9 +67,9 @@ Future<void> configureDependencies() async {
   );
 
   // 其他需要异步初始化的 Provider
-  final languageProvider = LanguageProvider();
+  final languageProvider = DownloadLanguageProvider();
   await languageProvider.initialize(userConfigProvider);
-  sl.registerSingleton<LanguageProvider>(languageProvider);
+  sl.registerSingleton<DownloadLanguageProvider>(languageProvider);
 
   final configProvider = DownloadConfigProvider();
   await configProvider.initialize(userConfigProvider);

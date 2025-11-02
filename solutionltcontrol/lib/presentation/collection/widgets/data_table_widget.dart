@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:solutionltcontrol/config/language_provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'dart:math' as math;
 import '../../../services/data/data_processor.dart';
 import '../pages/table_detail_page.dart';
@@ -15,7 +15,7 @@ class DataTableWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final lang = context.watch<LanguageProvider>();
+    final lang = context.watch<DownloadLanguageProvider>();
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 10, 20, 20),
       decoration: BoxDecoration(
@@ -38,7 +38,10 @@ class DataTableWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildTableHeader(BuildContext context, LanguageProvider lang) {
+  Widget _buildTableHeader(
+    BuildContext context,
+    DownloadLanguageProvider lang,
+  ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
@@ -104,7 +107,10 @@ class DataTableWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildTableColumnHeaders(BuildContext context, LanguageProvider lang) {
+  Widget _buildTableColumnHeaders(
+    BuildContext context,
+    DownloadLanguageProvider lang,
+  ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
@@ -159,7 +165,7 @@ class DataTableWidget extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final displayCount = math.min(maxDisplayRows, device.data.length);
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     return Container(
       constraints: const BoxConstraints(maxHeight: 240),
       child: ListView.builder(
@@ -242,7 +248,10 @@ class DataTableWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildViewMoreButton(BuildContext context, LanguageProvider lang) {
+  Widget _buildViewMoreButton(
+    BuildContext context,
+    DownloadLanguageProvider lang,
+  ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 

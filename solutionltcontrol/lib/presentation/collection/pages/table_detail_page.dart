@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:solutionltcontrol/config/language_provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'dart:async';
 import '../../../../services/data/data_processor.dart';
@@ -84,7 +84,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
         ? device.data.last
         : widget.device.data.last;
     final filteredData = _filteredAndSortedData;
-    final lang = context.watch<LanguageProvider>();
+    final lang = context.watch<DownloadLanguageProvider>();
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
@@ -392,7 +392,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
   ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       decoration: BoxDecoration(
@@ -560,7 +560,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
   }
 
   String _getSortLabel() {
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     switch (_sortBy) {
       case 'time':
         return lang.translate('table.sort.time');

@@ -31,7 +31,7 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
     debugPrint('[_ScanMockWidgetState] buildScanningWidget called');
 
     try {
-      final lang = context.watch<LanguageProvider>();
+      final lang = context.watch<DownloadLanguageProvider>();
       final userConfigProvider = context.watch<UserConfigProvider>();
 
       final settingsConfig = Provider.of<DownloadConfigProvider>(
@@ -168,7 +168,7 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
     } catch (e, stackTrace) {
       debugPrint('[_ScanMockWidgetState] Error in buildScanningWidget: $e');
       debugPrint('[_ScanMockWidgetState] StackTrace: $stackTrace');
-      final lang = context.watch<LanguageProvider>();
+      final lang = context.watch<DownloadLanguageProvider>();
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -199,7 +199,7 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
 
   Future<void> _connect(UserConfigProvider userConfigProvider) async {
     debugPrint('[_ScanMockWidgetState] _connect called');
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     if (selectedDeviceConfig == null) {
       showMessage(lang.translate('mock.please_select_device_type'));
       return;

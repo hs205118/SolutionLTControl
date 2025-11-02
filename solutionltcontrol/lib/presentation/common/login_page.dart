@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import '../../../config/app_config.dart';
-import '../../config/language_provider.dart';
+import '../../config/download_language_provider.dart';
 import 'register_page.dart';
 
 class LoginPage extends StatefulWidget {
@@ -25,7 +25,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _isLoading = false;
 
   Future<void> _login() async {
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
 
     setState(() {
       _isLoading = true;
@@ -87,7 +87,7 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final lang = context.watch<LanguageProvider>();
+    final lang = context.watch<DownloadLanguageProvider>();
     return Scaffold(
       appBar: AppBar(title: Text(lang.translate('login.title'))),
       body: Padding(

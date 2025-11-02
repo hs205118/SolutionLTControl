@@ -130,7 +130,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
         setState(() {
           _isLoading = false;
           _hasError = true;
-          final lang = context.read<LanguageProvider>();
+          final lang = context.read<DownloadLanguageProvider>();
           _errorMessage = '${lang.translate('alarm_config_load_failed')}: $e';
         });
       }
@@ -152,14 +152,14 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
     try {
       await configStorageProvider.saveAlarmConfigs(alarmConfigs);
       if (mounted) {
-        final lang = context.read<LanguageProvider>();
+        final lang = context.read<DownloadLanguageProvider>();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(lang.translate('alarm_config_saved'))),
         );
       }
     } catch (e) {
       if (mounted) {
-        final lang = context.read<LanguageProvider>();
+        final lang = context.read<DownloadLanguageProvider>();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -195,7 +195,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
     Color currentColor = _parseColor(
       isMaxAlarm ? currentConfig.maxAlarmColor : currentConfig.minAlarmColor,
     );
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -245,7 +245,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
   }
 
   Widget _buildLoadingWidget() {
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -259,7 +259,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
   }
 
   Widget _buildErrorWidget() {
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -287,7 +287,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
   }
 
   Widget _buildEmptyDeviceWidget() {
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -350,7 +350,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                       const Spacer(),
                       Builder(
                         builder: (context) {
-                          final lang = context.read<LanguageProvider>();
+                          final lang = context.read<DownloadLanguageProvider>();
                           return Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8.0,
@@ -379,7 +379,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                     children: [
                       Builder(
                         builder: (context) {
-                          final lang = context.read<LanguageProvider>();
+                          final lang = context.read<DownloadLanguageProvider>();
                           return Text(lang.translate('enable_max_alarm'));
                         },
                       ),
@@ -414,7 +414,8 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                           flex: 2,
                           child: Builder(
                             builder: (context) {
-                              final lang = context.read<LanguageProvider>();
+                              final lang = context
+                                  .read<DownloadLanguageProvider>();
                               return TextField(
                                 controller:
                                     maxValueControllers[config.deviceCode],
@@ -456,7 +457,8 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                             ),
                             child: Builder(
                               builder: (context) {
-                                final lang = context.read<LanguageProvider>();
+                                final lang = context
+                                    .read<DownloadLanguageProvider>();
                                 return Container(
                                   height: 50,
                                   decoration: BoxDecoration(
@@ -488,7 +490,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                     children: [
                       Builder(
                         builder: (context) {
-                          final lang = context.read<LanguageProvider>();
+                          final lang = context.read<DownloadLanguageProvider>();
                           return Text(lang.translate('enable_min_alarm'));
                         },
                       ),
@@ -523,7 +525,8 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                           flex: 2,
                           child: Builder(
                             builder: (context) {
-                              final lang = context.read<LanguageProvider>();
+                              final lang = context
+                                  .read<DownloadLanguageProvider>();
                               return TextField(
                                 controller:
                                     minValueControllers[config.deviceCode],
@@ -565,7 +568,8 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                             ),
                             child: Builder(
                               builder: (context) {
-                                final lang = context.read<LanguageProvider>();
+                                final lang = context
+                                    .read<DownloadLanguageProvider>();
                                 return Container(
                                   height: 50,
                                   decoration: BoxDecoration(

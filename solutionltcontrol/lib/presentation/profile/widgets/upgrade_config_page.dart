@@ -7,7 +7,7 @@ import '../../../config/download_language_provider.dart';
 import '../../../../core/utils/log.dart';
 
 class UpgradeConfigPage extends StatefulWidget {
-  final LanguageProvider languageProvider;
+  final DownloadLanguageProvider languageProvider;
   final DownloadConfigProvider configProvider;
   const UpgradeConfigPage({
     super.key,

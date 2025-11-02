@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
-import 'package:solutionltcontrol/config/language_provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 
 import '../../../../data/datasources/communication/i_comm_manager.dart';
@@ -72,7 +72,7 @@ class _ScanBluetoothWidgetState
           });
           if (!bluetoothEnabled) {
             stopScan();
-            final lang = context.read<LanguageProvider>();
+            final lang = context.read<DownloadLanguageProvider>();
             showMessage(lang.translate('ble.turned_off'));
           }
         }
@@ -81,7 +81,7 @@ class _ScanBluetoothWidgetState
       await getConnectedDevices();
     } catch (e) {
       debugPrint('[_ScanBluetoothWidgetState] Error in initBluetooth: $e');
-      final lang = context.read<LanguageProvider>();
+      final lang = context.read<DownloadLanguageProvider>();
       showMessage('${lang.translate('ble.init_failed_prefix')}$e');
     }
   }
@@ -116,7 +116,7 @@ class _ScanBluetoothWidgetState
 
         if (!hasRequiredPermissions) {
           if (mounted) {
-            final lang = context.read<LanguageProvider>();
+            final lang = context.read<DownloadLanguageProvider>();
             showDialog(
               context: context,
               builder: (context) => AlertDialog(
@@ -190,7 +190,7 @@ class _ScanBluetoothWidgetState
 
   Future<void> startScan() async {
     await requestPermissions();
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     if (!bluetoothEnabled) {
       showMessage(lang.translate('ble.please_enable'));
       return;
@@ -300,12 +300,12 @@ class _ScanBluetoothWidgetState
           isScanning = false;
         });
         if (devices.isNotEmpty) {
-          final lang = context.read<LanguageProvider>();
+          final lang = context.read<DownloadLanguageProvider>();
           showMessage(
             '${lang.translate('ble.scan_complete')}, ${lang.translate('ble.found')} ${devices.length} ${lang.translate('ble.devices')}',
           );
         } else {
-          final lang = context.read<LanguageProvider>();
+          final lang = context.read<DownloadLanguageProvider>();
           showMessage(
             '${lang.translate('ble.scan_complete')}, ${lang.translate('ble.no_matching_devices')}',
           );
@@ -317,7 +317,7 @@ class _ScanBluetoothWidgetState
   }
 
   String getConnectionStateText(BluetoothConnectionState state) {
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     switch (state) {
       case BluetoothConnectionState.connected:
         return lang.translate('ble.state.connected');
@@ -346,7 +346,7 @@ class _ScanBluetoothWidgetState
   Widget buildScanningWidget(BuildContext context) {
     // 检查是否有全局操作正在进行（来自父类）
     final hasGlobalOperation = super.hasActiveOperation;
-    final lang = context.watch<LanguageProvider>();
+    final lang = context.watch<DownloadLanguageProvider>();
     return Column(
       children: [
         // 蓝牙状态栏
@@ -442,7 +442,7 @@ class _ScanBluetoothWidgetState
   }
 
   Widget buildDeviceCard(BluetoothDevice device) {
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     String deviceId = device.remoteId.toString();
     BluetoothConnectionState connectionState =
         deviceStates[deviceId] ?? BluetoothConnectionState.disconnected;
@@ -582,7 +582,7 @@ class _ScanBluetoothWidgetState
   void _cancelConnection(String deviceId) {
     // 使用父类的 releaseOperationLock 释放锁
     super.releaseOperationLock(deviceId);
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     showMessage(lang.translate('ble.cancel_connect_ok'));
   }
 
@@ -591,7 +591,7 @@ class _ScanBluetoothWidgetState
     UserConfigProvider userConfigProvider,
   ) async {
     String deviceId = device.remoteId.toString();
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     // 检查设备数量限制
     var deviceQuantity = userConfigProvider.getDeviceQuantity();
     if (connectedDevices.length >= deviceQuantity) {
