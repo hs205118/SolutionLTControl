@@ -8,6 +8,7 @@ import 'dart:async';
 import '../../../../services/data/data_processor.dart';
 import '../../../config/download_language_provider.dart';
 import '../device_monitor_view_model.dart';
+import '../utils/display_utils.dart';
 
 class ChartDetailPage extends StatefulWidget {
   final DeviceGroupData device;
@@ -60,40 +61,6 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
     );
   }
 
-  // 辅助方法：根据告警配置获取颜色
-  Color _getAlarmColor(double value, AlarmConfig? config, ColorScheme scheme) {
-    if (config == null) {
-      return scheme.onSurface; // 默认颜色
-    }
-
-    // 检查是否超过最大值
-    if (config.enableMaxAlarm && value >= config.maxValue) {
-      return _parseColor(config.maxAlarmColor, scheme.error);
-    }
-
-    // 检查是否低于最小值
-    if (config.enableMinAlarm && value <= config.minValue) {
-      return _parseColor(config.minAlarmColor, scheme.primary);
-    }
-
-    return scheme.onSurface; // 正常范围内的颜色
-  }
-
-  // 解析颜色字符串
-  Color _parseColor(String colorStr, Color defaultColor) {
-    try {
-      final hexColor = colorStr.replaceAll('#', '');
-      if (hexColor.length == 6) {
-        return Color(int.parse('FF$hexColor', radix: 16));
-      } else if (hexColor.length == 8) {
-        return Color(int.parse(hexColor, radix: 16));
-      }
-    } catch (e) {
-      // 解析失败返回默认颜色
-    }
-    return defaultColor;
-  }
-
   @override
   Widget build(BuildContext context) {
     final lang = context.watch<DownloadLanguageProvider>();
@@ -107,10 +74,10 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
 
     final config = configStorageProvider.getAlarmConfig(vLast.mtypeCode);
 
-    final realtimeColor = _getAlarmColor(vLast.dValue, config, scheme);
-    final maxColor = _getAlarmColor(device.stats.max, config, scheme);
-    final minColor = _getAlarmColor(device.stats.min, config, scheme);
-    final avgColor = _getAlarmColor(device.stats.avg, config, scheme);
+    final realtimeColor = getAlarmColor(vLast.dValue, config, scheme);
+    final maxColor = getAlarmColor(device.stats.max, config, scheme);
+    final minColor = getAlarmColor(device.stats.min, config, scheme);
+    final avgColor = getAlarmColor(device.stats.avg, config, scheme);
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
