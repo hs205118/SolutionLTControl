@@ -20,21 +20,17 @@ class AppConfig {
   }
 
   // 内存缓存
-  String _languageCode = '';
+
   String _configLanguageCode = '';
 
   // SharedPreferences 初始化
   Future<void> init() async {
     await setConfigLanguageCode('');
-    await setLanguage('');
 
     final prefs = await SharedPreferences.getInstance();
-    String strDefaultLanguageCode = _getDefaultLanguageByRegion();
     //如果配置数据没有则根据操作系统获取默认语言
     final languageCode = prefs.getString('language_code');
-    _languageCode = (languageCode == null || languageCode.isEmpty)
-        ? strDefaultLanguageCode
-        : languageCode;
+    String strDefaultLanguageCode = "zh_CN";
 
     final configLanguageCode = prefs.getString('config_language_code');
     _configLanguageCode =
@@ -48,7 +44,6 @@ class AppConfig {
   // --------------------
   // Getter
   // --------------------
-  String get languageCode => _languageCode;
   String get configLanguageCode => _configLanguageCode;
 
   // --------------------
@@ -59,28 +54,5 @@ class AppConfig {
     _configLanguageCode = configLangaugeCode;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('config_language_code', configLangaugeCode);
-  }
-
-  Future<void> setLanguage(String lang) async {
-    _languageCode = lang;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('language_code', lang);
-  }
-
-  // 根据区域获取默认语言
-  String _getDefaultLanguageByRegion() {
-    Locale systemLocale = ui.window.locale;
-    String? countryCode = systemLocale.countryCode;
-
-    // 中国、新加坡、台湾、香港使用中文
-    if (countryCode == 'CN' ||
-        countryCode == 'SG' ||
-        countryCode == 'TW' ||
-        countryCode == 'HK') {
-      return 'zh_CN';
-    }
-
-    // 其他国家使用英文
-    return 'en_US';
   }
 }
