@@ -474,4 +474,42 @@ class DatabaseDataStorage implements BaseDataStorage {
       throw Exception("删除巡检失败: $e");
     }
   }
+
+  @override
+  Future<bool> deleteInspectionTestPoint(String testPointId) async {
+    try {
+      await _lock.synchronized(() async {
+        final db = await _db.database;
+
+        // 开始事务
+        await db.transaction((txn) async {
+          // 1. 删除所有测试数据
+          await txn.update(
+            'DataInspectionPacket',
+            {
+              'deleteFlag': 1,
+              'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
+            },
+            where: 'dataInspectionPointUId = ?',
+            whereArgs: [testPointId],
+          );
+
+          // 2. 删除所有测试点
+          await txn.update(
+            'DataInspectionPoint',
+            {
+              'deleteFlag': 1,
+              'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
+            },
+            where: 'uid = ?',
+            whereArgs: [testPointId],
+          );
+        });
+      });
+      return true;
+    } catch (e) {
+      debugPrint("删除巡检失败: $e");
+      return false;
+    }
+  }
 }

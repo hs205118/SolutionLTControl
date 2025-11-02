@@ -58,6 +58,8 @@ abstract class BaseDataStorage {
   // 删除巡检
   Future<void> deleteInspection(String inspectionId);
 
+  Future<bool> deleteInspectionTestPoint(String testPointId);
+
   //Future<void> createTestPoint(String inspectionId, TestPointModel testPoint);
   //Future<void> saveTestPointData(String testPointId, ParsedData data);
 
