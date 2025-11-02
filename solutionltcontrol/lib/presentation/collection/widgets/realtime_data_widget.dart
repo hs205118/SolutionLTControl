@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:solutionltcontrol/config/language_provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 
 import '../../../services/data/data_processor.dart';
 
@@ -14,7 +14,7 @@ class RealtimeDataWidget extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final vLast = device.data.isNotEmpty ? device.data.last : null;
-    final lang = context.watch<LanguageProvider>();
+    final lang = context.watch<DownloadLanguageProvider>();
     if (vLast == null) {
       return Container(
         padding: const EdgeInsets.all(20),

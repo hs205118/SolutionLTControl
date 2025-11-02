@@ -5,7 +5,7 @@ import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/di/injection.dart' as di;
 import 'package:solutionltcontrol/error_app.dart';
 
-import 'config/language_provider.dart' show LanguageProvider;
+import 'config/download_language_provider.dart' show DownloadLanguageProvider;
 
 /// 应用初始化加载页面
 /// 这个 Widget 会在应用启动时立即显示，并负责执行异步的初始化任务。
@@ -56,8 +56,9 @@ class _AppInitializerState extends State<AppInitializer> {
 
   @override
   Widget build(BuildContext context) {
-    final LanguageProvider? lang = GetIt.I.isRegistered<LanguageProvider>()
-        ? GetIt.I<LanguageProvider>()
+    final DownloadLanguageProvider? lang =
+        GetIt.I.isRegistered<DownloadLanguageProvider>()
+        ? GetIt.I<DownloadLanguageProvider>()
         : null; // 多语言提供者
 
     return Scaffold(

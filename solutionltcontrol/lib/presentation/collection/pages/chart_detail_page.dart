@@ -4,7 +4,7 @@ import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'dart:math' as math;
 import 'dart:async';
 import '../../../../services/data/data_processor.dart';
-import '../../../config/language_provider.dart';
+import '../../../config/download_language_provider.dart';
 import '../device_monitor_view_model.dart';
 
 class ChartDetailPage extends StatefulWidget {
@@ -60,7 +60,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final lang = context.watch<LanguageProvider>();
+    final lang = context.watch<DownloadLanguageProvider>();
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final device = _currentDevice; // 使用最新数据

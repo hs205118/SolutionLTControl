@@ -51,7 +51,7 @@ class _ProfilePageState extends State<ProfilePage> {
     // 调用了 notifyListeners() 时，这个 builder 函数就会被重新执行，从而更新UI。
     return Consumer5<
       UserProvider,
-      LanguageProvider,
+      DownloadLanguageProvider,
       ThemeProvider,
       DownloadConfigProvider,
       UserConfigProvider
@@ -108,7 +108,7 @@ class _ProfilePageState extends State<ProfilePage> {
   /// 构建用户信息卡片UI。
   Widget _buildUserInfoCard(
     UserProvider userProvider,
-    LanguageProvider languageProvider,
+    DownloadLanguageProvider languageProvider,
   ) {
     return Card(
       child: InkWell(
@@ -168,7 +168,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget _buildSettingSection(
     UserProvider userProvider,
     DownloadConfigProvider configProvider,
-    LanguageProvider languageProvider,
+    DownloadLanguageProvider languageProvider,
     ThemeProvider themeProvider,
     UserConfigProvider userConfigProvider,
   ) {
@@ -227,7 +227,9 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   /// 构建“设置”标题栏，并绑定连续点击事件。
-  Widget _buildSettingSectionSettings(LanguageProvider languageProvider) {
+  Widget _buildSettingSectionSettings(
+    DownloadLanguageProvider languageProvider,
+  ) {
     return ListTile(
       leading: const Icon(Icons.language),
       title: Text(languageProvider.translate('settings')),
@@ -240,7 +242,7 @@ class _ProfilePageState extends State<ProfilePage> {
   /// 构建语言切换下拉菜单和入口。
   Widget _buildSettingSectionLanguage(
     DownloadConfigProvider configProvider,
-    LanguageProvider languageProvider,
+    DownloadLanguageProvider languageProvider,
     UserConfigProvider userConfigProvider,
   ) {
     return ListTile(
@@ -291,7 +293,7 @@ class _ProfilePageState extends State<ProfilePage> {
   /// 构建配置文件更新下拉菜单和入口。
   Widget _buildSettingSectionConfigUpdate(
     DownloadConfigProvider configProvider,
-    LanguageProvider languageProvider,
+    DownloadLanguageProvider languageProvider,
     UserConfigProvider userConfigProvider,
   ) {
     return ListTile(
@@ -329,7 +331,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   //启用或者不启用巡检
   Widget _buildSettingSectionUseInspection(
-    LanguageProvider languageProvider,
+    DownloadLanguageProvider languageProvider,
     UserConfigProvider configUserProvider,
   ) {
     return ListTile(
@@ -361,7 +363,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   /// 构建数据同步开关UI。
   Widget _buildSettingSectionDataSync(
-    LanguageProvider languageProvider,
+    DownloadLanguageProvider languageProvider,
     UserConfigProvider userConfigProvider,
   ) {
     return ListTile(
@@ -395,7 +397,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget _buildSettingSectionCurrentTheme(
     BuildContext context,
     ThemeProvider themeProvider,
-    LanguageProvider languageProvider,
+    DownloadLanguageProvider languageProvider,
     UserConfigProvider userConfigProvider,
   ) {
     return ListTile(
@@ -413,7 +415,7 @@ class _ProfilePageState extends State<ProfilePage> {
   /// 构建设备数量设置下拉菜单。
   Widget _buildSettingSectionDeviceQtySetting(
     DownloadConfigProvider configProvider,
-    LanguageProvider languageProvider,
+    DownloadLanguageProvider languageProvider,
     UserConfigProvider userConfigProvider,
   ) {
     // 定义下拉菜单的选项。
@@ -466,7 +468,9 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   /// 构建“配置设置”入口。
-  Widget _buildSettingSectionConfigSetting(LanguageProvider languageProvider) {
+  Widget _buildSettingSectionConfigSetting(
+    DownloadLanguageProvider languageProvider,
+  ) {
     return ListTile(
       title: Text(languageProvider.translate('config_settings')),
       trailing: const Icon(Icons.arrow_forward_ios),
@@ -475,7 +479,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   /// 处理连续点击事件，用于触发隐藏功能。
-  void _onTileTap(LanguageProvider languageProvider) {
+  void _onTileTap(DownloadLanguageProvider languageProvider) {
     final now = DateTime.now();
     // 如果距离上次点击超过1秒，则重置计数器。
     if (_lastTapTime == null ||
@@ -493,7 +497,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   /// 导航到语言包下载/管理页面。
-  void _showLanguagePacksPage(LanguageProvider languageProvider) async {
+  void _showLanguagePacksPage(DownloadLanguageProvider languageProvider) async {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) =>
@@ -505,7 +509,7 @@ class _ProfilePageState extends State<ProfilePage> {
   /// 导航到配置文件更新页面。
   void _showConfigUpgradePage(
     DownloadConfigProvider configProvider,
-    LanguageProvider languageProvider,
+    DownloadLanguageProvider languageProvider,
   ) async {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -530,7 +534,7 @@ class _ProfilePageState extends State<ProfilePage> {
   /// 构建“其他”部分的UI，包含“关于”和“退出登录”。
   Widget _buildOtherSection(
     UserProvider userProvider,
-    LanguageProvider languageProvider,
+    DownloadLanguageProvider languageProvider,
   ) {
     return Card(
       child: Column(
@@ -578,7 +582,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   /// 显示“关于”对话框。
-  void _showAboutDialog(LanguageProvider languageProvider) {
+  void _showAboutDialog(DownloadLanguageProvider languageProvider) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -600,7 +604,7 @@ class _ProfilePageState extends State<ProfilePage> {
   /// 显示确认退出登录的对话框。
   void _showLogoutDialog(
     UserProvider userProvider,
-    LanguageProvider languageProvider,
+    DownloadLanguageProvider languageProvider,
   ) {
     showDialog(
       context: context,

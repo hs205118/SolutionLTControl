@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:solutionltcontrol/config/language_provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'dart:math' as math;
 import '../../../services/data/data_processor.dart';
@@ -29,7 +29,7 @@ class _ChartWidgetState extends State<ChartWidget> {
     final chartState = widget.viewModel.getChartViewState(
       widget.device.deviceGroupId,
     );
-    final lang = context.watch<LanguageProvider>();
+    final lang = context.watch<DownloadLanguageProvider>();
     return Container(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -175,7 +175,7 @@ class _ChartWidgetState extends State<ChartWidget> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final data = widget.device.data;
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
 
     if (data.isEmpty) return const SizedBox.shrink();
 

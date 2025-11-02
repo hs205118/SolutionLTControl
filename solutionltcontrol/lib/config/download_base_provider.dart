@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:http/http.dart' as http;
 import 'package:solutionltcontrol/config/app_config.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import '../core/utils/log.dart';
@@ -160,11 +159,11 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
         try {
           final cmp = DownloadBasePack.compareVersions(
             package.version,
-            vFind.version ?? '',
+            vFind.version,
           );
           if (cmp > 0) {
             // 移除旧包并加入新包（保留 filePath 指向内置资源）
-            _supportedPackages.removeWhere((p) => p.code == vFind!.code);
+            _supportedPackages.removeWhere((p) => p.code == vFind.code);
             package.setFilePath(filePath);
             _supportedPackages.add(package);
           } else {
@@ -397,25 +396,6 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
   }
 
   // 获取Android版本
-  Future<int> _getAndroidVersion() async {
-    try {
-      if (Platform.isAndroid) {
-        var androidInfo = await deviceInfoPlugin.androidInfo;
-        final version = androidInfo.version.sdkInt;
-        Log.i(
-          'DownloadBaseProvider._getAndroidVersion: Android SDK版本: $version',
-        );
-        return version;
-      }
-    } catch (e, st) {
-      Log.e(
-        'DownloadBaseProvider._getAndroidVersion: 获取Android版本失败',
-        error: e,
-        stackTrace: st,
-      );
-    }
-    return 0;
-  }
 
   // 确定当前包（抽象方法，子类实现）
   Future<void> _determineCurrentPackage() async {
@@ -496,7 +476,7 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
               // 本地有这个包，检查是否有更新
               int comparison = DownloadBasePack.compareVersions(
                 serverPack.version,
-                localPack.version!,
+                localPack.version,
               );
 
               Log.i(

@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import 'dart:convert';
 import 'dart:math';
 import '../../../config/app_config.dart';
-import '../../config/language_provider.dart';
+import '../../config/download_language_provider.dart';
 
 class RegisterPage extends StatefulWidget {
   @override
@@ -73,7 +73,7 @@ class _RegisterPageState extends State<RegisterPage> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     if (_captchaController.text.toUpperCase() != _captchaText.toUpperCase()) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(lang.translate('register.captcha_error'))),
@@ -131,7 +131,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
   @override
   Widget build(BuildContext context) {
-    final lang = context.watch<LanguageProvider>();
+    final lang = context.watch<DownloadLanguageProvider>();
     return Scaffold(
       appBar: AppBar(
         title: Text(lang.translate('register.title')),

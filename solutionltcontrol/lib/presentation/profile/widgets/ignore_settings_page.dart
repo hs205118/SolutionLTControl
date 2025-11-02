@@ -115,7 +115,7 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
       }
     } catch (e) {
       if (mounted) {
-        final lang = context.read<LanguageProvider>();
+        final lang = context.read<DownloadLanguageProvider>();
         setState(() {
           _isLoading = false;
           _hasError = true;
@@ -193,7 +193,7 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
       // 自动保存无需显示SnackBar
     } catch (e) {
       if (mounted) {
-        final lang = context.read<LanguageProvider>();
+        final lang = context.read<DownloadLanguageProvider>();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('${lang.translate('save_failed_prefix')}: $e'),
@@ -219,7 +219,7 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
   }
 
   Widget _buildLoadingWidget() {
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -233,7 +233,7 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
   }
 
   Widget _buildErrorWidget() {
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -261,7 +261,7 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
   }
 
   Widget _buildEmptyDeviceWidget() {
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -325,7 +325,7 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
                       const Spacer(),
                       Builder(
                         builder: (context) {
-                          final lang = context.read<LanguageProvider>();
+                          final lang = context.read<DownloadLanguageProvider>();
                           return Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8.0,
@@ -354,7 +354,7 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
                     children: [
                       Builder(
                         builder: (context) {
-                          final lang = context.read<LanguageProvider>();
+                          final lang = context.read<DownloadLanguageProvider>();
                           return Text(lang.translate('enable_max_ignore'));
                         },
                       ),
@@ -383,7 +383,8 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
                           flex: 2,
                           child: Builder(
                             builder: (context) {
-                              final lang = context.read<LanguageProvider>();
+                              final lang = context
+                                  .read<DownloadLanguageProvider>();
                               return TextField(
                                 controller:
                                     ignoreMaxValueControllers[config
@@ -428,7 +429,7 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
                     children: [
                       Builder(
                         builder: (context) {
-                          final lang = context.read<LanguageProvider>();
+                          final lang = context.read<DownloadLanguageProvider>();
                           return Text(lang.translate('enable_min_ignore'));
                         },
                       ),
@@ -457,7 +458,8 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
                           flex: 2,
                           child: Builder(
                             builder: (context) {
-                              final lang = context.read<LanguageProvider>();
+                              final lang = context
+                                  .read<DownloadLanguageProvider>();
                               return TextField(
                                 controller:
                                     ignoreMinValueControllers[config

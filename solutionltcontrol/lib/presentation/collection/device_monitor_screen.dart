@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:solutionltcontrol/config/language_provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import '../../../../services/data/data_processor.dart';
 import 'device_monitor_view_model.dart';
 import 'widgets/device_card_widget.dart';
@@ -45,7 +45,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
   ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final lang = context.watch<LanguageProvider>();
+    final lang = context.watch<DownloadLanguageProvider>();
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 40, 16, 16),
@@ -71,7 +71,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
   ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final lang = context.watch<LanguageProvider>();
+    final lang = context.watch<DownloadLanguageProvider>();
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       child: ElevatedButton(
@@ -111,7 +111,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
 
   @override
   Widget build(BuildContext context) {
-    final lang = context.watch<LanguageProvider>();
+    final lang = context.watch<DownloadLanguageProvider>();
 
     return ChangeNotifierProvider(
       create: (context) =>

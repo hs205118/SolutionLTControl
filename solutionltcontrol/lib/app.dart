@@ -27,14 +27,14 @@ class MyApp extends StatelessWidget {
         // 从 Service Locator 获取已注册的 Provider 实例
         ChangeNotifierProvider.value(value: sl<ConfigStorageProvider>()),
         ChangeNotifierProvider.value(value: sl<ThemeProvider>()),
-        ChangeNotifierProvider.value(value: sl<LanguageProvider>()),
+        ChangeNotifierProvider.value(value: sl<DownloadLanguageProvider>()),
         ChangeNotifierProvider.value(value: sl<DownloadConfigProvider>()),
         ChangeNotifierProvider.value(value: sl<UserProvider>()),
         ChangeNotifierProvider.value(value: sl<SimpleDataProcessor>()),
         ChangeNotifierProvider.value(value: sl<UserConfigProvider>()),
       ],
       // 使用 Consumer 来响应主题和语言的变化
-      child: Consumer2<ThemeProvider, LanguageProvider>(
+      child: Consumer2<ThemeProvider, DownloadLanguageProvider>(
         builder: (context, themeProvider, langProvider, child) {
           return MaterialApp(
             debugShowCheckedModeBanner: false,

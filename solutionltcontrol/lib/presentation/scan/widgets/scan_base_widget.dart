@@ -3,7 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:solutionltcontrol/config/language_provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
 import '../../../../data/datasources/communication/connection.dart';
@@ -60,7 +60,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   @override
   Widget build(BuildContext context) {
-    final lang = context.watch<LanguageProvider>();
+    final lang = context.watch<DownloadLanguageProvider>();
     // 如果有错误，显示错误页面
     if (_errorMessage != null) {
       return Scaffold(
@@ -172,7 +172,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   Widget _buildConnectedDevicesList() {
     final operationBanner = _buildOperationBanner();
-    final lang = context.watch<LanguageProvider>();
+    final lang = context.watch<DownloadLanguageProvider>();
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -257,7 +257,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   Widget? _buildOperationBanner() {
     if (_currentOperationLabel == null) return null;
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -296,7 +296,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     Duration timeout = const Duration(seconds: 30),
   }) {
     if (!mounted) return false;
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     if (_currentOperationToken != null && _currentOperationToken != token) {
       showMessage(
         '${lang.translate('common.executing')} "$_currentOperationLabel"${lang.translate('common.please_try_later')}',
@@ -348,7 +348,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   Widget _buildDeviceActions(ICommManager device, bool isThisDeviceOperating) {
     // 如果有其他设备在操作，则禁用所有按钮
     final hasOtherOperation = hasActiveOperation && !isThisDeviceOperating;
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -417,7 +417,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   }
 
   String _getStatusText(CommStatus status) {
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     switch (status) {
       case CommStatus.connected:
         return lang.translate('status.running');
@@ -429,7 +429,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   }
 
   String _getToggleButtonText(ICommManager device) {
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     switch (device.status) {
       case CommStatus.connected:
         return lang.translate('action.pause');
@@ -441,7 +441,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   }
 
   Future<void> _toggleConnection(ICommManager device) async {
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     final token = device;
     final actionLabel = device.status == CommStatus.connected
         ? '${lang.translate('op.pausing_with_name')} ${_getDeviceDisplayName(device)}'
@@ -514,7 +514,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   Future<void> _disconnect(ICommManager device) async {
     final token = device;
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     if (!acquireOperationLock(
       '${lang.translate('op.disconnecting_with_name')} ${_getDeviceDisplayName(device)}',
       token: token,
@@ -536,7 +536,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   }
 
   void _showDisconnectDialog(ICommManager device) {
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -593,7 +593,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     } catch (e, stackTrace) {
       debugPrint('[$runtimeType] Error in refreshConnectedDevices: $e');
       debugPrint('[$runtimeType] StackTrace: $stackTrace');
-      final lang = context.read<LanguageProvider>();
+      final lang = context.read<DownloadLanguageProvider>();
       showMessage('${lang.translate('scan.refresh_list_failed_prefix')}$e');
     }
   }
@@ -619,7 +619,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   }
 
   String _getDeviceDisplayName(ICommManager manager) {
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     try {
       return manager.getDeviceName() ?? lang.translate('scan.unknown_device');
     } catch (e) {
@@ -639,7 +639,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
         (ConnectionEvent ev) {
           try {
             if (!mounted) return;
-            final lang = context.read<LanguageProvider>();
+            final lang = context.read<DownloadLanguageProvider>();
             debugPrint(
               '[_attachManager] 收到连接事件: connected=${ev.connected}, device=${_getDeviceDisplayName(mgr)}',
             );

@@ -7,7 +7,7 @@ import '../config/user_provider.dart';
 import 'collection/device_monitor_screen.dart';
 import 'scan/scan_page.dart';
 import 'inspection/inspection_page.dart';
-import '../../config/language_provider.dart';
+import '../config/download_language_provider.dart';
 import 'profile/profile_page.dart';
 import 'report/report_page.dart';
 
@@ -31,7 +31,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final languageProvider = context.watch<LanguageProvider>();
+    final lang = context.watch<DownloadLanguageProvider>();
     final multiManager = context.read<MultiCommManager>();
     final userProvider = context.watch<UserProvider>();
     final appConfig = context.watch<UserConfigProvider>();
@@ -52,7 +52,7 @@ class _HomePageState extends State<HomePage> {
     navItems.add(
       BottomNavigationBarItem(
         icon: const Icon(Icons.qr_code_scanner),
-        label: languageProvider.translate('scan'),
+        label: lang.translate('scan'),
       ),
     );
 
@@ -62,7 +62,7 @@ class _HomePageState extends State<HomePage> {
     navItems.add(
       BottomNavigationBarItem(
         icon: const Icon(Icons.sensors),
-        label: languageProvider.translate('collection'),
+        label: lang.translate('collection'),
       ),
     );
 
@@ -73,7 +73,7 @@ class _HomePageState extends State<HomePage> {
       navItems.add(
         BottomNavigationBarItem(
           icon: const Icon(Icons.assignment_turned_in),
-          label: languageProvider.translate('inspection'),
+          label: lang.translate('inspection'),
         ),
       );
     }
@@ -84,7 +84,7 @@ class _HomePageState extends State<HomePage> {
     navItems.add(
       BottomNavigationBarItem(
         icon: const Icon(Icons.insert_chart),
-        label: languageProvider.translate('report'),
+        label: lang.translate('report'),
       ),
     );
 
@@ -94,7 +94,7 @@ class _HomePageState extends State<HomePage> {
     navItems.add(
       BottomNavigationBarItem(
         icon: const Icon(Icons.account_circle),
-        label: languageProvider.translate('profile'),
+        label: lang.translate('profile'),
       ),
     );
 

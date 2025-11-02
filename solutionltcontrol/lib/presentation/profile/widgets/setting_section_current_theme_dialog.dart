@@ -3,7 +3,7 @@ import 'package:solutionltcontrol/config/user_config_provider.dart';
 
 import '../../../config/app_config.dart';
 import '../../../config/app_theme.dart';
-import '../../../config/language_provider.dart';
+import '../../../config/download_language_provider.dart';
 import '../../../config/theme_provider.dart';
 import '../../../error_app.dart';
 
@@ -11,7 +11,7 @@ import '../../../error_app.dart';
 void showThemeSelectionDialog(
   BuildContext context,
   ThemeProvider themeProvider,
-  LanguageProvider languageProvider,
+  DownloadLanguageProvider languageProvider,
   UserConfigProvider userConfigProvider,
 ) {
   showDialog(

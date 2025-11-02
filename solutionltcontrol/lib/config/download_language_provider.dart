@@ -9,7 +9,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 // 配置包提供者
-class LanguageProvider extends DownloadBaseProvider<LanguagePack> {
+class DownloadLanguageProvider extends DownloadBaseProvider<LanguagePack> {
   @override
   LanguagePack createPackage(data) {
     return LanguagePack(

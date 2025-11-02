@@ -2,7 +2,7 @@
 
 import 'package:flutter/material.dart';
 import '../../../../config/download_base_pack.dart';
-import '../../../../config/language_provider.dart';
+import '../../../config/download_language_provider.dart';
 import '../../../../core/utils/log.dart';
 
 /// 语言包升级/下载页面
@@ -12,7 +12,7 @@ import '../../../../core/utils/log.dart';
 /// - 展示下载/更新结果的 SnackBar，并在成功后从待下载列表中移除
 class UpgradeLanguagePage extends StatefulWidget {
   /// 语言包 Provider，由外部注入，用于发起请求/下载/多语言文案
-  final LanguageProvider languageProvider;
+  final DownloadLanguageProvider languageProvider;
 
   const UpgradeLanguagePage({super.key, required this.languageProvider});
 

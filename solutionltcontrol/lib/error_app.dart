@@ -5,7 +5,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:path/path.dart' as p;
 
-import 'config/language_provider.dart';
+import 'config/download_language_provider.dart';
 import 'core/utils/log.dart';
 
 class ErrorApp extends StatefulWidget {
@@ -56,7 +56,7 @@ class _ErrorAppState extends State<ErrorApp> {
 
   @override
   Widget build(BuildContext context) {
-    final lang = GetIt.I<LanguageProvider>(); // 多语言提供者
+    final lang = GetIt.I<DownloadLanguageProvider>(); // 多语言提供者
 
     return MaterialApp(
       title: lang.translate('error_title'),

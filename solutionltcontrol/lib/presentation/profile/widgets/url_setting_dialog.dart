@@ -3,10 +3,10 @@ import 'package:http/http.dart' as http;
 import 'package:solutionltcontrol/config/app_config.dart';
 import 'dart:convert';
 
-import '../../../config/language_provider.dart';
+import '../../../config/download_language_provider.dart';
 
 class UrlSettingDialog extends StatefulWidget {
-  final LanguageProvider languageProvider;
+  final DownloadLanguageProvider languageProvider;
 
   const UrlSettingDialog({super.key, required this.languageProvider});
 
@@ -232,7 +232,7 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
 // 显示对话框的方法
 void showUrlSettingDialog(
   BuildContext context,
-  LanguageProvider languageProvider,
+  DownloadLanguageProvider languageProvider,
 ) {
   showDialog(
     context: context,

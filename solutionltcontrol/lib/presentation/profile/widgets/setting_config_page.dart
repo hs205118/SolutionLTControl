@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
-import '../../../config/language_provider.dart';
+import '../../../config/download_language_provider.dart';
 import 'alarm_settings_page.dart';
 import 'ignore_settings_page.dart';
 
@@ -32,7 +32,7 @@ class _SettingConfigState extends State<SettingConfigPage>
 
   @override
   Widget build(BuildContext context) {
-    final lang = context.read<LanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     return DefaultTabController(
       length: 2,
       child: Scaffold(
