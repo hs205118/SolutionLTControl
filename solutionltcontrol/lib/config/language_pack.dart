@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 // 语言包模型
 class Language2Pack {
   final String code;

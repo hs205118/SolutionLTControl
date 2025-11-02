@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
-import '../../config/config_provider.dart';
+import '../../config/download_config_provider.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 import '../communication/parsers/protocol_parser.dart';
 import '../data/data_processor.dart';
@@ -11,7 +11,7 @@ class DataPipeline {
   final MultiCommManager multiManager;
   final ProtocolParser protocolParser;
   final SimpleDataProcessor processor;
-  final ConfigProvider configProvider;
+  final DownloadConfigProvider configProvider;
 
   DataPipeline({
     required this.multiManager,

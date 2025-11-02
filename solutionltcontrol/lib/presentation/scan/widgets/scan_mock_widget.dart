@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:solutionltcontrol/config/config_provider.dart';
-import 'package:solutionltcontrol/config/language_provider.dart';
+import 'package:solutionltcontrol/config/download_config_provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
@@ -34,7 +34,10 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
       final lang = context.watch<LanguageProvider>();
       final userConfigProvider = context.watch<UserConfigProvider>();
 
-      final settingsConfig = Provider.of<ConfigProvider>(context, listen: true);
+      final settingsConfig = Provider.of<DownloadConfigProvider>(
+        context,
+        listen: true,
+      );
       debugPrint('[_ScanMockWidgetState] ConfigProvider obtained');
 
       if (settingsConfig.currentSettingsConfigData.deviceList.isEmpty) {

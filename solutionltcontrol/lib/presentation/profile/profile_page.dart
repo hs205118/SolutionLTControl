@@ -7,12 +7,12 @@ import 'widgets/setting_config_page.dart';
 import 'widgets/url_setting_dialog.dart';
 import 'widgets/upgrade_config_page.dart';
 import '../common/login_page.dart';
-import '../../config/language_provider.dart';
+import '../../config/download_language_provider.dart';
 import '../../config/user_provider.dart';
 import '../../config/theme_provider.dart';
 import '../../config/app_config.dart';
 import '../../config/download_base_pack.dart';
-import '../../config/config_provider.dart';
+import '../../config/download_config_provider.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
 /// “我的”页面 - 应用程序的主要设置和用户信息中心。
@@ -53,7 +53,7 @@ class _ProfilePageState extends State<ProfilePage> {
       UserProvider,
       LanguageProvider,
       ThemeProvider,
-      ConfigProvider,
+      DownloadConfigProvider,
       UserConfigProvider
     >(
       builder:
@@ -167,7 +167,7 @@ class _ProfilePageState extends State<ProfilePage> {
   /// 构建包含多个设置项的卡片UI。
   Widget _buildSettingSection(
     UserProvider userProvider,
-    ConfigProvider configProvider,
+    DownloadConfigProvider configProvider,
     LanguageProvider languageProvider,
     ThemeProvider themeProvider,
     UserConfigProvider userConfigProvider,
@@ -239,7 +239,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   /// 构建语言切换下拉菜单和入口。
   Widget _buildSettingSectionLanguage(
-    ConfigProvider configProvider,
+    DownloadConfigProvider configProvider,
     LanguageProvider languageProvider,
     UserConfigProvider userConfigProvider,
   ) {
@@ -290,7 +290,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   /// 构建配置文件更新下拉菜单和入口。
   Widget _buildSettingSectionConfigUpdate(
-    ConfigProvider configProvider,
+    DownloadConfigProvider configProvider,
     LanguageProvider languageProvider,
     UserConfigProvider userConfigProvider,
   ) {
@@ -412,7 +412,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   /// 构建设备数量设置下拉菜单。
   Widget _buildSettingSectionDeviceQtySetting(
-    ConfigProvider configProvider,
+    DownloadConfigProvider configProvider,
     LanguageProvider languageProvider,
     UserConfigProvider userConfigProvider,
   ) {
@@ -504,7 +504,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   /// 导航到配置文件更新页面。
   void _showConfigUpgradePage(
-    ConfigProvider configProvider,
+    DownloadConfigProvider configProvider,
     LanguageProvider languageProvider,
   ) async {
     Navigator.of(context).push(

@@ -1,12 +1,12 @@
 // ignore_settings_page.dart - 忽略设置页面
 import 'package:flutter/material.dart';
-import 'package:solutionltcontrol/config/config_provider.dart';
+import 'package:solutionltcontrol/config/download_config_provider.dart';
 import '../../../../data/repositories/ignore_config.dart';
 import '../../../../config/config_storage_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
-import '../../../config/language_provider.dart';
+import '../../../config/download_language_provider.dart';
 
 class IgnoreSettingsPage extends StatefulWidget {
   final MultiCommManager multi;
@@ -54,7 +54,7 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
         _hasError = false;
       });
 
-      final settingsRepository = context.read<ConfigProvider>();
+      final settingsRepository = context.read<DownloadConfigProvider>();
 
       final configStorageProvider = context.read<ConfigStorageProvider>();
       final deviceList =
@@ -283,7 +283,7 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
   }
 
   Widget _buildDeviceList(ConfigStorageProvider configStorageProvider) {
-    final settingsRepository = context.watch<ConfigProvider>();
+    final settingsRepository = context.watch<DownloadConfigProvider>();
     final deviceList = settingsRepository.currentSettingsConfigData.deviceList;
     final connectedDeviceCodes = _getConnectedDeviceCodes();
 
