@@ -85,6 +85,7 @@ class SimpleProtocolParser implements ProtocolParser {
         dtypeCode: dtype,
         dValue: dTempValue,
         strValue: strTempValue,
+        nDecimalPlaces: decimal,
         timestamp: DateTime.now(),
       );
       out.add(curParsedPacket);

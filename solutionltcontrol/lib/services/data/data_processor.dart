@@ -13,14 +13,17 @@ import '../../data/entity/data_inspection_record_entity.dart';
 class DataStatistics {
   double min = double.infinity;
   double max = -double.infinity;
+  //小数点位数
+  int nDecimalPlaces = 0;
   double sum = 0.0;
   int count = 0;
 
-  void add(double v) {
+  void add(double v, int curDecimalPlaces) {
     if (v < min) min = v;
     if (v > max) max = v;
     sum += v;
     count++;
+    nDecimalPlaces = curDecimalPlaces;
   }
 
   double get avg => count == 0 ? 0.0 : sum / count;
@@ -44,7 +47,7 @@ class DeviceGroupData {
 
   void addData(ParsedData d) {
     data.add(d);
-    stats.add(d.dValue);
+    stats.add(d.dValue, d.nDecimalPlaces);
   }
 }
 
