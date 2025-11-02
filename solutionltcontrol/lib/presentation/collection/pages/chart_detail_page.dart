@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/config_storage_provider.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
+import 'package:solutionltcontrol/data/repositories/alarm_config.dart';
 import 'dart:math' as math;
 import 'dart:async';
 import '../../../../services/data/data_processor.dart';
@@ -58,6 +60,40 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
     );
   }
 
+  // 辅助方法：根据告警配置获取颜色
+  Color _getAlarmColor(double value, AlarmConfig? config, ColorScheme scheme) {
+    if (config == null) {
+      return scheme.onSurface; // 默认颜色
+    }
+
+    // 检查是否超过最大值
+    if (config.enableMaxAlarm && value >= config.maxValue) {
+      return _parseColor(config.maxAlarmColor, scheme.error);
+    }
+
+    // 检查是否低于最小值
+    if (config.enableMinAlarm && value <= config.minValue) {
+      return _parseColor(config.minAlarmColor, scheme.primary);
+    }
+
+    return scheme.onSurface; // 正常范围内的颜色
+  }
+
+  // 解析颜色字符串
+  Color _parseColor(String colorStr, Color defaultColor) {
+    try {
+      final hexColor = colorStr.replaceAll('#', '');
+      if (hexColor.length == 6) {
+        return Color(int.parse('FF$hexColor', radix: 16));
+      } else if (hexColor.length == 8) {
+        return Color(int.parse(hexColor, radix: 16));
+      }
+    } catch (e) {
+      // 解析失败返回默认颜色
+    }
+    return defaultColor;
+  }
+
   @override
   Widget build(BuildContext context) {
     final lang = context.watch<DownloadLanguageProvider>();
@@ -67,6 +103,14 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
     final vLast = device.data.isNotEmpty
         ? device.data.last
         : widget.device.data.last;
+    final configStorageProvider = context.watch<ConfigStorageProvider>();
+
+    final config = configStorageProvider.getAlarmConfig(vLast.mtypeCode);
+
+    final realtimeColor = _getAlarmColor(vLast.dValue, config, scheme);
+    final maxColor = _getAlarmColor(device.stats.max, config, scheme);
+    final minColor = _getAlarmColor(device.stats.min, config, scheme);
+    final avgColor = _getAlarmColor(device.stats.avg, config, scheme);
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -129,7 +173,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
       ),
       body: Column(
         children: [
-          // 实时数值显示 - 添加动画
+          // 实时数值显示 - 添加动画和告警颜色
           Container(
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -156,9 +200,9 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                     textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
-                        vLast.dValue.toStringAsFixed(2),
+                        vLast.dValue.toStringAsFixed(vLast.nDecimalPlaces),
                         style: theme.textTheme.displayLarge?.copyWith(
-                          color: scheme.primary,
+                          color: realtimeColor,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -166,7 +210,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                       Text(
                         vLast.unitName,
                         style: theme.textTheme.headlineSmall?.copyWith(
-                          color: scheme.onSurface,
+                          color: realtimeColor,
                         ),
                       ),
                     ],
@@ -183,7 +227,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
             ),
           ),
 
-          // 统计信息 - 添加动画
+          // 统计信息 - 添加动画和告警颜色
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
@@ -192,8 +236,8 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                   child: _buildStatCard(
                     context,
                     lang.translate('chart_detail.max'),
-                    device.stats.max.toStringAsFixed(2),
-                    scheme.error,
+                    device.stats.max.toStringAsFixed(vLast.nDecimalPlaces),
+                    maxColor,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -201,8 +245,8 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                   child: _buildStatCard(
                     context,
                     lang.translate('chart_detail.min'),
-                    device.stats.min.toStringAsFixed(2),
-                    scheme.primary,
+                    device.stats.min.toStringAsFixed(vLast.nDecimalPlaces),
+                    minColor,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -210,8 +254,8 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                   child: _buildStatCard(
                     context,
                     lang.translate('chart_detail.avg'),
-                    device.stats.avg.toStringAsFixed(2),
-                    scheme.secondary,
+                    device.stats.avg.toStringAsFixed(vLast.nDecimalPlaces),
+                    avgColor,
                   ),
                 ),
               ],
@@ -457,7 +501,7 @@ class DetailChartPainter extends CustomPainter {
     // 绘制网格
     _drawGrid(canvas, drawRect);
 
-    // 绘制Y轴标签
+    // 绘制Y轴标签 - 使用正确的小数位数
     _drawYAxisLabels(canvas, drawRect, minValue, maxValue, valueRange);
 
     // 裁剪并绘制数据
@@ -505,13 +549,15 @@ class DetailChartPainter extends CustomPainter {
     double valueRange,
   ) {
     final textPainter = TextPainter(textDirection: TextDirection.ltr);
+    // 使用数据的小数位数
+    final decimalPlaces = data.isNotEmpty ? data.first.nDecimalPlaces : 1;
 
     for (int i = 0; i <= 10; i++) {
       double value = minValue + (valueRange * (10 - i) / 10);
       double y = rect.top + (i / 10) * rect.height;
 
       textPainter.text = TextSpan(
-        text: value.toStringAsFixed(1),
+        text: value.toStringAsFixed(decimalPlaces),
         style: TextStyle(color: textColor, fontSize: 11),
       );
       textPainter.layout();

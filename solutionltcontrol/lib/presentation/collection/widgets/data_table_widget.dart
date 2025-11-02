@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/config_storage_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/data/repositories/alarm_config.dart';
 import 'dart:math' as math;
 import '../../../services/data/data_processor.dart';
 import '../pages/table_detail_page.dart';
@@ -10,6 +12,40 @@ class DataTableWidget extends StatelessWidget {
   static const int maxDisplayRows = 20; // 最多显示20条
 
   const DataTableWidget({super.key, required this.device});
+
+  // 辅助方法：根据告警配置获取颜色
+  Color _getAlarmColor(double value, AlarmConfig? config, ColorScheme scheme) {
+    if (config == null) {
+      return scheme.onSurface; // 默认颜色
+    }
+
+    // 检查是否超过最大值
+    if (config.enableMaxAlarm && value >= config.maxValue) {
+      return _parseColor(config.maxAlarmColor, scheme.error);
+    }
+
+    // 检查是否低于最小值
+    if (config.enableMinAlarm && value <= config.minValue) {
+      return _parseColor(config.minAlarmColor, scheme.primary);
+    }
+
+    return scheme.onSurface; // 正常范围内的颜色
+  }
+
+  // 解析颜色字符串
+  Color _parseColor(String colorStr, Color defaultColor) {
+    try {
+      final hexColor = colorStr.replaceAll('#', '');
+      if (hexColor.length == 6) {
+        return Color(int.parse('FF$hexColor', radix: 16));
+      } else if (hexColor.length == 8) {
+        return Color(int.parse(hexColor, radix: 16));
+      }
+    } catch (e) {
+      // 解析失败返回默认颜色
+    }
+    return defaultColor;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -166,6 +202,8 @@ class DataTableWidget extends StatelessWidget {
     final scheme = theme.colorScheme;
     final displayCount = math.min(maxDisplayRows, device.data.length);
     final lang = context.read<DownloadLanguageProvider>();
+    final configStorageProvider = context.watch<ConfigStorageProvider>();
+
     return Container(
       constraints: const BoxConstraints(maxHeight: 240),
       child: ListView.builder(
@@ -175,6 +213,10 @@ class DataTableWidget extends StatelessWidget {
         itemBuilder: (context, index) {
           final record = device.data[device.data.length - 1 - index];
           final isLatest = index == 0;
+
+          // 查找对应的告警配置
+          final config = configStorageProvider.getAlarmConfig(record.mtypeCode);
+          final valueColor = _getAlarmColor(record.dValue, config, scheme);
 
           return Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -218,12 +260,10 @@ class DataTableWidget extends StatelessWidget {
                 Expanded(
                   flex: 1,
                   child: Text(
-                    record.dValue.toStringAsFixed(1),
+                    record.dValue.toStringAsFixed(record.nDecimalPlaces),
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: isLatest
-                          ? scheme.onSurface
-                          : scheme.onSurfaceVariant,
-                      fontWeight: isLatest
+                      color: valueColor,
+                      fontWeight: isLatest || config != null
                           ? FontWeight.bold
                           : FontWeight.normal,
                     ),
