@@ -2,7 +2,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
-import '../config/config_user_provider.dart';
+import '../config/user_config_provider.dart';
 import '../config/user_provider.dart';
 import 'collection/device_monitor_screen.dart';
 import 'scan/scan_page.dart';
@@ -34,7 +34,7 @@ class _HomePageState extends State<HomePage> {
     final languageProvider = context.watch<LanguageProvider>();
     final multiManager = context.read<MultiCommManager>();
     final userProvider = context.watch<UserProvider>();
-    final appConfig = context.watch<ConfigUserProvider>();
+    final appConfig = context.watch<UserConfigProvider>();
 
     final bool isLoggedIn = userProvider.isLoggedIn;
     final bool showInspectionFeatures = appConfig.getShowInspectionFeatures(
