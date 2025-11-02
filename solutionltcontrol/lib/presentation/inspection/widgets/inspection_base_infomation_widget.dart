@@ -15,8 +15,7 @@ class InspectionBaseInfomationWidget extends InspectionBaseWidget {
 
 class _InspectionBaseInfomationWidgetState
     extends InspectionBaseWidgetState<InspectionBaseInfomationWidget> {
-  //基本信息区域 - 修改为上下布局
-  //对应数据
+  bool _isRefreshing = false;
 
   @override
   Widget build(BuildContext context) {
@@ -27,22 +26,23 @@ class _InspectionBaseInfomationWidgetState
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
-          // 上方照片区域
+          // 上方照片区域 - 修改为适配显示
           GestureDetector(
             onTap: viewModel.takePictureWithWatermark,
             child: Container(
               width: double.infinity,
-              height: 250, // 增加高度
+              height: 250,
               decoration: BoxDecoration(
                 border: Border.all(color: Colors.grey),
                 borderRadius: BorderRadius.circular(8),
+                color: Colors.grey[100],
               ),
               child: currentInspection?.photo != null
                   ? ClipRRect(
                       borderRadius: BorderRadius.circular(8),
                       child: Image.memory(
                         currentInspection!.photo!,
-                        fit: BoxFit.cover,
+                        fit: BoxFit.contain, // ✅ 改为 contain，完整显示照片
                         width: double.infinity,
                       ),
                     )
@@ -60,9 +60,11 @@ class _InspectionBaseInfomationWidgetState
             ),
           ),
           const SizedBox(height: 20),
+
           // 下方信息表单
           Column(
             children: [
+              // 巡检名称
               TextField(
                 controller: viewModel.nameController,
                 style: const TextStyle(fontSize: 16),
@@ -79,6 +81,8 @@ class _InspectionBaseInfomationWidgetState
                 onChanged: (value) => viewModel.saveInspectionInfoName(),
               ),
               const SizedBox(height: 16),
+
+              // 巡检人姓名
               TextField(
                 controller: viewModel.inspectorController,
                 style: const TextStyle(fontSize: 16),
@@ -95,22 +99,86 @@ class _InspectionBaseInfomationWidgetState
                 onChanged: (value) => viewModel.saveInspectionInfoUserName(),
               ),
               const SizedBox(height: 16),
-              TextField(
-                controller: viewModel.addressController,
-                style: const TextStyle(fontSize: 16),
-                decoration: const InputDecoration(
-                  labelText: '巡检地址',
-                  labelStyle: TextStyle(fontSize: 14),
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.location_on, size: 20),
-                  contentPadding: EdgeInsets.symmetric(
+
+              // 巡检地址 - ✅ 改为只读显示，可点击刷新
+              GestureDetector(
+                onTap: () => _refreshAddress(viewModel),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
                     horizontal: 16,
-                    vertical: 12,
+                    vertical: 16,
+                  ),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.blue.shade200),
+                    borderRadius: BorderRadius.circular(4),
+                    color: Colors.blue[50],
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.location_on,
+                        color: Colors.blue[700],
+                        size: 20,
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  '巡检地址',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.blue[700],
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.orange,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: const Text(
+                                    '点击刷新',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              viewModel.addressController.text.isEmpty
+                                  ? '点击获取当前位置'
+                                  : viewModel.addressController.text,
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: viewModel.addressController.text.isEmpty
+                                    ? Colors.grey[400]
+                                    : Colors.black87,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.refresh, color: Colors.blue[700], size: 24),
+                    ],
                   ),
                 ),
-                onChanged: (value) => viewModel.saveInspectionInfoAddress(),
               ),
               const SizedBox(height: 16),
+
+              // 巡检时间
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
@@ -120,14 +188,56 @@ class _InspectionBaseInfomationWidgetState
                 decoration: BoxDecoration(
                   border: Border.all(color: Colors.grey),
                   borderRadius: BorderRadius.circular(4),
+                  color: Colors.grey[50],
                 ),
                 child: Row(
                   children: [
                     Icon(Icons.access_time, color: Colors.grey[600], size: 20),
                     const SizedBox(width: 16),
-                    Text(
-                      '巡检时间: ${DateFormat('yyyy-MM-dd HH:mm').format(currentInspection!.time)}',
-                      style: const TextStyle(fontSize: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '巡检时间',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            DateFormat(
+                              'yyyy-MM-dd HH:mm',
+                            ).format(currentInspection!.time),
+                            style: const TextStyle(fontSize: 16),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // 提示信息
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.blue[50],
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.blue[200]!),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.info_outline, color: Colors.blue[700], size: 20),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        '巡检地址会在拍照时自动根据定位获取',
+                        style: TextStyle(fontSize: 12, color: Colors.blue[700]),
+                      ),
                     ),
                   ],
                 ),
@@ -137,5 +247,41 @@ class _InspectionBaseInfomationWidgetState
         ],
       ),
     );
+  }
+
+  Future<void> _refreshAddress(InspectionViewModel viewModel) async {
+    // 1. 防止重复点击
+    if (_isRefreshing) return;
+    setState(() {
+      _isRefreshing = true;
+    });
+
+    try {
+      // 2. 显示加载提示
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [CircularProgressIndicator(), Text('正在获取位置信息...')],
+          ),
+        ),
+      );
+
+      // 3. 调用 ViewModel 刷新地址和照片水印
+      await viewModel.refreshLocationAndWatermark();
+
+      // 4. 显示成功提示
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('位置信息已更新')));
+    } catch (e) {
+      // 5. 显示错误提示
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('获取位置失败: $e')));
+    } finally {
+      setState(() {
+        _isRefreshing = false;
+      });
+    }
   }
 }

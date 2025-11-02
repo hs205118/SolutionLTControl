@@ -5,10 +5,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:geocoding/geocoding.dart';
 import 'dart:io';
-
-// --- 核心修正：修改 import 语句 ---
-// 1. 移除 'dart:ui' as img;
-// 2. 将 'package:image/image.dart' 的别名设为 img
 import 'package:image/image.dart' as img;
 
 class WatermarkResult {
@@ -27,13 +23,11 @@ class WatermarkHelper {
     bool showLoading = true,
   }) async {
     if (Platform.isWindows) {
-      // 如果是 Windows 平台，调用桌面版的文件选择逻辑。
       return await _pickImageWithWatermarkForDesktop(
         context: context,
         showLoading: showLoading,
       );
     } else {
-      // 否则，调用移动端的拍照逻辑。
       return await _takePictureWithWatermarkForMobile(
         context: context,
         showLoading: showLoading,
@@ -45,13 +39,16 @@ class WatermarkHelper {
     BuildContext? context,
     bool showLoading = true,
   }) async {
+    BuildContext? loadingDialogContext;
+
     try {
-      // 1. 打开文件选择器让用户选择图片。
+      // 1. 打开文件选择器让用户选择图片
       if (showLoading && context != null && context.mounted) {
         _showMessage(context, '请选择一张照片...');
       }
+
       final XFile? photo = await _picker.pickImage(
-        source: ImageSource.gallery, // 从图库选择
+        source: ImageSource.gallery,
         imageQuality: 85,
       );
 
@@ -62,26 +59,51 @@ class WatermarkHelper {
         return null;
       }
 
-      // 2. 显示处理中提示。
+      // 2. 显示处理中提示
       if (showLoading && context != null && context.mounted) {
-        _showLoadingDialog(context, '正在处理照片...');
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) {
+            loadingDialogContext = dialogContext;
+            return WillPopScope(
+              onWillPop: () async => false,
+              child: const Center(
+                child: Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(height: 16),
+                        Text('正在处理照片...'),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
       }
 
-      // 3. 使用固定的模拟位置信息进行测试。
+      // 3. 使用固定的模拟位置信息进行测试
       const String address = "Windows 模拟测试地点";
 
-      // 4. 读取照片数据。
+      // 4. 读取照片数据
       Uint8List imageBytes = await photo.readAsBytes();
 
-      // 5. 添加水印。
+      // 5. 添加水印
       Uint8List? watermarkedImage = await _addWatermark(
         imageBytes,
         address: address,
       );
 
-      // 6. 关闭加载对话框。
-      if (showLoading && context != null && context.mounted) {
-        Navigator.of(context).pop();
+      // 6. 关闭加载对话框
+      if (loadingDialogContext != null && context != null && context.mounted) {
+        Navigator.of(loadingDialogContext!).pop();
+        loadingDialogContext = null;
       }
 
       if (watermarkedImage == null) {
@@ -91,7 +113,7 @@ class WatermarkHelper {
         return null;
       }
 
-      // 7. 显示成功提示。
+      // 7. 显示成功提示
       if (context != null && context.mounted) {
         _showMessage(context, '处理成功');
       }
@@ -99,20 +121,28 @@ class WatermarkHelper {
       return WatermarkResult(imageBytes: watermarkedImage, address: address);
     } catch (e) {
       print('[WatermarkHelper] Desktop Error: $e');
+
+      // 确保关闭加载对话框
+      if (loadingDialogContext != null && context != null && context.mounted) {
+        try {
+          Navigator.of(loadingDialogContext!).pop();
+        } catch (_) {}
+      }
+
       if (context != null && context.mounted) {
-        // 确保关闭可能存在的加载对话框
-        if (Navigator.of(context).canPop()) Navigator.of(context).pop();
         _showMessage(context, '处理失败: $e');
       }
       return null;
     }
   }
 
-  /// **移动端专用**: 拍照并添加水印。
+  /// **移动端专用**: 拍照并添加水印
   Future<WatermarkResult?> _takePictureWithWatermarkForMobile({
     BuildContext? context,
     bool showLoading = true,
   }) async {
+    BuildContext? loadingDialogContext;
+
     try {
       // 1. 请求相机权限
       bool hasPermission = await _requestCameraPermission(context);
@@ -127,6 +157,7 @@ class WatermarkHelper {
       if (showLoading && context != null && context.mounted) {
         _showMessage(context, '正在打开相机...');
       }
+
       final XFile? photo = await _picker.pickImage(
         source: ImageSource.camera,
         imageQuality: 85,
@@ -141,7 +172,31 @@ class WatermarkHelper {
 
       // 3. 显示处理中提示
       if (showLoading && context != null && context.mounted) {
-        _showLoadingDialog(context, '正在处理照片...');
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) {
+            loadingDialogContext = dialogContext;
+            return WillPopScope(
+              onWillPop: () async => false,
+              child: const Center(
+                child: Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(height: 16),
+                        Text('正在处理照片...'),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
       }
 
       // 4. 获取真实位置信息
@@ -157,8 +212,9 @@ class WatermarkHelper {
       );
 
       // 7. 关闭加载对话框
-      if (showLoading && context != null && context.mounted) {
-        Navigator.of(context).pop();
+      if (loadingDialogContext != null && context != null && context.mounted) {
+        Navigator.of(loadingDialogContext!).pop();
+        loadingDialogContext = null;
       }
 
       if (watermarkedImage == null) {
@@ -176,15 +232,22 @@ class WatermarkHelper {
       return WatermarkResult(imageBytes: watermarkedImage, address: address);
     } catch (e) {
       print('[WatermarkHelper] Mobile Error: $e');
+
+      // 确保关闭加载对话框
+      if (loadingDialogContext != null && context != null && context.mounted) {
+        try {
+          Navigator.of(loadingDialogContext!).pop();
+        } catch (_) {}
+      }
+
       if (context != null && context.mounted) {
-        if (Navigator.of(context).canPop()) Navigator.of(context).pop();
         _showMessage(context, '拍照失败: $e');
       }
       return null;
     }
   }
 
-  /// 核心私有方法：添加水印到图片。
+  /// 核心私有方法：添加水印到图片
   Future<Uint8List?> _addWatermark(
     Uint8List imageBytes, {
     required String address,
@@ -206,47 +269,106 @@ class WatermarkHelper {
           '${now.minute.toString().padLeft(2, '0')}:'
           '${now.second.toString().padLeft(2, '0')}';
 
-      // 设置水印文字
-      String watermarkText1 = '时间: $timeStr';
-      String watermarkText2 = '地点: $address';
+      // 使用 arial_24 字体
+      final font = img.arial24;
 
-      // --- 使用 image 包绘制水印 ---
-      // 计算字体大小和位置
-      int padding = (image.width * 0.02).toInt().clamp(10, 50);
-      int fontSize = (image.width * 0.03).toInt().clamp(20, 48);
+      // 计算尺寸
+      int padding = (image.width * 0.025).toInt().clamp(12, 60);
+      int iconSize = (image.width * 0.04).toInt().clamp(20, 40);
+      int lineSpacing = (font.lineHeight * 0.3).toInt();
 
-      // 为了简单起见，我们使用预设的字体大小。
-      // 注意：image 包的字体渲染能力有限，这里使用 arial_48 字体。
-      // 如果需要更复杂的字体，需要加载自定义的 .zip 字体文件。
-      final font = img.arial48;
+      // 计算背景高度（包含图标和两行文字）
+      int bgHeight =
+          iconSize + (font.lineHeight * 2) + (lineSpacing * 3) + (padding * 2);
 
-      // 绘制半透明背景
-      img.fillRect(
+      // ✅ 绘制渐变背景（从半透明黑色到透明）
+      for (int y = image.height - bgHeight; y < image.height; y++) {
+        double alpha = ((y - (image.height - bgHeight)) / bgHeight.toDouble());
+        int alphaValue = (180 * (1 - alpha * 0.3)).toInt().clamp(100, 180);
+
+        for (int x = 0; x < image.width; x++) {
+          img.drawPixel(image, x, y, img.ColorRgba8(0, 0, 0, alphaValue));
+        }
+      }
+
+      // ✅ 绘制时钟图标（简化版）
+      int iconX = padding;
+      int iconY = image.height - bgHeight + padding;
+
+      // 绘制时钟圆圈
+      img.drawCircle(
         image,
-        x1: 0,
-        y1: image.height - (font.lineHeight * 2) - (padding * 2),
-        x2: image.width,
-        y2: image.height,
-        color: img.ColorRgba8(0, 0, 0, 128), // 黑色，50%透明度
+        x: iconX + iconSize ~/ 2,
+        y: iconY + iconSize ~/ 2,
+        radius: iconSize ~/ 2,
+        color: img.ColorRgb8(255, 200, 0), // 金黄色
       );
 
-      // 绘制文字
-      img.drawString(
+      // 绘制时钟指针（简化的十字）
+      img.drawLine(
         image,
-        watermarkText1,
-        font: font,
-        x: padding,
-        y: image.height - (font.lineHeight * 2) - padding,
+        x1: iconX + iconSize ~/ 2,
+        y1: iconY + 4,
+        x2: iconX + iconSize ~/ 2,
+        y2: iconY + iconSize ~/ 2,
+        color: img.ColorRgb8(255, 255, 255),
+      );
+      img.drawLine(
+        image,
+        x1: iconX + iconSize ~/ 2,
+        y1: iconY + iconSize ~/ 2,
+        x2: iconX + iconSize - 4,
+        y2: iconY + iconSize ~/ 2,
         color: img.ColorRgb8(255, 255, 255),
       );
 
+      // ✅ 绘制时间文字（金黄色）
+      int textY1 = iconY + 2;
       img.drawString(
         image,
-        watermarkText2,
+        '⏰ $timeStr',
         font: font,
-        x: padding,
-        y: image.height - font.lineHeight - padding,
-        color: img.ColorRgb8(255, 255, 255),
+        x: iconX + iconSize + padding,
+        y: textY1,
+        color: img.ColorRgb8(255, 220, 100), // 金黄色
+      );
+
+      // ✅ 绘制位置图标（简化版标记）
+      int locIconY = textY1 + font.lineHeight + lineSpacing;
+
+      // 绘制位置标记（简化的三角形）
+      img.fillCircle(
+        image,
+        x: iconX + iconSize ~/ 2,
+        y: locIconY + iconSize ~/ 3,
+        radius: iconSize ~/ 4,
+        color: img.ColorRgb8(255, 100, 100), // 红色
+      );
+
+      // 绘制位置标记底部
+      for (int dy = 0; dy < iconSize ~/ 2; dy++) {
+        int width = (iconSize ~/ 4) - (dy * iconSize ~/ 8 ~/ (iconSize ~/ 2));
+        if (width < 1) width = 1;
+
+        img.drawLine(
+          image,
+          x1: iconX + iconSize ~/ 2 - width,
+          y1: locIconY + iconSize ~/ 3 + dy,
+          x2: iconX + iconSize ~/ 2 + width,
+          y2: locIconY + iconSize ~/ 3 + dy,
+          color: img.ColorRgb8(255, 100, 100),
+        );
+      }
+
+      // ✅ 绘制地址文字（浅蓝色）
+      int textY2 = locIconY;
+      img.drawString(
+        image,
+        '📍 $address',
+        font: font,
+        x: iconX + iconSize + padding,
+        y: textY2,
+        color: img.ColorRgb8(100, 200, 255), // 浅蓝色
       );
 
       // 编码为JPEG
@@ -258,10 +380,22 @@ class WatermarkHelper {
     }
   }
 
+  /// 仅获取位置信息（不拍照）
+  Future<String> getLocationOnly() async {
+    return await _getLocationAddress(null);
+  }
+
+  /// 给已有图片添加水印
+  Future<Uint8List?> addWatermarkToExistingImage(
+    Uint8List imageBytes, {
+    required String address,
+  }) async {
+    return await _addWatermark(imageBytes, address: address);
+  }
+
   /// 请求相机权限
   Future<bool> _requestCameraPermission(BuildContext? context) async {
     try {
-      // 检查相机权限
       PermissionStatus cameraStatus = await Permission.camera.status;
 
       if (cameraStatus.isGranted) {
@@ -269,26 +403,24 @@ class WatermarkHelper {
       }
 
       if (cameraStatus.isDenied) {
-        // 请求权限
         cameraStatus = await Permission.camera.request();
       }
 
       if (cameraStatus.isPermanentlyDenied) {
-        // 权限被永久拒绝，引导用户去设置
         if (context != null && context.mounted) {
           final result = await showDialog<bool>(
             context: context,
-            builder: (context) => AlertDialog(
+            builder: (dialogContext) => AlertDialog(
               title: const Text('需要相机权限'),
               content: const Text('请在系统设置中开启相机权限，以便使用拍照功能'),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
                   child: const Text('取消'),
                 ),
                 ElevatedButton(
                   onPressed: () {
-                    Navigator.of(context).pop(true);
+                    Navigator.of(dialogContext).pop(true);
                     openAppSettings();
                   },
                   child: const Text('去设置'),
@@ -311,7 +443,6 @@ class WatermarkHelper {
   /// 获取位置地址
   Future<String> _getLocationAddress(BuildContext? context) async {
     try {
-      // 检查位置权限
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
         print('[WatermarkHelper] Location services are disabled');
@@ -344,24 +475,15 @@ class WatermarkHelper {
           );
 
       // 反向地理编码获取地址
-      List<Placemark> placemarks =
-          await placemarkFromCoordinates(
-            position.latitude,
-            position.longitude,
-            //localeIdentifier: 'zh_CN',
-          ).timeout(
-            const Duration(seconds: 5),
-            onTimeout: () {
-              // 超时返回坐标
-              return [];
-            },
-          );
+      List<Placemark> placemarks = await placemarkFromCoordinates(
+        position.latitude,
+        position.longitude,
+      ).timeout(const Duration(seconds: 5), onTimeout: () => []);
 
       if (placemarks.isNotEmpty) {
         Placemark place = placemarks[0];
         String address = '';
 
-        // 组合地址
         if (place.administrativeArea != null &&
             place.administrativeArea!.isNotEmpty) {
           address += place.administrativeArea!;
@@ -383,7 +505,6 @@ class WatermarkHelper {
 
         return address;
       } else {
-        // 如果没有地址信息，返回坐标
         return '${position.latitude.toStringAsFixed(6)}, ${position.longitude.toStringAsFixed(6)}';
       }
     } catch (e) {
@@ -392,184 +513,10 @@ class WatermarkHelper {
     }
   }
 
-  /// 显示加载对话框
-  void _showLoadingDialog(BuildContext context, String message) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => WillPopScope(
-        onWillPop: () async => false,
-        child: Center(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: 16),
-                  Text(message),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   /// 显示提示消息
   void _showMessage(BuildContext context, String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
-    );
-  }
-}
-
-// 使用示例
-class WatermarkCameraExample extends StatefulWidget {
-  const WatermarkCameraExample({super.key});
-
-  @override
-  State<WatermarkCameraExample> createState() => _WatermarkCameraExampleState();
-}
-
-class _WatermarkCameraExampleState extends State<WatermarkCameraExample> {
-  final WatermarkHelper _watermarkHelper = WatermarkHelper();
-  WatermarkResult? _result;
-
-  Future<void> _takePicture() async {
-    final result = await _watermarkHelper.takePictureWithWatermark(
-      context: context,
-      showLoading: true,
-    );
-
-    if (result != null && mounted) {
-      setState(() {
-        _result = result;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('拍照水印示例')),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (_result?.imageBytes != null) ...[
-                Container(
-                  constraints: const BoxConstraints(maxHeight: 400),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.memory(
-                      _result!.imageBytes!,
-                      fit: BoxFit.contain,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.blue.shade50,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.blue),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(
-                            Icons.info_outline,
-                            color: Colors.blue,
-                            size: 20,
-                          ),
-                          SizedBox(width: 8),
-                          Text(
-                            '照片信息',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const Divider(),
-                      const SizedBox(height: 8),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(
-                            Icons.location_on,
-                            size: 18,
-                            color: Colors.red,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              '地点: ${_result!.address}',
-                              style: const TextStyle(fontSize: 14),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.photo,
-                            size: 18,
-                            color: Colors.green,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '大小: ${(_result!.imageBytes!.length / 1024).toStringAsFixed(2)} KB',
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ] else
-                const Column(
-                  children: [
-                    Icon(Icons.camera_alt, size: 80, color: Colors.grey),
-                    SizedBox(height: 16),
-                    Text(
-                      '点击下方按钮拍照',
-                      style: TextStyle(fontSize: 16, color: Colors.grey),
-                    ),
-                  ],
-                ),
-              const SizedBox(height: 24),
-              ElevatedButton.icon(
-                onPressed: _takePicture,
-                icon: const Icon(Icons.camera_alt, size: 28),
-                label: const Text('拍照并添加水印', style: TextStyle(fontSize: 18)),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 32,
-                    vertical: 16,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
