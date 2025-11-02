@@ -27,6 +27,9 @@ class ParsedData {
   ///对应dValue字符串的值（需要保留N位小数）
   final String strValue;
 
+  ///保留的小数点位数
+  final int nDecimalPlaces;
+
   ///数据解析到的时间
   final DateTime timestamp;
 
@@ -36,6 +39,7 @@ class ParsedData {
     required this.dtypeCode,
     required this.dValue,
     required this.strValue,
+    required this.nDecimalPlaces,
     required this.timestamp,
   }) : deviceGroupId = '',
        deviceName = '',
