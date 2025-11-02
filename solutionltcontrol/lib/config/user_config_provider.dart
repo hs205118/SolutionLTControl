@@ -1,4 +1,7 @@
 //有些配置绑定对应用户的继承自UserAwareProvider
+import 'dart:ui';
+import 'dart:ui' as ui;
+
 import 'user_aware_provider.dart';
 
 class UserConfigProvider extends UserAwareProvider {
@@ -14,6 +17,9 @@ class UserConfigProvider extends UserAwareProvider {
   ///选择的主题 黑色 和 亮色
   static const String _themeIndexKey = 'theme_index';
 
+  //选择的程序的多语言
+  static const String _languageCodeKey = 'language_code';
+
   bool _enableInspection = true;
   //默认一个
   int _deviceQuantity = 1;
@@ -21,6 +27,8 @@ class UserConfigProvider extends UserAwareProvider {
   bool _syncData = false;
 
   int _themeIndex = 0;
+
+  String _languageCode = '';
 
   //bool get enableInspection => _enableInspection;
   //int get deviceQuantity => _deviceQuantity;
@@ -44,6 +52,10 @@ class UserConfigProvider extends UserAwareProvider {
     _syncData = await getValue<bool>(_syncDataKey) ?? false;
 
     _themeIndex = await getValue<int>(_themeIndexKey) ?? 0;
+
+    _languageCode =
+        await getValue<String>(_languageCodeKey) ??
+        _getDefaultLanguageByRegion();
   }
 
   Future<void> setEnableInspection(bool enableInspection) async {
@@ -67,6 +79,12 @@ class UserConfigProvider extends UserAwareProvider {
   Future<void> setThemeIndex(int index) async {
     _themeIndex = index;
     await saveValue<int>(_themeIndexKey, _themeIndex);
+    notifyListeners();
+  }
+
+  Future<void> setLanguage(String lang) async {
+    _languageCode = lang;
+    await saveValue<String>(_languageCodeKey, _languageCode);
     notifyListeners();
   }
 
@@ -102,5 +120,28 @@ class UserConfigProvider extends UserAwareProvider {
 
   int getThemeIndex() {
     return _themeIndex;
+  }
+
+  String getLanguageCode() {
+    return (_languageCode == null || _languageCode.isEmpty)
+        ? _getDefaultLanguageByRegion()
+        : _languageCode;
+  }
+
+  // 根据区域获取默认语言
+  String _getDefaultLanguageByRegion() {
+    Locale systemLocale = ui.window.locale;
+    String? countryCode = systemLocale.countryCode;
+
+    // 中国、新加坡、台湾、香港使用中文
+    if (countryCode == 'CN' ||
+        countryCode == 'SG' ||
+        countryCode == 'TW' ||
+        countryCode == 'HK') {
+      return 'zh_CN';
+    }
+
+    // 其他国家使用英文
+    return 'en_US';
   }
 }

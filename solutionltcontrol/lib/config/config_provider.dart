@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/data/repositories/settings_config.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import '../core/utils/log.dart';
@@ -40,12 +41,15 @@ class ConfigProvider extends DownloadBaseProvider<ConfigPack> {
   String get apiEndpointDownloadPacket => '/api/settingConfig/download';
 
   @override
-  String get currentLanguageCode {
+  String getLanguageCode(UserConfigProvider userConfigProvider) {
     return AppConfig.instance.configLanguageCode;
   }
 
   @override
-  bool setCurrentLanguageCode(String curLanguageCode) {
+  bool setCurrentLanguageCode(
+    String curLanguageCode,
+    UserConfigProvider userConfigProvider,
+  ) {
     AppConfig.instance.setConfigLanguageCode(curLanguageCode);
     return true;
   }
@@ -53,9 +57,11 @@ class ConfigProvider extends DownloadBaseProvider<ConfigPack> {
   late SettingsConfig currentSettingsConfigData;
 
   @override
-  Future<bool> loadCurrentPackageData() async {
+  Future<bool> loadCurrentPackageData(
+    UserConfigProvider userConfigProvider,
+  ) async {
     try {
-      var vConfig = await getConfig();
+      var vConfig = await getConfig(userConfigProvider);
       if (vConfig == null) {
         Log.w('配置不存在');
         return false;

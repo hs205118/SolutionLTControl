@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:solutionltcontrol/config/user_config_provider.dart';
 import '../core/utils/log.dart';
 import 'app_config.dart';
 import 'download_base_provider.dart';
@@ -33,13 +34,16 @@ class LanguageProvider extends DownloadBaseProvider<LanguagePack> {
   String get apiEndpointDownloadPacket => '/api/languages/download';
 
   @override
-  String get currentLanguageCode {
-    return AppConfig.instance.languageCode;
+  String getLanguageCode(UserConfigProvider userConfigProvider) {
+    return userConfigProvider.getLanguageCode();
   }
 
   @override
-  bool setCurrentLanguageCode(String curLanguageCode) {
-    AppConfig.instance.setLanguage(curLanguageCode);
+  bool setCurrentLanguageCode(
+    String curLanguageCode,
+    UserConfigProvider userConfigProvider,
+  ) {
+    userConfigProvider.setLanguage(curLanguageCode);
     return true;
   }
 
@@ -47,9 +51,11 @@ class LanguageProvider extends DownloadBaseProvider<LanguagePack> {
   Map<String, String> currentLanguageData = {};
 
   @override
-  Future<bool> loadCurrentPackageData() async {
+  Future<bool> loadCurrentPackageData(
+    UserConfigProvider userConfigProvider,
+  ) async {
     try {
-      var vConfig = await getConfig();
+      var vConfig = await getConfig(userConfigProvider);
       if (vConfig == null) {
         Log.w('配置不存在');
         return false;

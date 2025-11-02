@@ -179,10 +179,18 @@ class _ProfilePageState extends State<ProfilePage> {
           _buildSettingSectionSettings(languageProvider),
           const Divider(),
           // 语言切换设置。
-          _buildSettingSectionLanguage(configProvider, languageProvider),
+          _buildSettingSectionLanguage(
+            configProvider,
+            languageProvider,
+            userConfigProvider,
+          ),
           const Divider(),
           // 配置文件更新设置。
-          _buildSettingSectionConfigUpdate(configProvider, languageProvider),
+          _buildSettingSectionConfigUpdate(
+            configProvider,
+            languageProvider,
+            userConfigProvider,
+          ),
           const Divider(),
           // 配置设置入口。
           _buildSettingSectionConfigSetting(languageProvider),
@@ -233,6 +241,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget _buildSettingSectionLanguage(
     ConfigProvider configProvider,
     LanguageProvider languageProvider,
+    UserConfigProvider userConfigProvider,
   ) {
     return ListTile(
       title: Text(languageProvider.translate('current_language')),
@@ -242,13 +251,21 @@ class _ProfilePageState extends State<ProfilePage> {
           Align(
             alignment: Alignment.centerLeft,
             child: DropdownButton<String>(
-              value: languageProvider.currentLanguageCode, // 当前选中的语言代码。
+              value: languageProvider.getLanguageCode(
+                userConfigProvider,
+              ), // 当前选中的语言代码。
               onChanged: (String? newValue) async {
                 if (newValue != null) {
                   // 调用 LanguageProvider 切换语言包。
-                  await languageProvider.changePackage(newValue);
+                  await languageProvider.changePackage(
+                    newValue,
+                    userConfigProvider,
+                  );
                   // 同时尝试切换 ConfigProvider 中的语言，以保持一致。
-                  await configProvider.changePackage(newValue);
+                  await configProvider.changePackage(
+                    newValue,
+                    userConfigProvider,
+                  );
                 }
               },
               // 从 LanguageProvider 获取支持的语言包列表并构建菜单项。
@@ -275,6 +292,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget _buildSettingSectionConfigUpdate(
     ConfigProvider configProvider,
     LanguageProvider languageProvider,
+    UserConfigProvider userConfigProvider,
   ) {
     return ListTile(
       title: Text(languageProvider.translate('config_update')),
@@ -284,10 +302,13 @@ class _ProfilePageState extends State<ProfilePage> {
           Align(
             alignment: Alignment.centerLeft,
             child: DropdownButton<String>(
-              value: configProvider.currentLanguageCode,
+              value: configProvider.getLanguageCode(userConfigProvider),
               onChanged: (String? newValue) async {
                 if (newValue != null) {
-                  await configProvider.changePackage(newValue);
+                  await configProvider.changePackage(
+                    newValue,
+                    userConfigProvider,
+                  );
                 }
               },
               items: configProvider.supportedPackages.map((ConfigPack pack) {

@@ -37,18 +37,18 @@ Future<void> configureDependencies() async {
   // -------------------
   final userProvider = UserProvider();
   final configStorageProvider = ConfigStorageProvider();
-  final configUserProvider = UserConfigProvider();
+  final userConfigProvider = UserConfigProvider();
 
   // 注册监听者
   userProvider.registerWatcher(configStorageProvider);
-  userProvider.registerWatcher(configUserProvider);
+  userProvider.registerWatcher(userConfigProvider);
 
   // 初始化
   await userProvider.tryAutoLogin();
   await configStorageProvider.initialize();
-  await configUserProvider.initialize();
+  await userConfigProvider.initialize();
 
-  sl.registerSingleton<UserConfigProvider>(configUserProvider);
+  sl.registerSingleton<UserConfigProvider>(userConfigProvider);
   // 配置存储 Provider (有异步初始化，所以先创建再注册)
   sl.registerSingleton<ConfigStorageProvider>(configStorageProvider);
   sl.registerSingleton<UserProvider>(userProvider);
@@ -68,11 +68,11 @@ Future<void> configureDependencies() async {
 
   // 其他需要异步初始化的 Provider
   final languageProvider = LanguageProvider();
-  await languageProvider.initialize();
+  await languageProvider.initialize(userConfigProvider);
   sl.registerSingleton<LanguageProvider>(languageProvider);
 
   final configProvider = ConfigProvider();
-  await configProvider.initialize();
+  await configProvider.initialize(userConfigProvider);
   sl.registerSingleton<ConfigProvider>(configProvider);
 
   // 无需异步初始化的 Provider
@@ -99,7 +99,7 @@ Future<void> configureDependencies() async {
   // —— 这里初始化主题（根据持久化的 AppConfig）——
   final themeProvider = sl<ThemeProvider>(); // 触发实例化
   // 假设已在 AppConfig.init() 里加载
-  final savedThemeIndex = configUserProvider.getThemeIndex();
+  final savedThemeIndex = userConfigProvider.getThemeIndex();
   themeProvider.setTheme(savedThemeIndex);
   Log.d("Theme initialized. index=${themeProvider.themeIndex}", tag: "DI");
 }

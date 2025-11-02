@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:solutionltcontrol/config/app_config.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:solutionltcontrol/config/user_config_provider.dart';
 import '../core/utils/log.dart';
 import 'download_base_pack.dart';
 
@@ -36,9 +37,13 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
   String get apiEndpointDownloadPacket; // API端点下载文件
   ///当前对应的语言code  zh_CN  配置文件和多语言都是这个
   ///在子类中去从配置文件读取
-  String get currentLanguageCode;
+  String getLanguageCode(UserConfigProvider userConfigProvider);
+
   //更新语言
-  bool setCurrentLanguageCode(String curLanguageCode);
+  bool setCurrentLanguageCode(
+    String curLanguageCode,
+    UserConfigProvider userConfigProvider,
+  );
 
   final String _appConfigPathName = 'LTControl';
 
@@ -47,11 +52,11 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
   }
 
   // 初始化
-  Future<bool> initialize() async {
+  Future<bool> initialize(UserConfigProvider userConfigProvider) async {
     try {
       await loadSupportedPackages();
       await _determineCurrentPackage();
-      return await loadCurrentPackageData();
+      return await loadCurrentPackageData(userConfigProvider);
     } catch (e, st) {
       Log.e('DownloadBaseProvider.initialize: 初始化失败', error: e, stackTrace: st);
       return false;
@@ -105,9 +110,9 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
     }
   }
 
-  Future<T?> getConfig() async {
+  Future<T?> getConfig(UserConfigProvider userConfigProvider) async {
     var vConfig = _supportedPackages
-        .where((curPack) => curPack.code == currentLanguageCode)
+        .where((curPack) => curPack.code == getLanguageCode(userConfigProvider))
         .firstOrNull;
     return vConfig;
   }
@@ -419,7 +424,9 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
   }
 
   // 加载当前包数据（抽象方法，子类实现）
-  Future<bool> loadCurrentPackageData() async {
+  Future<bool> loadCurrentPackageData(
+    UserConfigProvider userConfigProvider,
+  ) async {
     Log.i('DownloadBaseProvider._loadCurrentPackageData: 子类需要实现此方法');
     // 子类可以重写此方法来实现特定的逻辑
     return true;
@@ -696,16 +703,19 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
   }
 
   // 切换包
-  Future<bool> changePackage(String packageCode) async {
-    if (currentLanguageCode == packageCode) return true;
+  Future<bool> changePackage(
+    String packageCode,
+    UserConfigProvider userConfigProvider,
+  ) async {
+    if (getLanguageCode(userConfigProvider) == packageCode) return true;
     if (!isPackageSupported(packageCode)) {
       Log.w('DownloadBaseProvider.changePackage: 语言包 $packageCode 不受支持');
       return false;
     }
     //设置当前语言保存
-    setCurrentLanguageCode(packageCode);
+    setCurrentLanguageCode(packageCode, userConfigProvider);
     //重新加载当前语言包
-    await loadCurrentPackageData();
+    await loadCurrentPackageData(userConfigProvider);
 
     notifyListeners();
 
