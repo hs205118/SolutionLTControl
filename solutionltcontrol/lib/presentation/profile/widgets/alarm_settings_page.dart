@@ -154,7 +154,10 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
       if (mounted) {
         final lang = context.read<DownloadLanguageProvider>();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(lang.translate('alarm_config_saved'))),
+          SnackBar(
+            content: Text(lang.translate('alarm_config_saved')),
+            duration: const Duration(seconds: 1),
+          ),
         );
       }
     } catch (e) {
