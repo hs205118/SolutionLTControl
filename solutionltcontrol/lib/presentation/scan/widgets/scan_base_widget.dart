@@ -32,6 +32,9 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   String? _currentOperationLabel;
   Timer? _operationTimeoutTimer;
 
+  // 防止重复弹相同的断开提示
+  bool _isShowingRemoteDisconnectDialog = false;
+
   @override
   void initState() {
     super.initState();
@@ -638,7 +641,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       final sub = stream.listen(
         (ConnectionEvent ev) {
           try {
-            if (!mounted) return;
+            if (!mounted) return; // 第一重保护
             final lang = context.read<DownloadLanguageProvider>();
             debugPrint(
               '[_attachManager] 收到连接事件: connected=${ev.connected}, device=${_getDeviceDisplayName(mgr)}',
@@ -660,21 +663,41 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
               if (ev.disconnectByRemote == true) {
                 // 远端主动断开，弹窗提示
-                showDialog(
-                  context: context,
-                  builder: (_) => AlertDialog(
-                    title: Text(lang.translate('scan.disconnected')),
-                    content: Text(
-                      '${lang.translate('scan.device_disconnected_by_remote_prefix')}${_getDeviceDisplayName(mgr)}',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: Text(lang.translate('common.ok')),
+                // 远端主动断开，使用更安全的弹窗写法
+                if (_isShowingRemoteDisconnectDialog) return;
+                if (!mounted) return; // 再次确认
+                _isShowingRemoteDisconnectDialog = true;
+
+                final ctx = context; // 缓存当前上下文
+                // 放到下一帧执行，避免与当前回调/刷新竞争
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) {
+                    _isShowingRemoteDisconnectDialog = false;
+                    return;
+                  }
+                  showDialog(
+                    context: ctx,
+                    useRootNavigator: true,
+                    builder: (dialogCtx) => AlertDialog(
+                      title: Text(lang.translate('scan.disconnected')),
+                      content: Text(
+                        '${lang.translate('scan.device_disconnected_by_remote_prefix')}${_getDeviceDisplayName(mgr)}',
                       ),
-                    ],
-                  ),
-                );
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(
+                            dialogCtx,
+                            rootNavigator: true,
+                          ).pop(),
+                          child: Text(lang.translate('common.ok')),
+                        ),
+                      ],
+                    ),
+                  ).whenComplete(() {
+                    // 弹窗关闭后重置标记
+                    _isShowingRemoteDisconnectDialog = false;
+                  });
+                });
               } else {
                 // 被动断开但非远端，轻提示
                 showMessage(
