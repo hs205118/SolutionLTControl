@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/config_storage_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
-import 'package:solutionltcontrol/data/repositories/alarm_config.dart';
 import 'dart:math' as math;
 import '../../../services/data/data_processor.dart';
 import '../pages/table_detail_page.dart';

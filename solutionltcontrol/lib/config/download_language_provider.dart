@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import '../core/utils/log.dart';
@@ -34,7 +35,9 @@ class DownloadLanguageProvider extends DownloadBaseProvider<LanguagePack> {
 
   @override
   String getLanguageCode(UserConfigProvider userConfigProvider) {
-    return userConfigProvider.getLanguageCode();
+    String languageCode = userConfigProvider.getLanguageCode();
+    debugPrint('当前语言代码: $languageCode');
+    return languageCode;
   }
 
   @override
