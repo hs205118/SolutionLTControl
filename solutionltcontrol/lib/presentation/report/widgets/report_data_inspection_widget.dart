@@ -6,14 +6,14 @@ import 'dart:io';
 import '../../../../data/entity/data_inspection_record_entity.dart';
 import '../../../../services/database/app_database.dart';
 
-class DataInspectionWidget extends StatefulWidget {
-  const DataInspectionWidget({Key? key}) : super(key: key);
+class DataInspectionWidget1 extends StatefulWidget {
+  const DataInspectionWidget1({Key? key}) : super(key: key);
 
   @override
-  State<DataInspectionWidget> createState() => _DataInspectionWidgetState();
+  State<DataInspectionWidget1> createState() => _DataInspectionWidget1State();
 }
 
-class _DataInspectionWidgetState extends State<DataInspectionWidget> {
+class _DataInspectionWidget1State extends State<DataInspectionWidget1> {
   final TextEditingController _startTimeController = TextEditingController();
   final TextEditingController _endTimeController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();

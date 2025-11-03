@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 
+import 'widgets/data_collection_widget.dart';
+import 'widgets/data_inspection_widget.dart';
 import 'widgets/report_data_collection_widget.dart';
 import 'widgets/report_data_inspection_widget.dart';
 
