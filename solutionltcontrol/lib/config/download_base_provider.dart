@@ -687,7 +687,15 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
     String packageCode,
     UserConfigProvider userConfigProvider,
   ) async {
-    if (getLanguageCode(userConfigProvider) == packageCode) return true;
+    debugPrint("DownloadBaseProvider.changePackage: 切换到包 $packageCode");
+    if (getLanguageCode(userConfigProvider) == packageCode) {
+      debugPrint(
+        "DownloadBaseProvider.changePackage: 包 $packageCode 已是当前包，无需切换",
+      );
+      //强制刷新UI
+      //notifyListeners();
+      return true;
+    }
     if (!isPackageSupported(packageCode)) {
       Log.w('DownloadBaseProvider.changePackage: 语言包 $packageCode 不受支持');
       return false;

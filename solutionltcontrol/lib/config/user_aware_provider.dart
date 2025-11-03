@@ -44,6 +44,7 @@ abstract class UserAwareProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
 
     T? readTyped(String fullKey) {
+      debugPrint("UserAwareProvider.readTyped: 读取键 $fullKey");
       if (T == String) return prefs.getString(fullKey) as T?;
       if (T == bool) return prefs.getBool(fullKey) as T?;
       if (T == int) return prefs.getInt(fullKey) as T?;

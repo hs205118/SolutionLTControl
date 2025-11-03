@@ -3,8 +3,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
+import 'package:solutionltcontrol/config/download_config_provider.dart';
+import 'package:solutionltcontrol/config/theme_provider.dart';
+import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'dart:convert';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/presentation/common/user_utils.dart';
 import '../../../config/app_config.dart';
 import '../../config/download_language_provider.dart';
 import 'register_page.dart';
@@ -26,6 +30,7 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _login() async {
     final lang = context.read<DownloadLanguageProvider>();
+    //final userConfigProvider = context.read<UserConfigProvider>();
 
     setState(() {
       _isLoading = true;
@@ -49,7 +54,10 @@ class _LoginPageState extends State<LoginPage> {
             listen: false,
           );
           // 设置用户信息
-          userProvider.login(data['UserName'], data['Token']);
+          await userProvider.login(data['UserName'], data['Token']);
+
+          // 切换到“当前用户”的配置作用域
+          await applyUserScope(context);
 
           ScaffoldMessenger.of(
             context,
