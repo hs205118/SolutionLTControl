@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
-import 'package:solutionltcontrol/data/repositories/alarm_config.dart';
 
 import '../../../config/config_storage_provider.dart';
 import '../../../services/data/data_processor.dart';

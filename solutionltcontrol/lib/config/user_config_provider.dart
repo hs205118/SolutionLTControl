@@ -2,6 +2,8 @@
 import 'dart:ui';
 import 'dart:ui' as ui;
 
+import 'package:flutter/material.dart';
+
 import 'user_aware_provider.dart';
 
 class UserConfigProvider extends UserAwareProvider {
@@ -57,6 +59,8 @@ class UserConfigProvider extends UserAwareProvider {
     _languageCode =
         await getValue<String>(_languageCodeKey) ??
         _getDefaultLanguageByRegion();
+
+    debugPrint('初始化语言: $_languageCode');
 
     _configLanguageCode =
         await getValue<String>(_configLanguageCodeKey) ??
