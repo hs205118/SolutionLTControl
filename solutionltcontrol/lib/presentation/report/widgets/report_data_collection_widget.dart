@@ -6,14 +6,14 @@ import 'dart:io';
 import '../../../../data/entity/data_collection_record_entity.dart';
 import '../../../../services/database/app_database.dart';
 
-class DataCollectionWidget extends StatefulWidget {
-  const DataCollectionWidget({Key? key}) : super(key: key);
+class DataCollectionWidget1 extends StatefulWidget {
+  const DataCollectionWidget1({Key? key}) : super(key: key);
 
   @override
-  State<DataCollectionWidget> createState() => _DataCollectionWidgetState();
+  State<DataCollectionWidget1> createState() => _DataCollectionWidget1State();
 }
 
-class _DataCollectionWidgetState extends State<DataCollectionWidget> {
+class _DataCollectionWidget1State extends State<DataCollectionWidget1> {
   final TextEditingController _startTimeController = TextEditingController();
   final TextEditingController _endTimeController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
