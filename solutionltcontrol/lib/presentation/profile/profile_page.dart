@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
+import 'package:solutionltcontrol/core/di/injection.dart';
+import 'package:solutionltcontrol/presentation/common/user_utils.dart';
 import 'widgets/setting_section_current_theme_dialog.dart';
 import 'widgets/upgrade_language_page.dart';
 import 'widgets/setting_config_page.dart';
@@ -93,7 +95,11 @@ class _ProfilePageState extends State<ProfilePage> {
                         const SizedBox(height: 16),
 
                         // “其他”部分，包含关于和退出登录。
-                        _buildOtherSection(userProvider, languageProvider),
+                        _buildOtherSection(
+                          userProvider,
+                          languageProvider,
+                          configUserProvider,
+                        ),
                       ],
                     ),
                   ),
@@ -534,6 +540,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget _buildOtherSection(
     UserProvider userProvider,
     DownloadLanguageProvider languageProvider,
+    UserConfigProvider userConfigProvider,
   ) {
     return Card(
       child: Column(
@@ -554,7 +561,11 @@ class _ProfilePageState extends State<ProfilePage> {
                 style: const TextStyle(color: Colors.red),
               ),
               trailing: const Icon(Icons.arrow_forward_ios),
-              onTap: () => _showLogoutDialog(userProvider, languageProvider),
+              onTap: () => _showLogoutDialog(
+                userProvider,
+                languageProvider,
+                userConfigProvider,
+              ),
             ),
           ],
         ],
@@ -604,6 +615,7 @@ class _ProfilePageState extends State<ProfilePage> {
   void _showLogoutDialog(
     UserProvider userProvider,
     DownloadLanguageProvider languageProvider,
+    UserConfigProvider userConfigProvider,
   ) {
     showDialog(
       context: context,
@@ -616,12 +628,21 @@ class _ProfilePageState extends State<ProfilePage> {
             child: Text(languageProvider.translate('cancel')),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(context);
               // 调用 UserProvider 的 logout 方法来清除用户信息。
-              userProvider.logout();
+              await userProvider.logout();
+
+              var curLanguageCode = userConfigProvider.getLanguageCode();
+              await languageProvider.changePackage(
+                curLanguageCode,
+                userConfigProvider,
+              );
               // 刷新UI以反映未登录状态。
               if (mounted) {
+                // 切换到“当前用户”的配置作用域
+                //await applyUserScope(context);
+
                 setState(() {});
               }
             },
