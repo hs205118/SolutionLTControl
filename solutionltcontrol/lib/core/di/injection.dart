@@ -73,6 +73,7 @@ Future<void> configureDependencies() async {
   await languageProvider.changePackage(
     userConfigProvider.getLanguageCode(),
     userConfigProvider,
+    false,
   );
   sl.registerSingleton<DownloadLanguageProvider>(languageProvider);
 
@@ -82,6 +83,7 @@ Future<void> configureDependencies() async {
   await configProvider.changePackage(
     userConfigProvider.getConfigLanguageCode(),
     userConfigProvider,
+    false,
   );
   sl.registerSingleton<DownloadConfigProvider>(configProvider);
 

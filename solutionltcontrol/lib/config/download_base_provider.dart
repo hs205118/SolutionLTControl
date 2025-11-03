@@ -686,16 +686,23 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
   Future<bool> changePackage(
     String packageCode,
     UserConfigProvider userConfigProvider,
+    bool bForceReload,
   ) async {
     debugPrint("DownloadBaseProvider.changePackage: 切换到包 $packageCode");
-    if (getLanguageCode(userConfigProvider) == packageCode) {
-      debugPrint(
-        "DownloadBaseProvider.changePackage: 包 $packageCode 已是当前包，无需切换",
-      );
-      //强制刷新UI
-      //notifyListeners();
-      return true;
+    if (!bForceReload) {
+      //如果强制刷就会不去检测
+      //登陆登出的时候会有这样的要求
+      //语言修改了但是DownloadLanguageProvider没有修改因为没有继承自UserAwareProvider
+      if (getLanguageCode(userConfigProvider) == packageCode) {
+        debugPrint(
+          "DownloadBaseProvider.changePackage: 包 $packageCode 已是当前包，无需切换",
+        );
+        //强制刷新UI
+        //notifyListeners();
+        return true;
+      }
     }
+
     if (!isPackageSupported(packageCode)) {
       Log.w('DownloadBaseProvider.changePackage: 语言包 $packageCode 不受支持');
       return false;
