@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
-import 'package:solutionltcontrol/core/di/injection.dart';
 import 'package:solutionltcontrol/presentation/common/user_utils.dart';
 import 'widgets/setting_section_current_theme_dialog.dart';
 import 'widgets/upgrade_language_page.dart';
