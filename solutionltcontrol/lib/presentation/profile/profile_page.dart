@@ -267,11 +267,13 @@ class _ProfilePageState extends State<ProfilePage> {
                   await languageProvider.changePackage(
                     newValue,
                     userConfigProvider,
+                    false,
                   );
                   // 同时尝试切换 ConfigProvider 中的语言，以保持一致。
                   await configProvider.changePackage(
                     newValue,
                     userConfigProvider,
+                    false,
                   );
                 }
               },
@@ -315,6 +317,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   await configProvider.changePackage(
                     newValue,
                     userConfigProvider,
+                    false,
                   );
                 }
               },
@@ -632,17 +635,11 @@ class _ProfilePageState extends State<ProfilePage> {
               Navigator.pop(context);
               // 调用 UserProvider 的 logout 方法来清除用户信息。
               await userProvider.logout();
+              // 切换到“当前用户”的配置作用域
+              await applyUserScope();
 
-              var curLanguageCode = userConfigProvider.getLanguageCode();
-              await languageProvider.changePackage(
-                curLanguageCode,
-                userConfigProvider,
-              );
               // 刷新UI以反映未登录状态。
               if (mounted) {
-                // 切换到“当前用户”的配置作用域
-                //await applyUserScope(context);
-
                 setState(() {});
               }
             },

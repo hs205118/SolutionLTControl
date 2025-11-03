@@ -57,7 +57,7 @@ class _LoginPageState extends State<LoginPage> {
           await userProvider.login(data['UserName'], data['Token']);
 
           // 切换到“当前用户”的配置作用域
-          await applyUserScope(context);
+          await applyUserScope();
 
           ScaffoldMessenger.of(
             context,
