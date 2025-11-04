@@ -338,7 +338,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.red.withOpacity(0.1),
+                  color: Colors.red.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: Colors.red),
                 ),
@@ -379,9 +379,10 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                             ),
                             decoration: BoxDecoration(
                               // 1. 使用主题颜色，而不是固定的灰色
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.primaryContainer.withOpacity(0.5),
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primaryContainer
+                                  .withValues(alpha: 0.5),
                               borderRadius: const BorderRadius.only(
                                 topLeft: Radius.circular(8),
                                 topRight: Radius.circular(8),
@@ -430,7 +431,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: isSelected
-                                        ? Colors.blue.withOpacity(0.1)
+                                        ? Colors.blue.withValues(alpha: 0.1)
                                         : null,
                                     borderRadius: BorderRadius.circular(8),
                                     border: Border.all(

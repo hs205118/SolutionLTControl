@@ -16,7 +16,6 @@ class DataSourceCommunicationSocketClient extends DataSourceCommunicationBase {
 
   //向UI推送连接，断开状态
   @override
-  // TODO: implement connectionEventStream
   Stream<ConnectionEvent> get connectionEventStream =>
       throw UnimplementedError();
 

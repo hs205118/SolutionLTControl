@@ -6,7 +6,7 @@ import 'datasource_communication_base.dart';
 /// 模拟通信数据源，定时发送假数据
 class DataSourceCommunicationMock extends DataSourceCommunicationBase {
   Timer? _timer;
-  String _DeviceName = "";
+  String _deviceName = "";
   var _decimal = 0;
   //模拟40个数据包就断开
   int _nSimulateCount = 0;
@@ -15,7 +15,7 @@ class DataSourceCommunicationMock extends DataSourceCommunicationBase {
   Future<bool> connectSub(Map<String, dynamic> config) async {
     final int curMtType = config['deviceCode'] ?? 0x1;
     final int curDtType = config['unitCode'] ?? 0x74;
-    _DeviceName = config['deviceName'] ?? 'Name';
+    _deviceName = config['deviceName'] ?? 'Name';
     final random = Random();
     _decimal = random.nextInt(4);
 
@@ -44,7 +44,7 @@ class DataSourceCommunicationMock extends DataSourceCommunicationBase {
 
   @override
   String getDeviceName() {
-    return _DeviceName;
+    return _deviceName;
   }
 
   List<int> generateMockPacket(int mtype, int dtype) {
