@@ -37,7 +37,7 @@ class _InspectionTestPointWidgetState
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<InspectionViewModel>();
-    final lang = context.watch<DownloadLanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     final managers = viewModel.getInspectionSupportDevice();
     final autoSelectedId = _preferLatestDeviceId(managers);
     // 若需要，延迟同步到本地状态，避免在 build 中直接 setState
@@ -205,7 +205,7 @@ class _InspectionTestPointWidgetState
 
   // 空状态提示
   Widget _buildEmptyState() {
-    final lang = context.watch<DownloadLanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -231,7 +231,7 @@ class _InspectionTestPointWidgetState
     final point = viewModel.currentInspection!.testPoints[index];
     final isCurrentlyCollecting =
         viewModel.currentCollectingPointIndex == index;
-    final lang = context.watch<DownloadLanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       elevation: 2,
@@ -543,7 +543,7 @@ class _InspectionTestPointWidgetState
 
   void _createTestPoint(InspectionViewModel viewModel, String pointName) async {
     // 1. 先验证输入
-    final lang = context.watch<DownloadLanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     if (pointName.trim().isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -618,7 +618,7 @@ class _InspectionTestPointWidgetState
     InspectionViewModel viewModel,
     int index,
   ) async {
-    final lang = context.watch<DownloadLanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     final point = viewModel.currentInspection!.testPoints[index];
     final int dataCount = point.data.length;
 
@@ -659,7 +659,7 @@ class _InspectionTestPointWidgetState
     InspectionViewModel viewModel,
     int index,
   ) async {
-    final lang = context.watch<DownloadLanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     final processor = viewModel.currentProcessor;
     final point = viewModel.currentInspection!.testPoints[index];
 
@@ -760,7 +760,7 @@ class _InspectionTestPointWidgetState
     String dataId,
   ) async {
     final processor = viewModel.currentProcessor;
-    final lang = context.watch<DownloadLanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     // 确认删除
     bool? confirm = await showDialog<bool>(
       context: context,
@@ -827,7 +827,7 @@ class _InspectionTestPointWidgetState
     InspectionViewModel viewModel,
     int pointIndex,
   ) async {
-    final lang = context.watch<DownloadLanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     final point = viewModel.currentInspection!.testPoints[pointIndex];
     final processor = viewModel.currentProcessor;
 
@@ -903,7 +903,7 @@ class _InspectionTestPointWidgetState
   // 完成巡检（提交）- 优化验证
   void _completeInspection(InspectionViewModel viewModel) async {
     if (viewModel.currentInspection == null) return;
-    final lang = context.watch<DownloadLanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     // 验证信息完整性
     ValidationResult validation = viewModel.validateInspectionInfo();
 
@@ -1068,7 +1068,7 @@ class _InspectionTestPointWidgetState
 
   // 取消巡检
   void _cancelInspection(InspectionViewModel viewModel) async {
-    final lang = context.watch<DownloadLanguageProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     // 确认取消
     bool? confirm = await showDialog<bool>(
       context: context,
