@@ -1,13 +1,6 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:location/location.dart';
-import 'package:geocoding/geocoding.dart' hide Location;
-import 'package:intl/intl.dart';
-import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import '../../../../services/data/data_processor.dart';
 import '../../../data/datasources/communication/i_comm_manager.dart';
 import '../../../data/entity/data_inspection_point_entity.dart';
@@ -97,7 +90,7 @@ class InspectionViewModel extends ChangeNotifier {
       if (testPoints != null && testPoints.isNotEmpty) {
         for (var testPointData in testPoints) {
           final testPoint = TestPoint.fromEntity(testPointData);
-          await _loadTestDataForPoint(testPoint, testPointData.uid ?? '');
+          await _loadTestDataForPoint(testPoint, testPointData.uid);
           currentInspection!.testPoints.add(testPoint);
         }
       }
