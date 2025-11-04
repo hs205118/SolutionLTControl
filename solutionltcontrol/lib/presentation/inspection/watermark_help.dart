@@ -147,7 +147,7 @@ class WatermarkHelper {
 
       return WatermarkResult(imageBytes: watermarkedImage, address: address);
     } catch (e) {
-      print('[WatermarkHelper] Desktop Error: $e');
+      debugPrint('[WatermarkHelper] Desktop Error: $e');
 
       // 确保关闭加载对话框
       if (loadingDialogContext != null && context != null && context.mounted) {
@@ -290,7 +290,7 @@ class WatermarkHelper {
 
       return WatermarkResult(imageBytes: watermarkedImage, address: address);
     } catch (e) {
-      print('[WatermarkHelper] Mobile Error: $e');
+      debugPrint('[WatermarkHelper] Mobile Error: $e');
 
       // 确保关闭加载对话框
       if (loadingDialogContext != null && context != null && context.mounted) {
@@ -318,7 +318,7 @@ class WatermarkHelper {
       // 解码图片
       img.Image? image = img.decodeImage(imageBytes);
       if (image == null) {
-        print('[WatermarkHelper] Failed to decode image');
+        debugPrint('[WatermarkHelper] Failed to decode image');
         return null;
       }
 
@@ -437,7 +437,7 @@ class WatermarkHelper {
       List<int> jpg = img.encodeJpg(image, quality: 85);
       return Uint8List.fromList(jpg);
     } catch (e) {
-      print('[WatermarkHelper] Add watermark error: $e');
+      debugPrint('[WatermarkHelper] Add watermark error: $e');
       return null;
     }
   }
@@ -513,7 +513,7 @@ class WatermarkHelper {
 
       return cameraStatus.isGranted;
     } catch (e) {
-      print('[WatermarkHelper] Permission error: $e');
+      debugPrint('[WatermarkHelper] Permission error: $e');
       return false;
     }
   }
@@ -523,7 +523,7 @@ class WatermarkHelper {
     try {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
-        print('[WatermarkHelper] Location services are disabled');
+        debugPrint('[WatermarkHelper] Location services are disabled');
         return '位置服务未开启';
       }
 
@@ -531,13 +531,15 @@ class WatermarkHelper {
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
         if (permission == LocationPermission.denied) {
-          print('[WatermarkHelper] Location permissions are denied');
+          debugPrint('[WatermarkHelper] Location permissions are denied');
           return '无位置权限';
         }
       }
 
       if (permission == LocationPermission.deniedForever) {
-        print('[WatermarkHelper] Location permissions are permanently denied');
+        debugPrint(
+          '[WatermarkHelper] Location permissions are permanently denied',
+        );
         return '位置权限被拒绝';
       }
 
@@ -586,7 +588,7 @@ class WatermarkHelper {
         return '${position.latitude.toStringAsFixed(6)}, ${position.longitude.toStringAsFixed(6)}';
       }
     } catch (e) {
-      print('[WatermarkHelper] Get location error: $e');
+      debugPrint('[WatermarkHelper] Get location error: $e');
       return '无法获取位置';
     }
   }
