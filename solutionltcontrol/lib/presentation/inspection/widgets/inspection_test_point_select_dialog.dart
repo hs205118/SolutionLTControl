@@ -320,7 +320,6 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                 const SizedBox(width: 12),
                 Text(
                   lang.translate('inspection_tree.select_record_title'),
-                  // ignore: prefer_const_constructors
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                 ),
                 const Spacer(),

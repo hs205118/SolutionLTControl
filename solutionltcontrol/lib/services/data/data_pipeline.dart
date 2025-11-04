@@ -40,7 +40,7 @@ class DataPipeline {
             .where((device) => device.deviceCode == p.mtypeCode);
 
         if (matchingDevices.isEmpty) {
-          print("未找到设备: ${p.mtypeCode}");
+          debugPrint("未找到设备: ${p.mtypeCode}");
           // 未找到设备，跳过
           continue;
         }

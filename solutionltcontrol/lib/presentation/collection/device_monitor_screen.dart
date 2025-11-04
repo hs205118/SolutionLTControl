@@ -11,7 +11,6 @@ class DeviceMonitorScreen extends StatefulWidget {
   const DeviceMonitorScreen({super.key, this.multi});
 
   @override
-  // ignore: library_private_types_in_public_api
   _DeviceMonitorScreenState createState() => _DeviceMonitorScreenState();
 }
 
