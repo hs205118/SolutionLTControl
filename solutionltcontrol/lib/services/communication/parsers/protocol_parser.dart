@@ -1,5 +1,4 @@
 import 'dart:math';
-import '../../../data/models/raw_data_packet.dart';
 import '../../../data/models/parsed_data.dart';
 
 /// 抽象协议解析器
