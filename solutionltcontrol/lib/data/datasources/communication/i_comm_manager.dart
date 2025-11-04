@@ -47,7 +47,6 @@ abstract class ICommManager {
   String connectionId = const Uuid().v4();
 
   //存储一个最新的数据包，方便后面返回code等信息
-  // ignore: avoid_init_to_null
   ParsedData? _lastPacket = null;
   void setLastPacket(ParsedData value) {
     _lastPacket = value;

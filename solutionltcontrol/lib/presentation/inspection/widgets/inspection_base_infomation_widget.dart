@@ -287,11 +287,9 @@ class _InspectionBaseInfomationWidgetState
       await viewModel.refreshLocationAndWatermark();
 
       // 4. 显示成功提示
-      // ignore: use_build_context_synchronously
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            // ignore: use_build_context_synchronously
             context.read<DownloadLanguageProvider>().translate(
               'inspection.location_updated',
             ),
@@ -300,11 +298,9 @@ class _InspectionBaseInfomationWidgetState
       );
     } catch (e) {
       // 5. 显示错误提示
-      // ignore: use_build_context_synchronously
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            // ignore: use_build_context_synchronously
             '${context.read<DownloadLanguageProvider>().translate('inspection.location_failed_prefix')}: $e',
           ),
         ),

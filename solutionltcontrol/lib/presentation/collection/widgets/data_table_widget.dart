@@ -21,7 +21,6 @@ class DataTableWidget extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 10, 20, 20),
       decoration: BoxDecoration(
-        // ignore: deprecated_member_use
         color: scheme.surface.withOpacity(
           theme.brightness == Brightness.dark ? 0.6 : 1.0,
         ),

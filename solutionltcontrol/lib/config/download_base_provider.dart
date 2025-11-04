@@ -17,13 +17,13 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
   final DeviceInfoPlugin deviceInfoPlugin = DeviceInfoPlugin();
 
   // 对外提供给个人中心支持的数据包使用
-  List<T> _availablePackages = [];
+  final List<T> _availablePackages = [];
 
   /// 下载页面可用于下载的数据包，这个包会带uId方便下载
-  List<T> _downloadedPackages = [];
+  final List<T> _downloadedPackages = [];
 
   /// 所有支持的数据包列表（包括内置和下载的）
-  List<T> _supportedPackages = [];
+  final List<T> _supportedPackages = [];
 
   //List<T> get availablePackages => _availablePackages;
   List<T> get downloadedPackages => _downloadedPackages;

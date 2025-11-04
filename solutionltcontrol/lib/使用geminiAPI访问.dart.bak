@@ -42,27 +42,27 @@ class MyApp extends StatelessWidget {
             // 每个 chunk 都可能是一个完整或部分 JSON
             try {
               final data = jsonDecode(chunk);
-              print('解析后的数据: $data');
+              debugPrint('解析后的数据: $data');
 
               // 如果你想拿文本内容
               if (data['choices'] != null) {
                 for (var choice in data['choices']) {
                   final content = choice['delta']?['content'];
                   if (content != null) {
-                    print('模型输出: $content');
+                    debugPrint('模型输出: $content');
                   }
                 }
               }
             } catch (e) {
               // 可能是半个 JSON chunk，暂时不处理
-              print('chunk: $chunk');
+              debugPrint('chunk: $chunk');
             }
           },
           onDone: () {
-            print('流结束');
+            debugPrint('流结束');
           },
           onError: (e) {
-            print('流异常: $e');
+            debugPrint('流异常: $e');
           },
         );
   }

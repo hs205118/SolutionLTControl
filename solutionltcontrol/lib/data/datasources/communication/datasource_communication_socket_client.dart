@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/material.dart';
+
 import 'connection.dart';
 import 'datasource_communication_base.dart';
 
@@ -33,24 +35,24 @@ class DataSourceCommunicationSocketClient extends DataSourceCommunicationBase {
 
       _socket!.listen(
         (data) {
-          print("xxxxxxxx");
-          print(data);
+          debugPrint("xxxxxxxx");
+          debugPrint(data.toString());
           _controller.add(data);
         },
         onError: (error) {
-          print('Socket error: $error');
+          debugPrint('Socket error: $error');
           disconnect();
         },
         onDone: () {
-          print('Socket closed by server');
+          debugPrint('Socket closed by server');
           disconnect();
         },
       );
 
-      print('已连接到服务器 $host:$port');
+      debugPrint('已连接到服务器 $host:$port');
       return true;
     } catch (e) {
-      print('连接失败: $e');
+      debugPrint('连接失败: $e');
       return false;
     }
   }
@@ -77,7 +79,7 @@ class DataSourceCommunicationSocketClient extends DataSourceCommunicationBase {
     if (_socket != null && _connected) {
       _socket!.add(data);
     } else {
-      print('未连接，无法发送数据');
+      debugPrint('未连接，无法发送数据');
     }
   }
 }

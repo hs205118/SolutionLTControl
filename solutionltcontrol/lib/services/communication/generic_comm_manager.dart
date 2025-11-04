@@ -67,7 +67,7 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
     _client = CommunicationFactory.create(type);
 
     if (_client == null) {
-      print('创建通信数据源失败');
+      debugPrint('创建通信数据源失败');
       return false;
     }
 
@@ -106,16 +106,16 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
           //其他的都是主动状态则暂时不在此处处理
         },
         onError: (e) {
-          print('[GenericCommManager] connectionEventStream error: $e');
+          debugPrint('[GenericCommManager] connectionEventStream error: $e');
         },
       );
     } catch (e) {
-      print('[GenericCommManager] subscribe connectionEventStream failed: $e');
+      debugPrint('[GenericCommManager] subscribe connectionEventStream failed: $e');
     }
 
     bool ok = await _client!.connect(_config);
     if (!ok) {
-      print('GenericCommManager 启动失败');
+      debugPrint('GenericCommManager 启动失败');
       return false;
     }
 

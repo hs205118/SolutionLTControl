@@ -17,7 +17,6 @@ class UpgradeLanguagePage extends StatefulWidget {
   const UpgradeLanguagePage({super.key, required this.languageProvider});
 
   @override
-  // ignore: library_private_types_in_public_api
   _UpgradeLanguagePageState createState() => _UpgradeLanguagePageState();
 }
 
@@ -590,7 +589,6 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
           );
 
           if (result == true) {
-            // ignore: use_build_context_synchronously
             Navigator.of(context).pop();
           }
         }

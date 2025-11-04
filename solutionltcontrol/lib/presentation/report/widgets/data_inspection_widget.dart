@@ -412,7 +412,6 @@ class _DataInspectionWidgetState
                                             await queryData();
                                             if (mounted) {
                                               ScaffoldMessenger.of(
-                                                // ignore: use_build_context_synchronously
                                                 context,
                                               ).showSnackBar(
                                                 SnackBar(

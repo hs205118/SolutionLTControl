@@ -111,7 +111,6 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
 
     if (picked != null) {
       final TimeOfDay? timePicked = await showTimePicker(
-        // ignore: use_build_context_synchronously
         context: context,
         initialTime: TimeOfDay.now(),
       );

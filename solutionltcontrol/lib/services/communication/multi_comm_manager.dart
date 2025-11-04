@@ -110,7 +110,7 @@ class MultiCommManager extends ChangeNotifier {
     //2.用户主动暂停，只是改了状态，连接其实还是存在的，这个connect状态其实还是true的不去主动连接
     //3. 远端断开：这个时候，这个isConnected其实是false的，需要重新连接
     //4. 用户主动暂停，只是改了状态，但是暂停的时候，被远程断开，这个isConnected也是false的，需要重新连接
-    if (m.isConnected() == true) {
+    if (await m.isConnected() == true) {
       return true;
     }
     //先把这个对象以前创建的订阅都取消掉
@@ -122,14 +122,14 @@ class MultiCommManager extends ChangeNotifier {
       //每个连接连接成功后，则去订阅这个连接的数据流
       final bytesSub = connection.bytesStream.listen(
         (bytes) {
-          print("new recv data:");
-          print(bytes);
+          debugPrint("new recv data:");
+          debugPrint(bytes.toString());
           _controller.add(
             ConnectionData(connectionId: connection.connectionId, bytes: bytes),
           );
         },
         onError: (e) {
-          print('connection ${connection.connectionId} bytes error: $e');
+          debugPrint('connection ${connection.connectionId} bytes error: $e');
         },
         onDone: () {
           // 可选：发一个空/结束事件

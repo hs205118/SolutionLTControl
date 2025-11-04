@@ -17,7 +17,7 @@ class AppThemes {
           scaffoldBg ??
           (dark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FA)),
       cardColor: scheme.surface,
-      dividerColor: scheme.outline.withOpacity(0.3),
+      dividerColor: scheme.outline.withValues(alpha: 0.3),
       textTheme: (dark ? ThemeData.dark() : ThemeData.light()).textTheme,
     );
   }
