@@ -11,10 +11,10 @@ import 'core/utils/log.dart';
 class ErrorApp extends StatefulWidget {
   final String error;
 
-  const ErrorApp({required this.error, Key? key}) : super(key: key);
+  const ErrorApp({required this.error, super.key});
 
   @override
-  _ErrorAppState createState() => _ErrorAppState();
+  State<ErrorApp> createState() => _ErrorAppState();
 }
 
 class _ErrorAppState extends State<ErrorApp> {

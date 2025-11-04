@@ -26,7 +26,7 @@ class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, required this.multi});
 
   @override
-  _ProfilePageState createState() => _ProfilePageState();
+  State<ProfilePage> createState() => _ProfilePageState();
 }
 
 /// `ProfilePage` 的状态管理类。

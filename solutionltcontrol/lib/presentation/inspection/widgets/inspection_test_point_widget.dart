@@ -97,7 +97,7 @@ class _InspectionTestPointWidgetState
                             );
                           })
                           .toList(),
-                      value:
+                      initialValue:
                           (autoSelectedId != null && autoSelectedId.isNotEmpty)
                           ? autoSelectedId
                           : null,

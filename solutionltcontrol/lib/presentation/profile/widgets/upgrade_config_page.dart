@@ -16,7 +16,7 @@ class UpgradeConfigPage extends StatefulWidget {
   });
 
   @override
-  _UpgradeConfigPageState createState() => _UpgradeConfigPageState();
+  State<UpgradeConfigPage> createState() => _UpgradeConfigPageState();
 }
 
 class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
@@ -367,7 +367,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
           radius: 24,
           backgroundColor: isUpdate
               ? Colors.orange[100]
-              : Theme.of(context).primaryColor.withValues(alpha:0.1),
+              : Theme.of(context).primaryColor.withValues(alpha: 0.1),
           child: isUpdate
               ? Icon(
                   Icons.system_update_rounded,
@@ -510,7 +510,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
                 style: IconButton.styleFrom(
                   backgroundColor: Theme.of(
                     context,
-                  ).primaryColor.withValues(alpha:0.1),
+                  ).primaryColor.withValues(alpha: 0.1),
                   foregroundColor: Theme.of(context).primaryColor,
                 ),
               ),
@@ -598,10 +598,10 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
           margin: const EdgeInsets.all(16),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Theme.of(context).primaryColor.withValues(alpha:0.1),
+            color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: Theme.of(context).primaryColor.withValues(alpha:0.2),
+              color: Theme.of(context).primaryColor.withValues(alpha: 0.2),
             ),
           ),
           child: Column(
@@ -638,7 +638,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
                     ),
                 style: TextStyle(
                   fontSize: 12,
-                  color: Theme.of(context).primaryColor.withValues(alpha:0.8),
+                  color: Theme.of(context).primaryColor.withValues(alpha: 0.8),
                 ),
               ),
             ],

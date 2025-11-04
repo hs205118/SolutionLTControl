@@ -16,7 +16,7 @@ class LoginPage extends StatefulWidget {
   const LoginPage({super.key, required this.onLoginSuccess});
 
   @override
-  _LoginPageState createState() => _LoginPageState();
+  State<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends State<LoginPage> {
@@ -86,7 +86,7 @@ class _LoginPageState extends State<LoginPage> {
   void _navigateToRegister() {
     Navigator.of(
       context,
-    ).push(MaterialPageRoute(builder: (context) => RegisterPage()));
+    ).push(MaterialPageRoute(builder: (context) => const RegisterPage()));
   }
 
   @override

@@ -17,7 +17,7 @@ class UpgradeLanguagePage extends StatefulWidget {
   const UpgradeLanguagePage({super.key, required this.languageProvider});
 
   @override
-  _UpgradeLanguagePageState createState() => _UpgradeLanguagePageState();
+  State<UpgradeLanguagePage> createState() => _UpgradeLanguagePageState();
 }
 
 class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
@@ -399,7 +399,7 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
           radius: 24,
           backgroundColor: isUpdate
               ? Colors.orange[100]
-              : Theme.of(context).primaryColor.withValues(alpha:0.1),
+              : Theme.of(context).primaryColor.withValues(alpha: 0.1),
           child: isUpdate
               ? Icon(
                   Icons.system_update_rounded,
@@ -548,7 +548,7 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
                 style: IconButton.styleFrom(
                   backgroundColor: Theme.of(
                     context,
-                  ).primaryColor.withValues(alpha:0.1),
+                  ).primaryColor.withValues(alpha: 0.1),
                   foregroundColor: Theme.of(context).primaryColor,
                 ),
               ),
@@ -589,7 +589,9 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
           );
 
           if (result == true) {
-            Navigator.of(context).pop();
+            if (context.mounted) {
+              Navigator.of(context).pop();
+            }
           }
         }
       },
@@ -642,10 +644,10 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
           margin: const EdgeInsets.all(16),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Theme.of(context).primaryColor.withValues(alpha:0.1),
+            color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: Theme.of(context).primaryColor.withValues(alpha:0.2),
+              color: Theme.of(context).primaryColor.withValues(alpha: 0.2),
             ),
           ),
           child: Column(
@@ -683,7 +685,7 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
                     ),
                 style: TextStyle(
                   fontSize: 12,
-                  color: Theme.of(context).primaryColor.withValues(alpha:0.8),
+                  color: Theme.of(context).primaryColor.withValues(alpha: 0.8),
                 ),
               ),
             ],
