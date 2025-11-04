@@ -560,9 +560,8 @@ class AppDatabase {
 
     whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
 
-    final whereClause = whereConditions.isNotEmpty
-        ? whereConditions.join(' AND ')
-        : null;
+    final whereClause =
+        whereConditions.isNotEmpty ? whereConditions.join(' AND ') : null;
 
     final records = await getDataCollectionRecordsPaged(
       where: whereClause,
@@ -611,9 +610,8 @@ class AppDatabase {
 
     whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
 
-    final whereClause = whereConditions.isNotEmpty
-        ? whereConditions.join(' AND ')
-        : null;
+    final whereClause =
+        whereConditions.isNotEmpty ? whereConditions.join(' AND ') : null;
 
     final records = await getDataCollectionRecordsPaged(
       where: whereClause,
@@ -669,9 +667,8 @@ class AppDatabase {
 
     whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
 
-    final whereClause = whereConditions.isNotEmpty
-        ? whereConditions.join(' AND ')
-        : null;
+    final whereClause =
+        whereConditions.isNotEmpty ? whereConditions.join(' AND ') : null;
 
     final result = await query(
       'DataCollectionRecord',
@@ -709,6 +706,50 @@ class AppDatabase {
   // ==================== 巡检记录查询 ====================
 
   /// 查询巡检记录（支持分页）
+  ///
+  Future<List<DataInspectionRecordEntity>> queryDataInspectionRecordsBasic({
+    DateTime? startTime,
+    DateTime? endTime,
+    String? searchKeyword,
+    int page = 0,
+    int pageSize = 20,
+  }) async {
+    List<String> whereConditions = [];
+    List<dynamic> whereArgs = [];
+
+    if (startTime != null) {
+      whereConditions.add('inspectionTime >= ?');
+      whereArgs.add(startTime.toIso8601String());
+    }
+
+    if (endTime != null) {
+      whereConditions.add('inspectionTime <= ?');
+      whereArgs.add(endTime.toIso8601String());
+    }
+
+    if (searchKeyword != null && searchKeyword.trim().isNotEmpty) {
+      whereConditions.add(
+        '(inspecetionName LIKE ? OR inspecetionPerson LIKE ? OR inspecetionMark LIKE ?)',
+      );
+      final keyword = '%${searchKeyword.trim()}%';
+      whereArgs.addAll([keyword, keyword, keyword]);
+    }
+
+    whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
+
+    final whereClause =
+        whereConditions.isNotEmpty ? whereConditions.join(' AND ') : null;
+
+    final records = await getDataInspectionRecordsPaged(
+      where: whereClause,
+      whereArgs: whereArgs.isNotEmpty ? whereArgs : null,
+      page: page,
+      pageSize: pageSize,
+    );
+
+    return records;
+  }
+
   Future<List<DataInspectionRecordEntity>> queryDataInspectionRecords({
     DateTime? startTime,
     DateTime? endTime,
@@ -739,9 +780,8 @@ class AppDatabase {
 
     whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
 
-    final whereClause = whereConditions.isNotEmpty
-        ? whereConditions.join(' AND ')
-        : null;
+    final whereClause =
+        whereConditions.isNotEmpty ? whereConditions.join(' AND ') : null;
 
     final records = await getDataInspectionRecordsPaged(
       where: whereClause,
@@ -830,9 +870,8 @@ class AppDatabase {
     whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
     whereConditions.add('inspectionStatue = 1');
 
-    final whereClause = whereConditions.isNotEmpty
-        ? whereConditions.join(' AND ')
-        : null;
+    final whereClause =
+        whereConditions.isNotEmpty ? whereConditions.join(' AND ') : null;
 
     final result = await query(
       'DataInspectionRecord',
@@ -845,6 +884,24 @@ class AppDatabase {
   }
 
   /// 获取巡检测试点数据
+  ///
+  Future<List<DataInspectionPointEntity>> getDataInspectionPointsById(
+      String strId) async {
+    var vPoints = await getDataInspectionPoints(
+      where:
+          'dataInspectionRecordUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+      whereArgs: [strId],
+    );
+    for (var point in vPoints) {
+      point.packets = await getDataInspectionPackets(
+        where:
+            'dataInspectionPointUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        whereArgs: [point.uid],
+      );
+    }
+    return vPoints;
+  }
+
   Future<List<DataInspectionPointEntity>> getDataInspectionPoints({
     String? where,
     List<dynamic>? whereArgs,
@@ -880,7 +937,7 @@ class AppDatabase {
   }
 
   Future<List<DataCollectionClassificationEntity>>
-  getDataCollectionClassifications({
+      getDataCollectionClassifications({
     String? where,
     List<dynamic>? whereArgs,
   }) async {
@@ -895,7 +952,7 @@ class AppDatabase {
   }
 
   Future<DataCollectionClassificationEntity?>
-  getFirstDataCollectionClassification({
+      getFirstDataCollectionClassification({
     String? where,
     List<dynamic>? whereArgs,
   }) async {
@@ -1044,7 +1101,7 @@ class AppDatabase {
   }
 
   Future<List<DataInspectionClassificationEntity>>
-  getDataInspectionClassifications({
+      getDataInspectionClassifications({
     String? where,
     List<dynamic>? whereArgs,
   }) async {
@@ -1059,7 +1116,7 @@ class AppDatabase {
   }
 
   Future<DataInspectionClassificationEntity?>
-  getFirstDataInspectionClassifications({
+      getFirstDataInspectionClassifications({
     String? where,
     List<dynamic>? whereArgs,
   }) async {

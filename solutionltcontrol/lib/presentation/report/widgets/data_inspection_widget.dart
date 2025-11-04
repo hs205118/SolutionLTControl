@@ -15,10 +15,15 @@ class DataInspectionWidget
   State<DataInspectionWidget> createState() => _DataInspectionWidgetState();
 }
 
-class _DataInspectionWidgetState
-    extends
-        BaseDataQueryState<DataInspectionRecordEntity, DataInspectionWidget> {
+class _DataInspectionWidgetState extends BaseDataQueryState<
+    DataInspectionRecordEntity, DataInspectionWidget> {
   final AppDatabase _database = AppDatabase();
+  // 记录展开时的加载与错误状态
+  final Set<String> _loadingRecordIds = {};
+  final Set<String> _loadedRecordIds = {};
+  final Map<String, String> _loadErrors = {};
+  // 记录展开状态
+  final Set<String> _expandedRecordIds = {};
 
   @override
   Future<int> getRecordsCount({
@@ -41,13 +46,16 @@ class _DataInspectionWidgetState
     required int page,
     required int pageSize,
   }) async {
-    return await _database.queryDataInspectionRecordsPaginated(
+    // 仅查询记录基本信息（不带 points 和 packets）
+    final results = await _database.queryDataInspectionRecordsBasic(
       startTime: startTime,
       endTime: endTime,
       searchKeyword: searchKeyword,
       page: page,
       pageSize: pageSize,
     );
+
+    return results.toList();
   }
 
   @override
@@ -155,6 +163,36 @@ class _DataInspectionWidgetState
     return rows;
   }
 
+  Future<void> _loadPointsForRecord(DataInspectionRecordEntity item) async {
+    if (_loadedRecordIds.contains(item.uid) ||
+        _loadingRecordIds.contains(item.uid)) {
+      return;
+    }
+    setState(() {
+      _loadingRecordIds.add(item.uid);
+      _loadErrors.remove(item.uid);
+    });
+    try {
+      final points = await _database.getDataInspectionPointsById(item.uid);
+      if (!mounted) return;
+      setState(() {
+        // 将明细写回到该记录
+        item.points = points;
+        _loadedRecordIds.add(item.uid);
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadErrors[item.uid] = '$e';
+      });
+    } finally {
+      if (!mounted) return;
+      setState(() {
+        _loadingRecordIds.remove(item.uid);
+      });
+    }
+  }
+
   @override
   void navigateToDetailPage(DataInspectionRecordEntity item) {
     Navigator.push(
@@ -171,7 +209,9 @@ class _DataInspectionWidgetState
           onExport: () => exportToExcel(items: [item]),
           onPacketDelete: (packetUid) async {
             await deletePacket(packetUid);
-            await queryData();
+            // 重新加载该记录的详情
+            _loadedRecordIds.remove(item.uid);
+            await _loadPointsForRecord(item);
           },
         ),
       ),
@@ -185,10 +225,16 @@ class _DataInspectionWidgetState
     bool isSelected,
   ) {
     final lang = context.watch<DownloadLanguageProvider>();
+    final isLoading = _loadingRecordIds.contains(item.uid);
+    final loadError = _loadErrors[item.uid];
+    final isExpanded = _expandedRecordIds.contains(item.uid);
+
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       elevation: isSelected ? 4 : 1,
       child: ExpansionTile(
+        key: ValueKey(item.uid),
+        initiallyExpanded: isExpanded,
         leading: Checkbox(
           value: isSelected,
           onChanged: (bool? value) {
@@ -211,7 +257,6 @@ class _DataInspectionWidgetState
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
-            // 单条记录操作按钮
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert, size: 20),
               onSelected: (value) {
@@ -313,145 +358,224 @@ class _DataInspectionWidgetState
             ],
           ),
         ),
-        onExpansionChanged: (expanded) {
-          if (!expanded && selectedItems.isNotEmpty) {
+        onExpansionChanged: (expanded) async {
+          setState(() {
+            if (expanded) {
+              _expandedRecordIds.add(item.uid);
+            } else {
+              _expandedRecordIds.remove(item.uid);
+            }
+          });
+
+          if (expanded) {
+            // 展开时按需加载该记录的明细
+            await _loadPointsForRecord(item);
+          } else if (selectedItems.isNotEmpty) {
             setState(() {
               isQueryPanelExpanded = true;
             });
           }
         },
-        children:
-            item.points
-                ?.map(
-                  (point) => ExpansionTile(
-                    leading: const Icon(Icons.location_on, size: 20),
-                    title: Text(
-                      point.pointName ??
-                          lang.translate('data_inspection.unnamed_point'),
-                      style: const TextStyle(fontSize: 14),
+        children: [
+          if (isLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (loadError != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+              child: Row(
+                children: [
+                  const Icon(Icons.error, color: Colors.red, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      loadError,
+                      style: const TextStyle(color: Colors.red),
                     ),
-                    subtitle:
-                        point.pointMark != null && point.pointMark!.isNotEmpty
-                        ? Text(
-                            point.pointMark!,
-                            style: const TextStyle(fontSize: 12),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          )
-                        : null,
-                    children:
-                        point.packets
-                            ?.map(
-                              (packet) => ListTile(
-                                dense: true,
-                                leading: const Icon(Icons.data_usage, size: 18),
-                                title: Text(
-                                  packet.mtName ?? '',
-                                  style: const TextStyle(fontSize: 13),
-                                ),
-                                subtitle: Text(
-                                  '${packet.uniteName ?? ''}: ${packet.value ?? ''}',
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      packet.createTime?.toString().substring(
-                                            11,
-                                            19,
-                                          ) ??
-                                          '',
-                                      style: const TextStyle(fontSize: 11),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(
-                                        Icons.delete_outline,
-                                        color: Colors.red,
-                                        size: 20,
-                                      ),
-                                      onPressed: () async {
-                                        final confirmed = await showDialog<bool>(
-                                          context: context,
-                                          builder: (dialogCtx) => AlertDialog(
-                                            title: Text(
-                                              lang.translate(
-                                                'report.confirm_delete',
-                                              ),
-                                            ),
-                                            content: Text(
-                                              lang.translate(
-                                                'data_collection.confirm_delete_packet',
-                                              ),
-                                            ),
-                                            actions: [
-                                              TextButton(
-                                                onPressed: () => Navigator.of(
-                                                  dialogCtx,
-                                                ).pop(false),
-                                                child: Text(
-                                                  lang.translate('cancel'),
-                                                ),
-                                              ),
-                                              TextButton(
-                                                onPressed: () => Navigator.of(
-                                                  dialogCtx,
-                                                ).pop(true),
-                                                style: TextButton.styleFrom(
-                                                  foregroundColor: Colors.red,
-                                                ),
-                                                child: Text(
-                                                  lang.translate('confirm'),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        );
-
-                                        if (confirmed == true) {
-                                          try {
-                                            await deletePacket(packet.uid);
-                                            await queryData();
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(
-                                                context,
-                                              ).showSnackBar(
-                                                SnackBar(
-                                                  content: Text(
-                                                    lang.translate(
-                                                      'report.delete_success',
-                                                    ),
-                                                  ),
-                                                ),
-                                              );
-                                            }
-                                          } catch (e) {
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(
-                                                context,
-                                              ).showSnackBar(
-                                                SnackBar(
-                                                  content: Text(
-                                                    '${lang.translate('report.delete_failed_prefix')}: $e',
-                                                  ),
-                                                ),
-                                              );
-                                            }
-                                          }
-                                        }
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            )
-                            .toList() ??
-                        [],
                   ),
-                )
-                .toList() ??
-            [],
+                  TextButton.icon(
+                    onPressed: () => _loadPointsForRecord(item),
+                    icon: const Icon(Icons.refresh, size: 16),
+                    label: Text(lang.translate('report.retry')),
+                  ),
+                ],
+              ),
+            )
+          else if (item.points != null && item.points!.isNotEmpty)
+            ...item.points!.map(
+              (point) => ExpansionTile(
+                leading: const Icon(Icons.location_on, size: 20),
+                title: Text(
+                  point.pointName ??
+                      lang.translate('data_inspection.unnamed_point'),
+                  style: const TextStyle(fontSize: 14),
+                ),
+                subtitle: point.pointMark != null && point.pointMark!.isNotEmpty
+                    ? Text(
+                        point.pointMark!,
+                        style: const TextStyle(fontSize: 12),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      )
+                    : null,
+                children: point.packets
+                        ?.map(
+                          (packet) => ListTile(
+                            dense: true,
+                            leading: const Icon(Icons.data_usage, size: 18),
+                            title: Text(
+                              packet.mtName ?? '',
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                            subtitle: Text(
+                              '${packet.uniteName ?? ''}: ${packet.value ?? ''}',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  packet.createTime
+                                          ?.toString()
+                                          .substring(11, 19) ??
+                                      '',
+                                  style: const TextStyle(fontSize: 11),
+                                ),
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    color: Colors.red,
+                                    size: 20,
+                                  ),
+                                  onPressed: () async {
+                                    final confirmed = await showDialog<bool>(
+                                      context: context,
+                                      builder: (dialogCtx) => AlertDialog(
+                                        title: Text(
+                                          lang.translate(
+                                            'report.confirm_delete',
+                                          ),
+                                        ),
+                                        content: Text(
+                                          lang.translate(
+                                            'data_collection.confirm_delete_packet',
+                                          ),
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.of(
+                                              dialogCtx,
+                                            ).pop(false),
+                                            child: Text(
+                                              lang.translate('cancel'),
+                                            ),
+                                          ),
+                                          TextButton(
+                                            onPressed: () => Navigator.of(
+                                              dialogCtx,
+                                            ).pop(true),
+                                            style: TextButton.styleFrom(
+                                              foregroundColor: Colors.red,
+                                            ),
+                                            child: Text(
+                                              lang.translate('confirm'),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+
+                                    if (confirmed == true) {
+                                      try {
+                                        await deletePacket(packet.uid);
+                                        // 重新加载该记录的详情，保持展开状态
+                                        _loadedRecordIds.remove(item.uid);
+                                        await _loadPointsForRecord(item);
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                lang.translate(
+                                                  'report.delete_success',
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                '${lang.translate('report.delete_failed_prefix')}: $e',
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      }
+                                    }
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                        .toList() ??
+                    [],
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Center(
+                child: Text(
+                  lang.translate('data_inspection.no_points'),
+                  style: TextStyle(color: Colors.grey[600]),
+                ),
+              ),
+            ),
+        ],
       ),
     );
+  }
+
+  // 重写 selectDateTime 方法，只选择日期
+  @override
+  Future<void> selectDateTime(BuildContext context, bool isStartTime) async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2101),
+    );
+
+    if (picked != null) {
+      final selectedDateTime = DateTime(
+        picked.year,
+        picked.month,
+        picked.day,
+        isStartTime ? 0 : 23,
+        isStartTime ? 0 : 59,
+        isStartTime ? 0 : 59,
+      );
+
+      setState(() {
+        if (isStartTime) {
+          startTime = selectedDateTime;
+          startTimeController.text =
+              '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+        } else {
+          endTime = selectedDateTime;
+          endTimeController.text =
+              '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+        }
+      });
+    }
   }
 }
