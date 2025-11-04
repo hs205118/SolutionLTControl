@@ -63,6 +63,11 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
 
   @override
   Future<bool> start() async {
+    if (await isConnected()) {
+      //已经连接了，再次连接只是推送一次连接成功的事件
+      status = CommStatus.connected;
+      return true;
+    }
     // 通过工厂创建对应的数据源
     _client = CommunicationFactory.create(type);
 
