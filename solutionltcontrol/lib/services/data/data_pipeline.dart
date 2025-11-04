@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../config/download_config_provider.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
+import '../../data/datasources/communication/i_comm_manager.dart';
 import '../communication/parsers/protocol_parser.dart';
 import '../data/data_processor.dart';
 import '../../../data/repositories/settings_config.dart';
@@ -27,6 +28,17 @@ class DataPipeline {
 
     // 监听来自所有 connections 的统一 ConnectionData 流
     multiManager.connectionDataStream.listen((cd) {
+      var vCurMgr = multiManager.getManagerByConnectionId(cd.connectionId);
+      if (vCurMgr == null) {
+        debugPrint("没有管理对象直接丢弃这个数据包");
+        return;
+      }
+      if (vCurMgr.status != CommStatus.connected) {
+        //只有连接了的设备才继续处理这个数据包
+        debugPrint("不是连接状态丢弃数据包");
+        return;
+      }
+
       // 1) 协议解析：bytes -> List<RawDataPacket>
       final pkts = protocolParser.parseBytes(
         cd.bytes,
@@ -35,8 +47,7 @@ class DataPipeline {
       for (var p in pkts) {
         //先找到设备
         var matchingDevices = configProvider
-            .currentSettingsConfigData
-            .deviceList
+            .currentSettingsConfigData.deviceList
             .where((device) => device.deviceCode == p.mtypeCode);
 
         if (matchingDevices.isEmpty) {
@@ -67,7 +78,8 @@ class DataPipeline {
         p.unitName = vUnit.unitName;
         p.material = vUnit.material;
 
-        multiManager.setManagerLastPacket(p);
+        //缓存最后一次数据包方便后面拿到code等信息
+        vCurMgr.setLastPacket(p);
 
         // 3) 处理（存储/统计/缓存）
         processor.process(p);

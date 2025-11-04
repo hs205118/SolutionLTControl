@@ -11,6 +11,8 @@ class MultiCommManager extends ChangeNotifier {
   final List<ICommManager> _managers;
   final _controller = StreamController<ConnectionData>.broadcast();
   final List<StreamSubscription> _subs = [];
+  // 新增：为每个 manager 只保留一个连接订阅，防止重复 listen
+  final Map<ICommManager, StreamSubscription> _connSubs = {};
 
   List<ICommManager> get managers => _managers;
 
@@ -111,40 +113,48 @@ class MultiCommManager extends ChangeNotifier {
     //3. 远端断开：这个时候，这个isConnected其实是false的，需要重新连接
     //4. 用户主动暂停，只是改了状态，但是暂停的时候，被远程断开，这个isConnected也是false的，需要重新连接
     if (await m.isConnected() == true) {
-      return true;
+      //return true;
     }
     //先把这个对象以前创建的订阅都取消掉
     //暂时好像也没必要取消，这个只用于后面的release
 
     //否则开始执行连接
-    final sub = m.onNewConnection().listen((connection) {
-      // 每个 connection 都有自己 bytesStream
-      //每个连接连接成功后，则去订阅这个连接的数据流
-      final bytesSub = connection.bytesStream.listen(
-        (bytes) {
-          debugPrint("new recv data:");
-          debugPrint(bytes.toString());
-          _controller.add(
-            ConnectionData(connectionId: connection.connectionId, bytes: bytes),
-          );
-        },
-        onError: (e) {
-          debugPrint('connection ${connection.connectionId} bytes error: $e');
-        },
-        onDone: () {
-          // 可选：发一个空/结束事件
-          // print('connection ${connection.id} closed');
-        },
-      );
+    // 如果还没有为该 manager 订阅，则创建一次订阅；已订阅则跳过
+    if (!_connSubs.containsKey(m)) {
+      final sub = m.onNewConnection().listen((connection) {
+        // 每个 connection 都有自己 bytesStream
+        //每个连接连接成功后，则去订阅这个连接的数据流
+        final bytesSub = connection.bytesStream.listen(
+          (bytes) {
+            debugPrint("new recv data:");
+            debugPrint(bytes.toString());
+            _controller.add(
+              ConnectionData(
+                  connectionId: connection.connectionId, bytes: bytes),
+            );
+          },
+          onError: (e) {
+            debugPrint('connection ${connection.connectionId} bytes error: $e');
+          },
+          onDone: () {
+            // 可选：发一个空/结束事件
+            // print('connection ${connection.id} closed');
+          },
+        );
 
-      _subs.add(bytesSub);
-    });
+        _subs.add(bytesSub);
+      });
+      // 记录该 manager 的连接订阅，且加入统一回收列表
+      _connSubs[m] = sub;
+      _subs.add(sub);
+    } else {
+      debugPrint(
+          'onNewConnection already subscribed for manager: $m, skip duplicate.');
+    }
     bool bSuccess = bRestart ? (await m.restart()) : (await m.start());
     if (bSuccess == false) {
       return false;
     }
-
-    _subs.add(sub);
     return true;
   }
 
