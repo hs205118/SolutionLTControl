@@ -17,6 +17,7 @@ class InspectionBaseInfomationWidget extends InspectionBaseWidget {
 class _InspectionBaseInfomationWidgetState
     extends InspectionBaseWidgetState<InspectionBaseInfomationWidget> {
   bool _isRefreshing = false;
+  bool _isProcessingPhoto = false; // ✅ 新增：照片处理状态
 
   @override
   Widget build(BuildContext context) {
@@ -27,9 +28,11 @@ class _InspectionBaseInfomationWidgetState
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
-          // 上方照片区域 - 修改为适配显示
+          // 上方照片区域 - ✅ 添加处理中提示
           GestureDetector(
-            onTap: viewModel.takePictureWithWatermark,
+            onTap: _isProcessingPhoto
+                ? null
+                : () => _takePictureWithLoading(viewModel),
             child: Container(
               width: double.infinity,
               height: 250,
@@ -38,33 +41,80 @@ class _InspectionBaseInfomationWidgetState
                 borderRadius: BorderRadius.circular(8),
                 color: Colors.grey[100],
               ),
-              child: currentInspection?.photo != null
-                  ? ClipRRect(
+              child: Stack(
+                children: [
+                  // 照片或空状态
+                  if (currentInspection?.photo != null && !_isProcessingPhoto)
+                    ClipRRect(
                       borderRadius: BorderRadius.circular(8),
                       child: Image.memory(
                         currentInspection!.photo!,
-                        fit: BoxFit.contain, // ✅ 改为 contain，完整显示照片
+                        fit: BoxFit.contain,
                         width: double.infinity,
                       ),
                     )
-                  : Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.camera_alt,
-                          size: 60,
-                          color: Colors.grey,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          lang.translate('inspection.take_photo'),
-                          style: const TextStyle(
+                  else if (!_isProcessingPhoto)
+                    Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.camera_alt,
+                            size: 60,
                             color: Colors.grey,
-                            fontSize: 16,
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 12),
+                          Text(
+                            lang.translate('inspection.take_photo'),
+                            style: const TextStyle(
+                              color: Colors.grey,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+
+                  // ✅ 处理中提示层
+                  if (_isProcessingPhoto)
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const CircularProgressIndicator(
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(Colors.white),
+                              strokeWidth: 3,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              lang.translate('watermark.processing'),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              lang.translate(
+                                  'inspection.photo.processing_hint'),
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 20),
@@ -108,7 +158,7 @@ class _InspectionBaseInfomationWidgetState
               ),
               const SizedBox(height: 16),
 
-              // 巡检地址 - ✅ 改为只读显示，可点击刷新
+              // 巡检地址
               GestureDetector(
                 onTap: () => _refreshAddress(viewModel),
                 child: Container(
@@ -259,56 +309,83 @@ class _InspectionBaseInfomationWidgetState
     );
   }
 
+  // ✅ 新增：拍照并显示处理状态
+  Future<void> _takePictureWithLoading(InspectionViewModel viewModel) async {
+    setState(() {
+      _isProcessingPhoto = true;
+    });
+
+    try {
+      await viewModel.takePictureWithWatermark();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isProcessingPhoto = false;
+        });
+      }
+    }
+  }
+
   Future<void> _refreshAddress(InspectionViewModel viewModel) async {
-    // 1. 防止重复点击
     if (_isRefreshing) return;
     setState(() {
       _isRefreshing = true;
     });
 
     try {
-      // 2. 显示加载提示
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Row(
             children: [
-              const CircularProgressIndicator(),
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
               Text(
                 context.read<DownloadLanguageProvider>().translate(
-                  'inspection.getting_location',
-                ),
+                      'inspection.getting_location',
+                    ),
               ),
             ],
           ),
+          duration: const Duration(seconds: 2),
         ),
       );
 
-      // 3. 调用 ViewModel 刷新地址和照片水印
       await viewModel.refreshLocationAndWatermark();
 
-      // 4. 显示成功提示
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             context.read<DownloadLanguageProvider>().translate(
-              'inspection.location_updated',
-            ),
+                  'inspection.location_updated',
+                ),
           ),
+          backgroundColor: Colors.green,
         ),
       );
     } catch (e) {
-      // 5. 显示错误提示
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             '${context.read<DownloadLanguageProvider>().translate('inspection.location_failed_prefix')}: $e',
           ),
+          backgroundColor: Colors.red,
         ),
       );
     } finally {
-      setState(() {
-        _isRefreshing = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isRefreshing = false;
+        });
+      }
     }
   }
 }

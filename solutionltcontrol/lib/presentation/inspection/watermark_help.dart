@@ -332,22 +332,41 @@ class WatermarkHelper {
           '${now.minute.toString().padLeft(2, '0')}:'
           '${now.second.toString().padLeft(2, '0')}';
 
-      // 使用 arial_24 字体
-      final font = img.arial24;
+      // ✅ 根据图片宽度自适应选择字体大小
+      img.BitmapFont font;
+      int baseLineHeight;
 
-      // 计算尺寸
-      int padding = (image.width * 0.025).toInt().clamp(12, 60);
-      int iconSize = (image.width * 0.04).toInt().clamp(20, 40);
-      int lineSpacing = (font.lineHeight * 0.3).toInt();
+      if (image.width >= 3000) {
+        // 超高清图片 (如 4K 手机)
+        font = img.arial48; // 使用 48px 字体
+        baseLineHeight = 48;
+      } else if (image.width >= 2000) {
+        // 高清图片 (如 1080p 手机)
+        font = img.arial48;
+        baseLineHeight = 48;
+      } else if (image.width >= 1200) {
+        // 中等分辨率
+        font = img.arial24;
+        baseLineHeight = 24;
+      } else {
+        // 低分辨率
+        font = img.arial14;
+        baseLineHeight = 14;
+      }
+
+      // ✅ 根据图片尺寸计算各项参数
+      int padding = (image.width * 0.03).toInt().clamp(20, 80);
+      int iconSize = (baseLineHeight * 1.5).toInt();
+      int lineSpacing = (baseLineHeight * 0.4).toInt();
 
       // 计算背景高度（包含图标和两行文字）
       int bgHeight =
-          iconSize + (font.lineHeight * 2) + (lineSpacing * 3) + (padding * 2);
+          iconSize + (baseLineHeight * 2) + (lineSpacing * 3) + (padding * 2);
 
       // ✅ 绘制渐变背景（从半透明黑色到透明）
       for (int y = image.height - bgHeight; y < image.height; y++) {
         double alpha = ((y - (image.height - bgHeight)) / bgHeight.toDouble());
-        int alphaValue = (180 * (1 - alpha * 0.3)).toInt().clamp(100, 180);
+        int alphaValue = (200 * (1 - alpha * 0.2)).toInt().clamp(120, 200);
 
         for (int x = 0; x < image.width; x++) {
           img.drawPixel(image, x, y, img.ColorRgba8(0, 0, 0, alphaValue));
@@ -358,81 +377,109 @@ class WatermarkHelper {
       int iconX = padding;
       int iconY = image.height - bgHeight + padding;
 
-      // 绘制时钟圆圈
-      img.drawCircle(
-        image,
-        x: iconX + iconSize ~/ 2,
-        y: iconY + iconSize ~/ 2,
-        radius: iconSize ~/ 2,
-        color: img.ColorRgb8(255, 200, 0), // 金黄色
-      );
+      // 绘制时钟圆圈（更粗的边框）
+      for (int r = iconSize ~/ 2 - 2; r <= iconSize ~/ 2; r++) {
+        img.drawCircle(
+          image,
+          x: iconX + iconSize ~/ 2,
+          y: iconY + iconSize ~/ 2,
+          radius: r,
+          color: img.ColorRgb8(255, 200, 0), // 金黄色
+        );
+      }
 
-      // 绘制时钟指针（简化的十字）
-      img.drawLine(
-        image,
-        x1: iconX + iconSize ~/ 2,
-        y1: iconY + 4,
-        x2: iconX + iconSize ~/ 2,
-        y2: iconY + iconSize ~/ 2,
-        color: img.ColorRgb8(255, 255, 255),
-      );
-      img.drawLine(
-        image,
-        x1: iconX + iconSize ~/ 2,
-        y1: iconY + iconSize ~/ 2,
-        x2: iconX + iconSize - 4,
-        y2: iconY + iconSize ~/ 2,
-        color: img.ColorRgb8(255, 255, 255),
-      );
+      // 绘制时钟指针（更粗）
+      int pointerThickness = (iconSize / 15).toInt().clamp(1, 3);
 
-      // ✅ 绘制时间文字（金黄色）
-      int textY1 = iconY + 2;
-      img.drawString(
-        image,
-        '⏰ $timeStr',
-        font: font,
-        x: iconX + iconSize + padding,
-        y: textY1,
-        color: img.ColorRgb8(255, 220, 100), // 金黄色
-      );
+      // 短指针（时针）
+      for (int dy = -pointerThickness; dy <= pointerThickness; dy++) {
+        img.drawLine(
+          image,
+          x1: iconX + iconSize ~/ 2 + dy,
+          y1: iconY + iconSize ~/ 3,
+          x2: iconX + iconSize ~/ 2 + dy,
+          y2: iconY + iconSize ~/ 2,
+          color: img.ColorRgb8(255, 255, 255),
+        );
+      }
+
+      // 长指针（分针）
+      for (int dx = -pointerThickness; dx <= pointerThickness; dx++) {
+        img.drawLine(
+          image,
+          x1: iconX + iconSize ~/ 2,
+          y1: iconY + iconSize ~/ 2 + dx,
+          x2: iconX + iconSize - iconSize ~/ 4,
+          y2: iconY + iconSize ~/ 2 + dx,
+          color: img.ColorRgb8(255, 255, 255),
+        );
+      }
+
+      // ✅ 绘制时间文字（金黄色，加粗效果）
+      int textY1 = iconY;
+      String timeText = '⏰ $timeStr';
+
+      // 绘制 3 次实现加粗效果
+      for (int dx = 0; dx <= 1; dx++) {
+        for (int dy = 0; dy <= 1; dy++) {
+          img.drawString(
+            image,
+            timeText,
+            font: font,
+            x: iconX + iconSize + padding + dx,
+            y: textY1 + dy,
+            color: img.ColorRgb8(255, 220, 100), // 金黄色
+          );
+        }
+      }
 
       // ✅ 绘制位置图标（简化版标记）
-      int locIconY = textY1 + font.lineHeight + lineSpacing;
+      int locIconY = textY1 + baseLineHeight + lineSpacing;
 
-      // 绘制位置标记（简化的三角形）
+      // 绘制位置标记（更大的圆形）
+      int markerRadius = (iconSize * 0.35).toInt();
       img.fillCircle(
         image,
         x: iconX + iconSize ~/ 2,
         y: locIconY + iconSize ~/ 3,
-        radius: iconSize ~/ 4,
+        radius: markerRadius,
         color: img.ColorRgb8(255, 100, 100), // 红色
       );
 
-      // 绘制位置标记底部
+      // 绘制位置标记底部（更粗）
       for (int dy = 0; dy < iconSize ~/ 2; dy++) {
-        int width = (iconSize ~/ 4) - (dy * iconSize ~/ 8 ~/ (iconSize ~/ 2));
+        int width = markerRadius - (dy * markerRadius ~/ (iconSize ~/ 2));
         if (width < 1) width = 1;
 
-        img.drawLine(
-          image,
-          x1: iconX + iconSize ~/ 2 - width,
-          y1: locIconY + iconSize ~/ 3 + dy,
-          x2: iconX + iconSize ~/ 2 + width,
-          y2: locIconY + iconSize ~/ 3 + dy,
-          color: img.ColorRgb8(255, 100, 100),
-        );
+        for (int t = 0; t < 2; t++) {
+          img.drawLine(
+            image,
+            x1: iconX + iconSize ~/ 2 - width,
+            y1: locIconY + iconSize ~/ 3 + dy + t,
+            x2: iconX + iconSize ~/ 2 + width,
+            y2: locIconY + iconSize ~/ 3 + dy + t,
+            color: img.ColorRgb8(255, 100, 100),
+          );
+        }
       }
 
-      // ✅ 绘制地址文字（浅蓝色）
+      // ✅ 绘制地址文字（浅蓝色，加粗效果）
       int textY2 = locIconY;
-      img.drawString(
-        image,
-        '📍 $address',
-        font: font,
-        x: iconX + iconSize + padding,
-        y: textY2,
-        color: img.ColorRgb8(100, 200, 255), // 浅蓝色
-      );
+      String addressText = '📍 $address';
+
+      // 绘制 3 次实现加粗效果
+      for (int dx = 0; dx <= 1; dx++) {
+        for (int dy = 0; dy <= 1; dy++) {
+          img.drawString(
+            image,
+            addressText,
+            font: font,
+            x: iconX + iconSize + padding + dx,
+            y: textY2 + dy,
+            color: img.ColorRgb8(100, 200, 255), // 浅蓝色
+          );
+        }
+      }
 
       // 编码为JPEG
       List<int> jpg = img.encodeJpg(image, quality: 85);
