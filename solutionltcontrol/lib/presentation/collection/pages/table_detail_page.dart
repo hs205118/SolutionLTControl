@@ -379,7 +379,6 @@ class _TableDetailPageState extends State<TableDetailPage> {
     double? statValue,
   ) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
 
     return Column(
       children: [

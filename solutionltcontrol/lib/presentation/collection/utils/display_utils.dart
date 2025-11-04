@@ -4,7 +4,6 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../../../data/repositories/alarm_config.dart';
-import '../../../services/data/data_processor.dart';
 
 // 辅助方法：根据告警配置获取颜色
 Color getAlarmColor(double value, AlarmConfig? config, ColorScheme scheme) {
