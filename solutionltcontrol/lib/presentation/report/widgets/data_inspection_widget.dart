@@ -164,7 +164,9 @@ class _DataInspectionWidgetState
           record: item,
           onDelete: () async {
             await deleteSingleRecord(item);
-            Navigator.pop(context);
+            if (context.mounted) {
+              Navigator.pop(context);
+            }
           },
           onExport: () => exportToExcel(items: [item]),
           onPacketDelete: (packetUid) async {
@@ -410,7 +412,7 @@ class _DataInspectionWidgetState
                                           try {
                                             await deletePacket(packet.uid);
                                             await queryData();
-                                            if (mounted) {
+                                            if (context.mounted) {
                                               ScaffoldMessenger.of(
                                                 context,
                                               ).showSnackBar(
@@ -424,7 +426,7 @@ class _DataInspectionWidgetState
                                               );
                                             }
                                           } catch (e) {
-                                            if (mounted) {
+                                            if (context.mounted) {
                                               ScaffoldMessenger.of(
                                                 context,
                                               ).showSnackBar(

@@ -76,7 +76,9 @@ void showThemeSelectionDialog(
                   await userConfigProvider.setThemeIndex(index);
                   // 更新 ThemeProvider 以应用新主题。
                   themeProvider.setTheme(index);
-                  Navigator.of(context).pop(); // 关闭对话框。
+                  if (context.mounted) {
+                    Navigator.of(context).pop(); // 关闭对话框。
+                  }
                 },
               );
             },
