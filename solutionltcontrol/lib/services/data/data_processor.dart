@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:solutionltcontrol/core/utils/exten_utils.dart';
 import '../../data/entity/data_inspection_packet_entity.dart';
 import '../../data/entity/data_inspection_point_entity.dart';
@@ -199,7 +198,6 @@ class SimpleDataProcessor extends ChangeNotifier {
 
   // 创建测试点
   //创建一个测试点也返回一个Id便于UI切换测试点
-  @override
   Future<String> createTestPoint(
     String strInspectionUId,
     String strPointName,

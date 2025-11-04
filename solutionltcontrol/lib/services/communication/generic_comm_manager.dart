@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:solutionltcontrol/data/models/parsed_data.dart';
 
 import '../../data/datasources/communication/connection.dart';
 import '../../data/datasources/communication/datasource_communication_base.dart';
