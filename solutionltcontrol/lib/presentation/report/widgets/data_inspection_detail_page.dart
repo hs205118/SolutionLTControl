@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../../data/entity/data_inspection_record_entity.dart';
+import '../../../config/download_language_provider.dart';
 
 class DataInspectionDetailPage extends StatelessWidget {
   final DataInspectionRecordEntity record;
@@ -8,41 +10,43 @@ class DataInspectionDetailPage extends StatelessWidget {
   final Function(String) onPacketDelete;
 
   const DataInspectionDetailPage({
-    Key? key,
+    super.key,
     required this.record,
     required this.onDelete,
     required this.onExport,
     required this.onPacketDelete,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<DownloadLanguageProvider>();
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('巡检详情'),
+        title: Text(lang.translate('data_inspection.detail_title')),
         actions: [
           IconButton(
             icon: const Icon(Icons.download),
             onPressed: onExport,
-            tooltip: '导出',
+            tooltip: lang.translate('report.export'),
           ),
           IconButton(
             icon: const Icon(Icons.delete),
             onPressed: () async {
               final confirmed = await showDialog<bool>(
                 context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('确认删除'),
-                  content: const Text('确定要删除这条巡检记录吗？'),
+                builder: (dialogCtx) => AlertDialog(
+                  title: Text(lang.translate('report.confirm_delete')),
+                  content: Text(lang.translate('report.confirm_delete_single')),
                   actions: [
                     TextButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      child: const Text('取消'),
+                      onPressed: () => Navigator.of(dialogCtx).pop(false),
+                      child: Text(lang.translate('cancel')),
                     ),
                     TextButton(
-                      onPressed: () => Navigator.of(context).pop(true),
+                      onPressed: () => Navigator.of(dialogCtx).pop(true),
                       style: TextButton.styleFrom(foregroundColor: Colors.red),
-                      child: const Text('确定'),
+                      child: Text(lang.translate('confirm')),
                     ),
                   ],
                 ),
@@ -52,7 +56,7 @@ class DataInspectionDetailPage extends StatelessWidget {
                 onDelete();
               }
             },
-            tooltip: '删除',
+            tooltip: lang.translate('report.delete'),
           ),
         ],
       ),
@@ -68,27 +72,32 @@ class DataInspectionDetailPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('基本信息', style: Theme.of(context).textTheme.titleLarge),
+                    Text(
+                      lang.translate('data_inspection.basic_info'),
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
                     const Divider(),
                     _buildInfoRow(
                       context,
                       Icons.assignment,
-                      '巡检名称',
-                      record.inspecetionName ?? '未命名巡检',
+                      lang.translate('data_inspection.name'),
+                      record.inspecetionName ??
+                          lang.translate('data_inspection.unnamed_inspection'),
                     ),
                     const SizedBox(height: 12),
                     _buildInfoRow(
                       context,
                       Icons.access_time,
-                      '巡检时间',
-                      record.inspectionTime?.toString().substring(0, 19) ?? '无',
+                      lang.translate('data_inspection.inspection_time'),
+                      record.inspectionTime?.toString().substring(0, 19) ??
+                          lang.translate('common.none'),
                     ),
                     const SizedBox(height: 12),
                     _buildInfoRow(
                       context,
                       Icons.person,
-                      '巡检人',
-                      record.inspecetionPerson ?? '无',
+                      lang.translate('data_inspection.inspector'),
+                      record.inspecetionPerson ?? lang.translate('common.none'),
                     ),
                     if (record.inspecetionMark != null &&
                         record.inspecetionMark!.isNotEmpty) ...[
@@ -96,7 +105,7 @@ class DataInspectionDetailPage extends StatelessWidget {
                       _buildInfoRow(
                         context,
                         Icons.note,
-                        '巡检备注',
+                        lang.translate('data_inspection.remark'),
                         record.inspecetionMark!,
                       ),
                     ],
@@ -109,7 +118,9 @@ class DataInspectionDetailPage extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                '测试点 (${record.points?.length ?? 0} 个)',
+                lang
+                    .translate('data_inspection.points_with_count')
+                    .replaceFirst('{count}', '${record.points?.length ?? 0}'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
@@ -137,7 +148,8 @@ class DataInspectionDetailPage extends StatelessWidget {
                         ),
                       ),
                       title: Text(
-                        point.pointName ?? '未命名测试点',
+                        point.pointName ??
+                            lang.translate('data_inspection.unnamed_point'),
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                       subtitle:
@@ -179,7 +191,10 @@ class DataInspectionDetailPage extends StatelessWidget {
                                   ),
                                 ),
                                 title: Text(
-                                  packet.mtName ?? '未知测量项',
+                                  packet.mtName ??
+                                      lang.translate(
+                                        'data_collection.unknown_measurement_item',
+                                      ),
                                   style: const TextStyle(fontSize: 14),
                                 ),
                                 subtitle: Column(
@@ -221,30 +236,43 @@ class DataInspectionDetailPage extends StatelessWidget {
                                   onPressed: () async {
                                     final confirmed = await showDialog<bool>(
                                       context: context,
-                                      builder: (context) => AlertDialog(
-                                        title: const Text('确认删除'),
-                                        content: const Text('确定要删除这条测量数据吗？'),
+                                      builder: (dialogCtx) => AlertDialog(
+                                        title: Text(
+                                          lang.translate(
+                                            'report.confirm_delete',
+                                          ),
+                                        ),
+                                        content: Text(
+                                          lang.translate(
+                                            'data_collection.confirm_delete_packet',
+                                          ),
+                                        ),
                                         actions: [
                                           TextButton(
                                             onPressed: () => Navigator.of(
-                                              context,
+                                              dialogCtx,
                                             ).pop(false),
-                                            child: const Text('取消'),
+                                            child: Text(
+                                              lang.translate('cancel'),
+                                            ),
                                           ),
                                           TextButton(
-                                            onPressed: () =>
-                                                Navigator.of(context).pop(true),
+                                            onPressed: () => Navigator.of(
+                                              dialogCtx,
+                                            ).pop(true),
                                             style: TextButton.styleFrom(
                                               foregroundColor: Colors.red,
                                             ),
-                                            child: const Text('确定'),
+                                            child: Text(
+                                              lang.translate('confirm'),
+                                            ),
                                           ),
                                         ],
                                       ),
                                     );
 
                                     if (confirmed == true) {
-                                      onPacketDelete(packet.uid!);
+                                      onPacketDelete(packet.uid);
                                     }
                                   },
                                 ),
@@ -256,7 +284,9 @@ class DataInspectionDetailPage extends StatelessWidget {
                             padding: const EdgeInsets.all(16),
                             child: Center(
                               child: Text(
-                                '暂无测量数据',
+                                lang.translate(
+                                  'data_collection.no_measurement_data',
+                                ),
                                 style: TextStyle(color: Colors.grey[600]),
                               ),
                             ),
@@ -283,7 +313,10 @@ class DataInspectionDetailPage extends StatelessWidget {
                         color: Colors.grey[400],
                       ),
                       const SizedBox(height: 8),
-                      Text('暂无测试点', style: TextStyle(color: Colors.grey[600])),
+                      Text(
+                        lang.translate('data_inspection.no_points'),
+                        style: TextStyle(color: Colors.grey[600]),
+                      ),
                     ],
                   ),
                 ),
