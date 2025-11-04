@@ -83,6 +83,7 @@ dependencies:
   excel: ^4.0.3
   # 日志
   logger: ^2.0.2
+  synchronized: ^3.4.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
