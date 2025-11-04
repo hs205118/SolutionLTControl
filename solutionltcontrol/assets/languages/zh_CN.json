@@ -407,6 +407,22 @@
   "common.items_suffix": "条",
 
 "page_report_data_collection_widget":"data_collection_widget start",
+  "common.view_detail": "查看详情",
+  "data_collection.sheet_name": "数据采集记录",
+  "data_collection.record_type": "数据采集记录",
+  "data_collection.header.device_name": "设备名称",
+  "data_collection.header.material_name": "材料名称",
+  "data_collection.header.created_at": "创建时间",
+  "data_collection.header.sub_data_count": "子数据数量",
+  "data_collection.header.measure_item": "测量项",
+  "data_collection.header.unit": "单位",
+  "data_collection.header.value": "值",
+  "data_collection.header.measure_time": "测量时间",
+  "data_collection.unknown_device": "未知设备",
+  "data_collection.sub_data_count_with_unit": "{count} 条子数据",
+  "data_collection.confirm_delete_packet": "确定要删除这条子数据吗？",
+
+
 "page_report_data_inspection_detail_page":"data_inspection_detail_page start",
 "page_report_data_inspection_widget":"data_inspection_widget start",
 "page_report_report_data_collection_widget":"report_data_collection_widget start",
