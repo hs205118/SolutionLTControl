@@ -11,7 +11,7 @@ class DeviceMonitorScreen extends StatefulWidget {
   const DeviceMonitorScreen({super.key, this.multi});
 
   @override
-  _DeviceMonitorScreenState createState() => _DeviceMonitorScreenState();
+  State<DeviceMonitorScreen> createState() => _DeviceMonitorScreenState();
 }
 
 class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
@@ -142,7 +142,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
                     decoration: BoxDecoration(
                       gradient: RadialGradient(
                         colors: [
-                          scheme.primary.withOpacity(0.08),
+                          scheme.primary.withValues(alpha: .08),
                           Colors.transparent,
                         ],
                       ),
@@ -158,7 +158,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
                     decoration: BoxDecoration(
                       gradient: RadialGradient(
                         colors: [
-                          scheme.tertiary.withOpacity(0.08),
+                          scheme.tertiary.withValues(alpha: 0.08),
                           Colors.transparent,
                         ],
                       ),

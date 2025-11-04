@@ -270,12 +270,12 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
           const SizedBox(height: 16),
           Text(
             lang.translate('no_connected_devices'),
-            style: TextStyle(fontSize: 18, color: Colors.grey),
+            style: const TextStyle(fontSize: 18, color: Colors.grey),
           ),
           const SizedBox(height: 8),
           Text(
             lang.translate('connect_devices_first'),
-            style: TextStyle(color: Colors.grey),
+            style: const TextStyle(color: Colors.grey),
           ),
         ],
       ),

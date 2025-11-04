@@ -196,7 +196,7 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
                               color: Colors.green,
                             ),
                             title: Text(_getDeviceDisplayName(device)),
-                            subtitle: Text(
+                            subtitle: const Text(
                               "状态: ", //${device.isConnected ? '已连接' : '未连接'}",
                               style: TextStyle(
                                 color: Colors.green,

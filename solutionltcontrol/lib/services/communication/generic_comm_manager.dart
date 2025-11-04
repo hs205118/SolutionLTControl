@@ -27,7 +27,7 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
 
   ///当前的连接在restart的时候不用重新创建
   final DeviceType type;
-  final _uuid = Uuid();
+  static const _uuid = Uuid();
 
   GenericCommManager({
     required this.type,
@@ -110,7 +110,9 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
         },
       );
     } catch (e) {
-      debugPrint('[GenericCommManager] subscribe connectionEventStream failed: $e');
+      debugPrint(
+        '[GenericCommManager] subscribe connectionEventStream failed: $e',
+      );
     }
 
     bool ok = await _client!.connect(_config);
