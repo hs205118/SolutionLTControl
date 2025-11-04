@@ -19,6 +19,10 @@ class _DataCollectionWidgetState
     extends
         BaseDataQueryState<DataCollectionRecordEntity, DataCollectionWidget> {
   final AppDatabase _database = AppDatabase();
+  // 记录展开时的加载与错误状态
+  final Set<String> _loadingRecordIds = {};
+  final Set<String> _loadedRecordIds = {};
+  final Map<String, String> _loadErrors = {};
 
   @override
   Future<int> getRecordsCount({
@@ -41,7 +45,8 @@ class _DataCollectionWidgetState
     required int page,
     required int pageSize,
   }) async {
-    final results = await _database.queryDataCollectionRecords(
+    // 仅查询记录基本信息（不带 packets）
+    final results = await _database.queryDataCollectionRecordsBasic(
       startTime: startTime,
       endTime: endTime,
       searchKeyword: searchKeyword,
@@ -49,7 +54,7 @@ class _DataCollectionWidgetState
       pageSize: pageSize,
     );
 
-    return results.where((item) => item.subDataCount > 0).toList();
+    return results.toList();
   }
 
   @override
@@ -128,6 +133,36 @@ class _DataCollectionWidgetState
     return rows;
   }
 
+  Future<void> _loadPacketsForRecord(DataCollectionRecordEntity item) async {
+    if (_loadedRecordIds.contains(item.uid) ||
+        _loadingRecordIds.contains(item.uid)) {
+      return;
+    }
+    setState(() {
+      _loadingRecordIds.add(item.uid);
+      _loadErrors.remove(item.uid);
+    });
+    try {
+      final packets = await _database.getDataCollectionPacketsById(item.uid);
+      if (!mounted) return;
+      setState(() {
+        // 将明细写回到该记录
+        item.packets = packets;
+        _loadedRecordIds.add(item.uid);
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadErrors[item.uid] = '$e';
+      });
+    } finally {
+      if (!mounted) return;
+      setState(() {
+        _loadingRecordIds.remove(item.uid);
+      });
+    }
+  }
+
   @override
   void navigateToDetailPage(DataCollectionRecordEntity item) {
     Navigator.push(
@@ -158,6 +193,9 @@ class _DataCollectionWidgetState
     bool isSelected,
   ) {
     final lang = context.watch<DownloadLanguageProvider>();
+    final isLoading = _loadingRecordIds.contains(item.uid);
+    final loadError = _loadErrors[item.uid];
+
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       elevation: isSelected ? 4 : 1,
@@ -272,16 +310,46 @@ class _DataCollectionWidgetState
             ],
           ),
         ),
-        onExpansionChanged: (expanded) {
-          if (!expanded && selectedItems.isNotEmpty) {
+        onExpansionChanged: (expanded) async {
+          if (expanded) {
+            // 展开时按需加载该记录的明细
+            await _loadPacketsForRecord(item);
+          } else if (selectedItems.isNotEmpty) {
             setState(() {
               isQueryPanelExpanded = true;
             });
           }
         },
-        children:
-            item.packets
-                ?.map(
+        children: [
+          if (isLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (loadError != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+              child: Row(
+                children: [
+                  const Icon(Icons.error, color: Colors.red, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      loadError,
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _loadPacketsForRecord(item),
+                    icon: const Icon(Icons.refresh, size: 16),
+                    label: Text(lang.translate('report.retry')),
+                  ),
+                ],
+              ),
+            )
+          else
+            ...((item.packets ?? const [])
+                .map(
                   (packet) => ListTile(
                     dense: true,
                     leading: const Icon(Icons.data_usage, size: 20),
@@ -363,8 +431,8 @@ class _DataCollectionWidgetState
                     ),
                   ),
                 )
-                .toList() ??
-            [],
+                .toList()),
+        ],
       ),
     );
   }

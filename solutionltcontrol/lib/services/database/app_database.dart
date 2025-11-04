@@ -583,6 +583,47 @@ class AppDatabase {
     return records;
   }
 
+  // 仅查询记录基本信息（不带 packets）
+  Future<List<DataCollectionRecordEntity>> queryDataCollectionRecordsBasic({
+    DateTime? startTime,
+    DateTime? endTime,
+    String? searchKeyword,
+    int page = 0,
+    int pageSize = 20,
+  }) async {
+    List<String> whereConditions = [];
+    List<dynamic> whereArgs = [];
+
+    if (startTime != null) {
+      whereConditions.add('createTime >= ?');
+      whereArgs.add(startTime.toIso8601String());
+    }
+
+    if (endTime != null) {
+      whereConditions.add('createTime <= ?');
+      whereArgs.add(endTime.toIso8601String());
+    }
+
+    if (searchKeyword != null && searchKeyword.trim().isNotEmpty) {
+      whereConditions.add('dataCollectionClassificationUId LIKE ?');
+      whereArgs.add('%${searchKeyword.trim()}%');
+    }
+
+    whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
+
+    final whereClause = whereConditions.isNotEmpty
+        ? whereConditions.join(' AND ')
+        : null;
+
+    final records = await getDataCollectionRecordsPaged(
+      where: whereClause,
+      whereArgs: whereArgs.isNotEmpty ? whereArgs : null,
+      page: page,
+      pageSize: pageSize,
+    );
+    return records;
+  }
+
   /// 分页查询数据采集记录
   Future<List<DataCollectionRecordEntity>> getDataCollectionRecordsPaged({
     String? where,
@@ -643,6 +684,16 @@ class AppDatabase {
   }
 
   /// 获取数据采集包数据
+  Future<List<DataCollectionPacketEntity>> getDataCollectionPacketsById(
+    String strId,
+  ) async {
+    return await getDataCollectionPackets(
+      where:
+          'dataCollectionRecordUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+      whereArgs: [strId],
+    );
+  }
+
   Future<List<DataCollectionPacketEntity>> getDataCollectionPackets({
     String? where,
     List<dynamic>? whereArgs,
