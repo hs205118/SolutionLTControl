@@ -437,6 +437,24 @@
 
 
 "page_report_data_inspection_widget":"data_inspection_widget start",
+  "common.view_detail": "查看详情",
+  "data_inspection.sheet_name": "巡检记录",
+  "data_inspection.record_type": "巡检记录",
+  "data_inspection.header.name": "巡检名称",
+  "data_inspection.header.time": "巡检时间",
+  "data_inspection.header.person": "巡检人",
+  "data_inspection.header.remark": "巡检备注",
+  "data_inspection.header.point": "测试点",
+  "data_inspection.header.point_remark": "测试点备注",
+  "data_inspection.header.measure_item": "测量项",
+  "data_inspection.header.unit": "单位",
+  "data_inspection.header.value": "值",
+  "data_inspection.header.measure_time": "测量时间",
+  "data_inspection.unnamed_inspection": "未命名巡检",
+  "data_inspection.unnamed_point": "未命名测试点",
+
+
+
 "page_report_report_data_collection_widget":"report_data_collection_widget start",
 "page_report_report_data_inspection_widget":"report_data_inspection_widget start",
 "page_report_report_page":"report_page start"
