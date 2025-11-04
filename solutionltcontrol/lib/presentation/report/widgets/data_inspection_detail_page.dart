@@ -141,7 +141,7 @@ class DataInspectionDetailPage extends StatelessWidget {
                       leading: CircleAvatar(
                         backgroundColor: Theme.of(
                           context,
-                        ).primaryColor.withValues(alpha:0.1),
+                        ).primaryColor.withValues(alpha: 0.1),
                         child: Icon(
                           Icons.location_on,
                           color: Theme.of(context).primaryColor,
@@ -154,14 +154,14 @@ class DataInspectionDetailPage extends StatelessWidget {
                       ),
                       subtitle:
                           point.pointMark != null && point.pointMark!.isNotEmpty
-                          ? Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                point.pointMark!,
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                            )
-                          : null,
+                              ? Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    point.pointMark!,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                )
+                              : null,
                       children: [
                         if (point.packets != null && point.packets!.isNotEmpty)
                           ListView.builder(
@@ -176,7 +176,7 @@ class DataInspectionDetailPage extends StatelessWidget {
                                   width: 32,
                                   height: 32,
                                   decoration: BoxDecoration(
-                                    color: Colors.blue.withValues(alpha:0.1),
+                                    color: Colors.blue.withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Center(
