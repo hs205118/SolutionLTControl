@@ -1,22 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:location/location.dart';
-import 'package:geocoding/geocoding.dart' hide Location;
-import 'package:intl/intl.dart';
-import 'dart:io';
-import 'dart:math';
-import 'dart:typed_data';
-import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import '../../../../services/data/data_processor.dart';
 import 'package:provider/provider.dart';
-import 'package:permission_handler/permission_handler.dart'
-    hide PermissionStatus;
 
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 import 'inspection_view_model.dart';
-import 'models/inspection_models.dart';
 import 'widgets/inspection_base_infomation_widget.dart';
 import 'widgets/inspection_test_point_widget.dart';
 

@@ -1,5 +1,4 @@
 // 数据模型
-import 'dart:io';
 import 'dart:typed_data';
 
 import '../../../../data/entity/data_inspection_packet_entity.dart';

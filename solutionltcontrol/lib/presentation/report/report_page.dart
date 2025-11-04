@@ -4,8 +4,6 @@ import 'package:solutionltcontrol/config/user_config_provider.dart';
 
 import 'widgets/data_collection_widget.dart';
 import 'widgets/data_inspection_widget.dart';
-import 'widgets/report_data_collection_widget.dart';
-import 'widgets/report_data_inspection_widget.dart';
 
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 

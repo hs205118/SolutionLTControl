@@ -170,15 +170,15 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
 
     try {
       // 使用从外部传入的 fetchPoints 函数来获取数据
-      final points = await widget.fetchPoints(record.uid!);
+      final points = await widget.fetchPoints(record.uid);
       if (mounted) {
         // 检查 widget 是否还在树中
         setState(() {
           _currentPoints = points ?? [];
           // 默认全选新加载的巡检点
           for (var point in _currentPoints) {
-            if (point.uid != null) {
-              selectedPointUids.add(point.uid!);
+            if (point.uid != "") {
+              selectedPointUids.add(point.uid);
             }
           }
         });
@@ -215,8 +215,8 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
       if (selectAll) {
         // 从 _currentPoints 全选
         for (var point in _currentPoints) {
-          if (point.uid != null) {
-            selectedPointUids.add(point.uid!);
+          if (point.uid != "") {
+            selectedPointUids.add(point.uid);
           }
         }
       } else {
@@ -246,14 +246,14 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
     // 获取选中的巡检点名称，从 _currentPoints 读取
     List<String> pointNames = [];
     for (var point in _currentPoints) {
-      if (point.uid != null && selectedPointUids.contains(point.uid!)) {
+      if (point.uid != "" && selectedPointUids.contains(point.uid)) {
         pointNames.add(point.pointName ?? '未命名巡检点');
       }
     }
 
     // 返回结果
     final result = InspectionSelectionResult(
-      recordUid: selectedRecord!.uid ?? '',
+      recordUid: selectedRecord!.uid,
       recordName: selectedRecord!.inspecetionName ?? '未命名记录',
       pointUids: selectedPointUids.toList(),
       pointNames: pointNames,
@@ -421,7 +421,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                     ),
                                   ),
                                   child: RadioListTile<String>(
-                                    value: record.uid ?? '',
+                                    value: record.uid,
                                     groupValue: selectedRecord?.uid ?? '',
                                     onChanged: (_) => _selectRecord(record),
                                     title: Text(
@@ -620,15 +620,15 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                 itemBuilder: (context, index) {
                                   final point = _currentPoints[index];
                                   final isSelected =
-                                      point.uid != null &&
-                                      selectedPointUids.contains(point.uid!);
+                                      point.uid != "" &&
+                                      selectedPointUids.contains(point.uid);
                                   // ... (CheckboxListTile 的 UI 逻辑保持不变) ...
                                   return Container(
                                     // ...
                                     child: CheckboxListTile(
                                       value: isSelected,
-                                      onChanged: point.uid != null
-                                          ? (_) => _togglePoint(point.uid!)
+                                      onChanged: point.uid != ""
+                                          ? (_) => _togglePoint(point.uid)
                                           : null,
                                       title: Row(
                                         children: [
