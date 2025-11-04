@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 
 import 'widgets/data_collection_widget.dart';
@@ -34,6 +35,7 @@ class _ReportPageState extends State<ReportPage>
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<DownloadLanguageProvider>();
     UserConfigProvider userConfigProvider = context.watch<UserConfigProvider>();
     bool bShowInspection = userConfigProvider.getShowInspectionFeatures();
     if (bShowInspection) {
@@ -41,11 +43,11 @@ class _ReportPageState extends State<ReportPage>
         length: 2,
         child: Scaffold(
           appBar: AppBar(
-            title: const Text("报表"),
-            bottom: const TabBar(
+            title: Text(lang.translate('report.title')),
+            bottom: TabBar(
               tabs: [
-                Tab(text: "采集"),
-                Tab(text: "巡检"),
+                Tab(text: lang.translate('report.tab.data_collection')),
+                Tab(text: lang.translate('report.tab.data_inspection')),
               ],
             ),
           ),
@@ -57,7 +59,7 @@ class _ReportPageState extends State<ReportPage>
     } else {
       //如果不支持巡检则直接显示页面
       return Scaffold(
-        appBar: AppBar(title: const Text("报表")),
+        appBar: AppBar(title: Text(lang.translate('report.title'))),
         body: const DataCollectionWidget(),
       );
     }

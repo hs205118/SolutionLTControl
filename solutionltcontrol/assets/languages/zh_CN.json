@@ -365,6 +365,22 @@
 "table.stat.total_records": "记录数",
 
 
+"page_inspection_inspection_models":"inspection_models start",
+"page_inspection_inspection_base_infomation_widget":"inspection_base_infomation_widget start",
+"page_inspection_inspection_base_widget":"inspection_base_widget start",
+"page_inspection_inspection_test_point_select_dialog":"inspection_test_point_select_dialog start",
+"page_inspection_inspection_test_point_widget":"inspection_test_point_widget start",
+"page_inspection_inspection_page":"inspection_page start",
+"page_inspection_inspection_view_model":"inspection_view_model start",
+"page_inspection_watermark_help":"watermark_help start",
+
+
+
+
+
+
+
+
 "page_report_base_data_query_widget":"base_data_query_widget start",
 "report.no_data": "暂无数据",
 "report.query_failed_prefix": "查询失败",
@@ -455,7 +471,9 @@
 
 
 
-"page_report_report_data_collection_widget":"report_data_collection_widget start",
-"page_report_report_data_inspection_widget":"report_data_inspection_widget start",
-"page_report_report_page":"report_page start"
+"page_report_report_page":"report_page start",
+  "report.title": "报表",
+  "report.tab.data_collection": "采集",
+  "report.tab.data_inspection": "巡检"
+
 }
