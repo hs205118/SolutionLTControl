@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import '../../../../data/entity/data_collection_record_entity.dart';
 
 class DataCollectionDetailPage extends StatelessWidget {
@@ -8,41 +10,43 @@ class DataCollectionDetailPage extends StatelessWidget {
   final Function(String) onPacketDelete;
 
   const DataCollectionDetailPage({
-    Key? key,
+    super.key,
     required this.record,
     required this.onDelete,
     required this.onExport,
     required this.onPacketDelete,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<DownloadLanguageProvider>();
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('数据采集详情'),
+        title: Text(lang.translate('data_collection.detail_title')),
         actions: [
           IconButton(
             icon: const Icon(Icons.download),
             onPressed: onExport,
-            tooltip: '导出',
+            tooltip: lang.translate('report.export'),
           ),
           IconButton(
             icon: const Icon(Icons.delete),
             onPressed: () async {
               final confirmed = await showDialog<bool>(
                 context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('确认删除'),
-                  content: const Text('确定要删除这条记录吗？'),
+                builder: (dialogCtx) => AlertDialog(
+                  title: Text(lang.translate('report.confirm_delete')),
+                  content: Text(lang.translate('report.confirm_delete_single')),
                   actions: [
                     TextButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      child: const Text('取消'),
+                      onPressed: () => Navigator.of(dialogCtx).pop(false),
+                      child: Text(lang.translate('cancel')),
                     ),
                     TextButton(
-                      onPressed: () => Navigator.of(context).pop(true),
+                      onPressed: () => Navigator.of(dialogCtx).pop(true),
                       style: TextButton.styleFrom(foregroundColor: Colors.red),
-                      child: const Text('确定'),
+                      child: Text(lang.translate('confirm')),
                     ),
                   ],
                 ),
@@ -52,7 +56,7 @@ class DataCollectionDetailPage extends StatelessWidget {
                 onDelete();
               }
             },
-            tooltip: '删除',
+            tooltip: lang.translate('report.delete'),
           ),
         ],
       ),
@@ -68,34 +72,38 @@ class DataCollectionDetailPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('基本信息', style: Theme.of(context).textTheme.titleLarge),
+                    Text(
+                      lang.translate('data_collection.basic_info'),
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
                     const Divider(),
                     _buildInfoRow(
                       context,
                       Icons.devices,
-                      '设备名称',
-                      record.deviceName ?? '未知设备',
+                      lang.translate('data_collection.device_name'),
+                      record.deviceName,
                     ),
                     const SizedBox(height: 12),
                     _buildInfoRow(
                       context,
                       Icons.category,
-                      '材料名称',
-                      record.materialName ?? '无',
+                      lang.translate('data_collection.material_name'),
+                      record.materialName,
                     ),
                     const SizedBox(height: 12),
                     _buildInfoRow(
                       context,
                       Icons.access_time,
-                      '创建时间',
-                      record.createTime?.toString().substring(0, 19) ?? '无',
+                      lang.translate('data_collection.created_at'),
+                      record.createTime?.toString().substring(0, 19) ??
+                          lang.translate('common.none'),
                     ),
                     const SizedBox(height: 12),
                     _buildInfoRow(
                       context,
                       Icons.data_usage,
-                      '子数据数量',
-                      '${record.subDataCount} 条',
+                      lang.translate('data_collection.sub_data_count'),
+                      '${record.subDataCount} ${lang.translate('common.items_suffix')}',
                     ),
                   ],
                 ),
@@ -106,7 +114,9 @@ class DataCollectionDetailPage extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                '测量数据 (${record.packets?.length ?? 0} 条)',
+                lang
+                    .translate('data_collection.measurement_data_with_count')
+                    .replaceFirst('{count}', '${record.packets?.length ?? 0}'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
@@ -136,7 +146,10 @@ class DataCollectionDetailPage extends StatelessWidget {
                         ),
                       ),
                       title: Text(
-                        packet.mtName ?? '未知测量项',
+                        packet.mtName ??
+                            lang.translate(
+                              'data_collection.unknown_measurement_item',
+                            ),
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                       subtitle: Column(
@@ -178,29 +191,35 @@ class DataCollectionDetailPage extends StatelessWidget {
                         onPressed: () async {
                           final confirmed = await showDialog<bool>(
                             context: context,
-                            builder: (context) => AlertDialog(
-                              title: const Text('确认删除'),
-                              content: const Text('确定要删除这条测量数据吗？'),
+                            builder: (dialogCtx) => AlertDialog(
+                              title: Text(
+                                lang.translate('report.confirm_delete'),
+                              ),
+                              content: Text(
+                                lang.translate(
+                                  'data_collection.confirm_delete_packet',
+                                ),
+                              ),
                               actions: [
                                 TextButton(
                                   onPressed: () =>
-                                      Navigator.of(context).pop(false),
-                                  child: const Text('取消'),
+                                      Navigator.of(dialogCtx).pop(false),
+                                  child: Text(lang.translate('cancel')),
                                 ),
                                 TextButton(
                                   onPressed: () =>
-                                      Navigator.of(context).pop(true),
+                                      Navigator.of(dialogCtx).pop(true),
                                   style: TextButton.styleFrom(
                                     foregroundColor: Colors.red,
                                   ),
-                                  child: const Text('确定'),
+                                  child: Text(lang.translate('confirm')),
                                 ),
                               ],
                             ),
                           );
 
                           if (confirmed == true) {
-                            onPacketDelete(packet.uid!);
+                            onPacketDelete(packet.uid);
                           }
                         },
                       ),
@@ -225,7 +244,10 @@ class DataCollectionDetailPage extends StatelessWidget {
                         color: Colors.grey[400],
                       ),
                       const SizedBox(height: 8),
-                      Text('暂无测量数据', style: TextStyle(color: Colors.grey[600])),
+                      Text(
+                        lang.translate('data_collection.no_measurement_data'),
+                        style: TextStyle(color: Colors.grey[600]),
+                      ),
                     ],
                   ),
                 ),

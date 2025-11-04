@@ -394,6 +394,21 @@
 
 
 "page_report_data_collection_detail_page":"data_collection_detail_page start",
+  "data_collection.detail_title": "Data Collection Detail",
+  "data_collection.basic_info": "Basic info",
+  "data_collection.device_name": "Device name",
+  "data_collection.unknown_device": "Unknown device",
+  "data_collection.material_name": "Material",
+  "data_collection.created_at": "Created at",
+  "data_collection.sub_data_count": "Sub data count",
+  "data_collection.measurement_data_with_count": "Measurements ({count})",
+  "data_collection.unknown_measurement_item": "Unknown measurement",
+  "data_collection.no_measurement_data": "No measurement data",
+  "data_collection.confirm_delete_packet": "Delete this measurement?",
+  "common.none": "None",
+  "common.items_suffix": "items",
+
+
 "page_report_data_collection_widget":"data_collection_widget start",
 "page_report_data_inspection_detail_page":"data_inspection_detail_page start",
 "page_report_data_inspection_widget":"data_inspection_widget start",

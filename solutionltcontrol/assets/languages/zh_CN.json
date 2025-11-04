@@ -392,6 +392,20 @@
 
 
 "page_report_data_collection_detail_page":"data_collection_detail_page start",
+  "data_collection.detail_title": "数据采集详情",
+  "data_collection.basic_info": "基本信息",
+  "data_collection.device_name": "设备名称",
+  "data_collection.unknown_device": "未知设备",
+  "data_collection.material_name": "材料名称",
+  "data_collection.created_at": "创建时间",
+  "data_collection.sub_data_count": "子数据数量",
+  "data_collection.measurement_data_with_count": "测量数据 ({count} 条)",
+  "data_collection.unknown_measurement_item": "未知测量项",
+  "data_collection.no_measurement_data": "暂无测量数据",
+  "data_collection.confirm_delete_packet": "确定要删除这条测量数据吗？",
+  "common.none": "无",
+  "common.items_suffix": "条",
+
 "page_report_data_collection_widget":"data_collection_widget start",
 "page_report_data_inspection_detail_page":"data_inspection_detail_page start",
 "page_report_data_inspection_widget":"data_inspection_widget start",
