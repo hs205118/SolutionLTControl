@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 
 import '../inspection_view_model.dart';
 import 'inspection_base_widget.dart';
@@ -21,7 +22,7 @@ class _InspectionBaseInfomationWidgetState
   Widget build(BuildContext context) {
     final viewModel = context.watch<InspectionViewModel>();
     final currentInspection = viewModel.currentInspection;
-
+    final lang = context.watch<DownloadLanguageProvider>();
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -46,14 +47,21 @@ class _InspectionBaseInfomationWidgetState
                         width: double.infinity,
                       ),
                     )
-                  : const Column(
+                  : Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.camera_alt, size: 60, color: Colors.grey),
-                        SizedBox(height: 12),
+                        const Icon(
+                          Icons.camera_alt,
+                          size: 60,
+                          color: Colors.grey,
+                        ),
+                        const SizedBox(height: 12),
                         Text(
-                          '点击拍照',
-                          style: TextStyle(color: Colors.grey, fontSize: 16),
+                          lang.translate('inspection.take_photo'),
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 16,
+                          ),
                         ),
                       ],
                     ),
@@ -68,12 +76,12 @@ class _InspectionBaseInfomationWidgetState
               TextField(
                 controller: viewModel.nameController,
                 style: const TextStyle(fontSize: 16),
-                decoration: const InputDecoration(
-                  labelText: '巡检名称',
-                  labelStyle: TextStyle(fontSize: 14),
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.assignment, size: 20),
-                  contentPadding: EdgeInsets.symmetric(
+                decoration: InputDecoration(
+                  labelText: lang.translate('inspection.name_label'),
+                  labelStyle: const TextStyle(fontSize: 14),
+                  border: const OutlineInputBorder(),
+                  prefixIcon: const Icon(Icons.assignment, size: 20),
+                  contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 12,
                   ),
@@ -86,12 +94,12 @@ class _InspectionBaseInfomationWidgetState
               TextField(
                 controller: viewModel.inspectorController,
                 style: const TextStyle(fontSize: 16),
-                decoration: const InputDecoration(
-                  labelText: '巡检人姓名',
-                  labelStyle: TextStyle(fontSize: 14),
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.person, size: 20),
-                  contentPadding: EdgeInsets.symmetric(
+                decoration: InputDecoration(
+                  labelText: lang.translate('inspection.inspector_label'),
+                  labelStyle: const TextStyle(fontSize: 14),
+                  border: const OutlineInputBorder(),
+                  prefixIcon: const Icon(Icons.person, size: 20),
+                  contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 12,
                   ),
@@ -129,7 +137,7 @@ class _InspectionBaseInfomationWidgetState
                             Row(
                               children: [
                                 Text(
-                                  '巡检地址',
+                                  lang.translate('inspection.address'),
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: Colors.blue[700],
@@ -146,9 +154,9 @@ class _InspectionBaseInfomationWidgetState
                                     color: Colors.orange,
                                     borderRadius: BorderRadius.circular(4),
                                   ),
-                                  child: const Text(
-                                    '点击刷新',
-                                    style: TextStyle(
+                                  child: Text(
+                                    lang.translate('inspection.tap_to_refresh'),
+                                    style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 10,
                                     ),
@@ -159,7 +167,9 @@ class _InspectionBaseInfomationWidgetState
                             const SizedBox(height: 4),
                             Text(
                               viewModel.addressController.text.isEmpty
-                                  ? '点击获取当前位置'
+                                  ? lang.translate(
+                                      'inspection.tap_to_get_location',
+                                    )
                                   : viewModel.addressController.text,
                               style: TextStyle(
                                 fontSize: 16,
@@ -199,7 +209,7 @@ class _InspectionBaseInfomationWidgetState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '巡检时间',
+                            lang.translate('inspection.time'),
                             style: TextStyle(
                               fontSize: 12,
                               color: Colors.grey[600],
@@ -235,7 +245,7 @@ class _InspectionBaseInfomationWidgetState
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        '巡检地址会在拍照时自动根据定位获取',
+                        lang.translate('inspection.address_tip'),
                         style: TextStyle(fontSize: 12, color: Colors.blue[700]),
                       ),
                     ),
@@ -261,7 +271,14 @@ class _InspectionBaseInfomationWidgetState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Row(
-            children: [CircularProgressIndicator(), Text('正在获取位置信息...')],
+            children: [
+              const CircularProgressIndicator(),
+              Text(
+                context.read<DownloadLanguageProvider>().translate(
+                  'inspection.getting_location',
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -270,14 +287,28 @@ class _InspectionBaseInfomationWidgetState
       await viewModel.refreshLocationAndWatermark();
 
       // 4. 显示成功提示
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('位置信息已更新')));
+      // ignore: use_build_context_synchronously
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            // ignore: use_build_context_synchronously
+            context.read<DownloadLanguageProvider>().translate(
+              'inspection.location_updated',
+            ),
+          ),
+        ),
+      );
     } catch (e) {
       // 5. 显示错误提示
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('获取位置失败: $e')));
+      // ignore: use_build_context_synchronously
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            // ignore: use_build_context_synchronously
+            '${context.read<DownloadLanguageProvider>().translate('inspection.location_failed_prefix')}: $e',
+          ),
+        ),
+      );
     } finally {
       setState(() {
         _isRefreshing = false;

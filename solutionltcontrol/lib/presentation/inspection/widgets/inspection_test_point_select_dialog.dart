@@ -1,5 +1,7 @@
 // 树形选择对话框
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 
 import '../../../../data/entity/data_inspection_point_entity.dart';
 import '../../../../data/entity/data_inspection_record_entity.dart';
@@ -33,10 +35,10 @@ class InspectionTreeDialog extends StatefulWidget {
   fetchPoints;
 
   const InspectionTreeDialog({
-    Key? key,
+    super.key,
     required this.records,
     required this.fetchPoints,
-  }) : super(key: key);
+  });
 
   @override
   State<InspectionTreeDialog> createState() => _InspectionTreeDialogState();
@@ -75,17 +77,18 @@ class InspectionTreeDialog extends StatefulWidget {
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) {
+          final lang = dialogContext.read<DownloadLanguageProvider>();
           loadingDialogContext = dialogContext;
-          return const Center(
+          return Center(
             child: Card(
               child: Padding(
-                padding: EdgeInsets.all(24),
+                padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    CircularProgressIndicator(),
-                    SizedBox(height: 16),
-                    Text('正在加载巡检记录...'),
+                    const CircularProgressIndicator(),
+                    const SizedBox(height: 16),
+                    Text(lang.translate('inspection_tree.loading_records')),
                   ],
                 ),
               ),
@@ -125,9 +128,14 @@ class InspectionTreeDialog extends StatefulWidget {
     } catch (e) {
       await closeLoading();
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('加载失败: $e')));
+        final lang = context.read<DownloadLanguageProvider>();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${lang.translate('inspection_tree.load_failed_prefix')}: $e',
+            ),
+          ),
+        );
       }
     }
     return null;
@@ -185,8 +193,10 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
       }
     } catch (e) {
       if (mounted) {
+        final lang = context.read<DownloadLanguageProvider>();
         setState(() {
-          _pointsErrorMessage = '加载巡检点失败: $e';
+          _pointsErrorMessage =
+              '${lang.translate('inspection_tree.load_points_failed_prefix')}: $e';
         });
       }
     } finally {
@@ -227,9 +237,10 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
 
   void _confirm() {
     // 验证：必须选中一个记录
+    final lang = context.read<DownloadLanguageProvider>();
     if (selectedRecord == null) {
       setState(() {
-        errorMessage = '请选择一个巡检记录';
+        errorMessage = lang.translate('inspection_tree.please_select_record');
       });
       return;
     }
@@ -237,7 +248,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
     // 验证：至少选中一个巡检点
     if (selectedPointUids.isEmpty) {
       setState(() {
-        errorMessage = '请至少选择一个巡检点';
+        errorMessage = lang.translate('inspection_tree.please_select_point');
       });
       return;
     }
@@ -247,14 +258,18 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
     List<String> pointNames = [];
     for (var point in _currentPoints) {
       if (point.uid != "" && selectedPointUids.contains(point.uid)) {
-        pointNames.add(point.pointName ?? '未命名巡检点');
+        pointNames.add(
+          point.pointName ?? lang.translate('data_inspection.unnamed_point'),
+        );
       }
     }
 
     // 返回结果
     final result = InspectionSelectionResult(
       recordUid: selectedRecord!.uid,
-      recordName: selectedRecord!.inspecetionName ?? '未命名记录',
+      recordName:
+          selectedRecord!.inspecetionName ??
+          lang.translate('inspection_tree.unnamed_record'),
       pointUids: selectedPointUids.toList(),
       pointNames: pointNames,
     );
@@ -263,13 +278,14 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
   }
 
   String _getStatusText(int? status) {
+    final lang = context.read<DownloadLanguageProvider>();
     switch (status) {
       case 0:
-        return '监测中';
+        return lang.translate('inspection_tree.status.monitoring');
       case 1:
-        return '已完成';
+        return lang.translate('inspection_tree.status.completed');
       default:
-        return '未知';
+        return lang.translate('inspection_tree.status.unknown');
     }
   }
 
@@ -286,6 +302,8 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<DownloadLanguageProvider>();
+
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
@@ -300,8 +318,9 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
               children: [
                 const Icon(Icons.assignment, size: 28, color: Colors.blue),
                 const SizedBox(width: 12),
-                const Text(
-                  '选择巡检记录',
+                Text(
+                  lang.translate('inspection_tree.select_record_title'),
+                  // ignore: prefer_const_constructors
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                 ),
                 const Spacer(),
@@ -382,7 +401,9 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  '巡检记录（单选）',
+                                  lang.translate(
+                                    'inspection_tree.records_single_select',
+                                  ),
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 14,
@@ -425,7 +446,10 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                     groupValue: selectedRecord?.uid ?? '',
                                     onChanged: (_) => _selectRecord(record),
                                     title: Text(
-                                      record.inspecetionName ?? '未命名记录',
+                                      record.inspecetionName ??
+                                          lang.translate(
+                                            'inspection_tree.unnamed_record',
+                                          ),
                                       style: TextStyle(
                                         fontWeight: isSelected
                                             ? FontWeight.bold
@@ -438,14 +462,14 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                       children: [
                                         if (record.inspectionTime != null)
                                           Text(
-                                            '时间: ${_formatDateTime(record.inspectionTime!)}',
+                                            '${lang.translate('inspection_tree.time_prefix')}: ${_formatDateTime(record.inspectionTime!)}',
                                             style: const TextStyle(
                                               fontSize: 12,
                                             ),
                                           ),
                                         if (record.location != null)
                                           Text(
-                                            '地点: ${record.location}',
+                                            '${lang.translate('inspection_tree.location_prefix')}: ${record.location}',
                                             style: const TextStyle(
                                               fontSize: 12,
                                             ),
@@ -480,7 +504,14 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                             ),
                                             const SizedBox(width: 8),
                                             Text(
-                                              '${record.points?.length ?? 0} 个巡检点',
+                                              lang
+                                                  .translate(
+                                                    'inspection_tree.points_count',
+                                                  )
+                                                  .replaceFirst(
+                                                    '{count}',
+                                                    '${record.points?.length ?? 0}',
+                                                  ),
                                               style: const TextStyle(
                                                 fontSize: 12,
                                               ),
@@ -538,7 +569,9 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  '巡检点（多选）',
+                                  lang.translate(
+                                    'inspection_tree.points_multi_select',
+                                  ),
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 14,
@@ -557,7 +590,9 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                           Icons.select_all,
                                           size: 16,
                                         ),
-                                        label: const Text('全选'),
+                                        label: Text(
+                                          lang.translate('common.select_all'),
+                                        ),
                                         onPressed: () => _toggleAllPoints(true),
                                         style: FilledButton.styleFrom(
                                           textStyle: const TextStyle(
@@ -574,7 +609,9 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                           Icons.deselect,
                                           size: 16,
                                         ),
-                                        label: const Text('全不选'),
+                                        label: Text(
+                                          lang.translate('common.deselect_all'),
+                                        ),
                                         onPressed: () =>
                                             _toggleAllPoints(false),
                                         style: FilledButton.styleFrom(
@@ -609,10 +646,22 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                 );
                               }
                               if (selectedRecord == null) {
-                                return const Center(child: Text('请先选择左侧的巡检记录'));
+                                return Center(
+                                  child: Text(
+                                    lang.translate(
+                                      'inspection_tree.select_record_first',
+                                    ),
+                                  ),
+                                );
                               }
                               if (_currentPoints.isEmpty) {
-                                return const Center(child: Text('该巡检记录暂无巡检点'));
+                                return Center(
+                                  child: Text(
+                                    lang.translate(
+                                      'inspection_tree.no_points_for_record',
+                                    ),
+                                  ),
+                                );
                               }
                               // --- 核心修改：ListView.builder 的数据源现在是 _currentPoints ---
                               return ListView.builder(
@@ -653,7 +702,10 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                           const SizedBox(width: 12),
                                           Expanded(
                                             child: Text(
-                                              point.pointName ?? '未命名巡检点',
+                                              point.pointName ??
+                                                  lang.translate(
+                                                    'data_inspection.unnamed_point',
+                                                  ),
                                               style: TextStyle(
                                                 fontWeight: isSelected
                                                     ? FontWeight.bold
@@ -704,7 +756,18 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    '已选择 ${selectedPointUids.length} / ${selectedRecord!.points!.length} 个巡检点',
+                                    lang
+                                        .translate(
+                                          'inspection_tree.selected_points_status',
+                                        )
+                                        .replaceFirst(
+                                          '{selected}',
+                                          '${selectedPointUids.length}',
+                                        )
+                                        .replaceFirst(
+                                          '{total}',
+                                          '${selectedRecord!.points!.length}',
+                                        ),
                                     style: const TextStyle(
                                       fontSize: 12,
                                       color: Colors.blue,
@@ -730,13 +793,13 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
               children: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('取消'),
+                  child: Text(lang.translate('cancel')),
                 ),
                 const SizedBox(width: 12),
                 ElevatedButton.icon(
                   onPressed: _confirm,
                   icon: const Icon(Icons.check),
-                  label: const Text('确认'),
+                  label: Text(lang.translate('confirm')),
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 24,
