@@ -122,7 +122,7 @@ class DataSourceCommunicationBluetoothClient
 
     if (Platform.isAndroid) {
       // Android SPP
-      print("注释了发送数据 蓝牙");
+      debugPrint("注释了发送数据 蓝牙");
       //_serialConnection?.output.add(data);
       //await _serialConnection?.output.allSent;
     } else {
