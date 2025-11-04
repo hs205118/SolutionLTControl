@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:excel/excel.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import '../../../../data/entity/data_collection_record_entity.dart';
 import '../../../../services/database/app_database.dart';
 import 'base_data_query_widget.dart';
@@ -7,7 +9,7 @@ import 'data_collection_detail_page.dart';
 
 class DataCollectionWidget
     extends BaseDataQueryWidget<DataCollectionRecordEntity> {
-  const DataCollectionWidget({Key? key}) : super(key: key);
+  const DataCollectionWidget({super.key});
 
   @override
   State<DataCollectionWidget> createState() => _DataCollectionWidgetState();
@@ -61,28 +63,35 @@ class _DataCollectionWidgetState
   }
 
   @override
-  String getItemUid(DataCollectionRecordEntity item) => item.uid!;
+  String getItemUid(DataCollectionRecordEntity item) => item.uid;
 
   @override
   String getExcelFileName() => 'data_collection';
 
   @override
-  String getExcelSheetName() => '数据采集记录';
+  String getExcelSheetName() {
+    final lang = context.read<DownloadLanguageProvider>();
+    return lang.translate('data_collection.sheet_name');
+  }
 
   @override
-  String getRecordTypeText() => '数据采集记录';
+  String getRecordTypeText() {
+    final lang = context.read<DownloadLanguageProvider>();
+    return lang.translate('data_collection.record_type');
+  }
 
   @override
   List<CellValue> getExcelHeaders() {
+    final lang = context.read<DownloadLanguageProvider>();
     return [
-      TextCellValue('设备名称'),
-      TextCellValue('材料名称'),
-      TextCellValue('创建时间'),
-      TextCellValue('子数据数量'),
-      TextCellValue('测量项'),
-      TextCellValue('单位'),
-      TextCellValue('值'),
-      TextCellValue('测量时间'),
+      TextCellValue(lang.translate('data_collection.header.device_name')),
+      TextCellValue(lang.translate('data_collection.header.material_name')),
+      TextCellValue(lang.translate('data_collection.header.created_at')),
+      TextCellValue(lang.translate('data_collection.header.sub_data_count')),
+      TextCellValue(lang.translate('data_collection.header.measure_item')),
+      TextCellValue(lang.translate('data_collection.header.unit')),
+      TextCellValue(lang.translate('data_collection.header.value')),
+      TextCellValue(lang.translate('data_collection.header.measure_time')),
     ];
   }
 
@@ -93,8 +102,8 @@ class _DataCollectionWidgetState
     if (item.packets != null && item.packets!.isNotEmpty) {
       for (var packet in item.packets!) {
         rows.add([
-          TextCellValue(item.deviceName ?? ''),
-          TextCellValue(item.materialName ?? ''),
+          TextCellValue(item.deviceName),
+          TextCellValue(item.materialName),
           TextCellValue(item.createTime?.toString().substring(0, 19) ?? ''),
           TextCellValue(item.subDataCount.toString()),
           TextCellValue(packet.mtName ?? ''),
@@ -105,8 +114,8 @@ class _DataCollectionWidgetState
       }
     } else {
       rows.add([
-        TextCellValue(item.deviceName ?? ''),
-        TextCellValue(item.materialName ?? ''),
+        TextCellValue(item.deviceName),
+        TextCellValue(item.materialName),
         TextCellValue(item.createTime?.toString().substring(0, 19) ?? ''),
         TextCellValue(item.subDataCount.toString()),
         TextCellValue(''),
@@ -146,6 +155,7 @@ class _DataCollectionWidgetState
     DataCollectionRecordEntity item,
     bool isSelected,
   ) {
+    final lang = context.watch<DownloadLanguageProvider>();
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       elevation: isSelected ? 4 : 1,
@@ -155,7 +165,7 @@ class _DataCollectionWidgetState
           onChanged: (bool? value) {
             setState(() {
               if (value == true) {
-                selectedItems.add(item.uid!);
+                selectedItems.add(item.uid);
               } else {
                 selectedItems.remove(item.uid);
               }
@@ -167,11 +177,10 @@ class _DataCollectionWidgetState
           children: [
             Expanded(
               child: Text(
-                item.deviceName ?? '未知设备',
+                item.deviceName,
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
-            // 单条记录操作按钮
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert, size: 20),
               onSelected: (value) {
@@ -188,33 +197,36 @@ class _DataCollectionWidgetState
                 }
               },
               itemBuilder: (context) => [
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'view',
                   child: Row(
                     children: [
-                      Icon(Icons.visibility, size: 18),
-                      SizedBox(width: 8),
-                      Text('查看详情'),
+                      const Icon(Icons.visibility, size: 18),
+                      const SizedBox(width: 8),
+                      Text(lang.translate('common.view_detail')),
                     ],
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'export',
                   child: Row(
                     children: [
-                      Icon(Icons.download, size: 18),
-                      SizedBox(width: 8),
-                      Text('导出'),
+                      const Icon(Icons.download, size: 18),
+                      const SizedBox(width: 8),
+                      Text(lang.translate('report.export')),
                     ],
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'delete',
                   child: Row(
                     children: [
-                      Icon(Icons.delete, size: 18, color: Colors.red),
-                      SizedBox(width: 8),
-                      Text('删除', style: TextStyle(color: Colors.red)),
+                      const Icon(Icons.delete, size: 18, color: Colors.red),
+                      const SizedBox(width: 8),
+                      Text(
+                        lang.translate('report.delete'),
+                        style: const TextStyle(color: Colors.red),
+                      ),
                     ],
                   ),
                 ),
@@ -242,14 +254,13 @@ class _DataCollectionWidgetState
                 children: [
                   const Icon(Icons.category, size: 14),
                   const SizedBox(width: 4),
-                  Text(
-                    item.materialName ?? '',
-                    style: const TextStyle(fontSize: 12),
-                  ),
+                  Text(item.materialName, style: const TextStyle(fontSize: 12)),
                   const SizedBox(width: 16),
                   Chip(
                     label: Text(
-                      '${item.subDataCount} 条子数据',
+                      lang
+                          .translate('data_collection.sub_data_count_with_unit')
+                          .replaceFirst('{count}', '${item.subDataCount}'),
                       style: const TextStyle(fontSize: 11),
                     ),
                     visualDensity: VisualDensity.compact,
@@ -260,7 +271,6 @@ class _DataCollectionWidgetState
           ),
         ),
         onExpansionChanged: (expanded) {
-          // 当展开/折叠时，如果有选中项则展开查询面板
           if (!expanded && selectedItems.isNotEmpty) {
             setState(() {
               isQueryPanelExpanded = true;
@@ -293,22 +303,28 @@ class _DataCollectionWidgetState
                           onPressed: () async {
                             final confirmed = await showDialog<bool>(
                               context: context,
-                              builder: (context) => AlertDialog(
-                                title: const Text('确认删除'),
-                                content: const Text('确定要删除这条子数据吗？'),
+                              builder: (dialogCtx) => AlertDialog(
+                                title: Text(
+                                  lang.translate('report.confirm_delete'),
+                                ),
+                                content: Text(
+                                  lang.translate(
+                                    'data_collection.confirm_delete_packet',
+                                  ),
+                                ),
                                 actions: [
                                   TextButton(
                                     onPressed: () =>
-                                        Navigator.of(context).pop(false),
-                                    child: const Text('取消'),
+                                        Navigator.of(dialogCtx).pop(false),
+                                    child: Text(lang.translate('cancel')),
                                   ),
                                   TextButton(
                                     onPressed: () =>
-                                        Navigator.of(context).pop(true),
+                                        Navigator.of(dialogCtx).pop(true),
                                     style: TextButton.styleFrom(
                                       foregroundColor: Colors.red,
                                     ),
-                                    child: const Text('确定'),
+                                    child: Text(lang.translate('confirm')),
                                   ),
                                 ],
                               ),
@@ -316,17 +332,25 @@ class _DataCollectionWidgetState
 
                             if (confirmed == true) {
                               try {
-                                await deletePacket(packet.uid!);
+                                await deletePacket(packet.uid);
                                 await queryData();
                                 if (mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('删除成功')),
+                                    SnackBar(
+                                      content: Text(
+                                        lang.translate('report.delete_success'),
+                                      ),
+                                    ),
                                   );
                                 }
                               } catch (e) {
                                 if (mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('删除失败: $e')),
+                                    SnackBar(
+                                      content: Text(
+                                        '${lang.translate('report.delete_failed_prefix')}: $e',
+                                      ),
+                                    ),
                                   );
                                 }
                               }

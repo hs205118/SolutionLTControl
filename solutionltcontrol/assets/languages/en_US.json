@@ -410,6 +410,22 @@
 
 
 "page_report_data_collection_widget":"data_collection_widget start",
+  "common.view_detail": "View details",
+  "data_collection.sheet_name": "Data Collection",
+  "data_collection.record_type": "Data Collection",
+  "data_collection.header.device_name": "Device",
+  "data_collection.header.material_name": "Material",
+  "data_collection.header.created_at": "Created at",
+  "data_collection.header.sub_data_count": "Sub data count",
+  "data_collection.header.measure_item": "Measurement",
+  "data_collection.header.unit": "Unit",
+  "data_collection.header.value": "Value",
+  "data_collection.header.measure_time": "Measured at",
+  "data_collection.unknown_device": "Unknown device",
+  "data_collection.sub_data_count_with_unit": "{count} sub items",
+  "data_collection.confirm_delete_packet": "Delete this sub item?",
+
+
 "page_report_data_inspection_detail_page":"data_inspection_detail_page start",
 "page_report_data_inspection_widget":"data_inspection_widget start",
 "page_report_report_data_collection_widget":"report_data_collection_widget start",
