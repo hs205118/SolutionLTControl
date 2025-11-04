@@ -117,7 +117,7 @@ class _InspectionTestPointWidgetState
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () {
-                        _addTestPoint(viewModel);
+                        _addTestPoint(viewModel, lang);
                       },
                       icon: const Icon(Icons.add, size: 16),
                       label: Text(
@@ -133,7 +133,7 @@ class _InspectionTestPointWidgetState
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () async {
-                        await _importTestPoint(viewModel);
+                        await _importTestPoint(viewModel, lang);
                       },
                       icon: const Icon(Icons.file_download, size: 16),
                       label: Text(
@@ -396,8 +396,8 @@ class _InspectionTestPointWidgetState
     );
   }
 
-  void _addTestPoint(InspectionViewModel viewModel) {
-    final lang = context.watch<DownloadLanguageProvider>();
+  void _addTestPoint(
+      InspectionViewModel viewModel, DownloadLanguageProvider lang) {
     debugPrint("添加测试点按钮点击");
     showDialog(
       context: context,
@@ -436,8 +436,8 @@ class _InspectionTestPointWidgetState
   }
 
   // 优化导入测试点功能
-  Future<void> _importTestPoint(InspectionViewModel viewModel) async {
-    final lang = context.watch<DownloadLanguageProvider>();
+  Future<void> _importTestPoint(
+      InspectionViewModel viewModel, DownloadLanguageProvider lang) async {
     BuildContext? loadingDialogContext;
     try {
       final result = await InspectionTreeDialog.show(
@@ -491,7 +491,7 @@ class _InspectionTestPointWidgetState
       }
 
       // 显示结果
-      if (!mounted) return;
+      if (!context.mounted) return;
 
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
