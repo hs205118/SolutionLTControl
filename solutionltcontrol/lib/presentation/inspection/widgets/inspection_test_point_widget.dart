@@ -85,22 +85,20 @@ class _InspectionTestPointWidgetState
                       items: viewModel
                           .getInspectionSupportDevice()
                           .map<DropdownMenuItem<String>>((mgr) {
-                            final String name =
-                                mgr.getDeviceName() ??
-                                mgr.getDeviceType().toString();
-                            return DropdownMenuItem<String>(
-                              value: mgr.connectionId,
-                              child: Text(
-                                name,
-                                style: const TextStyle(fontSize: 14),
-                              ),
-                            );
-                          })
-                          .toList(),
-                      initialValue:
+                        final String name = mgr.getDeviceName() ??
+                            mgr.getDeviceType().toString();
+                        return DropdownMenuItem<String>(
+                          value: mgr.connectionId,
+                          child: Text(
+                            name,
+                            style: const TextStyle(fontSize: 14),
+                          ),
+                        );
+                      }).toList(),
+                      value:
                           (autoSelectedId != null && autoSelectedId.isNotEmpty)
-                          ? autoSelectedId
-                          : null,
+                              ? autoSelectedId
+                              : null,
                       onChanged: (String? newValue) {
                         setState(() {
                           selectedDevice = newValue ?? '';
@@ -276,12 +274,11 @@ class _InspectionTestPointWidgetState
                 ElevatedButton(
                   onPressed:
                       selectedDevice != null && selectedDevice!.isNotEmpty
-                      ? () => _toggleDataCollection(viewModel, index)
-                      : null,
+                          ? () => _toggleDataCollection(viewModel, index)
+                          : null,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: point.isCollecting
-                        ? Colors.red
-                        : Colors.green,
+                    backgroundColor:
+                        point.isCollecting ? Colors.red : Colors.green,
                     foregroundColor: Colors.white,
                   ),
                   child: Text(
@@ -604,10 +601,9 @@ class _InspectionTestPointWidgetState
       } else {
         if (viewModel.currentCollectingPointIndex != null) {
           viewModel
-                  .currentInspection!
-                  .testPoints[viewModel.currentCollectingPointIndex!]
-                  .isCollecting =
-              false;
+              .currentInspection!
+              .testPoints[viewModel.currentCollectingPointIndex!]
+              .isCollecting = false;
         }
 
         point.isCollecting = true;
