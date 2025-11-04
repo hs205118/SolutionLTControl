@@ -441,6 +441,25 @@
 
 
 "page_report_data_inspection_widget":"data_inspection_widget start",
+  "common.view_detail": "View details",
+  "data_inspection.sheet_name": "Inspection Records",
+  "data_inspection.record_type": "Inspection Records",
+  "data_inspection.header.name": "Inspection name",
+  "data_inspection.header.time": "Inspection time",
+  "data_inspection.header.person": "Inspector",
+  "data_inspection.header.remark": "Remark",
+  "data_inspection.header.point": "Point",
+  "data_inspection.header.point_remark": "Point remark",
+  "data_inspection.header.measure_item": "Measurement",
+  "data_inspection.header.unit": "Unit",
+  "data_inspection.header.value": "Value",
+  "data_inspection.header.measure_time": "Measured at",
+  "data_inspection.unnamed_inspection": "Untitled inspection",
+  "data_inspection.unnamed_point": "Untitled point",
+
+
+
+
 "page_report_report_data_collection_widget":"report_data_collection_widget start",
 "page_report_report_data_inspection_widget":"report_data_inspection_widget start",
 "page_report_report_page":"report_page start"

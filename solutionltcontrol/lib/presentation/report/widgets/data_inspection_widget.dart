@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:excel/excel.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import '../../../../data/entity/data_inspection_record_entity.dart';
 import '../../../../services/database/app_database.dart';
 import 'base_data_query_widget.dart';
@@ -7,7 +9,7 @@ import 'data_inspection_detail_page.dart';
 
 class DataInspectionWidget
     extends BaseDataQueryWidget<DataInspectionRecordEntity> {
-  const DataInspectionWidget({Key? key}) : super(key: key);
+  const DataInspectionWidget({super.key});
 
   @override
   State<DataInspectionWidget> createState() => _DataInspectionWidgetState();
@@ -59,30 +61,37 @@ class _DataInspectionWidgetState
   }
 
   @override
-  String getItemUid(DataInspectionRecordEntity item) => item.uid!;
+  String getItemUid(DataInspectionRecordEntity item) => item.uid;
 
   @override
   String getExcelFileName() => 'data_inspection';
 
   @override
-  String getExcelSheetName() => '巡检记录';
+  String getExcelSheetName() {
+    final lang = context.read<DownloadLanguageProvider>();
+    return lang.translate('data_inspection.sheet_name');
+  }
 
   @override
-  String getRecordTypeText() => '巡检记录';
+  String getRecordTypeText() {
+    final lang = context.read<DownloadLanguageProvider>();
+    return lang.translate('data_inspection.record_type');
+  }
 
   @override
   List<CellValue> getExcelHeaders() {
+    final lang = context.read<DownloadLanguageProvider>();
     return [
-      TextCellValue('巡检名称'),
-      TextCellValue('巡检时间'),
-      TextCellValue('巡检人'),
-      TextCellValue('巡检备注'),
-      TextCellValue('测试点'),
-      TextCellValue('测试点备注'),
-      TextCellValue('测量项'),
-      TextCellValue('单位'),
-      TextCellValue('值'),
-      TextCellValue('测量时间'),
+      TextCellValue(lang.translate('data_inspection.header.name')),
+      TextCellValue(lang.translate('data_inspection.header.time')),
+      TextCellValue(lang.translate('data_inspection.header.person')),
+      TextCellValue(lang.translate('data_inspection.header.remark')),
+      TextCellValue(lang.translate('data_inspection.header.point')),
+      TextCellValue(lang.translate('data_inspection.header.point_remark')),
+      TextCellValue(lang.translate('data_inspection.header.measure_item')),
+      TextCellValue(lang.translate('data_inspection.header.unit')),
+      TextCellValue(lang.translate('data_inspection.header.value')),
+      TextCellValue(lang.translate('data_inspection.header.measure_time')),
     ];
   }
 
@@ -173,6 +182,7 @@ class _DataInspectionWidgetState
     DataInspectionRecordEntity item,
     bool isSelected,
   ) {
+    final lang = context.watch<DownloadLanguageProvider>();
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       elevation: isSelected ? 4 : 1,
@@ -182,7 +192,7 @@ class _DataInspectionWidgetState
           onChanged: (bool? value) {
             setState(() {
               if (value == true) {
-                selectedItems.add(item.uid!);
+                selectedItems.add(item.uid);
               } else {
                 selectedItems.remove(item.uid);
               }
@@ -194,7 +204,8 @@ class _DataInspectionWidgetState
           children: [
             Expanded(
               child: Text(
-                item.inspecetionName ?? '未命名巡检',
+                item.inspecetionName ??
+                    lang.translate('data_inspection.unnamed_inspection'),
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
@@ -215,33 +226,36 @@ class _DataInspectionWidgetState
                 }
               },
               itemBuilder: (context) => [
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'view',
                   child: Row(
                     children: [
-                      Icon(Icons.visibility, size: 18),
-                      SizedBox(width: 8),
-                      Text('查看详情'),
+                      const Icon(Icons.visibility, size: 18),
+                      const SizedBox(width: 8),
+                      Text(lang.translate('common.view_detail')),
                     ],
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'export',
                   child: Row(
                     children: [
-                      Icon(Icons.download, size: 18),
-                      SizedBox(width: 8),
-                      Text('导出'),
+                      const Icon(Icons.download, size: 18),
+                      const SizedBox(width: 8),
+                      Text(lang.translate('report.export')),
                     ],
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'delete',
                   child: Row(
                     children: [
-                      Icon(Icons.delete, size: 18, color: Colors.red),
-                      SizedBox(width: 8),
-                      Text('删除', style: TextStyle(color: Colors.red)),
+                      const Icon(Icons.delete, size: 18, color: Colors.red),
+                      const SizedBox(width: 8),
+                      Text(
+                        lang.translate('report.delete'),
+                        style: const TextStyle(color: Colors.red),
+                      ),
                     ],
                   ),
                 ),
@@ -298,7 +312,6 @@ class _DataInspectionWidgetState
           ),
         ),
         onExpansionChanged: (expanded) {
-          // 当展开/折叠时，如果有选中项则展开查询面板
           if (!expanded && selectedItems.isNotEmpty) {
             setState(() {
               isQueryPanelExpanded = true;
@@ -311,7 +324,8 @@ class _DataInspectionWidgetState
                   (point) => ExpansionTile(
                     leading: const Icon(Icons.location_on, size: 20),
                     title: Text(
-                      point.pointName ?? '未命名测试点',
+                      point.pointName ??
+                          lang.translate('data_inspection.unnamed_point'),
                       style: const TextStyle(fontSize: 14),
                     ),
                     subtitle:
@@ -355,47 +369,58 @@ class _DataInspectionWidgetState
                                         size: 20,
                                       ),
                                       onPressed: () async {
-                                        final confirmed =
-                                            await showDialog<bool>(
-                                              context: context,
-                                              builder: (context) => AlertDialog(
-                                                title: const Text('确认删除'),
-                                                content: const Text(
-                                                  '确定要删除这条子数据吗？',
-                                                ),
-                                                actions: [
-                                                  TextButton(
-                                                    onPressed: () =>
-                                                        Navigator.of(
-                                                          context,
-                                                        ).pop(false),
-                                                    child: const Text('取消'),
-                                                  ),
-                                                  TextButton(
-                                                    onPressed: () =>
-                                                        Navigator.of(
-                                                          context,
-                                                        ).pop(true),
-                                                    style: TextButton.styleFrom(
-                                                      foregroundColor:
-                                                          Colors.red,
-                                                    ),
-                                                    child: const Text('确定'),
-                                                  ),
-                                                ],
+                                        final confirmed = await showDialog<bool>(
+                                          context: context,
+                                          builder: (dialogCtx) => AlertDialog(
+                                            title: Text(
+                                              lang.translate(
+                                                'report.confirm_delete',
                                               ),
-                                            );
+                                            ),
+                                            content: Text(
+                                              lang.translate(
+                                                'data_collection.confirm_delete_packet',
+                                              ),
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () => Navigator.of(
+                                                  dialogCtx,
+                                                ).pop(false),
+                                                child: Text(
+                                                  lang.translate('cancel'),
+                                                ),
+                                              ),
+                                              TextButton(
+                                                onPressed: () => Navigator.of(
+                                                  dialogCtx,
+                                                ).pop(true),
+                                                style: TextButton.styleFrom(
+                                                  foregroundColor: Colors.red,
+                                                ),
+                                                child: Text(
+                                                  lang.translate('confirm'),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        );
 
                                         if (confirmed == true) {
                                           try {
-                                            await deletePacket(packet.uid!);
+                                            await deletePacket(packet.uid);
                                             await queryData();
                                             if (mounted) {
                                               ScaffoldMessenger.of(
+                                                // ignore: use_build_context_synchronously
                                                 context,
                                               ).showSnackBar(
-                                                const SnackBar(
-                                                  content: Text('删除成功'),
+                                                SnackBar(
+                                                  content: Text(
+                                                    lang.translate(
+                                                      'report.delete_success',
+                                                    ),
+                                                  ),
                                                 ),
                                               );
                                             }
@@ -405,7 +430,9 @@ class _DataInspectionWidgetState
                                                 context,
                                               ).showSnackBar(
                                                 SnackBar(
-                                                  content: Text('删除失败: $e'),
+                                                  content: Text(
+                                                    '${lang.translate('report.delete_failed_prefix')}: $e',
+                                                  ),
                                                 ),
                                               );
                                             }
