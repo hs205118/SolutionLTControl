@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import '../../../../services/data/data_processor.dart';
 import 'package:provider/provider.dart';
 
@@ -11,7 +12,7 @@ import 'widgets/inspection_test_point_widget.dart';
 class InspectionPage extends StatefulWidget {
   final MultiCommManager multi;
 
-  const InspectionPage({Key? key, required this.multi}) : super(key: key);
+  const InspectionPage({super.key, required this.multi});
 
   @override
   State<InspectionPage> createState() => _InspectionPageState();
@@ -36,6 +37,7 @@ class _InspectionPageState extends State<InspectionPage>
   // ...existing code...
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<DownloadLanguageProvider>();
     // 3. 这里就是“提供 ChangeNotifierProvider” 的地方
     // 我们用它来包裹整个页面的UI
     return ChangeNotifierProvider(
@@ -48,7 +50,10 @@ class _InspectionPageState extends State<InspectionPage>
       ),
       // `ChangeNotifierProvider` 的 child 是页面的实际UI
       child: Scaffold(
-        appBar: AppBar(title: Text('巡检管理'), elevation: 0),
+        appBar: AppBar(
+          title: Text(lang.translate('inspection.title')),
+          elevation: 0,
+        ),
         body: Consumer<InspectionViewModel>(
           builder: (context, vm, child) {
             // 使用 ViewModel 中的 currentInspection
@@ -64,6 +69,7 @@ class _InspectionPageState extends State<InspectionPage>
 
   // 初始页面视图（改为接收 ViewModel）
   Widget _buildInitialView(InspectionViewModel vm) {
+    final lang = context.watch<DownloadLanguageProvider>();
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -73,16 +79,16 @@ class _InspectionPageState extends State<InspectionPage>
             size: 100,
             color: Theme.of(context).primaryColor,
           ),
-          SizedBox(height: 20),
+          const SizedBox(height: 20),
           ElevatedButton.icon(
             onPressed: () async {
               await _createNewInspection(vm);
             },
-            icon: Icon(Icons.add),
-            label: Text('新建巡检'),
+            icon: const Icon(Icons.add),
+            label: Text(lang.translate('inspection.initial.create_button')),
             style: ElevatedButton.styleFrom(
-              padding: EdgeInsets.symmetric(horizontal: 30, vertical: 15),
-              textStyle: TextStyle(fontSize: 18),
+              padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 15),
+              textStyle: const TextStyle(fontSize: 18),
             ),
           ),
         ],
@@ -92,17 +98,18 @@ class _InspectionPageState extends State<InspectionPage>
 
   Future<void> _createNewInspection(InspectionViewModel vm) async {
     // 使用 ViewModel 创建新巡检（如果 ViewModel 提供此方法）
+    final lang = context.read<DownloadLanguageProvider>();
     bool bSuccess = await vm.createNewInspection();
     if (!bSuccess) {
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text("错误"),
-          content: Text("创建失败，操作数据库失败！"),
+          title: Text(lang.translate('inspection.create_failed_title')),
+          content: Text(lang.translate('inspection.create_failed_content')),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text("确定"),
+              child: Text(lang.translate('common.ok')),
             ),
           ],
         ),
@@ -113,17 +120,18 @@ class _InspectionPageState extends State<InspectionPage>
 
   // 巡检页面视图（改为接收 ViewModel，方便在内部使用 vm）
   Widget _buildInspectionView(InspectionViewModel vm) {
+    final lang = context.watch<DownloadLanguageProvider>();
     return DefaultTabController(
       length: 2,
       child: Column(
         children: [
-          const TabBar(
+          TabBar(
             tabs: [
-              Tab(text: "基本信息"),
-              Tab(text: "测试点"),
+              Tab(text: lang.translate('inspection.tab.base_info')),
+              Tab(text: lang.translate('inspection.tab.test_points')),
             ],
           ),
-          Expanded(
+          const Expanded(
             child: TabBarView(
               children: [
                 InspectionBaseInfomationWidget(),

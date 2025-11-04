@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:get_it/get_it.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import '../../../../services/data/data_processor.dart';
 import '../../../data/datasources/communication/i_comm_manager.dart';
 import '../../../data/entity/data_inspection_point_entity.dart';
@@ -39,6 +41,15 @@ class InspectionViewModel extends ChangeNotifier {
 
   InspectionViewModel(this._processor, this._multi) {
     _loadLastUnfinishedInspection();
+  }
+
+  String _t(String key) {
+    try {
+      if (GetIt.I.isRegistered<DownloadLanguageProvider>()) {
+        return GetIt.I<DownloadLanguageProvider>().translate(key);
+      }
+    } catch (_) {}
+    return key;
   }
 
   // 加载最近一次未完成的巡检记录
@@ -184,7 +195,7 @@ class InspectionViewModel extends ChangeNotifier {
   // 刷新位置和水印 - 新增方法
   Future<void> refreshLocationAndWatermark() async {
     if (_currentInspection == null || _currentInspection!.photo == null) {
-      throw Exception("请先拍摄照片");
+      throw Exception(_t('inspection.take_photo_first'));
     }
 
     try {
@@ -192,7 +203,7 @@ class InspectionViewModel extends ChangeNotifier {
       final result = await _watermarkHelp.getLocationOnly();
 
       if (result.isEmpty || result == "位置获取失败" || result == "无法获取位置") {
-        throw Exception("无法获取位置信息");
+        throw Exception(_t('inspection.location_unavailable'));
       }
 
       // 更新地址
@@ -222,7 +233,7 @@ class InspectionViewModel extends ChangeNotifier {
 
         debugPrint("位置和水印已更新");
       } else {
-        throw Exception("更新水印失败");
+        throw Exception(_t('inspection.update_watermark_failed'));
       }
     } catch (e) {
       debugPrint("刷新位置和水印失败: $e");
@@ -373,27 +384,27 @@ class InspectionViewModel extends ChangeNotifier {
 
     // 检查巡检名称
     if (nameController.text.trim().isEmpty) {
-      errors.add("请输入巡检名称");
+      errors.add(_t('inspection.validation.name_required'));
     }
 
     // 检查巡检人姓名
     if (inspectorController.text.trim().isEmpty) {
-      errors.add("请输入巡检人姓名");
+      errors.add(_t('inspection.validation.inspector_required'));
     }
 
     // 检查巡检地址
     if (addressController.text.trim().isEmpty) {
-      errors.add("请输入巡检地址");
+      errors.add(_t('inspection.validation.address_required'));
     }
 
     // 检查照片
     if (_currentInspection?.photo == null) {
-      errors.add("请拍摄巡检照片");
+      errors.add(_t('inspection.validation.photo_required'));
     }
 
     // 检查测试点
     if (_currentInspection?.testPoints.isEmpty ?? true) {
-      errors.add("至少需要添加一个测试点");
+      errors.add(_t('inspection.validation.point_required'));
     } else {
       // 检查是否有测试点没有数据
       int emptyPointCount = 0;
@@ -403,7 +414,11 @@ class InspectionViewModel extends ChangeNotifier {
         }
       }
       if (emptyPointCount > 0) {
-        errors.add("有 $emptyPointCount 个测试点没有采集数据");
+        errors.add(
+          _t(
+            'inspection.validation.empty_points',
+          ).replaceAll('{count}', '$emptyPointCount'),
+        );
       }
     }
 

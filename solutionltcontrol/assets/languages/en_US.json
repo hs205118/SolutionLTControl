@@ -468,8 +468,46 @@
   "confirm": "Confirm",
 
 "page_inspection_inspection_page":"inspection_page start",
+  "inspection.title": "Inspection",
+  "inspection.initial.create_button": "New Inspection",
+  "inspection.create_failed_title": "Error",
+  "inspection.create_failed_content": "Create failed: database error",
+  "inspection.tab.base_info": "Basic Info",
+  "inspection.tab.test_points": "Test Points",
+  "common.ok": "OK",
+
+
 "page_inspection_inspection_view_model":"inspection_view_model start",
+  "inspection.take_photo_first": "Please take a photo first",
+  "inspection.location_unavailable": "Failed to get location",
+  "inspection.update_watermark_failed": "Failed to update watermark",
+
+  "inspection.validation.name_required": "Please enter inspection name",
+  "inspection.validation.inspector_required": "Please enter inspector name",
+  "inspection.validation.address_required": "Please enter inspection address",
+  "inspection.validation.photo_required": "Please take an inspection photo",
+  "inspection.validation.point_required": "At least one test point is required",
+  "inspection.validation.empty_points": "{count} test points have no data",
+
+
+
 "page_inspection_watermark_help":"watermark_help start",
+  "watermark.desktop.pick_photo_hint": "Please select a photo...",
+  "watermark.desktop.cancelled": "Selection cancelled",
+  "watermark.desktop.simulated_address": "Windows simulated test location",
+  "watermark.processing": "Processing photo...",
+  "watermark.add_watermark_failed": "Failed to add watermark",
+  "watermark.process_success": "Processed successfully",
+  "watermark.process_failed_prefix": "Process failed",
+  "watermark.camera.permission_denied_message": "Camera permission denied, cannot take photo",
+  "watermark.camera.opening": "Opening camera...",
+  "watermark.camera.cancelled": "Photo cancelled",
+  "watermark.take_photo_success": "Photo taken",
+  "watermark.take_photo_failed_prefix": "Failed to take photo",
+  "watermark.camera.permission_title": "Camera permission required",
+  "watermark.camera.permission_content": "Enable camera permission in system settings to use the camera.",
+  "watermark.camera.go_to_settings": "Open settings",
+  "cancel": "Cancel",
 
 
 
