@@ -382,6 +382,7 @@
   "inspection.getting_location": "Fetching location...",
   "inspection.location_updated": "Location updated",
   "inspection.location_failed_prefix": "Failed to get location",
+  "inspection.photo.processing_hint": "Adding watermark, please wait...",
 
 
 

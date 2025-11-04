@@ -378,6 +378,7 @@
   "inspection.getting_location": "正在获取位置信息...",
   "inspection.location_updated": "位置信息已更新",
   "inspection.location_failed_prefix": "获取位置失败",
+  "inspection.photo.processing_hint": "正在添加水印，请稍候...",
 
 
 "page_inspection_inspection_base_widget":"inspection_base_widget start",
