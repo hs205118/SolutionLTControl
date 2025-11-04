@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 
 import '../../../data/datasources/communication/i_comm_manager.dart';
 import '../inspection_view_model.dart';
@@ -36,6 +37,7 @@ class _InspectionTestPointWidgetState
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<InspectionViewModel>();
+    final lang = context.watch<DownloadLanguageProvider>();
     final managers = viewModel.getInspectionSupportDevice();
     final autoSelectedId = _preferLatestDeviceId(managers);
     // 若需要，延迟同步到本地状态，避免在 build 中直接 setState
@@ -54,9 +56,9 @@ class _InspectionTestPointWidgetState
         Container(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           alignment: Alignment.centerLeft,
-          child: const Text(
-            '测试点数据',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          child: Text(
+            lang.translate('inspection.tp.title'),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
         ),
         // 设备选择和按钮区域
@@ -69,11 +71,13 @@ class _InspectionTestPointWidgetState
                 children: [
                   Expanded(
                     child: DropdownButtonFormField<String>(
-                      decoration: const InputDecoration(
-                        labelText: '选择数据源设备',
-                        labelStyle: TextStyle(fontSize: 12),
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
+                      decoration: InputDecoration(
+                        labelText: lang.translate(
+                          'inspection.tp.select_device_label',
+                        ),
+                        labelStyle: const TextStyle(fontSize: 12),
+                        border: const OutlineInputBorder(),
+                        contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 8,
                         ),
@@ -118,9 +122,9 @@ class _InspectionTestPointWidgetState
                         _addTestPoint(viewModel);
                       },
                       icon: const Icon(Icons.add, size: 16),
-                      label: const Text(
-                        '添加测试点',
-                        style: TextStyle(fontSize: 12),
+                      label: Text(
+                        lang.translate('inspection.tp.add_point'),
+                        style: const TextStyle(fontSize: 12),
                       ),
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -134,9 +138,9 @@ class _InspectionTestPointWidgetState
                         await _importTestPoint(viewModel);
                       },
                       icon: const Icon(Icons.file_download, size: 16),
-                      label: const Text(
-                        '导入测试点',
-                        style: TextStyle(fontSize: 12),
+                      label: Text(
+                        lang.translate('inspection.tp.import_point'),
+                        style: const TextStyle(fontSize: 12),
                       ),
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -150,7 +154,10 @@ class _InspectionTestPointWidgetState
                         _completeInspection(viewModel);
                       },
                       icon: const Icon(Icons.check, size: 16),
-                      label: const Text('完成巡检', style: TextStyle(fontSize: 12)),
+                      label: Text(
+                        lang.translate('inspection.tp.complete_inspection'),
+                        style: const TextStyle(fontSize: 12),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.green,
                         foregroundColor: Colors.white,
@@ -165,7 +172,10 @@ class _InspectionTestPointWidgetState
                         _cancelInspection(viewModel);
                       },
                       icon: const Icon(Icons.cancel, size: 16),
-                      label: const Text('取消', style: TextStyle(fontSize: 12)),
+                      label: Text(
+                        lang.translate('cancel'),
+                        style: const TextStyle(fontSize: 12),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.grey,
                         foregroundColor: Colors.white,
@@ -197,6 +207,7 @@ class _InspectionTestPointWidgetState
 
   // 空状态提示
   Widget _buildEmptyState() {
+    final lang = context.watch<DownloadLanguageProvider>();
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -204,12 +215,12 @@ class _InspectionTestPointWidgetState
           Icon(Icons.playlist_add, size: 80, color: Colors.grey[400]),
           const SizedBox(height: 16),
           Text(
-            '暂无测试点',
+            lang.translate('inspection.tp.empty.title'),
             style: TextStyle(fontSize: 16, color: Colors.grey[600]),
           ),
           const SizedBox(height: 8),
           Text(
-            '点击"添加测试点"或"导入测试点"开始',
+            lang.translate('inspection.tp.empty.hint'),
             style: TextStyle(fontSize: 14, color: Colors.grey[500]),
           ),
         ],
@@ -222,7 +233,7 @@ class _InspectionTestPointWidgetState
     final point = viewModel.currentInspection!.testPoints[index];
     final isCurrentlyCollecting =
         viewModel.currentCollectingPointIndex == index;
-
+    final lang = context.watch<DownloadLanguageProvider>();
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       elevation: 2,
@@ -247,14 +258,18 @@ class _InspectionTestPointWidgetState
                       color: Colors.green,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Text(
-                      '采集中',
-                      style: TextStyle(color: Colors.white, fontSize: 10),
+                    child: Text(
+                      lang.translate('inspection.tp.collecting_badge'),
+                      style: const TextStyle(color: Colors.white, fontSize: 10),
                     ),
                   ),
               ],
             ),
-            subtitle: Text('数据条数: ${point.data.length}'),
+            subtitle: Text(
+              lang
+                  .translate('inspection.tp.data_count')
+                  .replaceFirst('{count}', '${point.data.length}'),
+            ),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -269,16 +284,20 @@ class _InspectionTestPointWidgetState
                         : Colors.green,
                     foregroundColor: Colors.white,
                   ),
-                  child: Text(point.isCollecting ? '停止采集' : '开始采集'),
+                  child: Text(
+                    point.isCollecting
+                        ? lang.translate('inspection.tp.stop_collect')
+                        : lang.translate('inspection.tp.start_collect'),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 // 删除测试点按钮
                 OutlinedButton.icon(
                   onPressed: () => _confirmDeleteTestPoint(viewModel, index),
                   icon: const Icon(Icons.delete, size: 16, color: Colors.red),
-                  label: const Text(
-                    '删除',
-                    style: TextStyle(fontSize: 12, color: Colors.red),
+                  label: Text(
+                    lang.translate('report.delete'),
+                    style: const TextStyle(fontSize: 12, color: Colors.red),
                   ),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
@@ -311,26 +330,26 @@ class _InspectionTestPointWidgetState
                   // 表头
                   TableRow(
                     decoration: BoxDecoration(color: Colors.grey[200]),
-                    children: const [
+                    children: [
                       Padding(
-                        padding: EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(8),
                         child: Text(
-                          '时间',
-                          style: TextStyle(fontWeight: FontWeight.bold),
+                          lang.translate('inspection.tp.table.time'),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),
                       Padding(
-                        padding: EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(8),
                         child: Text(
-                          '数值',
-                          style: TextStyle(fontWeight: FontWeight.bold),
+                          lang.translate('inspection.tp.table.value'),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),
                       Padding(
-                        padding: EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(8),
                         child: Text(
-                          '操作',
-                          style: TextStyle(fontWeight: FontWeight.bold),
+                          lang.translate('inspection.tp.table.action'),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),
                     ],
@@ -371,7 +390,7 @@ class _InspectionTestPointWidgetState
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                '暂无数据，请开始采集',
+                lang.translate('inspection.tp.no_data'),
                 style: TextStyle(color: Colors.grey[600]),
               ),
             ),
@@ -381,6 +400,7 @@ class _InspectionTestPointWidgetState
   }
 
   void _addTestPoint(InspectionViewModel viewModel) {
+    final lang = context.watch<DownloadLanguageProvider>();
     debugPrint("添加测试点按钮点击");
     showDialog(
       context: context,
@@ -388,12 +408,12 @@ class _InspectionTestPointWidgetState
         // ✅ 重命名为 dialogContext 避免混淆
         String pointName = '';
         return AlertDialog(
-          title: const Text('添加测试点'),
+          title: Text(lang.translate('inspection.tp.add_dialog.title')),
           content: TextField(
             onChanged: (value) => pointName = value,
-            decoration: const InputDecoration(
-              hintText: '输入测试点名称',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              hintText: lang.translate('inspection.tp.add_dialog.hint'),
+              border: const OutlineInputBorder(),
             ),
             autofocus: true,
           ),
@@ -401,7 +421,7 @@ class _InspectionTestPointWidgetState
             TextButton(
               onPressed: () =>
                   Navigator.of(dialogContext).pop(), // ✅ 使用 dialogContext
-              child: const Text('取消'),
+              child: Text(lang.translate('cancel')),
             ),
             ElevatedButton(
               onPressed: () {
@@ -410,7 +430,7 @@ class _InspectionTestPointWidgetState
                 // ✅ 然后调用创建方法
                 _createTestPoint(viewModel, pointName);
               },
-              child: const Text('添加'),
+              child: Text(lang.translate('inspection.tp.add_point')),
             ),
           ],
         );
@@ -420,6 +440,7 @@ class _InspectionTestPointWidgetState
 
   // 优化导入测试点功能
   Future<void> _importTestPoint(InspectionViewModel viewModel) async {
+    final lang = context.watch<DownloadLanguageProvider>();
     BuildContext? loadingDialogContext;
     try {
       final result = await InspectionTreeDialog.show(
@@ -438,16 +459,16 @@ class _InspectionTestPointWidgetState
           loadingDialogContext = dialogContext;
           return WillPopScope(
             onWillPop: () async => false, // 防止返回键关闭
-            child: const Center(
+            child: Center(
               child: Card(
                 child: Padding(
-                  padding: EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(24),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      CircularProgressIndicator(),
-                      SizedBox(height: 16),
-                      Text('正在导入测试点...'),
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 16),
+                      Text(lang.translate('inspection.tp.import.loading')),
                     ],
                   ),
                 ),
@@ -478,17 +499,21 @@ class _InspectionTestPointWidgetState
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('成功导入 ${result.pointUids.length} 个测试点'),
+            content: Text(
+              lang
+                  .translate('inspection.tp.import.success')
+                  .replaceFirst('{count}', '${result.pointUids.length}'),
+            ),
             backgroundColor: Colors.green,
             duration: const Duration(seconds: 2),
           ),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('导入测试点失败，请重试'),
+          SnackBar(
+            content: Text(lang.translate('inspection.tp.import.failed')),
             backgroundColor: Colors.red,
-            duration: Duration(seconds: 2),
+            duration: const Duration(seconds: 2),
           ),
         );
       }
@@ -508,7 +533,12 @@ class _InspectionTestPointWidgetState
         }
 
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('导入失败: $e'), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text(
+              '${lang.translate('inspection.tp.import.error_prefix')}: $e',
+            ),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     }
@@ -516,11 +546,14 @@ class _InspectionTestPointWidgetState
 
   void _createTestPoint(InspectionViewModel viewModel, String pointName) async {
     // 1. 先验证输入
+    final lang = context.watch<DownloadLanguageProvider>();
     if (pointName.trim().isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('请输入测试点名称'),
+          SnackBar(
+            content: Text(
+              lang.translate('inspection.tp.create.input_required'),
+            ),
             backgroundColor: Colors.orange,
           ),
         );
@@ -539,22 +572,22 @@ class _InspectionTestPointWidgetState
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text("错误"),
-          content: const Text("创建失败，操作数据库失败！"),
+          title: Text(lang.translate('inspection.tp.create.failed_title')),
+          content: Text(lang.translate('inspection.tp.create.failed_content')),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text("确定"),
+              child: Text(lang.translate('common.ok')),
             ),
           ],
         ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('测试点创建成功'),
+        SnackBar(
+          content: Text(lang.translate('inspection.tp.create.success')),
           backgroundColor: Colors.green,
-          duration: Duration(seconds: 1),
+          duration: const Duration(seconds: 1),
         ),
       );
     }
@@ -589,20 +622,24 @@ class _InspectionTestPointWidgetState
     InspectionViewModel viewModel,
     int index,
   ) async {
+    final lang = context.watch<DownloadLanguageProvider>();
     final point = viewModel.currentInspection!.testPoints[index];
     final int dataCount = point.data.length;
 
     final bool? confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('确认删除测试点'),
+        title: Text(lang.translate('inspection.tp.delete_point.title')),
         content: Text(
-          '确定要删除测试点 "${point.name}" 吗？\n将一并删除其 ${dataCount} 条测试数据。',
+          lang
+              .translate('inspection.tp.delete_point.content')
+              .replaceFirst('{name}', point.name)
+              .replaceFirst('{count}', '$dataCount'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: Text(lang.translate('cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -610,7 +647,7 @@ class _InspectionTestPointWidgetState
               backgroundColor: Colors.red,
               foregroundColor: Colors.white,
             ),
-            child: const Text('删除'),
+            child: Text(lang.translate('report.delete')),
           ),
         ],
       ),
@@ -626,6 +663,7 @@ class _InspectionTestPointWidgetState
     InspectionViewModel viewModel,
     int index,
   ) async {
+    final lang = context.watch<DownloadLanguageProvider>();
     final processor = viewModel.currentProcessor;
     final point = viewModel.currentInspection!.testPoints[index];
 
@@ -644,20 +682,20 @@ class _InspectionTestPointWidgetState
       barrierDismissible: false,
       builder: (c) {
         dialogCtx = c;
-        return const Center(
+        return Center(
           child: Card(
             child: Padding(
-              padding: EdgeInsets.all(20),
+              padding: const EdgeInsets.all(20),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SizedBox(
+                  const SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
-                  SizedBox(width: 12),
-                  Text('正在删除...'),
+                  const SizedBox(width: 12),
+                  Text(lang.translate('inspection.tp.deleting')),
                 ],
               ),
             ),
@@ -702,11 +740,19 @@ class _InspectionTestPointWidgetState
     if (!mounted) return;
     if (ok) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('测试点已删除'), duration: Duration(seconds: 1)),
+        SnackBar(
+          content: Text(lang.translate('inspection.tp.delete_point.success')),
+          duration: const Duration(seconds: 1),
+        ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('删除测试点部分失败: $err'), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text(
+            '${lang.translate('inspection.tp.delete_point.partial_failed_prefix')}: $err',
+          ),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }
@@ -718,17 +764,19 @@ class _InspectionTestPointWidgetState
     String dataId,
   ) async {
     final processor = viewModel.currentProcessor;
-
+    final lang = context.watch<DownloadLanguageProvider>();
     // 确认删除
     bool? confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('确认删除'),
-        content: const Text('确定要删除这条测试数据吗？'),
+        title: Text(lang.translate('inspection.tp.delete_data.confirm_title')),
+        content: Text(
+          lang.translate('inspection.tp.delete_data.confirm_content'),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: Text(lang.translate('cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -736,7 +784,7 @@ class _InspectionTestPointWidgetState
               backgroundColor: Colors.red,
               foregroundColor: Colors.white,
             ),
-            child: const Text('删除'),
+            child: Text(lang.translate('report.delete')),
           ),
         ],
       ),
@@ -758,9 +806,9 @@ class _InspectionTestPointWidgetState
       debugPrint("删除测试数据成功");
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('测试数据已删除'),
-          duration: Duration(seconds: 1),
+        SnackBar(
+          content: Text(lang.translate('inspection.tp.delete_data.success')),
+          duration: const Duration(seconds: 1),
         ),
       );
     } catch (e) {
@@ -768,9 +816,13 @@ class _InspectionTestPointWidgetState
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('删除测试数据失败: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${lang.translate('inspection.tp.delete_data.failed_prefix')}: $e',
+          ),
+        ),
+      );
     }
   }
 
@@ -779,6 +831,7 @@ class _InspectionTestPointWidgetState
     InspectionViewModel viewModel,
     int pointIndex,
   ) async {
+    final lang = context.watch<DownloadLanguageProvider>();
     final point = viewModel.currentInspection!.testPoints[pointIndex];
     final processor = viewModel.currentProcessor;
 
@@ -832,9 +885,13 @@ class _InspectionTestPointWidgetState
             } catch (e) {
               debugPrint("保存测试数据失败: $e");
               if (mounted) {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text('保存测试数据失败: $e')));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      '${lang.translate('inspection.tp.save_data_failed_prefix')}: $e',
+                    ),
+                  ),
+                );
               }
             }
           } else {
@@ -850,7 +907,7 @@ class _InspectionTestPointWidgetState
   // 完成巡检（提交）- 优化验证
   void _completeInspection(InspectionViewModel viewModel) async {
     if (viewModel.currentInspection == null) return;
-
+    final lang = context.watch<DownloadLanguageProvider>();
     // 验证信息完整性
     ValidationResult validation = viewModel.validateInspectionInfo();
 
@@ -860,20 +917,22 @@ class _InspectionTestPointWidgetState
         context: context,
         builder: (dialogContext) {
           return AlertDialog(
-            title: const Row(
+            title: Row(
               children: [
-                Icon(Icons.warning, color: Colors.orange),
-                SizedBox(width: 8),
-                Text('信息不完整'),
+                const Icon(Icons.warning, color: Colors.orange),
+                const SizedBox(width: 8),
+                Text(
+                  lang.translate('inspection.tp.validation.incomplete_title'),
+                ),
               ],
             ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '请完善以下信息后再提交：',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                Text(
+                  lang.translate('inspection.tp.validation.incomplete_tip'),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
                 ...validation.errors.map(
@@ -882,7 +941,10 @@ class _InspectionTestPointWidgetState
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('• ', style: TextStyle(fontSize: 16)),
+                        Text(
+                          lang.translate('• '),
+                          style: const TextStyle(fontSize: 16),
+                        ),
                         Expanded(child: Text(error)),
                       ],
                     ),
@@ -893,7 +955,7 @@ class _InspectionTestPointWidgetState
             actions: [
               ElevatedButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('知道了'),
+                child: Text(lang.translate('inspection.tp.validation.know')),
               ),
             ],
           );
@@ -907,12 +969,12 @@ class _InspectionTestPointWidgetState
       context: context,
       builder: (confirmDialogContext) {
         return AlertDialog(
-          title: const Text('确认提交'),
-          content: const Text('确定要完成并提交本次巡检吗？提交后将无法修改。'),
+          title: Text(lang.translate('inspection.tp.submit.confirm_title')),
+          content: Text(lang.translate('inspection.tp.submit.confirm_content')),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(confirmDialogContext).pop(false),
-              child: const Text('取消'),
+              child: Text(lang.translate('cancel')),
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(confirmDialogContext).pop(true),
@@ -920,7 +982,7 @@ class _InspectionTestPointWidgetState
                 backgroundColor: Colors.green,
                 foregroundColor: Colors.white,
               ),
-              child: const Text('确认提交'),
+              child: Text(lang.translate('inspection.tp.submit.confirm_ok')),
             ),
           ],
         );
@@ -938,16 +1000,16 @@ class _InspectionTestPointWidgetState
         submittingDialogContext = dialogContext;
         return WillPopScope(
           onWillPop: () async => false,
-          child: const Center(
+          child: Center(
             child: Card(
               child: Padding(
-                padding: EdgeInsets.all(24),
+                padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    CircularProgressIndicator(),
-                    SizedBox(height: 16),
-                    Text('正在提交巡检数据...'),
+                    const CircularProgressIndicator(),
+                    const SizedBox(height: 16),
+                    Text(lang.translate('inspection.tp.submitting')),
                   ],
                 ),
               ),
@@ -979,18 +1041,20 @@ class _InspectionTestPointWidgetState
         context: context,
         builder: (successDialogContext) {
           return AlertDialog(
-            title: const Row(
+            title: Row(
               children: [
-                Icon(Icons.check_circle, color: Colors.green),
-                SizedBox(width: 8),
-                Text('巡检完成'),
+                const Icon(Icons.check_circle, color: Colors.green),
+                const SizedBox(width: 8),
+                Text(lang.translate('inspection.tp.submit.success_title')),
               ],
             ),
-            content: const Text('巡检数据已保存成功！'),
+            content: Text(
+              lang.translate('inspection.tp.submit.success_content'),
+            ),
             actions: [
               ElevatedButton(
                 onPressed: () => Navigator.of(successDialogContext).pop(),
-                child: const Text('确定'),
+                child: Text(lang.translate('common.ok')),
               ),
             ],
           );
@@ -998,8 +1062,8 @@ class _InspectionTestPointWidgetState
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('完成巡检失败，请重试'),
+        SnackBar(
+          content: Text(lang.translate('inspection.tp.submit.failed')),
           backgroundColor: Colors.red,
         ),
       );
@@ -1008,16 +1072,17 @@ class _InspectionTestPointWidgetState
 
   // 取消巡检
   void _cancelInspection(InspectionViewModel viewModel) async {
+    final lang = context.watch<DownloadLanguageProvider>();
     // 确认取消
     bool? confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('确认取消'),
-        content: const Text('确定要取消本次巡检吗？所有数据将被删除且无法恢复。'),
+        title: Text(lang.translate('inspection.tp.cancel_confirm.title')),
+        content: Text(lang.translate('inspection.tp.cancel_confirm.content')),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('不取消'),
+            child: Text(lang.translate('inspection.tp.cancel_confirm.keep')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -1025,7 +1090,7 @@ class _InspectionTestPointWidgetState
               backgroundColor: Colors.red,
               foregroundColor: Colors.white,
             ),
-            child: const Text('确认取消'),
+            child: Text(lang.translate('inspection.tp.cancel_confirm.ok')),
           ),
         ],
       ),
@@ -1039,14 +1104,17 @@ class _InspectionTestPointWidgetState
 
     if (bSuccess) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('已取消巡检并删除相关数据'),
+        SnackBar(
+          content: Text(lang.translate('inspection.tp.cancel.success')),
           backgroundColor: Colors.orange,
         ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('取消巡检失败'), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text(lang.translate('inspection.tp.cancel.failed')),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }

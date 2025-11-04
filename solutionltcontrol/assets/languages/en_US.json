@@ -367,6 +367,120 @@
 
 
 
+
+
+"page_inspection_inspection_models":"inspection_models start",
+"page_inspection_inspection_base_infomation_widget":"inspection_base_infomation_widget start",
+  "inspection.take_photo": "Tap to take photo",
+  "inspection.name_label": "Inspection name",
+  "inspection.inspector_label": "Inspector name",
+  "inspection.address": "Inspection address",
+  "inspection.tap_to_refresh": "Tap to refresh",
+  "inspection.tap_to_get_location": "Tap to get current location",
+  "inspection.time": "Inspection time",
+  "inspection.address_tip": "The address will be auto-filled from location when taking photos.",
+  "inspection.getting_location": "Fetching location...",
+  "inspection.location_updated": "Location updated",
+  "inspection.location_failed_prefix": "Failed to get location",
+
+
+
+"page_inspection_inspection_base_widget":"inspection_base_widget start",
+"page_inspection_inspection_test_point_select_dialog":"inspection_test_point_select_dialog start",
+  "inspection_tree.loading_records": "Loading inspection records...",
+  "inspection_tree.no_records": "No inspection records",
+  "inspection_tree.load_failed_prefix": "Load failed",
+  "inspection_tree.load_points_failed_prefix": "Failed to load points",
+  "inspection_tree.select_record_title": "Select Inspection Record",
+  "inspection_tree.records_single_select": "Inspection Records (single)",
+  "inspection_tree.points_multi_select": "Inspection Points (multiple)",
+  "inspection_tree.please_select_record": "Please select a record",
+  "inspection_tree.please_select_point": "Please select at least one point",
+  "inspection_tree.unnamed_record": "Untitled record",
+  "inspection_tree.time_prefix": "Time",
+  "inspection_tree.location_prefix": "Location",
+  "inspection_tree.points_count": "{count} points",
+  "inspection_tree.select_record_first": "Please select a record on the left",
+  "inspection_tree.no_points_for_record": "No points for this record",
+  "inspection_tree.selected_points_status": "Selected {selected} / {total} points",
+  "inspection_tree.status.monitoring": "Monitoring",
+  "inspection_tree.status.completed": "Completed",
+  "inspection_tree.status.unknown": "Unknown",
+  "common.select_all": "Select all",
+  "common.deselect_all": "Deselect all",
+
+
+
+"page_inspection_inspection_test_point_widget":"inspection_test_point_widget start",
+  "inspection.tp.title": "Test Point Data",
+  "inspection.tp.select_device_label": "Select source device",
+  "inspection.tp.add_point": "Add test point",
+  "inspection.tp.import_point": "Import test points",
+  "inspection.tp.complete_inspection": "Complete inspection",
+  "inspection.tp.empty.title": "No test points",
+  "inspection.tp.empty.hint": "Tap \"Add test point\" or \"Import test points\" to start",
+  "inspection.tp.collecting_badge": "Collecting",
+  "inspection.tp.data_count": "Records: {count}",
+  "inspection.tp.start_collect": "Start",
+  "inspection.tp.stop_collect": "Stop",
+  "inspection.tp.table.time": "Time",
+  "inspection.tp.table.value": "Value",
+  "inspection.tp.table.action": "Action",
+  "inspection.tp.no_data": "No data. Start collecting.",
+  "inspection.tp.add_dialog.title": "Add test point",
+  "inspection.tp.add_dialog.hint": "Enter test point name",
+  "inspection.tp.import.loading": "Importing test points...",
+  "inspection.tp.import.success": "Imported {count} test points",
+  "inspection.tp.import.failed": "Failed to import test points. Please retry.",
+  "inspection.tp.import.error_prefix": "Import failed",
+  "inspection.tp.create.input_required": "Please enter a test point name",
+  "inspection.tp.create.failed_title": "Error",
+  "inspection.tp.create.failed_content": "Create failed: database error",
+  "inspection.tp.create.success": "Test point created",
+  "inspection.tp.delete_point.title": "Delete test point",
+  "inspection.tp.delete_point.content": "Delete test point \"{name}\"?\nThis will also delete {count} data records.",
+  "inspection.tp.deleting": "Deleting...",
+  "inspection.tp.delete_point.success": "Test point deleted",
+  "inspection.tp.delete_point.partial_failed_prefix": "Partial failure deleting test point",
+  "inspection.tp.delete_data.confirm_title": "Confirm delete",
+  "inspection.tp.delete_data.confirm_content": "Delete this data?",
+  "inspection.tp.delete_data.success": "Data deleted",
+  "inspection.tp.delete_data.failed_prefix": "Failed to delete data",
+  "inspection.tp.save_data_failed_prefix": "Failed to save data",
+  "inspection.tp.validation.incomplete_title": "Incomplete information",
+  "inspection.tp.validation.incomplete_tip": "Please complete the following before submitting:",
+  "inspection.tp.validation.know": "Got it",
+  "inspection.tp.submit.confirm_title": "Confirm submit",
+  "inspection.tp.submit.confirm_content": "Are you sure to complete and submit this inspection? It cannot be modified later.",
+  "inspection.tp.submit.confirm_ok": "Submit",
+  "inspection.tp.submitting": "Submitting inspection data...",
+  "inspection.tp.submit.success_title": "Inspection completed",
+  "inspection.tp.submit.success_content": "Inspection data saved successfully!",
+  "inspection.tp.submit.failed": "Failed to complete inspection. Please retry.",
+  "inspection.tp.cancel_confirm.title": "Confirm cancel",
+  "inspection.tp.cancel_confirm.content": "Cancel this inspection? All data will be deleted and cannot be restored.",
+  "inspection.tp.cancel_confirm.keep": "Keep",
+  "inspection.tp.cancel_confirm.ok": "Cancel inspection",
+  "inspection.tp.cancel.success": "Inspection canceled and data deleted",
+  "inspection.tp.cancel.failed": "Failed to cancel inspection",
+  "common.ok": "OK",
+  "cancel": "Cancel",
+  "confirm": "Confirm",
+
+"page_inspection_inspection_page":"inspection_page start",
+"page_inspection_inspection_view_model":"inspection_view_model start",
+"page_inspection_watermark_help":"watermark_help start",
+
+
+
+
+
+
+
+
+
+
+
 "page_report_base_data_query_widget":"base_data_query_widget start",
 "report.no_data": "No data",
 "report.query_failed_prefix": "Query failed",
