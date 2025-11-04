@@ -61,7 +61,7 @@ class DatabaseDataStorage implements BaseDataStorage {
             }
             _strDataCollectionClassificationUId = strClassificationUId;
           } else {
-            _strDataCollectionClassificationUId = first.uid ?? "";
+            _strDataCollectionClassificationUId = first.uid;
           }
         }
         //没有记录，则添加一条记录
@@ -115,7 +115,7 @@ class DatabaseDataStorage implements BaseDataStorage {
           }
           _strDataInspectionClassificationUId = strClassificationUId;
         } else {
-          _strDataInspectionClassificationUId = first.uid ?? "";
+          _strDataInspectionClassificationUId = first.uid;
         }
       }
     });
