@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:excel/excel.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'dart:io';
 
+import '../../../config/download_language_provider.dart';
+
 /// 数据查询Widget的抽象基类
 abstract class BaseDataQueryWidget<T> extends StatefulWidget {
-  const BaseDataQueryWidget({Key? key}) : super(key: key);
+  const BaseDataQueryWidget({super.key});
 }
 
 abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
@@ -87,7 +90,10 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
 
   Widget buildListItem(BuildContext context, T item, bool isSelected);
 
-  String getEmptyDataText() => '暂无数据';
+  String getEmptyDataText() {
+    final lang = context.read<DownloadLanguageProvider>();
+    return lang.translate('report.no_data');
+  }
 
   String getRecordTypeText();
 
@@ -105,6 +111,7 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
 
     if (picked != null) {
       final TimeOfDay? timePicked = await showTimePicker(
+        // ignore: use_build_context_synchronously
         context: context,
         initialTime: TimeOfDay.now(),
       );
@@ -184,9 +191,14 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('查询失败: $e')));
+        final lang = context.read<DownloadLanguageProvider>();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${lang.translate('report.query_failed_prefix')}: $e',
+            ),
+          ),
+        );
       }
     } finally {
       setState(() {
@@ -219,11 +231,11 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
 
   Future<void> exportToExcel({List<T>? items}) async {
     final exportList = items ?? dataList;
-
+    final lang = context.read<DownloadLanguageProvider>();
     if (exportList.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('没有数据可导出')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(lang.translate('report.no_data_to_export'))),
+      );
       return;
     }
 
@@ -252,48 +264,64 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
       await Share.shareXFiles(
         [XFile(filePath)],
         subject: getRecordTypeText(),
-        text: '共导出 ${exportList.length} 条记录',
+        text: lang
+            .translate('report.export_count_message')
+            .replaceFirst('{count}', '${exportList.length}'),
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('导出成功，请选择分享方式')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(lang.translate('report.export_success'))),
+        );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('导出失败: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${lang.translate('report.export_failed_prefix')}: $e',
+            ),
+          ),
+        );
       }
     }
   }
 
   Future<void> deleteSelected() async {
     if (selectedItems.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('请先选择要删除的数据')));
+      final lang = context.read<DownloadLanguageProvider>();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(lang.translate('report.please_select_data_to_delete')),
+        ),
+      );
       return;
     }
 
     final bool? confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('确认删除'),
-        content: Text('确定要删除选中的 ${selectedItems.length} 条记录吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
+      builder: (context) {
+        final lang = context.read<DownloadLanguageProvider>();
+        return AlertDialog(
+          title: Text(lang.translate('report.confirm_delete')),
+          content: Text(
+            lang
+                .translate('report.confirm_delete_selected')
+                .replaceFirst('{count}', '${selectedItems.length}'),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('确定'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(lang.translate('cancel')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              child: Text(lang.translate('confirm')),
+            ),
+          ],
+        );
+      },
     );
 
     if (confirmed == true) {
@@ -301,15 +329,21 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
         await deleteRecords(selectedItems.toList());
         await queryData();
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('删除成功')));
+          final lang = context.read<DownloadLanguageProvider>();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(lang.translate('report.delete_success'))),
+          );
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('删除失败: $e')));
+          final lang = context.read<DownloadLanguageProvider>();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '${lang.translate('report.delete_failed_prefix')}: $e',
+              ),
+            ),
+          );
         }
       }
     }
@@ -318,21 +352,24 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
   Future<void> deleteSingleRecord(T item) async {
     final bool? confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('确认删除'),
-        content: const Text('确定要删除这条记录吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('确定'),
-          ),
-        ],
-      ),
+      builder: (context) {
+        final lang = context.read<DownloadLanguageProvider>();
+        return AlertDialog(
+          title: Text(lang.translate('report.confirm_delete')),
+          content: Text(lang.translate('report.confirm_delete_single')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(lang.translate('cancel')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              child: Text(lang.translate('confirm')),
+            ),
+          ],
+        );
+      },
     );
 
     if (confirmed == true) {
@@ -340,15 +377,21 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
         await deleteRecords([getItemUid(item)]);
         await queryData();
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('删除成功')));
+          final lang = context.read<DownloadLanguageProvider>();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(lang.translate('report.delete_success'))),
+          );
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('删除失败: $e')));
+          final lang = context.read<DownloadLanguageProvider>();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '${lang.translate('report.delete_failed_prefix')}: $e',
+              ),
+            ),
+          );
         }
       }
     }
@@ -375,13 +418,14 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
   }
 
   Widget _buildQueryPanel() {
+    final lang = context.watch<DownloadLanguageProvider>();
     return Card(
       margin: const EdgeInsets.all(8.0),
       child: Column(
         children: [
           ListTile(
             leading: const Icon(Icons.filter_list),
-            title: const Text('查询条件'),
+            title: Text(lang.translate('report.query_conditions')),
             trailing: Icon(
               isQueryPanelExpanded
                   ? Icons.keyboard_arrow_up
@@ -403,10 +447,10 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
                       Expanded(
                         child: TextField(
                           controller: startTimeController,
-                          decoration: const InputDecoration(
-                            labelText: '开始时间',
-                            suffixIcon: Icon(Icons.calendar_today),
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: lang.translate('report.start_time'),
+                            suffixIcon: const Icon(Icons.calendar_today),
+                            border: const OutlineInputBorder(),
                             isDense: true,
                           ),
                           readOnly: true,
@@ -417,10 +461,10 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
                       Expanded(
                         child: TextField(
                           controller: endTimeController,
-                          decoration: const InputDecoration(
-                            labelText: '结束时间',
-                            suffixIcon: Icon(Icons.calendar_today),
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: lang.translate('report.end_time'),
+                            suffixIcon: const Icon(Icons.calendar_today),
+                            border: const OutlineInputBorder(),
                             isDense: true,
                           ),
                           readOnly: true,
@@ -432,10 +476,10 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
                   const SizedBox(height: 12),
                   TextField(
                     controller: searchController,
-                    decoration: const InputDecoration(
-                      labelText: '关键词搜索',
-                      prefixIcon: Icon(Icons.search),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: lang.translate('report.keyword_search'),
+                      prefixIcon: const Icon(Icons.search),
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                   ),
@@ -448,22 +492,22 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
                       ElevatedButton.icon(
                         onPressed: isLoading ? null : () => queryData(),
                         icon: const Icon(Icons.search, size: 18),
-                        label: const Text('查询'),
+                        label: Text(lang.translate('report.search')),
                       ),
                       OutlinedButton.icon(
                         onPressed: resetFilters,
                         icon: const Icon(Icons.refresh, size: 18),
-                        label: const Text('重置'),
+                        label: Text(lang.translate('report.reset')),
                       ),
                       OutlinedButton.icon(
                         onPressed: () => exportToExcel(),
                         icon: const Icon(Icons.download, size: 18),
-                        label: const Text('导出'),
+                        label: Text(lang.translate('report.export')),
                       ),
                       OutlinedButton.icon(
                         onPressed: deleteSelected,
                         icon: const Icon(Icons.delete, size: 18),
-                        label: const Text('删除'),
+                        label: Text(lang.translate('report.delete')),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.red,
                         ),
@@ -479,18 +523,26 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
   }
 
   Widget _buildStatisticsBar() {
+    final lang = context.watch<DownloadLanguageProvider>();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            '共 $totalCount 条，已显示 ${dataList.length} 条',
+            lang
+                .translate('report.stats_total_and_shown')
+                .replaceFirst('{total}', '$totalCount')
+                .replaceFirst('{shown}', '${dataList.length}'),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           if (selectedItems.isNotEmpty)
             Chip(
-              label: Text('已选 ${selectedItems.length} 条'),
+              label: Text(
+                lang
+                    .translate('report.selected_count')
+                    .replaceFirst('{count}', '${selectedItems.length}'),
+              ),
               deleteIcon: const Icon(Icons.close, size: 16),
               onDeleted: () {
                 setState(() {
@@ -504,6 +556,7 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
   }
 
   Widget _buildDataList() {
+    final lang = context.watch<DownloadLanguageProvider>();
     if (isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -535,7 +588,7 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
             child: Center(
               child: isLoadingMore
                   ? const CircularProgressIndicator()
-                  : const Text('已加载全部数据'),
+                  : Text(lang.translate('report.loaded_all_data')),
             ),
           );
         }
