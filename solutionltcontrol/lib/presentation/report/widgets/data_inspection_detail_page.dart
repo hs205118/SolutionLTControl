@@ -141,7 +141,7 @@ class DataInspectionDetailPage extends StatelessWidget {
                       leading: CircleAvatar(
                         backgroundColor: Theme.of(
                           context,
-                        ).primaryColor.withOpacity(0.1),
+                        ).primaryColor.withValues(alpha:0.1),
                         child: Icon(
                           Icons.location_on,
                           color: Theme.of(context).primaryColor,
@@ -176,7 +176,7 @@ class DataInspectionDetailPage extends StatelessWidget {
                                   width: 32,
                                   height: 32,
                                   decoration: BoxDecoration(
-                                    color: Colors.blue.withOpacity(0.1),
+                                    color: Colors.blue.withValues(alpha:0.1),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Center(

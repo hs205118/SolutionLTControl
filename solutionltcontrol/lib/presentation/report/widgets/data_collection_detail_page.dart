@@ -136,7 +136,7 @@ class DataCollectionDetailPage extends StatelessWidget {
                       leading: CircleAvatar(
                         backgroundColor: Theme.of(
                           context,
-                        ).primaryColor.withOpacity(0.1),
+                        ).primaryColor.withValues(alpha:0.1),
                         child: Text(
                           '${index + 1}',
                           style: TextStyle(

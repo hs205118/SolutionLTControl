@@ -399,7 +399,7 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
           radius: 24,
           backgroundColor: isUpdate
               ? Colors.orange[100]
-              : Theme.of(context).primaryColor.withOpacity(0.1),
+              : Theme.of(context).primaryColor.withValues(alpha:0.1),
           child: isUpdate
               ? Icon(
                   Icons.system_update_rounded,
@@ -548,7 +548,7 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
                 style: IconButton.styleFrom(
                   backgroundColor: Theme.of(
                     context,
-                  ).primaryColor.withOpacity(0.1),
+                  ).primaryColor.withValues(alpha:0.1),
                   foregroundColor: Theme.of(context).primaryColor,
                 ),
               ),
@@ -642,10 +642,10 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
           margin: const EdgeInsets.all(16),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Theme.of(context).primaryColor.withOpacity(0.1),
+            color: Theme.of(context).primaryColor.withValues(alpha:0.1),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: Theme.of(context).primaryColor.withOpacity(0.2),
+              color: Theme.of(context).primaryColor.withValues(alpha:0.2),
             ),
           ),
           child: Column(
@@ -683,7 +683,7 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
                     ),
                 style: TextStyle(
                   fontSize: 12,
-                  color: Theme.of(context).primaryColor.withOpacity(0.8),
+                  color: Theme.of(context).primaryColor.withValues(alpha:0.8),
                 ),
               ),
             ],
