@@ -3,7 +3,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/config/user_config_provider.dart';
+import 'package:solutionltcontrol/core/utils/exten_utils.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
 import '../../../../data/datasources/communication/connection.dart';
@@ -42,7 +45,9 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       refreshConnectedDevices();
     } catch (e) {
       setState(() {
-        _errorMessage = '初始化失败: $e';
+        final lang = context.watch<DownloadLanguageProvider>();
+
+        _errorMessage = '${lang.translate('init_failed')}$e';
       });
     }
   }
@@ -232,21 +237,72 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
                       final isThisDeviceOperating = isOperationOwnedBy(device);
 
                       return Card(
-                        child: ListTile(
-                          leading: Icon(
-                            _getDeviceIcon(),
-                            color: _getStatusColor(device.status),
-                          ),
-                          title: Text(_getDeviceDisplayName(device)),
-                          subtitle: Text(
-                            "${lang.translate('scan.status')}: ${_getStatusText(device.status)}",
-                            style: TextStyle(
-                              color: _getStatusColor(device.status),
-                            ),
-                          ),
-                          trailing: _buildDeviceActions(
-                            device,
-                            isThisDeviceOperating,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    _getDeviceIcon(),
+                                    color: _getStatusColor(device.status),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        // 名称 + 状态（同一行，省略号）
+                                        Tooltip(
+                                          message:
+                                              '${_getDeviceDisplayName(device)} • ${lang.translate('scan.status')}: ${_getStatusText(device.status)}',
+                                          child: Text.rich(
+                                            TextSpan(
+                                              children: [
+                                                TextSpan(
+                                                  text: _getDeviceDisplayName(
+                                                      device),
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .titleMedium,
+                                                ),
+                                                const TextSpan(text: '  •  '),
+                                                TextSpan(
+                                                  text:
+                                                      "${lang.translate('scan.status')}: ${_getStatusText(device.status)}",
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .bodyMedium
+                                                      ?.copyWith(
+                                                          color:
+                                                              _getStatusColor(
+                                                                  device
+                                                                      .status)),
+                                                ),
+                                              ],
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            softWrap: false,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              // 按钮放在下方，靠右
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: _buildDeviceActions(
+                                    device, isThisDeviceOperating),
+                              ),
+                            ],
                           ),
                         ),
                       );
@@ -265,9 +321,9 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.orange.withValues(alpha:0.1),
+        color: Colors.orange.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.orange.withValues(alpha:0.4)),
+        border: Border.all(color: Colors.orange.withValues(alpha: 0.4)),
       ),
       child: Row(
         children: [
@@ -359,9 +415,8 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
         if (device.status == CommStatus.connected ||
             device.status == CommStatus.stoped)
           ElevatedButton(
-            onPressed: hasOtherOperation
-                ? null
-                : () => _toggleConnection(device),
+            onPressed:
+                hasOtherOperation ? null : () => _toggleConnection(device),
             style: ElevatedButton.styleFrom(
               backgroundColor: device.status == CommStatus.connected
                   ? Colors.orange
@@ -384,9 +439,8 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
         // 断开按钮
         ElevatedButton(
-          onPressed: hasOtherOperation
-              ? null
-              : () => _showDisconnectDialog(device),
+          onPressed:
+              hasOtherOperation ? null : () => _showDisconnectDialog(device),
           style: ElevatedButton.styleFrom(
             backgroundColor: Colors.red,
             foregroundColor: Colors.white,
@@ -623,8 +677,18 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   String _getDeviceDisplayName(ICommManager manager) {
     final lang = context.read<DownloadLanguageProvider>();
+    final config = context.read<DownloadConfigProvider>();
     try {
-      return manager.getDeviceName() ?? lang.translate('scan.unknown_device');
+      var vDeviceCode = manager.getConfigDeviceCode();
+      if (vDeviceCode >= 0) {
+        //去配置里面获取这个设备
+        var vFindConfig = config.currentSettingsConfigData.deviceList
+            .firstWhereOrNull((element) => element.deviceCode == vDeviceCode);
+        if (vFindConfig != null) {
+          return vFindConfig.deviceName;
+        }
+      }
+      return lang.translate('scan.unknown_device');
     } catch (e) {
       debugPrint('[$runtimeType] Error getting device name: $e');
       return lang.translate('scan.unknown_device');
