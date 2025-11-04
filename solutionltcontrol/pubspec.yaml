@@ -49,7 +49,7 @@ dependencies:
   sqflite_common_ffi: ^2.3.0
   shared_preferences: ^2.2.2
   path: ^1.8.3
-
+  http: ^1.2.2
   # 图表显示
   fl_chart: ^0.64.0
   syncfusion_flutter_charts: ^23.2.7
@@ -84,6 +84,7 @@ dependencies:
   # 日志
   logger: ^2.0.2
   synchronized: ^3.4.0
+  uuid: ^4.5.2
 dev_dependencies:
   flutter_test:
     sdk: flutter

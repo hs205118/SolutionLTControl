@@ -95,6 +95,7 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
               _connController.close();
               _clientEventSub?.cancel();
               _clientEventSub = null;
+              // ignore: empty_catches
             } catch (ex) {}
 
             //其他资源先不释放

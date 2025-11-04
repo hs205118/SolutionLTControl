@@ -1,5 +1,4 @@
 //有些配置绑定对应用户的继承自UserAwareProvider
-import 'dart:ui';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -151,8 +150,11 @@ class UserConfigProvider extends UserAwareProvider {
 
   // 根据区域获取默认语言
   String _getDefaultLanguageByRegion() {
-    Locale systemLocale = ui.window.locale;
-    String? countryCode = systemLocale.countryCode;
+    final List<ui.Locale> locales = ui.PlatformDispatcher.instance.locales;
+    final ui.Locale systemLocale = locales.isNotEmpty
+        ? locales.first
+        : ui.PlatformDispatcher.instance.locale;
+    final String? countryCode = systemLocale.countryCode;
 
     // 中国、新加坡、台湾、香港使用中文
     if (countryCode == 'CN' ||

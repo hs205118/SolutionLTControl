@@ -7,7 +7,7 @@ import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart
 class ScanNetworkWidget extends StatefulWidget {
   final MultiCommManager multi;
 
-  const ScanNetworkWidget({Key? key, required this.multi}) : super(key: key);
+  const ScanNetworkWidget({super.key, required this.multi});
 
   @override
   State<ScanNetworkWidget> createState() => _ScanNetworkWidgetState();
@@ -27,16 +27,17 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
 
   // 刷新网络设备列表
   Future<void> _refreshNetworkDevices() async {
-    final managers = await widget.multi.getManager(
+    final managers = widget.multi.getManager(
       DeviceType.socketClient,
       CommStatus.connected,
     );
-    print("网络设备2222：" + _networkDevices.length.toString());
+    debugPrint("网络设备：${_networkDevices.length}");
+    ("网络设备2222：${_networkDevices.length}");
     setState(() {
       _networkDevices = managers
           .whereType<GenericCommManager>() // 更安全
           .toList();
-      print("网络设备：" + _networkDevices.length.toString());
+      debugPrint("网络设备：${_networkDevices.length}");
     });
   }
 
