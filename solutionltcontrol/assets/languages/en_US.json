@@ -427,6 +427,19 @@
 
 
 "page_report_data_inspection_detail_page":"data_inspection_detail_page start",
+  "data_inspection.detail_title": "Inspection Detail",
+  "data_inspection.basic_info": "Basic info",
+  "data_inspection.name": "Inspection name",
+  "data_inspection.unnamed_inspection": "Untitled inspection",
+  "data_inspection.inspection_time": "Inspection time",
+  "data_inspection.inspector": "Inspector",
+  "data_inspection.remark": "Remark",
+  "data_inspection.points_with_count": "Points ({count})",
+  "data_inspection.unnamed_point": "Untitled point",
+  "data_inspection.no_points": "No points",
+
+
+
 "page_report_data_inspection_widget":"data_inspection_widget start",
 "page_report_report_data_collection_widget":"report_data_collection_widget start",
 "page_report_report_data_inspection_widget":"report_data_inspection_widget start",

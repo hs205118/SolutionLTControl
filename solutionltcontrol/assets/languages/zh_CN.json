@@ -424,6 +424,18 @@
 
 
 "page_report_data_inspection_detail_page":"data_inspection_detail_page start",
+  "data_inspection.detail_title": "巡检详情",
+  "data_inspection.basic_info": "基本信息",
+  "data_inspection.name": "巡检名称",
+  "data_inspection.unnamed_inspection": "未命名巡检",
+  "data_inspection.inspection_time": "巡检时间",
+  "data_inspection.inspector": "巡检人",
+  "data_inspection.remark": "巡检备注",
+  "data_inspection.points_with_count": "测试点 ({count} 个)",
+  "data_inspection.unnamed_point": "未命名测试点",
+  "data_inspection.no_points": "暂无测试点",
+
+
 "page_report_data_inspection_widget":"data_inspection_widget start",
 "page_report_report_data_collection_widget":"report_data_collection_widget start",
 "page_report_report_data_inspection_widget":"report_data_inspection_widget start",
