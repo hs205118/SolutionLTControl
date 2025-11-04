@@ -263,16 +263,8 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
                                             TextSpan(
                                               children: [
                                                 TextSpan(
-                                                  text: _getDeviceDisplayName(
-                                                      device),
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .titleMedium,
-                                                ),
-                                                const TextSpan(text: '  •  '),
-                                                TextSpan(
-                                                  text:
-                                                      "${lang.translate('scan.status')}: ${_getStatusText(device.status)}",
+                                                  text: _getStatusText(
+                                                      device.status),
                                                   style: Theme.of(context)
                                                       .textTheme
                                                       .bodyMedium
@@ -281,6 +273,14 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
                                                               _getStatusColor(
                                                                   device
                                                                       .status)),
+                                                ),
+                                                const TextSpan(text: '  •  '),
+                                                TextSpan(
+                                                  text: _getDeviceDisplayName(
+                                                      device),
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .titleMedium,
                                                 ),
                                               ],
                                             ),

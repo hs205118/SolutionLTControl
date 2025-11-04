@@ -9,6 +9,8 @@ import 'package:image/image.dart' as img;
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 
+import '../../core/utils/log.dart';
+
 class WatermarkResult {
   Uint8List? imageBytes;
   String address = "";
@@ -47,8 +49,8 @@ class WatermarkHelper {
       // 1. 打开文件选择器让用户选择图片
       if (showLoading && context != null && context.mounted) {
         context.read<DownloadLanguageProvider>().translate(
-          'watermark.desktop.pick_photo_hint',
-        );
+              'watermark.desktop.pick_photo_hint',
+            );
       }
 
       final XFile? photo = await _picker.pickImage(
@@ -61,8 +63,8 @@ class WatermarkHelper {
           _showMessage(
             context,
             context.read<DownloadLanguageProvider>().translate(
-              'watermark.desktop.cancelled',
-            ),
+                  'watermark.desktop.cancelled',
+                ),
           );
         }
         return null;
@@ -104,8 +106,8 @@ class WatermarkHelper {
       // 3. 使用固定的模拟位置信息进行测试
       String address = context != null && context.mounted
           ? context.read<DownloadLanguageProvider>().translate(
-              'watermark.desktop.simulated_address',
-            )
+                'watermark.desktop.simulated_address',
+              )
           : "Windows 模拟测试地点";
 
       // 4. 读取照片数据
@@ -128,8 +130,8 @@ class WatermarkHelper {
           _showMessage(
             context,
             context.read<DownloadLanguageProvider>().translate(
-              'watermark.add_watermark_failed',
-            ),
+                  'watermark.add_watermark_failed',
+                ),
           );
         }
         return null;
@@ -140,8 +142,8 @@ class WatermarkHelper {
         _showMessage(
           context,
           context.read<DownloadLanguageProvider>().translate(
-            'watermark.process_success',
-          ),
+                'watermark.process_success',
+              ),
         );
       }
 
@@ -181,8 +183,8 @@ class WatermarkHelper {
           _showMessage(
             context,
             context.read<DownloadLanguageProvider>().translate(
-              'watermark.camera.permission_denied_message',
-            ),
+                  'watermark.camera.permission_denied_message',
+                ),
           );
         }
         return null;
@@ -193,8 +195,8 @@ class WatermarkHelper {
         _showMessage(
           context,
           context.read<DownloadLanguageProvider>().translate(
-            'watermark.camera.opening',
-          ),
+                'watermark.camera.opening',
+              ),
         );
       }
 
@@ -208,8 +210,8 @@ class WatermarkHelper {
           _showMessage(
             context,
             context.read<DownloadLanguageProvider>().translate(
-              'watermark.camera.cancelled',
-            ),
+                  'watermark.camera.cancelled',
+                ),
           );
         }
         return null;
@@ -271,8 +273,8 @@ class WatermarkHelper {
           _showMessage(
             context,
             context.read<DownloadLanguageProvider>().translate(
-              'watermark.add_watermark_failed',
-            ),
+                  'watermark.add_watermark_failed',
+                ),
           );
         }
         return null;
@@ -283,8 +285,8 @@ class WatermarkHelper {
         _showMessage(
           context,
           context.read<DownloadLanguageProvider>().translate(
-            'watermark.take_photo_success',
-          ),
+                'watermark.take_photo_success',
+              ),
         );
       }
 
@@ -324,8 +326,7 @@ class WatermarkHelper {
 
       // 获取当前时间
       DateTime now = DateTime.now();
-      String timeStr =
-          '${now.year}-${now.month.toString().padLeft(2, '0')}-'
+      String timeStr = '${now.year}-${now.month.toString().padLeft(2, '0')}-'
           '${now.day.toString().padLeft(2, '0')} '
           '${now.hour.toString().padLeft(2, '0')}:'
           '${now.minute.toString().padLeft(2, '0')}:'
@@ -475,21 +476,21 @@ class WatermarkHelper {
             builder: (dialogContext) => AlertDialog(
               title: Text(
                 dialogContext.read<DownloadLanguageProvider>().translate(
-                  'watermark.camera.permission_title',
-                ),
+                      'watermark.camera.permission_title',
+                    ),
               ),
               content: Text(
                 dialogContext.read<DownloadLanguageProvider>().translate(
-                  'watermark.camera.permission_content',
-                ),
+                      'watermark.camera.permission_content',
+                    ),
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
                   child: Text(
                     dialogContext.read<DownloadLanguageProvider>().translate(
-                      'cancel',
-                    ),
+                          'cancel',
+                        ),
                   ),
                 ),
                 ElevatedButton(
@@ -499,8 +500,8 @@ class WatermarkHelper {
                   },
                   child: Text(
                     dialogContext.read<DownloadLanguageProvider>().translate(
-                      'watermark.camera.go_to_settings',
-                    ),
+                          'watermark.camera.go_to_settings',
+                        ),
                   ),
                 ),
               ],
@@ -512,8 +513,12 @@ class WatermarkHelper {
       }
 
       return cameraStatus.isGranted;
-    } catch (e) {
-      debugPrint('[WatermarkHelper] Permission error: $e');
+    } catch (e, st) {
+      Log.e(
+        '[WatermarkHelper] Permission error:',
+        error: e,
+        stackTrace: st,
+      );
       return false;
     }
   }
@@ -544,15 +549,14 @@ class WatermarkHelper {
       }
 
       // 获取当前位置（超时5秒）
-      Position position =
-          await Geolocator.getCurrentPosition(
-            desiredAccuracy: LocationAccuracy.high,
-          ).timeout(
-            const Duration(seconds: 5),
-            onTimeout: () {
-              throw Exception('获取位置超时');
-            },
-          );
+      Position position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      ).timeout(
+        const Duration(seconds: 5),
+        onTimeout: () {
+          throw Exception('获取位置超时');
+        },
+      );
 
       // 反向地理编码获取地址
       List<Placemark> placemarks = await placemarkFromCoordinates(
