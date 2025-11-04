@@ -459,8 +459,8 @@
 
 
 
-
-"page_report_report_data_collection_widget":"report_data_collection_widget start",
-"page_report_report_data_inspection_widget":"report_data_inspection_widget start",
-"page_report_report_page":"report_page start"
+"page_report_report_page":"report_page start",
+  "report.title": "Reports",
+  "report.tab.data_collection": "Collection",
+  "report.tab.data_inspection": "Inspection"
 }

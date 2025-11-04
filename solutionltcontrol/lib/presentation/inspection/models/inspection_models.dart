@@ -14,7 +14,7 @@ class TestData {
 
   factory TestData.fromEntity(DataInspectionPacketEntity entity) {
     return TestData(
-      id: entity.uid ?? '',
+      id: entity.uid,
       value: entity.value ?? 0.0,
       receiveTime: entity.createTime ?? DateTime.now(),
     );
@@ -38,7 +38,7 @@ class TestPoint {
 
   factory TestPoint.fromEntity(DataInspectionPointEntity entity) {
     return TestPoint(
-      uId: entity.uid ?? '',
+      uId: entity.uid,
       name: entity.pointName ?? '',
       data: const [],
       isCollecting: false,
@@ -70,7 +70,7 @@ class InspectionInfo {
   // --- 添加这个工厂构造函数 ---
   factory InspectionInfo.fromEntity(DataInspectionRecordEntity entity) {
     return InspectionInfo(
-      uid: entity.uid ?? '',
+      uid: entity.uid,
       name: entity.inspecetionName ?? '',
       inspector: entity.inspecetionPerson ?? '',
       address: entity.location ?? '',
