@@ -6,6 +6,8 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:geocoding/geocoding.dart';
 import 'dart:io';
 import 'package:image/image.dart' as img;
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 
 class WatermarkResult {
   Uint8List? imageBytes;
@@ -44,7 +46,9 @@ class WatermarkHelper {
     try {
       // 1. 打开文件选择器让用户选择图片
       if (showLoading && context != null && context.mounted) {
-        _showMessage(context, '请选择一张照片...');
+        context.read<DownloadLanguageProvider>().translate(
+          'watermark.desktop.pick_photo_hint',
+        );
       }
 
       final XFile? photo = await _picker.pickImage(
@@ -54,7 +58,12 @@ class WatermarkHelper {
 
       if (photo == null) {
         if (context != null && context.mounted) {
-          _showMessage(context, '取消选择');
+          _showMessage(
+            context,
+            context.read<DownloadLanguageProvider>().translate(
+              'watermark.desktop.cancelled',
+            ),
+          );
         }
         return null;
       }
@@ -68,7 +77,7 @@ class WatermarkHelper {
             loadingDialogContext = dialogContext;
             return WillPopScope(
               onWillPop: () async => false,
-              child: const Center(
+              child: Center(
                 child: Card(
                   child: Padding(
                     padding: EdgeInsets.all(24),
@@ -77,7 +86,11 @@ class WatermarkHelper {
                       children: [
                         CircularProgressIndicator(),
                         SizedBox(height: 16),
-                        Text('正在处理照片...'),
+                        Text(
+                          dialogContext
+                              .read<DownloadLanguageProvider>()
+                              .translate('watermark.processing'),
+                        ),
                       ],
                     ),
                   ),
@@ -89,7 +102,11 @@ class WatermarkHelper {
       }
 
       // 3. 使用固定的模拟位置信息进行测试
-      const String address = "Windows 模拟测试地点";
+      String address = context != null && context.mounted
+          ? context.read<DownloadLanguageProvider>().translate(
+              'watermark.desktop.simulated_address',
+            )
+          : "Windows 模拟测试地点";
 
       // 4. 读取照片数据
       Uint8List imageBytes = await photo.readAsBytes();
@@ -108,14 +125,24 @@ class WatermarkHelper {
 
       if (watermarkedImage == null) {
         if (context != null && context.mounted) {
-          _showMessage(context, '添加水印失败');
+          _showMessage(
+            context,
+            context.read<DownloadLanguageProvider>().translate(
+              'watermark.add_watermark_failed',
+            ),
+          );
         }
         return null;
       }
 
       // 7. 显示成功提示
       if (context != null && context.mounted) {
-        _showMessage(context, '处理成功');
+        _showMessage(
+          context,
+          context.read<DownloadLanguageProvider>().translate(
+            'watermark.process_success',
+          ),
+        );
       }
 
       return WatermarkResult(imageBytes: watermarkedImage, address: address);
@@ -130,7 +157,10 @@ class WatermarkHelper {
       }
 
       if (context != null && context.mounted) {
-        _showMessage(context, '处理失败: $e');
+        _showMessage(
+          context,
+          '${context.read<DownloadLanguageProvider>().translate('watermark.process_failed_prefix')}: $e',
+        );
       }
       return null;
     }
@@ -148,14 +178,24 @@ class WatermarkHelper {
       bool hasPermission = await _requestCameraPermission(context);
       if (!hasPermission) {
         if (context != null && context.mounted) {
-          _showMessage(context, '相机权限被拒绝，无法拍照');
+          _showMessage(
+            context,
+            context.read<DownloadLanguageProvider>().translate(
+              'watermark.camera.permission_denied_message',
+            ),
+          );
         }
         return null;
       }
 
       // 2. 打开相机拍照
       if (showLoading && context != null && context.mounted) {
-        _showMessage(context, '正在打开相机...');
+        _showMessage(
+          context,
+          context.read<DownloadLanguageProvider>().translate(
+            'watermark.camera.opening',
+          ),
+        );
       }
 
       final XFile? photo = await _picker.pickImage(
@@ -165,7 +205,12 @@ class WatermarkHelper {
 
       if (photo == null) {
         if (context != null && context.mounted) {
-          _showMessage(context, '取消拍照');
+          _showMessage(
+            context,
+            context.read<DownloadLanguageProvider>().translate(
+              'watermark.camera.cancelled',
+            ),
+          );
         }
         return null;
       }
@@ -179,7 +224,7 @@ class WatermarkHelper {
             loadingDialogContext = dialogContext;
             return WillPopScope(
               onWillPop: () async => false,
-              child: const Center(
+              child: Center(
                 child: Card(
                   child: Padding(
                     padding: EdgeInsets.all(24),
@@ -188,7 +233,11 @@ class WatermarkHelper {
                       children: [
                         CircularProgressIndicator(),
                         SizedBox(height: 16),
-                        Text('正在处理照片...'),
+                        Text(
+                          dialogContext
+                              .read<DownloadLanguageProvider>()
+                              .translate('watermark.processing'),
+                        ),
                       ],
                     ),
                   ),
@@ -219,14 +268,24 @@ class WatermarkHelper {
 
       if (watermarkedImage == null) {
         if (context != null && context.mounted) {
-          _showMessage(context, '添加水印失败');
+          _showMessage(
+            context,
+            context.read<DownloadLanguageProvider>().translate(
+              'watermark.add_watermark_failed',
+            ),
+          );
         }
         return null;
       }
 
       // 8. 显示成功提示
       if (context != null && context.mounted) {
-        _showMessage(context, '拍照成功');
+        _showMessage(
+          context,
+          context.read<DownloadLanguageProvider>().translate(
+            'watermark.take_photo_success',
+          ),
+        );
       }
 
       return WatermarkResult(imageBytes: watermarkedImage, address: address);
@@ -241,7 +300,10 @@ class WatermarkHelper {
       }
 
       if (context != null && context.mounted) {
-        _showMessage(context, '拍照失败: $e');
+        _showMessage(
+          context,
+          '${context.read<DownloadLanguageProvider>().translate('watermark.take_photo_failed_prefix')}: $e',
+        );
       }
       return null;
     }
@@ -411,19 +473,35 @@ class WatermarkHelper {
           final result = await showDialog<bool>(
             context: context,
             builder: (dialogContext) => AlertDialog(
-              title: const Text('需要相机权限'),
-              content: const Text('请在系统设置中开启相机权限，以便使用拍照功能'),
+              title: Text(
+                dialogContext.read<DownloadLanguageProvider>().translate(
+                  'watermark.camera.permission_title',
+                ),
+              ),
+              content: Text(
+                dialogContext.read<DownloadLanguageProvider>().translate(
+                  'watermark.camera.permission_content',
+                ),
+              ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: const Text('取消'),
+                  child: Text(
+                    dialogContext.read<DownloadLanguageProvider>().translate(
+                      'cancel',
+                    ),
+                  ),
                 ),
                 ElevatedButton(
                   onPressed: () {
                     Navigator.of(dialogContext).pop(true);
                     openAppSettings();
                   },
-                  child: const Text('去设置'),
+                  child: Text(
+                    dialogContext.read<DownloadLanguageProvider>().translate(
+                      'watermark.camera.go_to_settings',
+                    ),
+                  ),
                 ),
               ],
             ),

@@ -463,8 +463,45 @@
   "confirm": "确认",
 
 "page_inspection_inspection_page":"inspection_page start",
+  "inspection.title": "巡检管理",
+  "inspection.initial.create_button": "新建巡检",
+  "inspection.create_failed_title": "错误",
+  "inspection.create_failed_content": "创建失败，操作数据库失败！",
+  "inspection.tab.base_info": "基本信息",
+  "inspection.tab.test_points": "测试点",
+  "common.ok": "确定",
+
+
 "page_inspection_inspection_view_model":"inspection_view_model start",
+  "inspection.take_photo_first": "请先拍摄照片",
+  "inspection.location_unavailable": "无法获取位置信息",
+  "inspection.update_watermark_failed": "更新水印失败",
+
+  "inspection.validation.name_required": "请输入巡检名称",
+  "inspection.validation.inspector_required": "请输入巡检人姓名",
+  "inspection.validation.address_required": "请输入巡检地址",
+  "inspection.validation.photo_required": "请拍摄巡检照片",
+  "inspection.validation.point_required": "至少需要添加一个测试点",
+  "inspection.validation.empty_points": "有 {count} 个测试点没有采集数据",
+
+
 "page_inspection_watermark_help":"watermark_help start",
+  "watermark.desktop.pick_photo_hint": "请选择一张照片...",
+  "watermark.desktop.cancelled": "取消选择",
+  "watermark.desktop.simulated_address": "Windows 模拟测试地点",
+  "watermark.processing": "正在处理照片...",
+  "watermark.add_watermark_failed": "添加水印失败",
+  "watermark.process_success": "处理成功",
+  "watermark.process_failed_prefix": "处理失败",
+  "watermark.camera.permission_denied_message": "相机权限被拒绝，无法拍照",
+  "watermark.camera.opening": "正在打开相机...",
+  "watermark.camera.cancelled": "取消拍照",
+  "watermark.take_photo_success": "拍照成功",
+  "watermark.take_photo_failed_prefix": "拍照失败",
+  "watermark.camera.permission_title": "需要相机权限",
+  "watermark.camera.permission_content": "请在系统设置中开启相机权限，以便使用拍照功能",
+  "watermark.camera.go_to_settings": "去设置",
+  "cancel": "取消",
 
 
 
