@@ -83,7 +83,7 @@ class _ChartWidgetState extends State<ChartWidget> {
               Text(
                 lang.translate('chart.gesture_hint'),
                 style: theme.textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant.withOpacity(0.6),
+                  color: scheme.onSurfaceVariant.withValues(alpha:0.6),
                 ),
               ),
               // 重置按钮
@@ -137,7 +137,7 @@ class _ChartWidgetState extends State<ChartWidget> {
             child: Container(
               height: 200,
               decoration: BoxDecoration(
-                color: scheme.surface.withOpacity(
+                color: scheme.surface.withValues(alpha:
                   theme.brightness == Brightness.dark ? 0.5 : 1.0,
                 ),
                 borderRadius: BorderRadius.circular(12),
@@ -152,7 +152,7 @@ class _ChartWidgetState extends State<ChartWidget> {
                     widget.device.data.last.unitName,
                     chartState: chartState,
                     lineColor: scheme.primary,
-                    fillTopColor: scheme.primary.withOpacity(0.3),
+                    fillTopColor: scheme.primary.withValues(alpha:0.3),
                     gridColor: theme.dividerColor,
                     pointColor: scheme.secondary,
                     textColor: scheme.onSurfaceVariant,

@@ -485,7 +485,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                               decoration: BoxDecoration(
                                                 color: _getStatusColor(
                                                   record.inspectionStatue,
-                                                ).withOpacity(0.2),
+                                                ).withValues(alpha:0.2),
                                                 borderRadius:
                                                     BorderRadius.circular(4),
                                               ),
@@ -552,7 +552,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                               // 1. 使用与左侧一致的主题色
                               color: Theme.of(
                                 context,
-                              ).colorScheme.primaryContainer.withOpacity(0.5),
+                              ).colorScheme.primaryContainer.withValues(alpha:0.5),
                               borderRadius: const BorderRadius.only(
                                 topLeft: Radius.circular(8),
                                 topRight: Radius.circular(8),

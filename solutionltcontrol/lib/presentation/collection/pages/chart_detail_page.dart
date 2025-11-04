@@ -108,7 +108,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: scheme.tertiary.withOpacity(0.5),
+                          color: scheme.tertiary.withValues(alpha:0.5),
                           blurRadius: 4,
                           spreadRadius: 1,
                         ),
@@ -186,7 +186,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                 Text(
                   '${lang.translate('chart_detail.updated_at')}: ${_formatTime(vLast.timestamp)}',
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant.withOpacity(0.7),
+                    color: scheme.onSurfaceVariant.withValues(alpha:0.7),
                   ),
                 ),
               ],
@@ -305,7 +305,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                 },
                 child: Container(
                   decoration: BoxDecoration(
-                    color: scheme.surface.withOpacity(
+                    color: scheme.surface.withValues(alpha:
                       theme.brightness == Brightness.dark ? 0.5 : 1.0,
                     ),
                     borderRadius: BorderRadius.circular(12),
@@ -320,7 +320,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                         device.data.last.unitName,
                         chartState: _localChartState,
                         lineColor: scheme.primary,
-                        fillTopColor: scheme.primary.withOpacity(0.3),
+                        fillTopColor: scheme.primary.withValues(alpha:0.3),
                         gridColor: theme.dividerColor,
                         pointColor: scheme.secondary,
                         textColor: scheme.onSurfaceVariant,
@@ -372,9 +372,9 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: scheme.surfaceVariant.withOpacity(0.5),
+        color: scheme.surfaceVariant.withValues(alpha:0.5),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha:0.3)),
       ),
       child: Column(
         children: [

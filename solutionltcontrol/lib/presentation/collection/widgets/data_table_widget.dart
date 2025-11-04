@@ -21,7 +21,7 @@ class DataTableWidget extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 10, 20, 20),
       decoration: BoxDecoration(
-        color: scheme.surface.withOpacity(
+        color: scheme.surface.withValues(alpha:
           theme.brightness == Brightness.dark ? 0.6 : 1.0,
         ),
         borderRadius: BorderRadius.circular(12),
@@ -49,7 +49,7 @@ class DataTableWidget extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: scheme.surfaceVariant.withOpacity(
+        color: scheme.surfaceVariant.withValues(alpha:
           theme.brightness == Brightness.dark ? 0.5 : 0.8,
         ),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
@@ -118,7 +118,7 @@ class DataTableWidget extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: scheme.surfaceVariant.withOpacity(
+        color: scheme.surfaceVariant.withValues(alpha:
           theme.brightness == Brightness.dark ? 0.3 : 0.7,
         ),
         border: Border(bottom: BorderSide(color: theme.dividerColor)),
@@ -187,11 +187,11 @@ class DataTableWidget extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: isLatest
-                  ? scheme.primary.withOpacity(0.05)
+                  ? scheme.primary.withValues(alpha:0.05)
                   : Colors.transparent,
               border: Border(
                 bottom: BorderSide(
-                  color: theme.dividerColor.withOpacity(0.7),
+                  color: theme.dividerColor.withValues(alpha:0.7),
                   width: 0.5,
                 ),
               ),
