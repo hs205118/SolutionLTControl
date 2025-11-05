@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/config_storage_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/theme_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/di/injection.dart';
@@ -20,6 +21,7 @@ class MyApp extends StatelessWidget {
     // 使用 MultiProvider 来提供所有全局状态
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider.value(value: sl<RunningSectionProvider>()),
         // 2. 在列表顶部添加这一行
         // 这会从服务定位器(sl)中获取 MultiCommManager 实例，并将其提供给 Widget 树
         //Provider<MultiCommManager>.value(value: sl<MultiCommManager>()),

@@ -56,7 +56,7 @@ class AppDatabase {
     }
 
     Directory documentsDirectory = await getApplicationDocumentsDirectory();
-    String path = join(documentsDirectory.path, 'SolutionLTControlDB.db');
+    String path = join(documentsDirectory.path, 'SolutionLTControlDBV1.db');
 
     return await openDatabase(
       path,
@@ -218,6 +218,7 @@ class AppDatabase {
 
   /// 数据库升级处理
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    /*
     if (oldVersion < 2) {
       // 添加同步状态字段
       try {
@@ -240,6 +241,7 @@ class AppDatabase {
 
       await _createIndexes(db);
     }
+    */
   }
 
   // ==================== 通用查询条件构建器 ====================

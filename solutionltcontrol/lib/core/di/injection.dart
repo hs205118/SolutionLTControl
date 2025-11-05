@@ -1,4 +1,5 @@
 import 'package:get_it/get_it.dart';
+import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 
 import '../../config/app_config.dart';
@@ -31,6 +32,9 @@ Future<void> configureDependencies() async {
   await AppConfig.instance.init();
   sl.registerSingleton<AppConfig>(AppConfig.instance);
   Log.d("AppConfig initialized and registered.", tag: "DI");
+
+  final runningSectionProvider = RunningSectionProvider();
+  sl.registerSingleton<RunningSectionProvider>(runningSectionProvider);
 
   // -------------------
   // 2. 注册服务和 Provider (从底层到上层)

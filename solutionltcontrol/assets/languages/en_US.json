@@ -48,6 +48,10 @@
 "cancel": "Cancel",
 "app_name": "SolutionLTControl",
 "features_desc": "Features:User sign-in\nData collection\nInspection\nMulti-language\nTheme switching",
+"limit_inspection_shutdown": "Inspection in progress, unable to close",
+
+
+
 
 "page_profile_alarm_settings_page":"page_profile_alarm_settings_page start",
 "alarm_config_saved": "Configuration saved",
