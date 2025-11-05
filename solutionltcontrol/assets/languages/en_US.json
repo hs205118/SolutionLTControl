@@ -49,7 +49,7 @@
 "app_name": "SolutionLTControl",
 "features_desc": "Features:User sign-in\nData collection\nInspection\nMulti-language\nTheme switching",
 "limit_inspection_shutdown": "Inspection in progress, unable to close",
-
+"limit_inspection_logout": "Inspection in progress, unable to exit",
 
 
 

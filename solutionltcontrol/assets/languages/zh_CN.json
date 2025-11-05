@@ -49,6 +49,7 @@
 "app_name": "SolutionLTControl",
 "features_desc": "功能包括：\n• 用户登录注册\n• 数据采集\n• 巡检\n• 多语言支持\n• 主题切换",
 "limit_inspection_shutdown": "巡检进行中，无法关闭",
+"limit_inspection_logout": "巡检进行中，无法退出",
 
 "page_profile_alarm_settings_page":"page_profile_alarm_settings_page start",
 "alarm_config_saved": "配置已保存",
