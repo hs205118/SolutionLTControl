@@ -544,38 +544,4 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
       ),
     );
   }
-
-  // 重写 selectDateTime 方法，只选择日期
-  @override
-  Future<void> selectDateTime(BuildContext context, bool isStartTime) async {
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2101),
-    );
-
-    if (picked != null) {
-      final selectedDateTime = DateTime(
-        picked.year,
-        picked.month,
-        picked.day,
-        isStartTime ? 0 : 23,
-        isStartTime ? 0 : 59,
-        isStartTime ? 0 : 59,
-      );
-
-      setState(() {
-        if (isStartTime) {
-          startTime = selectedDateTime;
-          startTimeController.text =
-              '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
-        } else {
-          endTime = selectedDateTime;
-          endTimeController.text =
-              '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
-        }
-      });
-    }
-  }
 }
