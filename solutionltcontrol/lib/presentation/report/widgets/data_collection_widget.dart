@@ -15,9 +15,8 @@ class DataCollectionWidget
   State<DataCollectionWidget> createState() => _DataCollectionWidgetState();
 }
 
-class _DataCollectionWidgetState
-    extends
-        BaseDataQueryState<DataCollectionRecordEntity, DataCollectionWidget> {
+class _DataCollectionWidgetState extends BaseDataQueryState<
+    DataCollectionRecordEntity, DataCollectionWidget> {
   final AppDatabase _database = AppDatabase();
   // 记录展开时的加载与错误状态
   final Set<String> _loadingRecordIds = {};
@@ -31,10 +30,7 @@ class _DataCollectionWidgetState
     String? searchKeyword,
   }) async {
     return await _database.getDataCollectionRecordsCount(
-      startTime: startTime,
-      endTime: endTime,
-      searchKeyword: searchKeyword,
-    );
+        startTime: startTime, endTime: endTime);
   }
 
   @override
@@ -49,7 +45,6 @@ class _DataCollectionWidgetState
     final results = await _database.queryDataCollectionRecordsBasic(
       startTime: startTime,
       endTime: endTime,
-      searchKeyword: searchKeyword,
       page: page,
       pageSize: pageSize,
     );
