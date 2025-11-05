@@ -1,0 +1,730 @@
+// ==================== Models ====================
+
+using System;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
+namespace DataSyncApi.Models
+{
+    // 数据采集记录
+    public class DataCollectionRecord
+    {
+        [Key]
+        public string Uid { get; set; }
+        public DateTime? CreateTime { get; set; }
+        public DateTime? UpdateTime { get; set; }
+        public int? DeleteFlag { get; set; }
+        public string UserName { get; set; }
+
+        // 导航属性
+        public virtual ICollection<DataCollectionPacket> Packets { get; set; }
+    }
+
+    // 数据采集包
+    public class DataCollectionPacket
+    {
+        [Key]
+        public string Uid { get; set; }
+        public DateTime? CreateTime { get; set; }
+        public DateTime? UpdateTime { get; set; }
+        public int? DeleteFlag { get; set; }
+        public int? MtCode { get; set; }
+        public string MtName { get; set; }
+        public int? UniteCode { get; set; }
+        public string UniteName { get; set; }
+        public int? DecimalPlaces { get; set; }
+        public double? Value { get; set; }
+        public string DataCollectionRecordUId { get; set; }
+
+        // 导航属性
+        [ForeignKey("DataCollectionRecordUId")]
+        public virtual DataCollectionRecord Record { get; set; }
+    }
+
+    // 巡检记录
+    public class DataInspectionRecord
+    {
+        [Key]
+        public string Uid { get; set; }
+        public DateTime? CreateTime { get; set; }
+        public DateTime? UpdateTime { get; set; }
+        public int? DeleteFlag { get; set; }
+        public string UserName { get; set; }
+        public byte[] Photo { get; set; }
+        public DateTime? InspectionTime { get; set; }
+        public string Location { get; set; }
+        public string InspecetionPerson { get; set; }
+        public string InspecetionName { get; set; }
+        public string InspecetionMark { get; set; }
+        public int? InspectionStatue { get; set; }
+
+        // 导航属性
+        public virtual ICollection<DataInspectionPoint> Points { get; set; }
+    }
+
+    // 巡检点
+    public class DataInspectionPoint
+    {
+        [Key]
+        public string Uid { get; set; }
+        public DateTime? CreateTime { get; set; }
+        public DateTime? UpdateTime { get; set; }
+        public int? DeleteFlag { get; set; }
+        public string DataInspectionRecordUId { get; set; }
+        public string PointName { get; set; }
+        public string PointMark { get; set; }
+        public int? PointOrder { get; set; }
+
+        // 导航属性
+        [ForeignKey("DataInspectionRecordUId")]
+        public virtual DataInspectionRecord Record { get; set; }
+        public virtual ICollection<DataInspectionPacket> Packets { get; set; }
+    }
+
+    // 巡检数据包
+    public class DataInspectionPacket
+    {
+        [Key]
+        public string Uid { get; set; }
+        public DateTime? CreateTime { get; set; }
+        public DateTime? UpdateTime { get; set; }
+        public int? DeleteFlag { get; set; }
+        public int? MtCode { get; set; }
+        public string MtName { get; set; }
+        public int? UniteCode { get; set; }
+        public string UniteName { get; set; }
+        public int? DecimalPlaces { get; set; }
+        public double? Value { get; set; }
+        public string DataInspectionPointUId { get; set; }
+
+        // 导航属性
+        [ForeignKey("DataInspectionPointUId")]
+        public virtual DataInspectionPoint Point { get; set; }
+    }
+}
+
+// ==================== DbContext ====================
+
+using Microsoft.EntityFrameworkCore;
+
+namespace DataSyncApi.Data
+{
+    public class AppDbContext : DbContext
+    {
+        public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+        {
+        }
+
+        public DbSet<DataCollectionRecord> DataCollectionRecords { get; set; }
+        public DbSet<DataCollectionPacket> DataCollectionPackets { get; set; }
+        public DbSet<DataInspectionRecord> DataInspectionRecords { get; set; }
+        public DbSet<DataInspectionPoint> DataInspectionPoints { get; set; }
+        public DbSet<DataInspectionPacket> DataInspectionPackets { get; set; }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            // 配置表名
+            modelBuilder.Entity<DataCollectionRecord>().ToTable("DataCollectionRecord");
+            modelBuilder.Entity<DataCollectionPacket>().ToTable("DataCollectionPacket");
+            modelBuilder.Entity<DataInspectionRecord>().ToTable("DataInspectionRecord");
+            modelBuilder.Entity<DataInspectionPoint>().ToTable("DataInspectionPoint");
+            modelBuilder.Entity<DataInspectionPacket>().ToTable("DataInspectionPacket");
+
+            // 配置索引
+            modelBuilder.Entity<DataCollectionRecord>()
+                .HasIndex(r => r.UserName);
+            modelBuilder.Entity<DataCollectionRecord>()
+                .HasIndex(r => r.CreateTime);
+            
+            modelBuilder.Entity<DataInspectionRecord>()
+                .HasIndex(r => r.UserName);
+            modelBuilder.Entity<DataInspectionRecord>()
+                .HasIndex(r => r.InspectionTime);
+        }
+    }
+}
+
+// ==================== DTOs ====================
+
+namespace DataSyncApi.DTOs
+{
+    public class UploadCollectionRequest
+    {
+        public Dictionary<string, object> Record { get; set; }
+        public List<Dictionary<string, object>> Packets { get; set; }
+    }
+
+    public class UploadInspectionRequest
+    {
+        public Dictionary<string, object> Record { get; set; }
+        public List<PointWithPackets> Points { get; set; }
+    }
+
+    public class PointWithPackets
+    {
+        public Dictionary<string, object> Point { get; set; }
+        public List<Dictionary<string, object>> Packets { get; set; }
+    }
+
+    public class SyncResponse
+    {
+        public bool Success { get; set; }
+        public string Message { get; set; }
+        public string ServerUpdateTime { get; set; }
+    }
+
+    public class SyncDataResponse
+    {
+        public List<CollectionRecordWithPackets> Records { get; set; }
+    }
+
+    public class CollectionRecordWithPackets
+    {
+        public DataCollectionRecord Record { get; set; }
+        public List<DataCollectionPacket> Packets { get; set; }
+    }
+
+    public class InspectionRecordWithPoints
+    {
+        public DataInspectionRecord Record { get; set; }
+        public List<PointWithPacketsList> Points { get; set; }
+    }
+
+    public class PointWithPacketsList
+    {
+        public DataInspectionPoint Point { get; set; }
+        public List<DataInspectionPacket> Packets { get; set; }
+    }
+
+    public class DeletedRecordsResponse
+    {
+        public List<string> DeletedCollectionRecords { get; set; }
+        public List<string> DeletedInspectionRecords { get; set; }
+    }
+}
+
+// ==================== Controllers ====================
+
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace DataSyncApi.Controllers
+{
+    [Authorize]
+    [ApiController]
+    [Route("api/[controller]")]
+    public class DataCollectionController : ControllerBase
+    {
+        private readonly AppDbContext _context;
+
+        public DataCollectionController(AppDbContext context)
+        {
+            _context = context;
+        }
+
+        /// <summary>
+        /// 上传数据采集记录
+        /// </summary>
+        [HttpPost("upload")]
+        public async Task<IActionResult> Upload([FromBody] UploadCollectionRequest request)
+        {
+            try
+            {
+                var serverUpdateTime = DateTime.UtcNow;
+                var uid = request.Record["uid"]?.ToString();
+
+                if (string.IsNullOrEmpty(uid))
+                {
+                    return BadRequest(new { success = false, message = "uid 不能为空" });
+                }
+
+                // 检查是否存在
+                var existingRecord = await _context.DataCollectionRecords
+                    .Include(r => r.Packets)
+                    .FirstOrDefaultAsync(r => r.Uid == uid);
+
+                if (existingRecord != null)
+                {
+                    // 更新记录（服务器数据优先策略：这里可以比较时间戳决定是否更新）
+                    UpdateRecordFromDictionary(existingRecord, request.Record);
+                    existingRecord.UpdateTime = serverUpdateTime;
+
+                    // 删除旧的 packets
+                    _context.DataCollectionPackets.RemoveRange(existingRecord.Packets);
+                }
+                else
+                {
+                    // 创建新记录
+                    existingRecord = CreateRecordFromDictionary(request.Record);
+                    existingRecord.UpdateTime = serverUpdateTime;
+                    _context.DataCollectionRecords.Add(existingRecord);
+                }
+
+                // 添加新的 packets
+                foreach (var packetDict in request.Packets)
+                {
+                    var packet = CreatePacketFromDictionary(packetDict);
+                    packet.DataCollectionRecordUId = uid;
+                    _context.DataCollectionPackets.Add(packet);
+                }
+
+                await _context.SaveChangesAsync();
+
+                return Ok(new SyncResponse
+                {
+                    Success = true,
+                    Message = "上传成功",
+                    ServerUpdateTime = serverUpdateTime.ToString("o")
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new SyncResponse
+                {
+                    Success = false,
+                    Message = $"上传失败: {ex.Message}"
+                });
+            }
+        }
+
+        /// <summary>
+        /// 同步数据采集记录（下载）
+        /// </summary>
+        [HttpGet("sync")]
+        public async Task<IActionResult> Sync([FromQuery] string userName)
+        {
+            try
+            {
+                var query = _context.DataCollectionRecords
+                    .Include(r => r.Packets)
+                    .Where(r => r.DeleteFlag == null || r.DeleteFlag == 0);
+
+                // 根据 userName 过滤
+                if (!string.IsNullOrEmpty(userName))
+                {
+                    query = query.Where(r => r.UserName == userName || r.UserName == null);
+                }
+                else
+                {
+                    query = query.Where(r => r.UserName == null);
+                }
+
+                var records = await query
+                    .OrderByDescending(r => r.CreateTime)
+                    .ToListAsync();
+
+                var result = records.Select(r => new
+                {
+                    record = r,
+                    packets = r.Packets.Where(p => p.DeleteFlag == null || p.DeleteFlag == 0).ToList()
+                }).ToList();
+
+                return Ok(new { records = result });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { success = false, message = $"同步失败: {ex.Message}" });
+            }
+        }
+
+        // 辅助方法
+        private DataCollectionRecord CreateRecordFromDictionary(Dictionary<string, object> dict)
+        {
+            return new DataCollectionRecord
+            {
+                Uid = dict.GetValueOrDefault("uid")?.ToString(),
+                CreateTime = ParseDateTime(dict.GetValueOrDefault("createTime")),
+                UpdateTime = ParseDateTime(dict.GetValueOrDefault("updateTime")),
+                DeleteFlag = ParseInt(dict.GetValueOrDefault("deleteFlag")),
+                UserName = dict.GetValueOrDefault("userName")?.ToString()
+            };
+        }
+
+        private void UpdateRecordFromDictionary(DataCollectionRecord record, Dictionary<string, object> dict)
+        {
+            record.CreateTime = ParseDateTime(dict.GetValueOrDefault("createTime"));
+            record.DeleteFlag = ParseInt(dict.GetValueOrDefault("deleteFlag"));
+            record.UserName = dict.GetValueOrDefault("userName")?.ToString();
+        }
+
+        private DataCollectionPacket CreatePacketFromDictionary(Dictionary<string, object> dict)
+        {
+            return new DataCollectionPacket
+            {
+                Uid = dict.GetValueOrDefault("uid")?.ToString(),
+                CreateTime = ParseDateTime(dict.GetValueOrDefault("createTime")),
+                UpdateTime = ParseDateTime(dict.GetValueOrDefault("updateTime")),
+                DeleteFlag = ParseInt(dict.GetValueOrDefault("deleteFlag")),
+                MtCode = ParseInt(dict.GetValueOrDefault("mtCode")),
+                MtName = dict.GetValueOrDefault("mtName")?.ToString(),
+                UniteCode = ParseInt(dict.GetValueOrDefault("uniteCode")),
+                UniteName = dict.GetValueOrDefault("uniteName")?.ToString(),
+                DecimalPlaces = ParseInt(dict.GetValueOrDefault("decimalPlaces")),
+                Value = ParseDouble(dict.GetValueOrDefault("value"))
+            };
+        }
+
+        private DateTime? ParseDateTime(object value)
+        {
+            if (value == null) return null;
+            if (DateTime.TryParse(value.ToString(), out var result))
+                return result;
+            return null;
+        }
+
+        private int? ParseInt(object value)
+        {
+            if (value == null) return null;
+            if (int.TryParse(value.ToString(), out var result))
+                return result;
+            return null;
+        }
+
+        private double? ParseDouble(object value)
+        {
+            if (value == null) return null;
+            if (double.TryParse(value.ToString(), out var result))
+                return result;
+            return null;
+        }
+    }
+
+    [Authorize]
+    [ApiController]
+    [Route("api/[controller]")]
+    public class DataInspectionController : ControllerBase
+    {
+        private readonly AppDbContext _context;
+
+        public DataInspectionController(AppDbContext context)
+        {
+            _context = context;
+        }
+
+        /// <summary>
+        /// 上传巡检记录
+        /// </summary>
+        [HttpPost("upload")]
+        public async Task<IActionResult> Upload([FromBody] UploadInspectionRequest request)
+        {
+            try
+            {
+                var serverUpdateTime = DateTime.UtcNow;
+                var uid = request.Record["uid"]?.ToString();
+
+                if (string.IsNullOrEmpty(uid))
+                {
+                    return BadRequest(new { success = false, message = "uid 不能为空" });
+                }
+
+                // 检查是否存在
+                var existingRecord = await _context.DataInspectionRecords
+                    .Include(r => r.Points)
+                    .ThenInclude(p => p.Packets)
+                    .FirstOrDefaultAsync(r => r.Uid == uid);
+
+                if (existingRecord != null)
+                {
+                    // 删除旧的关联数据
+                    foreach (var point in existingRecord.Points.ToList())
+                    {
+                        _context.DataInspectionPackets.RemoveRange(point.Packets);
+                    }
+                    _context.DataInspectionPoints.RemoveRange(existingRecord.Points);
+
+                    // 更新记录
+                    UpdateInspectionRecordFromDictionary(existingRecord, request.Record);
+                    existingRecord.UpdateTime = serverUpdateTime;
+                }
+                else
+                {
+                    // 创建新记录
+                    existingRecord = CreateInspectionRecordFromDictionary(request.Record);
+                    existingRecord.UpdateTime = serverUpdateTime;
+                    _context.DataInspectionRecords.Add(existingRecord);
+                }
+
+                // 添加新的 points 和 packets
+                foreach (var pointData in request.Points)
+                {
+                    var point = CreateInspectionPointFromDictionary(pointData.Point);
+                    point.DataInspectionRecordUId = uid;
+                    _context.DataInspectionPoints.Add(point);
+
+                    foreach (var packetDict in pointData.Packets)
+                    {
+                        var packet = CreateInspectionPacketFromDictionary(packetDict);
+                        packet.DataInspectionPointUId = point.Uid;
+                        _context.DataInspectionPackets.Add(packet);
+                    }
+                }
+
+                await _context.SaveChangesAsync();
+
+                return Ok(new SyncResponse
+                {
+                    Success = true,
+                    Message = "上传成功",
+                    ServerUpdateTime = serverUpdateTime.ToString("o")
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new SyncResponse
+                {
+                    Success = false,
+                    Message = $"上传失败: {ex.Message}"
+                });
+            }
+        }
+
+        /// <summary>
+        /// 同步巡检记录（下载）
+        /// </summary>
+        [HttpGet("sync")]
+        public async Task<IActionResult> Sync([FromQuery] string userName)
+        {
+            try
+            {
+                var query = _context.DataInspectionRecords
+                    .Include(r => r.Points)
+                    .ThenInclude(p => p.Packets)
+                    .Where(r => r.DeleteFlag == null || r.DeleteFlag == 0)
+                    .Where(r => r.InspectionStatue == 1); // 只同步已完成的
+
+                // 根据 userName 过滤
+                if (!string.IsNullOrEmpty(userName))
+                {
+                    query = query.Where(r => r.UserName == userName || r.UserName == null);
+                }
+                else
+                {
+                    query = query.Where(r => r.UserName == null);
+                }
+
+                var records = await query
+                    .OrderByDescending(r => r.InspectionTime)
+                    .ToListAsync();
+
+                var result = records.Select(r => new
+                {
+                    record = r,
+                    points = r.Points
+                        .Where(p => p.DeleteFlag == null || p.DeleteFlag == 0)
+                        .Select(p => new
+                        {
+                            point = p,
+                            packets = p.Packets.Where(pk => pk.DeleteFlag == null || pk.DeleteFlag == 0).ToList()
+                        }).ToList()
+                }).ToList();
+
+                return Ok(new { records = result });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { success = false, message = $"同步失败: {ex.Message}" });
+            }
+        }
+
+        // 辅助方法（省略部分，与 DataCollectionController 类似）
+        private DataInspectionRecord CreateInspectionRecordFromDictionary(Dictionary<string, object> dict)
+        {
+            return new DataInspectionRecord
+            {
+                Uid = dict.GetValueOrDefault("uid")?.ToString(),
+                CreateTime = ParseDateTime(dict.GetValueOrDefault("createTime")),
+                UpdateTime = ParseDateTime(dict.GetValueOrDefault("updateTime")),
+                DeleteFlag = ParseInt(dict.GetValueOrDefault("deleteFlag")),
+                UserName = dict.GetValueOrDefault("userName")?.ToString(),
+                InspectionTime = ParseDateTime(dict.GetValueOrDefault("inspectionTime")),
+                Location = dict.GetValueOrDefault("location")?.ToString(),
+                InspecetionPerson = dict.GetValueOrDefault("inspecetionPerson")?.ToString(),
+                InspecetionName = dict.GetValueOrDefault("inspecetionName")?.ToString(),
+                InspecetionMark = dict.GetValueOrDefault("inspecetionMark")?.ToString(),
+                InspectionStatue = ParseInt(dict.GetValueOrDefault("inspectionStatue"))
+            };
+        }
+
+        private void UpdateInspectionRecordFromDictionary(DataInspectionRecord record, Dictionary<string, object> dict)
+        {
+            record.CreateTime = ParseDateTime(dict.GetValueOrDefault("createTime"));
+            record.DeleteFlag = ParseInt(dict.GetValueOrDefault("deleteFlag"));
+            record.UserName = dict.GetValueOrDefault("userName")?.ToString();
+            record.InspectionTime = ParseDateTime(dict.GetValueOrDefault("inspectionTime"));
+            record.Location = dict.GetValueOrDefault("location")?.ToString();
+            record.InspecetionPerson = dict.GetValueOrDefault("inspecetionPerson")?.ToString();
+            record.InspecetionName = dict.GetValueOrDefault("inspecetionName")?.ToString();
+            record.InspecetionMark = dict.GetValueOrDefault("inspecetionMark")?.ToString();
+            record.InspectionStatue = ParseInt(dict.GetValueOrDefault("inspectionStatue"));
+        }
+
+        private DataInspectionPoint CreateInspectionPointFromDictionary(Dictionary<string, object> dict)
+        {
+            return new DataInspectionPoint
+            {
+                Uid = dict.GetValueOrDefault("uid")?.ToString(),
+                CreateTime = ParseDateTime(dict.GetValueOrDefault("createTime")),
+                UpdateTime = ParseDateTime(dict.GetValueOrDefault("updateTime")),
+                DeleteFlag = ParseInt(dict.GetValueOrDefault("deleteFlag")),
+                PointName = dict.GetValueOrDefault("pointName")?.ToString(),
+                PointMark = dict.GetValueOrDefault("pointMark")?.ToString(),
+                PointOrder = ParseInt(dict.GetValueOrDefault("pointOrder"))
+            };
+        }
+
+        private DataInspectionPacket CreateInspectionPacketFromDictionary(Dictionary<string, object> dict)
+        {
+            return new DataInspectionPacket
+            {
+                Uid = dict.GetValueOrDefault("uid")?.ToString(),
+                CreateTime = ParseDateTime(dict.GetValueOrDefault("createTime")),
+                UpdateTime = ParseDateTime(dict.GetValueOrDefault("updateTime")),
+                DeleteFlag = ParseInt(dict.GetValueOrDefault("deleteFlag")),
+                MtCode = ParseInt(dict.GetValueOrDefault("mtCode")),
+                MtName = dict.GetValueOrDefault("mtName")?.ToString(),
+                UniteCode = ParseInt(dict.GetValueOrDefault("uniteCode")),
+                UniteName = dict.GetValueOrDefault("uniteName")?.ToString(),
+                DecimalPlaces = ParseInt(dict.GetValueOrDefault("decimalPlaces")),
+                Value = ParseDouble(dict.GetValueOrDefault("value"))
+            };
+        }
+
+        private DateTime? ParseDateTime(object value)
+        {
+            if (value == null) return null;
+            if (DateTime.TryParse(value.ToString(), out var result))
+                return result;
+            return null;
+        }
+
+        private int? ParseInt(object value)
+        {
+            if (value == null) return null;
+            if (int.TryParse(value.ToString(), out var result))
+                return result;
+            return null;
+        }
+
+        private double? ParseDouble(object value)
+        {
+            if (value == null) return null;
+            if (double.TryParse(value.ToString(), out var result))
+                return result;
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 同步删除记录
+    /// </summary>
+    [Authorize]
+    [ApiController]
+    [Route("api/[controller]")]
+    public class SyncController : ControllerBase
+    {
+        private readonly AppDbContext _context;
+
+        public SyncController(AppDbContext context)
+        {
+            _context = context;
+        }
+
+        [HttpGet("deleted")]
+        public async Task<IActionResult> GetDeleted([FromQuery] string userName)
+        {
+            try
+            {
+                // 获取已删除的采集记录
+                var deletedCollections = await _context.DataCollectionRecords
+                    .Where(r => r.DeleteFlag == 1)
+                    .Where(r => string.IsNullOrEmpty(userName) ? 
+                        r.UserName == null : 
+                        r.UserName == userName || r.UserName == null)
+                    .Select(r => r.Uid)
+                    .ToListAsync();
+
+                // 获取已删除的巡检记录
+                var deletedInspections = await _context.DataInspectionRecords
+                    .Where(r => r.DeleteFlag == 1)
+                    .Where(r => string.IsNullOrEmpty(userName) ? 
+                        r.UserName == null : 
+                        r.UserName == userName || r.UserName == null)
+                    .Select(r => r.Uid)
+                    .ToListAsync();
+
+                return Ok(new DeletedRecordsResponse
+                {
+                    DeletedCollectionRecords = deletedCollections,
+                    DeletedInspectionRecords = deletedInspections
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { success = false, message = $"获取删除记录失败: {ex.Message}" });
+            }
+        }
+    }
+}
+
+// ==================== Program.cs 配置 ====================
+
+/*
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// 添加服务
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+// 配置数据库
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"))
+    // 或使用 SQLite: options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection"))
+);
+
+// 配置 JWT 认证
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = builder.Configuration["Jwt:Issuer"],
+            ValidAudience = builder.Configuration["Jwt:Audience"],
+            IssuerSigningKey = new SymmetricSecurityKey(
+                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]))
+        };
+    });
+
+var app = builder.Build();
+
+// 配置 HTTP 请求管道
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+
+app.Run();
+*/

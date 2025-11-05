@@ -1,0 +1,456 @@
+# 数据同步完整使用指南
+
+## 一、Flutter 客户端使用
+
+### 1. 添加依赖
+
+```yaml
+# pubspec.yaml
+dependencies:
+  dio: ^5.4.0
+  sqflite: ^2.3.0
+```
+
+### 2. 初始化同步服务
+
+```dart
+import 'package:your_app/services/data_sync_service.dart';
+
+class AppInitializer {
+  static DataSyncService? _syncService;
+  
+  static DataSyncService get syncService {
+    _syncService ??= DataSyncService(
+      baseUrl: 'https://your-api.com',
+    );
+    return _syncService!;
+  }
+  
+  static void setAuthToken(String token) {
+    syncService.setAuthToken(token);
+  }
+}
+```
+
+### 3. 用户登录后同步
+
+```dart
+// 在用户登录成功后调用
+Future<void> onUserLogin(String userName, String token) async {
+  try {
+    // 设置认证 token
+    AppInitializer.setAuthToken(token);
+    
+    // 显示加载提示
+    showLoadingDialog('正在同步数据...');
+    
+    // 执行完整同步
+    final result = await AppInitializer.syncService.syncOnLogin(userName);
+    
+    // 隐藏加载提示
+    hideLoadingDialog();
+    
+    if (result.success) {
+      showSuccessMessage('同步成功！\n${result.toString()}');
+    } else {
+      showErrorMessage('同步失败: ${result.message}');
+    }
+  } catch (e) {
+    hideLoadingDialog();
+    showErrorMessage('同步异常: $e');
+  }
+}
+```
+
+### 4. 用户完成采集后上传
+
+```dart
+// 用户点击"完成采集"按钮
+Future<void> onCompleteCollection(String recordUid) async {
+  try {
+    // 后台上传，不阻塞 UI
+    AppInitializer.syncService.uploadCollectionRecord(recordUid).then((success) {
+      if (success) {
+        debugPrint('采集记录已上传: $recordUid');
+      } else {
+        debugPrint('采集记录上传失败: $recordUid');
+      }
+    });
+    
+    // 立即返回，让用户继续操作
+    showSuccessMessage('采集完成！');
+    Navigator.pop(context);
+  } catch (e) {
+    showErrorMessage('操作失败: $e');
+  }
+}
+```
+
+### 5. 用户完成巡检后上传
+
+```dart
+// 用户点击"完成巡检"按钮
+Future<void> onCompleteInspection(String recordUid) async {
+  try {
+    // 先更新状态为已完成
+    await AppDatabase().updateInspectionStatus(recordUid, 1);
+    
+    // 后台上传
+    AppInitializer.syncService.uploadInspectionRecord(recordUid).then((success) {
+      if (success) {
+        debugPrint('巡检记录已上传: $recordUid');
+      } else {
+        debugPrint('巡检记录上传失败: $recordUid');
+      }
+    });
+    
+    showSuccessMessage('巡检完成！');
+    Navigator.pop(context);
+  } catch (e) {
+    showErrorMessage('操作失败: $e');
+  }
+}
+```
+
+### 6. 后台定期同步（可选）
+
+```dart
+import 'dart:async';
+
+class BackgroundSyncManager {
+  Timer? _syncTimer;
+  final String userName;
+  
+  BackgroundSyncManager(this.userName);
+  
+  // 启动定期同步（每30分钟）
+  void startPeriodicSync() {
+    _syncTimer?.cancel();
+    
+    _syncTimer = Timer.periodic(
+      const Duration(minutes: 30),
+      (timer) async {
+        try {
+          final result = await AppInitializer.syncService.backgroundSync(userName);
+          debugPrint('后台同步完成: ${result.toString()}');
+        } catch (e) {
+          debugPrint('后台同步失败: $e');
+        }
+      },
+    );
+  }
+  
+  void stopPeriodicSync() {
+    _syncTimer?.cancel();
+    _syncTimer = null;
+  }
+}
+```
+
+### 7. 网络状态监听
+
+```dart
+import 'package:connectivity_plus/connectivity_plus.dart';
+
+class NetworkSyncManager {
+  final String userName;
+  StreamSubscription? _connectivitySubscription;
+  
+  NetworkSyncManager(this.userName);
+  
+  void startNetworkListener() {
+    _connectivitySubscription = Connectivity().onConnectivityChanged.listen((result) {
+      if (result != ConnectivityResult.none) {
+        // 网络恢复时自动同步
+        _syncWhenNetworkAvailable();
+      }
+    });
+  }
+  
+  Future<void> _syncWhenNetworkAvailable() async {
+    try {
+      debugPrint('网络已连接，开始同步...');
+      final result = await AppInitializer.syncService.backgroundSync(userName);
+      debugPrint('网络恢复同步完成: ${result.toString()}');
+    } catch (e) {
+      debugPrint('网络恢复同步失败: $e');
+    }
+  }
+  
+  void dispose() {
+    _connectivitySubscription?.cancel();
+  }
+}
+```
+
+## 二、C# 服务端部署
+
+### 1. 创建 ASP.NET Core 项目
+
+```bash
+dotnet new webapi -n DataSyncApi
+cd DataSyncApi
+dotnet add package Microsoft.EntityFrameworkCore.SqlServer
+dotnet add package Microsoft.EntityFrameworkCore.Tools
+dotnet add package Microsoft.AspNetCore.Authentication.JwtBearer
+```
+
+### 2. 配置 appsettings.json
+
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=localhost;Database=DataSyncDB;Trusted_Connection=True;TrustServerCertificate=True;"
+  },
+  "Jwt": {
+    "Key": "YourSuperSecretKey_AtLeast32Characters!",
+    "Issuer": "YourAppIssuer",
+    "Audience": "YourAppAudience",
+    "ExpireMinutes": 1440
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*"
+}
+```
+
+### 3. 创建数据库迁移
+
+```bash
+# 添加迁移
+dotnet ef migrations add InitialCreate
+
+# 更新数据库
+dotnet ef database update
+```
+
+### 4. 运行服务
+
+```bash
+dotnet run
+```
+
+服务将运行在 `https://localhost:7xxx`
+
+### 5. API 端点说明
+
+| 端点 | 方法 | 说明 |
+|------|------|------|
+| `/api/datacollection/upload` | POST | 上传数据采集记录 |
+| `/api/datacollection/sync` | GET | 下载数据采集记录 |
+| `/api/datainspection/upload` | POST | 上传巡检记录 |
+| `/api/datainspection/sync` | GET | 下载巡检记录 |
+| `/api/sync/deleted` | GET | 获取已删除记录列表 |
+
+## 三、数据同步流程说明
+
+### 登录同步流程
+
+```
+用户登录
+  ↓
+设置 JWT Token
+  ↓
+1. 转移匿名数据（userName=null → userName='张三'）
+  ↓
+2. 上传本地未同步数据
+   - 获取 syncStatus=0 的记录
+   - 逐条上传到服务器
+   - 标记为已同步 syncStatus=1
+  ↓
+3. 从服务器下载数据
+   - 获取该用户的所有记录
+   - 本地不存在 → 插入
+   - 本地存在 → 覆盖（服务器优先）
+  ↓
+4. 同步删除记录
+   - 获取服务器标记删除的记录 ID
+   - 本地也标记删除
+  ↓
+同步完成
+```
+
+### 完成采集/巡检上传流程
+
+```
+用户点击"完成"
+  ↓
+更新状态（巡检需要设置 inspectionStatue=1）
+  ↓
+后台异步上传
+  ↓
+成功 → 标记 syncStatus=1
+失败 → 保持 syncStatus=0（下次登录时重试）
+```
+
+## 四、错误处理和重试机制
+
+### 1. 网络错误处理
+
+```dart
+Future<bool> uploadWithRetry(
+  Future<bool> Function() uploadFunction, {
+  int maxRetries = 3,
+}) async {
+  for (int i = 0; i < maxRetries; i++) {
+    try {
+      return await uploadFunction();
+    } catch (e) {
+      if (i == maxRetries - 1) {
+        debugPrint('上传失败，已重试 $maxRetries 次: $e');
+        return false;
+      }
+      debugPrint('上传失败，正在重试 ${i + 1}/$maxRetries: $e');
+      await Future.delayed(Duration(seconds: 2 * (i + 1)));
+    }
+  }
+  return false;
+}
+```
+
+### 2. 数据冲突处理
+
+服务器采用**服务器优先**策略：
+- 本地数据时间戳 < 服务器时间戳 → 服务器数据覆盖本地
+- 删除操作：服务器删除优先，本地同步删除
+
+## 五、性能优化建议
+
+### 1. 批量上传
+
+```dart
+// 批量上传未同步记录
+Future<void> batchUploadUnsyncedRecords(String userName) async {
+  final records = await _database.getUnsyncedCollectionRecords(userName);
+  
+  // 分批上传，每次10条
+  for (int i = 0; i < records.length; i += 10) {
+    final batch = records.skip(i).take(10).toList();
+    await Future.wait(
+      batch.map((r) => uploadCollectionRecord(r.uid!))
+    );
+  }
+}
+```
+
+### 2. 增量同步
+
+```dart
+// 只下载最近更新的数据
+Future<void> incrementalSync(String userName, DateTime lastSyncTime) async {
+  final response = await _dio.get(
+    '/api/datacollection/sync',
+    queryParameters: {
+      'userName': userName,
+      'since': lastSyncTime.toIso8601String(),
+    },
+  );
+  // 处理增量数据...
+}
+```
+
+### 3. 数据压缩
+
+```dart
+// 对大数据进行压缩传输
+import 'dart:convert';
+import 'package:archive/archive.dart';
+
+String compressData(Map<String, dynamic> data) {
+  final jsonStr = jsonEncode(data);
+  final bytes = utf8.encode(jsonStr);
+  final compressed = GZipEncoder().encode(bytes);
+  return base64Encode(compressed!);
+}
+```
+
+## 六、安全建议
+
+1. **使用 HTTPS**：确保所有 API 调用都通过 HTTPS
+2. **JWT 认证**：每个请求都需要有效的 JWT Token
+3. **数据加密**：敏感数据应在传输前加密
+4. **权限验证**：服务端验证用户只能访问自己的数据
+5. **SQL 注入防护**：使用参数化查询（EF Core 自动处理）
+
+## 七、测试建议
+
+### 单元测试示例
+
+```dart
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('DataSyncService Tests', () {
+    test('同步成功返回正确结果', () async {
+      final syncService = DataSyncService(baseUrl: 'http://test-api.com');
+      // Mock 数据...
+      // 测试逻辑...
+    });
+    
+    test('网络错误时重试机制生效', () async {
+      // 测试重试逻辑...
+    });
+  });
+}
+```
+
+## 八、常见问题
+
+### Q1: 数据上传失败怎么办？
+**A**: 数据会保持 `syncStatus=0`，下次登录时自动重试上传。
+
+### Q2: 如何处理离线操作？
+**A**: 所有操作都先保存到本地数据库，等网络恢复后自动同步。
+
+### Q3: 多设备数据冲突如何处理？
+**A**: 采用服务器优先策略，服务器端的数据永远是最新的。
+
+### Q4: 如何清理旧数据？
+**A**: 使用 `AppDatabase().archiveOldCollectionRecords(days: 90)` 定期归档。
+
+---
+
+## 完整调用示例
+
+```dart
+// main.dart
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  // 初始化同步服务
+  final syncService = DataSyncService(
+    baseUrl: 'https://api.yourapp.com',
+  );
+  
+  runApp(MyApp(syncService: syncService));
+}
+
+// login_screen.dart
+class LoginScreen extends StatelessWidget {
+  final DataSyncService syncService;
+  
+  Future<void> handleLogin(String username, String password) async {
+    try {
+      // 1. 调用登录 API
+      final loginResponse = await api.login(username, password);
+      
+      // 2. 保存 token
+      await storage.saveToken(loginResponse.token);
+      syncService.setAuthToken(loginResponse.token);
+      
+      // 3. 执行数据同步
+      final syncResult = await syncService.syncOnLogin(username);
+      
+      if (syncResult.success) {
+        Navigator.pushReplacementNamed(context, '/home');
+      }
+    } catch (e) {
+      showError(e.toString());
+    }
+  }
+}
+```
