@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:solutionltcontrol/data/entity/data_collection_packet_entity.dart';
-import 'package:solutionltcontrol/data/entity/data_inspection_classification_entity.dart';
 import 'package:solutionltcontrol/data/entity/data_inspection_record_entity.dart';
 
 import '../../data/entity/data_inspection_packet_entity.dart';
@@ -9,7 +8,6 @@ import 'data_storage.dart';
 import 'package:uuid/uuid.dart';
 import '../../data/models/parsed_data.dart';
 import '../database/app_database.dart';
-import '../../data/entity/data_collection_classification_entity.dart';
 import '../../data/entity/data_collection_record_entity.dart';
 import 'package:synchronized/synchronized.dart';
 
@@ -19,13 +17,8 @@ class DatabaseDataStorage implements BaseDataStorage {
   final _lock = Lock();
 
   //数据采集
-  //获取在哪个分类下，目前直接默认在第一个分类下
-  String _strDataCollectionClassificationUId = '';
   //采集的时候需要获取针对这个deviceId有没有record
   final List<String> _listDataCollectionRecordUId = [];
-
-  //数据巡检
-  String _strDataInspectionClassificationUId = '';
 
   //数据采集
   @override
@@ -39,34 +32,9 @@ class DatabaseDataStorage implements BaseDataStorage {
     //2. 然后在data_collection_packet_entity里添加一条记录，其中dataCollectionRecordUId对应上面的recordid
     await _lock.synchronized(() async {
       if (!_listDataCollectionRecordUId.contains(data.deviceGroupId)) {
-        if (_strDataCollectionClassificationUId == "") {
-          String strClassificationUId = const Uuid().v4();
-          //没有分类，则新建一条
-          final first = await _db.getFirstDataCollectionClassification();
-          if (first == null) {
-            //新增一条数据
-            DataCollectionClassificationEntity curData =
-                new DataCollectionClassificationEntity(
-                  uid: strClassificationUId,
-                  //手机端这个用户Id无效
-                  userId: 0,
-                  //暂时只默认一个，所以没有ParentUId
-                  parentUId: '',
-                  //创建一个根目录
-                  name: 'Root',
-                  order: 0,
-                );
-            if (await _db.insertDataCollectionClassification(curData) <= 0) {
-              return false;
-            }
-            _strDataCollectionClassificationUId = strClassificationUId;
-          } else {
-            _strDataCollectionClassificationUId = first.uid;
-          }
-        }
         //没有记录，则添加一条记录
         String strRecordUId = data.deviceGroupId;
-        DataCollectionRecordEntity curRecord = new DataCollectionRecordEntity(
+        DataCollectionRecordEntity curRecord = DataCollectionRecordEntity(
           uid: strRecordUId,
         );
         if (await _db.insertDataCollectionRecord(curRecord) <= 0) {
@@ -77,7 +45,7 @@ class DatabaseDataStorage implements BaseDataStorage {
     });
 
     //存在记录，则添加一条数据到数据库
-    DataCollectionPacketEntity curPacket = new DataCollectionPacketEntity(
+    DataCollectionPacketEntity curPacket = DataCollectionPacketEntity(
       dataCollectionRecordUId: data.deviceGroupId,
     );
     //异步方式
@@ -92,37 +60,9 @@ class DatabaseDataStorage implements BaseDataStorage {
     //3. 然后挂测试点
     //4. 然后才是数据
 
-    await _lock.synchronized(() async {
-      if (_strDataInspectionClassificationUId == "") {
-        String strClassificationUId = const Uuid().v4();
-        //没有分类，则新建一条
-        final first = await _db.getFirstDataInspectionClassifications();
-        if (first == null) {
-          //新增一条数据
-          DataInspectionClassificationEntity curData =
-              new DataInspectionClassificationEntity(
-                uid: strClassificationUId,
-                //手机端这个用户Id无效
-                userId: 0,
-                //暂时只默认一个，所以没有ParentUId
-                parentUId: '',
-                //创建一个根目录
-                name: 'Root',
-                order: 0,
-              );
-          if (await _db.insertDataInspectionClassification(curData) <= 0) {
-            return false;
-          }
-          _strDataInspectionClassificationUId = strClassificationUId;
-        } else {
-          _strDataInspectionClassificationUId = first.uid;
-        }
-      }
-    });
-
     //没有记录，则添加一条记录
     String strInspectionUId = const Uuid().v4();
-    DataInspectionRecordEntity curRecord = new DataInspectionRecordEntity(
+    DataInspectionRecordEntity curRecord = DataInspectionRecordEntity(
       uid: strInspectionUId,
       //新建
       inspectionStatue: 0,
@@ -175,7 +115,7 @@ class DatabaseDataStorage implements BaseDataStorage {
   // 获取最近一次状态为0的巡检记录
   @override
   Future<DataInspectionRecordEntity?>
-  getLastUnfinishedInspectionEntity() async {
+      getLastUnfinishedInspectionEntity() async {
     try {
       final maps = await _db.query(
         'DataInspectionRecord',
@@ -199,7 +139,7 @@ class DatabaseDataStorage implements BaseDataStorage {
 
   @override
   Future<List<DataInspectionRecordEntity>?>
-  getTestDataForRecordImportEntity() async {
+      getTestDataForRecordImportEntity() async {
     try {
       final maps = await _db.query(
         'DataInspectionRecord',
@@ -214,7 +154,7 @@ class DatabaseDataStorage implements BaseDataStorage {
       }
 
       debugPrint(
-        "获取导入测试点名字成功, 数量: ${listEntities.length}, 内容: ${listEntities}",
+        "获取导入测试点名字成功, 数量: ${listEntities.length}, 内容: $listEntities",
       );
 
       return listEntities;
@@ -328,8 +268,9 @@ class DatabaseDataStorage implements BaseDataStorage {
 
       // 添加传入的数据
       if (data['name'] != null) updateData['inspecetionName'] = data['name'];
-      if (data['inspector'] != null)
+      if (data['inspector'] != null) {
         updateData['inspecetionPerson'] = data['inspector'];
+      }
       if (data['address'] != null) updateData['location'] = data['address'];
       if (data['photo'] != null) updateData['photo'] = data['photo'];
 

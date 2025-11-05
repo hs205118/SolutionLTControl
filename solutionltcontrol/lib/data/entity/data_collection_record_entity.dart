@@ -2,7 +2,7 @@ import 'base_entity.dart';
 import 'data_collection_packet_entity.dart';
 
 class DataCollectionRecordEntity extends BaseEntity {
-  String? dataCollectionClassificationUId;
+  String? userName;
   List<DataCollectionPacketEntity>? packets;
 
   DataCollectionRecordEntity({
@@ -10,7 +10,7 @@ class DataCollectionRecordEntity extends BaseEntity {
     super.createTime,
     super.updateTime,
     super.deleteFlag,
-    this.dataCollectionClassificationUId,
+    this.userName,
   });
 
   String get deviceName =>
@@ -26,14 +26,14 @@ class DataCollectionRecordEntity extends BaseEntity {
       'createTime': createTime?.toIso8601String(),
       'updateTime': updateTime?.toIso8601String(),
       'deleteFlag': deleteFlag,
-      'dataCollectionClassificationUId': dataCollectionClassificationUId,
+      'userName': userName,
     };
   }
 
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    dataCollectionClassificationUId = map['dataCollectionClassificationUId'];
+    userName = map['userName'];
   }
 
   factory DataCollectionRecordEntity.fromMap(Map<String, dynamic> map) {

@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'data_inspection_point_entity.dart';
 
 class DataInspectionRecordEntity extends BaseEntity {
-  String? dataInsepectionClassificationUid;
+  String? userName;
   Uint8List? photo;
   DateTime? inspectionTime;
   String? location;
@@ -21,7 +21,7 @@ class DataInspectionRecordEntity extends BaseEntity {
     super.updateTime,
     super.deleteFlag,
     this.inspectionStatue,
-    this.dataInsepectionClassificationUid,
+    this.userName,
     this.photo,
     this.inspectionTime,
     this.location,
@@ -37,7 +37,7 @@ class DataInspectionRecordEntity extends BaseEntity {
       'createTime': createTime?.toIso8601String(),
       'updateTime': updateTime?.toIso8601String(),
       'deleteFlag': deleteFlag,
-      'dataInsepectionClassificationUid': dataInsepectionClassificationUid,
+      'userName': userName,
       'photo': photo,
       'inspectionTime': inspectionTime?.toIso8601String(),
       'location': location,
@@ -51,7 +51,7 @@ class DataInspectionRecordEntity extends BaseEntity {
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    dataInsepectionClassificationUid = map['dataInsepectionClassificationUid'];
+    userName = map['userName'];
     photo = map['photo'];
     inspectionTime = parseDateTime(map['inspectionTime']);
     location = map['location'];

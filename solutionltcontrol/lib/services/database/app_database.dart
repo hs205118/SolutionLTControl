@@ -4,14 +4,13 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-
-import '../../data/entity/data_collection_classification_entity.dart';
 import '../../data/entity/data_collection_packet_entity.dart';
 import '../../data/entity/data_collection_record_entity.dart';
-import '../../data/entity/data_inspection_classification_entity.dart';
 import '../../data/entity/data_inspection_packet_entity.dart';
 import '../../data/entity/data_inspection_point_entity.dart';
 import '../../data/entity/data_inspection_record_entity.dart';
+
+//1.
 
 /// 数据库操作类 - 优化版本
 ///
@@ -53,17 +52,14 @@ class AppDatabase {
   }
 
   Future<void> _createTables(Database db, int version) async {
-    // 创建数据采集分类表
+    // 创建数据采集记录表
     await db.execute('''
-      CREATE TABLE DataCollectionClassification(
+      CREATE TABLE DataCollectionRecord(
         uid TEXT PRIMARY KEY,
         createTime TEXT,
         updateTime TEXT,
         deleteFlag INTEGER DEFAULT 0,
-        userId INTEGER,
-        parentUId TEXT,
-        name TEXT,
-        "order" INTEGER DEFAULT 0
+        userName TEXT
       )
     ''');
 
@@ -84,31 +80,6 @@ class AppDatabase {
       )
     ''');
 
-    // 创建数据采集记录表
-    await db.execute('''
-      CREATE TABLE DataCollectionRecord(
-        uid TEXT PRIMARY KEY,
-        createTime TEXT,
-        updateTime TEXT,
-        deleteFlag INTEGER DEFAULT 0,
-        dataCollectionClassificationUId TEXT
-      )
-    ''');
-
-    // 创建数据检查分类表
-    await db.execute('''
-      CREATE TABLE DataInspectionClassification(
-        uid TEXT PRIMARY KEY,
-        createTime TEXT,
-        updateTime TEXT,
-        deleteFlag INTEGER DEFAULT 0,
-        userId INTEGER,
-        parentUId TEXT,
-        name TEXT,
-        "order" INTEGER DEFAULT 0
-      )
-    ''');
-
     // 创建数据检查记录表
     await db.execute('''
       CREATE TABLE DataInspectionRecord(
@@ -116,7 +87,7 @@ class AppDatabase {
         createTime TEXT,
         updateTime TEXT,
         deleteFlag INTEGER DEFAULT 0,
-        dataInsepectionClassificationUid TEXT,
+        userName TEXT,
         photo BLOB,
         inspectionTime TEXT,
         location TEXT,
@@ -173,11 +144,6 @@ class AppDatabase {
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_collection_record_delete 
       ON DataCollectionRecord(deleteFlag)
-    ''');
-
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_collection_record_classification 
-      ON DataCollectionRecord(dataCollectionClassificationUId)
     ''');
 
     // 数据采集包索引
@@ -532,61 +498,11 @@ class AppDatabase {
 
   // ==================== 数据采集记录查询 ====================
 
-  /// 查询数据采集记录（支持分页）
-  Future<List<DataCollectionRecordEntity>> queryDataCollectionRecords({
-    DateTime? startTime,
-    DateTime? endTime,
-    String? searchKeyword,
-    int page = 0,
-    int pageSize = 20,
-  }) async {
-    List<String> whereConditions = [];
-    List<dynamic> whereArgs = [];
-
-    if (startTime != null) {
-      whereConditions.add('createTime >= ?');
-      whereArgs.add(startTime.toIso8601String());
-    }
-
-    if (endTime != null) {
-      whereConditions.add('createTime <= ?');
-      whereArgs.add(endTime.toIso8601String());
-    }
-
-    if (searchKeyword != null && searchKeyword.trim().isNotEmpty) {
-      whereConditions.add('dataCollectionClassificationUId LIKE ?');
-      whereArgs.add('%${searchKeyword.trim()}%');
-    }
-
-    whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
-
-    final whereClause =
-        whereConditions.isNotEmpty ? whereConditions.join(' AND ') : null;
-
-    final records = await getDataCollectionRecordsPaged(
-      where: whereClause,
-      whereArgs: whereArgs.isNotEmpty ? whereArgs : null,
-      page: page,
-      pageSize: pageSize,
-    );
-
-    // 为每条记录加载子数据
-    for (var record in records) {
-      record.packets = await getDataCollectionPackets(
-        where:
-            'dataCollectionRecordUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
-        whereArgs: [record.uid],
-      );
-    }
-
-    return records;
-  }
-
-  // 仅查询记录基本信息（不带 packets）
+  // 仅查询记录基本信息（支持分页）（不带 packets）
   Future<List<DataCollectionRecordEntity>> queryDataCollectionRecordsBasic({
+    String? strUserName,
     DateTime? startTime,
     DateTime? endTime,
-    String? searchKeyword,
     int page = 0,
     int pageSize = 20,
   }) async {
@@ -603,9 +519,9 @@ class AppDatabase {
       whereArgs.add(endTime.toIso8601String());
     }
 
-    if (searchKeyword != null && searchKeyword.trim().isNotEmpty) {
-      whereConditions.add('dataCollectionClassificationUId LIKE ?');
-      whereArgs.add('%${searchKeyword.trim()}%');
+    if (strUserName != null && strUserName.isNotEmpty) {
+      whereConditions.add('userName is ?');
+      whereArgs.add(strUserName);
     }
 
     whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
@@ -643,9 +559,9 @@ class AppDatabase {
 
   /// 获取数据采集记录总数
   Future<int> getDataCollectionRecordsCount({
+    String? strUserName,
     DateTime? startTime,
     DateTime? endTime,
-    String? searchKeyword,
   }) async {
     List<String> whereConditions = [];
     List<dynamic> whereArgs = [];
@@ -660,9 +576,9 @@ class AppDatabase {
       whereArgs.add(endTime.toIso8601String());
     }
 
-    if (searchKeyword != null && searchKeyword.trim().isNotEmpty) {
-      whereConditions.add('dataCollectionClassificationUId LIKE ?');
-      whereArgs.add('%${searchKeyword.trim()}%');
+    if (strUserName != null && strUserName.isNotEmpty) {
+      whereConditions.add('userName is ?');
+      whereArgs.add(strUserName);
     }
 
     whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
@@ -928,66 +844,6 @@ class AppDatabase {
     return maps.map((map) => DataInspectionPacketEntity.fromMap(map)).toList();
   }
 
-  // ==================== 数据采集分类相关 ====================
-
-  Future<int> insertDataCollectionClassification(
-    DataCollectionClassificationEntity entity,
-  ) async {
-    return await insert('DataCollectionClassification', entity.toMap());
-  }
-
-  Future<List<DataCollectionClassificationEntity>>
-      getDataCollectionClassifications({
-    String? where,
-    List<dynamic>? whereArgs,
-  }) async {
-    final maps = await query(
-      'DataCollectionClassification',
-      where: where,
-      whereArgs: whereArgs,
-    );
-    return maps
-        .map((map) => DataCollectionClassificationEntity.fromMap(map))
-        .toList();
-  }
-
-  Future<DataCollectionClassificationEntity?>
-      getFirstDataCollectionClassification({
-    String? where,
-    List<dynamic>? whereArgs,
-  }) async {
-    final maps = await query(
-      'DataCollectionClassification',
-      where: where,
-      whereArgs: whereArgs,
-      limit: 1,
-    );
-
-    if (maps.isNotEmpty) {
-      return DataCollectionClassificationEntity.fromMap(maps.first);
-    }
-    return null;
-  }
-
-  Future<int> updateDataCollectionClassification(
-    DataCollectionClassificationEntity entity,
-  ) async {
-    return await update(
-      'DataCollectionClassification',
-      entity.toMap(),
-      where: 'uid = ?',
-      whereArgs: [entity.uid],
-    );
-  }
-
-  Future<int> deleteDataCollectionClassification(String uid) async {
-    return await delete(
-      'DataCollectionClassification',
-      where: 'uid = ?',
-      whereArgs: [uid],
-    );
-  }
-
   // ==================== 数据采集数据包相关 ====================
 
   Future<int> insertDataCollectionPacket(
@@ -1090,66 +946,6 @@ class AppDatabase {
     }
 
     await batch.commit(noResult: true);
-  }
-
-  // ==================== 数据检查分类相关 ====================
-
-  Future<int> insertDataInspectionClassification(
-    DataInspectionClassificationEntity entity,
-  ) async {
-    return await insert('DataInspectionClassification', entity.toMap());
-  }
-
-  Future<List<DataInspectionClassificationEntity>>
-      getDataInspectionClassifications({
-    String? where,
-    List<dynamic>? whereArgs,
-  }) async {
-    final maps = await query(
-      'DataInspectionClassification',
-      where: where,
-      whereArgs: whereArgs,
-    );
-    return maps
-        .map((map) => DataInspectionClassificationEntity.fromMap(map))
-        .toList();
-  }
-
-  Future<DataInspectionClassificationEntity?>
-      getFirstDataInspectionClassifications({
-    String? where,
-    List<dynamic>? whereArgs,
-  }) async {
-    final maps = await query(
-      'DataInspectionClassification',
-      where: where,
-      whereArgs: whereArgs,
-      limit: 1,
-    );
-
-    if (maps.isNotEmpty) {
-      return DataInspectionClassificationEntity.fromMap(maps.first);
-    }
-    return null;
-  }
-
-  Future<int> updateDataInspectionClassification(
-    DataInspectionClassificationEntity entity,
-  ) async {
-    return await update(
-      'DataInspectionClassification',
-      entity.toMap(),
-      where: 'uid = ?',
-      whereArgs: [entity.uid],
-    );
-  }
-
-  Future<int> deleteDataInspectionClassification(String uid) async {
-    return await delete(
-      'DataInspectionClassification',
-      where: 'uid = ?',
-      whereArgs: [uid],
-    );
   }
 
   // ==================== 数据检查数据包相关 ====================
@@ -1384,8 +1180,7 @@ class AppDatabase {
             ? DateTime.parse(recordMap['updateTime'] as String)
             : null,
         deleteFlag: recordMap['deleteFlag'] as int?,
-        dataInsepectionClassificationUid:
-            recordMap['dataInsepectionClassificationUid'] as String?,
+        userName: recordMap['userName'] as String?,
         photo: recordMap['photo'] as Uint8List?,
         inspectionTime: recordMap['inspectionTime'] != null
             ? DateTime.parse(recordMap['inspectionTime'] as String)
