@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/config/running_section_provider.dart';
 import '../../../../services/data/data_processor.dart';
 import 'package:provider/provider.dart';
 
@@ -38,6 +39,8 @@ class _InspectionPageState extends State<InspectionPage>
   @override
   Widget build(BuildContext context) {
     final lang = context.watch<DownloadLanguageProvider>();
+    final running = context.read<RunningSectionProvider>();
+
     // 3. 这里就是“提供 ChangeNotifierProvider” 的地方
     // 我们用它来包裹整个页面的UI
     return ChangeNotifierProvider(
@@ -58,9 +61,13 @@ class _InspectionPageState extends State<InspectionPage>
           builder: (context, vm, child) {
             // 使用 ViewModel 中的 currentInspection
             // 如果没有历史的巡检记录，则显示创建巡检按钮否则直接显示巡检页面
-            return vm.currentInspection == null
-                ? _buildInitialView(vm)
-                : _buildInspectionView(vm);
+            if (vm.currentInspection == null) {
+              running.setIsInspection(false);
+              return _buildInitialView(vm);
+            } else {
+              running.setIsInspection(true);
+              return _buildInspectionView(vm);
+            }
           },
         ),
       ),

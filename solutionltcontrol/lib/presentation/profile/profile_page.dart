@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/presentation/common/user_utils.dart';
 import 'widgets/setting_section_current_theme_dialog.dart';
@@ -48,63 +49,58 @@ class _ProfilePageState extends State<ProfilePage> {
     // 使用 Consumer4 来同时监听四个不同的 Provider。
     // 当 UserProvider, LanguageProvider, ThemeProvider 或 ConfigProvider 中的任何一个
     // 调用了 notifyListeners() 时，这个 builder 函数就会被重新执行，从而更新UI。
-    return Consumer5<
-      UserProvider,
-      DownloadLanguageProvider,
-      ThemeProvider,
-      DownloadConfigProvider,
-      UserConfigProvider
-    >(
-      builder:
-          (
-            context,
-            userProvider,
-            languageProvider,
-            themeProvider,
-            configProvider,
-            configUserProvider,
-            child,
-          ) {
-            //读取当前支持的设备数量
-            _deviceQuantity = configUserProvider.getDeviceQuantity();
+    return Consumer6<UserProvider, DownloadLanguageProvider, ThemeProvider,
+        DownloadConfigProvider, UserConfigProvider, RunningSectionProvider>(
+      builder: (
+        context,
+        userProvider,
+        languageProvider,
+        themeProvider,
+        configProvider,
+        configUserProvider,
+        runningSectionProvider,
+        child,
+      ) {
+        //读取当前支持的设备数量
+        _deviceQuantity = configUserProvider.getDeviceQuantity();
 
-            // 使用 Padding 作为根布局，为整个页面提供边距。
-            return Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 顶部区域：显示用户信息或登录提示。
-                  _buildUserInfoCard(userProvider, languageProvider),
-                  const SizedBox(height: 16),
+        // 使用 Padding 作为根布局，为整个页面提供边距。
+        return Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 顶部区域：显示用户信息或登录提示。
+              _buildUserInfoCard(userProvider, languageProvider),
+              const SizedBox(height: 16),
 
-                  // 中间区域：包含所有设置选项的滚动列表。
-                  Expanded(
-                    child: ListView(
-                      children: [
-                        // “设置”部分，包含语言、配置、主题等。
-                        _buildSettingSection(
-                          userProvider,
-                          configProvider,
-                          languageProvider,
-                          themeProvider,
-                          configUserProvider,
-                        ),
-                        const SizedBox(height: 16),
+              // 中间区域：包含所有设置选项的滚动列表。
+              Expanded(
+                child: ListView(
+                  children: [
+                    // “设置”部分，包含语言、配置、主题等。
+                    _buildSettingSection(
+                        userProvider,
+                        configProvider,
+                        languageProvider,
+                        themeProvider,
+                        configUserProvider,
+                        runningSectionProvider),
+                    const SizedBox(height: 16),
 
-                        // “其他”部分，包含关于和退出登录。
-                        _buildOtherSection(
-                          userProvider,
-                          languageProvider,
-                          configUserProvider,
-                        ),
-                      ],
+                    // “其他”部分，包含关于和退出登录。
+                    _buildOtherSection(
+                      userProvider,
+                      languageProvider,
+                      configUserProvider,
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            );
-          },
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -140,8 +136,8 @@ class _ProfilePageState extends State<ProfilePage> {
                 userProvider.isLoggedIn && userProvider.username != null
                     ? userProvider.username!
                     : userProvider.isLoggedIn
-                    ? languageProvider.translate('logged_in_user')
-                    : languageProvider.translate('not_logged_in'),
+                        ? languageProvider.translate('logged_in_user')
+                        : languageProvider.translate('not_logged_in'),
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),
@@ -174,6 +170,7 @@ class _ProfilePageState extends State<ProfilePage> {
     DownloadLanguageProvider languageProvider,
     ThemeProvider themeProvider,
     UserConfigProvider userConfigProvider,
+    RunningSectionProvider runningSectionProvider,
   ) {
     return Card(
       child: Column(
@@ -202,9 +199,7 @@ class _ProfilePageState extends State<ProfilePage> {
           if (userProvider.isLoggedIn) ...[
             // 启用巡检的功能
             _buildSettingSectionUseInspection(
-              languageProvider,
-              userConfigProvider,
-            ),
+                languageProvider, userConfigProvider, runningSectionProvider),
             const Divider(),
             // 数据同步开关。
             _buildSettingSectionDataSync(languageProvider, userConfigProvider),
@@ -337,9 +332,9 @@ class _ProfilePageState extends State<ProfilePage> {
 
   //启用或者不启用巡检
   Widget _buildSettingSectionUseInspection(
-    DownloadLanguageProvider languageProvider,
-    UserConfigProvider configUserProvider,
-  ) {
+      DownloadLanguageProvider languageProvider,
+      UserConfigProvider configUserProvider,
+      RunningSectionProvider runningSectionProvider) {
     return ListTile(
       title: Text(languageProvider.translate('enable_inspection')),
       trailing: FutureBuilder<bool>(
@@ -354,6 +349,14 @@ class _ProfilePageState extends State<ProfilePage> {
               return Switch(
                 value: enabled,
                 onChanged: (bool value) async {
+                  // 仅当试图关闭且当前处于巡检中时拦截
+                  if (!value &&
+                      runningSectionProvider.getIsInspection() == true) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('巡检进行中，无法关闭')),
+                    );
+                    return; // 不更新状态、不持久化
+                  }
                   // 更新局部UI状态。
                   setState(() => enabled = value);
                   // 将新值持久化到 AppConfig 中。
