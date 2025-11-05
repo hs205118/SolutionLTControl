@@ -10,7 +10,22 @@ import '../../data/entity/data_inspection_packet_entity.dart';
 import '../../data/entity/data_inspection_point_entity.dart';
 import '../../data/entity/data_inspection_record_entity.dart';
 
-//1.
+//1. 我们查询采集或者巡检的record记录的时候，会传入userName参数，用来做不同用户的数据管理
+//(1) 如果userName为空，则查询记录中userName为空的所有记录
+//(2) 如果userName不为空，则查询记录中userName等于传入值的所有记录，并且加上userName is null的记录
+
+//2. 我们的数据要与服务器做同步，上传和下载（用户无感）
+//(1) 上传： 当用户创建采集或者巡检记录（用户点击了完成巡检的才上传）的时候，我们会将数据上传到服务器
+//(2) 下载： 当用户登录的时候，我们会从服务器下载最新的数据到本地数据库
+//(3) 数据冲突处理： 服务器数据优先，下载的数据覆盖本地数据
+//(4) 要考虑我们的软件有时候没有网络所以导致没有做数据同步，所以我们要在用户登录成功后，做数据同步操作
+//(5) 要考虑我们的数据在本地删除或者服务器做了删除操作，都要处理相关的可能性
+
+//3. 我们的采集数据是可能用户没有登陆的，即userName为空的时候
+//(1) 当我们用户登陆的时候，会执行一个操作，将当前userName为空的记录，全部改为当前登陆用户的userName
+
+//4. 希望优化当前类
+//(1) 封装有些相同的查询条件，避免重复代码。譬如createTime范围查询，userName查询等
 
 /// 数据库操作类 - 优化版本
 ///
@@ -624,6 +639,7 @@ class AppDatabase {
   /// 查询巡检记录（支持分页）
   ///
   Future<List<DataInspectionRecordEntity>> queryDataInspectionRecordsBasic({
+    String? strUserName,
     DateTime? startTime,
     DateTime? endTime,
     String? searchKeyword,
