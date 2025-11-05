@@ -89,11 +89,8 @@ class _ProfilePageState extends State<ProfilePage> {
                     const SizedBox(height: 16),
 
                     // “其他”部分，包含关于和退出登录。
-                    _buildOtherSection(
-                      userProvider,
-                      languageProvider,
-                      configUserProvider,
-                    ),
+                    _buildOtherSection(userProvider, languageProvider,
+                        configUserProvider, runningSectionProvider),
                   ],
                 ),
               ),
@@ -353,7 +350,9 @@ class _ProfilePageState extends State<ProfilePage> {
                   if (!value &&
                       runningSectionProvider.getIsInspection() == true) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('巡检进行中，无法关闭')),
+                      SnackBar(
+                          content: Text(languageProvider
+                              .translate("limit_inspection_shutdown"))),
                     );
                     return; // 不更新状态、不持久化
                   }
@@ -542,10 +541,10 @@ class _ProfilePageState extends State<ProfilePage> {
 
   /// 构建“其他”部分的UI，包含“关于”和“退出登录”。
   Widget _buildOtherSection(
-    UserProvider userProvider,
-    DownloadLanguageProvider languageProvider,
-    UserConfigProvider userConfigProvider,
-  ) {
+      UserProvider userProvider,
+      DownloadLanguageProvider languageProvider,
+      UserConfigProvider userConfigProvider,
+      RunningSectionProvider runningSectionProvider) {
     return Card(
       child: Column(
         children: [
@@ -559,18 +558,24 @@ class _ProfilePageState extends State<ProfilePage> {
           if (userProvider.isLoggedIn) ...[
             const Divider(),
             ListTile(
-              leading: const Icon(Icons.logout, color: Colors.red),
-              title: Text(
-                languageProvider.translate('logout'),
-                style: const TextStyle(color: Colors.red),
-              ),
-              trailing: const Icon(Icons.arrow_forward_ios),
-              onTap: () => _showLogoutDialog(
-                userProvider,
-                languageProvider,
-                userConfigProvider,
-              ),
-            ),
+                leading: const Icon(Icons.logout, color: Colors.red),
+                title: Text(
+                  languageProvider.translate('logout'),
+                  style: const TextStyle(color: Colors.red),
+                ),
+                trailing: const Icon(Icons.arrow_forward_ios),
+                onTap: () {
+                  if (runningSectionProvider.getIsInspection() == true) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                          content: Text(languageProvider
+                              .translate("limit_inspection_logout"))),
+                    );
+                    return; // 不更新状态、不持久化
+                  }
+                  _showLogoutDialog(userProvider, languageProvider,
+                      userConfigProvider, runningSectionProvider);
+                }),
           ],
         ],
       ),
@@ -617,10 +622,10 @@ class _ProfilePageState extends State<ProfilePage> {
 
   /// 显示确认退出登录的对话框。
   void _showLogoutDialog(
-    UserProvider userProvider,
-    DownloadLanguageProvider languageProvider,
-    UserConfigProvider userConfigProvider,
-  ) {
+      UserProvider userProvider,
+      DownloadLanguageProvider languageProvider,
+      UserConfigProvider userConfigProvider,
+      RunningSectionProvider runningSectionProvider) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
