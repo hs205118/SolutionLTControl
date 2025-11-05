@@ -110,32 +110,26 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
     );
 
     if (picked != null) {
-      final TimeOfDay? timePicked = await showTimePicker(
-        context: context,
-        initialTime: TimeOfDay.now(),
+      final selectedDateTime = DateTime(
+        picked.year,
+        picked.month,
+        picked.day,
+        isStartTime ? 0 : 23,
+        isStartTime ? 0 : 59,
+        isStartTime ? 0 : 59,
       );
 
-      if (timePicked != null) {
-        final selectedDateTime = DateTime(
-          picked.year,
-          picked.month,
-          picked.day,
-          timePicked.hour,
-          timePicked.minute,
-        );
-
-        setState(() {
-          if (isStartTime) {
-            startTime = selectedDateTime;
-            startTimeController.text =
-                '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')} ${timePicked.format(context)}';
-          } else {
-            endTime = selectedDateTime;
-            endTimeController.text =
-                '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')} ${timePicked.format(context)}';
-          }
-        });
-      }
+      setState(() {
+        if (isStartTime) {
+          startTime = selectedDateTime;
+          startTimeController.text =
+              '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+        } else {
+          endTime = selectedDateTime;
+          endTimeController.text =
+              '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+        }
+      });
     }
   }
 
@@ -287,8 +281,8 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
   }
 
   Future<void> deleteSelected() async {
+    final lang = context.read<DownloadLanguageProvider>();
     if (selectedItems.isEmpty) {
-      final lang = context.read<DownloadLanguageProvider>();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(lang.translate('report.please_select_data_to_delete')),
@@ -300,7 +294,6 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (context) {
-        final lang = context.read<DownloadLanguageProvider>();
         return AlertDialog(
           title: Text(lang.translate('report.confirm_delete')),
           content: Text(
@@ -328,14 +321,12 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
         await deleteRecords(selectedItems.toList());
         await queryData();
         if (mounted) {
-          final lang = context.read<DownloadLanguageProvider>();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(lang.translate('report.delete_success'))),
           );
         }
       } catch (e) {
         if (mounted) {
-          final lang = context.read<DownloadLanguageProvider>();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
@@ -349,10 +340,11 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
   }
 
   Future<void> deleteSingleRecord(T item) async {
+    final lang = context.read<DownloadLanguageProvider>();
+
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (context) {
-        final lang = context.read<DownloadLanguageProvider>();
         return AlertDialog(
           title: Text(lang.translate('report.confirm_delete')),
           content: Text(lang.translate('report.confirm_delete_single')),
@@ -376,14 +368,12 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
         await deleteRecords([getItemUid(item)]);
         await queryData();
         if (mounted) {
-          final lang = context.read<DownloadLanguageProvider>();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(lang.translate('report.delete_success'))),
           );
         }
       } catch (e) {
         if (mounted) {
-          final lang = context.read<DownloadLanguageProvider>();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
@@ -399,8 +389,11 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
   void onSelectionChanged() {
     setState(() {
       // 当有选中项时自动展开查询面板
+      //如果没有选中则收起查询面板
       if (selectedItems.isNotEmpty && !isQueryPanelExpanded) {
         isQueryPanelExpanded = true;
+      } else if (selectedItems.isEmpty && isQueryPanelExpanded) {
+        isQueryPanelExpanded = false;
       }
     });
   }
