@@ -30,11 +30,11 @@ import '../../data/entity/data_inspection_record_entity.dart';
 /// 数据库操作类 - 优化版本
 ///
 /// 优化要点：
-/// 1. 修正表名为实际创建的表名
-/// 2. 添加索引以提升查询性能
-/// 3. 实现数据归档机制
-/// 4. 添加数据清理策略
-/// 5. 优化查询逻辑
+/// 1. 修复 userName 查询逻辑
+/// 2. 封装通用查询条件构建器
+/// 3. 添加数据同步相关方法
+/// 4. 添加用户登录时的数据归属转移
+/// 5. 优化代码复用性
 class AppDatabase {
   static final AppDatabase _instance = AppDatabase._internal();
   static Database? _database;
@@ -60,7 +60,7 @@ class AppDatabase {
 
     return await openDatabase(
       path,
-      version: 2, // 升级版本以添加索引
+      version: 2,
       onCreate: _createTables,
       onUpgrade: _onUpgrade,
     );
@@ -74,7 +74,9 @@ class AppDatabase {
         createTime TEXT,
         updateTime TEXT,
         deleteFlag INTEGER DEFAULT 0,
-        userName TEXT
+        userName TEXT,
+        syncStatus INTEGER DEFAULT 0,
+        serverUpdateTime TEXT
       )
     ''');
 
@@ -109,7 +111,9 @@ class AppDatabase {
         inspecetionPerson TEXT,
         inspecetionName TEXT,
         inspecetionMark TEXT,
-        inspectionStatue INTEGER DEFAULT 0
+        inspectionStatue INTEGER DEFAULT 0,
+        syncStatus INTEGER DEFAULT 0,
+        serverUpdateTime TEXT
       )
     ''');
 
@@ -157,19 +161,19 @@ class AppDatabase {
     ''');
 
     await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_collection_record_delete 
-      ON DataCollectionRecord(deleteFlag)
+      CREATE INDEX IF NOT EXISTS idx_collection_record_user 
+      ON DataCollectionRecord(userName)
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_collection_record_sync 
+      ON DataCollectionRecord(syncStatus)
     ''');
 
     // 数据采集包索引
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_collection_packet_record 
       ON DataCollectionPacket(dataCollectionRecordUId)
-    ''');
-
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_collection_packet_delete 
-      ON DataCollectionPacket(deleteFlag)
     ''');
 
     // 巡检记录索引
@@ -179,13 +183,18 @@ class AppDatabase {
     ''');
 
     await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_inspection_record_user 
+      ON DataInspectionRecord(userName)
+    ''');
+
+    await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_inspection_record_statue 
       ON DataInspectionRecord(inspectionStatue)
     ''');
 
     await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_inspection_record_delete 
-      ON DataInspectionRecord(deleteFlag)
+      CREATE INDEX IF NOT EXISTS idx_inspection_record_sync 
+      ON DataInspectionRecord(syncStatus)
     ''');
 
     // 巡检点索引
@@ -194,18 +203,13 @@ class AppDatabase {
       ON DataInspectionPoint(dataInspectionRecordUId)
     ''');
 
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_inspection_point_order 
-      ON DataInspectionPoint(pointOrder ASC)
-    ''');
-
     // 巡检包索引
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_inspection_packet_point 
       ON DataInspectionPacket(dataInspectionPointUId)
     ''');
 
-    // 组合索引：用于常见的多条件查询
+    // 组合索引
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_inspection_record_composite 
       ON DataInspectionRecord(deleteFlag, inspectionStatue, inspectionTime DESC)
@@ -215,9 +219,110 @@ class AppDatabase {
   /// 数据库升级处理
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
-      // 从版本1升级到版本2：添加索引
+      // 添加同步状态字段
+      try {
+        await db.execute(
+            'ALTER TABLE DataCollectionRecord ADD COLUMN syncStatus INTEGER DEFAULT 0');
+        await db.execute(
+            'ALTER TABLE DataCollectionRecord ADD COLUMN serverUpdateTime TEXT');
+      } catch (e) {
+        debugPrint('添加 DataCollectionRecord 同步字段失败: $e');
+      }
+
+      try {
+        await db.execute(
+            'ALTER TABLE DataInspectionRecord ADD COLUMN syncStatus INTEGER DEFAULT 0');
+        await db.execute(
+            'ALTER TABLE DataInspectionRecord ADD COLUMN serverUpdateTime TEXT');
+      } catch (e) {
+        debugPrint('添加 DataInspectionRecord 同步字段失败: $e');
+      }
+
       await _createIndexes(db);
     }
+  }
+
+  // ==================== 通用查询条件构建器 ====================
+
+  /// 构建 userName 查询条件
+  /// 规则：
+  /// - 如果 userName 为空，查询 userName IS NULL 的记录
+  /// - 如果 userName 不为空，查询 userName = ? OR userName IS NULL 的记录
+  QueryCondition _buildUserNameCondition(String? userName) {
+    if (userName == null || userName.isEmpty) {
+      return QueryCondition(
+        where: 'userName IS NULL',
+        args: [],
+      );
+    } else {
+      return QueryCondition(
+        where: '(userName = ? OR userName IS NULL)',
+        args: [userName],
+      );
+    }
+  }
+
+  /// 构建时间范围查询条件
+  QueryCondition _buildTimeRangeCondition({
+    required String timeColumn,
+    DateTime? startTime,
+    DateTime? endTime,
+  }) {
+    List<String> conditions = [];
+    List<dynamic> args = [];
+
+    if (startTime != null) {
+      conditions.add('$timeColumn >= ?');
+      args.add(startTime.toIso8601String());
+    }
+
+    if (endTime != null) {
+      conditions.add('$timeColumn <= ?');
+      args.add(endTime.toIso8601String());
+    }
+
+    return QueryCondition(
+      where: conditions.isNotEmpty ? conditions.join(' AND ') : null,
+      args: args,
+    );
+  }
+
+  /// 构建删除标记查询条件
+  QueryCondition _buildDeleteFlagCondition() {
+    return QueryCondition(
+      where: '(deleteFlag IS NULL OR deleteFlag = 0)',
+      args: [],
+    );
+  }
+
+  /// 构建关键词搜索条件（用于巡检记录）
+  QueryCondition _buildSearchCondition(String? searchKeyword) {
+    if (searchKeyword == null || searchKeyword.trim().isEmpty) {
+      return QueryCondition(where: null, args: []);
+    }
+
+    final keyword = '%${searchKeyword.trim()}%';
+    return QueryCondition(
+      where:
+          '(inspecetionName LIKE ? OR inspecetionPerson LIKE ? OR inspecetionMark LIKE ?)',
+      args: [keyword, keyword, keyword],
+    );
+  }
+
+  /// 合并多个查询条件
+  QueryCondition _combineConditions(List<QueryCondition> conditions) {
+    final validConditions = conditions
+        .where((c) => c.where != null && c.where!.isNotEmpty)
+        .toList();
+
+    if (validConditions.isEmpty) {
+      return QueryCondition(where: null, args: []);
+    }
+
+    return QueryCondition(
+      where: validConditions.map((c) => '(${c.where})').join(' AND '),
+      args: validConditions.expand((c) => c.args).toList(),
+    );
   }
 
   // ==================== 通用增删改查方法 ====================
@@ -267,253 +372,290 @@ class AppDatabase {
     return await db.delete(tableName, where: where, whereArgs: whereArgs);
   }
 
-  // ==================== 数据归档与清理 ====================
+  // ==================== 用户登录时的数据处理 ====================
 
-  /// 归档旧数据（将超过指定天数的数据标记为已删除）
-  ///
-  /// [days] 保留最近多少天的数据，默认90天
-  /// [hardDelete] 是否硬删除，默认false（软删除）
-  Future<int> archiveOldCollectionRecords({
-    int days = 90,
-    bool hardDelete = false,
-  }) async {
-    final db = await database;
-    final cutoffDate = DateTime.now().subtract(Duration(days: days));
-    final cutoffTime = cutoffDate.toIso8601String();
-
-    if (hardDelete) {
-      // 硬删除：先删除关联数据，再删除记录
-      final records = await db.query(
-        'DataCollectionRecord',
-        columns: ['uid'],
-        where: 'createTime < ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
-        whereArgs: [cutoffTime],
-      );
-
-      int deletedCount = 0;
-      for (var record in records) {
-        final uid = record['uid'] as String;
-
-        // 删除关联的数据包
-        await db.delete(
-          'DataCollectionPacket',
-          where: 'dataCollectionRecordUId = ?',
-          whereArgs: [uid],
-        );
-
-        // 删除记录
-        await db.delete(
-          'DataCollectionRecord',
-          where: 'uid = ?',
-          whereArgs: [uid],
-        );
-
-        deletedCount++;
-      }
-
-      return deletedCount;
-    } else {
-      // 软删除：只标记为已删除
-      return await db.update(
-        'DataCollectionRecord',
-        {'deleteFlag': 1, 'updateTime': DateTime.now().toIso8601String()},
-        where: 'createTime < ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
-        whereArgs: [cutoffTime],
-      );
+  /// 用户登录时，将未登录用户（userName为空）的数据转移到当前用户
+  Future<int> transferAnonymousDataToUser(String userName) async {
+    if (userName.isEmpty) {
+      throw ArgumentError('userName 不能为空');
     }
+
+    final db = await database;
+    int totalTransferred = 0;
+
+    await db.transaction((txn) async {
+      // 转移数据采集记录
+      final collectionCount = await txn.update(
+        'DataCollectionRecord',
+        {
+          'userName': userName,
+          'updateTime': DateTime.now().toIso8601String(),
+        },
+        where: 'userName IS NULL AND (deleteFlag IS NULL OR deleteFlag = 0)',
+      );
+      totalTransferred += collectionCount;
+
+      // 转移巡检记录
+      final inspectionCount = await txn.update(
+        'DataInspectionRecord',
+        {
+          'userName': userName,
+          'updateTime': DateTime.now().toIso8601String(),
+        },
+        where: 'userName IS NULL AND (deleteFlag IS NULL OR deleteFlag = 0)',
+      );
+      totalTransferred += inspectionCount;
+    });
+
+    debugPrint('已将 $totalTransferred 条匿名记录转移到用户: $userName');
+    return totalTransferred;
   }
 
-  /// 归档旧的巡检记录
-  Future<int> archiveOldInspectionRecords({
-    int days = 90,
-    bool hardDelete = false,
-  }) async {
-    final db = await database;
-    final cutoffDate = DateTime.now().subtract(Duration(days: days));
-    final cutoffTime = cutoffDate.toIso8601String();
+  // ==================== 数据同步相关方法 ====================
 
-    if (hardDelete) {
-      final records = await db.query(
-        'DataInspectionRecord',
-        columns: ['uid'],
-        where: 'inspectionTime < ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
-        whereArgs: [cutoffTime],
-      );
+  /// 获取需要上传的数据采集记录（syncStatus = 0 且已完成的）
+  Future<List<DataCollectionRecordEntity>> getUnsyncedCollectionRecords(
+    String? userName,
+  ) async {
+    final userCondition = _buildUserNameCondition(userName);
+    final deleteCondition = _buildDeleteFlagCondition();
 
-      int deletedCount = 0;
-      for (var record in records) {
-        final uid = record['uid'] as String;
-        await _hardDeleteInspectionRecord(uid);
-        deletedCount++;
-      }
+    final combined = _combineConditions([
+      userCondition,
+      deleteCondition,
+      QueryCondition(where: 'syncStatus = 0', args: []),
+    ]);
 
-      return deletedCount;
-    } else {
-      return await db.update(
-        'DataInspectionRecord',
-        {'deleteFlag': 1, 'updateTime': DateTime.now().toIso8601String()},
-        where: 'inspectionTime < ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
-        whereArgs: [cutoffTime],
-      );
-    }
+    final records = await getDataCollectionRecords(
+      where: combined.where,
+      whereArgs: combined.args,
+    );
+
+    return records;
   }
 
-  /// 硬删除巡检记录及其关联数据
-  Future<void> _hardDeleteInspectionRecord(String inspectionId) async {
+  /// 获取需要上传的巡检记录（syncStatus = 0 且状态为已完成的）
+  Future<List<DataInspectionRecordEntity>> getUnsyncedInspectionRecords(
+    String? userName,
+  ) async {
+    final userCondition = _buildUserNameCondition(userName);
+    final deleteCondition = _buildDeleteFlagCondition();
+
+    final combined = _combineConditions([
+      userCondition,
+      deleteCondition,
+      QueryCondition(
+          where: 'syncStatus = 0 AND inspectionStatue = 1', args: []),
+    ]);
+
+    final maps = await query(
+      'DataInspectionRecord',
+      where: combined.where,
+      whereArgs: combined.args,
+      orderBy: 'inspectionTime DESC',
+    );
+
+    return maps.map((map) => DataInspectionRecordEntity.fromMap(map)).toList();
+  }
+
+  /// 标记数据采集记录为已同步
+  Future<void> markCollectionRecordAsSynced(
+    String uid,
+    String? serverUpdateTime,
+  ) async {
+    await update(
+      'DataCollectionRecord',
+      {
+        'syncStatus': 1,
+        'serverUpdateTime': serverUpdateTime,
+        'updateTime': DateTime.now().toIso8601String(),
+      },
+      where: 'uid = ?',
+      whereArgs: [uid],
+    );
+  }
+
+  /// 标记巡检记录为已同步
+  Future<void> markInspectionRecordAsSynced(
+    String uid,
+    String? serverUpdateTime,
+  ) async {
+    await update(
+      'DataInspectionRecord',
+      {
+        'syncStatus': 1,
+        'serverUpdateTime': serverUpdateTime,
+        'updateTime': DateTime.now().toIso8601String(),
+      },
+      where: 'uid = ?',
+      whereArgs: [uid],
+    );
+  }
+
+  /// 从服务器同步数据到本地（覆盖策略）
+  Future<void> syncCollectionRecordFromServer(
+    DataCollectionRecordEntity record,
+    List<DataCollectionPacketEntity> packets,
+  ) async {
     final db = await database;
 
     await db.transaction((txn) async {
-      // 1. 获取所有测试点
-      final testPoints = await txn.query(
-        'DataInspectionPoint',
-        columns: ['uid'],
-        where: 'dataInspectionRecordUId = ?',
-        whereArgs: [inspectionId],
+      // 检查本地是否存在
+      final existing = await txn.query(
+        'DataCollectionRecord',
+        where: 'uid = ?',
+        whereArgs: [record.uid],
       );
 
-      // 2. 删除所有测试数据
-      for (var point in testPoints) {
-        await txn.delete(
-          'DataInspectionPacket',
-          where: 'dataInspectionPointUId = ?',
-          whereArgs: [point['uid']],
+      if (existing.isNotEmpty) {
+        // 更新记录
+        await txn.update(
+          'DataCollectionRecord',
+          {
+            ...record.toMap(),
+            'syncStatus': 1,
+            'updateTime': DateTime.now().toIso8601String(),
+          },
+          where: 'uid = ?',
+          whereArgs: [record.uid],
         );
+
+        // 删除旧的 packets
+        await txn.delete(
+          'DataCollectionPacket',
+          where: 'dataCollectionRecordUId = ?',
+          whereArgs: [record.uid],
+        );
+      } else {
+        // 插入新记录
+        await txn.insert('DataCollectionRecord', {
+          ...record.toMap(),
+          'syncStatus': 1,
+          'updateTime': DateTime.now().toIso8601String(),
+        });
       }
 
-      // 3. 删除所有测试点
-      await txn.delete(
-        'DataInspectionPoint',
-        where: 'dataInspectionRecordUId = ?',
-        whereArgs: [inspectionId],
-      );
-
-      // 4. 删除巡检记录
-      await txn.delete(
-        'DataInspectionRecord',
-        where: 'uid = ?',
-        whereArgs: [inspectionId],
-      );
+      // 插入新的 packets
+      for (var packet in packets) {
+        await txn.insert('DataCollectionPacket', packet.toMap());
+      }
     });
   }
 
-  /// 清理已标记删除的数据（硬删除）
-  Future<Map<String, int>> cleanDeletedData() async {
+  /// 从服务器同步巡检数据到本地（覆盖策略）
+  Future<void> syncInspectionRecordFromServer(
+    DataInspectionRecordEntity record,
+    List<DataInspectionPointEntity> points,
+  ) async {
     final db = await database;
-    Map<String, int> result = {};
 
-    // 清理数据采集记录
-    final collectionRecords = await db.query(
-      'DataCollectionRecord',
-      columns: ['uid'],
-      where: 'deleteFlag = 1',
-    );
-
-    for (var record in collectionRecords) {
-      await db.delete(
-        'DataCollectionPacket',
-        where: 'dataCollectionRecordUId = ?',
-        whereArgs: [record['uid']],
-      );
-    }
-
-    result['DataCollectionPacket'] = await db.delete(
-      'DataCollectionPacket',
-      where: 'deleteFlag = 1',
-    );
-
-    result['DataCollectionRecord'] = await db.delete(
-      'DataCollectionRecord',
-      where: 'deleteFlag = 1',
-    );
-
-    // 清理巡检记录
-    final inspectionRecords = await db.query(
-      'DataInspectionRecord',
-      columns: ['uid'],
-      where: 'deleteFlag = 1',
-    );
-
-    for (var record in inspectionRecords) {
-      final points = await db.query(
-        'DataInspectionPoint',
-        columns: ['uid'],
-        where: 'dataInspectionRecordUId = ?',
-        whereArgs: [record['uid']],
+    await db.transaction((txn) async {
+      // 检查本地是否存在
+      final existing = await txn.query(
+        'DataInspectionRecord',
+        where: 'uid = ?',
+        whereArgs: [record.uid],
       );
 
-      for (var point in points) {
-        await db.delete(
-          'DataInspectionPacket',
-          where: 'dataInspectionPointUId = ?',
-          whereArgs: [point['uid']],
+      if (existing.isNotEmpty) {
+        // 更新记录
+        await txn.update(
+          'DataInspectionRecord',
+          {
+            ...record.toMap(),
+            'syncStatus': 1,
+            'updateTime': DateTime.now().toIso8601String(),
+          },
+          where: 'uid = ?',
+          whereArgs: [record.uid],
         );
+
+        // 删除旧的关联数据
+        final oldPoints = await txn.query(
+          'DataInspectionPoint',
+          columns: ['uid'],
+          where: 'dataInspectionRecordUId = ?',
+          whereArgs: [record.uid],
+        );
+
+        for (var point in oldPoints) {
+          await txn.delete(
+            'DataInspectionPacket',
+            where: 'dataInspectionPointUId = ?',
+            whereArgs: [point['uid']],
+          );
+        }
+
+        await txn.delete(
+          'DataInspectionPoint',
+          where: 'dataInspectionRecordUId = ?',
+          whereArgs: [record.uid],
+        );
+      } else {
+        // 插入新记录
+        await txn.insert('DataInspectionRecord', {
+          ...record.toMap(),
+          'syncStatus': 1,
+          'updateTime': DateTime.now().toIso8601String(),
+        });
       }
 
-      await db.delete(
-        'DataInspectionPoint',
-        where: 'dataInspectionRecordUId = ?',
-        whereArgs: [record['uid']],
+      // 插入新的 points 和 packets
+      for (var point in points) {
+        await txn.insert('DataInspectionPoint', point.toMap());
+
+        if (point.packets != null) {
+          for (var packet in point.packets!) {
+            await txn.insert('DataInspectionPacket', packet.toMap());
+          }
+        }
+      }
+    });
+  }
+
+  /// 处理服务器端删除的记录（本地也标记删除）
+  Future<void> syncDeletedCollectionRecords(List<String> deletedUids) async {
+    if (deletedUids.isEmpty) return;
+
+    final db = await database;
+    final batch = db.batch();
+    final now = DateTime.now().toIso8601String();
+
+    for (var uid in deletedUids) {
+      batch.update(
+        'DataCollectionRecord',
+        {'deleteFlag': 1, 'updateTime': now},
+        where: 'uid = ?',
+        whereArgs: [uid],
       );
     }
 
-    result['DataInspectionRecord'] = await db.delete(
-      'DataInspectionRecord',
-      where: 'deleteFlag = 1',
-    );
-
-    return result;
+    await batch.commit(noResult: true);
   }
 
-  /// 获取数据库统计信息
-  Future<Map<String, dynamic>> getDatabaseStats() async {
+  /// 处理服务器端删除的巡检记录（本地也标记删除）
+  Future<void> syncDeletedInspectionRecords(List<String> deletedUids) async {
+    if (deletedUids.isEmpty) return;
+
     final db = await database;
-    Map<String, dynamic> stats = {};
+    final batch = db.batch();
+    final now = DateTime.now().toIso8601String();
 
-    // 统计各表记录数
-    final tables = [
-      'DataCollectionRecord',
-      'DataCollectionPacket',
-      'DataInspectionRecord',
-      'DataInspectionPoint',
-      'DataInspectionPacket',
-    ];
-
-    for (var table in tables) {
-      final result = await db.rawQuery('SELECT COUNT(*) as count FROM $table');
-      stats['${table}_total'] = Sqflite.firstIntValue(result) ?? 0;
-
-      final deletedResult = await db.rawQuery(
-        'SELECT COUNT(*) as count FROM $table WHERE deleteFlag = 1',
+    for (var uid in deletedUids) {
+      batch.update(
+        'DataInspectionRecord',
+        {'deleteFlag': 1, 'updateTime': now},
+        where: 'uid = ?',
+        whereArgs: [uid],
       );
-      stats['${table}_deleted'] = Sqflite.firstIntValue(deletedResult) ?? 0;
     }
 
-    // 获取数据库文件大小
-    try {
-      Directory documentsDirectory = await getApplicationDocumentsDirectory();
-      String path = join(documentsDirectory.path, 'SolutionLTControlDB.db');
-      final file = File(path);
-      if (await file.exists()) {
-        stats['database_size_bytes'] = await file.length();
-        stats['database_size_mb'] = (await file.length()) / (1024 * 1024);
-      }
-    } catch (e) {
-      debugPrint('获取数据库大小失败: $e');
-    }
-
-    return stats;
+    await batch.commit(noResult: true);
   }
 
-  /// 执行数据库优化（VACUUM）
-  /// 注意：这个操作可能耗时较长，建议在后台执行
-  Future<void> vacuumDatabase() async {
-    final db = await database;
-    await db.execute('VACUUM');
-  }
+  // ==================== 数据采集记录查询（优化版） ====================
 
-  // ==================== 数据采集记录查询 ====================
-
-  // 仅查询记录基本信息（支持分页）（不带 packets）
+  /// 查询数据采集记录基本信息（支持分页）
   Future<List<DataCollectionRecordEntity>> queryDataCollectionRecordsBasic({
     String? strUserName,
     DateTime? startTime,
@@ -521,32 +663,23 @@ class AppDatabase {
     int page = 0,
     int pageSize = 20,
   }) async {
-    List<String> whereConditions = [];
-    List<dynamic> whereArgs = [];
+    final userCondition = _buildUserNameCondition(strUserName);
+    final timeCondition = _buildTimeRangeCondition(
+      timeColumn: 'createTime',
+      startTime: startTime,
+      endTime: endTime,
+    );
+    final deleteCondition = _buildDeleteFlagCondition();
 
-    if (startTime != null) {
-      whereConditions.add('createTime >= ?');
-      whereArgs.add(startTime.toIso8601String());
-    }
-
-    if (endTime != null) {
-      whereConditions.add('createTime <= ?');
-      whereArgs.add(endTime.toIso8601String());
-    }
-
-    if (strUserName != null && strUserName.isNotEmpty) {
-      whereConditions.add('userName is ?');
-      whereArgs.add(strUserName);
-    }
-
-    whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
-
-    final whereClause =
-        whereConditions.isNotEmpty ? whereConditions.join(' AND ') : null;
+    final combined = _combineConditions([
+      userCondition,
+      timeCondition,
+      deleteCondition,
+    ]);
 
     final records = await getDataCollectionRecordsPaged(
-      where: whereClause,
-      whereArgs: whereArgs.isNotEmpty ? whereArgs : null,
+      where: combined.where,
+      whereArgs: combined.args,
       page: page,
       pageSize: pageSize,
     );
@@ -578,37 +711,27 @@ class AppDatabase {
     DateTime? startTime,
     DateTime? endTime,
   }) async {
-    List<String> whereConditions = [];
-    List<dynamic> whereArgs = [];
+    final userCondition = _buildUserNameCondition(strUserName);
+    final timeCondition = _buildTimeRangeCondition(
+      timeColumn: 'createTime',
+      startTime: startTime,
+      endTime: endTime,
+    );
+    final deleteCondition = _buildDeleteFlagCondition();
 
-    if (startTime != null) {
-      whereConditions.add('createTime >= ?');
-      whereArgs.add(startTime.toIso8601String());
-    }
+    final combined = _combineConditions([
+      userCondition,
+      timeCondition,
+      deleteCondition,
+    ]);
 
-    if (endTime != null) {
-      whereConditions.add('createTime <= ?');
-      whereArgs.add(endTime.toIso8601String());
-    }
-
-    if (strUserName != null && strUserName.isNotEmpty) {
-      whereConditions.add('userName is ?');
-      whereArgs.add(strUserName);
-    }
-
-    whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
-
-    final whereClause =
-        whereConditions.isNotEmpty ? whereConditions.join(' AND ') : null;
-
-    final result = await query(
-      'DataCollectionRecord',
-      columns: ['COUNT(*) as count'],
-      where: whereClause,
-      whereArgs: whereArgs.isNotEmpty ? whereArgs : null,
+    final db = await database;
+    final result = await db.rawQuery(
+      'SELECT COUNT(*) as count FROM DataCollectionRecord WHERE ${combined.where}',
+      combined.args,
     );
 
-    return result.isNotEmpty ? result.first['count'] as int : 0;
+    return Sqflite.firstIntValue(result) ?? 0;
   }
 
   /// 获取数据采集包数据
@@ -634,10 +757,9 @@ class AppDatabase {
     return maps.map((map) => DataCollectionPacketEntity.fromMap(map)).toList();
   }
 
-  // ==================== 巡检记录查询 ====================
+  // ==================== 巡检记录查询（优化版） ====================
 
-  /// 查询巡检记录（支持分页）
-  ///
+  /// 查询巡检记录基本信息（支持分页）
   Future<List<DataInspectionRecordEntity>> queryDataInspectionRecordsBasic({
     String? strUserName,
     DateTime? startTime,
@@ -646,35 +768,25 @@ class AppDatabase {
     int page = 0,
     int pageSize = 20,
   }) async {
-    List<String> whereConditions = [];
-    List<dynamic> whereArgs = [];
+    final userCondition = _buildUserNameCondition(strUserName);
+    final timeCondition = _buildTimeRangeCondition(
+      timeColumn: 'inspectionTime',
+      startTime: startTime,
+      endTime: endTime,
+    );
+    final searchCondition = _buildSearchCondition(searchKeyword);
+    final deleteCondition = _buildDeleteFlagCondition();
 
-    if (startTime != null) {
-      whereConditions.add('inspectionTime >= ?');
-      whereArgs.add(startTime.toIso8601String());
-    }
-
-    if (endTime != null) {
-      whereConditions.add('inspectionTime <= ?');
-      whereArgs.add(endTime.toIso8601String());
-    }
-
-    if (searchKeyword != null && searchKeyword.trim().isNotEmpty) {
-      whereConditions.add(
-        '(inspecetionName LIKE ? OR inspecetionPerson LIKE ? OR inspecetionMark LIKE ?)',
-      );
-      final keyword = '%${searchKeyword.trim()}%';
-      whereArgs.addAll([keyword, keyword, keyword]);
-    }
-
-    whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
-
-    final whereClause =
-        whereConditions.isNotEmpty ? whereConditions.join(' AND ') : null;
+    final combined = _combineConditions([
+      userCondition,
+      timeCondition,
+      searchCondition,
+      deleteCondition,
+    ]);
 
     final records = await getDataInspectionRecordsPaged(
-      where: whereClause,
-      whereArgs: whereArgs.isNotEmpty ? whereArgs : null,
+      where: combined.where,
+      whereArgs: combined.args,
       page: page,
       pageSize: pageSize,
     );
@@ -682,42 +794,34 @@ class AppDatabase {
     return records;
   }
 
+  /// 查询巡检记录（包含完整数据）
   Future<List<DataInspectionRecordEntity>> queryDataInspectionRecords({
+    String? strUserName,
     DateTime? startTime,
     DateTime? endTime,
     String? searchKeyword,
     int page = 0,
     int pageSize = 20,
   }) async {
-    List<String> whereConditions = [];
-    List<dynamic> whereArgs = [];
+    final userCondition = _buildUserNameCondition(strUserName);
+    final timeCondition = _buildTimeRangeCondition(
+      timeColumn: 'inspectionTime',
+      startTime: startTime,
+      endTime: endTime,
+    );
+    final searchCondition = _buildSearchCondition(searchKeyword);
+    final deleteCondition = _buildDeleteFlagCondition();
 
-    if (startTime != null) {
-      whereConditions.add('inspectionTime >= ?');
-      whereArgs.add(startTime.toIso8601String());
-    }
-
-    if (endTime != null) {
-      whereConditions.add('inspectionTime <= ?');
-      whereArgs.add(endTime.toIso8601String());
-    }
-
-    if (searchKeyword != null && searchKeyword.trim().isNotEmpty) {
-      whereConditions.add(
-        '(inspecetionName LIKE ? OR inspecetionPerson LIKE ? OR inspecetionMark LIKE ?)',
-      );
-      final keyword = '%${searchKeyword.trim()}%';
-      whereArgs.addAll([keyword, keyword, keyword]);
-    }
-
-    whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
-
-    final whereClause =
-        whereConditions.isNotEmpty ? whereConditions.join(' AND ') : null;
+    final combined = _combineConditions([
+      userCondition,
+      timeCondition,
+      searchCondition,
+      deleteCondition,
+    ]);
 
     final records = await getDataInspectionRecordsPaged(
-      where: whereClause,
-      whereArgs: whereArgs.isNotEmpty ? whereArgs : null,
+      where: combined.where,
+      whereArgs: combined.args,
       page: page,
       pageSize: pageSize,
     );
@@ -774,49 +878,38 @@ class AppDatabase {
 
   /// 获取巡检记录总数
   Future<int> getDataInspectionRecordsCount({
+    String? strUserName,
     DateTime? startTime,
     DateTime? endTime,
     String? searchKeyword,
   }) async {
-    List<String> whereConditions = [];
-    List<dynamic> whereArgs = [];
+    final userCondition = _buildUserNameCondition(strUserName);
+    final timeCondition = _buildTimeRangeCondition(
+      timeColumn: 'inspectionTime',
+      startTime: startTime,
+      endTime: endTime,
+    );
+    final searchCondition = _buildSearchCondition(searchKeyword);
+    final deleteCondition = _buildDeleteFlagCondition();
 
-    if (startTime != null) {
-      whereConditions.add('inspectionTime >= ?');
-      whereArgs.add(startTime.toIso8601String());
-    }
+    final combined = _combineConditions([
+      userCondition,
+      timeCondition,
+      searchCondition,
+      deleteCondition,
+      QueryCondition(where: 'inspectionStatue = 1', args: []),
+    ]);
 
-    if (endTime != null) {
-      whereConditions.add('inspectionTime <= ?');
-      whereArgs.add(endTime.toIso8601String());
-    }
-
-    if (searchKeyword != null && searchKeyword.trim().isNotEmpty) {
-      whereConditions.add(
-        '(inspecetionName LIKE ? OR inspecetionPerson LIKE ? OR inspecetionMark LIKE ?)',
-      );
-      final keyword = '%${searchKeyword.trim()}%';
-      whereArgs.addAll([keyword, keyword, keyword]);
-    }
-
-    whereConditions.add('(deleteFlag IS NULL OR deleteFlag = 0)');
-    whereConditions.add('inspectionStatue = 1');
-
-    final whereClause =
-        whereConditions.isNotEmpty ? whereConditions.join(' AND ') : null;
-
-    final result = await query(
-      'DataInspectionRecord',
-      columns: ['COUNT(*) as count'],
-      where: whereClause,
-      whereArgs: whereArgs.isNotEmpty ? whereArgs : null,
+    final db = await database;
+    final result = await db.rawQuery(
+      'SELECT COUNT(*) as count FROM DataInspectionRecord WHERE ${combined.where}',
+      combined.args,
     );
 
-    return result.isNotEmpty ? result.first['count'] as int : 0;
+    return Sqflite.firstIntValue(result) ?? 0;
   }
 
   /// 获取巡检测试点数据
-  ///
   Future<List<DataInspectionPointEntity>> getDataInspectionPointsById(
       String strId) async {
     var vPoints = await getDataInspectionPoints(
@@ -1141,140 +1234,6 @@ class AppDatabase {
   }
 
   // ==================== 巡检相关辅助方法 ====================
-  /// 分页查询巡检记录（包含测试点和数据包）
-  Future<List<DataInspectionRecordEntity>> queryDataInspectionRecordsPaginated({
-    DateTime? startTime,
-    DateTime? endTime,
-    String? searchKeyword,
-    int page = 0,
-    int pageSize = 20,
-  }) async {
-    final db = await database;
-
-    // 构建主记录查询条件
-    String whereClause = 'deleteFlag = 0';
-    List<dynamic> whereArgs = [];
-
-    if (startTime != null) {
-      whereClause += ' AND inspectionTime >= ?';
-      whereArgs.add(startTime.toIso8601String());
-    }
-
-    if (endTime != null) {
-      whereClause += ' AND inspectionTime <= ?';
-      whereArgs.add(endTime.toIso8601String());
-    }
-
-    if (searchKeyword != null && searchKeyword.isNotEmpty) {
-      whereClause +=
-          ' AND (inspecetionName LIKE ? OR inspecetionPerson LIKE ? OR inspecetionMark LIKE ?)';
-      whereArgs.add('%$searchKeyword%');
-      whereArgs.add('%$searchKeyword%');
-      whereArgs.add('%$searchKeyword%');
-    }
-
-    // 查询主记录（分页）
-    final recordMaps = await db.query(
-      'DataInspectionRecord',
-      where: whereClause,
-      whereArgs: whereArgs,
-      orderBy: 'inspectionTime DESC',
-      limit: pageSize,
-      offset: page * pageSize,
-    );
-
-    List<DataInspectionRecordEntity> records = [];
-
-    for (var recordMap in recordMaps) {
-      // 创建主记录对象
-      DataInspectionRecordEntity record = DataInspectionRecordEntity(
-        uid: recordMap['uid'] as String?,
-        createTime: recordMap['createTime'] != null
-            ? DateTime.parse(recordMap['createTime'] as String)
-            : null,
-        updateTime: recordMap['updateTime'] != null
-            ? DateTime.parse(recordMap['updateTime'] as String)
-            : null,
-        deleteFlag: recordMap['deleteFlag'] as int?,
-        userName: recordMap['userName'] as String?,
-        photo: recordMap['photo'] as Uint8List?,
-        inspectionTime: recordMap['inspectionTime'] != null
-            ? DateTime.parse(recordMap['inspectionTime'] as String)
-            : null,
-        location: recordMap['location'] as String?,
-        inspecetionPerson: recordMap['inspecetionPerson'] as String?,
-        inspecetionName: recordMap['inspecetionName'] as String?,
-        inspecetionMark: recordMap['inspecetionMark'] as String?,
-        inspectionStatue: recordMap['inspectionStatue'] as int?,
-      );
-
-      // 查询该记录的所有测试点
-      final pointMaps = await db.query(
-        'DataInspectionPoint',
-        where: 'dataInspectionRecordUid = ? AND deleteFlag = 0',
-        whereArgs: [record.uid],
-        orderBy: 'createTime ASC',
-      );
-
-      List<DataInspectionPointEntity> points = [];
-
-      for (var pointMap in pointMaps) {
-        // 创建测试点对象
-        DataInspectionPointEntity point = DataInspectionPointEntity(
-          uid: pointMap['uid'] as String?,
-          createTime: pointMap['createTime'] != null
-              ? DateTime.parse(pointMap['createTime'] as String)
-              : null,
-          updateTime: pointMap['updateTime'] != null
-              ? DateTime.parse(pointMap['updateTime'] as String)
-              : null,
-          deleteFlag: pointMap['deleteFlag'] as int?,
-          dataInspectionRecordUId:
-              pointMap['dataInspectionRecordUid'] as String?,
-          pointName: pointMap['pointName'] as String?,
-          pointMark: pointMap['pointMark'] as String?,
-        );
-
-        // 查询该测试点的所有数据包
-        final packetMaps = await db.query(
-          'DataInspectionPacket',
-          where: 'dataInspectionPointUid = ? AND deleteFlag = 0',
-          whereArgs: [point.uid],
-          orderBy: 'createTime ASC',
-        );
-
-        List<DataInspectionPacketEntity> packets = [];
-
-        for (var packetMap in packetMaps) {
-          DataInspectionPacketEntity packet = DataInspectionPacketEntity(
-            uid: packetMap['uid'] as String?,
-            createTime: packetMap['createTime'] != null
-                ? DateTime.parse(packetMap['createTime'] as String)
-                : null,
-            updateTime: packetMap['updateTime'] != null
-                ? DateTime.parse(packetMap['updateTime'] as String)
-                : null,
-            deleteFlag: packetMap['deleteFlag'] as int?,
-            dataInspectionPointUId:
-                packetMap['dataInspectionPointUid'] as String?,
-            mtName: packetMap['mtName'] as String?,
-            uniteName: packetMap['uniteName'] as String?,
-            value: packetMap['value'] as double?,
-          );
-
-          packets.add(packet);
-        }
-
-        point.packets = packets;
-        points.add(point);
-      }
-
-      record.points = points;
-      records.add(record);
-    }
-
-    return records;
-  }
 
   /// 获取最近一次状态为0的巡检记录（未完成的）
   Future<Map<String, dynamic>?> getLastUnfinishedInspection() async {
@@ -1356,7 +1315,233 @@ class AppDatabase {
     }
   }
 
-  // ==================== 数据库维护 ====================
+  // ==================== 数据归档与清理 ====================
+
+  /// 归档旧数据（将超过指定天数的数据标记为已删除）
+  Future<int> archiveOldCollectionRecords({
+    int days = 90,
+    bool hardDelete = false,
+  }) async {
+    final db = await database;
+    final cutoffDate = DateTime.now().subtract(Duration(days: days));
+    final cutoffTime = cutoffDate.toIso8601String();
+
+    if (hardDelete) {
+      final records = await db.query(
+        'DataCollectionRecord',
+        columns: ['uid'],
+        where: 'createTime < ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        whereArgs: [cutoffTime],
+      );
+
+      int deletedCount = 0;
+      for (var record in records) {
+        final uid = record['uid'] as String;
+
+        await db.delete(
+          'DataCollectionPacket',
+          where: 'dataCollectionRecordUId = ?',
+          whereArgs: [uid],
+        );
+
+        await db.delete(
+          'DataCollectionRecord',
+          where: 'uid = ?',
+          whereArgs: [uid],
+        );
+
+        deletedCount++;
+      }
+
+      return deletedCount;
+    } else {
+      return await db.update(
+        'DataCollectionRecord',
+        {'deleteFlag': 1, 'updateTime': DateTime.now().toIso8601String()},
+        where: 'createTime < ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        whereArgs: [cutoffTime],
+      );
+    }
+  }
+
+  /// 归档旧的巡检记录
+  Future<int> archiveOldInspectionRecords({
+    int days = 90,
+    bool hardDelete = false,
+  }) async {
+    final db = await database;
+    final cutoffDate = DateTime.now().subtract(Duration(days: days));
+    final cutoffTime = cutoffDate.toIso8601String();
+
+    if (hardDelete) {
+      final records = await db.query(
+        'DataInspectionRecord',
+        columns: ['uid'],
+        where: 'inspectionTime < ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        whereArgs: [cutoffTime],
+      );
+
+      int deletedCount = 0;
+      for (var record in records) {
+        final uid = record['uid'] as String;
+        await _hardDeleteInspectionRecord(uid);
+        deletedCount++;
+      }
+
+      return deletedCount;
+    } else {
+      return await db.update(
+        'DataInspectionRecord',
+        {'deleteFlag': 1, 'updateTime': DateTime.now().toIso8601String()},
+        where: 'inspectionTime < ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        whereArgs: [cutoffTime],
+      );
+    }
+  }
+
+  /// 硬删除巡检记录及其关联数据
+  Future<void> _hardDeleteInspectionRecord(String inspectionId) async {
+    final db = await database;
+
+    await db.transaction((txn) async {
+      final testPoints = await txn.query(
+        'DataInspectionPoint',
+        columns: ['uid'],
+        where: 'dataInspectionRecordUId = ?',
+        whereArgs: [inspectionId],
+      );
+
+      for (var point in testPoints) {
+        await txn.delete(
+          'DataInspectionPacket',
+          where: 'dataInspectionPointUId = ?',
+          whereArgs: [point['uid']],
+        );
+      }
+
+      await txn.delete(
+        'DataInspectionPoint',
+        where: 'dataInspectionRecordUId = ?',
+        whereArgs: [inspectionId],
+      );
+
+      await txn.delete(
+        'DataInspectionRecord',
+        where: 'uid = ?',
+        whereArgs: [inspectionId],
+      );
+    });
+  }
+
+  /// 清理已标记删除的数据（硬删除）
+  Future<Map<String, int>> cleanDeletedData() async {
+    final db = await database;
+    Map<String, int> result = {};
+
+    final collectionRecords = await db.query(
+      'DataCollectionRecord',
+      columns: ['uid'],
+      where: 'deleteFlag = 1',
+    );
+
+    for (var record in collectionRecords) {
+      await db.delete(
+        'DataCollectionPacket',
+        where: 'dataCollectionRecordUId = ?',
+        whereArgs: [record['uid']],
+      );
+    }
+
+    result['DataCollectionPacket'] = await db.delete(
+      'DataCollectionPacket',
+      where: 'deleteFlag = 1',
+    );
+
+    result['DataCollectionRecord'] = await db.delete(
+      'DataCollectionRecord',
+      where: 'deleteFlag = 1',
+    );
+
+    final inspectionRecords = await db.query(
+      'DataInspectionRecord',
+      columns: ['uid'],
+      where: 'deleteFlag = 1',
+    );
+
+    for (var record in inspectionRecords) {
+      final points = await db.query(
+        'DataInspectionPoint',
+        columns: ['uid'],
+        where: 'dataInspectionRecordUId = ?',
+        whereArgs: [record['uid']],
+      );
+
+      for (var point in points) {
+        await db.delete(
+          'DataInspectionPacket',
+          where: 'dataInspectionPointUId = ?',
+          whereArgs: [point['uid']],
+        );
+      }
+
+      await db.delete(
+        'DataInspectionPoint',
+        where: 'dataInspectionRecordUId = ?',
+        whereArgs: [record['uid']],
+      );
+    }
+
+    result['DataInspectionRecord'] = await db.delete(
+      'DataInspectionRecord',
+      where: 'deleteFlag = 1',
+    );
+
+    return result;
+  }
+
+  /// 获取数据库统计信息
+  Future<Map<String, dynamic>> getDatabaseStats() async {
+    final db = await database;
+    Map<String, dynamic> stats = {};
+
+    final tables = [
+      'DataCollectionRecord',
+      'DataCollectionPacket',
+      'DataInspectionRecord',
+      'DataInspectionPoint',
+      'DataInspectionPacket',
+    ];
+
+    for (var table in tables) {
+      final result = await db.rawQuery('SELECT COUNT(*) as count FROM $table');
+      stats['${table}_total'] = Sqflite.firstIntValue(result) ?? 0;
+
+      final deletedResult = await db.rawQuery(
+        'SELECT COUNT(*) as count FROM $table WHERE deleteFlag = 1',
+      );
+      stats['${table}_deleted'] = Sqflite.firstIntValue(deletedResult) ?? 0;
+    }
+
+    try {
+      Directory documentsDirectory = await getApplicationDocumentsDirectory();
+      String path = join(documentsDirectory.path, 'SolutionLTControlDB.db');
+      final file = File(path);
+      if (await file.exists()) {
+        stats['database_size_bytes'] = await file.length();
+        stats['database_size_mb'] = (await file.length()) / (1024 * 1024);
+      }
+    } catch (e) {
+      debugPrint('获取数据库大小失败: $e');
+    }
+
+    return stats;
+  }
+
+  /// 执行数据库优化（VACUUM）
+  Future<void> vacuumDatabase() async {
+    final db = await database;
+    await db.execute('VACUUM');
+  }
 
   /// 关闭数据库
   Future<void> close() async {
@@ -1364,4 +1549,15 @@ class AppDatabase {
     await db.close();
     _database = null;
   }
+}
+
+/// 查询条件辅助类
+class QueryCondition {
+  final String? where;
+  final List<dynamic> args;
+
+  QueryCondition({
+    required this.where,
+    required this.args,
+  });
 }
