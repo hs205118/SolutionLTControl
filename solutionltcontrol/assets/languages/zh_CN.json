@@ -225,6 +225,47 @@
 "op.pausing_with_name": "正在暂停",
 "op.reconnecting_with_name": "正在重连",
 "op.disconnecting_with_name": "正在断开",
+"recv_status": {
+    "wait_start": "等待开始",
+    "receiving": "接收中",
+    "paused": "已暂停"
+  },
+  "action": {
+    "start_receiving": "开始接收",
+    "pause_receiving": "暂停接收",
+    "resume_receiving": "恢复接收",
+    "save_data": "保存数据",
+    "reconnect": "重新连接",
+    "save_and_disconnect": "保存并断开",
+    "disconnect_directly": "直接断开"
+  },
+  "status": {
+    "connected": "已连接",
+    "disconnected_by_remote": "远程已断开"
+  },
+  "scan": {
+    "data_recv_status": "数据接收状态",
+    "connection_lost": "连接已丢失",
+    "remote_disconnected": "远程已断开",
+    "data_receiving_warning_title": "正在接收数据",
+    "data_receiving_warning_content": "当前正在接收数据，确定要断开连接吗？",
+    "device_disconnected_by_remote_suffix": "已被远程断开",
+    "start_receiving_ok": "开始接收成功",
+    "start_receiving_failed": "开始接收失败",
+    "pause_receiving_ok": "暂停接收成功",
+    "pause_receiving_failed": "暂停接收失败",
+    "resume_receiving_ok": "恢复接收成功",
+    "resume_receiving_failed": "恢复接收失败",
+    "save_data_ok": "数据保存成功",
+    "save_data_failed": "数据保存失败",
+    "save_data_cancelled": "数据保存已取消"
+  },
+  "op": {
+    "starting_data_recv": "正在开始接收数据...",
+    "pausing_data_recv": "正在暂停接收数据...",
+    "resuming_data_recv": "正在恢复接收数据...",
+    "saving_data": "正在保存数据..."
+  },
 
 "page_scan_bluetooth_widget":"start scan_bluetooth_widget",
 "ble.on": "蓝牙已开启",

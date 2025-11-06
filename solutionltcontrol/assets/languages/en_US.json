@@ -228,7 +228,47 @@
 "op.pausing_with_name": "Pausing",
 "op.reconnecting_with_name": "Reconnecting",
 "op.disconnecting_with_name": "Disconnecting",
-
+  "recv_status": {
+    "wait_start": "Waiting to Start",
+    "receiving": "Receiving",
+    "paused": "Paused"
+  },
+  "action": {
+    "start_receiving": "Start Receiving",
+    "pause_receiving": "Pause Receiving",
+    "resume_receiving": "Resume Receiving",
+    "save_data": "Save Data",
+    "reconnect": "Reconnect",
+    "save_and_disconnect": "Save & Disconnect",
+    "disconnect_directly": "Disconnect Directly"
+  },
+  "status": {
+    "connected": "Connected",
+    "disconnected_by_remote": "Disconnected by Remote"
+  },
+  "scan": {
+    "data_recv_status": "Data Receiving Status",
+    "connection_lost": "Connection Lost",
+    "remote_disconnected": "Remote Disconnected",
+    "data_receiving_warning_title": "Data Receiving in Progress",
+    "data_receiving_warning_content": "Data is currently being received. Are you sure you want to disconnect?",
+    "device_disconnected_by_remote_suffix": "has been disconnected by remote",
+    "start_receiving_ok": "Started receiving successfully",
+    "start_receiving_failed": "Failed to start receiving",
+    "pause_receiving_ok": "Paused receiving successfully",
+    "pause_receiving_failed": "Failed to pause receiving",
+    "resume_receiving_ok": "Resumed receiving successfully",
+    "resume_receiving_failed": "Failed to resume receiving",
+    "save_data_ok": "Data saved successfully",
+    "save_data_failed": "Failed to save data",
+    "save_data_cancelled": "Data save cancelled"
+  },
+  "op": {
+    "starting_data_recv": "Starting data receiving...",
+    "pausing_data_recv": "Pausing data receiving...",
+    "resuming_data_recv": "Resuming data receiving...",
+    "saving_data": "Saving data..."
+  },
 
 
 "page_scan_bluetooth_widget":"start scan_bluetooth_widget",

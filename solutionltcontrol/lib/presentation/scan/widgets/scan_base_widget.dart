@@ -44,8 +44,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       refreshConnectedDevices();
     } catch (e) {
       setState(() {
-        final lang = context.watch<DownloadLanguageProvider>();
-
+        final lang = context.read<DownloadLanguageProvider>();
         _errorMessage = '${lang.translate('init_failed')}$e';
       });
     }
@@ -64,6 +63,11 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   // 子类需要实现的抽象方法
   DeviceType get deviceType;
   Widget buildScanningWidget(BuildContext context);
+
+  // 子类可选实现：保存数据的回调
+  Future<bool> onSaveDataRequest(ICommManager device) async {
+    return true; // 默认返回true表示已处理
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -255,7 +259,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        // 名称 + 状态（同一行，省略号）
+                                        // 连接状态 + 设备名称
                                         Tooltip(
                                           message:
                                               '${_getDeviceDisplayName(device)} • ${lang.translate('scan.status')}: ${_getStatusText(device.status)}',
@@ -289,6 +293,21 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
                                             softWrap: false,
                                           ),
                                         ),
+                                        // 数据接收状态（仅在已连接时显示）
+                                        if (device.status ==
+                                            CommStatus.connected)
+                                          Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 4),
+                                            child: Text(
+                                              '${lang.translate('scan.data_recv_status')}: ${_getRecvStatusText(device.recvStatus)}',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: _getRecvStatusColor(
+                                                    device.recvStatus),
+                                              ),
+                                            ),
+                                          ),
                                       ],
                                     ),
                                   ),
@@ -404,157 +423,260 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   bool isOperationOwnedBy(Object token) => _currentOperationToken == token;
 
   Widget _buildDeviceActions(ICommManager device, bool isThisDeviceOperating) {
-    // 如果有其他设备在操作，则禁用所有按钮
     final hasOtherOperation = hasActiveOperation && !isThisDeviceOperating;
     final lang = context.read<DownloadLanguageProvider>();
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+
+    // 根据设备状态显示不同的按钮组合
+    if (device.status == CommStatus.connected) {
+      return _buildConnectedDeviceActions(
+          device, isThisDeviceOperating, hasOtherOperation);
+    } else if (device.status == CommStatus.disconnectByRemote) {
+      return _buildDisconnectedByRemoteActions(
+          device, isThisDeviceOperating, hasOtherOperation);
+    } else {
+      // disconnectedAfterConnected 状态
+      return _buildDisconnectedAfterConnectedActions(device, hasOtherOperation);
+    }
+  }
+
+  // 已连接状态的按钮组
+  Widget _buildConnectedDeviceActions(
+      ICommManager device, bool isThisDeviceOperating, bool hasOtherOperation) {
+    final lang = context.read<DownloadLanguageProvider>();
+    final recvStatus = device.recvStatus;
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
       children: [
-        // 暂停/重连按钮
-        if (device.status == CommStatus.connected ||
-            device.status == CommStatus.stoped)
-          ElevatedButton(
+        // 数据接收控制按钮
+        if (recvStatus == CommDataRecvStatus.waitStart)
+          ElevatedButton.icon(
             onPressed:
-                hasOtherOperation ? null : () => _toggleConnection(device),
+                hasOtherOperation ? null : () => _startReceivingData(device),
             style: ElevatedButton.styleFrom(
-              backgroundColor: device.status == CommStatus.connected
-                  ? Colors.orange
-                  : Colors.blue,
+              backgroundColor: Colors.green,
               foregroundColor: Colors.white,
             ),
-            child: isThisDeviceOperating
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : Text(_getToggleButtonText(device)),
+            icon: const Icon(Icons.play_arrow, size: 18),
+            label: Text(lang.translate('action.start_receiving')),
+          )
+        else if (recvStatus == CommDataRecvStatus.recving)
+          ElevatedButton.icon(
+            onPressed:
+                hasOtherOperation ? null : () => _pauseReceivingData(device),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orange,
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.pause, size: 18),
+            label: Text(lang.translate('action.pause_receiving')),
+          )
+        else if (recvStatus == CommDataRecvStatus.stoped)
+          ElevatedButton.icon(
+            onPressed:
+                hasOtherOperation ? null : () => _resumeReceivingData(device),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.blue,
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.play_arrow, size: 18),
+            label: Text(lang.translate('action.resume_receiving')),
           ),
 
-        const SizedBox(width: 8),
+        // 保存数据按钮（仅在暂停或接收中时显示）
+        if (recvStatus == CommDataRecvStatus.recving ||
+            recvStatus == CommDataRecvStatus.stoped)
+          ElevatedButton.icon(
+            onPressed: hasOtherOperation ? null : () => _saveData(device),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.teal,
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.save, size: 18),
+            label: Text(lang.translate('action.save_data')),
+          ),
 
-        // 断开按钮
-        ElevatedButton(
+        // 断开连接按钮
+        ElevatedButton.icon(
           onPressed:
               hasOtherOperation ? null : () => _showDisconnectDialog(device),
           style: ElevatedButton.styleFrom(
             backgroundColor: Colors.red,
             foregroundColor: Colors.white,
           ),
-          child: Text(lang.translate('scan.disconnect')),
+          icon: const Icon(Icons.link_off, size: 18),
+          label: Text(lang.translate('scan.disconnect')),
         ),
       ],
     );
   }
 
-  IconData _getDeviceIcon() {
-    switch (deviceType) {
-      case DeviceType.mock:
-        return Icons.router;
-      case DeviceType.bluetoothClient:
-        return Icons.bluetooth;
-      default:
-        return Icons.device_unknown;
-    }
-  }
-
-  Color _getStatusColor(CommStatus status) {
-    switch (status) {
-      case CommStatus.connected:
-        return Colors.green;
-      case CommStatus.stoped:
-        return Colors.orange;
-      case CommStatus.disconnectedAfterConnected:
-        return Colors.red;
-    }
-  }
-
-  String _getStatusText(CommStatus status) {
+  // 被远程断开状态的按钮组
+  Widget _buildDisconnectedByRemoteActions(
+      ICommManager device, bool isThisDeviceOperating, bool hasOtherOperation) {
     final lang = context.read<DownloadLanguageProvider>();
-    switch (status) {
-      case CommStatus.connected:
-        return lang.translate('status.running');
-      case CommStatus.stoped:
-        return lang.translate('status.paused');
-      case CommStatus.disconnectedAfterConnected:
-        return lang.translate('status.disconnected');
-    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ElevatedButton.icon(
+          onPressed: hasOtherOperation ? null : () => _reconnectDevice(device),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.blue,
+            foregroundColor: Colors.white,
+          ),
+          icon: isThisDeviceOperating
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Icon(Icons.refresh, size: 18),
+          label: Text(lang.translate('action.reconnect')),
+        ),
+      ],
+    );
   }
 
-  String _getToggleButtonText(ICommManager device) {
+  // 连接后断开状态的按钮组（只能查看，无法操作）
+  Widget _buildDisconnectedAfterConnectedActions(
+      ICommManager device, bool hasOtherOperation) {
     final lang = context.read<DownloadLanguageProvider>();
-    switch (device.status) {
-      case CommStatus.connected:
-        return lang.translate('action.pause');
-      case CommStatus.stoped:
-        return lang.translate('action.reconnect');
-      default:
-        return lang.translate('action.connect');
-    }
+
+    return Text(
+      lang.translate('scan.connection_lost'),
+      style: const TextStyle(color: Colors.grey, fontSize: 12),
+    );
   }
 
-  Future<void> _toggleConnection(ICommManager device) async {
+  // 数据操作方法
+  Future<void> _startReceivingData(ICommManager device) async {
     final lang = context.read<DownloadLanguageProvider>();
     final token = device;
-    final actionLabel = device.status == CommStatus.connected
-        ? '${lang.translate('op.pausing_with_name')} ${_getDeviceDisplayName(device)}'
-        : '${lang.translate('op.reconnecting_with_name')} ${_getDeviceDisplayName(device)}';
 
-    if (!acquireOperationLock(actionLabel, token: token)) {
+    if (!acquireOperationLock(
+      '${lang.translate('op.starting_data_recv')} ${_getDeviceDisplayName(device)}',
+      token: token,
+    )) {
       return;
     }
 
     try {
-      if (device.status == CommStatus.connected) {
-        await widget.multi.stopManager(device);
-        showMessage(lang.translate('scan.paused_ok'));
-      } else if (device.status == CommStatus.stoped) {
-        // 检查设备是否可用
-        bool canReconnect = await _checkDeviceAvailability(device);
-        if (!canReconnect) {
-          showMessage(lang.translate('scan.device_unavailable_reconnect'));
-          return;
-        }
-
-        await widget.multi.restartManager(device);
-        showMessage(lang.translate('scan.reconnect_ok'));
-      }
-    } catch (e, stackTrace) {
-      debugPrint('[$runtimeType] Error in _toggleConnection: $e');
-      debugPrint('[$runtimeType] StackTrace: $stackTrace');
-      showMessage('${lang.translate('common.operation_failed_prefix')}$e');
-
-      if (mounted) {
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Row(
-              children: [
-                const Icon(Icons.error_outline, color: Colors.red),
-                const SizedBox(width: 8),
-                Text(lang.translate('common.operation_failed')),
-              ],
-            ),
-            content: Text(
-              '${lang.translate('common.cannot_complete_prefix')}$e',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(lang.translate('common.ok')),
-              ),
-            ],
-          ),
-        );
-      }
+      await device.startReceivingData();
+      showMessage(lang.translate('scan.start_receiving_ok'));
+      refreshConnectedDevices();
+    } catch (e) {
+      debugPrint('[$runtimeType] Error starting data reception: $e');
+      showMessage('${lang.translate('scan.start_receiving_failed')}$e');
     } finally {
       releaseOperationLock(token);
-      if (mounted) {
-        refreshConnectedDevices();
+    }
+  }
+
+  Future<void> _pauseReceivingData(ICommManager device) async {
+    final lang = context.read<DownloadLanguageProvider>();
+    final token = device;
+
+    if (!acquireOperationLock(
+      '${lang.translate('op.pausing_data_recv')} ${_getDeviceDisplayName(device)}',
+      token: token,
+    )) {
+      return;
+    }
+
+    try {
+      await device.pauseReceivingData();
+      showMessage(lang.translate('scan.pause_receiving_ok'));
+      refreshConnectedDevices();
+    } catch (e) {
+      debugPrint('[$runtimeType] Error pausing data reception: $e');
+      showMessage('${lang.translate('scan.pause_receiving_failed')}$e');
+    } finally {
+      releaseOperationLock(token);
+    }
+  }
+
+  Future<void> _resumeReceivingData(ICommManager device) async {
+    final lang = context.read<DownloadLanguageProvider>();
+    final token = device;
+
+    if (!acquireOperationLock(
+      '${lang.translate('op.resuming_data_recv')} ${_getDeviceDisplayName(device)}',
+      token: token,
+    )) {
+      return;
+    }
+
+    try {
+      await device.resumeReceivingData();
+      showMessage(lang.translate('scan.resume_receiving_ok'));
+      refreshConnectedDevices();
+    } catch (e) {
+      debugPrint('[$runtimeType] Error resuming data reception: $e');
+      showMessage('${lang.translate('scan.resume_receiving_failed')}$e');
+    } finally {
+      releaseOperationLock(token);
+    }
+  }
+
+  Future<void> _saveData(ICommManager device) async {
+    final lang = context.read<DownloadLanguageProvider>();
+    final token = device;
+
+    if (!acquireOperationLock(
+      '${lang.translate('op.saving_data')} ${_getDeviceDisplayName(device)}',
+      token: token,
+    )) {
+      return;
+    }
+
+    try {
+      bool success = await onSaveDataRequest(device);
+      if (success) {
+        showMessage(lang.translate('scan.save_data_ok'));
+      } else {
+        showMessage(lang.translate('scan.save_data_cancelled'));
       }
+    } catch (e) {
+      debugPrint('[$runtimeType] Error saving data: $e');
+      showMessage('${lang.translate('scan.save_data_failed')}$e');
+    } finally {
+      releaseOperationLock(token);
+    }
+  }
+
+  Future<void> _reconnectDevice(ICommManager device) async {
+    final lang = context.read<DownloadLanguageProvider>();
+    final token = device;
+
+    if (!acquireOperationLock(
+      '${lang.translate('op.reconnecting_with_name')} ${_getDeviceDisplayName(device)}',
+      token: token,
+    )) {
+      return;
+    }
+
+    try {
+      // 检查设备是否可用
+      bool canReconnect = await _checkDeviceAvailability(device);
+      if (!canReconnect) {
+        showMessage(lang.translate('scan.device_unavailable_reconnect'));
+        return;
+      }
+
+      await widget.multi.restartManager(device);
+      showMessage(lang.translate('scan.reconnect_ok'));
+      refreshConnectedDevices();
+    } catch (e, stackTrace) {
+      debugPrint('[$runtimeType] Error reconnecting: $e');
+      debugPrint('[$runtimeType] StackTrace: $stackTrace');
+      showMessage('${lang.translate('scan.reconnect_failed')}$e');
+    } finally {
+      releaseOperationLock(token);
     }
   }
 
@@ -571,6 +693,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   Future<void> _disconnect(ICommManager device) async {
     final token = device;
     final lang = context.read<DownloadLanguageProvider>();
+
     if (!acquireOperationLock(
       '${lang.translate('op.disconnecting_with_name')} ${_getDeviceDisplayName(device)}',
       token: token,
@@ -593,32 +716,139 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   void _showDisconnectDialog(ICommManager device) {
     final lang = context.read<DownloadLanguageProvider>();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(lang.translate('scan.confirm_disconnect_title')),
-        content: Text(
-          '${lang.translate('scan.confirm_disconnect_content_prefix')} ${_getDeviceDisplayName(device)} ${lang.translate('scan.confirm_disconnect_content_suffix')}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(lang.translate('common.cancel')),
+
+    // 如果正在接收数据，需要提示保存
+    if (device.recvStatus == CommDataRecvStatus.recving) {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Row(
+            children: [
+              const Icon(Icons.warning, color: Colors.orange),
+              const SizedBox(width: 8),
+              Text(lang.translate('scan.data_receiving_warning_title')),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              _disconnect(device);
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: Text(
-              lang.translate('scan.disconnect'),
-              style: const TextStyle(color: Colors.white),
+          content: Text(lang.translate('scan.data_receiving_warning_content')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(lang.translate('common.cancel')),
             ),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.of(context).pop();
+                // 先保存数据
+                await _saveData(device);
+                // 然后再断开
+                _disconnect(device);
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.teal),
+              child: Text(
+                lang.translate('action.save_and_disconnect'),
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                _disconnect(device);
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+              child: Text(
+                lang.translate('action.disconnect_directly'),
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      // 不在接收数据，直接确认断开
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(lang.translate('scan.confirm_disconnect_title')),
+          content: Text(
+            '${lang.translate('scan.confirm_disconnect_content_prefix')} ${_getDeviceDisplayName(device)} ${lang.translate('scan.confirm_disconnect_content_suffix')}',
           ),
-        ],
-      ),
-    );
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(lang.translate('common.cancel')),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                _disconnect(device);
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+              child: Text(
+                lang.translate('scan.disconnect'),
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
+  IconData _getDeviceIcon() {
+    switch (deviceType) {
+      case DeviceType.mock:
+        return Icons.router;
+      case DeviceType.bluetoothClient:
+        return Icons.bluetooth;
+      default:
+        return Icons.device_unknown;
+    }
+  }
+
+  Color _getStatusColor(CommStatus status) {
+    switch (status) {
+      case CommStatus.connected:
+        return Colors.green;
+      case CommStatus.disconnectByRemote:
+        return Colors.orange;
+      case CommStatus.disconnectedAfterConnected:
+        return Colors.red;
+    }
+  }
+
+  String _getStatusText(CommStatus status) {
+    final lang = context.read<DownloadLanguageProvider>();
+    switch (status) {
+      case CommStatus.connected:
+        return lang.translate('status.connected');
+      case CommStatus.disconnectByRemote:
+        return lang.translate('status.disconnected_by_remote');
+      case CommStatus.disconnectedAfterConnected:
+        return lang.translate('status.disconnected');
+    }
+  }
+
+  Color _getRecvStatusColor(CommDataRecvStatus status) {
+    switch (status) {
+      case CommDataRecvStatus.waitStart:
+        return Colors.grey;
+      case CommDataRecvStatus.recving:
+        return Colors.green;
+      case CommDataRecvStatus.stoped:
+        return Colors.orange;
+    }
+  }
+
+  String _getRecvStatusText(CommDataRecvStatus status) {
+    final lang = context.read<DownloadLanguageProvider>();
+    switch (status) {
+      case CommDataRecvStatus.waitStart:
+        return lang.translate('recv_status.wait_start');
+      case CommDataRecvStatus.recving:
+        return lang.translate('recv_status.receiving');
+      case CommDataRecvStatus.stoped:
+        return lang.translate('recv_status.paused');
+    }
   }
 
   @protected
@@ -629,16 +859,27 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
         deviceType,
         CommStatus.connected,
       );
-      final stoppedList = widget.multi.getManager(
+      final disconnectedByRemoteList = widget.multi.getManager(
         deviceType,
-        CommStatus.stoped,
+        CommStatus.disconnectByRemote,
+      );
+      final disconnectedAfterConnectedList = widget.multi.getManager(
+        deviceType,
+        CommStatus.disconnectedAfterConnected,
       );
 
       debugPrint('[$runtimeType] 找到 ${connectedList.length} 个已连接设备');
-      debugPrint('[$runtimeType] 找到 ${stoppedList.length} 个已暂停设备');
+      debugPrint(
+          '[$runtimeType] 找到 ${disconnectedByRemoteList.length} 个被远程断开的设备');
+      debugPrint(
+          '[$runtimeType] 找到 ${disconnectedAfterConnectedList.length} 个断开后的设备');
 
       setState(() {
-        connectedDevices = [...connectedList, ...stoppedList];
+        connectedDevices = [
+          ...connectedList,
+          ...disconnectedByRemoteList,
+          ...disconnectedAfterConnectedList,
+        ];
       });
 
       _attachAllManagers();
@@ -710,8 +951,6 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
               '[_attachManager] 收到连接事件: connected=${ev.connected}, device=${_getDeviceDisplayName(mgr)}',
             );
 
-            setConnected(mgr);
-
             if (ev.connected) {
               // 连接成功：立即刷新设备列表
               debugPrint('[_attachManager] 设备已连接，刷新列表');
@@ -726,7 +965,6 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
               if (ev.disconnectByRemote == true) {
                 // 远端主动断开，弹窗提示
-                // 远端主动断开，使用更安全的弹窗写法
                 if (_isShowingRemoteDisconnectDialog) return;
                 if (!mounted) return; // 再次确认
                 _isShowingRemoteDisconnectDialog = true;
@@ -742,9 +980,15 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
                     context: ctx,
                     useRootNavigator: true,
                     builder: (dialogCtx) => AlertDialog(
-                      title: Text(lang.translate('scan.disconnected')),
+                      title: Row(
+                        children: [
+                          const Icon(Icons.warning, color: Colors.orange),
+                          const SizedBox(width: 8),
+                          Text(lang.translate('scan.remote_disconnected')),
+                        ],
+                      ),
                       content: Text(
-                        '${lang.translate('scan.device_disconnected_by_remote_prefix')}${_getDeviceDisplayName(mgr)}',
+                        '${lang.translate('scan.device_disconnected_by_remote_prefix')}${_getDeviceDisplayName(mgr)}${lang.translate('scan.device_disconnected_by_remote_suffix')}',
                       ),
                       actions: [
                         TextButton(
@@ -782,8 +1026,6 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       debugPrint('[_attachManager] attach failed: $e');
     }
   }
-
-  void setConnected(ICommManager mgr);
 
   void _detachManager(ICommManager mgr) {
     _mgrSubs.remove(mgr)?.cancel();

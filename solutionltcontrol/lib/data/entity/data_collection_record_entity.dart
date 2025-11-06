@@ -3,15 +3,16 @@ import 'data_collection_packet_entity.dart';
 
 class DataCollectionRecordEntity extends BaseEntity {
   String? userName;
+  int collectionStatue;
   List<DataCollectionPacketEntity>? packets;
 
-  DataCollectionRecordEntity({
-    super.uid,
-    super.createTime,
-    super.updateTime,
-    super.deleteFlag,
-    this.userName,
-  });
+  DataCollectionRecordEntity(
+      {super.uid,
+      super.createTime,
+      super.updateTime,
+      super.deleteFlag,
+      this.userName,
+      this.collectionStatue = 0});
 
   String get deviceName =>
       packets?.isNotEmpty == true ? packets!.first.mtName ?? '' : '';
@@ -27,6 +28,7 @@ class DataCollectionRecordEntity extends BaseEntity {
       'updateTime': updateTime?.toIso8601String(),
       'deleteFlag': deleteFlag,
       'userName': userName,
+      'collectionStatue': collectionStatue
     };
   }
 
@@ -34,6 +36,7 @@ class DataCollectionRecordEntity extends BaseEntity {
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
     userName = map['userName'];
+    collectionStatue = map['collectionStatue'];
   }
 
   factory DataCollectionRecordEntity.fromMap(Map<String, dynamic> map) {
