@@ -75,6 +75,7 @@ class AppDatabase {
         updateTime TEXT,
         deleteFlag INTEGER DEFAULT 0,
         userName TEXT,
+        collectionStatue INTEGER DEFAULT 0,
         syncStatus INTEGER DEFAULT 0,
         serverUpdateTime TEXT
       )

@@ -6,9 +6,20 @@ import '../../models/device_type.dart';
 import 'package:uuid/uuid.dart';
 
 enum CommStatus {
-  connected, // 已连接了
-  stoped, // 停止，没有断开等待重新运行
+  // 已连接了但是不接收数据，收到的数据包直接丢弃
+  connected,
+  // 被远程连接的设备断开了，这边能够重新连接
+  disconnectByRemote,
   disconnectedAfterConnected, // 连接后断开，连接断开了但是保留资源用于显示数据
+}
+
+enum CommDataRecvStatus {
+  ///等待开始
+  waitStart,
+  //接收中
+  recving,
+  //暂停了
+  stoped,
 }
 
 /// 一个 CommManager 的抽象 — 管理若干连接（可能 0 或多）
@@ -16,6 +27,9 @@ abstract class ICommManager {
   /// 当前状态
   CommStatus get status;
   set status(CommStatus value);
+
+  CommDataRecvStatus get recvStatus;
+  set recvStatus(CommDataRecvStatus value);
 
   /// 初始化（例如传入配置）
   Future<void> init(Map<String, dynamic> config);
@@ -66,14 +80,28 @@ abstract class ICommManager {
   /// 如果该 manager 有向外统一事件（例如 server 层整合），也可以提供
   /// Stream<ConnectionData> get aggregatedData;
   ///
+  Future<bool> startReceivingData();
+
+  Future<bool> pauseReceivingData();
+
+  Future<bool> resumeReceivingData();
 }
 
 mixin CommStatusMixin on ICommManager {
-  CommStatus _status = CommStatus.stoped;
+  //我只要创建了这个对象就是默认已经连接成功了
+  CommStatus _status = CommStatus.connected;
 
   @override
   CommStatus get status => _status;
 
   @override
   set status(CommStatus value) => _status = value;
+
+  CommDataRecvStatus _recvStatus = CommDataRecvStatus.waitStart;
+
+  @override
+  CommDataRecvStatus get recvStatus => _recvStatus;
+
+  @override
+  set recvStatus(CommDataRecvStatus value) => _recvStatus = value;
 }

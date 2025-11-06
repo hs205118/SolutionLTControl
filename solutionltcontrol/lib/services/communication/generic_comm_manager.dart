@@ -89,7 +89,7 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
             if (ev.disconnectByRemote == true) {
               debugPrint("收到远程断开消息");
               //状态标记为停止，可以再去连接
-              status = CommStatus.stoped;
+              status = CommStatus.disconnectByRemote;
             } else {
               debugPrint("收到用户主动断开消息");
               //主动断开
@@ -158,5 +158,23 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
       return false;
     }
     return _client!.isConnected;
+  }
+
+  @override
+  Future<bool> startReceivingData() async {
+    recvStatus = CommDataRecvStatus.recving;
+    return true;
+  }
+
+  @override
+  Future<bool> pauseReceivingData() async {
+    recvStatus = CommDataRecvStatus.stoped;
+    return true;
+  }
+
+  @override
+  Future<bool> resumeReceivingData() async {
+    recvStatus = CommDataRecvStatus.recving;
+    return true;
   }
 }

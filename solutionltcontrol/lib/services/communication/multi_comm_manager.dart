@@ -60,7 +60,7 @@ class MultiCommManager extends ChangeNotifier {
   Future<bool> stopManager(ICommManager manager) async {
     //如果是主动去停止连接，数据其实还是在接收，只是接收后直接丢弃了
     //所以只用修改状态
-    manager.status = CommStatus.stoped;
+    manager.recvStatus = CommDataRecvStatus.stoped;
     return true;
   }
 
@@ -159,15 +159,20 @@ class MultiCommManager extends ChangeNotifier {
   }
 
   Future<void> stopAll() async {
+    debugPrint("需要修改，但是暂时没有用到……");
+    /*
+    
     for (var sub in _subs) {
       await sub.cancel();
     }
     _subs.clear();
 
     for (var m in _managers) {
-      m.status = CommStatus.stoped;
+      //不对
+      //m.status = CommStatus.disconnectByRemote;
     }
     await _controller.close();
+    */
   }
 
   //存储一个最新的数据包，用于后面去获取设备名字 code等信息
