@@ -38,6 +38,11 @@ class DataPipeline {
         debugPrint("不是连接状态丢弃数据包");
         return;
       }
+      if (vCurMgr.recvStatus != CommDataRecvStatus.recving) {
+        //只有接收状态才接收这个数据包
+        debugPrint("不是接收状态丢弃数据包");
+        return;
+      }
 
       // 1) 协议解析：bytes -> List<RawDataPacket>
       final pkts = protocolParser.parseBytes(
