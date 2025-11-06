@@ -8,12 +8,19 @@ abstract class BaseEntity {
   int? deleteFlag;
 
   BaseEntity({uid, createTime, updateTime, deleteFlag})
-    : uid = uid ?? const Uuid().v4(),
-      createTime = createTime ?? DateTime.now(),
-      updateTime = updateTime ?? DateTime.now(),
-      deleteFlag = deleteFlag ?? 0;
+      : uid = uid ?? const Uuid().v4(),
+        createTime = createTime ?? DateTime.now(),
+        updateTime = updateTime ?? DateTime.now(),
+        deleteFlag = deleteFlag ?? 0;
 
-  Map<String, dynamic> toMap();
+  Map<String, dynamic> toMap() {
+    return {
+      'uid': uid,
+      'createTime': createTime?.toIso8601String(),
+      'updateTime': updateTime?.toIso8601String(),
+      'deleteFlag': deleteFlag
+    };
+  }
 
   void fromMap(Map<String, dynamic> map) {
     uid = map['uid'];
