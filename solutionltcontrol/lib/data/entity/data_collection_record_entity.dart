@@ -1,7 +1,9 @@
+import 'package:solutionltcontrol/data/entity/data_base_record_entity.dart';
+
 import 'base_entity.dart';
 import 'data_collection_packet_entity.dart';
 
-class DataCollectionRecordEntity extends BaseEntity {
+class DataCollectionRecordEntity extends DataBaseRecordEntity {
   String? userName;
   int collectionStatue;
   List<DataCollectionPacketEntity>? packets;
@@ -14,19 +16,10 @@ class DataCollectionRecordEntity extends BaseEntity {
       this.userName,
       this.collectionStatue = 0});
 
-  String get deviceName =>
-      packets?.isNotEmpty == true ? packets!.first.mtName ?? '' : '';
-  String get materialName =>
-      packets?.isNotEmpty == true ? packets!.first.uniteName ?? '' : '';
-  int get subDataCount => packets?.length ?? 0;
-
   @override
   Map<String, dynamic> toMap() {
     return {
-      'uid': uid,
-      'createTime': createTime?.toIso8601String(),
-      'updateTime': updateTime?.toIso8601String(),
-      'deleteFlag': deleteFlag,
+      ...super.toMap(),
       'userName': userName,
       'collectionStatue': collectionStatue
     };
