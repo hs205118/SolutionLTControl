@@ -738,7 +738,8 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     }
   }
 
-  Future<void> _disconnect(ICommManager device) async {
+  Future<void> _disconnect(
+      ICommManager device, SimpleDataProcessor processor) async {
     final token = device;
     final lang = context.read<DownloadLanguageProvider>();
 
@@ -751,6 +752,16 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
     try {
       await widget.multi.disconnectManager(device);
+
+      //如果没有去保存数据
+      if (device.dataCollectionHaveSaved == false) {
+        //直接执行删除
+        var vLastPacket = device.getLastPacket();
+        if (vLastPacket != null && vLastPacket.deviceGroupId.isNotEmpty) {
+          await processor.deleteTestData(vLastPacket.deviceGroupId);
+        }
+      }
+
       showMessage(lang.translate('scan.disconnect_ok'));
       refreshConnectedDevices();
     } catch (e, stackTrace) {
@@ -764,7 +775,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   void _showDisconnectDialog(ICommManager device) {
     final lang = context.read<DownloadLanguageProvider>();
-
+    final processor = context.read<SimpleDataProcessor>();
     // 如果正在接收数据，并且没有保存过（如果保存过因为采集的保存对象已经位1不需要重复保存），需要提示保存
     if (device.dataCollectionHaveSaved == false &&
         (device.recvStatus == CommDataRecvStatus.recving ||
@@ -791,7 +802,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
                 // 先保存数据
                 await _saveData(device);
                 // 然后再断开
-                _disconnect(device);
+                _disconnect(device, processor);
               },
               style: ElevatedButton.styleFrom(backgroundColor: Colors.teal),
               child: Text(
@@ -802,7 +813,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
             ElevatedButton(
               onPressed: () {
                 Navigator.of(context).pop();
-                _disconnect(device);
+                _disconnect(device, processor);
               },
               style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
               child: Text(
@@ -830,7 +841,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
             ElevatedButton(
               onPressed: () {
                 Navigator.of(context).pop();
-                _disconnect(device);
+                _disconnect(device, processor);
               },
               style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
               child: Text(

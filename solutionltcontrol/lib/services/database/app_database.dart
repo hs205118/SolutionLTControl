@@ -259,7 +259,7 @@ class AppDatabase {
       );
     } else {
       return QueryCondition(
-        where: '(userName = ? OR userName IS NULL)',
+        where: '(userName = ? OR userName IS NULL  OR userName IS \'\')',
         args: [userName],
       );
     }
@@ -689,6 +689,33 @@ class AppDatabase {
     return records;
   }
 
+  Future<bool> deleteCollectionData(String strCollectionDataUId) async {
+    try {
+      final db = await database;
+      // 开始事务
+      await db.transaction((txn) async {
+        // 删除数据采集包
+        await txn.delete(
+          'DataCollectionPacket',
+          where: 'dataCollectionRecordUId = ?',
+          whereArgs: [strCollectionDataUId],
+        );
+
+        // 删除数据采集记录
+        await txn.delete(
+          'DataCollectionRecord',
+          where: 'uid = ?',
+          whereArgs: [strCollectionDataUId],
+        );
+      });
+
+      return true;
+    } catch (e) {
+      debugPrint("删除巡检失败: $e");
+      return false;
+    }
+  }
+
   /// 分页查询数据采集记录
   Future<List<DataCollectionRecordEntity>> getDataCollectionRecordsPaged({
     String? where,
@@ -765,14 +792,14 @@ class AppDatabase {
 
   /// 查询巡检记录基本信息（支持分页）
   Future<List<DataInspectionRecordEntity>> queryDataInspectionRecordsBasic({
-    String? strUserName,
+    String? userName,
     DateTime? startTime,
     DateTime? endTime,
     String? searchKeyword,
     int page = 0,
     int pageSize = 20,
   }) async {
-    final userCondition = _buildUserNameCondition(strUserName);
+    final userCondition = _buildUserNameCondition(userName);
     final timeCondition = _buildTimeRangeCondition(
       timeColumn: 'inspectionTime',
       startTime: startTime,
@@ -800,14 +827,14 @@ class AppDatabase {
 
   /// 查询巡检记录（包含完整数据）
   Future<List<DataInspectionRecordEntity>> queryDataInspectionRecords({
-    String? strUserName,
+    String? userName,
     DateTime? startTime,
     DateTime? endTime,
     String? searchKeyword,
     int page = 0,
     int pageSize = 20,
   }) async {
-    final userCondition = _buildUserNameCondition(strUserName);
+    final userCondition = _buildUserNameCondition(userName);
     final timeCondition = _buildTimeRangeCondition(
       timeColumn: 'inspectionTime',
       startTime: startTime,
