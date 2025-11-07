@@ -353,8 +353,8 @@ class _ScanBluetoothWidgetState
           width: double.infinity,
           padding: const EdgeInsets.all(16),
           color: bluetoothEnabled
-              ? Colors.green.withValues(alpha:0.1)
-              : Colors.red.withValues(alpha:0.1),
+              ? Colors.green.withValues(alpha: 0.1)
+              : Colors.red.withValues(alpha: 0.1),
           child: Row(
             children: [
               Icon(
@@ -446,8 +446,7 @@ class _ScanBluetoothWidgetState
     BluetoothConnectionState connectionState =
         deviceStates[deviceId] ?? BluetoothConnectionState.disconnected;
 
-    ScanResult? scanResult =
-        scanResults
+    ScanResult? scanResult = scanResults
             .where((result) => result.device.remoteId == device.remoteId)
             .isNotEmpty
         ? scanResults.firstWhere(
@@ -461,7 +460,7 @@ class _ScanBluetoothWidgetState
         super.hasActiveOperation && !isThisDeviceConnecting;
     final canConnect =
         connectionState == BluetoothConnectionState.disconnected &&
-        !super.hasActiveOperation;
+            !super.hasActiveOperation;
     final userConfigProvider = context.watch<UserConfigProvider>();
 
     return Card(
@@ -492,7 +491,7 @@ class _ScanBluetoothWidgetState
                   decoration: BoxDecoration(
                     color: getConnectionStateColor(
                       connectionState,
-                    ).withValues(alpha:0.1),
+                    ).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: getConnectionStateColor(connectionState),
@@ -516,7 +515,7 @@ class _ScanBluetoothWidgetState
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.blue.withValues(alpha:0.1),
+                      color: Colors.blue.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -560,20 +559,23 @@ class _ScanBluetoothWidgetState
                 ),
               )
             : canConnect
-            ? ElevatedButton(
-                onPressed: () => _connectToDevice(device, userConfigProvider),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
-                child: Text(
-                  lang.translate('action.connect'),
-                  style: const TextStyle(color: Colors.white),
-                ),
-              )
-            : hasOtherOperation
-            ? Text(
-                lang.translate('common.waiting'),
-                style: const TextStyle(color: Colors.grey, fontSize: 12),
-              )
-            : null,
+                ? ElevatedButton(
+                    onPressed: () =>
+                        _connectToDevice(device, userConfigProvider),
+                    style:
+                        ElevatedButton.styleFrom(backgroundColor: Colors.blue),
+                    child: Text(
+                      lang.translate('action.connect'),
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  )
+                : hasOtherOperation
+                    ? Text(
+                        lang.translate('common.waiting'),
+                        style:
+                            const TextStyle(color: Colors.grey, fontSize: 12),
+                      )
+                    : null,
       ),
     );
   }
@@ -593,7 +595,7 @@ class _ScanBluetoothWidgetState
     final lang = context.read<DownloadLanguageProvider>();
     // 检查设备数量限制
     var deviceQuantity = userConfigProvider.getDeviceQuantity();
-    if (connectedDevices.length >= deviceQuantity) {
+    if (getConnectedDevicesQty() >= deviceQuantity) {
       showMessageBottom(
         '${lang.translate('ble.max_reached_prefix')} ($deviceQuantity) ${lang.translate('ble.max_reached_suffix')}',
       );

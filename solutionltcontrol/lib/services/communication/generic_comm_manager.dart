@@ -97,7 +97,8 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
             }
             try {
               _client = null;
-              _connController.close();
+              // 不关闭 _connController，允许后续重连继续 add 新连接
+              //_connController.close();
               _clientEventSub?.cancel();
               _clientEventSub = null;
               // ignore: empty_catches
@@ -176,5 +177,17 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
   Future<bool> resumeReceivingData() async {
     recvStatus = CommDataRecvStatus.recving;
     return true;
+  }
+
+  void dispose() {
+    try {
+      _clientEventSub?.cancel();
+    } catch (_) {}
+    try {
+      _connController.close();
+    } catch (_) {}
+    try {
+      _eventController.close();
+    } catch (_) {}
   }
 }
