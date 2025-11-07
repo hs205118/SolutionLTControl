@@ -23,7 +23,8 @@ abstract class DataBaseRecordEntity extends BaseEntity {
     return {
       ...super.toMap(),
       'userName': userName,
-      'subDataCount': subDataCount,
+      //不要这个数量，因为这个不用插入到数据库
+      //'subDataCount': subDataCount,
       'dataStatus': dataStatus,
     };
   }

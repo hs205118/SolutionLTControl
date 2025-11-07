@@ -662,6 +662,7 @@ class AppDatabase {
     String? strUserName,
     DateTime? startTime,
     DateTime? endTime,
+    String? searchKeyword,
     int page = 0,
     int pageSize = 20,
   }) async {
@@ -672,10 +673,12 @@ class AppDatabase {
       endTime: endTime,
     );
     final deleteCondition = _buildDeleteFlagCondition();
+    final searchCondition = _buildSearchConditionCollect(searchKeyword);
 
     final combined = _combineConditions([
       userCondition,
       timeCondition,
+      searchCondition,
       deleteCondition,
       QueryCondition(where: 'dataStatus = 1', args: []),
     ]);
@@ -687,6 +690,18 @@ class AppDatabase {
       pageSize: pageSize,
     );
     return records;
+  }
+
+  QueryCondition _buildSearchConditionCollect(String? searchKeyword) {
+    if (searchKeyword == null || searchKeyword.trim().isEmpty) {
+      return QueryCondition(where: null, args: []);
+    }
+
+    final keyword = '%${searchKeyword.trim()}%';
+    return QueryCondition(
+      where: '(mtName LIKE ? OR uniteName LIKE ? )',
+      args: [keyword, keyword],
+    );
   }
 
   Future<bool> deleteCollectionData(String strCollectionDataUId) async {

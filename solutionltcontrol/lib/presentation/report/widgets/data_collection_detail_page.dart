@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import '../../../../data/entity/data_collection_record_entity.dart';
 
@@ -20,7 +21,7 @@ class DataCollectionDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lang = context.watch<DownloadLanguageProvider>();
-
+    final downloadConfigProvider = context.read<DownloadConfigProvider>();
     return Scaffold(
       appBar: AppBar(
         title: Text(lang.translate('data_collection.detail_title')),
@@ -64,53 +65,77 @@ class DataCollectionDetailPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 基本信息卡片
+            // 基本信息卡片：两列布局，节省垂直空间
             Card(
               margin: const EdgeInsets.all(16),
               child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
+                padding: const EdgeInsets.all(12),
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      lang.translate('data_collection.basic_info'),
-                      style: Theme.of(context).textTheme.titleLarge,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            lang.translate('data_collection.basic_info'),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ],
+                      ),
                     ),
                     const Divider(),
-                    _buildInfoRow(context, Icons.devices,
-                        lang.translate('data_collection.device_name'), "待完善AVC"
-                        //record.deviceName,
-                        ),
-                    const SizedBox(height: 12),
-                    _buildInfoRow(
-                        context,
-                        Icons.category,
-                        lang.translate('data_collection.material_name'),
-                        "待完善AVC33"
-                        //record.materialName,
-                        ),
-                    const SizedBox(height: 12),
-                    _buildInfoRow(
-                      context,
-                      Icons.access_time,
-                      lang.translate('data_collection.created_at'),
-                      record.createTime?.toString().substring(0, 19) ??
-                          lang.translate('common.none'),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildInfoRow(
+                            context,
+                            Icons.devices,
+                            lang.translate('data_collection.device_name'),
+                            downloadConfigProvider.getDeviceName(
+                                record.mtCode, record.mtName),
+                          ),
+                          const SizedBox(height: 8),
+                          _buildInfoRow(
+                            context,
+                            Icons.category,
+                            lang.translate('data_collection.material_name'),
+                            downloadConfigProvider.getUniteName(record.mtCode,
+                                record.uniteCode, record.uniteName),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    _buildInfoRow(
-                        context,
-                        Icons.data_usage,
-                        lang.translate('data_collection.sub_data_count'),
-                        "待完善AVCFFFF"
-                        //'${record.subDataCount} ${lang.translate('common.items_suffix')}',
-                        ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 4),
+                          _buildInfoRow(
+                            context,
+                            Icons.access_time,
+                            lang.translate('data_collection.created_at'),
+                            record.createTime?.toString().substring(0, 19) ??
+                                lang.translate('common.none'),
+                          ),
+                          const SizedBox(height: 8),
+                          _buildInfoRow(
+                            context,
+                            Icons.data_usage,
+                            lang.translate('data_collection.sub_data_count'),
+                            '${record.subDataCount} ${lang.translate('common.items_suffix')}',
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
 
-            // 测量数据列表
+            // 测量数据标题
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
@@ -122,6 +147,7 @@ class DataCollectionDetailPage extends StatelessWidget {
             ),
             const SizedBox(height: 8),
 
+            // 测量数据列表：每项一行显示 值 和 时间（右侧）
             if (record.packets != null && record.packets!.isNotEmpty)
               ListView.builder(
                 shrinkWrap: true,
@@ -130,13 +156,20 @@ class DataCollectionDetailPage extends StatelessWidget {
                 itemCount: record.packets!.length,
                 itemBuilder: (context, index) {
                   final packet = record.packets![index];
+                  final timeStr =
+                      packet.createTime?.toString().substring(0, 19) ?? '';
+                  final valueStr = packet.value?.toString() ?? '';
+                  final unitName = downloadConfigProvider.getUniteName(
+                      record.mtCode, record.uniteCode, record.uniteName);
                   return Card(
                     margin: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
                       leading: CircleAvatar(
-                        backgroundColor: Theme.of(
-                          context,
-                        ).primaryColor.withValues(alpha: 0.1),
+                        radius: 18,
+                        backgroundColor:
+                            Theme.of(context).primaryColor.withOpacity(0.08),
                         child: Text(
                           '${index + 1}',
                           style: TextStyle(
@@ -146,42 +179,25 @@ class DataCollectionDetailPage extends StatelessWidget {
                         ),
                       ),
                       title: Text(
-                        "待完善333333AVC",
-                        //packet.mtName ??
-                        //     lang.translate(
-                        ////      'data_collection.unknown_measurement_item',
-                        //    ),
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                        valueStr,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      // 一行显示： 左侧为值（可省略），右侧为时间
+                      subtitle: Row(
                         children: [
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              const Icon(Icons.straighten, size: 14),
-                              const SizedBox(width: 4),
-                              Text(
-                                "待完善AV5555555C",
-                                // '${packet.uniteName ?? ''}: ${packet.value ?? ''}',
-                                style: const TextStyle(fontSize: 13),
-                              ),
-                            ],
+                          Expanded(
+                            child: Text(
+                              unitName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13),
+                            ),
                           ),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              const Icon(Icons.schedule, size: 14),
-                              const SizedBox(width: 4),
-                              Text(
-                                packet.createTime?.toString().substring(
-                                          0,
-                                          19,
-                                        ) ??
-                                    '',
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                            ],
+                          const SizedBox(width: 8),
+                          Text(
+                            timeStr,
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.grey),
                           ),
                         ],
                       ),
@@ -194,13 +210,11 @@ class DataCollectionDetailPage extends StatelessWidget {
                           final confirmed = await showDialog<bool>(
                             context: context,
                             builder: (dialogCtx) => AlertDialog(
-                              title: Text(
-                                lang.translate('report.confirm_delete'),
-                              ),
+                              title:
+                                  Text(lang.translate('report.confirm_delete')),
                               content: Text(
                                 lang.translate(
-                                  'data_collection.confirm_delete_packet',
-                                ),
+                                    'data_collection.confirm_delete_packet'),
                               ),
                               actions: [
                                 TextButton(
@@ -269,21 +283,21 @@ class DataCollectionDetailPage extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: Theme.of(context).primaryColor),
-        const SizedBox(width: 12),
+        Icon(icon, size: 18, color: Theme.of(context).primaryColor),
+        const SizedBox(width: 8),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 label,
-                style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                style: TextStyle(fontSize: 11, color: Colors.grey[600]),
               ),
               const SizedBox(height: 4),
               Text(
                 value,
                 style: const TextStyle(
-                  fontSize: 15,
+                  fontSize: 14,
                   fontWeight: FontWeight.w500,
                 ),
               ),

@@ -49,6 +49,7 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
       strUserName: userName,
       startTime: startTime,
       endTime: endTime,
+      searchKeyword: searchKeyword,
       page: page,
       pageSize: pageSize,
     );
@@ -135,19 +136,24 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
   }
 
   Future<void> _loadPacketsForRecord(DataCollectionRecordEntity item) async {
-    if (_loadedRecordIds.contains(item.uid) ||
-        _loadingRecordIds.contains(item.uid)) {
+    // 如果已经在加载中则直接返回
+    if (_loadingRecordIds.contains(item.uid)) return;
+
+    // 非强制刷新时：只有当未标记为已加载或 item.packets 为空/未加载时才去加载
+    final hasPackets = item.packets != null && item.packets!.isNotEmpty;
+    if (_loadedRecordIds.contains(item.uid) && hasPackets) {
       return;
     }
+
     setState(() {
       _loadingRecordIds.add(item.uid);
       _loadErrors.remove(item.uid);
     });
+
     try {
       final packets = await _database.getDataCollectionPacketsById(item.uid);
       if (!mounted) return;
       setState(() {
-        // 将明细写回到该记录
         item.packets = packets;
         _loadedRecordIds.add(item.uid);
       });
@@ -180,8 +186,51 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
           },
           onExport: () => exportToExcel(downloadConfigProvider, items: [item]),
           onPacketDelete: (packetUid) async {
-            await deletePacket(packetUid);
-            await queryData();
+            try {
+              // 删除数据库记录
+              await deletePacket(packetUid);
+
+              // 直接在当前 item 上更新 UI，避免全表重新查询
+              if (mounted) {
+                setState(() {
+                  // 移除对应的 packet
+                  item.packets?.removeWhere((p) => p.uid == packetUid);
+
+                  // 同步 subDataCount（若有且为 int）
+                  try {
+                    if (item.subDataCount > 0) {
+                      item.subDataCount = item.subDataCount - 1;
+                    }
+                  } catch (_) {}
+
+                  // 若使用了已加载标记，在必要时同步更新（可选）
+                  if (item.packets == null || item.packets!.isEmpty) {
+                    _loadedRecordIds.remove(item.uid);
+                  } else {
+                    _loadedRecordIds.add(item.uid);
+                  }
+                });
+              }
+
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                      content: Text(
+                    context
+                        .read<DownloadLanguageProvider>()
+                        .translate('report.delete_success'),
+                  )),
+                );
+              }
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                      content: Text(
+                          '${context.read<DownloadLanguageProvider>().translate('report.delete_failed_prefix')}: $e')),
+                );
+              }
+            }
           },
         ),
       ),
@@ -359,11 +408,7 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                   (packet) => ListTile(
                     dense: true,
                     leading: const Icon(Icons.data_usage, size: 20),
-                    //title: Text(packet.mtName ?? ''),
-                    title: Text("待完善 nnnnn"),
-                    subtitle: Text(
-                      '${packet.value ?? ''}',
-                    ),
+                    title: Text('${packet.value ?? ''}'),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -382,13 +427,9 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                               context: context,
                               builder: (dialogCtx) => AlertDialog(
                                 title: Text(
-                                  lang.translate('report.confirm_delete'),
-                                ),
-                                content: Text(
-                                  lang.translate(
-                                    'data_collection.confirm_delete_packet',
-                                  ),
-                                ),
+                                    lang.translate('report.confirm_delete')),
+                                content: Text(lang.translate(
+                                    'data_collection.confirm_delete_packet')),
                                 actions: [
                                   TextButton(
                                     onPressed: () =>
@@ -399,38 +440,55 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                                     onPressed: () =>
                                         Navigator.of(dialogCtx).pop(true),
                                     style: TextButton.styleFrom(
-                                      foregroundColor: Colors.red,
-                                    ),
+                                        foregroundColor: Colors.red),
                                     child: Text(lang.translate('confirm')),
                                   ),
                                 ],
                               ),
                             );
 
-                            if (confirmed == true) {
-                              try {
-                                await deletePacket(packet.uid);
-                                await queryData();
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        lang.translate('report.delete_success'),
-                                      ),
-                                    ),
-                                  );
+                            if (confirmed != true) return;
+
+                            final packetUid =
+                                packet.uid; // capture before await
+                            try {
+                              await deletePacket(packetUid);
+
+                              if (!mounted) return;
+                              setState(() {
+                                // 从当前 item 移除对应 packet，保持 ExpansionTile 展开状态
+                                item.packets
+                                    ?.removeWhere((p) => p.uid == packetUid);
+
+                                // 同步 subDataCount（若存在）
+                                try {
+                                  if (item.subDataCount > 0) {
+                                    item.subDataCount = item.subDataCount - 1;
+                                  }
+                                } catch (_) {}
+
+                                // 同步已加载标记
+                                if (item.packets == null ||
+                                    item.packets!.isEmpty) {
+                                  _loadedRecordIds.remove(item.uid);
+                                } else {
+                                  _loadedRecordIds.add(item.uid);
                                 }
-                              } catch (e) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        '${lang.translate('report.delete_failed_prefix')}: $e',
-                                      ),
-                                    ),
-                                  );
-                                }
-                              }
+                              });
+
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                    content: Text(lang
+                                        .translate('report.delete_success'))),
+                              );
+                            } catch (e) {
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                      '${lang.translate('report.delete_failed_prefix')}: $e'),
+                                ),
+                              );
                             }
                           },
                         ),
