@@ -1,3 +1,5 @@
+import 'package:solutionltcontrol/config/user_provider.dart';
+
 import '../../data/entity/data_inspection_packet_entity.dart';
 import '../../data/entity/data_inspection_point_entity.dart';
 import '../../data/entity/data_inspection_record_entity.dart';
@@ -5,10 +7,13 @@ import '../../data/models/parsed_data.dart';
 
 abstract class BaseDataStorage {
   // 数据采集存储
-  Future<bool> saveCollectionData(ParsedData data);
+  Future<bool> saveCollectionData(ParsedData data, UserProvider userProvider);
+
+  //提交完成采集
+  Future<bool> submitCollectionData(String strCollectionDataUId);
 
   // 巡检相关操作
-  Future<String> createInspection();
+  Future<String> createInspection(UserProvider userProvider);
 
   //提交完成巡检
   Future<bool> submitInspection(String strInspectionUId);

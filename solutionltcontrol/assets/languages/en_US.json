@@ -258,7 +258,7 @@
 "op.starting_data_recv": "Starting data receiving...",
 "op.pausing_data_recv": "Pausing data receiving...",
 "op.resuming_data_recv": "Resuming data receiving...",
-"op.saving_data": "Saving data..."
+"op.saving_data": "Saving data...",
 
 
 "page_scan_bluetooth_widget":"start scan_bluetooth_widget",

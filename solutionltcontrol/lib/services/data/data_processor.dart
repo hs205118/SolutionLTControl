@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/utils/exten_utils.dart';
 import '../../data/entity/data_inspection_packet_entity.dart';
 import '../../data/entity/data_inspection_point_entity.dart';
@@ -53,6 +54,7 @@ class DeviceGroupData {
 class SimpleDataProcessor extends ChangeNotifier {
   final BaseDataStorage storage;
   final ConfigStorageProvider configStorageProvider;
+  final UserProvider userProvider;
   final List<DeviceGroupData> listDeviceGroupData = [];
   //当前巡检的设备Id用于巡检数据的存储
   final String inspectionDeviceGroupId = '';
@@ -60,6 +62,7 @@ class SimpleDataProcessor extends ChangeNotifier {
   SimpleDataProcessor({
     required this.storage,
     required this.configStorageProvider,
+    required this.userProvider,
   });
 
   Future<void> process(ParsedData d) async {
@@ -102,7 +105,7 @@ class SimpleDataProcessor extends ChangeNotifier {
     );
 
     //异步方式存储这条数据到数据库
-    storage.saveCollectionData(newData);
+    storage.saveCollectionData(newData, userProvider);
 
     // 添加数据
     group.addData(newData);
@@ -113,9 +116,9 @@ class SimpleDataProcessor extends ChangeNotifier {
 
   //巡检相关的
   //创建一个巡检，创建成功则把该巡检ID丢给UI让其后面每次都传递进来
-  Future<String> createInspection() async {
+  Future<String> createInspection(UserProvider userProvider) async {
     //创建的时候，应该是什么信息都没有
-    return await storage.createInspection();
+    return await storage.createInspection(userProvider);
   }
 
   Future<bool> updateInspectionInfo(DataInspectionRecordEntity curData) async {
@@ -126,6 +129,11 @@ class SimpleDataProcessor extends ChangeNotifier {
   Future<bool> submitInspection(String strInspectionUId) async {
     //最终完成测试
     return await storage.submitInspection(strInspectionUId);
+  }
+
+  Future<bool> submitCollectionData(String strCollectionDataUId) async {
+    //最终完成测试
+    return await storage.submitCollectionData(strCollectionDataUId);
   }
 
   //更新当前巡检使用的是哪个设备Id的数据
@@ -153,7 +161,7 @@ class SimpleDataProcessor extends ChangeNotifier {
 
   // 获取最近一次状态为0的巡检记录
   Future<DataInspectionRecordEntity?>
-  getLastUnfinishedInspectionEntity() async {
+      getLastUnfinishedInspectionEntity() async {
     return await storage.getLastUnfinishedInspectionEntity();
   }
 
@@ -184,7 +192,7 @@ class SimpleDataProcessor extends ChangeNotifier {
   }
 
   Future<List<DataInspectionRecordEntity>?>
-  getTestDataForRecordImportEntity() async {
+      getTestDataForRecordImportEntity() async {
     return await storage.getTestDataForRecordImportEntity();
   }
 

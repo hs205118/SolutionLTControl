@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
@@ -8,6 +9,7 @@ import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/core/utils/exten_utils.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
+import 'package:solutionltcontrol/services/data/data_processor.dart';
 import '../../../../data/datasources/communication/connection.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
@@ -65,8 +67,13 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   Widget buildScanningWidget(BuildContext context);
 
   // 子类可选实现：保存数据的回调
-  Future<bool> onSaveDataRequest(ICommManager device) async {
-    return true; // 默认返回true表示已处理
+  Future<bool> onSaveDataRequest(
+      ICommManager device, SimpleDataProcessor processor) async {
+    var vLastPacket = device.getLastPacket();
+    if (vLastPacket == null || vLastPacket.deviceGroupId.isEmpty) {
+      return false;
+    }
+    return await processor.submitCollectionData(vLastPacket.deviceGroupId);
   }
 
   @override
@@ -625,6 +632,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   Future<void> _saveData(ICommManager device) async {
     final lang = context.read<DownloadLanguageProvider>();
+    SimpleDataProcessor processor = context.read<SimpleDataProcessor>();
     final token = device;
 
     if (!acquireOperationLock(
@@ -635,7 +643,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     }
 
     try {
-      bool success = await onSaveDataRequest(device);
+      bool success = await onSaveDataRequest(device, processor);
       if (success) {
         showMessage(lang.translate('scan.save_data_ok'));
       } else {

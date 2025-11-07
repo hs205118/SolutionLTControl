@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/data/entity/data_collection_packet_entity.dart';
 import 'package:solutionltcontrol/data/entity/data_inspection_record_entity.dart';
 
@@ -22,7 +23,8 @@ class DatabaseDataStorage implements BaseDataStorage {
 
   //数据采集
   @override
-  Future<bool> saveCollectionData(ParsedData data) async {
+  Future<bool> saveCollectionData(
+      ParsedData data, UserProvider userProvider) async {
     //因为deviceGroupId也是唯一的，所以直接用这个Id来做data_collection_record_entity的UID
 
     //1. 需要先在 data_collection_record_entity 里面添加一条记录
@@ -36,6 +38,13 @@ class DatabaseDataStorage implements BaseDataStorage {
         String strRecordUId = data.deviceGroupId;
         DataCollectionRecordEntity curRecord = DataCollectionRecordEntity(
           uid: strRecordUId,
+          userName: userProvider.username,
+          //刚新建
+          dataStatue: 0,
+          mtCode: data.dtypeCode,
+          mtName: data.deviceName,
+          uniteCode: data.dtypeCode,
+          uniteName: data.unitName,
         );
         if (await _db.insertDataCollectionRecord(curRecord) <= 0) {
           return false;
@@ -47,14 +56,22 @@ class DatabaseDataStorage implements BaseDataStorage {
     //存在记录，则添加一条数据到数据库
     DataCollectionPacketEntity curPacket = DataCollectionPacketEntity(
       dataCollectionRecordUId: data.deviceGroupId,
+      decimalPlaces: data.nDecimalPlaces,
+      value: data.dValue,
     );
     //异步方式
     return await _db.insertDataCollectionPacket(curPacket) > 0;
   }
 
+  @override
+  Future<bool> submitCollectionData(String strCollectionDataUId) async {
+    //最终完成测试
+    return await _db.updateCollectionRecordStatus(strCollectionDataUId, 1);
+  }
+
   //数据巡检
   @override
-  Future<String> createInspection() async {
+  Future<String> createInspection(UserProvider userProvider) async {
     //1.现有分类
     //2.在分类下挂这个
     //3. 然后挂测试点
@@ -64,6 +81,7 @@ class DatabaseDataStorage implements BaseDataStorage {
     String strInspectionUId = const Uuid().v4();
     DataInspectionRecordEntity curRecord = DataInspectionRecordEntity(
       uid: strInspectionUId,
+      userName: userProvider.username,
       //新建
       dataStatue: 0,
     );

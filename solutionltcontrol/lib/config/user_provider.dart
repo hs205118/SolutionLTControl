@@ -7,7 +7,7 @@ import 'package:solutionltcontrol/config/app_config.dart';
 import 'package:solutionltcontrol/config/user_aware_provider.dart';
 
 class UserProvider extends ChangeNotifier {
-  String? _username;
+  String? _username = "";
   String? _token;
   bool _isLoggedIn = false;
 
@@ -82,15 +82,13 @@ class UserProvider extends ChangeNotifier {
       final uri = Uri.parse(
         '${AppConfig.instance.urlServer}/api/auth/authToken',
       );
-      final resp = await http
-          .get(
-            uri,
-            headers: {
-              'Authorization': 'Bearer $savedToken',
-              'Content-Type': 'application/json',
-            },
-          )
-          .timeout(const Duration(seconds: 8));
+      final resp = await http.get(
+        uri,
+        headers: {
+          'Authorization': 'Bearer $savedToken',
+          'Content-Type': 'application/json',
+        },
+      ).timeout(const Duration(seconds: 8));
 
       if (resp.statusCode == 200) {
         final Map<String, dynamic> body = jsonDecode(resp.body);
@@ -98,9 +96,8 @@ class UserProvider extends ChangeNotifier {
         if (ok) {
           final serverUserName = body['UserName'] as String?;
           _isLoggedIn = true;
-          _username = serverUserName?.isNotEmpty == true
-              ? serverUserName
-              : savedUser;
+          _username =
+              serverUserName?.isNotEmpty == true ? serverUserName : savedUser;
           _token = savedToken;
 
           await _notifyWatchers();
