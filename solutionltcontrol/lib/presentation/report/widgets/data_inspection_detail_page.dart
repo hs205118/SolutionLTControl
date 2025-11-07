@@ -190,12 +190,13 @@ class DataInspectionDetailPage extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                title: Text(
-                                  packet.mtName ??
-                                      lang.translate(
-                                        'data_collection.unknown_measurement_item',
-                                      ),
-                                  style: const TextStyle(fontSize: 14),
+                                title: const Text(
+                                  '后期再添加XXXX2222',
+                                  //packet.mtName ??
+                                  //    lang.translate(
+                                  //      'data_collection.unknown_measurement_item',
+                                  //    ),
+                                  style: TextStyle(fontSize: 14),
                                 ),
                                 subtitle: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -206,7 +207,7 @@ class DataInspectionDetailPage extends StatelessWidget {
                                         const Icon(Icons.straighten, size: 12),
                                         const SizedBox(width: 4),
                                         Text(
-                                          '${packet.uniteName ?? ''}: ${packet.value ?? ''}',
+                                          '${packet.value ?? ''}',
                                           style: const TextStyle(fontSize: 12),
                                         ),
                                       ],

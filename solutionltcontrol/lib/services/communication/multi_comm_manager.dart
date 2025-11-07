@@ -60,7 +60,7 @@ class MultiCommManager extends ChangeNotifier {
   Future<bool> stopManager(ICommManager manager) async {
     //如果是主动去停止连接，数据其实还是在接收，只是接收后直接丢弃了
     //所以只用修改状态
-    manager.recvStatus = CommDataRecvStatus.stopped;
+    manager.recvStatus = CommDataRecvStatus.stoped;
     return true;
   }
 

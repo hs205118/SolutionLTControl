@@ -3,6 +3,7 @@ import 'package:excel/excel.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'dart:io';
 
 import '../../../config/download_language_provider.dart';
@@ -86,7 +87,8 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
 
   List<CellValue> getExcelHeaders();
 
-  List<List<CellValue>> getExcelRowsForItem(T item);
+  List<List<CellValue>> getExcelRowsForItem(
+      T item, DownloadConfigProvider downloadConfigProvider);
 
   Widget buildListItem(BuildContext context, T item, bool isSelected);
 
@@ -98,7 +100,8 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
   String getRecordTypeText();
 
   // 导航到详情页面
-  void navigateToDetailPage(T item);
+  void navigateToDetailPage(
+      DownloadConfigProvider downloadConfigProvider, T item);
 
   // 公共方法
   Future<void> selectDateTime(BuildContext context, bool isStartTime) async {
@@ -222,7 +225,8 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
     });
   }
 
-  Future<void> exportToExcel({List<T>? items}) async {
+  Future<void> exportToExcel(DownloadConfigProvider downloadConfigProvider,
+      {List<T>? items}) async {
     final exportList = items ?? dataList;
     final lang = context.read<DownloadLanguageProvider>();
     if (exportList.isEmpty) {
@@ -239,7 +243,7 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
       sheetObject.appendRow(getExcelHeaders());
 
       for (var item in exportList) {
-        final rows = getExcelRowsForItem(item);
+        final rows = getExcelRowsForItem(item, downloadConfigProvider);
         for (var row in rows) {
           sheetObject.appendRow(row);
         }
@@ -411,6 +415,8 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
 
   Widget _buildQueryPanel() {
     final lang = context.watch<DownloadLanguageProvider>();
+    DownloadConfigProvider downloadConfigProvider =
+        context.read<DownloadConfigProvider>();
     return Card(
       margin: const EdgeInsets.all(8.0),
       child: Column(
@@ -492,7 +498,7 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
                         label: Text(lang.translate('report.reset')),
                       ),
                       OutlinedButton.icon(
-                        onPressed: () => exportToExcel(),
+                        onPressed: () => exportToExcel(downloadConfigProvider),
                         icon: const Icon(Icons.download, size: 18),
                         label: Text(lang.translate('report.export')),
                       ),

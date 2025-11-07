@@ -2,6 +2,10 @@ import 'base_entity.dart';
 import 'data_inspection_packet_entity.dart';
 
 class DataInspectionPointEntity extends BaseEntity {
+  int? mtCode;
+  String? mtName;
+  int? uniteCode;
+  String? uniteName;
   String? dataInspectionRecordUId;
   String? pointName;
   String? pointMark;
@@ -13,6 +17,10 @@ class DataInspectionPointEntity extends BaseEntity {
     super.createTime,
     super.updateTime,
     super.deleteFlag,
+    this.mtCode,
+    this.mtName,
+    this.uniteCode,
+    this.uniteName,
     this.dataInspectionRecordUId,
     this.pointName,
     this.pointMark,
@@ -23,6 +31,10 @@ class DataInspectionPointEntity extends BaseEntity {
   Map<String, dynamic> toMap() {
     return {
       ...super.toMap(),
+      'mtCode': mtCode,
+      'mtName': mtName,
+      'uniteCode': uniteCode,
+      'uniteName': uniteName,
       'dataInspectionRecordUId': dataInspectionRecordUId,
       'pointName': pointName,
       'pointMark': pointMark,
@@ -37,6 +49,10 @@ class DataInspectionPointEntity extends BaseEntity {
     pointName = map['pointName'];
     pointMark = map['pointMark'];
     pointOrder = map['pointOrder'] ?? 0;
+    mtCode = map['mtCode'];
+    mtName = map['mtName'];
+    uniteCode = map['uniteCode'];
+    uniteName = map['uniteName'];
   }
 
   factory DataInspectionPointEntity.fromMap(Map<String, dynamic> map) {
