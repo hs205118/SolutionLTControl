@@ -218,11 +218,10 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
         ),
         title: Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                "待完善AAAAAA",
-                //item.deviceName,
-                style: TextStyle(fontWeight: FontWeight.bold),
+                downloadConfigProvider.getDeviceName(item.mtCode, item.mtName),
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
             PopupMenuButton<String>(
@@ -298,15 +297,16 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                 children: [
                   const Icon(Icons.category, size: 14),
                   const SizedBox(width: 4),
-                  const Text("待完善BBBBBB", style: TextStyle(fontSize: 12)),
-                  //Text(item.materialName, style: const TextStyle(fontSize: 12)),
+                  Text(
+                      downloadConfigProvider.getUniteName(
+                          item.mtCode, item.uniteCode, item.uniteName),
+                      style: const TextStyle(fontSize: 12)),
                   const SizedBox(width: 16),
                   Chip(
                     label: Text(
                       lang
                           .translate('data_collection.sub_data_count_with_unit')
-                          //.replaceFirst('{count}', '${item.subDataCount}'),
-                          .replaceFirst('{count}', '待完善CCCCCC'),
+                          .replaceFirst('{count}', '${item.subDataCount}'),
                       style: const TextStyle(fontSize: 11),
                     ),
                     visualDensity: VisualDensity.compact,
