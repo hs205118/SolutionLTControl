@@ -3,6 +3,7 @@ import 'package:excel/excel.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/config/user_provider.dart';
 import '../../../../data/entity/data_inspection_record_entity.dart';
 import '../../../../services/database/app_database.dart';
 import 'base_data_query_widget.dart';
@@ -28,11 +29,13 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
 
   @override
   Future<int> getRecordsCount({
+    String? userName,
     DateTime? startTime,
     DateTime? endTime,
     String? searchKeyword,
   }) async {
     return await _database.getDataInspectionRecordsCount(
+      strUserName: userName,
       startTime: startTime,
       endTime: endTime,
       searchKeyword: searchKeyword,
@@ -41,6 +44,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
 
   @override
   Future<List<DataInspectionRecordEntity>> queryRecordsPaginated({
+    String? userName,
     DateTime? startTime,
     DateTime? endTime,
     String? searchKeyword,
@@ -49,6 +53,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
   }) async {
     // 仅查询记录基本信息（不带 points 和 packets）
     final results = await _database.queryDataInspectionRecordsBasic(
+      userName: userName,
       startTime: startTime,
       endTime: endTime,
       searchKeyword: searchKeyword,

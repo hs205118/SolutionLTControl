@@ -12,6 +12,9 @@ abstract class BaseDataStorage {
   //提交完成采集
   Future<bool> submitCollectionData(String strCollectionDataUId);
 
+  // 删除采集
+  Future<bool> deleteCollectionData(String strCollectionDataUId);
+
   // 巡检相关操作
   Future<String> createInspection(UserProvider userProvider);
 

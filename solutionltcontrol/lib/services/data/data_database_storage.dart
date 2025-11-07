@@ -69,6 +69,11 @@ class DatabaseDataStorage implements BaseDataStorage {
     return await _db.updateCollectionRecordStatus(strCollectionDataUId, 1);
   }
 
+  @override
+  Future<bool> deleteCollectionData(String strCollectionDataUId) async {
+    return await _db.deleteCollectionData(strCollectionDataUId);
+  }
+
   //数据巡检
   @override
   Future<String> createInspection(UserProvider userProvider) async {

@@ -4,6 +4,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
+import 'package:solutionltcontrol/config/user_provider.dart';
 import 'dart:io';
 
 import '../../../config/download_language_provider.dart';
@@ -62,12 +63,14 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
 
   // 抽象方法 - 子类必须实现
   Future<int> getRecordsCount({
+    String? userName,
     DateTime? startTime,
     DateTime? endTime,
     String? searchKeyword,
   });
 
   Future<List<T>> queryRecordsPaginated({
+    String? userName,
     DateTime? startTime,
     DateTime? endTime,
     String? searchKeyword,
@@ -137,6 +140,8 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
   }
 
   Future<void> queryData({bool isRefresh = true}) async {
+    final userName = context.read<UserProvider>().username;
+
     if (isRefresh) {
       setState(() {
         isLoading = true;
@@ -152,6 +157,7 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
     try {
       if (isRefresh) {
         totalCount = await getRecordsCount(
+          userName: userName,
           startTime: startTime,
           endTime: endTime,
           searchKeyword: searchController.text.trim().isEmpty
@@ -345,7 +351,6 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
 
   Future<void> deleteSingleRecord(T item) async {
     final lang = context.read<DownloadLanguageProvider>();
-
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (context) {
