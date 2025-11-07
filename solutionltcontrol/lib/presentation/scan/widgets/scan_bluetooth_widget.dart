@@ -253,7 +253,6 @@ class _ScanBluetoothWidgetState
     }
   }
 
-  @override
   void setConnected(ICommManager mgr) {
     debugPrint("设置设备连接成功");
     /*

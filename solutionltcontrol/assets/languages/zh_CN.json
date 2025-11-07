@@ -251,6 +251,7 @@
 "scan.resume_receiving_failed": "恢复接收失败",
 "scan.save_data_ok": "数据保存成功",
 "scan.save_data_failed": "数据保存失败",
+"scan.no_data_to_save": "没有数据需要保存",
 "scan.save_data_cancelled": "数据保存已取消",
 "op.starting_data_recv": "正在开始接收数据...",
 "op.pausing_data_recv": "正在暂停接收数据...",

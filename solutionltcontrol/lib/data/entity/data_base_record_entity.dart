@@ -5,7 +5,7 @@ abstract class DataBaseRecordEntity extends BaseEntity {
   String? userName;
 
   ///巡检状态：0：新建（监测中）   1：监测完成
-  int? dataStatue;
+  int? syncStatus;
 
   DataBaseRecordEntity({
     super.uid,
@@ -13,7 +13,7 @@ abstract class DataBaseRecordEntity extends BaseEntity {
     super.updateTime,
     super.deleteFlag,
     this.userName,
-    this.dataStatue = 0,
+    this.syncStatus = 0,
   });
 
   @override
@@ -21,7 +21,7 @@ abstract class DataBaseRecordEntity extends BaseEntity {
     return {
       ...super.toMap(),
       'userName': userName,
-      'dataStatue': dataStatue,
+      'syncStatus': syncStatus,
     };
   }
 
@@ -29,6 +29,6 @@ abstract class DataBaseRecordEntity extends BaseEntity {
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
     userName = map['userName'];
-    dataStatue = map['dataStatue'];
+    syncStatus = map['syncStatus'];
   }
 }
