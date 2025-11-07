@@ -484,19 +484,19 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                               ),
                                               decoration: BoxDecoration(
                                                 color: _getStatusColor(
-                                                  record.dataStatue,
+                                                  record.dataStatus,
                                                 ).withValues(alpha: 0.2),
                                                 borderRadius:
                                                     BorderRadius.circular(4),
                                               ),
                                               child: Text(
                                                 _getStatusText(
-                                                  record.dataStatue,
+                                                  record.dataStatus,
                                                 ),
                                                 style: TextStyle(
                                                   fontSize: 10,
                                                   color: _getStatusColor(
-                                                    record.dataStatue,
+                                                    record.dataStatus,
                                                   ),
                                                   fontWeight: FontWeight.bold,
                                                 ),

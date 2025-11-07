@@ -40,7 +40,7 @@ class DatabaseDataStorage implements BaseDataStorage {
           uid: strRecordUId,
           userName: userProvider.username,
           //刚新建
-          dataStatue: 0,
+          dataStatus: 0,
           mtCode: data.mtypeCode,
           mtName: data.deviceName,
           uniteCode: data.dtypeCode,
@@ -83,7 +83,7 @@ class DatabaseDataStorage implements BaseDataStorage {
       uid: strInspectionUId,
       userName: userProvider.username,
       //新建
-      dataStatue: 0,
+      dataStatus: 0,
     );
     if (await _db.insertDataInspectionRecord(curRecord) <= 0) {
       return "";
@@ -114,7 +114,7 @@ class DatabaseDataStorage implements BaseDataStorage {
     try {
       final maps = await _db.query(
         'DataInspectionRecord',
-        where: 'dataStatue = 0 AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        where: 'dataStatus = 0 AND (deleteFlag IS NULL OR deleteFlag = 0)',
         orderBy: 'createTime DESC',
         limit: 1,
       );
@@ -136,7 +136,7 @@ class DatabaseDataStorage implements BaseDataStorage {
     try {
       final maps = await _db.query(
         'DataInspectionRecord',
-        where: 'dataStatue = 0 AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        where: 'dataStatus = 0 AND (deleteFlag IS NULL OR deleteFlag = 0)',
         orderBy: 'createTime DESC',
         limit: 1,
       );
@@ -159,7 +159,7 @@ class DatabaseDataStorage implements BaseDataStorage {
     try {
       final maps = await _db.query(
         'DataInspectionRecord',
-        where: 'dataStatue != 0 AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        where: 'dataStatus != 0 AND (deleteFlag IS NULL OR deleteFlag = 0)',
         orderBy: 'createTime DESC',
       );
       List<DataInspectionRecordEntity> listEntities = [];

@@ -338,7 +338,6 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
     }
   }
 
-  @override
   void setConnected(ICommManager mgr) {}
 
   void _onDeviceChanged(DeviceConfig? deviceConfig) {
