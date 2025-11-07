@@ -723,16 +723,28 @@ class AppDatabase {
     int page = 0,
     int pageSize = 20,
   }) async {
+    final db = await database;
     final offset = page * pageSize;
-    final maps = await query(
-      'DataCollectionRecord',
-      where: where,
-      whereArgs: whereArgs,
-      orderBy: 'createTime DESC',
-      limit: pageSize,
-      offset: offset,
-    );
-    return maps.map((map) => DataCollectionRecordEntity.fromMap(map)).toList();
+
+    final buffer = StringBuffer();
+    buffer.write('SELECT r.*, (');
+    buffer.write(' SELECT COUNT(*) FROM DataCollectionPacket p ');
+    buffer.write(' WHERE p.dataCollectionRecordUId = r.uid ');
+    buffer.write('   AND (p.deleteFlag IS NULL OR p.deleteFlag = 0)');
+    buffer.write(') AS subDataCount ');
+    buffer.write('FROM DataCollectionRecord r ');
+
+    List<dynamic> args = [];
+    if (where != null && where.isNotEmpty) {
+      buffer.write('WHERE $where ');
+      args.addAll(whereArgs ?? []);
+    }
+
+    buffer.write('ORDER BY r.createTime DESC ');
+    buffer.write('LIMIT $pageSize OFFSET $offset');
+
+    final maps = await db.rawQuery(buffer.toString(), args);
+    return maps.map((e) => DataCollectionRecordEntity.fromMap(e)).toList();
   }
 
   /// 获取数据采集记录总数
