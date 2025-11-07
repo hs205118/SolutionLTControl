@@ -1,6 +1,10 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../config/app_config.dart';
 import '../../config/download_config_provider.dart';
@@ -28,6 +32,12 @@ Future<void> configureDependencies() async {
   // -------------------
   await Log.init();
   Log.d("Service Locator: Initialization started.", tag: "DI");
+
+  // 仅在桌面平台使用 ffi 实现并设置为默认 factory
+  if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi; // 全局生效，务必在第一次 DB 访问前设置
+  }
 
   await AppConfig.instance.init();
   sl.registerSingleton<AppConfig>(AppConfig.instance);
