@@ -168,7 +168,7 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
 
   @override
   Future<bool> pauseReceivingData() async {
-    recvStatus = CommDataRecvStatus.stoped;
+    recvStatus = CommDataRecvStatus.stopped;
     return true;
   }
 
