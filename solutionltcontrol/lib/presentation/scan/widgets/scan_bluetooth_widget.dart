@@ -259,7 +259,8 @@ class _ScanBluetoothWidgetState
     final idx = devices.indexWhere(
       (d) => d.remoteId.toString() == mgr.getDeviceId(),
     );
-    final BluetoothDevice? device = idx != -1 ? devices[idx] : null;
+    final BluetoothD
+    evice? device = idx != -1 ? devices[idx] : null;
 
     if (device != null && mounted) {
       setState(() {

@@ -14,7 +14,7 @@ class DataCollectionRecordEntity extends DataBaseRecordEntity {
       super.updateTime,
       super.deleteFlag,
       super.userName,
-      super.dataStatue,
+      super.dataStatus,
       this.mtCode,
       this.mtName,
       this.uniteCode,
