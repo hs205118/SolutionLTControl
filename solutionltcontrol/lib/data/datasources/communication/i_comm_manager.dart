@@ -19,7 +19,7 @@ enum CommDataRecvStatus {
   //接收中
   recving,
   //暂停了
-  stoped,
+  stopped,
 }
 
 /// 一个 CommManager 的抽象 — 管理若干连接（可能 0 或多）
@@ -89,6 +89,9 @@ abstract class ICommManager {
   Future<bool> pauseReceivingData();
 
   Future<bool> resumeReceivingData();
+
+  ///数据采集是否已经保存了
+  bool dataCollectionHaveSaved = false;
 }
 
 mixin CommStatusMixin on ICommManager {

@@ -1,8 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
 import 'dart:async';
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
@@ -431,7 +429,6 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   Widget _buildDeviceActions(ICommManager device, bool isThisDeviceOperating) {
     final hasOtherOperation = hasActiveOperation && !isThisDeviceOperating;
-    final lang = context.read<DownloadLanguageProvider>();
 
     // 根据设备状态显示不同的按钮组合
     if (device.status == CommStatus.connected) {
@@ -479,7 +476,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
             icon: const Icon(Icons.pause, size: 18),
             label: Text(lang.translate('action.pause_receiving')),
           )
-        else if (recvStatus == CommDataRecvStatus.stoped)
+        else if (recvStatus == CommDataRecvStatus.stopped)
           ElevatedButton.icon(
             onPressed:
                 hasOtherOperation ? null : () => _resumeReceivingData(device),
@@ -493,7 +490,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
         // 保存数据按钮（仅在暂停或接收中时显示）
         if (recvStatus == CommDataRecvStatus.recving ||
-            recvStatus == CommDataRecvStatus.stoped)
+            recvStatus == CommDataRecvStatus.stopped)
           ElevatedButton.icon(
             onPressed: hasOtherOperation ? null : () => _saveData(device),
             style: ElevatedButton.styleFrom(
@@ -645,6 +642,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     try {
       bool success = await onSaveDataRequest(device, processor);
       if (success) {
+        device.dataCollectionHaveSaved = true;
         showMessage(lang.translate('scan.save_data_ok'));
       } else {
         showMessage(lang.translate('scan.save_data_cancelled'));
@@ -725,8 +723,10 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   void _showDisconnectDialog(ICommManager device) {
     final lang = context.read<DownloadLanguageProvider>();
 
-    // 如果正在接收数据，需要提示保存
-    if (device.recvStatus == CommDataRecvStatus.recving) {
+    // 如果正在接收数据，并且没有保存过（如果保存过因为采集的保存对象已经位1不需要重复保存），需要提示保存
+    if (device.dataCollectionHaveSaved == false &&
+        (device.recvStatus == CommDataRecvStatus.recving ||
+            device.recvStatus == CommDataRecvStatus.stopped)) {
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
@@ -842,7 +842,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
         return Colors.grey;
       case CommDataRecvStatus.recving:
         return Colors.green;
-      case CommDataRecvStatus.stoped:
+      case CommDataRecvStatus.stopped:
         return Colors.orange;
     }
   }
@@ -854,7 +854,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
         return lang.translate('recv_status.wait_start');
       case CommDataRecvStatus.recving:
         return lang.translate('recv_status.receiving');
-      case CommDataRecvStatus.stoped:
+      case CommDataRecvStatus.stopped:
         return lang.translate('recv_status.paused');
     }
   }
