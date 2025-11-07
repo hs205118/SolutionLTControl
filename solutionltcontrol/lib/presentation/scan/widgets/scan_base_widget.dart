@@ -189,6 +189,11 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   Widget _buildConnectedDevicesList() {
     final operationBanner = _buildOperationBanner();
     final lang = context.watch<DownloadLanguageProvider>();
+
+    final visibleDevices = connectedDevices
+        .where((d) => d.status != CommStatus.disconnectedAfterConnected)
+        .toList();
+
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -231,7 +236,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
           ],
 
           Expanded(
-            child: connectedDevices.isEmpty
+            child: visibleDevices.isEmpty
                 ? Center(
                     child: Text(
                       lang.translate('scan.no_connected_devices'),
@@ -239,9 +244,9 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
                     ),
                   )
                 : ListView.builder(
-                    itemCount: connectedDevices.length,
+                    itemCount: visibleDevices.length,
                     itemBuilder: (context, index) {
-                      final device = connectedDevices[index];
+                      final device = visibleDevices[index];
                       final isThisDeviceOperating = isOperationOwnedBy(device);
 
                       return Card(
