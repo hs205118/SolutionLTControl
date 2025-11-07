@@ -568,6 +568,17 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
               : const Icon(Icons.refresh, size: 18),
           label: Text(lang.translate('action.reconnect')),
         ),
+        // 新增：断开（移除）按钮，远程断开后若多次重连失败可手动清理
+        ElevatedButton.icon(
+          onPressed:
+              hasOtherOperation ? null : () => _showDisconnectDialog(device),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.red,
+            foregroundColor: Colors.white,
+          ),
+          icon: const Icon(Icons.link_off, size: 18),
+          label: Text(lang.translate('scan.disconnect')),
+        ),
       ],
     );
   }

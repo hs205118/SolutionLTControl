@@ -50,8 +50,8 @@ class MultiCommManager extends ChangeNotifier {
   //只用于_managers中去维系UI还可以显示这一次连接过的设备
   Future<bool> disconnectManager(ICommManager manager) async {
     await manager.disconnect();
-    //不修改状态，等底层抛出断开的消息
-    //manager.status = CommStatus.disconnectedAfterConnected;
+    //不修改状态，等底层抛出断开的消息 (但是如果被远程断开了再去主动断开就会导致收不到消息)
+    manager.status = CommStatus.disconnectedAfterConnected;
     return true;
   }
 
