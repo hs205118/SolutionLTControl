@@ -79,7 +79,7 @@ class AppDatabase {
         uniteCode INTEGER,
         uniteName TEXT,
         userName TEXT,
-        dataStatue INTEGER DEFAULT 0,
+        dataStatus INTEGER DEFAULT 0,
         syncStatus INTEGER DEFAULT 0,
         serverUpdateTime TEXT
       )
@@ -112,7 +112,7 @@ class AppDatabase {
         inspecetionPerson TEXT,
         inspecetionName TEXT,
         inspecetionMark TEXT,
-        dataStatue INTEGER DEFAULT 0,
+        dataStatus INTEGER DEFAULT 0,
         syncStatus INTEGER DEFAULT 0,
         serverUpdateTime TEXT
       )
@@ -190,7 +190,7 @@ class AppDatabase {
 
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_inspection_record_statue 
-      ON DataInspectionRecord(dataStatue)
+      ON DataInspectionRecord(dataStatus)
     ''');
 
     await db.execute('''
@@ -213,7 +213,7 @@ class AppDatabase {
     // 组合索引
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_inspection_record_composite 
-      ON DataInspectionRecord(deleteFlag, dataStatue, inspectionTime DESC)
+      ON DataInspectionRecord(deleteFlag, dataStatus, inspectionTime DESC)
     ''');
   }
 
@@ -426,7 +426,7 @@ class AppDatabase {
     final combined = _combineConditions([
       userCondition,
       deleteCondition,
-      QueryCondition(where: 'syncStatus = 0', args: []),
+      QueryCondition(where: 'syncStatus = 0 AND dataStatus = 1', args: []),
     ]);
 
     final records = await getDataCollectionRecords(
@@ -447,7 +447,7 @@ class AppDatabase {
     final combined = _combineConditions([
       userCondition,
       deleteCondition,
-      QueryCondition(where: 'syncStatus = 0 AND dataStatue = 1', args: []),
+      QueryCondition(where: 'syncStatus = 0 AND dataStatus = 1', args: []),
     ]);
 
     final maps = await query(
@@ -677,6 +677,7 @@ class AppDatabase {
       userCondition,
       timeCondition,
       deleteCondition,
+      QueryCondition(where: 'dataStatus = 1', args: []),
     ]);
 
     final records = await getDataCollectionRecordsPaged(
@@ -725,6 +726,7 @@ class AppDatabase {
       userCondition,
       timeCondition,
       deleteCondition,
+      QueryCondition(where: 'dataStatus = 1', args: []),
     ]);
 
     final db = await database;
@@ -858,7 +860,7 @@ class AppDatabase {
     int page = 0,
     int pageSize = 20,
   }) async {
-    String finalWhere = 'dataStatue = 1';
+    String finalWhere = 'dataStatus = 1';
     List<dynamic> finalWhereArgs = [];
 
     if (where != null && where.isNotEmpty) {
@@ -899,7 +901,7 @@ class AppDatabase {
       timeCondition,
       searchCondition,
       deleteCondition,
-      QueryCondition(where: 'dataStatue = 1', args: []),
+      QueryCondition(where: 'dataStatus = 1', args: []),
     ]);
 
     final db = await database;
@@ -995,7 +997,7 @@ class AppDatabase {
     return await update(
           'DataCollectionRecord',
           {
-            'dataStatue': status,
+            'dataStatus': status,
             'updateTime': DateTime.now().toIso8601String(),
           },
           where: 'uid = ?',
@@ -1170,7 +1172,7 @@ class AppDatabase {
     return await update(
           'DataInspectionRecord',
           {
-            'dataStatue': status,
+            'dataStatus': status,
             'updateTime': DateTime.now().toIso8601String(),
           },
           where: 'uid = ?',
@@ -1256,7 +1258,7 @@ class AppDatabase {
     try {
       final maps = await query(
         'DataInspectionRecord',
-        where: 'dataStatue = 0 AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        where: 'dataStatus = 0 AND (deleteFlag IS NULL OR deleteFlag = 0)',
         orderBy: 'createTime DESC',
         limit: 1,
       );

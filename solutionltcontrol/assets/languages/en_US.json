@@ -250,6 +250,7 @@
 "scan.start_receiving_failed": "Failed to start receiving",
 "scan.pause_receiving_ok": "Paused receiving successfully",
 "scan.pause_receiving_failed": "Failed to pause receiving",
+"scan.no_data_to_save": "There is currently no data to save",
 "scan.resume_receiving_ok": "Resumed receiving successfully",
 "scan.resume_receiving_failed": "Failed to resume receiving",
 "scan.save_data_ok": "Data saved successfully",
