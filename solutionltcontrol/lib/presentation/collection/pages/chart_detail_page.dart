@@ -14,10 +14,10 @@ class ChartDetailPage extends StatefulWidget {
   final DeviceMonitorViewModel viewModel;
 
   const ChartDetailPage({
-    Key? key,
+    super.key,
     required this.device,
     required this.viewModel,
-  }) : super(key: key);
+  });
 
   @override
   State<ChartDetailPage> createState() => _ChartDetailPageState();
@@ -66,9 +66,8 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final device = _currentDevice; // 使用最新数据
-    final vLast = device.data.isNotEmpty
-        ? device.data.last
-        : widget.device.data.last;
+    final vLast =
+        device.data.isNotEmpty ? device.data.last : widget.device.data.last;
     final configStorageProvider = context.watch<ConfigStorageProvider>();
 
     final config = configStorageProvider.getAlarmConfig(vLast.mtypeCode);
@@ -108,7 +107,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: scheme.tertiary.withValues(alpha:0.5),
+                          color: scheme.tertiary.withValues(alpha: 0.5),
                           blurRadius: 4,
                           spreadRadius: 1,
                         ),
@@ -186,7 +185,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                 Text(
                   '${lang.translate('chart_detail.updated_at')}: ${_formatTime(vLast.timestamp)}',
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant.withValues(alpha:0.7),
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
                   ),
                 ),
               ],
@@ -305,8 +304,8 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                 },
                 child: Container(
                   decoration: BoxDecoration(
-                    color: scheme.surface.withValues(alpha:
-                      theme.brightness == Brightness.dark ? 0.5 : 1.0,
+                    color: scheme.surface.withValues(
+                      alpha: theme.brightness == Brightness.dark ? 0.5 : 1.0,
                     ),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: theme.dividerColor),
@@ -320,7 +319,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                         device.data.last.unitName,
                         chartState: _localChartState,
                         lineColor: scheme.primary,
-                        fillTopColor: scheme.primary.withValues(alpha:0.3),
+                        fillTopColor: scheme.primary.withValues(alpha: 0.3),
                         gridColor: theme.dividerColor,
                         pointColor: scheme.secondary,
                         textColor: scheme.onSurfaceVariant,
@@ -372,9 +371,9 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: scheme.surfaceVariant.withValues(alpha:0.5),
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha:0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Column(
         children: [
@@ -475,10 +474,10 @@ class DetailChartPainter extends CustomPainter {
     canvas.clipRect(drawRect);
 
     final dataPerPixel = data.length / drawWidth;
-    final visibleDataCount = (drawWidth * dataPerPixel / chartState.scale)
-        .round();
-    final offsetRatio = (-chartState.offset / (drawWidth * chartState.scale))
-        .clamp(0.0, 1.0);
+    final visibleDataCount =
+        (drawWidth * dataPerPixel / chartState.scale).round();
+    final offsetRatio =
+        (-chartState.offset / (drawWidth * chartState.scale)).clamp(0.0, 1.0);
     final startIndex = ((data.length - visibleDataCount) * offsetRatio)
         .round()
         .clamp(0, data.length - 1);

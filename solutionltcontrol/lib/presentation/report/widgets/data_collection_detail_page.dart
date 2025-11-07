@@ -136,7 +136,7 @@ class DataCollectionDetailPage extends StatelessWidget {
                       leading: CircleAvatar(
                         backgroundColor: Theme.of(
                           context,
-                        ).primaryColor.withValues(alpha:0.1),
+                        ).primaryColor.withValues(alpha: 0.1),
                         child: Text(
                           '${index + 1}',
                           style: TextStyle(
@@ -173,9 +173,9 @@ class DataCollectionDetailPage extends StatelessWidget {
                               const SizedBox(width: 4),
                               Text(
                                 packet.createTime?.toString().substring(
-                                      0,
-                                      19,
-                                    ) ??
+                                          0,
+                                          19,
+                                        ) ??
                                     '',
                                 style: const TextStyle(fontSize: 12),
                               ),

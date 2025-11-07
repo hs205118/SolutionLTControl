@@ -1,9 +1,8 @@
-import 'base_entity.dart';
+import 'package:solutionltcontrol/data/entity/data_base_record_entity.dart';
 import 'dart:typed_data';
 import 'data_inspection_point_entity.dart';
 
-class DataInspectionRecordEntity extends BaseEntity {
-  String? userName;
+class DataInspectionRecordEntity extends DataBaseRecordEntity {
   Uint8List? photo;
   DateTime? inspectionTime;
   String? location;
@@ -11,8 +10,6 @@ class DataInspectionRecordEntity extends BaseEntity {
   String? inspecetionName;
   String? inspecetionMark;
 
-  ///巡检状态：0：新建（监测中）   1：监测完成
-  int? inspectionStatue;
   List<DataInspectionPointEntity>? points;
 
   DataInspectionRecordEntity({
@@ -20,8 +17,8 @@ class DataInspectionRecordEntity extends BaseEntity {
     super.createTime,
     super.updateTime,
     super.deleteFlag,
-    this.inspectionStatue,
-    this.userName,
+    super.userName,
+    super.dataStatue,
     this.photo,
     this.inspectionTime,
     this.location,
@@ -33,32 +30,25 @@ class DataInspectionRecordEntity extends BaseEntity {
   @override
   Map<String, dynamic> toMap() {
     return {
-      'uid': uid,
-      'createTime': createTime?.toIso8601String(),
-      'updateTime': updateTime?.toIso8601String(),
-      'deleteFlag': deleteFlag,
-      'userName': userName,
+      ...super.toMap(),
       'photo': photo,
       'inspectionTime': inspectionTime?.toIso8601String(),
       'location': location,
       'inspecetionPerson': inspecetionPerson,
       'inspecetionName': inspecetionName,
       'inspecetionMark': inspecetionMark,
-      'inspectionStatue': inspectionStatue,
     };
   }
 
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    userName = map['userName'];
     photo = map['photo'];
     inspectionTime = parseDateTime(map['inspectionTime']);
     location = map['location'];
     inspecetionPerson = map['inspecetionPerson'];
     inspecetionName = map['inspecetionName'];
     inspecetionMark = map['inspecetionMark'];
-    inspectionStatue = map['inspectionStatue'];
   }
 
   factory DataInspectionRecordEntity.fromMap(Map<String, dynamic> map) {

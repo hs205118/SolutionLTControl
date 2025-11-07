@@ -8,10 +8,6 @@ class DataCollectionPacketEntity extends DataBasePacketEntity {
     super.createTime,
     super.updateTime,
     super.deleteFlag,
-    super.mtCode,
-    super.mtName,
-    super.uniteCode,
-    super.uniteName,
     super.decimalPlaces,
     super.value,
     this.dataCollectionRecordUId,
@@ -20,16 +16,7 @@ class DataCollectionPacketEntity extends DataBasePacketEntity {
   @override
   Map<String, dynamic> toMap() {
     return {
-      'uid': uid,
-      'createTime': createTime?.toIso8601String(),
-      'updateTime': updateTime?.toIso8601String(),
-      'deleteFlag': deleteFlag,
-      'mtCode': mtCode,
-      'mtName': mtName,
-      'uniteCode': uniteCode,
-      'uniteName': uniteName,
-      'decimalPlaces': decimalPlaces,
-      'value': value,
+      ...super.toMap(),
       'dataCollectionRecordUId': dataCollectionRecordUId,
     };
   }
