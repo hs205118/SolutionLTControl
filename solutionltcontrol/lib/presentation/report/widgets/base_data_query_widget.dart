@@ -167,6 +167,7 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
       }
 
       final results = await queryRecordsPaginated(
+        userName: userName,
         startTime: startTime,
         endTime: endTime,
         searchKeyword: searchController.text.trim().isEmpty

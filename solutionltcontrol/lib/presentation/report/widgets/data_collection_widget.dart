@@ -32,7 +32,7 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
     String? searchKeyword,
   }) async {
     return await _database.getDataCollectionRecordsCount(
-        startTime: startTime, endTime: endTime);
+        strUserName: userName, startTime: startTime, endTime: endTime);
   }
 
   @override
