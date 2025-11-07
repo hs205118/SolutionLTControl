@@ -79,7 +79,7 @@ class AppDatabase {
         uniteCode INTEGER,
         uniteName TEXT,
         userName TEXT,
-        collectionStatue INTEGER DEFAULT 0,
+        dataStatue INTEGER DEFAULT 0,
         syncStatus INTEGER DEFAULT 0,
         serverUpdateTime TEXT
       )
@@ -112,7 +112,7 @@ class AppDatabase {
         inspecetionPerson TEXT,
         inspecetionName TEXT,
         inspecetionMark TEXT,
-        inspectionStatue INTEGER DEFAULT 0,
+        dataStatue INTEGER DEFAULT 0,
         syncStatus INTEGER DEFAULT 0,
         serverUpdateTime TEXT
       )
@@ -190,7 +190,7 @@ class AppDatabase {
 
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_inspection_record_statue 
-      ON DataInspectionRecord(inspectionStatue)
+      ON DataInspectionRecord(dataStatue)
     ''');
 
     await db.execute('''
@@ -213,7 +213,7 @@ class AppDatabase {
     // 组合索引
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_inspection_record_composite 
-      ON DataInspectionRecord(deleteFlag, inspectionStatue, inspectionTime DESC)
+      ON DataInspectionRecord(deleteFlag, dataStatue, inspectionTime DESC)
     ''');
   }
 
@@ -447,8 +447,7 @@ class AppDatabase {
     final combined = _combineConditions([
       userCondition,
       deleteCondition,
-      QueryCondition(
-          where: 'syncStatus = 0 AND inspectionStatue = 1', args: []),
+      QueryCondition(where: 'syncStatus = 0 AND dataStatue = 1', args: []),
     ]);
 
     final maps = await query(
@@ -859,7 +858,7 @@ class AppDatabase {
     int page = 0,
     int pageSize = 20,
   }) async {
-    String finalWhere = 'inspectionStatue = 1';
+    String finalWhere = 'dataStatue = 1';
     List<dynamic> finalWhereArgs = [];
 
     if (where != null && where.isNotEmpty) {
@@ -900,7 +899,7 @@ class AppDatabase {
       timeCondition,
       searchCondition,
       deleteCondition,
-      QueryCondition(where: 'inspectionStatue = 1', args: []),
+      QueryCondition(where: 'dataStatue = 1', args: []),
     ]);
 
     final db = await database;
@@ -989,6 +988,20 @@ class AppDatabase {
     DataCollectionRecordEntity entity,
   ) async {
     return await insert('DataCollectionRecord', entity.toMap());
+  }
+
+  Future<bool> updateCollectionRecordStatus(String uid, int status) async {
+    debugPrint("更新巡检记录状态: uid=$uid, status=$status");
+    return await update(
+          'DataCollectionRecord',
+          {
+            'dataStatue': status,
+            'updateTime': DateTime.now().toIso8601String(),
+          },
+          where: 'uid = ?',
+          whereArgs: [uid],
+        ) >
+        0;
   }
 
   Future<List<DataCollectionRecordEntity>> getDataCollectionRecords({
@@ -1157,7 +1170,7 @@ class AppDatabase {
     return await update(
           'DataInspectionRecord',
           {
-            'inspectionStatue': status,
+            'dataStatue': status,
             'updateTime': DateTime.now().toIso8601String(),
           },
           where: 'uid = ?',
@@ -1243,8 +1256,7 @@ class AppDatabase {
     try {
       final maps = await query(
         'DataInspectionRecord',
-        where:
-            'inspectionStatue = 0 AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        where: 'dataStatue = 0 AND (deleteFlag IS NULL OR deleteFlag = 0)',
         orderBy: 'createTime DESC',
         limit: 1,
       );

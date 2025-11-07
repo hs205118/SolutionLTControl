@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/running_section_provider.dart';
+import 'package:solutionltcontrol/config/user_provider.dart';
 import '../../../../services/data/data_processor.dart';
 import 'package:provider/provider.dart';
 
@@ -77,6 +78,7 @@ class _InspectionPageState extends State<InspectionPage>
   // 初始页面视图（改为接收 ViewModel）
   Widget _buildInitialView(InspectionViewModel vm) {
     final lang = context.watch<DownloadLanguageProvider>();
+
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -106,7 +108,8 @@ class _InspectionPageState extends State<InspectionPage>
   Future<void> _createNewInspection(InspectionViewModel vm) async {
     // 使用 ViewModel 创建新巡检（如果 ViewModel 提供此方法）
     final lang = context.read<DownloadLanguageProvider>();
-    bool bSuccess = await vm.createNewInspection();
+    UserProvider userProvider = context.read<UserProvider>();
+    bool bSuccess = await vm.createNewInspection(userProvider);
     if (!bSuccess) {
       showDialog(
         context: context,

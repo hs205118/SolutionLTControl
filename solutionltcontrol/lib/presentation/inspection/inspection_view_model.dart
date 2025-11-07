@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:get_it/get_it.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/config/user_provider.dart';
 import '../../../../services/data/data_processor.dart';
 import '../../../data/datasources/communication/i_comm_manager.dart';
 import '../../../data/entity/data_inspection_point_entity.dart';
@@ -56,8 +57,8 @@ class InspectionViewModel extends ChangeNotifier {
   Future<void> _loadLastUnfinishedInspection() async {
     _setLoading(true);
     try {
-      var curInspectionEntity = await _processor
-          .getLastUnfinishedInspectionEntity();
+      var curInspectionEntity =
+          await _processor.getLastUnfinishedInspectionEntity();
       if (curInspectionEntity != null) {
         debugPrint("查询到巡检历史记录: ${curInspectionEntity.uid}");
         _currentInspection = InspectionInfo.fromEntity(curInspectionEntity);
@@ -132,8 +133,8 @@ class InspectionViewModel extends ChangeNotifier {
   }
 
   // 创建新巡检
-  Future<bool> createNewInspection() async {
-    final curId = await _processor.createInspection();
+  Future<bool> createNewInspection(UserProvider userProvider) async {
+    final curId = await _processor.createInspection(userProvider);
     if (curId == '') {
       return false;
     }
@@ -214,11 +215,11 @@ class InspectionViewModel extends ChangeNotifier {
       await saveInspectionInfoAddress();
 
       // 重新给原始照片添加水印（使用新地址）
-      final newWatermarkedImage = await _watermarkHelp
-          .addWatermarkToExistingImage(
-            _currentInspection!.photo!,
-            address: result,
-          );
+      final newWatermarkedImage =
+          await _watermarkHelp.addWatermarkToExistingImage(
+        _currentInspection!.photo!,
+        address: result,
+      );
 
       if (newWatermarkedImage != null) {
         _currentInspection!.photo = newWatermarkedImage;
@@ -287,7 +288,7 @@ class InspectionViewModel extends ChangeNotifier {
   }
 
   Future<List<DataInspectionRecordEntity>?>
-  getTestDataForRecordImportEntity() async {
+      getTestDataForRecordImportEntity() async {
     return await _processor.getTestDataForRecordImportEntity();
   }
 

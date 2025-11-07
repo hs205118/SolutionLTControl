@@ -65,9 +65,9 @@ Future<void> configureDependencies() async {
   // 数据处理器 (依赖于其他服务)
   sl.registerLazySingleton<SimpleDataProcessor>(
     () => SimpleDataProcessor(
-      storage: sl<DatabaseDataStorage>(),
-      configStorageProvider: sl<ConfigStorageProvider>(),
-    ),
+        storage: sl<DatabaseDataStorage>(),
+        configStorageProvider: sl<ConfigStorageProvider>(),
+        userProvider: userProvider),
   );
 
   // 其他需要异步初始化的 Provider
