@@ -41,7 +41,7 @@ class DatabaseDataStorage implements BaseDataStorage {
           userName: userProvider.username,
           //刚新建
           dataStatue: 0,
-          mtCode: data.dtypeCode,
+          mtCode: data.mtypeCode,
           mtName: data.deviceName,
           uniteCode: data.dtypeCode,
           uniteName: data.unitName,

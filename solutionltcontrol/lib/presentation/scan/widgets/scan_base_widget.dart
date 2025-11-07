@@ -342,6 +342,14 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     );
   }
 
+  int getConnectedDevicesQty() {
+    return connectedDevices
+        .where((d) =>
+            d.status == CommStatus.connected ||
+            d.status == CommStatus.disconnectByRemote)
+        .length;
+  }
+
   Widget? _buildOperationBanner() {
     if (_currentOperationLabel == null) return null;
     final lang = context.read<DownloadLanguageProvider>();
@@ -525,10 +533,23 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   Widget _buildDisconnectedByRemoteActions(
       ICommManager device, bool isThisDeviceOperating, bool hasOtherOperation) {
     final lang = context.read<DownloadLanguageProvider>();
+    final bool canSave = device.dataCollectionHaveSaved == false &&
+        device.getLastPacket() != null;
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
       children: [
+        if (canSave)
+          ElevatedButton.icon(
+            onPressed: hasOtherOperation ? null : () => _saveData(device),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.teal,
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.save, size: 18),
+            label: Text(lang.translate('action.save_data')),
+          ),
         ElevatedButton.icon(
           onPressed: hasOtherOperation ? null : () => _reconnectDevice(device),
           style: ElevatedButton.styleFrom(
@@ -634,6 +655,11 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   Future<void> _saveData(ICommManager device) async {
     final lang = context.read<DownloadLanguageProvider>();
+    if (device.getLastPacket() == null) {
+      showMessage(lang.translate('scan.no_data_to_save'));
+      return;
+    }
+
     SimpleDataProcessor processor = context.read<SimpleDataProcessor>();
     final token = device;
 

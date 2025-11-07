@@ -83,10 +83,10 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
             DropdownButtonFormField<DeviceConfig>(
               value:
                   settingsConfig.currentSettingsConfigData.deviceList.contains(
-                    selectedDeviceConfig,
-                  )
-                  ? selectedDeviceConfig
-                  : null,
+                selectedDeviceConfig,
+              )
+                      ? selectedDeviceConfig
+                      : null,
               hint: Text(lang.translate('mock.select_device_type')),
               decoration: InputDecoration(
                 border: const OutlineInputBorder(),
@@ -113,8 +113,7 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
                 border: const OutlineInputBorder(),
                 labelText: lang.translate('mock.unit_config_label'),
               ),
-              items:
-                  selectedDeviceConfig?.listUnit.map((unitConfig) {
+              items: selectedDeviceConfig?.listUnit.map((unitConfig) {
                     return DropdownMenuItem<UnitConfig>(
                       value: unitConfig,
                       child: Text(unitConfig.material),
@@ -212,7 +211,7 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
     //如果当前连接设备超过指定数量则不允许连接
     //如果-1则不限制数量
     var deviceQuantity = userConfigProvider.getDeviceQuantity();
-    if (connectedDevices.length >= deviceQuantity) {
+    if (getConnectedDevicesQty() >= deviceQuantity) {
       showMessageBottom(
         '${lang.translate('ble.max_reached_prefix')} ($deviceQuantity) ${lang.translate('ble.max_reached_suffix')}',
       );
