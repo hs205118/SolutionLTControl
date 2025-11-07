@@ -22,10 +22,7 @@ class DataInspectionPointEntity extends BaseEntity {
   @override
   Map<String, dynamic> toMap() {
     return {
-      'uid': uid,
-      'createTime': createTime?.toIso8601String(),
-      'updateTime': updateTime?.toIso8601String(),
-      'deleteFlag': deleteFlag,
+      ...super.toMap(),
       'dataInspectionRecordUId': dataInspectionRecordUId,
       'pointName': pointName,
       'pointMark': pointMark,

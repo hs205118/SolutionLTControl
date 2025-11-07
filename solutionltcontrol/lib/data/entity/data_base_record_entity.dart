@@ -2,39 +2,33 @@ import 'base_entity.dart';
 
 // 基础数据包实体类
 abstract class DataBaseRecordEntity extends BaseEntity {
-  int? mtCode;
-  String? mtName;
-  int? uniteCode;
-  String? uniteName;
+  String? userName;
+
+  ///巡检状态：0：新建（监测中）   1：监测完成
+  int? dataStatue;
 
   DataBaseRecordEntity({
     super.uid,
     super.createTime,
     super.updateTime,
     super.deleteFlag,
-    this.mtCode,
-    this.mtName,
-    this.uniteCode,
-    this.uniteName,
+    this.userName,
+    this.dataStatue = 0,
   });
 
   @override
   Map<String, dynamic> toMap() {
     return {
       ...super.toMap(),
-      'mtCode': mtCode,
-      'mtName': mtName,
-      'uniteCode': uniteCode,
-      'uniteName': uniteName,
+      'userName': userName,
+      'dataStatue': dataStatue,
     };
   }
 
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    mtCode = map['mtCode'];
-    mtName = map['mtName'];
-    uniteCode = map['uniteCode'];
-    uniteName = map['uniteName'];
+    userName = map['userName'];
+    dataStatue = map['dataStatue'];
   }
 }

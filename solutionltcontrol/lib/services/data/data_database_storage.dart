@@ -65,7 +65,7 @@ class DatabaseDataStorage implements BaseDataStorage {
     DataInspectionRecordEntity curRecord = DataInspectionRecordEntity(
       uid: strInspectionUId,
       //新建
-      inspectionStatue: 0,
+      dataStatue: 0,
     );
     if (await _db.insertDataInspectionRecord(curRecord) <= 0) {
       return "";
@@ -322,10 +322,6 @@ class DatabaseDataStorage implements BaseDataStorage {
     try {
       final entity = DataInspectionPacketEntity(
         uid: id,
-        mtCode: 0,
-        mtName: '',
-        uniteCode: 0,
-        uniteName: '',
         decimalPlaces: 2,
         value: value,
         dataInspectionPointUId: testPointId,

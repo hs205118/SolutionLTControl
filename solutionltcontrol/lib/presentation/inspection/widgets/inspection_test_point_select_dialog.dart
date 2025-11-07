@@ -32,7 +32,7 @@ class InspectionTreeDialog extends StatefulWidget {
 
   // 1. 添加一个新的函数参数，用于根据记录ID获取巡检点
   final Future<List<DataInspectionPointEntity>?> Function(String recordId)
-  fetchPoints;
+      fetchPoints;
 
   const InspectionTreeDialog({
     super.key,
@@ -48,7 +48,7 @@ class InspectionTreeDialog extends StatefulWidget {
     required BuildContext context,
     required Future<List<DataInspectionRecordEntity>?> Function() fetchRecords,
     required Future<List<DataInspectionPointEntity>?> Function(String recordId)
-    fetchPointsForRecord,
+        fetchPointsForRecord,
   }) async {
     BuildContext? loadingDialogContext;
     var loadingShown = false;
@@ -267,8 +267,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
     // 返回结果
     final result = InspectionSelectionResult(
       recordUid: selectedRecord!.uid,
-      recordName:
-          selectedRecord!.inspecetionName ??
+      recordName: selectedRecord!.inspecetionName ??
           lang.translate('inspection_tree.unnamed_record'),
       pointUids: selectedPointUids.toList(),
       pointNames: pointNames,
@@ -320,7 +319,8 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                 const SizedBox(width: 12),
                 Text(
                   lang.translate('inspection_tree.select_record_title'),
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      fontSize: 20, fontWeight: FontWeight.bold),
                 ),
                 const Spacer(),
                 IconButton(
@@ -479,24 +479,24 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                             Container(
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                    horizontal: 6,
-                                                    vertical: 2,
-                                                  ),
+                                                horizontal: 6,
+                                                vertical: 2,
+                                              ),
                                               decoration: BoxDecoration(
                                                 color: _getStatusColor(
-                                                  record.inspectionStatue,
-                                                ).withValues(alpha:0.2),
+                                                  record.dataStatue,
+                                                ).withValues(alpha: 0.2),
                                                 borderRadius:
                                                     BorderRadius.circular(4),
                                               ),
                                               child: Text(
                                                 _getStatusText(
-                                                  record.inspectionStatue,
+                                                  record.dataStatue,
                                                 ),
                                                 style: TextStyle(
                                                   fontSize: 10,
                                                   color: _getStatusColor(
-                                                    record.inspectionStatue,
+                                                    record.dataStatue,
                                                   ),
                                                   fontWeight: FontWeight.bold,
                                                 ),
@@ -552,7 +552,10 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                               // 1. 使用与左侧一致的主题色
                               color: Theme.of(
                                 context,
-                              ).colorScheme.primaryContainer.withValues(alpha:0.5),
+                              )
+                                  .colorScheme
+                                  .primaryContainer
+                                  .withValues(alpha: 0.5),
                               borderRadius: const BorderRadius.only(
                                 topLeft: Radius.circular(8),
                                 topRight: Radius.circular(8),
@@ -668,68 +671,64 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                 itemCount: _currentPoints.length,
                                 itemBuilder: (context, index) {
                                   final point = _currentPoints[index];
-                                  final isSelected =
-                                      point.uid != "" &&
+                                  final isSelected = point.uid != "" &&
                                       selectedPointUids.contains(point.uid);
                                   // ... (CheckboxListTile 的 UI 逻辑保持不变) ...
-                                  return Container(
-                                    // ...
-                                    child: CheckboxListTile(
-                                      value: isSelected,
-                                      onChanged: point.uid != ""
-                                          ? (_) => _togglePoint(point.uid)
-                                          : null,
-                                      title: Row(
-                                        children: [
-                                          Container(
-                                            width: 32,
-                                            height: 32,
-                                            decoration: BoxDecoration(
-                                              color: Colors.blue.shade100,
-                                              borderRadius:
-                                                  BorderRadius.circular(16),
-                                            ),
-                                            child: Center(
-                                              child: Text(
-                                                '${point.pointOrder ?? index + 1}',
-                                                style: TextStyle(
-                                                  color: Colors.blue.shade700,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                            ),
+                                  return CheckboxListTile(
+                                    value: isSelected,
+                                    onChanged: point.uid != ""
+                                        ? (_) => _togglePoint(point.uid)
+                                        : null,
+                                    title: Row(
+                                      children: [
+                                        Container(
+                                          width: 32,
+                                          height: 32,
+                                          decoration: BoxDecoration(
+                                            color: Colors.blue.shade100,
+                                            borderRadius:
+                                                BorderRadius.circular(16),
                                           ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
+                                          child: Center(
                                             child: Text(
-                                              point.pointName ??
-                                                  lang.translate(
-                                                    'data_inspection.unnamed_point',
-                                                  ),
+                                              '${point.pointOrder ?? index + 1}',
                                               style: TextStyle(
-                                                fontWeight: isSelected
-                                                    ? FontWeight.bold
-                                                    : FontWeight.normal,
+                                                color: Colors.blue.shade700,
+                                                fontWeight: FontWeight.bold,
                                               ),
                                             ),
                                           ),
-                                        ],
-                                      ),
-                                      subtitle: point.pointMark != null
-                                          ? Padding(
-                                              padding: const EdgeInsets.only(
-                                                left: 44,
-                                              ),
-                                              child: Text(
-                                                point.pointMark!,
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                  color: Colors.grey,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Text(
+                                            point.pointName ??
+                                                lang.translate(
+                                                  'data_inspection.unnamed_point',
                                                 ),
-                                              ),
-                                            )
-                                          : null,
+                                            style: TextStyle(
+                                              fontWeight: isSelected
+                                                  ? FontWeight.bold
+                                                  : FontWeight.normal,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
+                                    subtitle: point.pointMark != null
+                                        ? Padding(
+                                            padding: const EdgeInsets.only(
+                                              left: 44,
+                                            ),
+                                            child: Text(
+                                              point.pointMark!,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: Colors.grey,
+                                              ),
+                                            ),
+                                          )
+                                        : null,
                                   );
                                 },
                               );

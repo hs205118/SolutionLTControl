@@ -1,11 +1,11 @@
 import 'package:solutionltcontrol/data/entity/data_base_record_entity.dart';
-
-import 'base_entity.dart';
 import 'data_collection_packet_entity.dart';
 
 class DataCollectionRecordEntity extends DataBaseRecordEntity {
-  String? userName;
-  int collectionStatue;
+  int? mtCode;
+  String? mtName;
+  int? uniteCode;
+  String? uniteName;
   List<DataCollectionPacketEntity>? packets;
 
   DataCollectionRecordEntity(
@@ -13,23 +13,31 @@ class DataCollectionRecordEntity extends DataBaseRecordEntity {
       super.createTime,
       super.updateTime,
       super.deleteFlag,
-      this.userName,
-      this.collectionStatue = 0});
+      super.userName,
+      super.dataStatue,
+      this.mtCode,
+      this.mtName,
+      this.uniteCode,
+      this.uniteName});
 
   @override
   Map<String, dynamic> toMap() {
     return {
       ...super.toMap(),
-      'userName': userName,
-      'collectionStatue': collectionStatue
+      'mtCode': mtCode,
+      'mtName': mtName,
+      'uniteCode': uniteCode,
+      'uniteName': uniteName
     };
   }
 
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    userName = map['userName'];
-    collectionStatue = map['collectionStatue'];
+    mtCode = map['mtCode'];
+    mtName = map['mtName'];
+    uniteCode = map['uniteCode'];
+    uniteName = map['uniteName'];
   }
 
   factory DataCollectionRecordEntity.fromMap(Map<String, dynamic> map) {
