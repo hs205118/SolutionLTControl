@@ -3,6 +3,7 @@ import 'base_entity.dart';
 // 基础数据包实体类
 abstract class DataBaseRecordEntity extends BaseEntity {
   String? userName;
+  int subDataCount = 0;
 
   ///巡检状态：0：新建（监测中）   1：监测完成
   int? dataStatus;
@@ -13,6 +14,7 @@ abstract class DataBaseRecordEntity extends BaseEntity {
     super.updateTime,
     super.deleteFlag,
     this.userName,
+    this.subDataCount = 0,
     this.dataStatus = 0,
   });
 
@@ -21,6 +23,7 @@ abstract class DataBaseRecordEntity extends BaseEntity {
     return {
       ...super.toMap(),
       'userName': userName,
+      'subDataCount': subDataCount,
       'dataStatus': dataStatus,
     };
   }
@@ -29,6 +32,7 @@ abstract class DataBaseRecordEntity extends BaseEntity {
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
     userName = map['userName'];
+    subDataCount = map['subDataCount'] ?? 0;
     dataStatus = map['dataStatus'];
   }
 }
