@@ -12,7 +12,7 @@ import 'package:flutter/services.dart';
 class DownloadConfigProvider extends DownloadBaseProvider<ConfigPack> {
   @override
   ConfigPack createPackage(data) {
-    return new ConfigPack(
+    return ConfigPack(
       code: data['Code'],
       name: data['Name'],
       version: data['Version'],
@@ -47,6 +47,45 @@ class DownloadConfigProvider extends DownloadBaseProvider<ConfigPack> {
   }
 
   late SettingsConfig currentSettingsConfigData;
+
+  ///获取设备名字
+
+  String getDeviceName(int? mtCode, String? strNameDefault) {
+    try {
+      if (mtCode == null) {
+        return strNameDefault ?? '';
+      }
+      var device = currentSettingsConfigData.deviceList
+          .firstWhere((element) => element.deviceCode == mtCode);
+      if (device.deviceName.isEmpty) {
+        return strNameDefault ?? '';
+      }
+      return device.deviceName;
+    } catch (e) {
+      return strNameDefault ?? '';
+    }
+  }
+
+  String getUniteName(int? mtCode, int? uniteCode, String? strNameDefault) {
+    try {
+      if (mtCode == null || uniteCode == null) {
+        return strNameDefault ?? '';
+      }
+      var device = currentSettingsConfigData.deviceList
+          .firstWhere((element) => element.deviceCode == mtCode);
+      if (device.listUnit.isEmpty) {
+        return strNameDefault ?? '';
+      }
+      var vUnite = device.listUnit
+          .firstWhere((element) => element.unitCode == uniteCode);
+      if (vUnite.unitName.isEmpty) {
+        return strNameDefault ?? '';
+      }
+      return vUnite.unitName;
+    } catch (e) {
+      return strNameDefault ?? '';
+    }
+  }
 
   @override
   Future<bool> loadCurrentPackageData(

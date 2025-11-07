@@ -77,19 +77,18 @@ class DataCollectionDetailPage extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const Divider(),
-                    _buildInfoRow(
-                      context,
-                      Icons.devices,
-                      lang.translate('data_collection.device_name'),
-                      record.deviceName,
-                    ),
+                    _buildInfoRow(context, Icons.devices,
+                        lang.translate('data_collection.device_name'), "待完善AVC"
+                        //record.deviceName,
+                        ),
                     const SizedBox(height: 12),
                     _buildInfoRow(
-                      context,
-                      Icons.category,
-                      lang.translate('data_collection.material_name'),
-                      record.materialName,
-                    ),
+                        context,
+                        Icons.category,
+                        lang.translate('data_collection.material_name'),
+                        "待完善AVC33"
+                        //record.materialName,
+                        ),
                     const SizedBox(height: 12),
                     _buildInfoRow(
                       context,
@@ -100,11 +99,12 @@ class DataCollectionDetailPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     _buildInfoRow(
-                      context,
-                      Icons.data_usage,
-                      lang.translate('data_collection.sub_data_count'),
-                      '${record.subDataCount} ${lang.translate('common.items_suffix')}',
-                    ),
+                        context,
+                        Icons.data_usage,
+                        lang.translate('data_collection.sub_data_count'),
+                        "待完善AVCFFFF"
+                        //'${record.subDataCount} ${lang.translate('common.items_suffix')}',
+                        ),
                   ],
                 ),
               ),
@@ -146,10 +146,11 @@ class DataCollectionDetailPage extends StatelessWidget {
                         ),
                       ),
                       title: Text(
-                        packet.mtName ??
-                            lang.translate(
-                              'data_collection.unknown_measurement_item',
-                            ),
+                        "待完善333333AVC",
+                        //packet.mtName ??
+                        //     lang.translate(
+                        ////      'data_collection.unknown_measurement_item',
+                        //    ),
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                       subtitle: Column(
@@ -161,7 +162,8 @@ class DataCollectionDetailPage extends StatelessWidget {
                               const Icon(Icons.straighten, size: 14),
                               const SizedBox(width: 4),
                               Text(
-                                '${packet.uniteName ?? ''}: ${packet.value ?? ''}',
+                                "待完善AV5555555C",
+                                // '${packet.uniteName ?? ''}: ${packet.value ?? ''}',
                                 style: const TextStyle(fontSize: 13),
                               ),
                             ],

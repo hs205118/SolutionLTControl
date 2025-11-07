@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:excel/excel.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import '../../../../data/entity/data_collection_record_entity.dart';
 import '../../../../services/database/app_database.dart';
@@ -96,28 +97,30 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
   }
 
   @override
-  List<List<CellValue>> getExcelRowsForItem(DataCollectionRecordEntity item) {
+  List<List<CellValue>> getExcelRowsForItem(DataCollectionRecordEntity item,
+      DownloadConfigProvider downloadConfigProvider) {
     final rows = <List<CellValue>>[];
 
     if (item.packets != null && item.packets!.isNotEmpty) {
       for (var packet in item.packets!) {
         rows.add([
-          TextCellValue(item.deviceName),
-          TextCellValue(item.materialName),
+          TextCellValue(
+              downloadConfigProvider.getDeviceName(item.mtCode, item.mtName)),
+          TextCellValue("待完善"), //item.materialName),
           TextCellValue(item.createTime?.toString().substring(0, 19) ?? ''),
-          TextCellValue(item.subDataCount.toString()),
-          TextCellValue(packet.mtName ?? ''),
-          TextCellValue(packet.uniteName ?? ''),
+          TextCellValue("待完善222"), //item.subDataCount.toString()),
+          TextCellValue("待完善333"), //packet.mtName ?? ''),
+          TextCellValue("待完善444"), //packet.uniteName ?? ''),
           TextCellValue(packet.value?.toString() ?? ''),
           TextCellValue(packet.createTime?.toString().substring(0, 19) ?? ''),
         ]);
       }
     } else {
       rows.add([
-        TextCellValue(item.deviceName),
-        TextCellValue(item.materialName),
+        TextCellValue("待完善5555"), //item.deviceName),
+        TextCellValue("待完善6666"), //item.materialName),
         TextCellValue(item.createTime?.toString().substring(0, 19) ?? ''),
-        TextCellValue(item.subDataCount.toString()),
+        TextCellValue("待完善7777"), //item.subDataCount.toString()),
         TextCellValue(''),
         TextCellValue(''),
         TextCellValue(''),
@@ -159,7 +162,8 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
   }
 
   @override
-  void navigateToDetailPage(DataCollectionRecordEntity item) {
+  void navigateToDetailPage(DownloadConfigProvider downloadConfigProvider,
+      DataCollectionRecordEntity item) {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -171,7 +175,7 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
               Navigator.pop(context);
             }
           },
-          onExport: () => exportToExcel(items: [item]),
+          onExport: () => exportToExcel(downloadConfigProvider, items: [item]),
           onPacketDelete: (packetUid) async {
             await deletePacket(packetUid);
             await queryData();
@@ -188,6 +192,7 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
     bool isSelected,
   ) {
     final lang = context.watch<DownloadLanguageProvider>();
+    final downloadConfigProvider = context.read<DownloadConfigProvider>();
     final isLoading = _loadingRecordIds.contains(item.uid);
     final loadError = _loadErrors[item.uid];
 
@@ -210,10 +215,11 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
         ),
         title: Row(
           children: [
-            Expanded(
+            const Expanded(
               child: Text(
-                item.deviceName,
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                "待完善AAAAAA",
+                //item.deviceName,
+                style: TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
             PopupMenuButton<String>(
@@ -221,10 +227,10 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
               onSelected: (value) {
                 switch (value) {
                   case 'view':
-                    navigateToDetailPage(item);
+                    navigateToDetailPage(downloadConfigProvider, item);
                     break;
                   case 'export':
-                    exportToExcel(items: [item]);
+                    exportToExcel(downloadConfigProvider, items: [item]);
                     break;
                   case 'delete':
                     deleteSingleRecord(item);
@@ -289,13 +295,15 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                 children: [
                   const Icon(Icons.category, size: 14),
                   const SizedBox(width: 4),
-                  Text(item.materialName, style: const TextStyle(fontSize: 12)),
+                  const Text("待完善BBBBBB", style: TextStyle(fontSize: 12)),
+                  //Text(item.materialName, style: const TextStyle(fontSize: 12)),
                   const SizedBox(width: 16),
                   Chip(
                     label: Text(
                       lang
                           .translate('data_collection.sub_data_count_with_unit')
-                          .replaceFirst('{count}', '${item.subDataCount}'),
+                          //.replaceFirst('{count}', '${item.subDataCount}'),
+                          .replaceFirst('{count}', '待完善CCCCCC'),
                       style: const TextStyle(fontSize: 11),
                     ),
                     visualDensity: VisualDensity.compact,
@@ -348,9 +356,10 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                   (packet) => ListTile(
                     dense: true,
                     leading: const Icon(Icons.data_usage, size: 20),
-                    title: Text(packet.mtName ?? ''),
+                    //title: Text(packet.mtName ?? ''),
+                    title: Text("待完善 nnnnn"),
                     subtitle: Text(
-                      '${packet.uniteName ?? ''}: ${packet.value ?? ''}',
+                      '${packet.value ?? ''}',
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,

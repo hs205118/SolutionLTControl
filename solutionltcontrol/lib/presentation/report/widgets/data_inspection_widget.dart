@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:excel/excel.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import '../../../../data/entity/data_inspection_record_entity.dart';
 import '../../../../services/database/app_database.dart';
@@ -104,7 +105,8 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
   }
 
   @override
-  List<List<CellValue>> getExcelRowsForItem(DataInspectionRecordEntity item) {
+  List<List<CellValue>> getExcelRowsForItem(DataInspectionRecordEntity item,
+      DownloadConfigProvider downloadConfigProvider) {
     final rows = <List<CellValue>>[];
 
     if (item.points != null && item.points!.isNotEmpty) {
@@ -120,8 +122,10 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
               TextCellValue(item.inspecetionMark ?? ''),
               TextCellValue(point.pointName ?? ''),
               TextCellValue(point.pointMark ?? ''),
-              TextCellValue(packet.mtName ?? ''),
-              TextCellValue(packet.uniteName ?? ''),
+              TextCellValue(downloadConfigProvider.getDeviceName(
+                  point.mtCode, point.mtName)),
+              TextCellValue(downloadConfigProvider.getUniteName(
+                  point.mtCode, point.uniteCode, point.uniteName)),
               TextCellValue(packet.value?.toString() ?? ''),
               TextCellValue(
                 packet.createTime?.toString().substring(0, 19) ?? '',
@@ -194,7 +198,8 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
   }
 
   @override
-  void navigateToDetailPage(DataInspectionRecordEntity item) {
+  void navigateToDetailPage(DownloadConfigProvider downloadConfigProvider,
+      DataInspectionRecordEntity item) {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -206,7 +211,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
               Navigator.pop(context);
             }
           },
-          onExport: () => exportToExcel(items: [item]),
+          onExport: () => exportToExcel(downloadConfigProvider, items: [item]),
           onPacketDelete: (packetUid) async {
             await deletePacket(packetUid);
             // 重新加载该记录的详情
@@ -225,6 +230,8 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
     bool isSelected,
   ) {
     final lang = context.watch<DownloadLanguageProvider>();
+    DownloadConfigProvider downloadConfigProvider =
+        context.watch()<DownloadConfigProvider>();
     final isLoading = _loadingRecordIds.contains(item.uid);
     final loadError = _loadErrors[item.uid];
     final isExpanded = _expandedRecordIds.contains(item.uid);
@@ -262,10 +269,10 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
               onSelected: (value) {
                 switch (value) {
                   case 'view':
-                    navigateToDetailPage(item);
+                    navigateToDetailPage(downloadConfigProvider, item);
                     break;
                   case 'export':
-                    exportToExcel(items: [item]);
+                    exportToExcel(downloadConfigProvider, items: [item]);
                     break;
                   case 'delete':
                     deleteSingleRecord(item);
@@ -426,11 +433,11 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                             dense: true,
                             leading: const Icon(Icons.data_usage, size: 18),
                             title: Text(
-                              packet.mtName ?? '',
+                              '后期再添加XXXX',
                               style: const TextStyle(fontSize: 13),
                             ),
                             subtitle: Text(
-                              '${packet.uniteName ?? ''}: ${packet.value ?? ''}',
+                              '${'后期再添加XXXX'}: ${packet.value ?? ''}',
                               style: const TextStyle(fontSize: 12),
                             ),
                             trailing: Row(
