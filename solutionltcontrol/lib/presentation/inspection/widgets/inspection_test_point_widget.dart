@@ -6,7 +6,6 @@ import 'package:solutionltcontrol/config/download_language_provider.dart';
 
 import '../../../data/datasources/communication/i_comm_manager.dart';
 import '../inspection_view_model.dart';
-import '../models/inspection_models.dart';
 import 'inspection_base_widget.dart';
 import 'inspection_test_point_select_dialog.dart';
 
@@ -839,82 +838,6 @@ class _InspectionTestPointWidgetState
   }
 
   // 从设备采集数据
-  void _collectDataFromDevice(
-    InspectionViewModel viewModel,
-    int pointIndex,
-  ) async {
-    final lang = context.read<DownloadLanguageProvider>();
-    final point = viewModel.currentInspection!.testPoints[pointIndex];
-    final processor = viewModel.currentProcessor;
-
-    while (point.isCollecting &&
-        mounted &&
-        viewModel.currentCollectingPointIndex == pointIndex) {
-      await Future.delayed(const Duration(seconds: 2));
-
-      if (point.isCollecting &&
-          mounted &&
-          viewModel.currentCollectingPointIndex == pointIndex) {
-        try {
-          if (selectedDevice == null || selectedDevice!.isEmpty) {
-            debugPrint("未选择设备");
-            continue;
-          }
-
-          final deviceGroupIndex = processor.listDeviceGroupData.indexWhere(
-            (device) => device.connectionId == selectedDevice,
-          );
-
-          if (deviceGroupIndex == -1) {
-            debugPrint("未找到设备组");
-            continue;
-          }
-
-          final device = processor.listDeviceGroupData[deviceGroupIndex];
-
-          if (device.data.isNotEmpty) {
-            var deviceData = device.data.last;
-            final value = deviceData.dValue;
-
-            final testData = TestData(
-              receiveTime: DateTime.now(),
-              value: value,
-              id: DateTime.now().millisecondsSinceEpoch.toString(),
-            );
-
-            setState(() {
-              point.data.add(testData);
-            });
-
-            try {
-              await processor.createTestData(
-                point.uId,
-                testData.receiveTime,
-                value,
-                testData.id,
-              );
-              debugPrint("测试数据保存成功: ${testData.value}");
-            } catch (e) {
-              debugPrint("保存测试数据失败: $e");
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      '${lang.translate('inspection.tp.save_data_failed_prefix')}: $e',
-                    ),
-                  ),
-                );
-              }
-            }
-          } else {
-            debugPrint("设备数据为空");
-          }
-        } catch (e) {
-          debugPrint("获取设备数据失败: $e");
-        }
-      }
-    }
-  }
 
   // 完成巡检（提交）- 优化验证
   void _completeInspection(InspectionViewModel viewModel) async {
