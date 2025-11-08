@@ -132,7 +132,7 @@ class AppDatabase {
         mtCode INTEGER,
         mtName TEXT,
         uniteCode INTEGER,
-        uniteName TEXT,
+        uniteName TEXT
       )
     ''');
 

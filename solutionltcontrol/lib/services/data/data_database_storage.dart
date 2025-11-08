@@ -331,6 +331,47 @@ class DatabaseDataStorage implements BaseDataStorage {
     }
   }
 
+  @override
+  Future<bool> updateTestPoint(String testPointId, ParsedData parseData) async {
+    try {
+      final updateData = <String, dynamic>{
+        'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
+      };
+      updateData['mtCode'] = parseData.mtypeCode;
+      updateData['mtName'] = parseData.deviceName;
+      updateData['uniteCode'] = parseData.dtypeCode;
+      updateData['uniteName'] = parseData.unitName;
+
+      await _db.update(
+        'DataInspectionPoint',
+        updateData,
+        where: 'uid = ?',
+        whereArgs: [testPointId],
+      );
+      return true;
+    } catch (e) {
+      debugPrint("更新检测点信息失败: $e");
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> insertInspectionPacket(
+      String testPointId, ParsedData parseData) async {
+    try {
+      final entity = DataInspectionPacketEntity(
+          dataInspectionPointUId: testPointId,
+          decimalPlaces: parseData.nDecimalPlaces,
+          value: parseData.dValue);
+
+      final result = await _db.insertDataInspectionPacket(entity);
+      return (result > 0);
+    } catch (e) {
+      debugPrint("添加测试点数据失败: $e");
+      return false;
+    }
+  }
+
   // 创建测试数据
   @override
   Future<void> createTestData(
