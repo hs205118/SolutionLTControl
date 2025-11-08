@@ -54,7 +54,8 @@ abstract class BaseDataStorage {
 
   Future<bool> updateTestPoint(String testPointId, ParsedData parseData);
 
-  Future<bool> insertInspectionPacket(String testPointId, ParsedData parseData);
+  Future<String> insertInspectionPacket(
+      String testPointId, ParsedData parseData);
   // 创建测试数据
   Future<void> createTestData(
     String testPointId,
