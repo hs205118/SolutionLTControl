@@ -77,7 +77,8 @@ Future<void> configureDependencies() async {
     () => SimpleDataProcessor(
         storage: sl<DatabaseDataStorage>(),
         configStorageProvider: sl<ConfigStorageProvider>(),
-        userProvider: userProvider),
+        userProvider: userProvider,
+        runningSectionProvider: runningSectionProvider),
   );
 
   // 其他需要异步初始化的 Provider

@@ -46,6 +46,8 @@ class _InspectionTestPointWidgetState
         if (!mounted) return;
         setState(() {
           selectedDevice = autoSelectedId ?? '';
+          viewModel.currentProcessor.runningSectionProvider
+              .setInspectionConnectionId(selectedDevice);
         });
       });
     }
@@ -102,6 +104,8 @@ class _InspectionTestPointWidgetState
                       onChanged: (String? newValue) {
                         setState(() {
                           selectedDevice = newValue ?? '';
+                          viewModel.currentProcessor.runningSectionProvider
+                              .setInspectionConnectionId(selectedDevice);
                         });
                       },
                       isExpanded: true,
@@ -593,12 +597,21 @@ class _InspectionTestPointWidgetState
 
   // 开始/停止数据收集
   void _toggleDataCollection(InspectionViewModel viewModel, int pointIndex) {
+    final processor = viewModel.currentProcessor;
+    final rsp = processor.runningSectionProvider;
+
     setState(() {
       final point = viewModel.currentInspection!.testPoints[pointIndex];
 
       if (point.isCollecting) {
         point.isCollecting = false;
         viewModel.currentCollectingPointIndex = null;
+        // 若没有其它点在采集中，则整体关闭巡检状态
+        final anyCollecting = viewModel.currentInspection!.testPoints
+            .any((p) => p.isCollecting == true);
+        if (!anyCollecting) {
+          rsp.setInspectionTestPointUId('', '');
+        }
       } else {
         if (viewModel.currentCollectingPointIndex != null) {
           viewModel
@@ -609,7 +622,9 @@ class _InspectionTestPointWidgetState
 
         point.isCollecting = true;
         viewModel.currentCollectingPointIndex = pointIndex;
-        _collectDataFromDevice(viewModel, pointIndex);
+        rsp.setInspectionTestPointUId(point.uId, selectedDevice);
+
+        //_collectDataFromDevice(viewModel, pointIndex);
       }
     });
   }

@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
+import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/utils/exten_utils.dart';
+import 'package:synchronized/synchronized.dart';
 import '../../data/entity/data_inspection_packet_entity.dart';
 import '../../data/entity/data_inspection_point_entity.dart';
 import '../../data/repositories/ignore_config.dart';
@@ -55,15 +57,18 @@ class SimpleDataProcessor extends ChangeNotifier {
   final BaseDataStorage storage;
   final ConfigStorageProvider configStorageProvider;
   final UserProvider userProvider;
+  final RunningSectionProvider runningSectionProvider;
   final List<DeviceGroupData> listDeviceGroupData = [];
   //当前巡检的设备Id用于巡检数据的存储
   final String inspectionDeviceGroupId = '';
+  //巡检数据相关数据存储
+  final _lockForInspectionDataSave = Lock();
 
-  SimpleDataProcessor({
-    required this.storage,
-    required this.configStorageProvider,
-    required this.userProvider,
-  });
+  SimpleDataProcessor(
+      {required this.storage,
+      required this.configStorageProvider,
+      required this.userProvider,
+      required this.runningSectionProvider});
 
   Future<void> process(ParsedData d) async {
     //找到有没有配置
@@ -107,8 +112,57 @@ class SimpleDataProcessor extends ChangeNotifier {
     //异步方式存储这条数据到数据库
     storage.saveCollectionData(newData, userProvider);
 
+    //异步方式存储巡检数据到数据库
+    addData2Inspection(newData);
+
     // 添加数据
     group.addData(newData);
+  }
+
+  Future<void> addData2Inspection(ParsedData parseData) async {
+    await _lockForInspectionDataSave.synchronized(() async {
+      //1. 判断是不是在巡检
+      if (!runningSectionProvider.getIsInspection()) {
+        //没有在巡检
+        debugPrint("没有启动巡检丢弃这个数据包存储到巡检");
+        return;
+      }
+
+      //2 判断当前数据是不是选择的设备
+      String? strConnectionId =
+          runningSectionProvider.getInspectionConnectionId();
+      if (strConnectionId == null) {
+        debugPrint("没有选择巡检的设备丢弃这个数据包存储到巡检");
+        return;
+      }
+      if (strConnectionId != parseData.connectionId) {
+        debugPrint("不是选择巡检的设备丢弃这个数据包存储到巡检");
+        return;
+      }
+
+      //2.在巡检则判断当前有没有设置测试点开始采集
+      String strInspectionTestPointUId =
+          runningSectionProvider.getInspectionTestPointUId();
+      if (strInspectionTestPointUId == '') {
+        //没有选择巡检点
+        debugPrint("没有启动巡检中的测试点丢弃这个包存储到巡检测试点");
+        return;
+      }
+      //获取上次保存的mtcode信息，可能重复更新，不管
+      final strInspectionSaveMTCodeTestPointUId =
+          runningSectionProvider.getInspectionSaveMTCodeTestPointUId();
+      if (strInspectionTestPointUId != strInspectionSaveMTCodeTestPointUId) {
+        //去存储MTCode相关信息
+        if (await storage.updateTestPoint(
+            strInspectionTestPointUId, parseData)) {
+          runningSectionProvider
+              .setInspectionSaveMTCodeTestPointUId(strInspectionTestPointUId);
+        }
+      }
+      //去存储当前数据到巡检的packet
+      await storage.insertInspectionPacket(
+          strInspectionTestPointUId, parseData);
+    });
   }
 
   DeviceGroupData getLatest(String deviceGroupId) =>
