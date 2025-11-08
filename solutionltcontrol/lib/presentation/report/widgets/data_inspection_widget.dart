@@ -236,7 +236,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
   ) {
     final lang = context.watch<DownloadLanguageProvider>();
     DownloadConfigProvider downloadConfigProvider =
-        context.watch()<DownloadConfigProvider>();
+        context.watch<DownloadConfigProvider>();
     final isLoading = _loadingRecordIds.contains(item.uid);
     final loadError = _loadErrors[item.uid];
     final isExpanded = _expandedRecordIds.contains(item.uid);
