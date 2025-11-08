@@ -441,6 +441,7 @@ class _InspectionTestPointWidgetState
     BuildContext? loadingDialogContext;
     try {
       final result = await InspectionTreeDialog.show(
+        lang: lang,
         context: context,
         fetchRecords: viewModel.getTestDataForRecordImportEntity,
         fetchPointsForRecord: viewModel.getTestDataForPointsImportEntity,

@@ -172,8 +172,14 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
 
   @override
   void navigateToDetailPage(DownloadConfigProvider downloadConfigProvider,
-      DataCollectionRecordEntity item) {
-    Navigator.push(
+      DataCollectionRecordEntity item) async {
+    // 先确保已加载 packets
+    await _loadPacketsForRecord(item);
+
+    if (!mounted) return;
+
+    // 跳转到详情页
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => DataCollectionDetailPage(
@@ -190,20 +196,18 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
               // 删除数据库记录
               await deletePacket(packetUid);
 
-              // 直接在当前 item 上更新 UI，避免全表重新查询
+              // 直接在当前 item 上更新 UI
               if (mounted) {
                 setState(() {
                   // 移除对应的 packet
                   item.packets?.removeWhere((p) => p.uid == packetUid);
 
-                  // 同步 subDataCount（若有且为 int）
-                  try {
-                    if (item.subDataCount > 0) {
-                      item.subDataCount = item.subDataCount - 1;
-                    }
-                  } catch (_) {}
+                  // 同步 subDataCount
+                  if (item.subDataCount > 0) {
+                    item.subDataCount = item.subDataCount - 1;
+                  }
 
-                  // 若使用了已加载标记，在必要时同步更新（可选）
+                  // 同步已加载标记
                   if (item.packets == null || item.packets!.isEmpty) {
                     _loadedRecordIds.remove(item.uid);
                   } else {
@@ -222,6 +226,7 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                   )),
                 );
               }
+              return true;
             } catch (e) {
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -230,11 +235,17 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                           '${context.read<DownloadLanguageProvider>().translate('report.delete_failed_prefix')}: $e')),
                 );
               }
+              return false;
             }
           },
         ),
       ),
-    ).then((_) => queryData());
+    );
+
+    // 返回后刷新当前页面以确保数据一致（如果 item 仍在列表中）
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override

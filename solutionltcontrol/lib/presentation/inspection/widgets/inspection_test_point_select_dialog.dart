@@ -45,6 +45,7 @@ class InspectionTreeDialog extends StatefulWidget {
 
   // 静态方法：显示对话框
   static Future<InspectionSelectionResult?> show({
+    required DownloadLanguageProvider lang,
     required BuildContext context,
     required Future<List<DataInspectionRecordEntity>?> Function() fetchRecords,
     required Future<List<DataInspectionPointEntity>?> Function(String recordId)
@@ -77,7 +78,6 @@ class InspectionTreeDialog extends StatefulWidget {
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) {
-          final lang = dialogContext.read<DownloadLanguageProvider>();
           loadingDialogContext = dialogContext;
           return Center(
             child: Card(
@@ -128,7 +128,6 @@ class InspectionTreeDialog extends StatefulWidget {
     } catch (e) {
       await closeLoading();
       if (context.mounted) {
-        final lang = context.read<DownloadLanguageProvider>();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(

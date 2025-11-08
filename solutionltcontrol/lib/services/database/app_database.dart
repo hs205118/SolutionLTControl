@@ -128,7 +128,11 @@ class AppDatabase {
         dataInspectionRecordUId TEXT,
         pointName TEXT,
         pointMark TEXT,
-        pointOrder INTEGER DEFAULT 0
+        pointOrder INTEGER DEFAULT 0,
+        mtCode INTEGER,
+        mtName TEXT,
+        uniteCode INTEGER,
+        uniteName TEXT,
       )
     ''');
 
@@ -139,10 +143,6 @@ class AppDatabase {
         createTime TEXT,
         updateTime TEXT,
         deleteFlag INTEGER DEFAULT 0,
-        mtCode INTEGER,
-        mtName TEXT,
-        uniteCode INTEGER,
-        uniteName TEXT,
         decimalPlaces INTEGER,
         value REAL,
         dataInspectionPointUId TEXT
