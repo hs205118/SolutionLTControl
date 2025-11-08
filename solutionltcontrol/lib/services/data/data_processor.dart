@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/utils/exten_utils.dart';
+import 'package:solutionltcontrol/data/models/inspection_data_append_event.dart';
+import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 import 'package:synchronized/synchronized.dart';
 import '../../data/entity/data_inspection_packet_entity.dart';
 import '../../data/entity/data_inspection_point_entity.dart';
@@ -58,17 +60,20 @@ class SimpleDataProcessor extends ChangeNotifier {
   final ConfigStorageProvider configStorageProvider;
   final UserProvider userProvider;
   final RunningSectionProvider runningSectionProvider;
+  final MultiCommManager multiCommManager; // 新增依赖
   final List<DeviceGroupData> listDeviceGroupData = [];
   //当前巡检的设备Id用于巡检数据的存储
   final String inspectionDeviceGroupId = '';
   //巡检数据相关数据存储
   final _lockForInspectionDataSave = Lock();
 
-  SimpleDataProcessor(
-      {required this.storage,
-      required this.configStorageProvider,
-      required this.userProvider,
-      required this.runningSectionProvider});
+  SimpleDataProcessor({
+    required this.storage,
+    required this.configStorageProvider,
+    required this.userProvider,
+    required this.runningSectionProvider,
+    required this.multiCommManager, // 新增参数
+  });
 
   Future<void> process(ParsedData d) async {
     //找到有没有配置
@@ -140,7 +145,7 @@ class SimpleDataProcessor extends ChangeNotifier {
         return;
       }
 
-      //2.在巡检则判断当前有没有设置测试点开始采集
+      //3.在巡检则判断当前有没有设置测试点开始采集
       String strInspectionTestPointUId =
           runningSectionProvider.getInspectionTestPointUId();
       if (strInspectionTestPointUId == '') {
@@ -148,7 +153,8 @@ class SimpleDataProcessor extends ChangeNotifier {
         debugPrint("没有启动巡检中的测试点丢弃这个包存储到巡检测试点");
         return;
       }
-      //获取上次保存的mtcode信息，可能重复更新，不管
+
+      //4 获取上次保存的mtcode信息，可能重复更新，不管
       final strInspectionSaveMTCodeTestPointUId =
           runningSectionProvider.getInspectionSaveMTCodeTestPointUId();
       if (strInspectionTestPointUId != strInspectionSaveMTCodeTestPointUId) {
@@ -159,9 +165,21 @@ class SimpleDataProcessor extends ChangeNotifier {
               .setInspectionSaveMTCodeTestPointUId(strInspectionTestPointUId);
         }
       }
-      //去存储当前数据到巡检的packet
-      await storage.insertInspectionPacket(
+      //5. 去存储当前数据到巡检的packet
+      final packetUId = await storage.insertInspectionPacket(
           strInspectionTestPointUId, parseData);
+
+      // 6. 存储成功后，通过 MultiCommManager 发布事件，通知 UI 追加数据
+      if (packetUId.isNotEmpty) {
+        multiCommManager.notifyInspectionDataAppend(
+          InspectionDataAppendEvent(
+            testPointUId: strInspectionTestPointUId,
+            packetUId: packetUId,
+            receiveTime: DateTime.now(),
+            value: parseData.dValue,
+          ),
+        );
+      }
     });
   }
 

@@ -52,6 +52,7 @@ Future<void> configureDependencies() async {
   final userProvider = UserProvider();
   final configStorageProvider = ConfigStorageProvider();
   final userConfigProvider = UserConfigProvider();
+  final multiCommManager = MultiCommManager([]);
 
   // 注册监听者
   userProvider.registerWatcher(configStorageProvider);
@@ -68,7 +69,7 @@ Future<void> configureDependencies() async {
   sl.registerSingleton<UserProvider>(userProvider);
 
   // 外部依赖 & 核心服务
-  sl.registerLazySingleton<MultiCommManager>(() => MultiCommManager([]));
+  sl.registerLazySingleton<MultiCommManager>(() => multiCommManager);
   sl.registerLazySingleton<DatabaseDataStorage>(() => DatabaseDataStorage());
   sl.registerLazySingleton<ProtocolParser>(() => SimpleProtocolParser());
 
@@ -78,7 +79,8 @@ Future<void> configureDependencies() async {
         storage: sl<DatabaseDataStorage>(),
         configStorageProvider: sl<ConfigStorageProvider>(),
         userProvider: userProvider,
-        runningSectionProvider: runningSectionProvider),
+        runningSectionProvider: runningSectionProvider,
+        multiCommManager: multiCommManager),
   );
 
   // 其他需要异步初始化的 Provider

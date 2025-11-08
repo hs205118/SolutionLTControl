@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:get_it/get_it.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/data/models/inspection_data_append_event.dart';
 import '../../../../services/data/data_processor.dart';
 import '../../../data/datasources/communication/i_comm_manager.dart';
 import '../../../data/entity/data_inspection_point_entity.dart';
@@ -40,8 +41,49 @@ class InspectionViewModel extends ChangeNotifier {
   // 添加释放标志
   bool _disposed = false;
 
+  // 订阅巡检数据追加事件
+  StreamSubscription<InspectionDataAppendEvent>? _inspectionDataSub;
+
   InspectionViewModel(this._processor, this._multi) {
     _loadLastUnfinishedInspection();
+    _subscribeInspectionDataAppend();
+  }
+
+  // 订阅巡检数据追加事件
+  void _subscribeInspectionDataAppend() {
+    _inspectionDataSub = _multi.onInspectionDataAppend.listen((event) {
+      try {
+        if (_currentInspection == null) return;
+
+        // 找到对应的测试点
+        final pointIndex = _currentInspection!.testPoints
+            .indexWhere((p) => p.uId == event.testPointUId);
+
+        if (pointIndex < 0) return;
+
+        final point = _currentInspection!.testPoints[pointIndex];
+
+        // 追加新数据（使用数据库返回的真实 packetUId）
+        point.data.add(
+          TestData(
+            id: event.packetUId, // 使用真实的 packet uid
+            receiveTime: event.receiveTime,
+            value: event.value,
+          ),
+        );
+
+        if (!_disposed) {
+          notifyListeners(); // 通知 UI 刷新
+        }
+      } catch (e) {
+        debugPrint("处理巡检数据追加事件出错: $e");
+      }
+    });
+  }
+
+  void _unsubscribeInspectionDataAppend() {
+    _inspectionDataSub?.cancel();
+    _inspectionDataSub = null;
   }
 
   String _t(String key) {
@@ -520,6 +562,7 @@ class InspectionViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true; // 标记为已释放
+    _unsubscribeInspectionDataAppend();
     nameController.dispose();
     inspectorController.dispose();
     addressController.dispose();

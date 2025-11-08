@@ -356,7 +356,7 @@ class DatabaseDataStorage implements BaseDataStorage {
   }
 
   @override
-  Future<bool> insertInspectionPacket(
+  Future<String> insertInspectionPacket(
       String testPointId, ParsedData parseData) async {
     try {
       final entity = DataInspectionPacketEntity(
@@ -365,10 +365,13 @@ class DatabaseDataStorage implements BaseDataStorage {
           value: parseData.dValue);
 
       final result = await _db.insertDataInspectionPacket(entity);
-      return (result > 0);
+      if (result > 0) {
+        return entity.uid;
+      }
+      return "";
     } catch (e) {
       debugPrint("添加测试点数据失败: $e");
-      return false;
+      return "";
     }
   }
 

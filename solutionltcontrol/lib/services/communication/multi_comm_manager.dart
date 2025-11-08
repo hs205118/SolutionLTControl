@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:solutionltcontrol/data/models/inspection_data_append_event.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 
 import '../../data/datasources/communication/connection.dart';
@@ -19,6 +20,17 @@ class MultiCommManager extends ChangeNotifier {
   MultiCommManager(this._managers);
 
   Stream<ConnectionData> get connectionDataStream => _controller.stream;
+
+  // 巡检数据追加事件流
+  final _inspectionDataController =
+      StreamController<InspectionDataAppendEvent>.broadcast();
+  Stream<InspectionDataAppendEvent> get onInspectionDataAppend =>
+      _inspectionDataController.stream;
+
+  // 发布巡检数据追加事件（由 SimpleDataProcessor 调用）
+  void notifyInspectionDataAppend(InspectionDataAppendEvent event) {
+    _inspectionDataController.add(event);
+  }
 
   Future<void> initAll(Map<String, dynamic> commonConfig) async {
     for (var m in _managers) {
@@ -192,5 +204,12 @@ class MultiCommManager extends ChangeNotifier {
     } catch (_) {
       return null;
     }
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _inspectionDataController.close();
+    // ...existing code...
+    super.dispose();
   }
 }
