@@ -1,9 +1,11 @@
+// ...existing code...
 import 'package:flutter/material.dart';
 import 'package:excel/excel.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/data/entity/data_inspection_point_entity.dart';
 import '../../../../data/entity/data_inspection_record_entity.dart';
 import '../../../../services/database/app_database.dart';
 import 'base_data_query_widget.dart';
@@ -20,12 +22,13 @@ class DataInspectionWidget
 class _DataInspectionWidgetState extends BaseDataQueryState<
     DataInspectionRecordEntity, DataInspectionWidget> {
   final AppDatabase _database = AppDatabase();
-  // 记录展开时的加载与错误状态
   final Set<String> _loadingRecordIds = {};
   final Set<String> _loadedRecordIds = {};
   final Map<String, String> _loadErrors = {};
-  // 记录展开状态
   final Set<String> _expandedRecordIds = {};
+
+  // 缓存已加载的点数据，避免查询覆盖
+  final Map<String, List<DataInspectionPointEntity>> _pointsCache = {};
 
   @override
   Future<int> getRecordsCount({
@@ -51,7 +54,6 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
     required int page,
     required int pageSize,
   }) async {
-    // 仅查询记录基本信息（不带 points 和 packets）
     final results = await _database.queryDataInspectionRecordsBasic(
       userName: userName,
       startTime: startTime,
@@ -61,12 +63,25 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
       pageSize: pageSize,
     );
 
-    return results.toList();
+    final list = results.toList();
+    // 恢复缓存的点数据
+    for (var r in list) {
+      if (_pointsCache.containsKey(r.uid)) {
+        r.points = List.from(_pointsCache[r.uid]!);
+        _loadedRecordIds.add(r.uid);
+      }
+    }
+    return list;
   }
 
   @override
   Future<void> deleteRecords(List<String> uids) async {
     await _database.deleteDataInspectionRecords(uids);
+    // 清理缓存
+    for (var uid in uids) {
+      _pointsCache.remove(uid);
+      _loadedRecordIds.remove(uid);
+    }
   }
 
   @override
@@ -99,8 +114,10 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
       TextCellValue(lang.translate('data_inspection.header.name')),
       TextCellValue(lang.translate('data_inspection.header.time')),
       TextCellValue(lang.translate('data_inspection.header.person')),
+      TextCellValue(lang.translate('data_inspection.header.address')),
       TextCellValue(lang.translate('data_inspection.header.remark')),
       TextCellValue(lang.translate('data_inspection.header.point')),
+      TextCellValue(lang.translate('data_inspection.header.device')),
       TextCellValue(lang.translate('data_inspection.header.point_remark')),
       TextCellValue(lang.translate('data_inspection.header.measure_item')),
       TextCellValue(lang.translate('data_inspection.header.unit')),
@@ -124,8 +141,11 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                 item.inspectionTime?.toString().substring(0, 19) ?? '',
               ),
               TextCellValue(item.inspecetionPerson ?? ''),
+              TextCellValue(item.location ?? ''),
               TextCellValue(item.inspecetionMark ?? ''),
               TextCellValue(point.pointName ?? ''),
+              TextCellValue(downloadConfigProvider.getDeviceName(
+                  point.mtCode, point.mtName)),
               TextCellValue(point.pointMark ?? ''),
               TextCellValue(downloadConfigProvider.getDeviceName(
                   point.mtCode, point.mtName)),
@@ -144,8 +164,11 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
               item.inspectionTime?.toString().substring(0, 19) ?? '',
             ),
             TextCellValue(item.inspecetionPerson ?? ''),
+            TextCellValue(item.location ?? ''),
             TextCellValue(item.inspecetionMark ?? ''),
             TextCellValue(point.pointName ?? ''),
+            TextCellValue(downloadConfigProvider.getDeviceName(
+                point.mtCode, point.mtName)),
             TextCellValue(point.pointMark ?? ''),
             TextCellValue(''),
             TextCellValue(''),
@@ -159,7 +182,9 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
         TextCellValue(item.inspecetionName ?? ''),
         TextCellValue(item.inspectionTime?.toString().substring(0, 19) ?? ''),
         TextCellValue(item.inspecetionPerson ?? ''),
+        TextCellValue(item.location ?? ''),
         TextCellValue(item.inspecetionMark ?? ''),
+        TextCellValue(''),
         TextCellValue(''),
         TextCellValue(''),
         TextCellValue(''),
@@ -172,21 +197,30 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
     return rows;
   }
 
-  Future<void> _loadPointsForRecord(DataInspectionRecordEntity item) async {
-    if (_loadedRecordIds.contains(item.uid) ||
-        _loadingRecordIds.contains(item.uid)) {
-      return;
+  Future<void> _loadPointsForRecord(
+    DataInspectionRecordEntity item, {
+    bool force = false,
+  }) async {
+    if (_loadingRecordIds.contains(item.uid)) return;
+
+    if (!force) {
+      final hasPoints = item.points != null && item.points!.isNotEmpty;
+      if (_loadedRecordIds.contains(item.uid) && hasPoints) {
+        return;
+      }
     }
+
     setState(() {
       _loadingRecordIds.add(item.uid);
       _loadErrors.remove(item.uid);
     });
+
     try {
       final points = await _database.getDataInspectionPointsById(item.uid);
       if (!mounted) return;
       setState(() {
-        // 将明细写回到该记录
         item.points = points;
+        _pointsCache[item.uid] = List.from(points); // 写缓存
         _loadedRecordIds.add(item.uid);
       });
     } catch (e) {
@@ -204,8 +238,13 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
 
   @override
   void navigateToDetailPage(DownloadConfigProvider downloadConfigProvider,
-      DataInspectionRecordEntity item) {
-    Navigator.push(
+      DataInspectionRecordEntity item) async {
+    // 先加载点数据
+    await _loadPointsForRecord(item);
+
+    if (!mounted) return;
+
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => DataInspectionDetailPage(
@@ -218,14 +257,56 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
           },
           onExport: () => exportToExcel(downloadConfigProvider, items: [item]),
           onPacketDelete: (packetUid) async {
-            await deletePacket(packetUid);
-            // 重新加载该记录的详情
-            _loadedRecordIds.remove(item.uid);
-            await _loadPointsForRecord(item);
+            try {
+              await deletePacket(packetUid);
+
+              // 直接在当前 item 上更新
+              if (mounted) {
+                setState(() {
+                  // 找到并删除对应的 packet
+                  for (var point
+                      in item.points ?? <DataInspectionPointEntity>[]) {
+                    point.packets?.removeWhere((p) => p.uid == packetUid);
+                  }
+                  // 更新缓存
+                  if (item.points != null) {
+                    _pointsCache[item.uid] = List.from(item.points!);
+                  }
+                });
+              }
+
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      context
+                          .read<DownloadLanguageProvider>()
+                          .translate('report.delete_success'),
+                    ),
+                  ),
+                );
+              }
+              return true;
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      '${context.read<DownloadLanguageProvider>().translate('report.delete_failed_prefix')}: $e',
+                    ),
+                  ),
+                );
+              }
+              return false;
+            }
           },
         ),
       ),
-    ).then((_) => queryData());
+    );
+
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
@@ -235,8 +316,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
     bool isSelected,
   ) {
     final lang = context.watch<DownloadLanguageProvider>();
-    DownloadConfigProvider downloadConfigProvider =
-        context.watch<DownloadConfigProvider>();
+    final downloadConfigProvider = context.watch<DownloadConfigProvider>();
     final isLoading = _loadingRecordIds.contains(item.uid);
     final loadError = _loadErrors[item.uid];
     final isExpanded = _expandedRecordIds.contains(item.uid);
@@ -329,25 +409,41 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
             children: [
               Row(
                 children: [
-                  const Icon(Icons.access_time, size: 14),
-                  const SizedBox(width: 4),
-                  Text(
-                    item.inspectionTime?.toString().substring(0, 19) ?? '',
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
                   const Icon(Icons.person, size: 14),
                   const SizedBox(width: 4),
                   Text(
                     item.inspecetionPerson ?? '',
                     style: const TextStyle(fontSize: 12),
                   ),
+                  const SizedBox(width: 12),
+                  const Icon(Icons.access_time, size: 14),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      item.inspectionTime?.toString().substring(0, 19) ?? '',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
                 ],
               ),
+              if (item.location != null && item.location!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4.0),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.location_on, size: 14),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          item.location!,
+                          style: const TextStyle(fontSize: 12),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               if (item.inspecetionMark != null &&
                   item.inspecetionMark!.isNotEmpty)
                 Padding(
@@ -380,7 +476,6 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
           });
 
           if (expanded) {
-            // 展开时按需加载该记录的明细
             await _loadPointsForRecord(item);
           } else if (selectedItems.isNotEmpty) {
             setState(() {
@@ -408,7 +503,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                     ),
                   ),
                   TextButton.icon(
-                    onPressed: () => _loadPointsForRecord(item),
+                    onPressed: () => _loadPointsForRecord(item, force: true),
                     icon: const Icon(Icons.refresh, size: 16),
                     label: Text(lang.translate('report.retry')),
                   ),
@@ -419,127 +514,190 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
             ...item.points!.map(
               (point) => ExpansionTile(
                 leading: const Icon(Icons.location_on, size: 20),
-                title: Text(
-                  point.pointName ??
-                      lang.translate('data_inspection.unnamed_point'),
-                  style: const TextStyle(fontSize: 14),
+                title: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            point.pointName ??
+                                lang.translate('data_inspection.unnamed_point'),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color:
+                                Theme.of(context).primaryColor.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            '${point.packets?.length ?? 0}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).primaryColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      downloadConfigProvider.getDeviceName(
+                        point.mtCode,
+                        point.mtName,
+                      ),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey[600],
+                      ),
+                    ),
+                  ],
                 ),
                 subtitle: point.pointMark != null && point.pointMark!.isNotEmpty
-                    ? Text(
-                        point.pointMark!,
-                        style: const TextStyle(fontSize: 12),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          point.pointMark!,
+                          style: const TextStyle(fontSize: 12),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       )
                     : null,
-                children: point.packets
-                        ?.map(
+                children: point.packets != null && point.packets!.isNotEmpty
+                    ? point.packets!
+                        .map(
                           (packet) => ListTile(
                             dense: true,
                             leading: const Icon(Icons.data_usage, size: 18),
-                            title: Text(
-                              '后期再添加XXXX',
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                            subtitle: Text(
-                              '${'后期再添加XXXX'}: ${packet.value ?? ''}',
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
+                            title: Row(
                               children: [
                                 Text(
-                                  packet.createTime
-                                          ?.toString()
-                                          .substring(11, 19) ??
-                                      '',
-                                  style: const TextStyle(fontSize: 11),
-                                ),
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    color: Colors.red,
-                                    size: 20,
+                                  '${packet.value ?? ''}',
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
                                   ),
-                                  onPressed: () async {
-                                    final confirmed = await showDialog<bool>(
-                                      context: context,
-                                      builder: (dialogCtx) => AlertDialog(
-                                        title: Text(
-                                          lang.translate(
-                                            'report.confirm_delete',
-                                          ),
-                                        ),
-                                        content: Text(
-                                          lang.translate(
-                                            'data_collection.confirm_delete_packet',
-                                          ),
-                                        ),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () => Navigator.of(
-                                              dialogCtx,
-                                            ).pop(false),
-                                            child: Text(
-                                              lang.translate('cancel'),
-                                            ),
-                                          ),
-                                          TextButton(
-                                            onPressed: () => Navigator.of(
-                                              dialogCtx,
-                                            ).pop(true),
-                                            style: TextButton.styleFrom(
-                                              foregroundColor: Colors.red,
-                                            ),
-                                            child: Text(
-                                              lang.translate('confirm'),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-
-                                    if (confirmed == true) {
-                                      try {
-                                        await deletePacket(packet.uid);
-                                        // 重新加载该记录的详情，保持展开状态
-                                        _loadedRecordIds.remove(item.uid);
-                                        await _loadPointsForRecord(item);
-                                        if (mounted) {
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                lang.translate(
-                                                  'report.delete_success',
-                                                ),
-                                              ),
-                                            ),
-                                          );
-                                        }
-                                      } catch (e) {
-                                        if (mounted) {
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                '${lang.translate('report.delete_failed_prefix')}: $e',
-                                              ),
-                                            ),
-                                          );
-                                        }
-                                      }
-                                    }
-                                  },
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  downloadConfigProvider.getUniteName(
+                                    point.mtCode,
+                                    point.uniteCode,
+                                    point.uniteName,
+                                  ),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey[600],
+                                  ),
                                 ),
                               ],
                             ),
+                            subtitle: Text(
+                              packet.createTime?.toString().substring(0, 19) ??
+                                  '',
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                            trailing: IconButton(
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                color: Colors.red,
+                                size: 20,
+                              ),
+                              onPressed: () async {
+                                final confirmed = await showDialog<bool>(
+                                  context: context,
+                                  builder: (dialogCtx) => AlertDialog(
+                                    title: Text(
+                                      lang.translate('report.confirm_delete'),
+                                    ),
+                                    content: Text(
+                                      lang.translate(
+                                        'data_collection.confirm_delete_packet',
+                                      ),
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.of(dialogCtx).pop(false),
+                                        child: Text(lang.translate('cancel')),
+                                      ),
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.of(dialogCtx).pop(true),
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: Colors.red,
+                                        ),
+                                        child: Text(lang.translate('confirm')),
+                                      ),
+                                    ],
+                                  ),
+                                );
+
+                                if (confirmed == true) {
+                                  try {
+                                    await deletePacket(packet.uid);
+                                    if (mounted) {
+                                      setState(() {
+                                        point.packets?.removeWhere(
+                                            (p) => p.uid == packet.uid);
+                                        // 更新缓存
+                                        if (item.points != null) {
+                                          _pointsCache[item.uid] =
+                                              List.from(item.points!);
+                                        }
+                                      });
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            lang.translate(
+                                                'report.delete_success'),
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  } catch (e) {
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            '${lang.translate('report.delete_failed_prefix')}: $e',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                }
+                              },
+                            ),
                           ),
                         )
-                        .toList() ??
-                    [],
+                        .toList()
+                    : [
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Center(
+                            child: Text(
+                              lang.translate(
+                                'data_collection.no_measurement_data',
+                              ),
+                              style: TextStyle(color: Colors.grey[600]),
+                            ),
+                          ),
+                        ),
+                      ],
               ),
             )
           else
@@ -557,3 +715,4 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
     );
   }
 }
+// ...existing code...
