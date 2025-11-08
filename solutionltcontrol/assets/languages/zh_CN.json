@@ -537,7 +537,15 @@
 "watermark.camera.permission_content": "请在系统设置中开启相机权限，以便使用拍照功能",
 "watermark.camera.go_to_settings": "去设置",
 "cancel": "取消",
-
+"watermark.location.service_disabled_title": "位置服务未开启",
+"watermark.location.service_disabled_content": "需要开启位置服务才能获取当前位置，是否前往设置？",
+"watermark.location.service_disabled_short": "位置服务未开启",
+"watermark.location.go_to_settings": "去设置",
+"watermark.location.permission_title": "需要位置权限",
+"watermark.location.permission_permanently_denied_content": "位置权限已被永久拒绝，请前往设置中手动开启",
+"watermark.location.permission_denied_message": "需要位置权限才能获取当前位置",
+"watermark.location.permission_denied_short": "无位置权限",
+"watermark.location.unavailable": "无法获取位置",
 
 
 
