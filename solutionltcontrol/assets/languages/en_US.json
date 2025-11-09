@@ -544,15 +544,15 @@
 "watermark.camera.permission_content": "Enable camera permission in system settings to use the camera.",
 "watermark.camera.go_to_settings": "Open settings",
 "cancel": "Cancel",
-"watermark.location.service_disabled_title": "位置服务未开启",
-"watermark.location.service_disabled_content": "需要开启位置服务才能获取当前位置，是否前往设置？",
-"watermark.location.service_disabled_short": "位置服务未开启",
-"watermark.location.go_to_settings": "去设置",
-"watermark.location.permission_title": "需要位置权限",
-"watermark.location.permission_permanently_denied_content": "位置权限已被永久拒绝，请前往设置中手动开启",
-"watermark.location.permission_denied_message": "需要位置权限才能获取当前位置",
-"watermark.location.permission_denied_short": "无位置权限",
-"watermark.location.unavailable": "无法获取位置",
+"watermark.location.service_disabled_title": "Location service not enabled",
+"watermark.location.service_disabled_content": "Location services need to be enabled to obtain the current location. Do you want to go to the settings?",
+"watermark.location.service_disabled_short": "Location service not enabled",
+"watermark.location.go_to_settings": "Go to Settings",
+"watermark.location.permission_title": "Location permission is required",
+"watermark.location.permission_permanently_denied_content": "Location permission has been permanently denied, please manually enable it in the settings",
+"watermark.location.permission_denied_message": "Location permission is required to obtain the current location",
+"watermark.location.permission_denied_short": "No location permission",
+"watermark.location.unavailable": "Unable to obtain location",
 
 
 
@@ -633,7 +633,14 @@
 "data_inspection.points_with_count": "Points ({count})",
 "data_inspection.unnamed_point": "Untitled point",
 "data_inspection.no_points": "No points",
-
+"data_inspection.address": "Address",
+"data_inspection.header.address": "Address",
+"data_inspection.header.device": "Device Name",
+"data_inspection.photos": "Photo",
+"op.connecting_with_name": "Connecting",
+"report.retry": "Retry",
+"scan.reconnect_failed": "Reconnection failed",
+"scan.refresh_list_failed_prefix": "Refresh failed",
 
 
 "page_report_data_inspection_widget":"data_inspection_widget start",
