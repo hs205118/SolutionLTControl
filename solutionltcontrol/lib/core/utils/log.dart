@@ -46,7 +46,6 @@ class Log {
 
   /// 获取日志目录
   static Directory getLogDir() {
-    if (_logDir == null) throw Exception("LogManager 未初始化");
     return _logDir!;
   }
 

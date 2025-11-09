@@ -207,10 +207,7 @@ class InspectionViewModel extends ChangeNotifier {
       _currentInspection!.photo = result.imageBytes;
 
       // 如果地址为空且获取到了有效地址，则更新地址
-      if (addressController.text.isEmpty &&
-          result.address.isNotEmpty &&
-          result.address != "位置获取失败" &&
-          result.address != "无法获取位置") {
+      if (addressController.text.isEmpty && result.address.isNotEmpty) {
         addressController.text = result.address;
         _currentInspection!.address = result.address;
 
@@ -245,13 +242,13 @@ class InspectionViewModel extends ChangeNotifier {
       // 获取当前位置
       final result = await _watermarkHelp.getLocationOnly();
 
-      if (result.isEmpty || result == "位置获取失败" || result == "无法获取位置") {
+      if (!result.success) {
         throw Exception(_t('inspection.location_unavailable'));
       }
 
       // 更新地址
-      addressController.text = result;
-      _currentInspection!.address = result;
+      addressController.text = result.data;
+      _currentInspection!.address = result.data;
 
       // 保存地址到数据库
       await saveInspectionInfoAddress();
@@ -260,7 +257,7 @@ class InspectionViewModel extends ChangeNotifier {
       final newWatermarkedImage =
           await _watermarkHelp.addWatermarkToExistingImage(
         _currentInspection!.photo!,
-        address: result,
+        address: result.data,
       );
 
       if (newWatermarkedImage != null) {

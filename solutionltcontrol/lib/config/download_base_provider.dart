@@ -57,7 +57,8 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
       await _determineCurrentPackage();
       return await loadCurrentPackageData(userConfigProvider);
     } catch (e, st) {
-      Log.e('DownloadBaseProvider.initialize: 初始化失败', error: e, stackTrace: st);
+      Log.e('DownloadBaseProvider.initialize: initialize failed',
+          error: e, stackTrace: st);
       return false;
     }
   }
@@ -283,13 +284,6 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
 
     try {
       if (Platform.isAndroid) {
-        // 请求权限
-        bool hasPermission = await _requestStoragePermission();
-        if (!hasPermission) {
-          Log.e('DownloadBaseProvider.getPackagesDirectory: 存储权限被拒绝');
-          throw Exception('存储权限被拒绝，无法下载$verifyTag');
-        }
-
         // 使用应用私有目录，避免权限问题
         directory = await getApplicationDocumentsDirectory();
         directory = Directory(
@@ -324,77 +318,6 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
     }
   }
 
-  // 请求存储权限
-  Future<bool> _requestStoragePermission() async {
-    //保存在应用私有目录getApplicationDocumentsDirectory  不需要权限
-    return true;
-    /*
-    Log.i('DownloadBaseProvider._requestStoragePermission: 开始请求存储权限');
-
-    if (Platform.isAndroid) {
-      try {
-        PermissionStatus status = await Permission.storage.status;
-        Log.i(
-          'DownloadBaseProvider._requestStoragePermission: 当前存储权限状态: $status',
-        );
-
-        if (!status.isGranted) {
-          status = await Permission.storage.request();
-          Log.i(
-            'DownloadBaseProvider._requestStoragePermission: 请求存储权限结果: $status',
-          );
-        }
-
-        // Android 11+ 需要管理外部存储权限
-        if (Platform.isAndroid) {
-          final deviceInfo = await _getAndroidVersion();
-          Log.i(
-            'DownloadBaseProvider._requestStoragePermission: Android版本: $deviceInfo',
-          );
-
-          if (deviceInfo >= 30) {
-            // Android 11 (API 30)
-            PermissionStatus manageStatus =
-                await Permission.manageExternalStorage.status;
-            Log.i(
-              'DownloadBaseProvider._requestStoragePermission: 管理外部存储权限状态: $manageStatus',
-            );
-
-            if (!manageStatus.isGranted) {
-              manageStatus = await Permission.manageExternalStorage.request();
-              Log.i(
-                'DownloadBaseProvider._requestStoragePermission: 请求管理外部存储权限结果: $manageStatus',
-              );
-            }
-
-            final bool granted = manageStatus.isGranted;
-            Log.i(
-              'DownloadBaseProvider._requestStoragePermission: 最终权限结果: $granted',
-            );
-            return granted;
-          }
-        }
-
-        final bool granted = status.isGranted;
-        Log.i(
-          'DownloadBaseProvider._requestStoragePermission: 存储权限结果: $granted',
-        );
-        return granted;
-      } catch (e, st) {
-        Log.e(
-          'DownloadBaseProvider._requestStoragePermission: 请求权限异常',
-          error: e,
-          stackTrace: st,
-        );
-        return false;
-      }
-    }
-
-    Log.i('DownloadBaseProvider._requestStoragePermission: iOS平台，无需额外权限');
-    return true; // iOS 不需要额外权限
-    */
-  }
-
   // 获取Android版本
 
   // 确定当前包（抽象方法，子类实现）
@@ -422,9 +345,9 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
       final url = '${AppConfig.instance.urlServer}$apiEndpointGetPacket';
       Log.i('DownloadBaseProvider.fetchAvailablePackages: 请求URL: $url');
 
-      final response = await http
-          .get(Uri.parse(url), headers: {'Content-Type': 'application/json'})
-          .timeout(Duration(seconds: 30));
+      final response = await http.get(Uri.parse(url), headers: {
+        'Content-Type': 'application/json'
+      }).timeout(Duration(seconds: 30));
 
       Log.i(
         'DownloadBaseProvider.fetchAvailablePackages: HTTP状态码: ${response.statusCode}',
@@ -526,20 +449,13 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
     );
 
     try {
-      // 检查存储权限
-      bool hasPermission = await _requestStoragePermission();
-      if (!hasPermission) {
-        Log.e('DownloadBaseProvider.downloadPackage: 存储权限被拒绝');
-        throw Exception('存储权限被拒绝');
-      }
-
       final url =
           '${AppConfig.instance.urlServer}$apiEndpointDownloadPacket/${package.uId}';
       Log.i('DownloadBaseProvider.downloadPackage: 下载URL: $url');
 
-      final response = await http
-          .get(Uri.parse(url), headers: {'Content-Type': 'application/json'})
-          .timeout(Duration(seconds: 60));
+      final response = await http.get(Uri.parse(url), headers: {
+        'Content-Type': 'application/json'
+      }).timeout(Duration(seconds: 60));
 
       Log.i(
         'DownloadBaseProvider.downloadPackage: 下载响应状态: ${response.statusCode}',
@@ -549,8 +465,8 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
         final responseData = json.decode(response.body);
 
         if (responseData == null) {
-          Log.e('DownloadBaseProvider.downloadPackage: 响应数据为null');
-          throw Exception('文件内容错误');
+          Log.e('DownloadBaseProvider.downloadPackage: 响应数据为null 文件内容错误');
+          return false;
         }
 
         // 验证下载的文件类型
@@ -559,7 +475,7 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
           Log.e(
             'DownloadBaseProvider.downloadPackage: 文件类型不匹配，期望: $verifyTag，实际: $curVerifyTag',
           );
-          throw Exception('下载的文件类型不匹配');
+          return false;
         }
 
         final directory = await getPackagesDirectory();

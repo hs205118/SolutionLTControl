@@ -22,7 +22,7 @@ class ConfigStorageProvider extends UserAwareProvider {
       await loadIgnoreConfigs();
     } catch (e, st) {
       Log.e(
-        'ConfigStorageProvider.initialize: 初始化失败',
+        'ConfigStorageProvider.initialize: initialize failed',
         error: e,
         stackTrace: st,
       );
@@ -55,9 +55,8 @@ class ConfigStorageProvider extends UserAwareProvider {
 
     try {
       final jsonList = json.decode(jsonString) as List;
-      _listAlarmConfig = jsonList
-          .map((json) => AlarmConfig.fromJson(json))
-          .toList();
+      _listAlarmConfig =
+          jsonList.map((json) => AlarmConfig.fromJson(json)).toList();
       return true;
     } catch (e) {
       Log.e('加载预警配置失败', error: e);
@@ -84,9 +83,8 @@ class ConfigStorageProvider extends UserAwareProvider {
 
     try {
       final jsonList = json.decode(jsonString) as List;
-      _listIgnoreConfig = jsonList
-          .map((json) => IgnoreConfig.fromJson(json))
-          .toList();
+      _listIgnoreConfig =
+          jsonList.map((json) => IgnoreConfig.fromJson(json)).toList();
       return true;
     } catch (e) {
       Log.e('加载忽略配置失败', error: e);

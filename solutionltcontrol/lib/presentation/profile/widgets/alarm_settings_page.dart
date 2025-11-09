@@ -228,14 +228,12 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                 deviceCode: currentConfig.deviceCode,
                 enableMaxAlarm: currentConfig.enableMaxAlarm,
                 maxValue: currentConfig.maxValue,
-                maxAlarmColor: isMaxAlarm
-                    ? colorString
-                    : currentConfig.maxAlarmColor,
+                maxAlarmColor:
+                    isMaxAlarm ? colorString : currentConfig.maxAlarmColor,
                 enableMinAlarm: currentConfig.enableMinAlarm,
                 minValue: currentConfig.minValue,
-                minAlarmColor: isMaxAlarm
-                    ? currentConfig.minAlarmColor
-                    : colorString,
+                minAlarmColor:
+                    isMaxAlarm ? currentConfig.minAlarmColor : colorString,
               );
               _updateAlarmConfig(configStorageProvider, index, updatedConfig);
               Navigator.pop(context);
@@ -417,8 +415,8 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                           flex: 2,
                           child: Builder(
                             builder: (context) {
-                              final lang = context
-                                  .read<DownloadLanguageProvider>();
+                              final lang =
+                                  context.read<DownloadLanguageProvider>();
                               return TextField(
                                 controller:
                                     maxValueControllers[config.deviceCode],
@@ -460,8 +458,8 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                             ),
                             child: Builder(
                               builder: (context) {
-                                final lang = context
-                                    .read<DownloadLanguageProvider>();
+                                final lang =
+                                    context.read<DownloadLanguageProvider>();
                                 return Container(
                                   height: 50,
                                   decoration: BoxDecoration(
@@ -528,8 +526,8 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                           flex: 2,
                           child: Builder(
                             builder: (context) {
-                              final lang = context
-                                  .read<DownloadLanguageProvider>();
+                              final lang =
+                                  context.read<DownloadLanguageProvider>();
                               return TextField(
                                 controller:
                                     minValueControllers[config.deviceCode],
@@ -571,8 +569,8 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
                             ),
                             child: Builder(
                               builder: (context) {
-                                final lang = context
-                                    .read<DownloadLanguageProvider>();
+                                final lang =
+                                    context.read<DownloadLanguageProvider>();
                                 return Container(
                                   height: 50,
                                   decoration: BoxDecoration(
@@ -611,7 +609,6 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
 
     return Scaffold(
       appBar: AppBar(
-        // title: const Text('报警设置'),
         title: const SizedBox.shrink(), // 不显示标题
         // 可选：左对齐，减少中间占位
         centerTitle: false,
@@ -621,8 +618,8 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
       body: _isLoading
           ? _buildLoadingWidget()
           : _hasError
-          ? _buildErrorWidget()
-          : _buildDeviceList(configStorageProvider),
+              ? _buildErrorWidget()
+              : _buildDeviceList(configStorageProvider),
     );
   }
 

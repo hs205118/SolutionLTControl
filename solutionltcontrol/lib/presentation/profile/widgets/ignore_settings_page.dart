@@ -383,12 +383,11 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
                           flex: 2,
                           child: Builder(
                             builder: (context) {
-                              final lang = context
-                                  .read<DownloadLanguageProvider>();
+                              final lang =
+                                  context.read<DownloadLanguageProvider>();
                               return TextField(
-                                controller:
-                                    ignoreMaxValueControllers[config
-                                        .deviceCode],
+                                controller: ignoreMaxValueControllers[
+                                    config.deviceCode],
                                 decoration: InputDecoration(
                                   labelText: lang.translate(
                                     'ignore_max_value_label',
@@ -397,9 +396,9 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
                                 ),
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                      signed: true,
-                                    ),
+                                  decimal: true,
+                                  signed: true,
+                                ),
                                 onChanged: (value) {
                                   final doubleValue =
                                       double.tryParse(value) ?? config.maxValue;
@@ -458,12 +457,11 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
                           flex: 2,
                           child: Builder(
                             builder: (context) {
-                              final lang = context
-                                  .read<DownloadLanguageProvider>();
+                              final lang =
+                                  context.read<DownloadLanguageProvider>();
                               return TextField(
-                                controller:
-                                    ignoreMinValueControllers[config
-                                        .deviceCode],
+                                controller: ignoreMinValueControllers[
+                                    config.deviceCode],
                                 decoration: InputDecoration(
                                   labelText: lang.translate(
                                     'ignore_min_value_label',
@@ -472,9 +470,9 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
                                 ),
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                      signed: true,
-                                    ),
+                                  decimal: true,
+                                  signed: true,
+                                ),
                                 onChanged: (value) {
                                   final doubleValue =
                                       double.tryParse(value) ?? config.minValue;
@@ -511,7 +509,6 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
 
     return Scaffold(
       appBar: AppBar(
-        // title: const Text('忽略设置'),
         title: const SizedBox.shrink(), // 不显示标题
         // 可选：左对齐，减少中间占位
         centerTitle: false,
@@ -521,8 +518,8 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
       body: _isLoading
           ? _buildLoadingWidget()
           : _hasError
-          ? _buildErrorWidget()
-          : _buildDeviceList(configStorageProvider),
+              ? _buildErrorWidget()
+              : _buildDeviceList(configStorageProvider),
     );
   }
 
