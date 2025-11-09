@@ -33,11 +33,13 @@ class InspectionTreeDialog extends StatefulWidget {
   // 1. 添加一个新的函数参数，用于根据记录ID获取巡检点
   final Future<List<DataInspectionPointEntity>?> Function(String recordId)
       fetchPoints;
+  final DownloadLanguageProvider lang; // 添加 lang 参数
 
   const InspectionTreeDialog({
     super.key,
     required this.records,
     required this.fetchPoints,
+    required this.lang, // 添加到构造函数
   });
 
   @override
@@ -119,9 +121,7 @@ class InspectionTreeDialog extends StatefulWidget {
           context: context,
           barrierDismissible: false,
           builder: (context) => InspectionTreeDialog(
-            records: records,
-            fetchPoints: fetchPointsForRecord,
-          ),
+              records: records, fetchPoints: fetchPointsForRecord, lang: lang),
         );
       }
 
@@ -153,6 +153,8 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
   bool _isLoadingPoints = false;
   // 用于显示右侧列表加载失败的错误信息
   String? _pointsErrorMessage;
+  // 添加 lang 成员变量
+  DownloadLanguageProvider get _lang => widget.lang;
 
   @override
   void initState() {
@@ -196,7 +198,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
         final lang = context.read<DownloadLanguageProvider>();
         setState(() {
           _pointsErrorMessage =
-              '${lang.translate('inspection_tree.load_points_failed_prefix')}: $e';
+              '${_lang.translate('inspection_tree.load_points_failed_prefix')}: $e';
         });
       }
     } finally {
@@ -237,10 +239,9 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
 
   void _confirm() {
     // 验证：必须选中一个记录
-    final lang = context.read<DownloadLanguageProvider>();
     if (selectedRecord == null) {
       setState(() {
-        errorMessage = lang.translate('inspection_tree.please_select_record');
+        errorMessage = _lang.translate('inspection_tree.please_select_record');
       });
       return;
     }
@@ -248,7 +249,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
     // 验证：至少选中一个巡检点
     if (selectedPointUids.isEmpty) {
       setState(() {
-        errorMessage = lang.translate('inspection_tree.please_select_point');
+        errorMessage = _lang.translate('inspection_tree.please_select_point');
       });
       return;
     }
@@ -259,7 +260,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
     for (var point in _currentPoints) {
       if (point.uid != "" && selectedPointUids.contains(point.uid)) {
         pointNames.add(
-          point.pointName ?? lang.translate('data_inspection.unnamed_point'),
+          point.pointName ?? _lang.translate('data_inspection.unnamed_point'),
         );
       }
     }
@@ -268,7 +269,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
     final result = InspectionSelectionResult(
       recordUid: selectedRecord!.uid,
       recordName: selectedRecord!.inspecetionName ??
-          lang.translate('inspection_tree.unnamed_record'),
+          _lang.translate('inspection_tree.unnamed_record'),
       pointUids: selectedPointUids.toList(),
       pointNames: pointNames,
     );
@@ -277,14 +278,13 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
   }
 
   String _getStatusText(int? status) {
-    final lang = context.read<DownloadLanguageProvider>();
     switch (status) {
       case 0:
-        return lang.translate('inspection_tree.status.monitoring');
+        return _lang.translate('inspection_tree.status.monitoring');
       case 1:
-        return lang.translate('inspection_tree.status.completed');
+        return _lang.translate('inspection_tree.status.completed');
       default:
-        return lang.translate('inspection_tree.status.unknown');
+        return _lang.translate('inspection_tree.status.unknown');
     }
   }
 
@@ -301,8 +301,6 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final lang = context.watch<DownloadLanguageProvider>();
-
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
@@ -318,7 +316,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                 const Icon(Icons.assignment, size: 28, color: Colors.blue),
                 const SizedBox(width: 12),
                 Text(
-                  lang.translate('inspection_tree.select_record_title'),
+                  _lang.translate('inspection_tree.select_record_title'),
                   style: const TextStyle(
                       fontSize: 20, fontWeight: FontWeight.bold),
                 ),
@@ -401,7 +399,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  lang.translate(
+                                  _lang.translate(
                                     'inspection_tree.records_single_select',
                                   ),
                                   style: TextStyle(
@@ -447,7 +445,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                     onChanged: (_) => _selectRecord(record),
                                     title: Text(
                                       record.inspecetionName ??
-                                          lang.translate(
+                                          _lang.translate(
                                             'inspection_tree.unnamed_record',
                                           ),
                                       style: TextStyle(
@@ -462,14 +460,14 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                       children: [
                                         if (record.inspectionTime != null)
                                           Text(
-                                            '${lang.translate('inspection_tree.time_prefix')}: ${_formatDateTime(record.inspectionTime!)}',
+                                            '${_lang.translate('inspection_tree.time_prefix')}: ${_formatDateTime(record.inspectionTime!)}',
                                             style: const TextStyle(
                                               fontSize: 12,
                                             ),
                                           ),
                                         if (record.location != null)
                                           Text(
-                                            '${lang.translate('inspection_tree.location_prefix')}: ${record.location}',
+                                            '${_lang.translate('inspection_tree.location_prefix')}: ${record.location}',
                                             style: const TextStyle(
                                               fontSize: 12,
                                             ),
@@ -504,7 +502,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                             ),
                                             const SizedBox(width: 8),
                                             Text(
-                                              lang
+                                              _lang
                                                   .translate(
                                                     'inspection_tree.points_count',
                                                   )
@@ -572,7 +570,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  lang.translate(
+                                  _lang.translate(
                                     'inspection_tree.points_multi_select',
                                   ),
                                   style: TextStyle(
@@ -594,7 +592,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                           size: 16,
                                         ),
                                         label: Text(
-                                          lang.translate('common.select_all'),
+                                          _lang.translate('common.select_all'),
                                         ),
                                         onPressed: () => _toggleAllPoints(true),
                                         style: FilledButton.styleFrom(
@@ -613,7 +611,8 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                           size: 16,
                                         ),
                                         label: Text(
-                                          lang.translate('common.deselect_all'),
+                                          _lang
+                                              .translate('common.deselect_all'),
                                         ),
                                         onPressed: () =>
                                             _toggleAllPoints(false),
@@ -651,7 +650,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                               if (selectedRecord == null) {
                                 return Center(
                                   child: Text(
-                                    lang.translate(
+                                    _lang.translate(
                                       'inspection_tree.select_record_first',
                                     ),
                                   ),
@@ -660,7 +659,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                               if (_currentPoints.isEmpty) {
                                 return Center(
                                   child: Text(
-                                    lang.translate(
+                                    _lang.translate(
                                       'inspection_tree.no_points_for_record',
                                     ),
                                   ),
@@ -703,7 +702,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                         Expanded(
                                           child: Text(
                                             point.pointName ??
-                                                lang.translate(
+                                                _lang.translate(
                                                   'data_inspection.unnamed_point',
                                                 ),
                                             style: TextStyle(
@@ -755,7 +754,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    lang
+                                    _lang
                                         .translate(
                                           'inspection_tree.selected_points_status',
                                         )
@@ -792,13 +791,13 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
               children: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: Text(lang.translate('cancel')),
+                  child: Text(_lang.translate('cancel')),
                 ),
                 const SizedBox(width: 12),
                 ElevatedButton.icon(
                   onPressed: _confirm,
                   icon: const Icon(Icons.check),
-                  label: Text(lang.translate('confirm')),
+                  label: Text(_lang.translate('confirm')),
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 24,
