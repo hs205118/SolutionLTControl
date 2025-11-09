@@ -107,7 +107,8 @@ class InspectionTreeDialog extends StatefulWidget {
         if (context.mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('暂无巡检记录')));
+          ).showSnackBar(SnackBar(
+              content: Text(lang.translate('inspection_tree.no_records'))));
         }
         return null;
       }
