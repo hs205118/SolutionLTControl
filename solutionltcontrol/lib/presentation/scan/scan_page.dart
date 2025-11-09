@@ -42,7 +42,6 @@ class _ScanPageState extends State<ScanPage>
           bottom: TabBar(
             tabs: [
               Tab(text: lang.translate('bluetooth')),
-              //Tab(text: "网络"),
               Tab(text: lang.translate('simulation')),
             ],
           ),

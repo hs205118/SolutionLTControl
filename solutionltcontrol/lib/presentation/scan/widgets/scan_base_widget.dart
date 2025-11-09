@@ -929,12 +929,6 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
         CommStatus.disconnectedAfterConnected,
       );
 
-      debugPrint('[$runtimeType] 找到 ${connectedList.length} 个已连接设备');
-      debugPrint(
-          '[$runtimeType] 找到 ${disconnectedByRemoteList.length} 个被远程断开的设备');
-      debugPrint(
-          '[$runtimeType] 找到 ${disconnectedAfterConnectedList.length} 个断开后的设备');
-
       setState(() {
         connectedDevices = [
           ...connectedList,
