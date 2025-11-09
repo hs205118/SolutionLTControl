@@ -9,7 +9,7 @@ import 'widgets/scan_mock_widget.dart';
 class ScanPage extends StatefulWidget {
   final MultiCommManager multi;
 
-  const ScanPage({Key? key, required this.multi}) : super(key: key);
+  const ScanPage({super.key, required this.multi});
 
   @override
   State<ScanPage> createState() => _ScanPageState();
