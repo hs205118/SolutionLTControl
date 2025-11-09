@@ -32,7 +32,7 @@ class _InspectionBaseInfomationWidgetState
           GestureDetector(
             onTap: _isProcessingPhoto
                 ? null
-                : () => _takePictureWithLoading(viewModel),
+                : () => _takePictureWithLoading(viewModel, context),
             child: Container(
               width: double.infinity,
               height: 250,
@@ -310,13 +310,14 @@ class _InspectionBaseInfomationWidgetState
   }
 
   // ✅ 新增：拍照并显示处理状态
-  Future<void> _takePictureWithLoading(InspectionViewModel viewModel) async {
+  Future<void> _takePictureWithLoading(
+      InspectionViewModel viewModel, BuildContext context) async {
     setState(() {
       _isProcessingPhoto = true;
     });
 
     try {
-      await viewModel.takePictureWithWatermark();
+      await viewModel.takePictureWithWatermark(context);
     } finally {
       if (mounted) {
         setState(() {

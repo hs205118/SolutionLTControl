@@ -36,8 +36,8 @@ class WatermarkHelper {
   final ImagePicker _picker = ImagePicker();
 
   /// 拍照并添加水印（位置和时间）
-  Future<WatermarkResult?> takePictureWithWatermark({
-    BuildContext? context,
+  Future<WatermarkResult?> takePictureWithWatermark(
+    BuildContext context, {
     bool showLoading = true,
   }) async {
     if (Platform.isWindows) {
@@ -47,7 +47,7 @@ class WatermarkHelper {
       );
     } else {
       return await _takePictureWithWatermarkForMobile(
-        context: context,
+        context,
         showLoading: showLoading,
       );
     }
@@ -183,34 +183,35 @@ class WatermarkHelper {
   }
 
   /// **移动端专用**: 拍照并添加水印
-  Future<WatermarkResult?> _takePictureWithWatermarkForMobile({
-    BuildContext? context,
+  Future<WatermarkResult?> _takePictureWithWatermarkForMobile(
+    BuildContext context, {
     bool showLoading = true,
   }) async {
+    final lang = context.read<DownloadLanguageProvider>();
     BuildContext? loadingDialogContext;
 
     try {
       // 1. 请求相机权限
       bool hasPermission = await _requestCameraPermission(context);
       if (!hasPermission) {
-        if (context != null && context.mounted) {
+        if (context.mounted) {
           _showMessage(
             context,
-            context.read<DownloadLanguageProvider>().translate(
-                  'watermark.camera.permission_denied_message',
-                ),
+            lang.translate(
+              'watermark.camera.permission_denied_message',
+            ),
           );
         }
         return null;
       }
 
       // 2. 打开相机拍照
-      if (showLoading && context != null && context.mounted) {
+      if (showLoading && context.mounted) {
         _showMessage(
           context,
-          context.read<DownloadLanguageProvider>().translate(
-                'watermark.camera.opening',
-              ),
+          lang.translate(
+            'watermark.camera.opening',
+          ),
         );
       }
 
@@ -220,19 +221,19 @@ class WatermarkHelper {
       );
 
       if (photo == null) {
-        if (context != null && context.mounted) {
+        if (context.mounted) {
           _showMessage(
             context,
-            context.read<DownloadLanguageProvider>().translate(
-                  'watermark.camera.cancelled',
-                ),
+            lang.translate(
+              'watermark.camera.cancelled',
+            ),
           );
         }
         return null;
       }
 
       // 3. 显示处理中提示
-      if (showLoading && context != null && context.mounted) {
+      if (showLoading && context.mounted) {
         showDialog(
           context: context,
           barrierDismissible: false,
@@ -250,9 +251,7 @@ class WatermarkHelper {
                         const CircularProgressIndicator(),
                         const SizedBox(height: 16),
                         Text(
-                          dialogContext
-                              .read<DownloadLanguageProvider>()
-                              .translate('watermark.processing'),
+                          lang.translate('watermark.processing'),
                         ),
                       ],
                     ),
@@ -278,30 +277,30 @@ class WatermarkHelper {
       );
 
       // 7. 关闭加载对话框
-      if (loadingDialogContext != null && context != null && context.mounted) {
+      if (loadingDialogContext != null && context.mounted) {
         Navigator.of(loadingDialogContext!).pop();
         loadingDialogContext = null;
       }
 
       if (watermarkedImage == null) {
-        if (context != null && context.mounted) {
+        if (context.mounted) {
           _showMessage(
             context,
-            context.read<DownloadLanguageProvider>().translate(
-                  'watermark.add_watermark_failed',
-                ),
+            lang.translate(
+              'watermark.add_watermark_failed',
+            ),
           );
         }
         return null;
       }
 
       // 8. 显示成功提示
-      if (context != null && context.mounted) {
+      if (context.mounted) {
         _showMessage(
           context,
-          context.read<DownloadLanguageProvider>().translate(
-                'watermark.take_photo_success',
-              ),
+          lang.translate(
+            'watermark.take_photo_success',
+          ),
         );
       }
 
@@ -310,16 +309,16 @@ class WatermarkHelper {
       debugPrint('[WatermarkHelper] Mobile Error: $e');
 
       // 确保关闭加载对话框
-      if (loadingDialogContext != null && context != null && context.mounted) {
+      if (loadingDialogContext != null && context.mounted) {
         try {
           Navigator.of(loadingDialogContext!).pop();
         } catch (_) {}
       }
 
-      if (context != null && context.mounted) {
+      if (context.mounted) {
         _showMessage(
           context,
-          '${context.read<DownloadLanguageProvider>().translate('watermark.take_photo_failed_prefix')}: $e',
+          '${lang.translate('watermark.take_photo_failed_prefix')}: $e',
         );
       }
       return null;
@@ -516,6 +515,9 @@ class WatermarkHelper {
   /// 请求相机权限
   // ...existing code...
   /// 请求相机权限
+  // ...existing code...
+  // ...existing code...
+  /// 请求相机权限
   Future<bool> _requestCameraPermission(BuildContext? context) async {
     try {
       PermissionStatus cameraStatus = await Permission.camera.status;
@@ -528,43 +530,48 @@ class WatermarkHelper {
       // 如果是永久拒绝，引导用户去设置
       if (cameraStatus.isPermanentlyDenied) {
         if (context != null && context.mounted) {
+          final lang = context.read<DownloadLanguageProvider>();
           final result = await showDialog<bool>(
             context: context,
             builder: (dialogContext) => AlertDialog(
               title: Text(
-                dialogContext.read<DownloadLanguageProvider>().translate(
-                      'watermark.camera.permission_title',
-                    ),
+                lang.translate('watermark.camera.permission_title'),
               ),
               content: Text(
-                dialogContext.read<DownloadLanguageProvider>().translate(
-                      'watermark.camera.permission_permanently_denied_content',
-                    ),
+                lang.translate(
+                  'watermark.camera.permission_permanently_denied_content',
+                ),
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: Text(
-                    dialogContext.read<DownloadLanguageProvider>().translate(
-                          'cancel',
-                        ),
-                  ),
+                  child: Text(lang.translate('cancel')),
                 ),
                 ElevatedButton(
-                  onPressed: () {
+                  onPressed: () async {
                     Navigator.of(dialogContext).pop(true);
-                    openAppSettings();
+                    await openAppSettings();
                   },
                   child: Text(
-                    dialogContext.read<DownloadLanguageProvider>().translate(
-                          'watermark.camera.go_to_settings',
-                        ),
+                    lang.translate('watermark.camera.go_to_settings'),
                   ),
                 ),
               ],
             ),
           );
-          return result ?? false;
+
+          if (result == true) {
+            // 用户选择去设置，等待3秒后再次检查权限
+            await Future.delayed(const Duration(seconds: 3));
+            cameraStatus = await Permission.camera.status;
+            return cameraStatus.isGranted;
+          }
+        } else {
+          // 没有 context 时直接打开设置
+          await openAppSettings();
+          await Future.delayed(const Duration(seconds: 3));
+          cameraStatus = await Permission.camera.status;
+          return cameraStatus.isGranted;
         }
         return false;
       }
@@ -577,60 +584,97 @@ class WatermarkHelper {
         return true;
       }
 
-      // 请求后仍然被拒绝，提示用户
+      // 如果请求后变成永久拒绝，引导去设置
       if (cameraStatus.isPermanentlyDenied) {
-        // 用户选择了 不再询问，引导去设置
         if (context != null && context.mounted) {
+          final lang = context.read<DownloadLanguageProvider>();
           final result = await showDialog<bool>(
             context: context,
             builder: (dialogContext) => AlertDialog(
               title: Text(
-                dialogContext.read<DownloadLanguageProvider>().translate(
-                      'watermark.camera.permission_title',
-                    ),
+                lang.translate('watermark.camera.permission_title'),
               ),
               content: Text(
-                dialogContext.read<DownloadLanguageProvider>().translate(
-                      'watermark.camera.permission_permanently_denied_content',
-                    ),
+                lang.translate(
+                  'watermark.camera.permission_permanently_denied_content',
+                ),
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: Text(
-                    dialogContext.read<DownloadLanguageProvider>().translate(
-                          'cancel',
-                        ),
-                  ),
+                  child: Text(lang.translate('cancel')),
                 ),
                 ElevatedButton(
-                  onPressed: () {
+                  onPressed: () async {
                     Navigator.of(dialogContext).pop(true);
-                    openAppSettings();
+                    await openAppSettings();
                   },
                   child: Text(
-                    dialogContext.read<DownloadLanguageProvider>().translate(
-                          'watermark.camera.go_to_settings',
-                        ),
+                    lang.translate('watermark.camera.go_to_settings'),
                   ),
                 ),
               ],
             ),
           );
-          return result ?? false;
+
+          if (result == true) {
+            await Future.delayed(const Duration(seconds: 3));
+            cameraStatus = await Permission.camera.status;
+            return cameraStatus.isGranted;
+          }
+        } else {
+          await openAppSettings();
+          await Future.delayed(const Duration(seconds: 3));
+          cameraStatus = await Permission.camera.status;
+          return cameraStatus.isGranted;
         }
         return false;
       }
 
-      // 临时拒绝，提示用户但不强制跳转设置
+      // 临时拒绝，直接引导去设置（不再只是提示）
       if (context != null && context.mounted) {
-        _showMessage(
-          context,
-          context.read<DownloadLanguageProvider>().translate(
-                'watermark.camera.permission_denied_message',
+        final lang = context.read<DownloadLanguageProvider>();
+        final result = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(
+              lang.translate('watermark.camera.permission_title'),
+            ),
+            content: Text(
+              lang.translate('watermark.camera.permission_denied_message'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(lang.translate('cancel')),
               ),
+              ElevatedButton(
+                onPressed: () async {
+                  Navigator.of(dialogContext).pop(true);
+                  await openAppSettings();
+                },
+                child: Text(
+                  lang.translate('watermark.camera.go_to_settings'),
+                ),
+              ),
+            ],
+          ),
         );
+
+        if (result == true) {
+          // 等待用户从设置返回后检查权限
+          await Future.delayed(const Duration(seconds: 3));
+          cameraStatus = await Permission.camera.status;
+          return cameraStatus.isGranted;
+        }
+      } else {
+        // 没有 context 时直接打开设置
+        await openAppSettings();
+        await Future.delayed(const Duration(seconds: 3));
+        cameraStatus = await Permission.camera.status;
+        return cameraStatus.isGranted;
       }
+
       return false;
     } catch (e, st) {
       Log.e(
@@ -641,10 +685,7 @@ class WatermarkHelper {
       return false;
     }
   }
-// ...existing code...
 
-  /// 获取位置地址
-  // ...existing code...
   /// 获取位置地址
   Future<LocationResult> _getLocationAddress(BuildContext? context) async {
     try {
@@ -669,9 +710,9 @@ class WatermarkHelper {
                   child: Text(lang.translate('cancel')),
                 ),
                 ElevatedButton(
-                  onPressed: () {
+                  onPressed: () async {
                     Navigator.of(dialogContext).pop(true);
-                    Geolocator.openLocationSettings();
+                    await Geolocator.openLocationSettings();
                   },
                   child: Text(
                     lang.translate('watermark.location.go_to_settings'),
@@ -685,8 +726,23 @@ class WatermarkHelper {
               lang.translate('watermark.location.service_disabled_short'),
             );
           }
+
+          // 等待用户开启服务后重新检查
+          await Future.delayed(const Duration(seconds: 3));
+          serviceEnabled = await Geolocator.isLocationServiceEnabled();
+          if (!serviceEnabled) {
+            return LocationResult.failure(
+              lang.translate('watermark.location.service_disabled_short'),
+            );
+          }
+        } else {
+          await Geolocator.openLocationSettings();
+          await Future.delayed(const Duration(seconds: 3));
+          serviceEnabled = await Geolocator.isLocationServiceEnabled();
+          if (!serviceEnabled) {
+            return LocationResult.failure('位置服务未开启');
+          }
         }
-        return LocationResult.failure('位置服务未开启');
       }
 
       // 2. 检查位置权限
@@ -716,9 +772,9 @@ class WatermarkHelper {
                   child: Text(lang.translate('cancel')),
                 ),
                 ElevatedButton(
-                  onPressed: () {
+                  onPressed: () async {
                     Navigator.of(dialogContext).pop(true);
-                    openAppSettings();
+                    await openAppSettings();
                   },
                   child: Text(
                     lang.translate('watermark.location.go_to_settings'),
@@ -732,8 +788,26 @@ class WatermarkHelper {
               lang.translate('watermark.location.permission_denied_short'),
             );
           }
+
+          // 等待用户设置后重新检查
+          await Future.delayed(const Duration(seconds: 3));
+          permission = await Geolocator.checkPermission();
+        } else {
+          await openAppSettings();
+          await Future.delayed(const Duration(seconds: 3));
+          permission = await Geolocator.checkPermission();
         }
-        return LocationResult.failure('位置权限被永久拒绝');
+
+        // 重新检查后仍然是永久拒绝，返回失败
+        if (permission == LocationPermission.deniedForever) {
+          return LocationResult.failure(
+            context != null && context.mounted
+                ? context
+                    .read<DownloadLanguageProvider>()
+                    .translate('watermark.location.permission_denied_short')
+                : '位置权限被永久拒绝',
+          );
+        }
       }
 
       // 如果是临时拒绝或首次，请求权限
@@ -743,20 +817,67 @@ class WatermarkHelper {
         // 请求后再次检查
         if (permission == LocationPermission.denied) {
           debugPrint('[WatermarkHelper] Location permissions are denied');
+
+          // 临时拒绝后直接引导去设置（不再只是提示）
           if (context != null && context.mounted) {
             final lang = context.read<DownloadLanguageProvider>();
-            _showMessage(
-              context,
-              lang.translate('watermark.location.permission_denied_message'),
+            final result = await showDialog<bool>(
+              context: context,
+              builder: (dialogContext) => AlertDialog(
+                title: Text(
+                  lang.translate('watermark.location.permission_title'),
+                ),
+                content: Text(
+                  lang.translate(
+                      'watermark.location.permission_denied_message'),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(false),
+                    child: Text(lang.translate('cancel')),
+                  ),
+                  ElevatedButton(
+                    onPressed: () async {
+                      Navigator.of(dialogContext).pop(true);
+                      await openAppSettings();
+                    },
+                    child: Text(
+                      lang.translate('watermark.location.go_to_settings'),
+                    ),
+                  ),
+                ],
+              ),
             );
-            return LocationResult.failure(
-              lang.translate('watermark.location.permission_denied_short'),
-            );
+
+            if (result == true) {
+              await Future.delayed(const Duration(seconds: 3));
+              permission = await Geolocator.checkPermission();
+
+              // 如果还是拒绝，返回失败
+              if (permission == LocationPermission.denied ||
+                  permission == LocationPermission.deniedForever) {
+                return LocationResult.failure(
+                  lang.translate('watermark.location.permission_denied_short'),
+                );
+              }
+            } else {
+              return LocationResult.failure(
+                lang.translate('watermark.location.permission_denied_short'),
+              );
+            }
+          } else {
+            await openAppSettings();
+            await Future.delayed(const Duration(seconds: 3));
+            permission = await Geolocator.checkPermission();
+
+            if (permission == LocationPermission.denied ||
+                permission == LocationPermission.deniedForever) {
+              return LocationResult.failure('无位置权限');
+            }
           }
-          return LocationResult.failure('无位置权限');
         }
 
-        // 如果用户选择了不再询问
+        // 如果用户选择了"不再询问"
         if (permission == LocationPermission.deniedForever) {
           if (context != null && context.mounted) {
             final lang = context.read<DownloadLanguageProvider>();
@@ -777,9 +898,9 @@ class WatermarkHelper {
                     child: Text(lang.translate('cancel')),
                   ),
                   ElevatedButton(
-                    onPressed: () {
+                    onPressed: () async {
                       Navigator.of(dialogContext).pop(true);
-                      openAppSettings();
+                      await openAppSettings();
                     },
                     child: Text(
                       lang.translate('watermark.location.go_to_settings'),
@@ -793,8 +914,24 @@ class WatermarkHelper {
                 lang.translate('watermark.location.permission_denied_short'),
               );
             }
+
+            await Future.delayed(const Duration(seconds: 3));
+            permission = await Geolocator.checkPermission();
+          } else {
+            await openAppSettings();
+            await Future.delayed(const Duration(seconds: 3));
+            permission = await Geolocator.checkPermission();
           }
-          return LocationResult.failure('位置权限被拒绝');
+
+          if (permission == LocationPermission.deniedForever) {
+            return LocationResult.failure(
+              context != null && context.mounted
+                  ? context
+                      .read<DownloadLanguageProvider>()
+                      .translate('watermark.location.permission_denied_short')
+                  : '位置权限被拒绝',
+            );
+          }
         }
       }
 
@@ -845,16 +982,16 @@ class WatermarkHelper {
       }
     } catch (e) {
       debugPrint('[WatermarkHelper] Get location error: $e');
-      if (context != null && context.mounted) {
-        return LocationResult.failure(
-          context.read<DownloadLanguageProvider>().translate(
-                'watermark.location.unavailable',
-              ),
-        );
-      }
-      return LocationResult.failure('无法获取位置: $e');
+      return LocationResult.failure(
+        context != null && context.mounted
+            ? context
+                .read<DownloadLanguageProvider>()
+                .translate('watermark.location.unavailable')
+            : '无法获取位置: $e',
+      );
     }
   }
+// ...existing code...
 
   /// 仅获取位置信息（不拍照）- 更新返回类型
   Future<LocationResult> getLocationOnly() async {

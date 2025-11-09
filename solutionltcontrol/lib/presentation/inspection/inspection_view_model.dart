@@ -189,9 +189,9 @@ class InspectionViewModel extends ChangeNotifier {
   }
 
   // 拍照并添加水印 - 优化错误处理
-  Future<void> takePictureWithWatermark() async {
+  Future<void> takePictureWithWatermark(BuildContext context) async {
     try {
-      final result = await _watermarkHelp.takePictureWithWatermark();
+      final result = await _watermarkHelp.takePictureWithWatermark(context);
 
       if (result == null) {
         debugPrint("拍照操作被取消或失败。");
