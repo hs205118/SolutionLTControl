@@ -61,7 +61,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
             backgroundColor: theme.scaffoldBackgroundColor,
             appBar: AppBar(
               title: Text(lang.translate('device_monitor.title')),
-              backgroundColor: theme.scaffoldBackgroundColor,
+              //backgroundColor: theme.scaffoldBackgroundColor,
               elevation: 0,
               actions: [
                 // 只有在有多个子设备时才显示展开/折叠按钮
@@ -91,7 +91,19 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
             ),
             body: viewModel.deviceList.isEmpty
                 ? Center(
-                    child: Text(lang.translate('device_monitor.no_data')),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.inbox_outlined,
+                            size: 64, color: Colors.grey[400]),
+                        const SizedBox(height: 16),
+                        Text(
+                          lang.translate('device_monitor.no_data'),
+                          style:
+                              TextStyle(fontSize: 16, color: Colors.grey[600]),
+                        ),
+                      ],
+                    ),
                   )
                 : Stack(
                     children: [
