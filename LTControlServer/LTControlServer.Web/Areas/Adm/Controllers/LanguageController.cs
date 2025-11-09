@@ -64,7 +64,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                 }
                 if (strVerifyTag != "Language")
                 {
-                    return Json(new { Success = false, Message = "无效字段VerifyTag" });
+                    return Json(new { Success = false, Message = "无效字段VerifyTag:" + strVerifyTag });
                 }
 
                 string strName = obj["Name"]?.ToString();

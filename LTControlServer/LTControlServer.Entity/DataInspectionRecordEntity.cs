@@ -9,8 +9,9 @@ namespace LTControlServer.Entity
     /// <summary>
     /// 巡检记录
     /// </summary>
-    public class DataInsepcetionRecordEntity : Entity.Base.BaseEntity
+    public class DataInspectionRecordEntity : Entity.Base.BaseEntity
     {
+        
         /// <summary>
         /// 对应哪个分类下
         /// </summary>
