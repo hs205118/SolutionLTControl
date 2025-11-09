@@ -170,7 +170,21 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 2, vsync: this, initialIndex: 0);
+
+    // 添加监听器确保索引始终有效
+    _tabController.addListener(() {
+      if (_tabController.index >= _tabController.length) {
+        // 如果索引超出范围，重置为0
+        if (mounted && !_tabController.indexIsChanging) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _tabController.index >= _tabController.length) {
+              _tabController.index = 0;
+            }
+          });
+        }
+      }
+    });
 
     _searchController.addListener(() {
       setState(() {
@@ -219,9 +233,21 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog>
             }
           }
         });
-        // 自动切换到巡检点标签页（带边界检查）
-        if (_tabController.index < _tabController.length && mounted) {
-          _tabController.animateTo(1);
+        // 自动切换到巡检点标签页（带边界检查和延迟执行）
+        if (mounted && _tabController.length == 2) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted &&
+                !_tabController.indexIsChanging &&
+                _tabController.index != 1 &&
+                1 < _tabController.length) {
+              try {
+                _tabController.animateTo(1);
+              } catch (e) {
+                // 忽略动画错误
+                debugPrint('Tab animation error: $e');
+              }
+            }
+          });
         }
       }
     } catch (e) {
@@ -271,8 +297,18 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog>
       setState(() {
         errorMessage = _lang.translate('inspection_tree.please_select_record');
       });
-      if (_tabController.index < _tabController.length && mounted) {
-        _tabController.animateTo(0);
+      if (mounted && _tabController.length == 2) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              !_tabController.indexIsChanging &&
+              0 < _tabController.length) {
+            try {
+              _tabController.animateTo(0);
+            } catch (e) {
+              debugPrint('Tab animation error: $e');
+            }
+          }
+        });
       }
       return;
     }
@@ -281,12 +317,21 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog>
       setState(() {
         errorMessage = _lang.translate('inspection_tree.please_select_point');
       });
-      if (_tabController.index < _tabController.length && mounted) {
-        _tabController.animateTo(1);
+      if (mounted && _tabController.length == 2) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              !_tabController.indexIsChanging &&
+              1 < _tabController.length) {
+            try {
+              _tabController.animateTo(1);
+            } catch (e) {
+              debugPrint('Tab animation error: $e');
+            }
+          }
+        });
       }
       return;
     }
-
     List<String> pointNames = [];
     for (var point in _currentPoints) {
       if (point.uid.isNotEmpty && selectedPointUids.contains(point.uid)) {
@@ -471,25 +516,28 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog>
                       Text(_lang.translate('inspection_tree.points_tab')),
                       if (_currentPoints.isNotEmpty) ...[
                         const SizedBox(width: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: _tabController.index == 1
-                                ? Colors.white24
-                                : Theme.of(context).primaryColor,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '${selectedPointUids.length}',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: _tabController.index == 1
-                                  ? Colors.white
-                                  : Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                        AnimatedBuilder(
+                          animation: _tabController,
+                          builder: (context, child) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: _tabController.index == 1
+                                    ? Colors.white24
+                                    : Theme.of(context).primaryColor,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                '${selectedPointUids.length}',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ],
                     ],
