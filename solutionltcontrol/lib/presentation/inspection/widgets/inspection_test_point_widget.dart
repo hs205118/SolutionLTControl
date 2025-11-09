@@ -230,6 +230,8 @@ class _InspectionTestPointWidgetState
   }
 
   // 测试点卡片
+
+  // 测试点卡片
   Widget _buildTestPointCard(InspectionViewModel viewModel, int index) {
     final point = viewModel.currentInspection!.testPoints[index];
     final isCurrentlyCollecting =
@@ -240,82 +242,174 @@ class _InspectionTestPointWidgetState
       elevation: 2,
       child: Column(
         children: [
-          // 测试点头部
-          ListTile(
-            title: Row(
+          // 测试点头部 - 优化布局
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  point.name,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                // 第一行：名称 + 采集状态徽章
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        point.name,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (isCurrentlyCollecting)
+                      Container(
+                        margin: const EdgeInsets.only(left: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.green,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.white.withOpacity(0.5),
+                                    blurRadius: 4,
+                                    spreadRadius: 1,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              lang.translate('inspection.tp.collecting_badge'),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
-                if (isCurrentlyCollecting)
-                  Container(
-                    margin: const EdgeInsets.only(left: 8),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
+                const SizedBox(height: 8),
+                // 第二行：数据条数 + 操作按钮
+                Row(
+                  children: [
+                    // 数据条数
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.blue.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.blue.withOpacity(0.3),
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.bar_chart,
+                            size: 16,
+                            color: Colors.blue,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${point.data.length}',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: Colors.blue,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    decoration: BoxDecoration(
-                      color: Colors.green,
-                      borderRadius: BorderRadius.circular(10),
+                    const Spacer(),
+                    // 开始/停止采集按钮
+                    ElevatedButton.icon(
+                      onPressed:
+                          selectedDevice != null && selectedDevice!.isNotEmpty
+                              ? () => _toggleDataCollection(viewModel, index)
+                              : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor:
+                            point.isCollecting ? Colors.red : Colors.green,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: Icon(
+                        point.isCollecting ? Icons.stop : Icons.play_arrow,
+                        size: 16,
+                      ),
+                      label: Text(
+                        point.isCollecting
+                            ? lang.translate('inspection.tp.stop_collect')
+                            : lang.translate('inspection.tp.start_collect'),
+                        style: const TextStyle(fontSize: 12),
+                      ),
                     ),
-                    child: Text(
-                      lang.translate('inspection.tp.collecting_badge'),
-                      style: const TextStyle(color: Colors.white, fontSize: 10),
+                    const SizedBox(width: 8),
+                    // 删除按钮
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          _confirmDeleteTestPoint(viewModel, index),
+                      icon:
+                          const Icon(Icons.delete, size: 16, color: Colors.red),
+                      label: Text(
+                        lang.translate('report.delete'),
+                        style: const TextStyle(fontSize: 12, color: Colors.red),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        side: const BorderSide(color: Colors.red),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
                     ),
-                  ),
-              ],
-            ),
-            subtitle: Text(
-              lang
-                  .translate('inspection.tp.data_count')
-                  .replaceFirst('{count}', '${point.data.length}'),
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ElevatedButton(
-                  onPressed:
-                      selectedDevice != null && selectedDevice!.isNotEmpty
-                          ? () => _toggleDataCollection(viewModel, index)
-                          : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor:
-                        point.isCollecting ? Colors.red : Colors.green,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: Text(
-                    point.isCollecting
-                        ? lang.translate('inspection.tp.stop_collect')
-                        : lang.translate('inspection.tp.start_collect'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                // 删除测试点按钮
-                OutlinedButton.icon(
-                  onPressed: () => _confirmDeleteTestPoint(viewModel, index),
-                  icon: const Icon(Icons.delete, size: 16, color: Colors.red),
-                  label: Text(
-                    lang.translate('report.delete'),
-                    style: const TextStyle(fontSize: 12, color: Colors.red),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 8,
+                    const SizedBox(width: 8),
+                    // 展开/收起按钮
+                    IconButton(
+                      icon: Icon(
+                        point.isExpanded
+                            ? Icons.expand_less
+                            : Icons.expand_more,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          point.isExpanded = !point.isExpanded;
+                        });
+                      },
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
                     ),
-                    side: const BorderSide(color: Colors.red),
-                  ),
-                ),
-                IconButton(
-                  icon: Icon(
-                    point.isExpanded ? Icons.expand_less : Icons.expand_more,
-                  ),
-                  onPressed: () {
-                    setState(() {
-                      point.isExpanded = !point.isExpanded;
-                    });
-                  },
+                  ],
                 ),
               ],
             ),
@@ -323,7 +417,7 @@ class _InspectionTestPointWidgetState
           // 数据表格（可折叠）
           if (point.isExpanded && point.data.isNotEmpty)
             Container(
-              margin: const EdgeInsets.all(16),
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Table(
                 border: TableBorder.all(color: Colors.grey),
                 children: [
@@ -388,7 +482,7 @@ class _InspectionTestPointWidgetState
             ),
           if (point.isExpanded && point.data.isEmpty)
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Text(
                 lang.translate('inspection.tp.no_data'),
                 style: TextStyle(color: Colors.grey[600]),
