@@ -33,20 +33,20 @@ class DeviceCardWidget extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            scheme.surface.withValues(alpha:0.4),
+            scheme.surface.withValues(alpha: 0.4),
             (theme.brightness == Brightness.dark
                     ? scheme.surfaceVariant
                     : scheme.secondaryContainer)
-                .withValues(alpha:0.2),
+                .withValues(alpha: 0.2),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: theme.dividerColor.withValues(alpha:0.6)),
+        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.6)),
         boxShadow: [
           BoxShadow(
-            color: theme.shadowColor.withValues(alpha:0.3),
+            color: theme.shadowColor.withValues(alpha: 0.3),
             blurRadius: 10,
             offset: const Offset(0, 5),
           ),
@@ -110,8 +110,7 @@ class DeviceCardWidget extends StatelessWidget {
           AnimatedBuilder(
             animation: pulseAnimation,
             builder: (context, child) {
-              final ok = true;
-              final dotColor = ok ? scheme.tertiary : scheme.error;
+              final dotColor = scheme.tertiary;
               return Container(
                 width: 12,
                 height: 12,
@@ -120,7 +119,7 @@ class DeviceCardWidget extends StatelessWidget {
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: dotColor.withValues(alpha:0.5),
+                      color: dotColor.withValues(alpha: 0.5),
                       blurRadius: 8,
                       spreadRadius: 2,
                     ),
