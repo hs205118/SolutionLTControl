@@ -553,8 +553,10 @@
 "watermark.location.permission_denied_message": "Location permission is required to obtain the current location",
 "watermark.location.permission_denied_short": "No location permission",
 "watermark.location.unavailable": "Unable to obtain location",
-
-
+"inspection_tree.records_tab": "Inspection Records",
+"inspection_tree.points_tab": "Inspection Points",
+"inspection_tree.selected_points": "Selected",
+"inspection_tree.search_hint": "Inspection Name",
 
 
 

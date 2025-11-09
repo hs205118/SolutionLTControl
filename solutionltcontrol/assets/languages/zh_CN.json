@@ -546,8 +546,10 @@
 "watermark.location.permission_denied_message": "需要位置权限才能获取当前位置",
 "watermark.location.permission_denied_short": "无位置权限",
 "watermark.location.unavailable": "无法获取位置",
-
-
+"inspection_tree.records_tab": "巡检记录",
+"inspection_tree.points_tab": "巡检点",
+"inspection_tree.selected_points": "已选",
+"inspection_tree.search_hint": "巡检名称",
 
 
 
