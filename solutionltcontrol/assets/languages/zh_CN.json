@@ -622,6 +622,16 @@
 "data_inspection.points_with_count": "测试点 ({count} 个)",
 "data_inspection.unnamed_point": "未命名测试点",
 "data_inspection.no_points": "暂无测试点",
+"data_inspection.address": "地址",
+"data_inspection.header.address": "地址",
+"data_inspection.header.device": "设备名称",
+"data_inspection.photos": "照片",
+"op.connecting_with_name": "正在连接",
+"report.retry": "重试",
+"scan.reconnect_failed": "重连失败",
+"scan.refresh_list_failed_prefix": "刷新失败",
+
+
 
 
 "page_report_data_inspection_widget":"data_inspection_widget start",
