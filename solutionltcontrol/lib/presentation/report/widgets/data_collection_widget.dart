@@ -93,8 +93,6 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
       TextCellValue(lang.translate('data_collection.header.material_name')),
       TextCellValue(lang.translate('data_collection.header.created_at')),
       TextCellValue(lang.translate('data_collection.header.sub_data_count')),
-      TextCellValue(lang.translate('data_collection.header.measure_item')),
-      TextCellValue(lang.translate('data_collection.header.unit')),
       TextCellValue(lang.translate('data_collection.header.value')),
       TextCellValue(lang.translate('data_collection.header.measure_time')),
     ];
@@ -110,23 +108,22 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
         rows.add([
           TextCellValue(
               downloadConfigProvider.getDeviceName(item.mtCode, item.mtName)),
-          TextCellValue("待完善"), //item.materialName),
+          TextCellValue(downloadConfigProvider.getUniteName(
+              item.mtCode, item.uniteCode, item.uniteName)),
           TextCellValue(item.createTime?.toString().substring(0, 19) ?? ''),
-          TextCellValue("待完善222"), //item.subDataCount.toString()),
-          TextCellValue("待完善333"), //packet.mtName ?? ''),
-          TextCellValue("待完善444"), //packet.uniteName ?? ''),
+          TextCellValue(item.subDataCount.toString()),
           TextCellValue(packet.value?.toString() ?? ''),
           TextCellValue(packet.createTime?.toString().substring(0, 19) ?? ''),
         ]);
       }
     } else {
       rows.add([
-        TextCellValue("待完善5555"), //item.deviceName),
-        TextCellValue("待完善6666"), //item.materialName),
+        TextCellValue(
+            downloadConfigProvider.getDeviceName(item.mtCode, item.mtName)),
+        TextCellValue(downloadConfigProvider.getUniteName(
+            item.mtCode, item.uniteCode, item.uniteName)),
         TextCellValue(item.createTime?.toString().substring(0, 19) ?? ''),
-        TextCellValue("待完善7777"), //item.subDataCount.toString()),
-        TextCellValue(''),
-        TextCellValue(''),
+        TextCellValue(item.subDataCount.toString()),
         TextCellValue(''),
         TextCellValue(''),
       ]);
