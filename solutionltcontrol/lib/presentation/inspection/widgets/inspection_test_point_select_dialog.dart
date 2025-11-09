@@ -386,6 +386,11 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog>
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: TextField(
               controller: _searchController,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) {
+                // 完成输入时收起键盘
+                FocusScope.of(context).unfocus();
+              },
               decoration: InputDecoration(
                 hintText: _lang.translate('inspection_tree.search_hint'),
                 prefixIcon: const Icon(Icons.search, size: 20),
@@ -394,6 +399,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog>
                         icon: const Icon(Icons.clear, size: 20),
                         onPressed: () {
                           _searchController.clear();
+                          FocusScope.of(context).unfocus();
                         },
                       )
                     : null,
@@ -471,6 +477,19 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog>
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  // 确认按钮
+                  ElevatedButton.icon(
+                    onPressed: _confirm,
+                    icon: const Icon(Icons.check, size: 16),
+                    label: Text(_lang.translate('confirm')),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                   ),
                 ],
