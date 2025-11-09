@@ -327,7 +327,7 @@
 
 
 "page_device_monitor_screen":"start",
-"device_monitor.title": "Device Monitoring System",
+"device_monitor.title": "Data collection",
 "device_monitor.expand_all": "Expand All",
 "device_monitor.collapse_all": "Collapse All",
 "device_monitor.no_data": "No device data",

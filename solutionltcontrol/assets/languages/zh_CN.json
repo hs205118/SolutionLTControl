@@ -324,7 +324,7 @@
 
 
 "page_device_monitor_screen":"start",
-"device_monitor.title": "设备监控系统",
+"device_monitor.title": "数据采集",
 "device_monitor.expand_all": "展开全部",
 "device_monitor.collapse_all": "折叠全部",
 "device_monitor.no_data": "暂无设备数据",
