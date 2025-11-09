@@ -323,80 +323,106 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
     return Card(
       margin: const EdgeInsets.all(16),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               lang.translate('data_inspection.basic_info'),
-              style: Theme.of(context).textTheme.titleMedium,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 12),
             const Divider(),
-            const SizedBox(height: 6),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildInfoRow(
-                        context,
-                        Icons.assignment,
-                        lang.translate('data_inspection.name'),
-                        _record.inspecetionName ??
-                            lang.translate(
-                                'data_inspection.unnamed_inspection'),
-                      ),
-                      const SizedBox(height: 8),
-                      _buildInfoRow(
-                        context,
-                        Icons.person,
-                        lang.translate('data_inspection.inspector'),
-                        _record.inspecetionPerson ??
-                            lang.translate('common.none'),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildInfoRow(
-                        context,
-                        Icons.access_time,
-                        lang.translate('data_inspection.inspection_time'),
-                        _record.inspectionTime?.toString().substring(0, 19) ??
-                            lang.translate('common.none'),
-                      ),
-                      const SizedBox(height: 8),
-                      _buildInfoRow(
-                        context,
-                        Icons.location_on,
-                        lang.translate('data_inspection.address'),
-                        _record.location ?? lang.translate('common.none'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            const SizedBox(height: 12),
+            _buildInfoRowHorizontal(
+              context,
+              Icons.assignment,
+              lang.translate('data_inspection.name'),
+              _record.inspecetionName ??
+                  lang.translate('data_inspection.unnamed_inspection'),
+            ),
+            const SizedBox(height: 12),
+            _buildInfoRowHorizontal(
+              context,
+              Icons.person,
+              lang.translate('data_inspection.inspector'),
+              _record.inspecetionPerson ?? lang.translate('common.none'),
+            ),
+            const SizedBox(height: 12),
+            _buildInfoRowHorizontal(
+              context,
+              Icons.access_time,
+              lang.translate('data_inspection.inspection_time'),
+              _record.inspectionTime?.toString().substring(0, 19) ??
+                  lang.translate('common.none'),
+            ),
+            const SizedBox(height: 12),
+            _buildInfoRowHorizontal(
+              context,
+              Icons.location_on,
+              lang.translate('data_inspection.address'),
+              _record.location ?? lang.translate('common.none'),
+              isLongText: true,
             ),
             if (_record.inspecetionMark != null &&
                 _record.inspecetionMark!.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              _buildInfoRow(
+              const SizedBox(height: 12),
+              _buildInfoRowHorizontal(
                 context,
                 Icons.note,
                 lang.translate('data_inspection.remark'),
                 _record.inspecetionMark!,
+                isLongText: true,
               ),
             ],
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildInfoRowHorizontal(
+    BuildContext context,
+    IconData icon,
+    String label,
+    String value, {
+    bool isLongText = false,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 图标
+        Icon(icon, size: 20, color: Theme.of(context).primaryColor),
+        const SizedBox(width: 8),
+        // 标签
+        SizedBox(
+          width: 80,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.grey[700],
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        // 内容
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: Colors.black87,
+            ),
+            maxLines: isLongText ? 3 : 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
     );
   }
 
@@ -465,40 +491,6 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildInfoRow(
-    BuildContext context,
-    IconData icon,
-    String label,
-    String value,
-  ) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 18, color: Theme.of(context).primaryColor),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: TextStyle(fontSize: 11, color: Colors.grey[600]),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }
