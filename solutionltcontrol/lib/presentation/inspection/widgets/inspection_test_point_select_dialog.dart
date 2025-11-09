@@ -1,4 +1,3 @@
-// 树形选择对话框
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 
@@ -28,23 +27,20 @@ class InspectionSelectionResult {
 
 class InspectionTreeDialog extends StatefulWidget {
   final List<DataInspectionRecordEntity> records;
-
-  // 1. 添加一个新的函数参数，用于根据记录ID获取巡检点
   final Future<List<DataInspectionPointEntity>?> Function(String recordId)
       fetchPoints;
-  final DownloadLanguageProvider lang; // 添加 lang 参数
+  final DownloadLanguageProvider lang;
 
   const InspectionTreeDialog({
     super.key,
     required this.records,
     required this.fetchPoints,
-    required this.lang, // 添加到构造函数
+    required this.lang,
   });
 
   @override
   State<InspectionTreeDialog> createState() => _InspectionTreeDialogState();
 
-  // 静态方法：显示对话框
   static Future<InspectionSelectionResult?> show({
     required DownloadLanguageProvider lang,
     required BuildContext context,
@@ -54,27 +50,24 @@ class InspectionTreeDialog extends StatefulWidget {
   }) async {
     BuildContext? loadingDialogContext;
     var loadingShown = false;
+
     Future<void> closeLoading() async {
       if (!loadingShown) return;
       try {
         if (loadingDialogContext != null) {
           Navigator.of(loadingDialogContext!, rootNavigator: true).pop();
         } else {
-          // 兜底关闭最顶层对话框
           Navigator.of(context, rootNavigator: true).pop();
         }
       } catch (_) {
-        // 忽略重复关闭或层级不匹配导致的异常
       } finally {
         loadingDialogContext = null;
         loadingShown = false;
-        // 等待一帧，确保路由栈更新后再继续弹后续对话框
         await Future.delayed(const Duration(milliseconds: 10));
       }
     }
 
     try {
-      // 显示加载对话框
       showDialog(
         context: context,
         barrierDismissible: false,
@@ -99,28 +92,30 @@ class InspectionTreeDialog extends StatefulWidget {
       );
       loadingShown = true;
 
-      // 获取数据
       final records = await fetchRecords();
       await closeLoading();
 
-      // 检查数据
       if (records == null || records.isEmpty) {
         if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(
-              content: Text(lang.translate('inspection_tree.no_records'))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(lang.translate('inspection_tree.no_records')),
+            ),
+          );
         }
         return null;
       }
 
-      // 显示选择对话框
       if (context.mounted) {
-        return await showDialog<InspectionSelectionResult>(
-          context: context,
-          barrierDismissible: false,
-          builder: (context) => InspectionTreeDialog(
-              records: records, fetchPoints: fetchPointsForRecord, lang: lang),
+        return await Navigator.of(context).push<InspectionSelectionResult>(
+          MaterialPageRoute(
+            fullscreenDialog: true,
+            builder: (context) => InspectionTreeDialog(
+              records: records,
+              fetchPoints: fetchPointsForRecord,
+              lang: lang,
+            ),
+          ),
         );
       }
 
@@ -141,56 +136,93 @@ class InspectionTreeDialog extends StatefulWidget {
   }
 }
 
-class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
+class _InspectionTreeDialogState extends State<InspectionTreeDialog>
+    with SingleTickerProviderStateMixin {
+  final TextEditingController _searchController = TextEditingController();
+  late TabController _tabController;
+
   DataInspectionRecordEntity? selectedRecord;
   Set<String> selectedPointUids = {};
   String? errorMessage;
+  String _searchQuery = '';
 
-  // 用于存储从数据库动态加载的巡检点
   List<DataInspectionPointEntity> _currentPoints = [];
-  // 用于控制右侧列表的加载动画
   bool _isLoadingPoints = false;
-  // 用于显示右侧列表加载失败的错误信息
   String? _pointsErrorMessage;
-  // 添加 lang 成员变量
+
   DownloadLanguageProvider get _lang => widget.lang;
+
+  List<DataInspectionRecordEntity> get _filteredRecords {
+    if (_searchQuery.isEmpty) {
+      return widget.records;
+    }
+    return widget.records.where((record) {
+      final name = record.inspecetionName?.toLowerCase() ?? '';
+      final person = record.inspecetionPerson?.toLowerCase() ?? '';
+      final location = record.location?.toLowerCase() ?? '';
+      final query = _searchQuery.toLowerCase();
+      return name.contains(query) ||
+          person.contains(query) ||
+          location.contains(query);
+    }).toList();
+  }
 
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+
+    _searchController.addListener(() {
+      setState(() {
+        _searchQuery = _searchController.text;
+      });
+    });
+
     // 默认选中第一个记录
     if (widget.records.isNotEmpty) {
-      _selectRecord(widget.records.first);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _selectRecord(widget.records.first);
+        }
+      });
     }
   }
 
+  @override
+  void dispose() {
+    _tabController.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
   void _selectRecord(DataInspectionRecordEntity record) async {
-    // 如果点击的是同一个记录，则不重复加载
     if (selectedRecord?.uid == record.uid) return;
 
     setState(() {
       selectedRecord = record;
-      _isLoadingPoints = true; // 开始加载，显示加载动画
-      _pointsErrorMessage = null; // 清除旧的错误信息
-      _currentPoints.clear(); // 清空旧的巡检点列表
-      selectedPointUids.clear(); // 清空选择
+      _isLoadingPoints = true;
+      _pointsErrorMessage = null;
+      _currentPoints.clear();
+      selectedPointUids.clear();
       errorMessage = null;
     });
 
     try {
-      // 使用从外部传入的 fetchPoints 函数来获取数据
       final points = await widget.fetchPoints(record.uid);
       if (mounted) {
-        // 检查 widget 是否还在树中
         setState(() {
           _currentPoints = points ?? [];
-          // 默认全选新加载的巡检点
+          // 默认全选
           for (var point in _currentPoints) {
-            if (point.uid != "") {
+            if (point.uid.isNotEmpty) {
               selectedPointUids.add(point.uid);
             }
           }
         });
+        // 自动切换到巡检点标签页（带边界检查）
+        if (_tabController.index < _tabController.length && mounted) {
+          _tabController.animateTo(1);
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -202,7 +234,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
     } finally {
       if (mounted) {
         setState(() {
-          _isLoadingPoints = false; // 结束加载
+          _isLoadingPoints = false;
         });
       }
     }
@@ -223,9 +255,8 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
     setState(() {
       errorMessage = null;
       if (selectAll) {
-        // 从 _currentPoints 全选
         for (var point in _currentPoints) {
-          if (point.uid != "") {
+          if (point.uid.isNotEmpty) {
             selectedPointUids.add(point.uid);
           }
         }
@@ -236,34 +267,35 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
   }
 
   void _confirm() {
-    // 验证：必须选中一个记录
     if (selectedRecord == null) {
       setState(() {
         errorMessage = _lang.translate('inspection_tree.please_select_record');
       });
+      if (_tabController.index < _tabController.length && mounted) {
+        _tabController.animateTo(0);
+      }
       return;
     }
 
-    // 验证：至少选中一个巡检点
     if (selectedPointUids.isEmpty) {
       setState(() {
         errorMessage = _lang.translate('inspection_tree.please_select_point');
       });
+      if (_tabController.index < _tabController.length && mounted) {
+        _tabController.animateTo(1);
+      }
       return;
     }
 
-    // 获取选中的巡检点名称
-    // 获取选中的巡检点名称，从 _currentPoints 读取
     List<String> pointNames = [];
     for (var point in _currentPoints) {
-      if (point.uid != "" && selectedPointUids.contains(point.uid)) {
+      if (point.uid.isNotEmpty && selectedPointUids.contains(point.uid)) {
         pointNames.add(
           point.pointName ?? _lang.translate('data_inspection.unnamed_point'),
         );
       }
     }
 
-    // 返回结果
     final result = InspectionSelectionResult(
       recordUid: selectedRecord!.uid,
       recordName: selectedRecord!.inspecetionName ??
@@ -275,559 +307,400 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
     Navigator.of(context).pop(result);
   }
 
-  String _getStatusText(int? status) {
-    switch (status) {
-      case 0:
-        return _lang.translate('inspection_tree.status.monitoring');
-      case 1:
-        return _lang.translate('inspection_tree.status.completed');
-      default:
-        return _lang.translate('inspection_tree.status.unknown');
-    }
-  }
-
-  Color _getStatusColor(int? status) {
-    switch (status) {
-      case 0:
-        return Colors.orange;
-      case 1:
-        return Colors.green;
-      default:
-        return Colors.grey;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Container(
-        width: MediaQuery.of(context).size.width * 0.9,
-        height: MediaQuery.of(context).size.height * 0.8,
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          onPressed: () => Navigator.of(context).pop(),
+          tooltip: _lang.translate('cancel'),
+        ),
+        title: Row(
           children: [
-            // 标题栏
-            Row(
-              children: [
-                const Icon(Icons.assignment, size: 28, color: Colors.blue),
-                const SizedBox(width: 12),
-                Text(
-                  _lang.translate('inspection_tree.select_record_title'),
-                  style: const TextStyle(
-                      fontSize: 20, fontWeight: FontWeight.bold),
+            Icon(Icons.assignment,
+                size: 24, color: Theme.of(context).primaryColor),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                _lang.translate('inspection_tree.select_record_title'),
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      ),
+      body: Column(
+        children: [
+          // 搜索框
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: TextField(
+              controller: _searchController,
+              decoration: InputDecoration(
+                hintText: _lang.translate('inspection_tree.search_hint'),
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 20),
+                        onPressed: () {
+                          _searchController.clear();
+                        },
+                      )
+                    : null,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.of(context).pop(),
+                contentPadding:
+                    const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                isDense: true,
+              ),
+            ),
+          ),
+          // 错误提示
+          if (errorMessage != null)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.red.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.red),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.warning, color: Colors.red, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      errorMessage!,
+                      style: const TextStyle(color: Colors.red, fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+          // 选中记录信息卡片
+          if (selectedRecord != null)
+            Container(
+              margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).primaryColor.withOpacity(0.05),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: Theme.of(context).primaryColor.withOpacity(0.3),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.check_circle,
+                      color: Theme.of(context).primaryColor, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          selectedRecord!.inspecetionName ??
+                              _lang.translate('inspection_tree.unnamed_record'),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${_lang.translate('inspection_tree.selected_points')}: ${selectedPointUids.length}/${_currentPoints.length}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey[700],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+          // TabBar
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            decoration: BoxDecoration(
+              color: Colors.grey[200],
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: TabBar(
+              controller: _tabController,
+              indicator: BoxDecoration(
+                color: Theme.of(context).primaryColor,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.grey[700],
+              labelStyle: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+              tabs: [
+                Tab(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.list_alt, size: 18),
+                      const SizedBox(width: 6),
+                      Text(_lang.translate('inspection_tree.records_tab')),
+                    ],
+                  ),
+                ),
+                Tab(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.place, size: 18),
+                      const SizedBox(width: 6),
+                      Text(_lang.translate('inspection_tree.points_tab')),
+                      if (_currentPoints.isNotEmpty) ...[
+                        const SizedBox(width: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: _tabController.index == 1
+                                ? Colors.white24
+                                : Theme.of(context).primaryColor,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '${selectedPointUids.length}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: _tabController.index == 1
+                                  ? Colors.white
+                                  : Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ],
             ),
-            const Divider(),
+          ),
 
-            // 错误提示
-            if (errorMessage != null)
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.red),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.warning, color: Colors.red, size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        errorMessage!,
-                        style: const TextStyle(color: Colors.red),
-                      ),
-                    ),
-                  ],
-                ),
+          // TabBarView
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildRecordsList(),
+                _buildPointsList(),
+              ],
+            ),
+          ),
+
+          // 底部按钮
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.grey[100],
+              borderRadius: const BorderRadius.only(
+                bottomLeft: Radius.circular(16),
+                bottomRight: Radius.circular(16),
               ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: Text(_lang.translate('cancel')),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: ElevatedButton.icon(
+                    onPressed: _confirm,
+                    icon: const Icon(Icons.check, size: 18),
+                    label: Text(_lang.translate('confirm')),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-            // 主体内容
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildRecordsList() {
+    final filteredRecords = _filteredRecords;
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: filteredRecords.isEmpty
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  // 左侧：巡检记录列表（一级）
-                  Expanded(
-                    flex: 2,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey.shade300),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
+                  Icon(Icons.search_off, size: 64, color: Colors.grey[400]),
+                  const SizedBox(height: 12),
+                  Text(
+                    _lang.translate('inspection_tree.no_search_results'),
+                    style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                  ),
+                ],
+              ),
+            )
+          : ListView.separated(
+              itemCount: filteredRecords.length,
+              separatorBuilder: (context, index) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final record = filteredRecords[index];
+                final isSelected = selectedRecord?.uid == record.uid;
+
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  elevation: isSelected ? 3 : 1,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    side: BorderSide(
+                      color: isSelected
+                          ? Theme.of(context).primaryColor
+                          : Colors.grey[300]!,
+                      width: isSelected ? 2 : 1,
+                    ),
+                  ),
+                  child: InkWell(
+                    onTap: () => _selectRecord(record),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              // 1. 使用主题颜色，而不是固定的灰色
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .primaryContainer
-                                  .withValues(alpha: 0.5),
-                              borderRadius: const BorderRadius.only(
-                                topLeft: Radius.circular(8),
-                                topRight: Radius.circular(8),
-                              ),
-                            ),
-                            child: Row(
-                              // 2. 添加图标和文字，使其更具视觉吸引力
-                              children: [
-                                Icon(
-                                  Icons.article_outlined,
-                                  size: 18,
-                                  // 3. 文字和图标颜色也使用主题色，保证可读性
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onPrimaryContainer,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  _lang.translate(
-                                    'inspection_tree.records_single_select',
-                                  ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  record.inspecetionName ??
+                                      _lang.translate(
+                                          'inspection_tree.unnamed_record'),
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 14,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onPrimaryContainer,
+                                    color: isSelected
+                                        ? Theme.of(context).primaryColor
+                                        : null,
                                   ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              ],
-                            ),
+                              ),
+                              if (isSelected)
+                                Icon(
+                                  Icons.check_circle,
+                                  color: Theme.of(context).primaryColor,
+                                  size: 22,
+                                ),
+                            ],
                           ),
-                          const Divider(height: 1),
-                          Expanded(
-                            child: ListView.builder(
-                              itemCount: widget.records.length,
-                              itemBuilder: (context, index) {
-                                final record = widget.records[index];
-                                final isSelected =
-                                    selectedRecord?.uid == record.uid;
-
-                                return InkWell(
-                                  onTap: () => _selectRecord(record),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 16, vertical: 8),
-                                    decoration: BoxDecoration(
-                                      color: isSelected
-                                          ? Theme.of(context)
-                                              .primaryColor
-                                              .withOpacity(0.1)
-                                          : null,
-                                      border: Border(
-                                        bottom: BorderSide(
-                                          color: Colors.grey.shade300,
-                                          width: 0.5,
-                                        ),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        // Radio 按钮
-                                        Radio<String>(
-                                          value: record.uid,
-                                          groupValue: selectedRecord?.uid,
-                                          onChanged: (value) =>
-                                              _selectRecord(record),
-                                          materialTapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        // 记录信息
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                record.inspecetionName ??
-                                                    _lang.translate(
-                                                        'inspection_tree.unnamed_record'),
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 14,
-                                                  color: isSelected
-                                                      ? Theme.of(context)
-                                                          .primaryColor
-                                                      : null,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 4),
-                                              Row(
-                                                children: [
-                                                  Icon(
-                                                    Icons.person,
-                                                    size: 14,
-                                                    color: Colors.grey[600],
-                                                  ),
-                                                  const SizedBox(width: 4),
-                                                  Text(
-                                                    record.inspecetionPerson ??
-                                                        _lang.translate(
-                                                            'common.none'),
-                                                    style: TextStyle(
-                                                      fontSize: 12,
-                                                      color: Colors.grey[600],
-                                                    ),
-                                                  ),
-                                                  const SizedBox(width: 12),
-                                                  Icon(
-                                                    Icons.access_time,
-                                                    size: 14,
-                                                    color: Colors.grey[600],
-                                                  ),
-                                                  const SizedBox(width: 4),
-                                                  Expanded(
-                                                    child: Text(
-                                                      record.inspectionTime
-                                                              ?.toString()
-                                                              .substring(
-                                                                  0, 19) ??
-                                                          _lang.translate(
-                                                              'common.none'),
-                                                      style: TextStyle(
-                                                        fontSize: 12,
-                                                        color: Colors.grey[600],
-                                                      ),
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                              if (record.location != null &&
-                                                  record.location!
-                                                      .isNotEmpty) ...[
-                                                const SizedBox(height: 4),
-                                                Row(
-                                                  children: [
-                                                    Icon(
-                                                      Icons.location_on,
-                                                      size: 14,
-                                                      color: Colors.grey[600],
-                                                    ),
-                                                    const SizedBox(width: 4),
-                                                    Expanded(
-                                                      child: Text(
-                                                        record.location!,
-                                                        style: TextStyle(
-                                                          fontSize: 12,
-                                                          color:
-                                                              Colors.grey[600],
-                                                        ),
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ],
-                                              const SizedBox(height: 4),
-                                              // 状态标签
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        horizontal: 8,
-                                                        vertical: 2),
-                                                decoration: BoxDecoration(
-                                                  color: _getStatusColor(
-                                                          record.dataStatus)
-                                                      .withOpacity(0.2),
-                                                  borderRadius:
-                                                      BorderRadius.circular(12),
-                                                ),
-                                                child: Text(
-                                                  _getStatusText(
-                                                      record.dataStatus),
-                                                  style: TextStyle(
-                                                    fontSize: 11,
-                                                    color: _getStatusColor(
-                                                        record.dataStatus),
-                                                    fontWeight: FontWeight.w500,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
+                          const SizedBox(height: 8),
+                          _buildInfoRow(
+                            Icons.person,
+                            record.inspecetionPerson ??
+                                _lang.translate('common.none'),
                           ),
+                          const SizedBox(height: 4),
+                          _buildInfoRow(
+                            Icons.access_time,
+                            record.inspectionTime
+                                    ?.toString()
+                                    .substring(0, 16) ??
+                                _lang.translate('common.none'),
+                          ),
+                          if (record.location != null &&
+                              record.location!.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            _buildInfoRow(
+                              Icons.location_on,
+                              record.location!,
+                            ),
+                          ],
                         ],
                       ),
                     ),
                   ),
+                );
+              },
+            ),
+    );
+  }
 
-                  const SizedBox(width: 16),
+  Widget _buildInfoRow(IconData icon, String text) {
+    return Row(
+      children: [
+        Icon(icon, size: 14, color: Colors.grey[600]),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
 
-                  // 右侧：巡检点列表（二级）
+  Widget _buildPointsList() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Column(
+        children: [
+          // 全选/取消全选按钮
+          if (_currentPoints.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
                   Expanded(
-                    flex: 3,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey.shade300),
-                        borderRadius: BorderRadius.circular(8),
+                    child: OutlinedButton.icon(
+                      onPressed: () => _toggleAllPoints(true),
+                      icon: const Icon(Icons.check_box, size: 18),
+                      label: Text(_lang.translate('common.select_all')),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
-                            ), // 垂直内边距可以小一些，因为按钮自带高度
-                            decoration: BoxDecoration(
-                              // 1. 使用与左侧一致的主题色
-                              color: Theme.of(
-                                context,
-                              )
-                                  .colorScheme
-                                  .primaryContainer
-                                  .withValues(alpha: 0.5),
-                              borderRadius: const BorderRadius.only(
-                                topLeft: Radius.circular(8),
-                                topRight: Radius.circular(8),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.checklist_rtl,
-                                  size: 18,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onPrimaryContainer,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  _lang.translate(
-                                    'inspection_tree.points_multi_select',
-                                  ),
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onPrimaryContainer,
-                                  ),
-                                ),
-                                const Spacer(),
-                                // 2. 使用 FilledButton.tonal 替代 TextButton，样式更美观
-                                if (_currentPoints.isNotEmpty)
-                                  Row(
-                                    children: [
-                                      FilledButton.tonalIcon(
-                                        icon: const Icon(
-                                          Icons.select_all,
-                                          size: 16,
-                                        ),
-                                        label: Text(
-                                          _lang.translate('common.select_all'),
-                                        ),
-                                        onPressed: () => _toggleAllPoints(true),
-                                        style: FilledButton.styleFrom(
-                                          textStyle: const TextStyle(
-                                            fontSize: 12,
-                                          ),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      FilledButton.tonalIcon(
-                                        icon: const Icon(
-                                          Icons.deselect,
-                                          size: 16,
-                                        ),
-                                        label: Text(
-                                          _lang
-                                              .translate('common.deselect_all'),
-                                        ),
-                                        onPressed: () =>
-                                            _toggleAllPoints(false),
-                                        style: FilledButton.styleFrom(
-                                          textStyle: const TextStyle(
-                                            fontSize: 12,
-                                          ),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                              ],
-                            ),
-                          ),
-                          const Divider(height: 1),
-                          Expanded(
-                            child: () {
-                              // 使用一个立即执行的匿名函数来返回不同的 Widget
-                              if (_isLoadingPoints) {
-                                return const Center(
-                                  child: CircularProgressIndicator(),
-                                );
-                              }
-                              if (_pointsErrorMessage != null) {
-                                return Center(
-                                  child: Text(
-                                    _pointsErrorMessage!,
-                                    style: const TextStyle(color: Colors.red),
-                                  ),
-                                );
-                              }
-                              if (selectedRecord == null) {
-                                return Center(
-                                  child: Text(
-                                    _lang.translate(
-                                      'inspection_tree.select_record_first',
-                                    ),
-                                  ),
-                                );
-                              }
-                              if (_currentPoints.isEmpty) {
-                                return Center(
-                                  child: Text(
-                                    _lang.translate(
-                                      'inspection_tree.no_points_for_record',
-                                    ),
-                                  ),
-                                );
-                              }
-                              // --- 核心修改：ListView.builder 的数据源现在是 _currentPoints ---
-                              return ListView.builder(
-                                itemCount: _currentPoints.length,
-                                itemBuilder: (context, index) {
-                                  final point = _currentPoints[index];
-                                  final isSelected = point.uid != "" &&
-                                      selectedPointUids.contains(point.uid);
-                                  // ... (CheckboxListTile 的 UI 逻辑保持不变) ...
-                                  return CheckboxListTile(
-                                    value: isSelected,
-                                    onChanged: point.uid != ""
-                                        ? (_) => _togglePoint(point.uid)
-                                        : null,
-                                    title: Row(
-                                      children: [
-                                        Container(
-                                          width: 32,
-                                          height: 32,
-                                          decoration: BoxDecoration(
-                                            color: Colors.blue.shade100,
-                                            borderRadius:
-                                                BorderRadius.circular(16),
-                                          ),
-                                          child: Center(
-                                            child: Text(
-                                              '${point.pointOrder ?? index + 1}',
-                                              style: TextStyle(
-                                                color: Colors.blue.shade700,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Text(
-                                            point.pointName ??
-                                                _lang.translate(
-                                                  'data_inspection.unnamed_point',
-                                                ),
-                                            style: TextStyle(
-                                              fontWeight: isSelected
-                                                  ? FontWeight.bold
-                                                  : FontWeight.normal,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    subtitle: point.pointMark != null
-                                        ? Padding(
-                                            padding: const EdgeInsets.only(
-                                              left: 44,
-                                            ),
-                                            child: Text(
-                                              point.pointMark!,
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: Colors.grey,
-                                              ),
-                                            ),
-                                          )
-                                        : null,
-                                  );
-                                },
-                              );
-                            }(),
-                          ),
-                          // 底部统计
-                          if (selectedRecord != null &&
-                              selectedRecord!.points != null &&
-                              selectedRecord!.points!.isNotEmpty)
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: Colors.blue.shade50,
-                                border: Border(
-                                  top: BorderSide(color: Colors.grey.shade300),
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(
-                                    Icons.info_outline,
-                                    size: 16,
-                                    color: Colors.blue,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    _lang
-                                        .translate(
-                                          'inspection_tree.selected_points_status',
-                                        )
-                                        .replaceFirst(
-                                          '{selected}',
-                                          '${selectedPointUids.length}',
-                                        )
-                                        .replaceFirst(
-                                          '{total}',
-                                          '${selectedRecord!.points!.length}',
-                                        ),
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.blue,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _toggleAllPoints(false),
+                      icon: const Icon(Icons.check_box_outline_blank, size: 18),
+                      label: Text(_lang.translate('common.deselect_all')),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
                       ),
                     ),
                   ),
@@ -835,38 +708,163 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
               ),
             ),
 
-            const SizedBox(height: 16),
-
-            // 底部按钮
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(_lang.translate('cancel')),
-                ),
-                const SizedBox(width: 12),
-                ElevatedButton.icon(
-                  onPressed: _confirm,
-                  icon: const Icon(Icons.check),
-                  label: Text(_lang.translate('confirm')),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 12,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+          // 列表内容
+          Expanded(child: _buildPointsContent()),
+        ],
       ),
     );
   }
 
-  String _formatDateTime(DateTime dateTime) {
-    return '${dateTime.year}-${dateTime.month.toString().padLeft(2, '0')}-${dateTime.day.toString().padLeft(2, '0')} '
-        '${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
+  Widget _buildPointsContent() {
+    if (_isLoadingPoints) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_pointsErrorMessage != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, size: 64, color: Colors.red),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                _pointsErrorMessage!,
+                style: const TextStyle(color: Colors.red, fontSize: 14),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (selectedRecord == null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.arrow_back, size: 64, color: Colors.grey[400]),
+            const SizedBox(height: 12),
+            Text(
+              _lang.translate('inspection_tree.select_record_first'),
+              style: TextStyle(color: Colors.grey[600], fontSize: 14),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_currentPoints.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.location_off, size: 64, color: Colors.grey[400]),
+            const SizedBox(height: 12),
+            Text(
+              _lang.translate('inspection_tree.no_points_for_record'),
+              style: TextStyle(color: Colors.grey[600], fontSize: 14),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ListView.builder(
+      itemCount: _currentPoints.length,
+      itemBuilder: (context, index) {
+        final point = _currentPoints[index];
+        final isSelected =
+            point.uid.isNotEmpty && selectedPointUids.contains(point.uid);
+
+        return Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          elevation: isSelected ? 2 : 1,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: BorderSide(
+              color: isSelected
+                  ? Theme.of(context).primaryColor
+                  : Colors.grey[300]!,
+              width: isSelected ? 2 : 1,
+            ),
+          ),
+          child: InkWell(
+            onTap: point.uid.isNotEmpty ? () => _togglePoint(point.uid) : null,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  // 序号圆圈
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? Theme.of(context).primaryColor
+                          : Colors.grey[300],
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: Text(
+                        '${point.pointOrder ?? index + 1}',
+                        style: TextStyle(
+                          color: isSelected ? Colors.white : Colors.grey[700],
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  // 内容
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          point.pointName ??
+                              _lang.translate('data_inspection.unnamed_point'),
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight:
+                                isSelected ? FontWeight.bold : FontWeight.w500,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (point.pointMark != null &&
+                            point.pointMark!.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            point.pointMark!,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey[600],
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  // 复选框
+                  Checkbox(
+                    value: isSelected,
+                    onChanged: point.uid.isNotEmpty
+                        ? (_) => _togglePoint(point.uid)
+                        : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 }
