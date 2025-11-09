@@ -347,7 +347,7 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
 
       final response = await http.get(Uri.parse(url), headers: {
         'Content-Type': 'application/json'
-      }).timeout(Duration(seconds: 30));
+      }).timeout(const Duration(seconds: 30));
 
       Log.i(
         'DownloadBaseProvider.fetchAvailablePackages: HTTP状态码: ${response.statusCode}',
@@ -356,7 +356,7 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
       if (response.statusCode == 200) {
         final jsonMap = json.decode(response.body);
         Log.i(
-          'DownloadBaseProvider.fetchAvailablePackages: 服务器响应: ${jsonMap.toString().length > 200 ? jsonMap.toString().substring(0, 200) + "..." : jsonMap.toString()}',
+          'DownloadBaseProvider.fetchAvailablePackages: 服务器响应: ${jsonMap.toString().length > 200 ? "${jsonMap.toString().substring(0, 200)}..." : jsonMap.toString()}',
         );
 
         if (jsonMap['success'] == true) {
@@ -455,7 +455,7 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
 
       final response = await http.get(Uri.parse(url), headers: {
         'Content-Type': 'application/json'
-      }).timeout(Duration(seconds: 60));
+      }).timeout(const Duration(seconds: 60));
 
       Log.i(
         'DownloadBaseProvider.downloadPackage: 下载响应状态: ${response.statusCode}',

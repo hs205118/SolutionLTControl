@@ -1,6 +1,5 @@
 // 树形选择对话框
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 
 import '../../../../data/entity/data_inspection_point_entity.dart';
@@ -195,7 +194,6 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
       }
     } catch (e) {
       if (mounted) {
-        final lang = context.read<DownloadLanguageProvider>();
         setState(() {
           _pointsErrorMessage =
               '${_lang.translate('inspection_tree.load_points_failed_prefix')}: $e';
@@ -422,99 +420,153 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog> {
                                 final isSelected =
                                     selectedRecord?.uid == record.uid;
 
-                                return Container(
-                                  margin: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? Colors.blue.withValues(alpha: 0.1)
-                                        : null,
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
+                                return InkWell(
+                                  onTap: () => _selectRecord(record),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 16, vertical: 8),
+                                    decoration: BoxDecoration(
                                       color: isSelected
-                                          ? Colors.blue
-                                          : Colors.transparent,
-                                      width: 2,
-                                    ),
-                                  ),
-                                  child: RadioListTile<String>(
-                                    value: record.uid,
-                                    groupValue: selectedRecord?.uid ?? '',
-                                    onChanged: (_) => _selectRecord(record),
-                                    title: Text(
-                                      record.inspecetionName ??
-                                          _lang.translate(
-                                            'inspection_tree.unnamed_record',
-                                          ),
-                                      style: TextStyle(
-                                        fontWeight: isSelected
-                                            ? FontWeight.bold
-                                            : FontWeight.normal,
+                                          ? Theme.of(context)
+                                              .primaryColor
+                                              .withOpacity(0.1)
+                                          : null,
+                                      border: Border(
+                                        bottom: BorderSide(
+                                          color: Colors.grey.shade300,
+                                          width: 0.5,
+                                        ),
                                       ),
                                     ),
-                                    subtitle: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                    child: Row(
                                       children: [
-                                        if (record.inspectionTime != null)
-                                          Text(
-                                            '${_lang.translate('inspection_tree.time_prefix')}: ${_formatDateTime(record.inspectionTime!)}',
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                            ),
-                                          ),
-                                        if (record.location != null)
-                                          Text(
-                                            '${_lang.translate('inspection_tree.location_prefix')}: ${record.location}',
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                            ),
-                                          ),
-                                        Row(
-                                          children: [
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 6,
-                                                vertical: 2,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: _getStatusColor(
-                                                  record.dataStatus,
-                                                ).withValues(alpha: 0.2),
-                                                borderRadius:
-                                                    BorderRadius.circular(4),
-                                              ),
-                                              child: Text(
-                                                _getStatusText(
-                                                  record.dataStatus,
-                                                ),
+                                        // Radio 按钮
+                                        Radio<String>(
+                                          value: record.uid,
+                                          groupValue: selectedRecord?.uid,
+                                          onChanged: (value) =>
+                                              _selectRecord(record),
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        // 记录信息
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                record.inspecetionName ??
+                                                    _lang.translate(
+                                                        'inspection_tree.unnamed_record'),
                                                 style: TextStyle(
-                                                  fontSize: 10,
-                                                  color: _getStatusColor(
-                                                    record.dataStatus,
-                                                  ),
                                                   fontWeight: FontWeight.bold,
+                                                  fontSize: 14,
+                                                  color: isSelected
+                                                      ? Theme.of(context)
+                                                          .primaryColor
+                                                      : null,
                                                 ),
                                               ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              _lang
-                                                  .translate(
-                                                    'inspection_tree.points_count',
-                                                  )
-                                                  .replaceFirst(
-                                                    '{count}',
-                                                    '${record.points?.length ?? 0}',
+                                              const SizedBox(height: 4),
+                                              Row(
+                                                children: [
+                                                  Icon(
+                                                    Icons.person,
+                                                    size: 14,
+                                                    color: Colors.grey[600],
                                                   ),
-                                              style: const TextStyle(
-                                                fontSize: 12,
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    record.inspecetionPerson ??
+                                                        _lang.translate(
+                                                            'common.none'),
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      color: Colors.grey[600],
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 12),
+                                                  Icon(
+                                                    Icons.access_time,
+                                                    size: 14,
+                                                    color: Colors.grey[600],
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Expanded(
+                                                    child: Text(
+                                                      record.inspectionTime
+                                                              ?.toString()
+                                                              .substring(
+                                                                  0, 19) ??
+                                                          _lang.translate(
+                                                              'common.none'),
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                        color: Colors.grey[600],
+                                                      ),
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
-                                            ),
-                                          ],
+                                              if (record.location != null &&
+                                                  record.location!
+                                                      .isNotEmpty) ...[
+                                                const SizedBox(height: 4),
+                                                Row(
+                                                  children: [
+                                                    Icon(
+                                                      Icons.location_on,
+                                                      size: 14,
+                                                      color: Colors.grey[600],
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    Expanded(
+                                                      child: Text(
+                                                        record.location!,
+                                                        style: TextStyle(
+                                                          fontSize: 12,
+                                                          color:
+                                                              Colors.grey[600],
+                                                        ),
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ],
+                                              const SizedBox(height: 4),
+                                              // 状态标签
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 2),
+                                                decoration: BoxDecoration(
+                                                  color: _getStatusColor(
+                                                          record.dataStatus)
+                                                      .withOpacity(0.2),
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                ),
+                                                child: Text(
+                                                  _getStatusText(
+                                                      record.dataStatus),
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: _getStatusColor(
+                                                        record.dataStatus),
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
                                       ],
                                     ),
