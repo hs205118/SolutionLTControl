@@ -7,6 +7,9 @@ import 'user_aware_provider.dart';
 
 class UserConfigProvider extends UserAwareProvider {
   ///是否允许启用巡检
+  static const String _useLiteModeKey = 'use_lite_mode';
+
+  ///是否允许启用巡检
   static const String _enableInspectionKey = 'enable_inspection';
 
   ///允许同时连接的设备数量
@@ -23,6 +26,8 @@ class UserConfigProvider extends UserAwareProvider {
   //选择程序的配置（设备名字那些）对应的语言
   static const String _configLanguageCodeKey = 'config_language_code';
 
+  //使用精简模式
+  bool _useLiteMode = false;
   bool _enableInspection = true;
   //默认一个
   int _deviceQuantity = 1;
@@ -48,6 +53,7 @@ class UserConfigProvider extends UserAwareProvider {
   Future<void> initializeValue() async {
     //此处只是登录后的值，没登录直接返回的是false
     _enableInspection = await getValue<bool>(_enableInspectionKey) ?? true;
+    _useLiteMode = await getValue<bool>(_useLiteModeKey) ?? false;
     //没登录直接返回的是1
     _deviceQuantity = await getValue<int>(_deviceQuantityKey) ?? 1;
 
@@ -55,20 +61,24 @@ class UserConfigProvider extends UserAwareProvider {
 
     _themeIndex = await getValue<int>(_themeIndexKey) ?? 0;
 
-    _languageCode =
-        await getValue<String>(_languageCodeKey) ??
+    _languageCode = await getValue<String>(_languageCodeKey) ??
         _getDefaultLanguageByRegion();
 
     debugPrint('初始化语言: $_languageCode');
 
-    _configLanguageCode =
-        await getValue<String>(_configLanguageCodeKey) ??
+    _configLanguageCode = await getValue<String>(_configLanguageCodeKey) ??
         _getDefaultLanguageByRegion();
   }
 
   Future<void> setEnableInspection(bool enableInspection) async {
     _enableInspection = enableInspection;
     await saveValue<bool>(_enableInspectionKey, _enableInspection);
+    notifyListeners();
+  }
+
+  Future<void> setUseLiteMode(bool useLiteMode) async {
+    _useLiteMode = useLiteMode;
+    await saveValue<bool>(_useLiteModeKey, _useLiteMode);
     notifyListeners();
   }
 
@@ -108,6 +118,10 @@ class UserConfigProvider extends UserAwareProvider {
       return false;
     }
     return _enableInspection;
+  }
+
+  Future<bool> getUseLiteMode() async {
+    return _useLiteMode;
   }
 
   int getDeviceQuantity() {

@@ -35,6 +35,7 @@
 "current_language": "Current language",
 "config_update": "Config update",
 "enable_inspection": "Enable inspection",
+"use_lite_mode": "Lite mode",
 "data_sync": "Data sync",
 "device_quantity_not_limited": "Unlimited",
 "device_quantity_settings": "Device quantity",
