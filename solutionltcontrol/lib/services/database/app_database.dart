@@ -98,6 +98,31 @@ class AppDatabase {
       )
     ''');
 
+    await db.execute('''
+      CREATE TABLE RawDataCollectionRecord(
+        uid TEXT PRIMARY KEY,
+        createTime TEXT,
+        updateTime TEXT,
+        deleteFlag INTEGER DEFAULT 0,
+        userName TEXT,
+        dataStatus INTEGER DEFAULT 0,
+        syncStatus INTEGER DEFAULT 0,
+        serverUpdateTime TEXT
+      )
+    ''');
+
+    // 创建数据采集数据包表
+    await db.execute('''
+      CREATE TABLE RawDataCollectionPacket(
+        uid TEXT PRIMARY KEY,
+        createTime TEXT,
+        updateTime TEXT,
+        deleteFlag INTEGER DEFAULT 0,
+        rawData BLOB,
+        rawDataCollectionRecordUId TEXT
+      )
+    ''');
+
     // 创建数据检查记录表
     await db.execute('''
       CREATE TABLE DataInspectionRecord(
