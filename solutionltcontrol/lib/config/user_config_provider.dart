@@ -120,7 +120,11 @@ class UserConfigProvider extends UserAwareProvider {
     return _enableInspection;
   }
 
-  Future<bool> getUseLiteMode() async {
+  bool getUseLiteMode() {
+    return _useLiteMode;
+  }
+
+  Future<bool> getUseLiteModeSync() async {
     return _useLiteMode;
   }
 

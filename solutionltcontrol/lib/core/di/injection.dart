@@ -113,11 +113,11 @@ Future<void> configureDependencies() async {
   // 由于 DataPipeline 需要在启动时就开始工作，我们在这里直接创建它
   // 并调用 start() 方法。我们也可以将它注册，以便在需要时访问。
   final pipeline = DataPipeline(
-    multiManager: sl<MultiCommManager>(),
-    protocolParser: sl<ProtocolParser>(),
-    processor: sl<SimpleDataProcessor>(),
-    configProvider: sl<DownloadConfigProvider>(),
-  );
+      multiManager: sl<MultiCommManager>(),
+      protocolParser: sl<ProtocolParser>(),
+      processor: sl<SimpleDataProcessor>(),
+      configProvider: sl<DownloadConfigProvider>(),
+      userConfigProvider: userConfigProvider);
   pipeline.start();
   sl.registerSingleton<DataPipeline>(pipeline); // 注册管道实例
 

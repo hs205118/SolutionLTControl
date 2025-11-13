@@ -340,7 +340,7 @@ class _ProfilePageState extends State<ProfilePage> {
       title: Text(languageProvider.translate('use_lite_mode')),
       trailing: FutureBuilder<bool>(
         // 使用 FutureBuilder 来异步获取 `enable_inspection` 的初始值。
-        future: configUserProvider.getUseLiteMode(),
+        future: configUserProvider.getUseLiteModeSync(),
         builder: (context, snapshot) {
           // 如果 future 完成，则使用其结果；否则使用默认值 false。
           bool enabled = snapshot.data ?? false;
