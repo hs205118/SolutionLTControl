@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/utils/exten_utils.dart';
+import 'package:solutionltcontrol/data/datasources/communication/connection.dart';
 import 'package:solutionltcontrol/data/models/inspection_data_append_event.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 import 'package:synchronized/synchronized.dart';
@@ -66,6 +67,12 @@ class SimpleDataProcessor extends ChangeNotifier {
   final String inspectionDeviceGroupId = '';
   //巡检数据相关数据存储
   final _lockForInspectionDataSave = Lock();
+  // 新增：用于在精简模式下直接传递原始数据的 StreamController
+  final _rawConnectionDataController =
+      StreamController<ConnectionData>.broadcast();
+  // 新增：暴露给 ViewModel 使用的 Stream
+  Stream<ConnectionData> get rawConnectionDataStream =>
+      _rawConnectionDataController.stream;
 
   SimpleDataProcessor({
     required this.storage,
@@ -74,6 +81,11 @@ class SimpleDataProcessor extends ChangeNotifier {
     required this.runningSectionProvider,
     required this.multiCommManager, // 新增参数
   });
+
+// 新增：供 DataPipeline 调用的方法
+  void processRawData(ConnectionData data) {
+    _rawConnectionDataController.add(data);
+  }
 
   Future<void> process(ParsedData d) async {
     //找到有没有配置
@@ -308,5 +320,11 @@ class SimpleDataProcessor extends ChangeNotifier {
   //删除巡检测试点
   Future<bool> deleteInspectionTestPoint(String testPointId) async {
     return await storage.deleteInspectionTestPoint(testPointId);
+  }
+
+  @override
+  void dispose() {
+    _rawConnectionDataController.close(); // 确保在销毁时关闭
+    super.dispose();
   }
 }

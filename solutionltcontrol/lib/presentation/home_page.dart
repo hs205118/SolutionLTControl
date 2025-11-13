@@ -1,5 +1,6 @@
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
+import 'package:solutionltcontrol/presentation/collection/raw_data_monitor_screen.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
 import '../config/user_config_provider.dart';
@@ -52,7 +53,8 @@ class _HomePageState extends State<HomePage> {
     );
 
     //采集
-    pages.add(const Center(child: DeviceMonitorScreen()));
+    //pages.add(const Center(child: DeviceMonitorScreen()));
+    pages.add(const Center(child: RawDataMonitorScreen()));
     keys.add(_TabKey.collection);
     navItems.add(
       BottomNavigationBarItem(

@@ -1,17 +1,19 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
+import 'package:solutionltcontrol/data/datasources/communication/connection.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/services/data/data_processor.dart';
 
 /// 将字节列表转换为十六进制字符串
-String _bytesToHexString(Uint8List bytes) {
+String _bytesToHexString(List<int> bytes) {
   return bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join(' ');
 }
 
 class RawDataMonitorViewModel extends ChangeNotifier {
   final SimpleDataProcessor _dataProcessor;
-  final List<StreamSubscription> _subscriptions = [];
+  // 修改：现在只需要一个订阅
+  StreamSubscription? _subscription;
 
   /// 存储每个设备的原始数据
   final Map<String, StringBuffer> _rawDataBuffers = {};
@@ -20,7 +22,8 @@ class RawDataMonitorViewModel extends ChangeNotifier {
   final Set<String> _collapsedCardIds = {};
 
   RawDataMonitorViewModel(this._dataProcessor) {
-    _listenToDevices();
+    // 修改：调用新的监听方法
+    _listenToRawDataStream();
   }
 
   /// 公开设备列表
@@ -30,20 +33,24 @@ class RawDataMonitorViewModel extends ChangeNotifier {
   String getRawData(String deviceId) =>
       _rawDataBuffers[deviceId]?.toString() ?? '';
 
-  /// 监听所有已连接设备的数据流
-  void _listenToDevices() {
+  /// 修改：监听来自 SimpleDataProcessor 的集中式原始数据流
+  void _listenToRawDataStream() {
+    // 初始化所有已知设备的缓冲区
     for (var device in deviceList) {
-      // 确保每个设备只被监听一次
-      if (_rawDataBuffers.containsKey(device.connectionId)) continue;
-
-      _rawDataBuffers[device.connectionId] = StringBuffer();
-      final subscription = device.dataStream.listen((data) {
-        final hexString = _bytesToHexString(data);
-        _rawDataBuffers[device.connectionId]!.writeln(hexString);
-        notifyListeners();
-      });
-      _subscriptions.add(subscription);
+      _rawDataBuffers.putIfAbsent(device.connectionId, () => StringBuffer());
     }
+
+    _subscription =
+        _dataProcessor.rawConnectionDataStream.listen((ConnectionData data) {
+      final hexString = _bytesToHexString(data.bytes);
+
+      // 确保缓冲区存在
+      final buffer =
+          _rawDataBuffers.putIfAbsent(data.connectionId, () => StringBuffer());
+
+      buffer.writeln(hexString);
+      notifyListeners();
+    });
   }
 
   /// 切换单个卡片的折叠状态
@@ -75,10 +82,8 @@ class RawDataMonitorViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
-    for (var sub in _subscriptions) {
-      sub.cancel();
-    }
-    _subscriptions.clear();
+    // 修改：取消单个订阅
+    _subscription?.cancel();
     super.dispose();
   }
 }
