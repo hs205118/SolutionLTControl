@@ -192,6 +192,10 @@ class _ProfilePageState extends State<ProfilePage> {
           // 配置设置入口。
           _buildSettingSectionConfigSetting(languageProvider),
           const Divider(),
+          // 使用精简模式设置。
+          _buildSettingSectionUseSimpleMode(
+              languageProvider, userConfigProvider, runningSectionProvider),
+          const Divider(),
           // 仅在用户登录后才显示的设置项。
           if (userProvider.isLoggedIn) ...[
             // 启用巡检的功能
@@ -324,6 +328,48 @@ class _ProfilePageState extends State<ProfilePage> {
         ],
       ),
       onTap: () => _showConfigUpgradePage(configProvider, languageProvider),
+    );
+  }
+
+  //使用精简模式
+  Widget _buildSettingSectionUseSimpleMode(
+      DownloadLanguageProvider languageProvider,
+      UserConfigProvider configUserProvider,
+      RunningSectionProvider runningSectionProvider) {
+    return ListTile(
+      title: Text(languageProvider.translate('use_lite_mode')),
+      trailing: FutureBuilder<bool>(
+        // 使用 FutureBuilder 来异步获取 `enable_inspection` 的初始值。
+        future: configUserProvider.getUseLiteMode(),
+        builder: (context, snapshot) {
+          // 如果 future 完成，则使用其结果；否则使用默认值 false。
+          bool enabled = snapshot.data ?? false;
+          // 使用 StatefulBuilder 来管理 Switch 的局部状态，避免整个页面重绘。
+          return StatefulBuilder(
+            builder: (context, setState) {
+              return Switch(
+                value: enabled,
+                onChanged: (bool value) async {
+                  // 仅当试图关闭且当前处于巡检中时拦截
+                  if (!value &&
+                      runningSectionProvider.getIsInspection() == true) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                          content: Text(languageProvider
+                              .translate("limit_inspection_shutdown"))),
+                    );
+                    return; // 不更新状态、不持久化
+                  }
+                  // 更新局部UI状态。
+                  setState(() => enabled = value);
+                  // 将新值持久化到 AppConfig 中。
+                  await configUserProvider.setUseLiteMode(value);
+                },
+              );
+            },
+          );
+        },
+      ),
     );
   }
 

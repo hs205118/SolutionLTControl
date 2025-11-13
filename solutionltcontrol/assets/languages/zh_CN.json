@@ -35,6 +35,7 @@
 "current_language": "当前语言",
 "config_update": "配置更新",
 "enable_inspection": "启用巡检",
+"use_lite_mode": "精简模式",
 "data_sync": "数据同步",
 "device_quantity_not_limited": "不限制",
 "device_quantity_settings": "设备数量设置",

@@ -4,6 +4,9 @@ class RunningSectionProvider extends ChangeNotifier {
   ///正在巡检则不允许退出登录 不允许关闭巡检
   bool _isInspection = false;
 
+  ///正在采集数据
+  bool _isColectting = false;
+
   ///如果正在巡检有监听某个巡检点设置这个值
   String _inspectionTestPointUId = '';
 
@@ -19,6 +22,14 @@ class RunningSectionProvider extends ChangeNotifier {
 
   void setIsInspection(bool bInspection) {
     _isInspection = bInspection;
+  }
+
+  bool getIsColectting() {
+    return _isColectting;
+  }
+
+  void setIsColectting(bool bColectting) {
+    _isColectting = bColectting;
   }
 
   String getInspectionTestPointUId() {
