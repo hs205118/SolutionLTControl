@@ -53,8 +53,11 @@ class _HomePageState extends State<HomePage> {
     );
 
     //采集
-    //pages.add(const Center(child: DeviceMonitorScreen()));
-    pages.add(const Center(child: RawDataMonitorScreen()));
+    if (appConfig.getUseLiteMode() == true) {
+      pages.add(const Center(child: RawDataMonitorScreen()));
+    } else {
+      pages.add(const Center(child: DeviceMonitorScreen()));
+    }
     keys.add(_TabKey.collection);
     navItems.add(
       BottomNavigationBarItem(
@@ -63,8 +66,8 @@ class _HomePageState extends State<HomePage> {
       ),
     );
 
-    // 3) 巡检（仅在登录且启用巡检时展示）
-    if (showInspectionFeatures) {
+    // 3) 巡检（仅在登录且启用巡检时展示）  并且不是精简模式
+    if (appConfig.getUseLiteMode() != true && showInspectionFeatures) {
       pages.add(Center(child: InspectionPage(multi: multiManager)));
       keys.add(_TabKey.inspection);
       navItems.add(
