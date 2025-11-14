@@ -9,6 +9,9 @@ import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/core/utils/exten_utils.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
+import 'package:solutionltcontrol/presentation/scan/widgets/device_data_handler.dart';
+import 'package:solutionltcontrol/presentation/scan/widgets/lite_mode_data_handler.dart';
+import 'package:solutionltcontrol/presentation/scan/widgets/normal_mode_data_handler.dart';
 import 'package:solutionltcontrol/services/data/data_processor.dart';
 import '../../../../data/datasources/communication/connection.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
@@ -26,6 +29,17 @@ abstract class ScanBaseWidget extends StatefulWidget {
 abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   @protected
   late List<ICommManager> connectedDevices;
+
+  /// 新增：根据当前模式创建对应的数据处理器
+  DeviceDataHandler _createDataHandler(ICommManager device,
+      SimpleDataProcessor processor, UserConfigProvider userConfigProvider) {
+    if (userConfigProvider.getUseLiteMode()) {
+      return LiteModeDataHandler(device, processor);
+    } else {
+      return NormalModeDataHandler(device, processor);
+    }
+  }
+
   String? _errorMessage;
 
   // 订阅管理
@@ -71,14 +85,8 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       ICommManager device,
       SimpleDataProcessor processor,
       UserConfigProvider userConfigProvider) async {
-    if (userConfigProvider.getUseLiteMode()) {
-      return await processor.submitRawDataCollectionData(device.connectionId);
-    }
-    var vLastPacket = device.getLastPacket();
-    if (vLastPacket == null || vLastPacket.deviceGroupId.isEmpty) {
-      return false;
-    }
-    return await processor.submitCollectionData(vLastPacket.deviceGroupId);
+    final handler = _createDataHandler(device, processor, userConfigProvider);
+    return await handler.saveData();
   }
 
   @override
@@ -540,8 +548,12 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   Widget _buildDisconnectedByRemoteActions(
       ICommManager device, bool isThisDeviceOperating, bool hasOtherOperation) {
     final lang = context.read<DownloadLanguageProvider>();
-    final bool canSave = device.dataCollectionHaveSaved == false &&
-        device.getLastPacket() != null;
+    final processor = context.read<SimpleDataProcessor>();
+    final userConfigProvider = context.read<UserConfigProvider>();
+    final handler = _createDataHandler(device, processor, userConfigProvider);
+
+    final bool canSave =
+        device.dataCollectionHaveSaved == false && handler.getExistData();
 
     return Wrap(
       spacing: 8,
@@ -674,19 +686,15 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   Future<void> _saveData(ICommManager device) async {
     final lang = context.read<DownloadLanguageProvider>();
     final userConfigProvider = context.read<UserConfigProvider>();
-    if (userConfigProvider.getUseLiteMode()) {
-      if (device.getLastConnectionData() == null) {
-        showMessage(lang.translate('scan.no_data_to_save'));
-        return;
-      }
-    } else {
-      if (device.getLastPacket() == null) {
-        showMessage(lang.translate('scan.no_data_to_save'));
-        return;
-      }
+    final processor = context.read<SimpleDataProcessor>();
+    final handler = _createDataHandler(device, processor, userConfigProvider);
+
+    // 使用 handler 检查是否有数据
+    if (!handler.hasDataToSave()) {
+      showMessage(lang.translate('scan.no_data_to_save'));
+      return;
     }
 
-    SimpleDataProcessor processor = context.read<SimpleDataProcessor>();
     final token = device;
 
     if (!acquireOperationLock(
@@ -758,6 +766,8 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       ICommManager device, SimpleDataProcessor processor) async {
     final token = device;
     final lang = context.read<DownloadLanguageProvider>();
+    final userConfigProvider = context.read<UserConfigProvider>();
+    final handler = _createDataHandler(device, processor, userConfigProvider);
 
     if (!acquireOperationLock(
       '${lang.translate('op.disconnecting_with_name')} ${_getDeviceDisplayName(device)}',
@@ -772,10 +782,8 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       //如果没有去保存数据
       if (device.dataCollectionHaveSaved == false) {
         //直接执行删除
-        var vLastPacket = device.getLastPacket();
-        if (vLastPacket != null && vLastPacket.deviceGroupId.isNotEmpty) {
-          await processor.deleteTestData(vLastPacket.deviceGroupId);
-        }
+        // 使用 handler 删除未保存的数据，无需关心模式
+        await handler.deleteUnsavedData();
       }
 
       showMessage(lang.translate('scan.disconnect_ok'));

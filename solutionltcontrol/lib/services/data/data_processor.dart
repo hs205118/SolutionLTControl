@@ -324,6 +324,10 @@ class SimpleDataProcessor extends ChangeNotifier {
     await storage.deleteTestData(dataId);
   }
 
+  Future<void> deleteRawCollectionData(String collectionId) async {
+    await storage.deleteRawDataCollectionData(collectionId);
+  }
+
   // 删除巡检
   Future<void> deleteInspection(String inspectionId) async {
     await storage.deleteInspection(inspectionId);
