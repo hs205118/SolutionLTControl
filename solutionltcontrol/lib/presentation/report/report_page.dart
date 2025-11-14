@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
+import 'package:solutionltcontrol/presentation/report/widgets/raw_data_report_widget.dart';
 
 import 'widgets/data_collection_widget.dart';
 import 'widgets/data_inspection_widget.dart';
@@ -37,6 +38,16 @@ class _ReportPageState extends State<ReportPage>
   Widget build(BuildContext context) {
     final lang = context.watch<DownloadLanguageProvider>();
     UserConfigProvider userConfigProvider = context.watch<UserConfigProvider>();
+
+    if (userConfigProvider.getUseLiteMode()) {
+      // 精简模式下不显示巡检功能
+      return Scaffold(
+        appBar: AppBar(title: Text(lang.translate('report.title'))),
+        body: const RawDataReportWidget(),
+      );
+    }
+
+    //非精简模式
     bool bShowInspection = userConfigProvider.getShowInspectionFeatures();
     if (bShowInspection) {
       return DefaultTabController(
