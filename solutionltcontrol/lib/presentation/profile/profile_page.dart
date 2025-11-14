@@ -182,7 +182,7 @@ class _ProfilePageState extends State<ProfilePage> {
             userConfigProvider,
           ),
           const Divider(),
-          if (runningSectionProvider.hasConnectedDevices) ...[
+          if (!userConfigProvider.getUseLiteMode()) ...[
             // 配置文件更新设置。
             _buildSettingSectionConfigUpdate(
               configProvider,
@@ -201,7 +201,7 @@ class _ProfilePageState extends State<ProfilePage> {
           const Divider(),
           // 仅在用户登录后才显示的设置项。
           if (userProvider.isLoggedIn) ...[
-            if (runningSectionProvider.hasConnectedDevices) ...[
+            if (!userConfigProvider.getUseLiteMode()) ...[
               // 启用巡检的功能
               _buildSettingSectionUseInspection(
                   languageProvider, userConfigProvider, runningSectionProvider),

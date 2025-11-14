@@ -77,6 +77,9 @@ class UserConfigProvider extends UserAwareProvider {
   }
 
   Future<void> setUseLiteMode(bool useLiteMode) async {
+    if (_useLiteMode == useLiteMode) {
+      return;
+    }
     _useLiteMode = useLiteMode;
     await saveValue<bool>(_useLiteModeKey, _useLiteMode);
     notifyListeners();
