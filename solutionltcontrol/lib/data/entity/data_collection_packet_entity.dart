@@ -1,6 +1,6 @@
 import 'data_base_packet_entity.dart';
 
-class DataCollectionPacketEntity extends DataBasePacketEntity {
+class DataCollectionPacketEntity extends BaseEntity {
   String? dataCollectionRecordUId;
 
   DataCollectionPacketEntity({

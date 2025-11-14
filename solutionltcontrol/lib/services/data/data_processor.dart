@@ -87,6 +87,11 @@ class SimpleDataProcessor extends ChangeNotifier {
     _rawConnectionDataController.add(data);
   }
 
+  void addRawDataToGroup(ConnectionData newData) {
+    //异步方式存储这条数据到数据库
+    storage.saveRawData(newData, userProvider);
+  }
+
   Future<void> process(ParsedData d) async {
     //找到有没有配置
     IgnoreConfig? vFindIgnore = configStorageProvider.listIgnoreConfig
