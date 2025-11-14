@@ -60,6 +60,15 @@ abstract class ICommManager {
   //为每一个对象创建一个guid
   String connectionId = const Uuid().v4();
 
+  ConnectionData? _lastConnectionData;
+  ConnectionData? getLastConnectionData() {
+    return _lastConnectionData;
+  }
+
+  void setLastConnectionData(ConnectionData value) {
+    _lastConnectionData = value;
+  }
+
   //存储一个最新的数据包，方便后面返回code等信息
   ParsedData? _lastPacket;
   ParsedData? getLastPacket() {
