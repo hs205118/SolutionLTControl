@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/core/utils/exten_utils.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
@@ -937,6 +938,9 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
         ];
       });
 
+      // 新增逻辑：更新 RunningSectionProvider 中的连接状态标记
+      _updateConnectionStatusProvider();
+
       _attachAllManagers();
 
       debugPrint(
@@ -948,6 +952,16 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       final lang = context.read<DownloadLanguageProvider>();
       showMessage('${lang.translate('scan.refresh_list_failed_prefix')}$e');
     }
+  }
+
+  /// 新增：更新全局的设备连接状态
+  void _updateConnectionStatusProvider() {
+    // 检查是否存在任何“活动”连接（已连接或可重连的远程断开）
+    final hasActiveConnections = getConnectedDevicesQty() > 0;
+    // 从 context 中读取 Provider 并更新状态
+    context
+        .read<RunningSectionProvider>()
+        .setHasConnectedDevices(hasActiveConnections);
   }
 
   @protected
