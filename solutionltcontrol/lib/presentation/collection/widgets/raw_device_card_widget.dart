@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/presentation/collection/pages/raw_data_fullscreen_page.dart';
 import '../raw_data_monitor_view_model.dart';

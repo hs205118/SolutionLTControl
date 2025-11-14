@@ -10,6 +10,8 @@ abstract class BaseDataStorage {
   // 原始数据存储
   Future<bool> saveRawData(ConnectionData data, UserProvider userProvider);
 
+  Future<bool> submitRawDataCollectionData(String strRawDataCollectionDataUId);
+  Future<bool> deleteRawDataCollectionData(String strRawDataCollectionDataUId);
   // 数据采集存储
   Future<bool> saveCollectionData(ParsedData data, UserProvider userProvider);
 

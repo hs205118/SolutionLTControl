@@ -99,6 +99,20 @@ class DatabaseDataStorage implements BaseDataStorage {
   }
 
   @override
+  Future<bool> submitRawDataCollectionData(
+      String strRawDataCollectionDataUId) async {
+    //最终完成测试
+    return await _db.updateRawCollectionRecordStatus(
+        strRawDataCollectionDataUId, 1);
+  }
+
+  @override
+  Future<bool> deleteRawDataCollectionData(
+      String strRawDataCollectionDataUId) async {
+    return await _db.deleteRawDataCollectionData(strRawDataCollectionDataUId);
+  }
+
+  @override
   Future<bool> submitCollectionData(String strCollectionDataUId) async {
     //最终完成测试
     return await _db.updateCollectionRecordStatus(strCollectionDataUId, 1);
