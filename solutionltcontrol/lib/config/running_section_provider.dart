@@ -4,8 +4,8 @@ class RunningSectionProvider extends ChangeNotifier {
   ///正在巡检则不允许退出登录 不允许关闭巡检
   bool _isInspection = false;
 
-  ///正在采集数据
-  bool _isColectting = false;
+  /// 新增：是否有设备处于连接状态（包括远程断开但仍显示在列表中的）
+  bool _hasConnectedDevices = false;
 
   ///如果正在巡检有监听某个巡检点设置这个值
   String _inspectionTestPointUId = '';
@@ -22,14 +22,6 @@ class RunningSectionProvider extends ChangeNotifier {
 
   void setIsInspection(bool bInspection) {
     _isInspection = bInspection;
-  }
-
-  bool getIsColectting() {
-    return _isColectting;
-  }
-
-  void setIsColectting(bool bColectting) {
-    _isColectting = bColectting;
   }
 
   String getInspectionTestPointUId() {
@@ -58,5 +50,16 @@ class RunningSectionProvider extends ChangeNotifier {
   void setInspectionSaveMTCodeTestPointUId(
       String inspectionSaveMTCodeTestPointUId) {
     _inspectionSaveMTCodeTestPointUId = inspectionSaveMTCodeTestPointUId;
+  }
+
+  /// 新增：获取是否有设备连接的状态
+  bool get hasConnectedDevices => _hasConnectedDevices;
+
+  /// 新增：设置是否有设备连接的状态，并在变化时通知监听者
+  void setHasConnectedDevices(bool hasDevices) {
+    if (_hasConnectedDevices != hasDevices) {
+      _hasConnectedDevices = hasDevices;
+      notifyListeners();
+    }
   }
 }

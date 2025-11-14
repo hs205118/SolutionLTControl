@@ -182,26 +182,32 @@ class _ProfilePageState extends State<ProfilePage> {
             userConfigProvider,
           ),
           const Divider(),
-          // 配置文件更新设置。
-          _buildSettingSectionConfigUpdate(
-            configProvider,
-            languageProvider,
-            userConfigProvider,
-          ),
-          const Divider(),
-          // 配置设置入口。
-          _buildSettingSectionConfigSetting(languageProvider),
-          const Divider(),
+          if (runningSectionProvider.hasConnectedDevices) ...[
+            // 配置文件更新设置。
+            _buildSettingSectionConfigUpdate(
+              configProvider,
+              languageProvider,
+              userConfigProvider,
+            ),
+            const Divider(),
+            // 配置设置入口。
+            _buildSettingSectionConfigSetting(languageProvider),
+            const Divider(),
+          ],
+
           // 使用精简模式设置。
           _buildSettingSectionUseSimpleMode(
               languageProvider, userConfigProvider, runningSectionProvider),
           const Divider(),
           // 仅在用户登录后才显示的设置项。
           if (userProvider.isLoggedIn) ...[
-            // 启用巡检的功能
-            _buildSettingSectionUseInspection(
-                languageProvider, userConfigProvider, runningSectionProvider),
-            const Divider(),
+            if (runningSectionProvider.hasConnectedDevices) ...[
+              // 启用巡检的功能
+              _buildSettingSectionUseInspection(
+                  languageProvider, userConfigProvider, runningSectionProvider),
+              const Divider(),
+            ],
+
             // 数据同步开关。
             _buildSettingSectionDataSync(languageProvider, userConfigProvider),
             const Divider(),
@@ -352,11 +358,11 @@ class _ProfilePageState extends State<ProfilePage> {
                 onChanged: (bool value) async {
                   // 仅当试图关闭且当前处于巡检中时拦截
                   if (!value &&
-                      runningSectionProvider.getIsInspection() == true) {
+                      runningSectionProvider.hasConnectedDevices == true) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                           content: Text(languageProvider
-                              .translate("limit_inspection_shutdown"))),
+                              .translate("update_before_disconect_devices"))),
                     );
                     return; // 不更新状态、不持久化
                   }
