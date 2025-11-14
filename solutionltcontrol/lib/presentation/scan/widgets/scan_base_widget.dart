@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/running_section_provider.dart';
+import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/core/utils/exten_utils.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
@@ -67,7 +68,12 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   // 子类可选实现：保存数据的回调
   Future<bool> onSaveDataRequest(
-      ICommManager device, SimpleDataProcessor processor) async {
+      ICommManager device,
+      SimpleDataProcessor processor,
+      UserConfigProvider userConfigProvider) async {
+    if (userConfigProvider.getUseLiteMode()) {
+      return await processor.submitRawDataCollectionData(device.connectionId);
+    }
     var vLastPacket = device.getLastPacket();
     if (vLastPacket == null || vLastPacket.deviceGroupId.isEmpty) {
       return false;
@@ -667,6 +673,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   Future<void> _saveData(ICommManager device) async {
     final lang = context.read<DownloadLanguageProvider>();
+    final userConfigProvider = context.read<UserConfigProvider>();
     if (device.getLastPacket() == null) {
       showMessage(lang.translate('scan.no_data_to_save'));
       return;
@@ -683,7 +690,8 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     }
 
     try {
-      bool success = await onSaveDataRequest(device, processor);
+      bool success =
+          await onSaveDataRequest(device, processor, userConfigProvider);
       if (success) {
         device.dataCollectionHaveSaved = true;
         showMessage(lang.translate('scan.save_data_ok'));

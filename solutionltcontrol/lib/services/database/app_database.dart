@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart';
 import 'package:solutionltcontrol/data/entity/raw_data_collection_packet_entity.dart';
@@ -961,6 +962,33 @@ class AppDatabase {
     );
   }
 
+  Future<bool> deleteRawDataCollectionData(String strCollectionDataUId) async {
+    try {
+      final db = await database;
+      // 开始事务
+      await db.transaction((txn) async {
+        // 删除数据采集包
+        await txn.delete(
+          'RawDataCollectionPacket',
+          where: 'rawDataCollectionRecordUId = ?',
+          whereArgs: [strCollectionDataUId],
+        );
+
+        // 删除数据采集记录
+        await txn.delete(
+          'RawDataCollectionRecord',
+          where: 'uid = ?',
+          whereArgs: [strCollectionDataUId],
+        );
+      });
+
+      return true;
+    } catch (e) {
+      debugPrint("删除巡检失败: $e");
+      return false;
+    }
+  }
+
   Future<bool> deleteCollectionData(String strCollectionDataUId) async {
     try {
       final db = await database;
@@ -1297,8 +1325,8 @@ class AppDatabase {
   }
 
   /// 批量软删除原始数据采集记录
-  Future<void> deleteRawDataCollectionRecords(List<String> uids) async {
-    if (uids.isEmpty) return;
+  Future<bool> deleteRawDataCollectionRecords(List<String> uids) async {
+    if (uids.isEmpty) return true;
     final db = await database;
     final batch = db.batch();
     for (var uid in uids) {
@@ -1310,6 +1338,8 @@ class AppDatabase {
       );
     }
     await batch.commit(noResult: true);
+
+    return true;
   }
 
   // ... (现有数据采集记录相关) ...

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:solutionltcontrol/core/utils/format_utils.dart';
 import 'package:solutionltcontrol/data/datasources/communication/connection.dart';

@@ -227,6 +227,11 @@ class SimpleDataProcessor extends ChangeNotifier {
     return await storage.submitCollectionData(strCollectionDataUId);
   }
 
+  Future<bool> submitRawDataCollectionData(String strCollectionDataUId) async {
+    //最终完成测试
+    return await storage.submitRawDataCollectionData(strCollectionDataUId);
+  }
+
   //更新当前巡检使用的是哪个设备Id的数据
   Future<bool> setInspectionDevice(
     String strInspectionUId,
