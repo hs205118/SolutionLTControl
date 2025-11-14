@@ -47,6 +47,8 @@ class DataPipeline {
       }
 
       if (userConfigProvider.getUseLiteMode()) {
+        vCurMgr.setLastConnectionData(cd);
+
         // 精简模式：直接将原始 ConnectionData 交给 processor 的新通道处理
         processor.processRawData(cd);
       } else {

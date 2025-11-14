@@ -674,9 +674,16 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   Future<void> _saveData(ICommManager device) async {
     final lang = context.read<DownloadLanguageProvider>();
     final userConfigProvider = context.read<UserConfigProvider>();
-    if (device.getLastPacket() == null) {
-      showMessage(lang.translate('scan.no_data_to_save'));
-      return;
+    if (userConfigProvider.getUseLiteMode()) {
+      if (device.getLastConnectionData() == null) {
+        showMessage(lang.translate('scan.no_data_to_save'));
+        return;
+      }
+    } else {
+      if (device.getLastPacket() == null) {
+        showMessage(lang.translate('scan.no_data_to_save'));
+        return;
+      }
     }
 
     SimpleDataProcessor processor = context.read<SimpleDataProcessor>();
