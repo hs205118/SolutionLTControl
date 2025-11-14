@@ -1,4 +1,5 @@
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/data/datasources/communication/connection.dart';
 
 import '../../data/entity/data_inspection_packet_entity.dart';
 import '../../data/entity/data_inspection_point_entity.dart';
@@ -6,6 +7,9 @@ import '../../data/entity/data_inspection_record_entity.dart';
 import '../../data/models/parsed_data.dart';
 
 abstract class BaseDataStorage {
+  // 原始数据存储
+  Future<bool> saveRawData(ConnectionData data, UserProvider userProvider);
+
   // 数据采集存储
   Future<bool> saveCollectionData(ParsedData data, UserProvider userProvider);
 

@@ -1,14 +1,10 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
+import 'package:solutionltcontrol/core/utils/format_utils.dart';
 import 'package:solutionltcontrol/data/datasources/communication/connection.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/services/data/data_processor.dart';
-
-/// 将字节列表转换为十六进制字符串
-String _bytesToHexString(List<int> bytes) {
-  return bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join(' ');
-}
 
 class RawDataMonitorViewModel extends ChangeNotifier {
   final SimpleDataProcessor _dataProcessor;
@@ -42,7 +38,7 @@ class RawDataMonitorViewModel extends ChangeNotifier {
 
     _subscription =
         _dataProcessor.rawConnectionDataStream.listen((ConnectionData data) {
-      final hexString = _bytesToHexString(data.bytes);
+      final hexString = FormatUtils.bytesToHexString(data.bytes);
 
       // 确保缓冲区存在
       final buffer =

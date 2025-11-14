@@ -1,7 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/data/datasources/communication/connection.dart';
 import 'package:solutionltcontrol/data/entity/data_collection_packet_entity.dart';
 import 'package:solutionltcontrol/data/entity/data_inspection_record_entity.dart';
+import 'package:solutionltcontrol/data/entity/raw_data_collection_packet_entity.dart';
+import 'package:solutionltcontrol/data/entity/raw_data_collection_record_entity.dart';
 
 import '../../data/entity/data_inspection_packet_entity.dart';
 import '../../data/entity/data_inspection_point_entity.dart';
@@ -20,6 +23,38 @@ class DatabaseDataStorage implements BaseDataStorage {
   //数据采集
   //采集的时候需要获取针对这个deviceId有没有record
   final List<String> _listDataCollectionRecordUId = [];
+  //原始数据采集
+  final List<String> _listRawDataCollectionRecordUId = [];
+
+  @override
+  Future<bool> saveRawData(
+      ConnectionData data, UserProvider userProvider) async {
+    //因为connectionId也是唯一的，所以直接用这个Id来做raw_data_collection_record_entity的UID
+    await _lock.synchronized(() async {
+      if (!_listRawDataCollectionRecordUId.contains(data.connectionId)) {
+        //没有记录，则添加一条记录
+        String strRecordUId = data.connectionId;
+        RawDataCollectionRecordEntity curRecord = RawDataCollectionRecordEntity(
+          uid: strRecordUId,
+          userName: userProvider.username,
+          //刚新建
+          dataStatus: 0,
+        );
+        if (await _db.insertRawDataCollectionRecord(curRecord) <= 0) {
+          return false;
+        }
+        _listRawDataCollectionRecordUId.add(strRecordUId);
+      }
+    });
+
+    //存在记录，则添加一条数据到数据库
+    RawDataCollectionPacketEntity curPacket = RawDataCollectionPacketEntity(
+      rawDataCollectionRecordUId: data.connectionId,
+      rawData: Uint8List.fromList(data.bytes),
+    );
+    //异步方式
+    return await _db.insertRawDataCollectionPacket(curPacket) > 0;
+  }
 
   //数据采集
   @override
