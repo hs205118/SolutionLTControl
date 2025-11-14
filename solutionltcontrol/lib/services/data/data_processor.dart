@@ -85,6 +85,8 @@ class SimpleDataProcessor extends ChangeNotifier {
 // 新增：供 DataPipeline 调用的方法
   void processRawData(ConnectionData data) {
     _rawConnectionDataController.add(data);
+
+    addRawDataToGroup(data);
   }
 
   void addRawDataToGroup(ConnectionData newData) {
