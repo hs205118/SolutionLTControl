@@ -580,6 +580,14 @@
 "report.stats_total_and_shown": "共 {total} 条，已显示 {shown} 条",
 "report.selected_count": "已选 {count} 条",
 "report.loaded_all_data": "已加载全部数据",
+  "raw_data_report.sheet_name": "原始数据记录",
+  "raw_data_report.record_type": "原始数据",
+  "raw_data_report.header.device_id": "设备ID",
+  "raw_data_report.header.created_at": "创建时间",
+  "raw_data_report.header.sub_data_count": "数据包数量",
+  "raw_data_report.header.raw_data": "原始数据 (Hex)",
+  "raw_data_report.record_prefix": "记录",
+  "raw_data_report.detail_title": "原始数据详情",
 
 
 "page_report_data_collection_detail_page":"data_collection_detail_page start",

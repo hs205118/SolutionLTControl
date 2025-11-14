@@ -589,8 +589,14 @@
 "report.delete": "Delete",
 "report.stats_total_and_shown": "Total {total}, showing {shown}",
 "report.selected_count": "{count} selected",
-"report.loaded_all_data": "All data loaded",
-
+  "raw_data_report.sheet_name": "Raw Data Records",
+  "raw_data_report.record_type": "Raw Data",
+  "raw_data_report.header.device_id": "Device ID",
+  "raw_data_report.header.created_at": "Created At",
+  "raw_data_report.header.sub_data_count": "Packet Count",
+  "raw_data_report.header.raw_data": "Raw Data (Hex)",
+  "raw_data_report.record_prefix": "Record",
+  "raw_data_report.detail_title": "Raw Data Details",
 
 "page_report_data_collection_detail_page":"data_collection_detail_page start",
 "data_collection.detail_title": "Data Collection Detail",
