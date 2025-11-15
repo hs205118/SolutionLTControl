@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
+import 'package:solutionltcontrol/services/api/api_client.dart';
+import 'package:solutionltcontrol/services/database/app_database.dart';
+import 'package:solutionltcontrol/services/sync/sync_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../config/app_config.dart';
@@ -25,6 +28,17 @@ import '../utils/log.dart';
 //import '../../domain/repositories/data_repository.dart';
 
 final GetIt sl = GetIt.instance;
+
+void registerSyncService(String? userName) {
+  if (sl.isRegistered<SyncService>()) {
+    sl.unregister<SyncService>();
+  }
+  sl.registerSingleton<SyncService>(SyncService(
+    database: sl<AppDatabase>(),
+    apiClient: sl<ApiClient>(),
+    userName: userName,
+  ));
+}
 
 Future<void> configureDependencies() async {
   // -------------------
@@ -132,4 +146,11 @@ Future<void> configureDependencies() async {
   final savedThemeIndex = userConfigProvider.getThemeIndex();
   themeProvider.setTheme(savedThemeIndex);
   Log.d("Theme initialized. index=${themeProvider.themeIndex}", tag: "DI");
+
+  if (userProvider.isLoggedIn) {
+    registerSyncService(userProvider.username);
+    sl<SyncService>().syncAll();
+    debugPrint(
+        "[main] App startup: Logged in user found, starting initial sync.");
+  }
 }

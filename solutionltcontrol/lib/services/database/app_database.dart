@@ -524,6 +524,50 @@ class AppDatabase {
     return maps.map((map) => DataInspectionRecordEntity.fromMap(map)).toList();
   }
 
+  /// 新增：获取所有需要同步的、被标记为删除的记录UID
+  Future<List<String>> getUnsyncedDeletedRecordUids(String? userName) async {
+    final db = await database;
+    final List<String> uids = [];
+    final tables = [
+      'DataCollectionRecord',
+      'DataInspectionRecord',
+      'RawDataCollectionRecord'
+    ];
+
+    for (var table in tables) {
+      final userCondition = _buildUserNameCondition(userName);
+      final combined = _combineConditions([
+        userCondition,
+        QueryCondition(where: 'deleteFlag = 1 AND syncStatus = 0', args: []),
+      ]);
+      final results = await db.query(table,
+          columns: ['uid'], where: combined.where, whereArgs: combined.args);
+      uids.addAll(results.map((map) => map['uid'] as String));
+    }
+    return uids;
+  }
+
+  /// 新增：批量将记录标记为已同步（通常用于删除操作后）
+  Future<void> markRecordsAsSynced(List<String> uids) async {
+    if (uids.isEmpty) return;
+    final db = await database;
+    final batch = db.batch();
+    final now = DateTime.now().toIso8601String();
+    final tables = [
+      'DataCollectionRecord',
+      'DataInspectionRecord',
+      'RawDataCollectionRecord'
+    ];
+
+    for (var table in tables) {
+      for (var uid in uids) {
+        batch.update(table, {'syncStatus': 1, 'updateTime': now},
+            where: 'uid = ?', whereArgs: [uid]);
+      }
+    }
+    await batch.commit(noResult: true);
+  }
+
   /// 标记数据采集记录为已同步
   Future<void> markCollectionRecordAsSynced(
     String uid,
@@ -573,6 +617,123 @@ class AppDatabase {
       where: 'uid = ?',
       whereArgs: [uid],
     );
+  }
+
+  /// 修改：从服务器同步一批数据到本地（覆盖策略）
+  Future<void> syncCollectionRecordsFromServer(
+      List<DataCollectionRecordEntity> records) async {
+    if (records.isEmpty) return;
+    final db = await database;
+    await db.transaction((txn) async {
+      for (var record in records) {
+        await _syncSingleCollectionRecordWithTxn(
+            txn, record, record.packets ?? []);
+      }
+    });
+  }
+
+  Future<void> _syncSingleCollectionRecordWithTxn(
+      Transaction txn,
+      DataCollectionRecordEntity record,
+      List<DataCollectionPacketEntity> packets) async {
+    final existing = await txn.query('DataCollectionRecord',
+        where: 'uid = ?', whereArgs: [record.uid]);
+    final recordMap = record.toMap()..['syncStatus'] = 1;
+
+    if (existing.isNotEmpty) {
+      await txn.update('DataCollectionRecord', recordMap,
+          where: 'uid = ?', whereArgs: [record.uid]);
+      await txn.delete('DataCollectionPacket',
+          where: 'dataCollectionRecordUId = ?', whereArgs: [record.uid]);
+    } else {
+      await txn.insert('DataCollectionRecord', recordMap);
+    }
+    for (var packet in packets) {
+      await txn.insert('DataCollectionPacket', packet.toMap());
+    }
+  }
+
+  /// 修改：从服务器同步一批原始数据采集记录到本地
+  Future<void> syncRawCollectionRecordsFromServer(
+      List<RawDataCollectionRecordEntity> records) async {
+    if (records.isEmpty) return;
+    final db = await database;
+    await db.transaction((txn) async {
+      for (var record in records) {
+        final existing = await txn.query('RawDataCollectionRecord',
+            where: 'uid = ?', whereArgs: [record.uid]);
+        final recordMap = record.toMap()..['syncStatus'] = 1;
+        if (existing.isNotEmpty) {
+          await txn.update('RawDataCollectionRecord', recordMap,
+              where: 'uid = ?', whereArgs: [record.uid]);
+          await txn.delete('RawDataCollectionPacket',
+              where: 'rawDataCollectionRecordUId = ?', whereArgs: [record.uid]);
+        } else {
+          await txn.insert('RawDataCollectionRecord', recordMap);
+        }
+        if (record.packets != null) {
+          for (var packet in record.packets!) {
+            await txn.insert('RawDataCollectionPacket', packet.toMap());
+          }
+        }
+      }
+    });
+  }
+
+  /// 修改：从服务器同步一批巡检数据到本地
+  Future<void> syncInspectionRecordsFromServer(
+      List<DataInspectionRecordEntity> records) async {
+    if (records.isEmpty) return;
+    final db = await database;
+    await db.transaction((txn) async {
+      for (var record in records) {
+        await _syncSingleInspectionRecordWithTxn(
+            txn, record, record.points ?? []);
+      }
+    });
+  }
+
+  Future<void> _syncSingleInspectionRecordWithTxn(
+      Transaction txn,
+      DataInspectionRecordEntity record,
+      List<DataInspectionPointEntity> points) async {
+    final existing = await txn.query('DataInspectionRecord',
+        where: 'uid = ?', whereArgs: [record.uid]);
+    final recordMap = record.toMap()..['syncStatus'] = 1;
+
+    if (existing.isNotEmpty) {
+      await txn.update('DataInspectionRecord', recordMap,
+          where: 'uid = ?', whereArgs: [record.uid]);
+      final oldPoints = await txn.query('DataInspectionPoint',
+          columns: ['uid'],
+          where: 'dataInspectionRecordUId = ?',
+          whereArgs: [record.uid]);
+      for (var point in oldPoints) {
+        await txn.delete('DataInspectionPacket',
+            where: 'dataInspectionPointUId = ?', whereArgs: [point['uid']]);
+      }
+      await txn.delete('DataInspectionPoint',
+          where: 'dataInspectionRecordUId = ?', whereArgs: [record.uid]);
+    } else {
+      await txn.insert('DataInspectionRecord', recordMap);
+    }
+
+    for (var point in points) {
+      await txn.insert('DataInspectionPoint', point.toMap());
+      if (point.packets != null) {
+        for (var packet in point.packets!) {
+          await txn.insert('DataInspectionPacket', packet.toMap());
+        }
+      }
+    }
+  }
+
+  /// 修改：统一处理所有类型的删除记录
+  Future<void> syncDeletedRecords(List<String> deletedUids) async {
+    if (deletedUids.isEmpty) return;
+    await syncDeletedCollectionRecords(deletedUids);
+    await syncDeletedInspectionRecords(deletedUids);
+    await syncDeletedRawCollectionRecords(deletedUids);
   }
 
   /// 从服务器同步数据到本地（覆盖策略）
