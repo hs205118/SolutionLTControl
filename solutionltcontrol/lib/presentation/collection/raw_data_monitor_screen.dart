@@ -17,24 +17,12 @@ class _RawDataMonitorScreenState extends State<RawDataMonitorScreen> {
     BuildContext context,
     RawDataMonitorViewModel viewModel,
   ) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final lang = context.watch<DownloadLanguageProvider>();
-    final hasMultipleSubDevices = viewModel.deviceList.length > 1;
-
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 40, 16, 16),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            lang.translate('raw_data_monitor.title'), // 新的多语言键
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: scheme.onSurface,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          if (hasMultipleSubDevices) _buildToggleAllButton(context, viewModel),
+          _buildToggleAllButton(context, viewModel),
         ],
       ),
     );
@@ -73,14 +61,14 @@ class _RawDataMonitorScreenState extends State<RawDataMonitorScreen> {
   @override
   Widget build(BuildContext context) {
     final lang = context.watch<DownloadLanguageProvider>();
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+
     return ChangeNotifierProvider(
       create: (context) =>
           RawDataMonitorViewModel(context.read<SimpleDataProcessor>()),
       child: Consumer<RawDataMonitorViewModel>(
         builder: (context, viewModel, child) {
           final theme = Theme.of(context);
+          final hasMultipleSubDevices = viewModel.deviceList.length > 1;
 
           return Scaffold(
             backgroundColor: theme.scaffoldBackgroundColor,
@@ -107,7 +95,8 @@ class _RawDataMonitorScreenState extends State<RawDataMonitorScreen> {
                   )
                 : Column(
                     children: [
-                      _buildStatusBar(context, viewModel),
+                      if (hasMultipleSubDevices)
+                        _buildStatusBar(context, viewModel),
                       Expanded(
                         child: ListView.builder(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
