@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:solutionltcontrol/config/running_section_provider.dart';
+import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/utils/exten_utils.dart';
 import 'package:solutionltcontrol/data/datasources/communication/connection.dart';
@@ -61,6 +62,7 @@ class SimpleDataProcessor extends ChangeNotifier {
   final ConfigStorageProvider configStorageProvider;
   final UserProvider userProvider;
   final RunningSectionProvider runningSectionProvider;
+  final UserConfigProvider userConfigProvider;
   final MultiCommManager multiCommManager; // 新增依赖
   final List<DeviceGroupData> listDeviceGroupData = [];
   //当前巡检的设备Id用于巡检数据的存储
@@ -74,13 +76,42 @@ class SimpleDataProcessor extends ChangeNotifier {
   Stream<ConnectionData> get rawConnectionDataStream =>
       _rawConnectionDataController.stream;
 
+  // 新增：用于跟踪上一次的精简模式状态
+  late bool _wasLiteMode;
+
   SimpleDataProcessor({
     required this.storage,
     required this.configStorageProvider,
     required this.userProvider,
     required this.runningSectionProvider,
     required this.multiCommManager, // 新增参数
-  });
+    required this.userConfigProvider,
+  }) {
+    // 新增：添加监听器
+    userConfigProvider.addListener(_onUserConfigChanged);
+    // 在构造函数中初始化上一次的状态
+    _wasLiteMode = userConfigProvider.getUseLiteMode();
+  }
+
+  /// 新增：当用户配置变化时触发的回调
+  void _onUserConfigChanged() {
+    final isNowLiteMode = userConfigProvider.getUseLiteMode();
+
+    // 检查精简模式的状态是否真的发生了变化
+    if (_wasLiteMode != isNowLiteMode) {
+      // 更新状态记录
+      _wasLiteMode = isNowLiteMode;
+
+      // 如果数据列表不为空，则清空
+      if (listDeviceGroupData.isNotEmpty) {
+        listDeviceGroupData.clear();
+        debugPrint(
+            '[SimpleDataProcessor] Lite Mode state changed. Clearing device group data.');
+        // 通知UI更新
+        notifyListeners();
+      }
+    }
+  }
 
 // 新增：供 DataPipeline 调用的方法
   void processRawData(ConnectionData data) {
@@ -340,6 +371,7 @@ class SimpleDataProcessor extends ChangeNotifier {
 
   @override
   void dispose() {
+    userConfigProvider.removeListener(_onUserConfigChanged);
     _rawConnectionDataController.close(); // 确保在销毁时关闭
     super.dispose();
   }
