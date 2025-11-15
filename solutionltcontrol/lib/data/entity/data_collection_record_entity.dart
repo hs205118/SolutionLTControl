@@ -6,21 +6,22 @@ class DataCollectionRecordEntity extends DataBaseRecordEntity {
   String? mtName;
   int? uniteCode;
   String? uniteName;
+  String? showName;
 
   List<DataCollectionPacketEntity>? packets;
 
-  DataCollectionRecordEntity({
-    super.uid,
-    super.createTime,
-    super.updateTime,
-    super.deleteFlag,
-    super.userName,
-    super.dataStatus,
-    this.mtCode,
-    this.mtName,
-    this.uniteCode,
-    this.uniteName,
-  });
+  DataCollectionRecordEntity(
+      {super.uid,
+      super.createTime,
+      super.updateTime,
+      super.deleteFlag,
+      super.userName,
+      super.dataStatus,
+      this.mtCode,
+      this.mtName,
+      this.uniteCode,
+      this.uniteName,
+      this.showName});
 
   @override
   Map<String, dynamic> toMap() {
@@ -30,6 +31,7 @@ class DataCollectionRecordEntity extends DataBaseRecordEntity {
       'mtName': mtName,
       'uniteCode': uniteCode,
       'uniteName': uniteName,
+      'showName': showName
     };
   }
 
@@ -40,6 +42,7 @@ class DataCollectionRecordEntity extends DataBaseRecordEntity {
     mtName = map['mtName'];
     uniteCode = map['uniteCode'];
     uniteName = map['uniteName'];
+    showName = map['showName'];
   }
 
   factory DataCollectionRecordEntity.fromMap(Map<String, dynamic> map) {

@@ -35,11 +35,11 @@ class DatabaseDataStorage implements BaseDataStorage {
         //没有记录，则添加一条记录
         String strRecordUId = data.connectionId;
         RawDataCollectionRecordEntity curRecord = RawDataCollectionRecordEntity(
-          uid: strRecordUId,
-          userName: userProvider.username,
-          //刚新建
-          dataStatus: 0,
-        );
+            uid: strRecordUId,
+            userName: userProvider.username,
+            //刚新建
+            dataStatus: 0,
+            showName: data.showName);
         if (await _db.insertRawDataCollectionRecord(curRecord) <= 0) {
           return false;
         }
@@ -72,15 +72,15 @@ class DatabaseDataStorage implements BaseDataStorage {
         //没有记录，则添加一条记录
         String strRecordUId = data.deviceGroupId;
         DataCollectionRecordEntity curRecord = DataCollectionRecordEntity(
-          uid: strRecordUId,
-          userName: userProvider.username,
-          //刚新建
-          dataStatus: 0,
-          mtCode: data.mtypeCode,
-          mtName: data.deviceName,
-          uniteCode: data.dtypeCode,
-          uniteName: data.unitName,
-        );
+            uid: strRecordUId,
+            userName: userProvider.username,
+            //刚新建
+            dataStatus: 0,
+            mtCode: data.mtypeCode,
+            mtName: data.deviceName,
+            uniteCode: data.dtypeCode,
+            uniteName: data.unitName,
+            showName: data.showName);
         if (await _db.insertDataCollectionRecord(curRecord) <= 0) {
           return false;
         }
@@ -390,6 +390,7 @@ class DatabaseDataStorage implements BaseDataStorage {
       updateData['mtName'] = parseData.deviceName;
       updateData['uniteCode'] = parseData.dtypeCode;
       updateData['uniteName'] = parseData.unitName;
+      updateData['showName'] = parseData.showName;
 
       await _db.update(
         'DataInspectionPoint',

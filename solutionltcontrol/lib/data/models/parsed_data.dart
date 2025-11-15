@@ -33,6 +33,9 @@ class ParsedData {
   ///数据解析到的时间
   final DateTime timestamp;
 
+  //临时加进来的一个显示的名字 如蓝牙设备连接时显示的名字
+  String showName = '';
+
   ParsedData({
     required this.connectionId,
     required this.mtypeCode,
@@ -41,10 +44,10 @@ class ParsedData {
     required this.strValue,
     required this.nDecimalPlaces,
     required this.timestamp,
-  }) : deviceGroupId = '',
-       deviceName = '',
-       unitName = '',
-       material = '';
+  })  : deviceGroupId = '',
+        deviceName = '',
+        unitName = '',
+        material = '';
 
   @override
   String toString() =>

@@ -28,17 +28,25 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
   ///当前的连接在restart的时候不用重新创建
   final DeviceType type;
   static const _uuid = Uuid();
+  //显示的名字 如蓝牙设备名字
+  String showName = '';
 
-  GenericCommManager({
-    required this.type,
-    required this.deviceId,
-    required Map<String, dynamic> config,
-  }) : _config = config;
+  GenericCommManager(
+      {required this.type,
+      required this.deviceId,
+      required Map<String, dynamic> config,
+      required this.showName})
+      : _config = config;
 
   @override
   Future<void> init(Map<String, dynamic> config) async {
     connectionId = _uuid.v4();
     _config.addAll(config);
+  }
+
+  @override
+  String getShowName() {
+    return showName;
   }
 
   @override

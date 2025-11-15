@@ -617,10 +617,10 @@ class _ScanBluetoothWidgetState
 
     try {
       final newManager = GenericCommManager(
-        type: DeviceType.bluetoothClient,
-        deviceId: deviceId,
-        config: {'deviceId': device.remoteId.toString()},
-      );
+          type: DeviceType.bluetoothClient,
+          deviceId: deviceId,
+          config: {'deviceId': device.remoteId.toString()},
+          showName: deviceName);
 
       //只运行，只有运行成功才添加这个对象
       bool success = await widget.multi.addManager(newManager);

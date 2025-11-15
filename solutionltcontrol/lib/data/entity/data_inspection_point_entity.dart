@@ -11,21 +11,22 @@ class DataInspectionPointEntity extends BaseEntity {
   String? pointMark;
   int? pointOrder;
   List<DataInspectionPacketEntity>? packets;
+  String? showName;
 
-  DataInspectionPointEntity({
-    super.uid,
-    super.createTime,
-    super.updateTime,
-    super.deleteFlag,
-    this.mtCode,
-    this.mtName,
-    this.uniteCode,
-    this.uniteName,
-    this.dataInspectionRecordUId,
-    this.pointName,
-    this.pointMark,
-    this.pointOrder = 0,
-  });
+  DataInspectionPointEntity(
+      {super.uid,
+      super.createTime,
+      super.updateTime,
+      super.deleteFlag,
+      this.mtCode,
+      this.mtName,
+      this.uniteCode,
+      this.uniteName,
+      this.dataInspectionRecordUId,
+      this.pointName,
+      this.pointMark,
+      this.pointOrder = 0,
+      this.showName});
 
   @override
   Map<String, dynamic> toMap() {
@@ -39,6 +40,7 @@ class DataInspectionPointEntity extends BaseEntity {
       'pointName': pointName,
       'pointMark': pointMark,
       'pointOrder': pointOrder,
+      'showName': showName
     };
   }
 
@@ -53,6 +55,7 @@ class DataInspectionPointEntity extends BaseEntity {
     mtName = map['mtName'];
     uniteCode = map['uniteCode'];
     uniteName = map['uniteName'];
+    showName = map['showName'];
   }
 
   factory DataInspectionPointEntity.fromMap(Map<String, dynamic> map) {
