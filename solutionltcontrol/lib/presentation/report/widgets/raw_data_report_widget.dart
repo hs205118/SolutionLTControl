@@ -290,13 +290,17 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
                 borderRadius: BorderRadius.circular(8),
               ),
               child: SingleChildScrollView(
-                child: SelectableText(
-                  // 修复：更安全地处理 map 和 join，避免对 null 调用 join
-                  (item.packets
-                          ?.map((p) => FormatUtils.bytesToHexString(p.rawData))
-                          .join('\n')) ??
-                      '',
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                child: SizedBox(
+                  width: double.infinity, // <-- 新增：强制宽度撑满父容器
+                  child: SelectableText(
+                    (item.packets
+                            ?.map(
+                                (p) => FormatUtils.bytesToHexString(p.rawData))
+                            .join('\n')) ??
+                        '',
+                    style:
+                        const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                  ),
                 ),
               ),
             ),

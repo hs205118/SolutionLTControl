@@ -40,10 +40,13 @@ class RawDataFullscreenPage extends StatelessWidget {
                 ),
                 child: SingleChildScrollView(
                   reverse: true,
-                  child: SelectableText(
-                    rawData,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontFamily: 'monospace',
+                  child: SizedBox(
+                    width: double.infinity, // <-- 新增：强制宽度撑满父容器
+                    child: SelectableText(
+                      rawData,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontFamily: 'monospace', // 使用等宽字体更易读
+                      ),
                     ),
                   ),
                 ),
