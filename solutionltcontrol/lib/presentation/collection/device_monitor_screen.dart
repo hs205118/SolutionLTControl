@@ -45,7 +45,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final lang = context.watch<DownloadLanguageProvider>();
-
+    final hasMultipleSubDevices = viewModel.deviceList.length > 1;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 40, 16, 16),
       child: Row(
@@ -58,7 +58,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
               fontWeight: FontWeight.bold,
             ),
           ),
-          _buildToggleAllButton(context, viewModel),
+          if (hasMultipleSubDevices) _buildToggleAllButton(context, viewModel),
         ],
       ),
     );
@@ -119,39 +119,12 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
         builder: (context, viewModel, child) {
           final theme = Theme.of(context);
           final scheme = theme.colorScheme;
-          // 判断是否有多个子设备
-          final hasMultipleSubDevices = viewModel.deviceList.length > 1;
           return Scaffold(
             backgroundColor: theme.scaffoldBackgroundColor,
             appBar: AppBar(
               title: Text(lang.translate('device_monitor.title')),
               //backgroundColor: theme.scaffoldBackgroundColor,
               elevation: 0,
-              actions: [
-                // 只有在有多个子设备时才显示展开/折叠按钮
-                if (hasMultipleSubDevices)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: TextButton.icon(
-                      onPressed: viewModel.toggleAllCards,
-                      icon: Icon(
-                        viewModel.allCardsCollapsed
-                            ? Icons.unfold_more
-                            : Icons.unfold_less,
-                        size: 20,
-                      ),
-                      label: Text(
-                        viewModel.allCardsCollapsed
-                            ? lang.translate('device_monitor.expand_all')
-                            : lang.translate('device_monitor.collapse_all'),
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                      style: TextButton.styleFrom(
-                        foregroundColor: scheme.primary,
-                      ),
-                    ),
-                  ),
-              ],
             ),
             body: viewModel.deviceList.isEmpty
                 ? Center(
