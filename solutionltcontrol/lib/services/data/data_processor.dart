@@ -101,7 +101,7 @@ class SimpleDataProcessor extends ChangeNotifier {
     if (_wasLiteMode != isNowLiteMode) {
       // 更新状态记录
       _wasLiteMode = isNowLiteMode;
-
+      multiCommManager.managers.clear();
       // 如果数据列表不为空，则清空
       if (listDeviceGroupData.isNotEmpty) {
         listDeviceGroupData.clear();
