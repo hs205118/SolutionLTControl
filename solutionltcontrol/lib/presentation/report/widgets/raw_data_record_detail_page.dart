@@ -81,10 +81,14 @@ class RawDataRecordDetailPage extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: SingleChildScrollView(
-                  child: SelectableText(
-                    allRawData!,
-                    style:
-                        const TextStyle(fontFamily: 'monospace', fontSize: 13),
+                  child: SizedBox(
+                    width: double.infinity, // <-- 新增：强制宽度撑满父容器
+                    child: SelectableText(
+                      allRawData ?? '',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontFamily: 'monospace', // 使用等宽字体更易读
+                      ),
+                    ),
                   ),
                 ),
               ),
