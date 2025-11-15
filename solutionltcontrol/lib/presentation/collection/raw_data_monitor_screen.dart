@@ -72,39 +72,80 @@ class _RawDataMonitorScreenState extends State<RawDataMonitorScreen> {
   @override
   Widget build(BuildContext context) {
     final lang = context.watch<DownloadLanguageProvider>();
-
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return ChangeNotifierProvider(
       create: (context) =>
           RawDataMonitorViewModel(context.read<SimpleDataProcessor>()),
       child: Consumer<RawDataMonitorViewModel>(
         builder: (context, viewModel, child) {
           final theme = Theme.of(context);
-
-          if (viewModel.deviceList.isEmpty) {
-            return Scaffold(
-              body: Center(
-                child: Text(lang.translate('device_monitor.no_data')),
-              ),
-            );
-          }
+          // 判断是否有多个子设备
+          final hasMultipleSubDevices = viewModel.deviceList.length > 1;
 
           return Scaffold(
             backgroundColor: theme.scaffoldBackgroundColor,
-            body: Column(
-              children: [
-                _buildStatusBar(context, viewModel),
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: viewModel.deviceList.length,
-                    itemBuilder: (context, index) => RawDeviceCardWidget(
-                      device: viewModel.deviceList[index],
-                      viewModel: viewModel,
+            appBar: AppBar(
+              title: Text(lang.translate('device_monitor.title')),
+              //backgroundColor: theme.scaffoldBackgroundColor,
+              elevation: 0,
+              actions: [
+                // 只有在有多个子设备时才显示展开/折叠按钮
+                if (hasMultipleSubDevices)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: TextButton.icon(
+                      onPressed: viewModel.toggleAllCards,
+                      icon: Icon(
+                        viewModel.allCardsCollapsed
+                            ? Icons.unfold_more
+                            : Icons.unfold_less,
+                        size: 20,
+                      ),
+                      label: Text(
+                        viewModel.allCardsCollapsed
+                            ? lang.translate('device_monitor.expand_all')
+                            : lang.translate('device_monitor.collapse_all'),
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                      style: TextButton.styleFrom(
+                        foregroundColor: scheme.primary,
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
+            body: viewModel.deviceList.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.inbox_outlined,
+                            size: 64, color: Colors.grey[400]),
+                        const SizedBox(height: 16),
+                        Text(
+                          lang.translate('device_monitor.no_data'),
+                          style:
+                              TextStyle(fontSize: 16, color: Colors.grey[600]),
+                        ),
+                      ],
+                    ),
+                  )
+                : Column(
+                    children: [
+                      _buildStatusBar(context, viewModel),
+                      Expanded(
+                        child: ListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          itemCount: viewModel.deviceList.length,
+                          itemBuilder: (context, index) => RawDeviceCardWidget(
+                            device: viewModel.deviceList[index],
+                            viewModel: viewModel,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
           );
         },
       ),
