@@ -80,7 +80,8 @@ Future<void> configureDependencies() async {
         configStorageProvider: sl<ConfigStorageProvider>(),
         userProvider: userProvider,
         runningSectionProvider: runningSectionProvider,
-        multiCommManager: multiCommManager),
+        multiCommManager: multiCommManager,
+        userConfigProvider: userConfigProvider),
   );
 
   // 其他需要异步初始化的 Provider
