@@ -119,71 +119,110 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
         builder: (context, viewModel, child) {
           final theme = Theme.of(context);
           final scheme = theme.colorScheme;
-
-          if (viewModel.deviceList.isEmpty) {
-            return Scaffold(
-              body: Center(
-                child: Text(lang.translate('device_monitor.no_data')),
-              ),
-            );
-          }
-
+          // 判断是否有多个子设备
+          final hasMultipleSubDevices = viewModel.deviceList.length > 1;
           return Scaffold(
             backgroundColor: theme.scaffoldBackgroundColor,
-            body: Stack(
-              children: [
-                // 背景装饰
-                Positioned(
-                  top: -150,
-                  left: -100,
-                  child: Container(
-                    width: 400,
-                    height: 400,
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        colors: [
-                          scheme.primary.withValues(alpha: 0.08),
-                          Colors.transparent,
-                        ],
+            appBar: AppBar(
+              title: Text(lang.translate('device_monitor.title')),
+              //backgroundColor: theme.scaffoldBackgroundColor,
+              elevation: 0,
+              actions: [
+                // 只有在有多个子设备时才显示展开/折叠按钮
+                if (hasMultipleSubDevices)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: TextButton.icon(
+                      onPressed: viewModel.toggleAllCards,
+                      icon: Icon(
+                        viewModel.allCardsCollapsed
+                            ? Icons.unfold_more
+                            : Icons.unfold_less,
+                        size: 20,
+                      ),
+                      label: Text(
+                        viewModel.allCardsCollapsed
+                            ? lang.translate('device_monitor.expand_all')
+                            : lang.translate('device_monitor.collapse_all'),
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                      style: TextButton.styleFrom(
+                        foregroundColor: scheme.primary,
                       ),
                     ),
                   ),
-                ),
-                Positioned(
-                  bottom: -150,
-                  right: -100,
-                  child: Container(
-                    width: 400,
-                    height: 400,
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        colors: [
-                          scheme.tertiary.withOpacity(0.08),
-                          Colors.transparent,
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-
-                // 主体内容
-                Column(
-                  children: [
-                    _buildStatusBar(context, viewModel),
-                    Expanded(
-                      child: ListView.builder(
-                        itemCount: viewModel.deviceList.length,
-                        itemBuilder: (context, index) => DeviceCardWidget(
-                          device: viewModel.deviceList[index],
-                          viewModel: viewModel,
-                          pulseAnimation: _pulseAnimation,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
               ],
             ),
+            body: viewModel.deviceList.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.inbox_outlined,
+                            size: 64, color: Colors.grey[400]),
+                        const SizedBox(height: 16),
+                        Text(
+                          lang.translate('device_monitor.no_data'),
+                          style:
+                              TextStyle(fontSize: 16, color: Colors.grey[600]),
+                        ),
+                      ],
+                    ),
+                  )
+                : Stack(
+                    children: [
+                      // 背景装饰
+                      Positioned(
+                        top: -150,
+                        left: -100,
+                        child: Container(
+                          width: 400,
+                          height: 400,
+                          decoration: BoxDecoration(
+                            gradient: RadialGradient(
+                              colors: [
+                                scheme.primary.withValues(alpha: 0.08),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        bottom: -150,
+                        right: -100,
+                        child: Container(
+                          width: 400,
+                          height: 400,
+                          decoration: BoxDecoration(
+                            gradient: RadialGradient(
+                              colors: [
+                                scheme.tertiary.withOpacity(0.08),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      // 主体内容
+                      Column(
+                        children: [
+                          _buildStatusBar(context, viewModel),
+                          Expanded(
+                            child: ListView.builder(
+                              itemCount: viewModel.deviceList.length,
+                              itemBuilder: (context, index) => DeviceCardWidget(
+                                device: viewModel.deviceList[index],
+                                viewModel: viewModel,
+                                pulseAnimation: _pulseAnimation,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
           );
         },
       ),
