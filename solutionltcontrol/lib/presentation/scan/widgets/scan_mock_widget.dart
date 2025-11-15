@@ -249,6 +249,7 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
           "deviceCode": selectedDeviceConfig?.deviceCode,
           "unitCode": selectedUnitConfig?.unitCode,
         },
+        showName: selectedDeviceConfig?.deviceName ?? 'Mock Device',
       );
 
       debugPrint('[_ScanMockWidgetState] Adding manager to multi...');

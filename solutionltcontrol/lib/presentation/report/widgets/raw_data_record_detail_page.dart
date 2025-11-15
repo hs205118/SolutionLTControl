@@ -66,11 +66,10 @@ class RawDataRecordDetailPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Record UID: ${record.uid}',
+            Text(record.showName ?? record.uid,
                 style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
-            Text(
-                'Created At: ${record.createTime?.toString().substring(0, 19) ?? ''}'),
+            Text(record.createTime?.toString().substring(0, 19) ?? ''),
             const Divider(height: 24),
             Expanded(
               child: Container(

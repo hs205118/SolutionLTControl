@@ -20,7 +20,7 @@ class RawDataFullscreenPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('原始数据 - $deviceName'),
+        title: Text(deviceName),
         elevation: 1,
       ),
       body: Padding(

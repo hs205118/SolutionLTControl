@@ -196,7 +196,7 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
           },
         ),
         title: Text(
-          '${lang.translate('raw_data_report.record_prefix')}: ${item.uid}', // 新增多语言键
+          item.showName ?? item.uid, // 新增多语言键
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
         ),
         subtitle: Padding(

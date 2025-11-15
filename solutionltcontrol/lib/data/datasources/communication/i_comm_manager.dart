@@ -90,6 +90,8 @@ abstract class ICommManager {
   ///用于后面推送的事件去关联具体哪个对象
   String getDeviceId();
 
+  String getShowName();
+
   /// 如果该 manager 有向外统一事件（例如 server 层整合），也可以提供
   /// Stream<ConnectionData> get aggregatedData;
   ///

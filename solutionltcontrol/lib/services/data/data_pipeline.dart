@@ -45,6 +45,7 @@ class DataPipeline {
         debugPrint("不是接收状态丢弃数据包");
         return;
       }
+      cd.showName = vCurMgr.getShowName();
 
       if (userConfigProvider.getUseLiteMode()) {
         vCurMgr.setLastConnectionData(cd);
@@ -90,6 +91,7 @@ class DataPipeline {
           p.deviceName = vDevice.deviceName;
           p.unitName = vUnit.unitName;
           p.material = vUnit.material;
+          p.showName = vCurMgr.getShowName();
 
           //缓存最后一次数据包方便后面拿到code等信息
           vCurMgr.setLastPacket(p);

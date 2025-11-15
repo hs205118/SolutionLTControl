@@ -27,6 +27,7 @@ class ConnectionData {
   final String connectionId;
   final List<int> bytes;
   final DateTime timestamp;
+  String showName = '';
 
   ConnectionData({
     required this.connectionId,
