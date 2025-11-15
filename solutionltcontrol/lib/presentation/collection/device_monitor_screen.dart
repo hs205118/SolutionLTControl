@@ -42,23 +42,12 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
     BuildContext context,
     DeviceMonitorViewModel viewModel,
   ) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final lang = context.watch<DownloadLanguageProvider>();
-    final hasMultipleSubDevices = viewModel.deviceList.length > 1;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 40, 16, 16),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            lang.translate('device_monitor.title'),
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: scheme.onSurface,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          if (hasMultipleSubDevices) _buildToggleAllButton(context, viewModel),
+          _buildToggleAllButton(context, viewModel),
         ],
       ),
     );
@@ -119,6 +108,8 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
         builder: (context, viewModel, child) {
           final theme = Theme.of(context);
           final scheme = theme.colorScheme;
+          final hasMultipleSubDevices = viewModel.deviceList.length > 1;
+
           return Scaffold(
             backgroundColor: theme.scaffoldBackgroundColor,
             appBar: AppBar(
@@ -181,7 +172,8 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
                       // 主体内容
                       Column(
                         children: [
-                          _buildStatusBar(context, viewModel),
+                          if (hasMultipleSubDevices)
+                            _buildStatusBar(context, viewModel),
                           Expanded(
                             child: ListView.builder(
                               itemCount: viewModel.deviceList.length,
