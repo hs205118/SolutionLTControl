@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:solutionltcontrol/app.dart';
 import 'package:solutionltcontrol/core/di/injection.dart' as di;
+import 'package:solutionltcontrol/custom_loading_animation.dart';
 import 'package:solutionltcontrol/error_app.dart';
 
 import 'config/download_language_provider.dart' show DownloadLanguageProvider;
@@ -52,8 +53,8 @@ class _AppInitializerState extends State<AppInitializer> {
   Widget build(BuildContext context) {
     final DownloadLanguageProvider? lang =
         GetIt.I.isRegistered<DownloadLanguageProvider>()
-        ? GetIt.I<DownloadLanguageProvider>()
-        : null; // 多语言提供者
+            ? GetIt.I<DownloadLanguageProvider>()
+            : null; // 多语言提供者
 
     return Scaffold(
       body: Stack(
@@ -75,11 +76,12 @@ class _AppInitializerState extends State<AppInitializer> {
           Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              SizedBox(
-                width: 160,
-                height: 160,
-                child: Image.asset('assets/images/loading.gif'),
-              ),
+              //SizedBox(
+              //  width: 160,
+              //  height: 160,
+              //  child: Image.asset('assets/images/loading.gif'),
+              //),
+              const CoolerLoadingAnimation(),
               const SizedBox(height: 32),
               const SizedBox(
                 width: 36,
