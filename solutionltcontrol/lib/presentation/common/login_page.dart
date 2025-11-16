@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/presentation/common/user_utils.dart';
+import 'package:solutionltcontrol/services/data/data_database_storage.dart';
 import '../../../config/app_config.dart';
 import '../../config/download_language_provider.dart';
 import 'register_page.dart';
@@ -26,7 +27,7 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _login() async {
     final lang = context.read<DownloadLanguageProvider>();
-    //final userConfigProvider = context.read<UserConfigProvider>();
+    final databaseDataStorage = context.read<DatabaseDataStorage>();
 
     setState(() {
       _isLoading = true;
@@ -54,6 +55,10 @@ class _LoginPageState extends State<LoginPage> {
 
           // 切换到“当前用户”的配置作用域
           await applyUserScope();
+
+          //把匿名的数据全部同步到当前用户
+          await databaseDataStorage
+              .transferAnonymousDataToUser(data['UserName']);
 
           ScaffoldMessenger.of(
             context,

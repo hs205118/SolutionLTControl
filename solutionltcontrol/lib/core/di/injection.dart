@@ -148,9 +148,9 @@ Future<void> configureDependencies() async {
   Log.d("Theme initialized. index=${themeProvider.themeIndex}", tag: "DI");
 
   if (userProvider.isLoggedIn) {
-    registerSyncService(userProvider.username);
-    sl<SyncService>().syncAll();
-    debugPrint(
-        "[main] App startup: Logged in user found, starting initial sync.");
+    //registerSyncService(userProvider.username);
+    //sl<SyncService>().syncAll();
+    //debugPrint(
+    //   "[main] App startup: Logged in user found, starting initial sync.");
   }
 }

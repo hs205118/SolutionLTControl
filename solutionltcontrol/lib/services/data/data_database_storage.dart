@@ -183,6 +183,10 @@ class DatabaseDataStorage implements BaseDataStorage {
     }
   }
 
+  Future<int> transferAnonymousDataToUser(String userName) async {
+    return await _db.transferAnonymousDataToUser(userName);
+  }
+
   // 获取最近一次状态为0的巡检记录
   @override
   Future<DataInspectionRecordEntity?>
