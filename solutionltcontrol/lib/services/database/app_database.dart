@@ -412,7 +412,8 @@ class AppDatabase {
   /// 用户登录时，将未登录用户（userName为空）的数据转移到当前用户
   Future<int> transferAnonymousDataToUser(String userName) async {
     if (userName.isEmpty) {
-      throw ArgumentError('userName 不能为空');
+      //throw ArgumentError('userName 不能为空');
+      return 0;
     }
 
     final db = await database;
