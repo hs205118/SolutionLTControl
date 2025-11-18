@@ -6,6 +6,7 @@ import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/services/api/api_client.dart';
 import 'package:solutionltcontrol/services/database/app_database.dart';
+import 'package:solutionltcontrol/services/sync/data_sync_service.dart';
 import 'package:solutionltcontrol/services/sync/sync_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -148,6 +149,8 @@ Future<void> configureDependencies() async {
   Log.d("Theme initialized. index=${themeProvider.themeIndex}", tag: "DI");
 
   if (userProvider.isLoggedIn) {
+    final syncService = DataSyncService();
+    await syncService.initialize(userName: null);
     //registerSyncService(userProvider.username);
     //sl<SyncService>().syncAll();
     //debugPrint(

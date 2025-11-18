@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart';
 import 'package:solutionltcontrol/data/entity/raw_data_collection_packet_entity.dart';
 import 'package:solutionltcontrol/data/entity/raw_data_collection_record_entity.dart';
+import 'package:solutionltcontrol/data/entity/sync_log_entity.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../../data/entity/data_collection_packet_entity.dart';
@@ -181,6 +182,26 @@ class AppDatabase {
       )
     ''');
 
+    // 创建同步日志表
+    await db.execute('''
+    CREATE TABLE SyncLog(
+      uid TEXT PRIMARY KEY,
+      createTime TEXT,
+      updateTime TEXT,
+      deleteFlag INTEGER DEFAULT 0,
+      syncTime TEXT,
+      syncType TEXT,
+      tableName TEXT,
+      recordCount INTEGER,
+      status TEXT,
+      errorMessage TEXT,
+      userName TEXT,
+      deviceId TEXT,
+      durationMs INTEGER,
+      details TEXT
+    )
+  ''');
+
     // 创建索引以提升查询性能
     await _createIndexes(db);
   }
@@ -247,6 +268,17 @@ class AppDatabase {
       CREATE INDEX IF NOT EXISTS idx_inspection_record_composite 
       ON DataInspectionRecord(deleteFlag, dataStatus, inspectionTime DESC)
     ''');
+
+    // 创建索引
+    await db.execute('''
+    CREATE INDEX IF NOT EXISTS idx_sync_log_time 
+    ON SyncLog(syncTime DESC)
+  ''');
+
+    await db.execute('''
+    CREATE INDEX IF NOT EXISTS idx_sync_log_type 
+    ON SyncLog(syncType, tableName)
+  ''');
   }
 
   /// 数据库升级处理
@@ -2040,6 +2072,192 @@ class AppDatabase {
         whereArgs: [inspectionId],
       );
     });
+  }
+
+  // 添加同步日志相关方法
+  /// 插入同步日志
+  Future<int> insertSyncLog(SyncLogEntity entity) async {
+    return await insert('SyncLog', entity.toMap());
+  }
+
+  /// 查询同步日志
+  Future<List<SyncLogEntity>> querySyncLogs({
+    DateTime? startTime,
+    DateTime? endTime,
+    String? syncType,
+    String? tableName,
+    String? userName,
+    int page = 0,
+    int pageSize = 20,
+  }) async {
+    List<String> conditions = [];
+    List<dynamic> args = [];
+
+    if (startTime != null) {
+      conditions.add('syncTime >= ?');
+      args.add(startTime.toIso8601String());
+    }
+
+    if (endTime != null) {
+      conditions.add('syncTime <= ?');
+      args.add(endTime.toIso8601String());
+    }
+
+    if (syncType != null && syncType.isNotEmpty) {
+      conditions.add('syncType = ?');
+      args.add(syncType);
+    }
+
+    if (tableName != null && tableName.isNotEmpty) {
+      conditions.add('tableName = ?');
+      args.add(tableName);
+    }
+
+    if (userName != null && userName.isNotEmpty) {
+      conditions.add('userName = ?');
+      args.add(userName);
+    }
+
+    final where = conditions.isNotEmpty ? conditions.join(' AND ') : null;
+    final offset = page * pageSize;
+
+    final maps = await query(
+      'SyncLog',
+      where: where,
+      whereArgs: args.isNotEmpty ? args : null,
+      orderBy: 'syncTime DESC',
+      limit: pageSize,
+      offset: offset,
+    );
+
+    return maps.map((map) => SyncLogEntity.fromMap(map)).toList();
+  }
+
+  /// 获取同步日志总数
+  Future<int> getSyncLogsCount({
+    DateTime? startTime,
+    DateTime? endTime,
+    String? syncType,
+    String? tableName,
+    String? userName,
+  }) async {
+    List<String> conditions = [];
+    List<dynamic> args = [];
+
+    if (startTime != null) {
+      conditions.add('syncTime >= ?');
+      args.add(startTime.toIso8601String());
+    }
+
+    if (endTime != null) {
+      conditions.add('syncTime <= ?');
+      args.add(endTime.toIso8601String());
+    }
+
+    if (syncType != null && syncType.isNotEmpty) {
+      conditions.add('syncType = ?');
+      args.add(syncType);
+    }
+
+    if (tableName != null && tableName.isNotEmpty) {
+      conditions.add('tableName = ?');
+      args.add(tableName);
+    }
+
+    if (userName != null && userName.isNotEmpty) {
+      conditions.add('userName = ?');
+      args.add(userName);
+    }
+
+    final where = conditions.isNotEmpty ? conditions.join(' AND ') : null;
+    final whereClause = where ?? '1=1';
+
+    final db = await database;
+    final result = await db.rawQuery(
+      'SELECT COUNT(*) as count FROM SyncLog WHERE $whereClause',
+      args.isNotEmpty ? args : null,
+    );
+
+    return Sqflite.firstIntValue(result) ?? 0;
+  }
+
+  /// 获取最后同步时间
+  Future<DateTime?> getLastSyncTime(String tableName, String syncType) async {
+    final maps = await query(
+      'SyncLog',
+      where: 'tableName = ? AND syncType = ? AND status = ?',
+      whereArgs: [tableName, syncType, 'Success'],
+      orderBy: 'syncTime DESC',
+      limit: 1,
+    );
+
+    if (maps.isNotEmpty) {
+      return DateTime.parse(maps.first['syncTime'] as String);
+    }
+    return null;
+  }
+
+  /// 清理旧的同步日志
+  Future<int> clearOldSyncLogs({int days = 30}) async {
+    final cutoffDate = DateTime.now().subtract(Duration(days: days));
+    return await delete(
+      'SyncLog',
+      where: 'syncTime < ?',
+      whereArgs: [cutoffDate.toIso8601String()],
+    );
+  }
+
+  /// 获取同步统计信息
+  Future<Map<String, dynamic>> getSyncStats({String? userName}) async {
+    final db = await database;
+    Map<String, dynamic> stats = {};
+
+    // 上传统计
+    final uploadResult = await db.rawQuery('''
+      SELECT COUNT(*) as count, SUM(recordCount) as total
+      FROM SyncLog 
+      WHERE syncType = 'Upload' AND status = 'Success'
+      ${userName != null ? "AND userName = ?" : ""}
+    ''', userName != null ? [userName] : null);
+
+    stats['upload_count'] = Sqflite.firstIntValue(uploadResult) ?? 0;
+    stats['upload_records'] = uploadResult.first['total'] ?? 0;
+
+    // 下载统计
+    final downloadResult = await db.rawQuery('''
+      SELECT COUNT(*) as count, SUM(recordCount) as total
+      FROM SyncLog 
+      WHERE syncType = 'Download' AND status = 'Success'
+      ${userName != null ? "AND userName = ?" : ""}
+    ''', userName != null ? [userName] : null);
+
+    stats['download_count'] = Sqflite.firstIntValue(downloadResult) ?? 0;
+    stats['download_records'] = downloadResult.first['total'] ?? 0;
+
+    // 失败统计
+    final failedResult = await db.rawQuery('''
+      SELECT COUNT(*) as count
+      FROM SyncLog 
+      WHERE status = 'Failed'
+      ${userName != null ? "AND userName = ?" : ""}
+    ''', userName != null ? [userName] : null);
+
+    stats['failed_count'] = Sqflite.firstIntValue(failedResult) ?? 0;
+
+    // 最后同步时间
+    final lastSyncResult = await db.query(
+      'SyncLog',
+      where: userName != null ? 'userName = ?' : null,
+      whereArgs: userName != null ? [userName] : null,
+      orderBy: 'syncTime DESC',
+      limit: 1,
+    );
+
+    if (lastSyncResult.isNotEmpty) {
+      stats['last_sync_time'] = lastSyncResult.first['syncTime'];
+    }
+
+    return stats;
   }
 
   /// 清理已标记删除的数据（硬删除）
