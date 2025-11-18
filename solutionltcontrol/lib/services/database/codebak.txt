@@ -1,0 +1,374 @@
+// ...existing code...
+
+  // ==================== 数据采集记录同步相关方法 ====================
+
+  /// 获取未同步的数据采集记录
+  Future<List<DataCollectionRecordEntity>> getUnsyncedCollectionRecords(
+      String? userName) async {
+    List<String> conditions = ['syncStatus = ?', 'dataStatus = ?'];
+    List<dynamic> args = [0, 1]; // syncStatus=0(未同步), dataStatus=1(已完成)
+
+    if (userName != null && userName.isNotEmpty) {
+      conditions.add('userName = ?');
+      args.add(userName);
+    }
+
+    final maps = await query(
+      'DataCollectionRecord',
+      where: conditions.join(' AND '),
+      whereArgs: args,
+    );
+
+    return maps.map((map) => DataCollectionRecordEntity.fromMap(map)).toList();
+  }
+
+  /// 标记数据采集记录为已同步
+  Future<int> markCollectionRecordAsSynced(String uid, String? serverTime) async {
+    return await update(
+      'DataCollectionRecord',
+      {
+        'syncStatus': 1,
+        'serverUpdateTime': serverTime ?? DateTime.now().toIso8601String(),
+      },
+      where: 'uid = ?',
+      whereArgs: [uid],
+    );
+  }
+
+  /// 从服务器同步数据采集记录（插入或更新）
+  Future<void> syncCollectionRecordsFromServer(
+      List<DataCollectionRecordEntity> records) async {
+    final db = await database;
+    final batch = db.batch();
+
+    for (var record in records) {
+      // 检查记录是否存在
+      final existing = await query(
+        'DataCollectionRecord',
+        where: 'uid = ?',
+        whereArgs: [record.uid],
+      );
+
+      if (existing.isEmpty) {
+        // 插入新记录
+        batch.insert('DataCollectionRecord', record.toMap());
+      } else {
+        // 更新现有记录（服务器时间优先）
+        final existingTime = DateTime.parse(existing.first['updateTime'] as String);
+        if (record.updateTime.isAfter(existingTime)) {
+          batch.update(
+            'DataCollectionRecord',
+            record.toMap(),
+            where: 'uid = ?',
+            whereArgs: [record.uid],
+          );
+        }
+      }
+
+      // 同步 packets
+      if (record.packets != null) {
+        // 删除旧的 packets
+        batch.delete(
+          'DataCollectionPacket',
+          where: 'recordId = ?',
+          whereArgs: [record.uid],
+        );
+
+        // 插入新的 packets
+        for (var packet in record.packets!) {
+          batch.insert('DataCollectionPacket', packet.toMap());
+        }
+      }
+    }
+
+    await batch.commit(noResult: true);
+  }
+
+  /// 同步删除的数据采集记录
+  Future<void> syncDeletedCollectionRecords(List<String> uids) async {
+    if (uids.isEmpty) return;
+
+    await update(
+      'DataCollectionRecord',
+      {
+        'isDeleted': 1,
+        'updateTime': DateTime.now().toIso8601String(),
+      },
+      where: 'uid IN (${List.filled(uids.length, '?').join(', ')})',
+      whereArgs: uids,
+    );
+  }
+
+  // ==================== 原始数据采集记录同步相关方法 ====================
+
+  /// 获取未同步的原始数据采集记录
+  Future<List<RawDataCollectionRecordEntity>> getUnsyncedRawCollectionRecords(
+      String? userName) async {
+    List<String> conditions = ['syncStatus = ?', 'dataStatus = ?'];
+    List<dynamic> args = [0, 1];
+
+    if (userName != null && userName.isNotEmpty) {
+      conditions.add('userName = ?');
+      args.add(userName);
+    }
+
+    final maps = await query(
+      'RawDataCollectionRecord',
+      where: conditions.join(' AND '),
+      whereArgs: args,
+    );
+
+    return maps.map((map) => RawDataCollectionRecordEntity.fromMap(map)).toList();
+  }
+
+  /// 标记原始数据采集记录为已同步
+  Future<int> markRawCollectionRecordAsSynced(String uid, String? serverTime) async {
+    return await update(
+      'RawDataCollectionRecord',
+      {
+        'syncStatus': 1,
+        'serverUpdateTime': serverTime ?? DateTime.now().toIso8601String(),
+      },
+      where: 'uid = ?',
+      whereArgs: [uid],
+    );
+  }
+
+  /// 从服务器同步原始数据采集记录
+  Future<void> syncRawCollectionRecordsFromServer(
+      List<RawDataCollectionRecordEntity> records) async {
+    final db = await database;
+    final batch = db.batch();
+
+    for (var record in records) {
+      final existing = await query(
+        'RawDataCollectionRecord',
+        where: 'uid = ?',
+        whereArgs: [record.uid],
+      );
+
+      if (existing.isEmpty) {
+        batch.insert('RawDataCollectionRecord', record.toMap());
+      } else {
+        final existingTime = DateTime.parse(existing.first['updateTime'] as String);
+        if (record.updateTime.isAfter(existingTime)) {
+          batch.update(
+            'RawDataCollectionRecord',
+            record.toMap(),
+            where: 'uid = ?',
+            whereArgs: [record.uid],
+          );
+        }
+      }
+
+      if (record.packets != null) {
+        batch.delete(
+          'RawDataCollectionPacket',
+          where: 'recordId = ?',
+          whereArgs: [record.uid],
+        );
+
+        for (var packet in record.packets!) {
+          batch.insert('RawDataCollectionPacket', packet.toMap());
+        }
+      }
+    }
+
+    await batch.commit(noResult: true);
+  }
+
+  /// 同步删除的原始数据采集记录
+  Future<void> syncDeletedRawCollectionRecords(List<String> uids) async {
+    if (uids.isEmpty) return;
+
+    await update(
+      'RawDataCollectionRecord',
+      {
+        'isDeleted': 1,
+        'updateTime': DateTime.now().toIso8601String(),
+      },
+      where: 'uid IN (${List.filled(uids.length, '?').join(', ')})',
+      whereArgs: uids,
+    );
+  }
+
+  // ==================== 巡检记录同步相关方法 ====================
+
+  /// 获取未同步的巡检记录
+  Future<List<DataInspectionRecordEntity>> getUnsyncedInspectionRecords(
+      String? userName) async {
+    List<String> conditions = ['syncStatus = ?', 'dataStatus = ?'];
+    List<dynamic> args = [0, 1];
+
+    if (userName != null && userName.isNotEmpty) {
+      conditions.add('userName = ?');
+      args.add(userName);
+    }
+
+    final maps = await query(
+      'DataInspectionRecord',
+      where: conditions.join(' AND '),
+      whereArgs: args,
+    );
+
+    return maps.map((map) => DataInspectionRecordEntity.fromMap(map)).toList();
+  }
+
+  /// 标记巡检记录为已同步
+  Future<int> markInspectionRecordAsSynced(String uid, String? serverTime) async {
+    return await update(
+      'DataInspectionRecord',
+      {
+        'syncStatus': 1,
+        'serverUpdateTime': serverTime ?? DateTime.now().toIso8601String(),
+      },
+      where: 'uid = ?',
+      whereArgs: [uid],
+    );
+  }
+
+  /// 从服务器同步巡检记录
+  Future<void> syncInspectionRecordsFromServer(
+      List<DataInspectionRecordEntity> records) async {
+    final db = await database;
+    final batch = db.batch();
+
+    for (var record in records) {
+      final existing = await query(
+        'DataInspectionRecord',
+        where: 'uid = ?',
+        whereArgs: [record.uid],
+      );
+
+      if (existing.isEmpty) {
+        batch.insert('DataInspectionRecord', record.toMap());
+      } else {
+        final existingTime = DateTime.parse(existing.first['updateTime'] as String);
+        if (record.updateTime != null && record.updateTime!.isAfter(existingTime)) {
+          batch.update(
+            'DataInspectionRecord',
+            record.toMap(),
+            where: 'uid = ?',
+            whereArgs: [record.uid],
+          );
+        }
+      }
+
+      // 同步测试点和数据包
+      if (record.points != null) {
+        batch.delete(
+          'DataInspectionPoint',
+          where: 'recordId = ?',
+          whereArgs: [record.uid],
+        );
+
+        for (var point in record.points!) {
+          batch.insert('DataInspectionPoint', point.toMap());
+
+          if (point.packets != null) {
+            batch.delete(
+              'DataInspectionPacket',
+              where: 'pointId = ?',
+              whereArgs: [point.uid],
+            );
+
+            for (var packet in point.packets!) {
+              batch.insert('DataInspectionPacket', packet.toMap());
+            }
+          }
+        }
+      }
+    }
+
+    await batch.commit(noResult: true);
+  }
+
+  /// 同步删除的巡检记录
+  Future<void> syncDeletedInspectionRecords(List<String> uids) async {
+    if (uids.isEmpty) return;
+
+    await update(
+      'DataInspectionRecord',
+      {
+        'isDeleted': 1,
+        'updateTime': DateTime.now().toIso8601String(),
+      },
+      where: 'uid IN (${List.filled(uids.length, '?').join(', ')})',
+      whereArgs: uids,
+    );
+  }
+
+  /// 获取未同步的已删除记录ID列表
+  Future<List<String>> getUnsyncedDeletedRecordUids(String? userName) async {
+    List<String> allUids = [];
+
+    // 数据采集记录
+    final collectionMaps = await query(
+      'DataCollectionRecord',
+      columns: ['uid'],
+      where: userName != null
+          ? 'isDeleted = ? AND syncStatus = ? AND userName = ?'
+          : 'isDeleted = ? AND syncStatus = ?',
+      whereArgs: userName != null ? [1, 0, userName] : [1, 0],
+    );
+    allUids.addAll(collectionMaps.map((m) => m['uid'] as String));
+
+    // 原始数据采集记录
+    final rawMaps = await query(
+      'RawDataCollectionRecord',
+      columns: ['uid'],
+      where: userName != null
+          ? 'isDeleted = ? AND syncStatus = ? AND userName = ?'
+          : 'isDeleted = ? AND syncStatus = ?',
+      whereArgs: userName != null ? [1, 0, userName] : [1, 0],
+    );
+    allUids.addAll(rawMaps.map((m) => m['uid'] as String));
+
+    // 巡检记录
+    final inspectionMaps = await query(
+      'DataInspectionRecord',
+      columns: ['uid'],
+      where: userName != null
+          ? 'isDeleted = ? AND syncStatus = ? AND userName = ?'
+          : 'isDeleted = ? AND syncStatus = ?',
+      whereArgs: userName != null ? [1, 0, userName] : [1, 0],
+    );
+    allUids.addAll(inspectionMaps.map((m) => m['uid'] as String));
+
+    return allUids;
+  }
+
+  /// 标记记录为已同步（用于删除记录）
+  Future<void> markRecordsAsSynced(List<String> uids) async {
+    if (uids.isEmpty) return;
+
+    final db = await database;
+    final batch = db.batch();
+
+    final placeholders = List.filled(uids.length, '?').join(', ');
+
+    batch.update(
+      'DataCollectionRecord',
+      {'syncStatus': 1},
+      where: 'uid IN ($placeholders)',
+      whereArgs: uids,
+    );
+
+    batch.update(
+      'RawDataCollectionRecord',
+      {'syncStatus': 1},
+      where: 'uid IN ($placeholders)',
+      whereArgs: uids,
+    );
+
+    batch.update(
+      'DataInspectionRecord',
+      {'syncStatus': 1},
+      where: 'uid IN ($placeholders)',
+      whereArgs: uids,
+    );
+
+    await batch.commit(noResult: true);
+  }
+
+  // ...existing code...
