@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/data/entity/sync_log_entity.dart';
 import 'package:uuid/uuid.dart';
 import 'package:device_info_plus/device_info_plus.dart';
@@ -14,11 +15,13 @@ import '../database/app_database.dart';
 
 /// 数据同步服务
 class DataSyncService {
+  UserProvider? _userProvider;
+
   static final DataSyncService _instance = DataSyncService._internal();
   factory DataSyncService() => _instance;
   DataSyncService._internal();
 
-  final AppDatabase _db = AppDatabase();
+  final AppDatabase db = AppDatabase();
 
   Timer? _uploadTimer;
   Timer? _downloadTimer;
@@ -51,7 +54,9 @@ class DataSyncService {
   }
 
   /// 初始化同步服务（应用启动时调用）
-  Future<void> initialize({String? userName}) async {
+  Future<void> initialize(
+      {String? userName, UserProvider? userProvider}) async {
+    _userProvider = userProvider;
     debugPrint('初始化数据同步服务...');
 
     // 启动时立即执行一次下载同步
@@ -61,7 +66,7 @@ class DataSyncService {
     _startUploadTimer(userName);
 
     // 清理超过30天的同步日志
-    await _db.clearOldSyncLogs(days: 30);
+    await db.clearOldSyncLogs(days: 30);
   }
 
   /// 停止同步服务
@@ -133,10 +138,10 @@ class DataSyncService {
 
       // 4. 同步删除记录
       onProgress?.call('正在同步删除记录...');
-      final deletedUids = await _db.getUnsyncedDeletedRecordUids(userName);
+      final deletedUids = await db.getUnsyncedDeletedRecordUids(userName);
       if (deletedUids.isNotEmpty) {
         await _notifyServerDeletedRecords(deletedUids);
-        await _db.markRecordsAsSynced(deletedUids);
+        await db.markRecordsAsSynced(deletedUids);
       }
 
       final duration = DateTime.now().difference(startTime);
@@ -283,7 +288,7 @@ class DataSyncService {
     List<String> errors = [];
 
     try {
-      final records = await _db.getUnsyncedCollectionRecords(userName);
+      final records = await db.getUnsyncedCollectionRecords(userName);
 
       if (records.isEmpty) {
         return TableSyncResult(uploadedCount: 0, errors: []);
@@ -296,7 +301,7 @@ class DataSyncService {
 
         // 为每条记录加载关联的 packets
         for (var record in batch) {
-          record.packets = await _db.getDataCollectionPacketsById(record.uid);
+          record.packets = await db.getDataCollectionPacketsById(record.uid);
         }
 
         try {
@@ -305,7 +310,7 @@ class DataSyncService {
           if (response['success'] == true) {
             // 标记为已同步
             for (var record in batch) {
-              await _db.markCollectionRecordAsSynced(
+              await db.markCollectionRecordAsSynced(
                 record.uid,
                 response['serverTime'],
               );
@@ -357,10 +362,10 @@ class DataSyncService {
           url,
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer ${_config.token}',
+            'Authorization': 'Bearer ${_userProvider?.token}',
           },
           body: jsonEncode({
-            'records': records.map((r) => r.toJson()).toList(),
+            'records': records.map((r) => r.toMap()).toList(),
             'syncRequest': {
               'userName': userName,
               'deviceId': devId,
@@ -383,7 +388,7 @@ class DataSyncService {
     List<String> errors = [];
 
     try {
-      final records = await _db.getUnsyncedRawCollectionRecords(userName);
+      final records = await db.getUnsyncedRawCollectionRecords(userName);
 
       if (records.isEmpty) {
         return TableSyncResult(uploadedCount: 0, errors: []);
@@ -394,8 +399,7 @@ class DataSyncService {
         final batch = records.skip(i).take(batchSize).toList();
 
         for (var record in batch) {
-          record.packets =
-              await _db.getRawDataCollectionPacketsById(record.uid);
+          record.packets = await db.getRawDataCollectionPacketsById(record.uid);
         }
 
         try {
@@ -403,7 +407,7 @@ class DataSyncService {
 
           if (response['success'] == true) {
             for (var record in batch) {
-              await _db.markRawCollectionRecordAsSynced(
+              await db.markRawCollectionRecordAsSynced(
                 record.uid,
                 response['serverTime'],
               );
@@ -447,10 +451,10 @@ class DataSyncService {
           url,
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer ${_config.token}',
+            'Authorization': 'Bearer ${_userProvider?.token}',
           },
           body: jsonEncode({
-            'records': records.map((r) => r.toJson()).toList(),
+            'records': records.map((r) => r.toMap()).toList(),
             'syncRequest': {
               'userName': userName,
               'deviceId': devId,
@@ -473,7 +477,7 @@ class DataSyncService {
     List<String> errors = [];
 
     try {
-      final records = await _db.getUnsyncedInspectionRecords(userName);
+      final records = await db.getUnsyncedInspectionRecords(userName);
 
       if (records.isEmpty) {
         return TableSyncResult(uploadedCount: 0, errors: []);
@@ -485,7 +489,7 @@ class DataSyncService {
 
         // 加载完整数据
         for (var record in batch) {
-          record.points = await _db.getDataInspectionPointsById(record.uid);
+          record.points = await db.getDataInspectionPointsById(record.uid);
         }
 
         try {
@@ -493,7 +497,7 @@ class DataSyncService {
 
           if (response['success'] == true) {
             for (var record in batch) {
-              await _db.markInspectionRecordAsSynced(
+              await db.markInspectionRecordAsSynced(
                 record.uid,
                 response['serverTime'],
               );
@@ -537,10 +541,10 @@ class DataSyncService {
           url,
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer ${_config.token}',
+            'Authorization': 'Bearer ${_userProvider?.token}',
           },
           body: jsonEncode({
-            'records': records.map((r) => r.toJson()).toList(),
+            'records': records.map((r) => r.toMap()).toList(),
             'syncRequest': {
               'userName': userName,
               'deviceId': devId,
@@ -564,7 +568,7 @@ class DataSyncService {
 
     try {
       // 获取最后同步时间
-      final lastSyncTime = await _db.getLastSyncTime(
+      final lastSyncTime = await db.getLastSyncTime(
         'DataCollectionRecord',
         'Download',
       );
@@ -596,11 +600,11 @@ class DataSyncService {
 
           if (detailsResponse['success'] == true) {
             final records = (detailsResponse['data'] as List)
-                .map((json) => DataCollectionRecordEntity.fromJson(json))
+                .map((json) => DataCollectionRecordEntity.fromMap(json))
                 .toList();
 
             // 3. 保存到本地数据库
-            await _db.syncCollectionRecordsFromServer(records);
+            await db.syncCollectionRecordsFromServer(records);
             downloadedCount += records.length;
           } else {
             errors.add('获取详情失败: ${detailsResponse['message']}');
@@ -645,7 +649,7 @@ class DataSyncService {
           url,
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer ${_config.token}',
+            'Authorization': 'Bearer ${_userProvider?.token}',
           },
           body: jsonEncode({
             'lastSyncTime': lastSyncTime?.toIso8601String(),
@@ -673,7 +677,7 @@ class DataSyncService {
           url,
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer ${_config.token}',
+            'Authorization': 'Bearer ${_userProvider?.token}',
           },
           body: jsonEncode(ids),
         )
@@ -712,13 +716,13 @@ class DataSyncService {
 
       // 在本地标记删除
       if (collectionDeleted.isNotEmpty) {
-        await _db.syncDeletedCollectionRecords(collectionDeleted);
+        await db.syncDeletedCollectionRecords(collectionDeleted);
       }
       if (rawCollectionDeleted.isNotEmpty) {
-        await _db.syncDeletedRawCollectionRecords(rawCollectionDeleted);
+        await db.syncDeletedRawCollectionRecords(rawCollectionDeleted);
       }
       if (inspectionDeleted.isNotEmpty) {
-        await _db.syncDeletedInspectionRecords(inspectionDeleted);
+        await db.syncDeletedInspectionRecords(inspectionDeleted);
       }
     } catch (e) {
       debugPrint('同步删除记录失败: $e');
@@ -728,7 +732,7 @@ class DataSyncService {
   Future<List<String>> _fetchDeletedIds(String type, String? userName) async {
     final url = Uri.parse(
         '${AppConfig.instance.urlServer}/api/sync/$type/getDeletedIds');
-    final lastSyncTime = await _db.getLastSyncTime(
+    final lastSyncTime = await db.getLastSyncTime(
       type == 'collection'
           ? 'DataCollectionRecord'
           : type == 'rawCollection'
@@ -743,7 +747,7 @@ class DataSyncService {
           url,
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer ${_config.token}',
+            'Authorization': 'Bearer ${_userProvider?.token}',
           },
           body: jsonEncode({
             'lastSyncTime': lastSyncTime?.toIso8601String(),
@@ -793,7 +797,7 @@ class DataSyncService {
       details: details,
     );
 
-    await _db.insertSyncLog(log);
+    await db.insertSyncLog(log);
   }
 
   /// 获取同步摘要信息
@@ -802,7 +806,7 @@ class DataSyncService {
       final url = Uri.parse('${AppConfig.instance.urlServer}/api/sync/summary');
       final response = await http.get(
         url.replace(queryParameters: {'userName': userName}),
-        headers: {'Authorization': 'Bearer ${_config.token}'},
+        headers: {'Authorization': 'Bearer ${_userProvider?.token}'},
       ).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
