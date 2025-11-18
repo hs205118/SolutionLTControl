@@ -150,7 +150,8 @@ Future<void> configureDependencies() async {
 
   if (userProvider.isLoggedIn) {
     final syncService = DataSyncService();
-    await syncService.initialize(userName: null);
+    await syncService.initialize(
+        userName: userProvider.username, userProvider: userProvider);
     //registerSyncService(userProvider.username);
     //sl<SyncService>().syncAll();
     //debugPrint(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/presentation/sync/widgets/sync_log_detail_page.dart';
 
 import '../../config/download_language_provider.dart';
 import '../../data/entity/sync_log_entity.dart';
@@ -40,7 +41,7 @@ class _SyncManagementPageState extends State<SyncManagementPage>
   Future<void> _loadData() async {
     try {
       final summaries = await _syncService.getSyncSummary();
-      final stats = await _syncService._db.getSyncStats();
+      final stats = await _syncService.db.getSyncStats();
 
       if (mounted) {
         setState(() {
@@ -524,7 +525,7 @@ class _SyncLogListViewState extends State<SyncLogListView> {
     });
 
     try {
-      final logs = await _syncService._db.querySyncLogs(
+      final logs = await _syncService.db.querySyncLogs(
         syncType: widget.syncType,
         page: 0,
         pageSize: 20,
@@ -554,7 +555,7 @@ class _SyncLogListViewState extends State<SyncLogListView> {
     });
 
     try {
-      final logs = await _syncService._db.querySyncLogs(
+      final logs = await _syncService.db.querySyncLogs(
         syncType: widget.syncType,
         page: _page + 1,
         pageSize: 20,
