@@ -121,6 +121,8 @@
     <Compile Include="Abstracts\IMenuService.Partial.cs" />
     <Compile Include="Abstracts\IOrderService.cs" />
     <Compile Include="Abstracts\IPageViewService.Partial.cs" />
+    <Compile Include="Abstracts\IRawDataCollectionPacketService.cs" />
+    <Compile Include="Abstracts\IRawDataCollectionRecordService.cs" />
     <Compile Include="Abstracts\IRoleMenuService.Partial.cs" />
     <Compile Include="Abstracts\IRoleService.Partial.cs" />
     <Compile Include="Abstracts\IService.cs" />
@@ -131,6 +133,7 @@
     </Compile>
     <Compile Include="Abstracts\IServiceBaseCommon.cs" />
     <Compile Include="Abstracts\ISettingConfigService.cs" />
+    <Compile Include="Abstracts\ISyncLogService.cs" />
     <Compile Include="Abstracts\IUserRoleService.Partial.cs" />
     <Compile Include="Abstracts\IUserService.cs" />
     <Compile Include="Abstracts\IUserService.Partial.cs" />
@@ -138,11 +141,14 @@
     <Compile Include="Abstracts\LoginLogService.Partial.cs" />
     <Compile Include="Abstracts\MenuService.Partial.cs" />
     <Compile Include="Abstracts\PageViewService.Partial.cs" />
+    <Compile Include="Abstracts\RawDataCollectionPacketService.cs" />
+    <Compile Include="Abstracts\RawDataCollectionRecordService.cs" />
     <Compile Include="Abstracts\RoleMenuService.Partial.cs" />
     <Compile Include="Abstracts\RoleService.Partial.cs" />
     <Compile Include="Abstracts\ServiceBase.cs" />
     <Compile Include="Abstracts\ServiceBaseCommon.cs" />
     <Compile Include="Abstracts\SettingConfigService.cs" />
+    <Compile Include="Abstracts\SyncLogService.cs" />
     <Compile Include="Abstracts\UserRoleService.Partial.cs" />
     <Compile Include="Abstracts\UserService.cs" />
     <Compile Include="Abstracts\UserService.Partial.cs" />
@@ -170,10 +176,14 @@
     <Compile Include="Dto\OrderDto.cs" />
     <Compile Include="Dto\PageViewDto.cs" />
     <Compile Include="Dto\QueryBase.cs" />
+    <Compile Include="Dto\RawDataCollectionRecordDto.cs" />
+    <Compile Include="Dto\RawDataCollectionPacketDto.cs" />
     <Compile Include="Dto\ResultDto.cs" />
     <Compile Include="Dto\RoleDto.cs" />
     <Compile Include="Dto\RoleMenuDto.cs" />
     <Compile Include="Dto\SettingConfigDto.cs" />
+    <Compile Include="Dto\SyncLogDto.cs" />
+    <Compile Include="Dto\SyncRequestDto.cs" />
     <Compile Include="Dto\UserDto.cs" />
     <Compile Include="Dto\UserRoleDto.cs" />
     <Compile Include="Enum\ClientStatus.cs" />
