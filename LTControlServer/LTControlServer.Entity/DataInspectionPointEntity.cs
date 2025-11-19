@@ -12,22 +12,23 @@ namespace LTControlServer.Entity
     /// </summary>
     public class DataInspectionPointEntity:BaseEntity
     {
-        /// <summary>
-        /// 巡检记录UId
-        /// </summary>
-        public string DataInspectionRecordUId { get; set; }
-        /// <summary>
-        /// 测试点名称
-        /// </summary>
-        public string PointName { get; set; }
-        /// <summary>
-        /// 测试点备注
-        /// </summary>
-        public string PointMark { get; set; }
+        public string DataInspectionRecordUId { get; set; } = string.Empty;
+        public string PointName { get; set; } = string.Empty;
+        public string PointMark { get; set; } = string.Empty;
+        public int PointOrder { get; set; } = 0;
+        public string ShowName { get; set; } = string.Empty;
+        public int? MtCode { get; set; }
+        public string MtName { get; set; } = string.Empty;
+        public int? UniteCode { get; set; }
+        public string UniteName { get; set; } = string.Empty;
 
-        /// <summary>
-        /// 测试点顺序，越大越靠后
-        /// </summary>
-        public int PointOrder { get; set; }
+        // 导航属性
+        public virtual DataInspectionRecordEntity DataInspectionRecord { get; set; }
+        public virtual ICollection<DataInspectionPacketEntity> Packets { get; set; }
+
+        public DataInspectionPointEntity()
+        {
+            Packets = new List<DataInspectionPacketEntity>();
+        }
     }
 }

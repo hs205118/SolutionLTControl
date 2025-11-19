@@ -13,10 +13,23 @@ namespace LTControlServer.Entity
     /// </summary>
     public class DataCollectionRecordEntity:BaseEntity
     {
-        /// <summary>
-        /// 这组数据在哪个分组下（必定有一个分组）
-        /// 而且这个分组必须是用户自己创建的
-        /// </summary>
-        public string DataCollectionClassificationUId { get; set; }
+        public string ShowName { get; set; } = string.Empty;
+        public int? MtCode { get; set; }
+        public string MtName { get; set; } = string.Empty;
+        public int? UniteCode { get; set; }
+        public string UniteName { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
+        public int DataStatus { get; set; } = 0;
+        public int SyncStatus { get; set; } = 0;
+        public DateTime? ServerUpdateTime { get; set; }
+
+        // 导航属性
+        public virtual ICollection<DataCollectionPacketEntity> Packets { get; set; }
+
+        public DataCollectionRecordEntity()
+        {
+            Packets = new List<DataCollectionPacketEntity>();
+            
+        }
     }
 }
