@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/presentation/common/user_utils.dart';
+import 'package:solutionltcontrol/presentation/sync/sync_management_page.dart';
 import 'widgets/setting_section_current_theme_dialog.dart';
 import 'widgets/upgrade_language_page.dart';
 import 'widgets/setting_config_page.dart';
@@ -449,6 +450,24 @@ class _ProfilePageState extends State<ProfilePage> {
             },
           );
         },
+      ),
+      // 点击整行可以进入同步记录。
+      onTap: () => _showDataSyncPage(languageProvider, userConfigProvider),
+    );
+  }
+
+  /// 导航到语言包下载/管理页面。
+  void _showDataSyncPage(DownloadLanguageProvider languageProvider,
+      UserConfigProvider userConfigProvider) async {
+    //如果当前不是启用同步状态则不做处理
+    bool bUseSync = await userConfigProvider.getSyncData();
+    if (!bUseSync) {
+      //没启用同步则这个点击无效
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => const SyncManagementPage(),
       ),
     );
   }
