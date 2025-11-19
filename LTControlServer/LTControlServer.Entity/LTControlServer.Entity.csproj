@@ -63,9 +63,12 @@
     <Compile Include="DataInspectionPacketEntity.cs" />
     <Compile Include="PageViewEntity.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="RawDataCollectionPacketEntity.cs" />
+    <Compile Include="RawDataCollectionRecordEntity.cs" />
     <Compile Include="RoleEntity.cs" />
     <Compile Include="RoleMenuEntity.cs" />
     <Compile Include="SettingConfigEntity.cs" />
+    <Compile Include="SyncLogEntity.cs" />
     <Compile Include="UserEntity.cs" />
     <Compile Include="UserRoleEntity.cs" />
   </ItemGroup>

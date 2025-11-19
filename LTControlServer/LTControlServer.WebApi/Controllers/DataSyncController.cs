@@ -1,4 +1,7 @@
-﻿using System;
+﻿using LTControlServer.Service.Abstracts;
+using LTControlServer.Service.Dto;
+using Newtonsoft.Json;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -6,7 +9,6 @@ using System.Linq.Expressions;
 using System.Net;
 using System.Net.Http;
 using System.Web.Http;
-using Newtonsoft.Json;
 
 /// <summary>
 /// 数据同步控制器
@@ -67,17 +69,18 @@ public class DataSyncController : ApiController
             // 如果提供了最后同步时间,只获取之后更新的记录
             if (request.LastSyncTime.HasValue)
             {
+                var lastSyncTime = request.LastSyncTime.Value;
                 whereExp = s => !s.IsDeleted &&
-                    (s.UpdateTime > request.LastSyncTime.Value ||
-                     s.ServerUpdateTime > request.LastSyncTime.Value);
+                    (s.UpdateTime > lastSyncTime || s.ServerUpdateTime > lastSyncTime);
             }
 
             // 用户过滤
             if (!string.IsNullOrEmpty(request.UserName))
             {
                 var userName = request.UserName;
-                whereExp = CombineExpressions(whereExp,
-                    s => s.UserName == userName || string.IsNullOrEmpty(s.UserName));
+                var currentExp = whereExp;
+                whereExp = s => currentExp.Compile()(s) &&
+                    (s.UserName == userName || string.IsNullOrEmpty(s.UserName));
             }
 
             var allRecords = _dataCollectionRecordService.Query(whereExp, o => o.CreateDateTime);
@@ -312,13 +315,15 @@ public class DataSyncController : ApiController
 
             if (request.LastSyncTime.HasValue)
             {
-                whereExp = s => s.IsDeleted && s.UpdateTime > request.LastSyncTime.Value;
+                var lastSyncTime = request.LastSyncTime.Value;
+                whereExp = s => s.IsDeleted && s.UpdateTime > lastSyncTime;
             }
 
             if (!string.IsNullOrEmpty(request.UserName))
             {
                 var userName = request.UserName;
-                whereExp = CombineExpressions(whereExp, s => s.UserName == userName);
+                var currentExp = whereExp;
+                whereExp = s => currentExp.Compile()(s) && s.UserName == userName;
             }
 
             var deletedIds = _dataCollectionRecordService.Query(whereExp, o => o.UpdateTime)
@@ -355,20 +360,24 @@ public class DataSyncController : ApiController
 
         try
         {
+            // 预热查询
+            _rawDataCollectionRecordService.Query(s => s.IsDeleted, o => o.Id);
+
             Expression<Func<RawDataCollectionRecordDto, bool>> whereExp = s => !s.IsDeleted;
 
             if (request.LastSyncTime.HasValue)
             {
+                var lastSyncTime = request.LastSyncTime.Value;
                 whereExp = s => !s.IsDeleted &&
-                    (s.UpdateTime > request.LastSyncTime.Value ||
-                     s.ServerUpdateTime > request.LastSyncTime.Value);
+                    (s.UpdateTime > lastSyncTime || s.ServerUpdateTime > lastSyncTime);
             }
 
             if (!string.IsNullOrEmpty(request.UserName))
             {
                 var userName = request.UserName;
-                whereExp = CombineExpressions(whereExp,
-                    s => s.UserName == userName || string.IsNullOrEmpty(s.UserName));
+                var currentExp = whereExp;
+                whereExp = s => currentExp.Compile()(s) &&
+                    (s.UserName == userName || string.IsNullOrEmpty(s.UserName));
             }
 
             var allRecords = _rawDataCollectionRecordService.Query(whereExp, o => o.CreateDateTime);
@@ -448,6 +457,11 @@ public class DataSyncController : ApiController
             syncLog.RecordCount = records.Count;
             syncLog.Status = "Success";
             syncLog.DurationMs = stopwatch.ElapsedMilliseconds;
+            syncLog.Details = JsonConvert.SerializeObject(new
+            {
+                RequestedIds = ids.Count,
+                ReturnedRecords = records.Count
+            });
             _syncLogService.Add(syncLog);
 
             return ReturnJson(new
@@ -544,6 +558,12 @@ public class DataSyncController : ApiController
             syncLog.Status = errors.Any() ? "Partial" : "Success";
             syncLog.ErrorMessage = errors.Any() ? string.Join("; ", errors) : null;
             syncLog.DurationMs = stopwatch.ElapsedMilliseconds;
+            syncLog.Details = JsonConvert.SerializeObject(new
+            {
+                NewCount = newCount,
+                UpdatedCount = updatedCount,
+                ErrorCount = errors.Count
+            });
             _syncLogService.Add(syncLog);
 
             return ReturnJson(new
@@ -582,13 +602,15 @@ public class DataSyncController : ApiController
 
             if (request.LastSyncTime.HasValue)
             {
-                whereExp = s => s.IsDeleted && s.UpdateTime > request.LastSyncTime.Value;
+                var lastSyncTime = request.LastSyncTime.Value;
+                whereExp = s => s.IsDeleted && s.UpdateTime > lastSyncTime;
             }
 
             if (!string.IsNullOrEmpty(request.UserName))
             {
                 var userName = request.UserName;
-                whereExp = CombineExpressions(whereExp, s => s.UserName == userName);
+                var currentExp = whereExp;
+                whereExp = s => currentExp.Compile()(s) && s.UserName == userName;
             }
 
             var deletedIds = _rawDataCollectionRecordService.Query(whereExp, o => o.UpdateTime)
@@ -625,24 +647,28 @@ public class DataSyncController : ApiController
 
         try
         {
+            // 预热查询
+            _dataInspectionRecordService.Query(s => s.IsDeleted, o => o.Id);
+
             Expression<Func<DataInspectionRecordDto, bool>> whereExp =
                 s => !s.IsDeleted && s.DataStatus == 1;
 
             if (request.LastSyncTime.HasValue)
             {
+                var lastSyncTime = request.LastSyncTime.Value;
                 whereExp = s => !s.IsDeleted && s.DataStatus == 1 &&
-                    (s.UpdateTime > request.LastSyncTime.Value ||
-                     s.ServerUpdateTime > request.LastSyncTime.Value);
+                    (s.UpdateTime > lastSyncTime || s.ServerUpdateTime > lastSyncTime);
             }
 
             if (!string.IsNullOrEmpty(request.UserName))
             {
                 var userName = request.UserName;
-                whereExp = CombineExpressions(whereExp,
-                    s => s.UserName == userName || string.IsNullOrEmpty(s.UserName));
+                var currentExp = whereExp;
+                whereExp = s => currentExp.Compile()(s) &&
+                    (s.UserName == userName || string.IsNullOrEmpty(s.UserName));
             }
 
-            var allRecords = _dataInspectionRecordService.Query(whereExp, o => o.InspectionTime);
+            var allRecords = _dataInspectionRecordService.Query(whereExp, o => o.InspectionTime ?? o.CreateDateTime);
             var totalCount = allRecords.Count;
 
             var ids = allRecords
@@ -655,6 +681,12 @@ public class DataSyncController : ApiController
             syncLog.RecordCount = ids.Count;
             syncLog.Status = "Success";
             syncLog.DurationMs = stopwatch.ElapsedMilliseconds;
+            syncLog.Details = JsonConvert.SerializeObject(new
+            {
+                TotalCount = totalCount,
+                Page = request.Page,
+                PageSize = request.PageSize
+            });
             _syncLogService.Add(syncLog);
 
             return ReturnJson(new SyncResponse<string>
@@ -665,7 +697,8 @@ public class DataSyncController : ApiController
                 CurrentPage = request.Page,
                 PageSize = request.PageSize,
                 HasMore = (request.Page + 1) * request.PageSize < totalCount,
-                ServerTime = DateTime.Now
+                ServerTime = DateTime.Now,
+                Message = $"成功获取 {ids.Count} 条记录ID"
             });
         }
         catch (Exception ex)
@@ -719,13 +752,19 @@ public class DataSyncController : ApiController
             syncLog.RecordCount = records.Count;
             syncLog.Status = "Success";
             syncLog.DurationMs = stopwatch.ElapsedMilliseconds;
+            syncLog.Details = JsonConvert.SerializeObject(new
+            {
+                RequestedIds = ids.Count,
+                ReturnedRecords = records.Count
+            });
             _syncLogService.Add(syncLog);
 
             return ReturnJson(new
             {
                 success = true,
                 data = records,
-                serverTime = DateTime.Now
+                serverTime = DateTime.Now,
+                message = $"成功获取 {records.Count} 条记录详情"
             });
         }
         catch (Exception ex)
@@ -835,6 +874,12 @@ public class DataSyncController : ApiController
             syncLog.Status = errors.Any() ? "Partial" : "Success";
             syncLog.ErrorMessage = errors.Any() ? string.Join("; ", errors) : null;
             syncLog.DurationMs = stopwatch.ElapsedMilliseconds;
+            syncLog.Details = JsonConvert.SerializeObject(new
+            {
+                NewCount = newCount,
+                UpdatedCount = updatedCount,
+                ErrorCount = errors.Count
+            });
             _syncLogService.Add(syncLog);
 
             return ReturnJson(new
@@ -844,7 +889,8 @@ public class DataSyncController : ApiController
                 updatedCount,
                 errorCount = errors.Count,
                 errors,
-                serverTime = DateTime.Now
+                serverTime = DateTime.Now,
+                message = $"成功同步 {newCount + updatedCount} 条记录"
             });
         }
         catch (Exception ex)
@@ -853,4 +899,608 @@ public class DataSyncController : ApiController
             syncLog.Status = "Failed";
             syncLog.ErrorMessage = ex.Message;
             syncLog.DurationMs = stopwatch.ElapsedMilliseconds;
-            _syncLogService.Add(syncLog
+            _syncLogService.Add(syncLog);
+
+            return ReturnJson(new { success = false, message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// 获取已删除的巡检记录ID列表
+    /// </summary>
+    [HttpPost]
+    [Route("inspection/getDeletedIds")]
+    public HttpResponseMessage GetDeletedInspectionRecordIds([FromBody] SyncRequest request)
+    {
+        try
+        {
+            Expression<Func<DataInspectionRecordDto, bool>> whereExp = s => s.IsDeleted;
+
+            if (request.LastSyncTime.HasValue)
+            {
+                var lastSyncTime = request.LastSyncTime.Value;
+                whereExp = s => s.IsDeleted && s.UpdateTime > lastSyncTime;
+            }
+
+            if (!string.IsNullOrEmpty(request.UserName))
+            {
+                var userName = request.UserName;
+                var currentExp = whereExp;
+                whereExp = s => currentExp.Compile()(s) && s.UserName == userName;
+            }
+
+            var deletedIds = _dataInspectionRecordService.Query(whereExp, o => o.UpdateTime ?? o.CreateDateTime)
+                .Select(s => s.UId)
+                .ToList();
+
+            return ReturnJson(new
+            {
+                success = true,
+                data = deletedIds,
+                serverTime = DateTime.Now,
+                message = $"获取到 {deletedIds.Count} 条已删除记录"
+            });
+        }
+        catch (Exception ex)
+        {
+            return ReturnJson(new { success = false, message = ex.Message });
+        }
+    }
+
+    #endregion
+
+    #region 同步日志查询
+
+    /// <summary>
+    /// 获取同步日志列表
+    /// </summary>
+    [HttpPost]
+    [Route("logs/query")]
+    public HttpResponseMessage QuerySyncLogs([FromBody] SyncLogQueryRequest request)
+    {
+        try
+        {
+            Expression<Func<SyncLogDto, bool>> whereExp = s => !s.IsDeleted;
+
+            if (request.StartTime.HasValue)
+            {
+                var startTime = request.StartTime.Value;
+                var currentExp = whereExp;
+                whereExp = s => currentExp.Compile()(s) && s.SyncTime >= startTime;
+            }
+
+            if (request.EndTime.HasValue)
+            {
+                var endTime = request.EndTime.Value;
+                var currentExp = whereExp;
+                whereExp = s => currentExp.Compile()(s) && s.SyncTime <= endTime;
+            }
+
+            if (!string.IsNullOrEmpty(request.SyncType))
+            {
+                var syncType = request.SyncType;
+                var currentExp = whereExp;
+                whereExp = s => currentExp.Compile()(s) && s.SyncType == syncType;
+            }
+
+            if (!string.IsNullOrEmpty(request.TableName))
+            {
+                var tableName = request.TableName;
+                var currentExp = whereExp;
+                whereExp = s => currentExp.Compile()(s) && s.TableName == tableName;
+            }
+
+            if (!string.IsNullOrEmpty(request.UserName))
+            {
+                var userName = request.UserName;
+                var currentExp = whereExp;
+                whereExp = s => currentExp.Compile()(s) && s.UserName == userName;
+            }
+
+            var allLogs = _syncLogService.Query(whereExp, o => o.SyncTime, false);
+            var totalCount = allLogs.Count;
+
+            var logs = allLogs
+                .Skip(request.Page * request.PageSize)
+                .Take(request.PageSize)
+                .ToList();
+
+            return ReturnJson(new
+            {
+                success = true,
+                data = logs,
+                totalCount,
+                page = request.Page,
+                pageSize = request.PageSize,
+                message = $"成功获取 {logs.Count} 条同步日志"
+            });
+        }
+        catch (Exception ex)
+        {
+            return ReturnJson(new { success = false, message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// 获取同步统计信息
+    /// </summary>
+    [HttpGet]
+    [Route("summary")]
+    public HttpResponseMessage GetSyncSummary(string userName = null)
+    {
+        try
+        {
+            var summaries = new List<SyncSummary>();
+
+            // 数据采集记录统计
+            var collectionSummary = GetCollectionRecordSummary(userName);
+            summaries.Add(collectionSummary);
+
+            // 原始数据采集记录统计
+            var rawCollectionSummary = GetRawCollectionRecordSummary(userName);
+            summaries.Add(rawCollectionSummary);
+
+            // 巡检记录统计
+            var inspectionSummary = GetInspectionRecordSummary(userName);
+            summaries.Add(inspectionSummary);
+
+            return ReturnJson(new
+            {
+                success = true,
+                data = summaries,
+                serverTime = DateTime.Now,
+                message = "成功获取同步统计信息"
+            });
+        }
+        catch (Exception ex)
+        {
+            return ReturnJson(new { success = false, message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// 获取同步状态统计（按表分类）
+    /// </summary>
+    [HttpGet]
+    [Route("status")]
+    public HttpResponseMessage GetSyncStatus(string userName = null)
+    {
+        try
+        {
+            var result = new
+            {
+                collection = GetCollectionSyncStatus(userName),
+                rawCollection = GetRawCollectionSyncStatus(userName),
+                inspection = GetInspectionSyncStatus(userName),
+                serverTime = DateTime.Now
+            };
+
+            return ReturnJson(new
+            {
+                success = true,
+                data = result,
+                message = "成功获取同步状态"
+            });
+        }
+        catch (Exception ex)
+        {
+            return ReturnJson(new { success = false, message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// 清理旧的同步日志
+    /// </summary>
+    [HttpPost]
+    [Route("logs/cleanup")]
+    public HttpResponseMessage CleanupOldLogs([FromBody] CleanupRequest request)
+    {
+        try
+        {
+            if (request == null || !request.BeforeDate.HasValue)
+            {
+                return ReturnJson(new { success = false, message = "请提供清理日期" });
+            }
+
+            var beforeDate = request.BeforeDate.Value;
+            var deletedCount = _syncLogService.GetCount(s => s.SyncTime < beforeDate);
+
+            var deleteResult = _syncLogService.DeleteBySetTag(s => s.SyncTime < beforeDate);
+
+            return ReturnJson(new
+            {
+                success = deleteResult,
+                deletedCount,
+                serverTime = DateTime.Now,
+                message = deleteResult ? $"成功清理 {deletedCount} 条日志" : "清理失败"
+            });
+        }
+        catch (Exception ex)
+        {
+            return ReturnJson(new { success = false, message = ex.Message });
+        }
+    }
+
+    #endregion
+
+    #region 批量操作
+
+    /// <summary>
+    /// 批量更新同步状态
+    /// </summary>
+    [HttpPost]
+    [Route("collection/batchUpdateStatus")]
+    public HttpResponseMessage BatchUpdateCollectionSyncStatus([FromBody] BatchUpdateStatusRequest request)
+    {
+        try
+        {
+            if (request == null || request.UIds == null || !request.UIds.Any())
+            {
+                return ReturnJson(new { success = false, message = "UId列表不能为空" });
+            }
+
+            int updatedCount = 0;
+            foreach (var uid in request.UIds)
+            {
+                var record = _dataCollectionRecordService.GetOne(s => s.UId == uid);
+                if (record != null)
+                {
+                    record.SyncStatus = request.SyncStatus;
+                    record.ServerUpdateTime = DateTime.Now;
+                    _dataCollectionRecordService.Update(record);
+                    updatedCount++;
+                }
+            }
+
+            return ReturnJson(new
+            {
+                success = true,
+                updatedCount,
+                serverTime = DateTime.Now,
+                message = $"成功更新 {updatedCount} 条记录的同步状态"
+            });
+        }
+        catch (Exception ex)
+        {
+            return ReturnJson(new { success = false, message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// 批量删除数据采集记录
+    /// </summary>
+    [HttpPost]
+    [Route("collection/batchDelete")]
+    public HttpResponseMessage BatchDeleteCollectionRecords([FromBody] List<string> uIds)
+    {
+        try
+        {
+            if (uIds == null || !uIds.Any())
+            {
+                return ReturnJson(new { success = false, message = "UId列表不能为空" });
+            }
+
+            int deletedCount = 0;
+            foreach (var uid in uIds)
+            {
+                var result = _dataCollectionRecordService.DeleteBySetTag(s => s.UId == uid);
+                if (result)
+                {
+                    deletedCount++;
+                }
+            }
+
+            return ReturnJson(new
+            {
+                success = true,
+                deletedCount,
+                serverTime = DateTime.Now,
+                message = $"成功删除 {deletedCount} 条记录"
+            });
+        }
+        catch (Exception ex)
+        {
+            return ReturnJson(new { success = false, message = ex.Message });
+        }
+    }
+
+    #endregion
+
+    #region 辅助方法
+
+    /// <summary>
+    /// 创建同步日志
+    /// </summary>
+    private SyncLogDto CreateSyncLog(string syncType, string tableName, SyncRequest request)
+    {
+        return new SyncLogDto
+        {
+            UId = Guid.NewGuid().ToString("N"),
+            SyncTime = DateTime.Now,
+            SyncType = syncType,
+            TableName = tableName,
+            UserName = request?.UserName ?? string.Empty,
+            DeviceId = request?.DeviceId ?? string.Empty
+        };
+    }
+
+    /// <summary>
+    /// 获取数据采集记录同步摘要
+    /// </summary>
+    private SyncSummary GetCollectionRecordSummary(string userName)
+    {
+        try
+        {
+            Expression<Func<DataCollectionRecordDto, bool>> whereExp = s => !s.IsDeleted;
+
+            if (!string.IsNullOrEmpty(userName))
+            {
+                var uName = userName;
+                whereExp = s => !s.IsDeleted &&
+                    (s.UserName == uName || string.IsNullOrEmpty(s.UserName));
+            }
+
+            var allRecords = _dataCollectionRecordService.Query(whereExp, o => o.Id);
+            var totalCount = allRecords.Count;
+            var syncedCount = allRecords.Count(r => r.SyncStatus == 1);
+            var unsyncedCount = totalCount - syncedCount;
+
+            Expression<Func<DataCollectionRecordDto, bool>> deletedExp = s => s.IsDeleted;
+            if (!string.IsNullOrEmpty(userName))
+            {
+                var uName = userName;
+                deletedExp = s => s.IsDeleted && s.UserName == uName;
+            }
+            var deletedCount = _dataCollectionRecordService.GetCount(deletedExp);
+
+            var lastSyncLog = _syncLogService.Query(
+                s => s.TableName == "DataCollectionRecord" && s.Status == "Success",
+                o => o.SyncTime,
+                false).FirstOrDefault();
+
+            return new SyncSummary
+            {
+                TableName = "DataCollectionRecord",
+                TotalCount = totalCount,
+                NewCount = unsyncedCount,
+                UpdatedCount = syncedCount,
+                DeletedCount = deletedCount,
+                LastSyncTime = lastSyncLog?.SyncTime
+            };
+        }
+        catch (Exception)
+        {
+            return new SyncSummary
+            {
+                TableName = "DataCollectionRecord",
+                TotalCount = 0,
+                NewCount = 0,
+                UpdatedCount = 0,
+                DeletedCount = 0,
+                LastSyncTime = null
+            };
+        }
+    }
+
+    /// <summary>
+    /// 获取原始数据采集记录同步摘要
+    /// </summary>
+    private SyncSummary GetRawCollectionRecordSummary(string userName)
+    {
+        try
+        {
+            Expression<Func<RawDataCollectionRecordDto, bool>> whereExp = s => !s.IsDeleted;
+
+            if (!string.IsNullOrEmpty(userName))
+            {
+                var uName = userName;
+                whereExp = s => !s.IsDeleted &&
+                    (s.UserName == uName || string.IsNullOrEmpty(s.UserName));
+            }
+
+            var allRecords = _rawDataCollectionRecordService.Query(whereExp, o => o.Id);
+            var totalCount = allRecords.Count;
+            var syncedCount = allRecords.Count(r => r.SyncStatus == 1);
+            var unsyncedCount = totalCount - syncedCount;
+
+            Expression<Func<RawDataCollectionRecordDto, bool>> deletedExp = s => s.IsDeleted;
+            if (!string.IsNullOrEmpty(userName))
+            {
+                var uName = userName;
+                deletedExp = s => s.IsDeleted && s.UserName == uName;
+            }
+            var deletedCount = _rawDataCollectionRecordService.GetCount(deletedExp);
+
+            var lastSyncLog = _syncLogService.Query(
+                s => s.TableName == "RawDataCollectionRecord" && s.Status == "Success",
+                o => o.SyncTime,
+                false).FirstOrDefault();
+
+            return new SyncSummary
+            {
+                TableName = "RawDataCollectionRecord",
+                TotalCount = totalCount,
+                NewCount = unsyncedCount,
+                UpdatedCount = syncedCount,
+                DeletedCount = deletedCount,
+                LastSyncTime = lastSyncLog?.SyncTime
+            };
+        }
+        catch (Exception)
+        {
+            return new SyncSummary
+            {
+                TableName = "RawDataCollectionRecord",
+                TotalCount = 0,
+                NewCount = 0,
+                UpdatedCount = 0,
+                DeletedCount = 0,
+                LastSyncTime = null
+            };
+        }
+    }
+
+    /// <summary>
+    /// 获取巡检记录同步摘要
+    /// </summary>
+    private SyncSummary GetInspectionRecordSummary(string userName)
+    {
+        try
+        {
+            Expression<Func<DataInspectionRecordDto, bool>> whereExp = s => !s.IsDeleted;
+
+            if (!string.IsNullOrEmpty(userName))
+            {
+                var uName = userName;
+                whereExp = s => !s.IsDeleted &&
+                    (s.UserName == uName || string.IsNullOrEmpty(s.UserName));
+            }
+
+            var allRecords = _dataInspectionRecordService.Query(whereExp, o => o.Id);
+            var totalCount = allRecords.Count;
+            var syncedCount = allRecords.Count(r => r.SyncStatus == 1);
+            var unsyncedCount = totalCount - syncedCount;
+
+            Expression<Func<DataInspectionRecordDto, bool>> deletedExp = s => s.IsDeleted;
+            if (!string.IsNullOrEmpty(userName))
+            {
+                var uName = userName;
+                deletedExp = s => s.IsDeleted && s.UserName == uName;
+            }
+            var deletedCount = _dataInspectionRecordService.GetCount(deletedExp);
+
+            var lastSyncLog = _syncLogService.Query(
+                s => s.TableName == "DataInspectionRecord" && s.Status == "Success",
+                o => o.SyncTime,
+                false).FirstOrDefault();
+
+            return new SyncSummary
+            {
+                TableName = "DataInspectionRecord",
+                TotalCount = totalCount,
+                NewCount = unsyncedCount,
+                UpdatedCount = syncedCount,
+                DeletedCount = deletedCount,
+                LastSyncTime = lastSyncLog?.SyncTime
+            };
+        }
+        catch (Exception)
+        {
+            return new SyncSummary
+            {
+                TableName = "DataInspectionRecord",
+                TotalCount = 0,
+                NewCount = 0,
+                UpdatedCount = 0,
+                DeletedCount = 0,
+                LastSyncTime = null
+            };
+        }
+    }
+
+    /// <summary>
+    /// 获取数据采集记录同步状态
+    /// </summary>
+    private object GetCollectionSyncStatus(string userName)
+    {
+        Expression<Func<DataCollectionRecordDto, bool>> whereExp = s => !s.IsDeleted;
+        if (!string.IsNullOrEmpty(userName))
+        {
+            var uName = userName;
+            whereExp = s => !s.IsDeleted &&
+                (s.UserName == uName || string.IsNullOrEmpty(s.UserName));
+        }
+
+        var records = _dataCollectionRecordService.Query(whereExp, o => o.Id);
+
+        return new
+        {
+            total = records.Count,
+            synced = records.Count(r => r.SyncStatus == 1),
+            unsynced = records.Count(r => r.SyncStatus == 0),
+            pending = records.Count(r => r.DataStatus == 0),
+            completed = records.Count(r => r.DataStatus == 1)
+        };
+    }
+
+    /// <summary>
+    /// 获取原始数据采集记录同步状态
+    /// </summary>
+    private object GetRawCollectionSyncStatus(string userName)
+    {
+        Expression<Func<RawDataCollectionRecordDto, bool>> whereExp = s => !s.IsDeleted;
+        if (!string.IsNullOrEmpty(userName))
+        {
+            var uName = userName;
+            whereExp = s => !s.IsDeleted &&
+                (s.UserName == uName || string.IsNullOrEmpty(s.UserName));
+        }
+
+        var records = _rawDataCollectionRecordService.Query(whereExp, o => o.Id);
+
+        return new
+        {
+            total = records.Count,
+            synced = records.Count(r => r.SyncStatus == 1),
+            unsynced = records.Count(r => r.SyncStatus == 0),
+            pending = records.Count(r => r.DataStatus == 0),
+            completed = records.Count(r => r.DataStatus == 1)
+        };
+    }
+
+    /// <summary>
+    /// 获取巡检记录同步状态
+    /// </summary>
+    private object GetInspectionSyncStatus(string userName)
+    {
+        Expression<Func<DataInspectionRecordDto, bool>> whereExp = s => !s.IsDeleted;
+        if (!string.IsNullOrEmpty(userName))
+        {
+            var uName = userName;
+            whereExp = s => !s.IsDeleted &&
+                (s.UserName == uName || string.IsNullOrEmpty(s.UserName));
+        }
+
+        var records = _dataInspectionRecordService.Query(whereExp, o => o.Id);
+
+        return new
+        {
+            total = records.Count,
+            synced = records.Count(r => r.SyncStatus == 1),
+            unsynced = records.Count(r => r.SyncStatus == 0),
+            pending = records.Count(r => r.DataStatus == 0),
+            completed = records.Count(r => r.DataStatus == 1)
+        };
+    }
+
+    /// <summary>
+    /// 返回JSON响应
+    /// </summary>
+    private HttpResponseMessage ReturnJson(object data)
+    {
+        return Request.CreateResponse(HttpStatusCode.OK, data);
+    }
+
+    #endregion
+}
+
+#region 附加请求模型
+
+/// <summary>
+/// 清理请求
+/// </summary>
+public class CleanupRequest
+{
+    public DateTime? BeforeDate { get; set; }
+}
+
+/// <summary>
+/// 批量更新状态请求
+/// </summary>
+public class BatchUpdateStatusRequest
+{
+    public List<string> UIds { get; set; } = new List<string>();
+    public int SyncStatus { get; set; }
+}
+
+#endregion
