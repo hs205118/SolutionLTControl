@@ -10,6 +10,7 @@ namespace LTControlServer.Entity.Base
             UId = Guid.NewGuid().ToString("N");
             IsDeleted = false;
             CreateDateTime = DateTime.Now;
+            UpdateTime = DateTime.Now;
         }
 
         /// <summary>
@@ -25,6 +26,8 @@ namespace LTControlServer.Entity.Base
         /// 创建日期
         /// </summary>
         public DateTime CreateDateTime { get; set; }
+
+        public DateTime? UpdateTime { get; set; }
 
         /// <summary>
         /// 是否删除

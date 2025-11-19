@@ -257,6 +257,7 @@
     <Compile Include="Controllers\ApiBaseController.cs" />
     <Compile Include="Controllers\DataController.cs" />
     <Compile Include="Controllers\AuthController.cs" />
+    <Compile Include="Controllers\DataSyncController.cs" />
     <Compile Include="Controllers\JwtAuthHandler.cs" />
     <Compile Include="Controllers\LanguagesController.cs" />
     <Compile Include="Controllers\SettingConfigController.cs" />
@@ -268,6 +269,8 @@
     <Compile Include="Models\BaseInputDto.cs" />
     <Compile Include="Models\BaseLeftDayOutputDto.cs" />
     <Compile Include="Models\BaseOutputDto.cs" />
+    <Compile Include="Models\DataSync.cs" />
+    <Compile Include="Models\DataSyncDto.cs" />
     <Compile Include="Models\LoginDto.cs" />
     <Compile Include="Models\RegeisterDto.cs" />
     <Compile Include="Models\RequestDataDto.cs" />
