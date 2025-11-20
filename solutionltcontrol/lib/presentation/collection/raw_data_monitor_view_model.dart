@@ -37,7 +37,7 @@ class RawDataMonitorViewModel extends ChangeNotifier {
 
     _subscription =
         _dataProcessor.rawConnectionDataStream.listen((ConnectionData data) {
-      final hexString = FormatUtils.bytesToHexString(data.bytes);
+      final hexString = FormatUtils.bytesToAsciiString(data.bytes);
 
       // 确保缓冲区存在
       final buffer =

@@ -248,6 +248,7 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
           "deviceName": selectedDeviceConfig?.deviceName,
           "deviceCode": selectedDeviceConfig?.deviceCode,
           "unitCode": selectedUnitConfig?.unitCode,
+          "userProvider": userConfigProvider,
         },
         showName: selectedDeviceConfig?.deviceName ?? 'Mock Device',
       );

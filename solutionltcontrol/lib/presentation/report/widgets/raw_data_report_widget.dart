@@ -103,7 +103,7 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
           TextCellValue(item.uid),
           TextCellValue(item.createTime?.toString().substring(0, 19) ?? ''),
           TextCellValue(item.subDataCount.toString()),
-          TextCellValue(FormatUtils.bytesToHexString(packet.rawData)),
+          TextCellValue(FormatUtils.bytesToAsciiString(packet.rawData)),
         ]);
       }
     } else {
@@ -294,8 +294,8 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
                   width: double.infinity, // <-- 新增：强制宽度撑满父容器
                   child: SelectableText(
                     (item.packets
-                            ?.map(
-                                (p) => FormatUtils.bytesToHexString(p.rawData))
+                            ?.map((p) =>
+                                FormatUtils.bytesToAsciiString(p.rawData))
                             .join('\n')) ??
                         '',
                     style:

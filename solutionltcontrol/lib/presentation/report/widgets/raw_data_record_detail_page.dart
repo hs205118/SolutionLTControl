@@ -21,7 +21,7 @@ class RawDataRecordDetailPage extends StatelessWidget {
     final lang = context.watch<DownloadLanguageProvider>();
     final theme = Theme.of(context);
     final allRawData = record.packets
-        ?.map((p) => FormatUtils.bytesToHexString(p.rawData))
+        ?.map((p) => FormatUtils.bytesToAsciiString(p.rawData))
         .join('\n\n');
 
     return Scaffold(
