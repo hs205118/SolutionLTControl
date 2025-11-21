@@ -98,15 +98,23 @@
   <ItemGroup>
     <Compile Include="Config\AppConfig.cs" />
     <Compile Include="Config\Configuration.cs" />
+    <Compile Include="Config\DataCollectionPacketConfig.cs" />
+    <Compile Include="Config\DataCollectionRecordConfig.cs" />
+    <Compile Include="Config\DataInspectionPacketConfig.cs" />
+    <Compile Include="Config\DataInspectionPointConfig.cs" />
+    <Compile Include="Config\DataInspectionRecordConfig.cs" />
     <Compile Include="Config\EmailPoolConfig.cs" />
     <Compile Include="Config\EmailReceiverConfig.cs" />
     <Compile Include="Config\LanguageConfig.cs" />
     <Compile Include="Config\LoginLogConfig.cs" />
     <Compile Include="Config\MenuConfig.cs" />
     <Compile Include="Config\PageViewConfig.cs" />
+    <Compile Include="Config\RawDataCollectionPacketConfig.cs" />
+    <Compile Include="Config\RawDataCollectionRecordConfig.cs" />
     <Compile Include="Config\RoleConfig.cs" />
     <Compile Include="Config\RoleMenuConfig.cs" />
     <Compile Include="Config\SettingConfigConfig.cs" />
+    <Compile Include="Config\SyncLogConfig.cs" />
     <Compile Include="Config\UserConfig.cs" />
     <Compile Include="Config\UserRoleConfig.cs" />
     <Compile Include="InitData.cs" />

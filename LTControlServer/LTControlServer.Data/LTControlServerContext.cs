@@ -64,6 +64,15 @@ namespace LTControlServer.Data
             modelBuilder.Configurations.Add(new LanguageConfig());
             modelBuilder.Configurations.Add(new SettingConfigConfig());
 
+            modelBuilder.Configurations.Add(new DataCollectionRecordConfig());
+            modelBuilder.Configurations.Add(new DataCollectionPacketConfig());
+            modelBuilder.Configurations.Add(new RawDataCollectionRecordConfig());
+            modelBuilder.Configurations.Add(new RawDataCollectionPacketConfig());
+            modelBuilder.Configurations.Add(new DataInspectionRecordConfig());
+            modelBuilder.Configurations.Add(new DataInspectionPointConfig());
+            modelBuilder.Configurations.Add(new DataInspectionPacketConfig());
+            modelBuilder.Configurations.Add(new SyncLogConfig());
+
 
 
         }
