@@ -55,6 +55,30 @@ namespace LTControlServer.Service
 
             Mapper.CreateMap<SettingConfigEntity, SettingConfigDto>();
             Mapper.CreateMap<SettingConfigDto, SettingConfigEntity>();
+
+            Mapper.CreateMap<DataCollectionRecordEntity, DataCollectionRecordDto>();
+            Mapper.CreateMap<DataCollectionRecordDto, DataCollectionRecordEntity>();
+
+            Mapper.CreateMap<DataCollectionPacketEntity, DataCollectionPacketDto>();
+            Mapper.CreateMap<DataCollectionPacketDto, DataCollectionPacketEntity>();
+
+            Mapper.CreateMap<RawDataCollectionRecordEntity, RawDataCollectionRecordDto>();
+            Mapper.CreateMap<RawDataCollectionRecordDto, RawDataCollectionRecordEntity>();
+
+            Mapper.CreateMap<RawDataCollectionPacketEntity, RawDataCollectionPacketDto>();
+            Mapper.CreateMap<RawDataCollectionPacketDto, RawDataCollectionPacketEntity>();
+
+            Mapper.CreateMap<DataInspectionRecordEntity, DataInspectionRecordDto>();
+            Mapper.CreateMap<DataInspectionRecordDto, DataInspectionRecordEntity>();
+
+            Mapper.CreateMap<DataInspectionPointEntity, DataInspectionPointDto>();
+            Mapper.CreateMap<DataInspectionPointDto, DataInspectionPointEntity>();
+
+            Mapper.CreateMap<DataInspectionPacketEntity, DataInspectionPacketDto>();
+            Mapper.CreateMap<DataInspectionPacketDto, DataInspectionPacketEntity>();
+
+            Mapper.CreateMap<SyncLogEntity, SyncLogDto>();
+            Mapper.CreateMap<SyncLogDto, SyncLogEntity>();
         }
     }
 }
