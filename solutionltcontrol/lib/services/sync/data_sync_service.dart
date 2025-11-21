@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/data/entity/sync_log_entity.dart';
 import 'package:uuid/uuid.dart';
@@ -11,12 +12,11 @@ import '../../data/entity/data_collection_record_entity.dart';
 import '../../data/entity/data_inspection_record_entity.dart';
 import '../../data/entity/raw_data_collection_record_entity.dart';
 import '../database/app_database.dart';
-import '../../providers/language_provider.dart';
 
 /// 优化的数据同步服务
 class DataSyncService extends ChangeNotifier {
   UserProvider? _userProvider;
-  LanguageProvider? _languageProvider;
+  DownloadLanguageProvider? _languageProvider;
 
   static final DataSyncService _instance = DataSyncService._internal();
   factory DataSyncService() => _instance;
@@ -63,11 +63,11 @@ class DataSyncService extends ChangeNotifier {
   /// 初始化同步服务
   Future<void> initialize({
     required UserProvider userProvider,
-    required LanguageProvider languageProvider,
+    required DownloadLanguageProvider languageProvider,
   }) async {
     _userProvider = userProvider;
     _languageProvider = languageProvider;
-    
+
     debugPrint('初始化数据同步服务...');
 
     // 启动时立即执行一次双向同步
@@ -132,8 +132,7 @@ class DataSyncService extends ChangeNotifier {
     if (_isSyncing) {
       return SyncResult(
         success: false,
-        message: _languageProvider?.translate('sync_in_progress') ?? 
-                 '同步正在进行中',
+        message: _languageProvider?.translate('sync_in_progress') ?? '同步正在进行中',
       );
     }
 
@@ -144,22 +143,22 @@ class DataSyncService extends ChangeNotifier {
     try {
       // 第一步：上传本地变更 (0% - 50%)
       _updateStatus(
-        _languageProvider?.translate('uploading_local_changes') ?? 
-        '正在上传本地变更...',
+        _languageProvider?.translate('uploading_local_changes') ??
+            '正在上传本地变更...',
         progress: 0.0,
       );
-      
+
       final uploadResult = await syncUploadToServer(showProgress: false);
       _syncProgress = 0.5;
       notifyListeners();
 
       // 第二步：下载服务器更新 (50% - 100%)
       _updateStatus(
-        _languageProvider?.translate('downloading_server_updates') ?? 
-        '正在下载服务器更新...',
+        _languageProvider?.translate('downloading_server_updates') ??
+            '正在下载服务器更新...',
         progress: 0.5,
       );
-      
+
       final downloadResult = await syncDownloadFromServer(showProgress: false);
       _syncProgress = 1.0;
       notifyListeners();
@@ -168,9 +167,8 @@ class DataSyncService extends ChangeNotifier {
       final totalUploaded = uploadResult.uploadedCount ?? 0;
       final totalDownloaded = downloadResult.downloadedCount ?? 0;
 
-      final message = _languageProvider?.translate('sync_completed') ?? 
-                      '同步完成';
-      final detailMessage = 
+      final message = _languageProvider?.translate('sync_completed') ?? '同步完成';
+      final detailMessage =
           '${_languageProvider?.translate('uploaded') ?? "上传"}: $totalUploaded, '
           '${_languageProvider?.translate('downloaded') ?? "下载"}: $totalDownloaded';
 
@@ -187,7 +185,7 @@ class DataSyncService extends ChangeNotifier {
       debugPrint('完整同步失败: $e');
       final errorMsg = _languageProvider?.translate('sync_failed') ?? '同步失败';
       _updateStatus('$errorMsg: $e', progress: 0.0);
-      
+
       return SyncResult(
         success: false,
         message: '$errorMsg: $e',
@@ -199,12 +197,12 @@ class DataSyncService extends ChangeNotifier {
   }
 
   /// 手动触发：上传数据到服务器
-  Future<SyncResult> syncUploadToServer({bool showProgress = true}) async {
+  Future<SyncResult> syncUploadToServer(
+      {bool showProgress = true, Function(String)? onProgress}) async {
     if (_isSyncing && showProgress) {
       return SyncResult(
         success: false,
-        message: _languageProvider?.translate('sync_in_progress') ?? 
-                 '同步正在进行中',
+        message: _languageProvider?.translate('sync_in_progress') ?? '同步正在进行中',
       );
     }
 
@@ -217,14 +215,14 @@ class DataSyncService extends ChangeNotifier {
     final startTime = DateTime.now();
     final results = <String, int>{};
     final errors = <String>[];
-    final userName = _userProvider?.userName;
+    final userName = _userProvider?.username;
 
     try {
       // 1. 上传数据采集记录 (0% - 33%)
       if (showProgress) {
         _updateStatus(
-          _languageProvider?.translate('uploading_collection_records') ?? 
-          '正在上传数据采集记录...',
+          _languageProvider?.translate('uploading_collection_records') ??
+              '正在上传数据采集记录...',
           progress: 0.0,
         );
       }
@@ -238,8 +236,8 @@ class DataSyncService extends ChangeNotifier {
       // 2. 上传原始数据采集记录 (33% - 66%)
       if (showProgress) {
         _updateStatus(
-          _languageProvider?.translate('uploading_raw_collection_records') ?? 
-          '正在上传原始数据采集记录...',
+          _languageProvider?.translate('uploading_raw_collection_records') ??
+              '正在上传原始数据采集记录...',
           progress: 0.33,
         );
       }
@@ -253,8 +251,8 @@ class DataSyncService extends ChangeNotifier {
       // 3. 上传巡检记录 (66% - 90%)
       if (showProgress) {
         _updateStatus(
-          _languageProvider?.translate('uploading_inspection_records') ?? 
-          '正在上传巡检记录...',
+          _languageProvider?.translate('uploading_inspection_records') ??
+              '正在上传巡检记录...',
           progress: 0.66,
         );
       }
@@ -268,8 +266,8 @@ class DataSyncService extends ChangeNotifier {
       // 4. 同步删除记录 (90% - 100%)
       if (showProgress) {
         _updateStatus(
-          _languageProvider?.translate('syncing_deleted_records') ?? 
-          '正在同步删除记录...',
+          _languageProvider?.translate('syncing_deleted_records') ??
+              '正在同步删除记录...',
           progress: 0.90,
         );
       }
@@ -297,8 +295,8 @@ class DataSyncService extends ChangeNotifier {
       );
 
       if (showProgress) {
-        final successMsg = _languageProvider?.translate('upload_completed') ?? 
-                          '上传完成';
+        final successMsg =
+            _languageProvider?.translate('upload_completed') ?? '上传完成';
         _updateStatus(
           errors.isEmpty
               ? '$successMsg: $totalCount ${_languageProvider?.translate("records") ?? "条记录"}'
@@ -330,7 +328,8 @@ class DataSyncService extends ChangeNotifier {
 
       return SyncResult(
         success: false,
-        message: '${_languageProvider?.translate("upload_failed") ?? "上传失败"}: $e',
+        message:
+            '${_languageProvider?.translate("upload_failed") ?? "上传失败"}: $e',
       );
     } finally {
       if (!wasAlreadySyncing) {
@@ -341,12 +340,12 @@ class DataSyncService extends ChangeNotifier {
   }
 
   /// 手动触发：从服务器下载数据
-  Future<SyncResult> syncDownloadFromServer({bool showProgress = true}) async {
+  Future<SyncResult> syncDownloadFromServer(
+      {bool showProgress = true, Function(String)? onProgress}) async {
     if (_isSyncing && showProgress) {
       return SyncResult(
         success: false,
-        message: _languageProvider?.translate('sync_in_progress') ?? 
-                 '同步正在进行中',
+        message: _languageProvider?.translate('sync_in_progress') ?? '同步正在进行中',
       );
     }
 
@@ -359,14 +358,14 @@ class DataSyncService extends ChangeNotifier {
     final startTime = DateTime.now();
     final results = <String, int>{};
     final errors = <String>[];
-    final userName = _userProvider?.userName;
+    final userName = _userProvider?.username;
 
     try {
       // 1. 下载数据采集记录 (0% - 25%)
       if (showProgress) {
         _updateStatus(
-          _languageProvider?.translate('downloading_collection_records') ?? 
-          '正在下载数据采集记录...',
+          _languageProvider?.translate('downloading_collection_records') ??
+              '正在下载数据采集记录...',
           progress: 0.0,
         );
       }
@@ -380,8 +379,8 @@ class DataSyncService extends ChangeNotifier {
       // 2. 下载原始数据采集记录 (25% - 50%)
       if (showProgress) {
         _updateStatus(
-          _languageProvider?.translate('downloading_raw_collection_records') ?? 
-          '正在下载原始数据采集记录...',
+          _languageProvider?.translate('downloading_raw_collection_records') ??
+              '正在下载原始数据采集记录...',
           progress: 0.25,
         );
       }
@@ -395,8 +394,8 @@ class DataSyncService extends ChangeNotifier {
       // 3. 下载巡检记录 (50% - 75%)
       if (showProgress) {
         _updateStatus(
-          _languageProvider?.translate('downloading_inspection_records') ?? 
-          '正在下载巡检记录...',
+          _languageProvider?.translate('downloading_inspection_records') ??
+              '正在下载巡检记录...',
           progress: 0.50,
         );
       }
@@ -410,8 +409,8 @@ class DataSyncService extends ChangeNotifier {
       // 4. 同步删除记录 (75% - 100%)
       if (showProgress) {
         _updateStatus(
-          _languageProvider?.translate('syncing_deleted_records') ?? 
-          '正在同步删除记录...',
+          _languageProvider?.translate('syncing_deleted_records') ??
+              '正在同步删除记录...',
           progress: 0.75,
         );
       }
@@ -434,8 +433,8 @@ class DataSyncService extends ChangeNotifier {
       );
 
       if (showProgress) {
-        final successMsg = _languageProvider?.translate('download_completed') ?? 
-                          '下载完成';
+        final successMsg =
+            _languageProvider?.translate('download_completed') ?? '下载完成';
         _updateStatus(
           errors.isEmpty
               ? '$successMsg: $totalCount ${_languageProvider?.translate("records") ?? "条记录"}'
@@ -467,7 +466,8 @@ class DataSyncService extends ChangeNotifier {
 
       return SyncResult(
         success: false,
-        message: '${_languageProvider?.translate("download_failed") ?? "下载失败"}: $e',
+        message:
+            '${_languageProvider?.translate("download_failed") ?? "下载失败"}: $e',
       );
     } finally {
       if (!wasAlreadySyncing) {
@@ -513,10 +513,12 @@ class DataSyncService extends ChangeNotifier {
             }
             uploadedCount += batch.length;
           } else {
-            errors.add('${_languageProvider?.translate("batch_upload_failed") ?? "批次上传失败"}: ${response['message']}');
+            errors.add(
+                '${_languageProvider?.translate("batch_upload_failed") ?? "批次上传失败"}: ${response['message']}');
           }
         } catch (e) {
-          errors.add('${_languageProvider?.translate("batch_upload_error") ?? "批次上传异常"}: $e');
+          errors.add(
+              '${_languageProvider?.translate("batch_upload_error") ?? "批次上传异常"}: $e');
         }
       }
 
@@ -561,7 +563,8 @@ class DataSyncService extends ChangeNotifier {
             'Authorization': 'Bearer ${_userProvider?.token}',
           },
           body: jsonEncode({
-            'Records': records.map((r) => _convertToServerFormat(r.toMap())).toList(),
+            'Records':
+                records.map((r) => _convertToServerFormat(r.toMap())).toList(),
             'SyncRequest': {
               'UserName': userName,
               'DeviceId': devId,
@@ -573,7 +576,8 @@ class DataSyncService extends ChangeNotifier {
     if (response.statusCode == 200) {
       return jsonDecode(utf8.decode(response.bodyBytes));
     } else {
-      throw Exception('${_languageProvider?.translate("upload_failed") ?? "上传失败"}: ${response.statusCode}');
+      throw Exception(
+          '${_languageProvider?.translate("upload_failed") ?? "上传失败"}: ${response.statusCode}');
     }
   }
 
@@ -610,10 +614,12 @@ class DataSyncService extends ChangeNotifier {
             }
             uploadedCount += batch.length;
           } else {
-            errors.add('${_languageProvider?.translate("batch_upload_failed") ?? "批次上传失败"}: ${response['message']}');
+            errors.add(
+                '${_languageProvider?.translate("batch_upload_failed") ?? "批次上传失败"}: ${response['message']}');
           }
         } catch (e) {
-          errors.add('${_languageProvider?.translate("batch_upload_error") ?? "批次上传异常"}: $e');
+          errors.add(
+              '${_languageProvider?.translate("batch_upload_error") ?? "批次上传异常"}: $e');
         }
       }
 
@@ -651,7 +657,8 @@ class DataSyncService extends ChangeNotifier {
             'Authorization': 'Bearer ${_userProvider?.token}',
           },
           body: jsonEncode({
-            'Records': records.map((r) => _convertToServerFormat(r.toMap())).toList(),
+            'Records':
+                records.map((r) => _convertToServerFormat(r.toMap())).toList(),
             'SyncRequest': {
               'UserName': userName,
               'DeviceId': devId,
@@ -663,7 +670,8 @@ class DataSyncService extends ChangeNotifier {
     if (response.statusCode == 200) {
       return jsonDecode(utf8.decode(response.bodyBytes));
     } else {
-      throw Exception('${_languageProvider?.translate("upload_failed") ?? "上传失败"}: ${response.statusCode}');
+      throw Exception(
+          '${_languageProvider?.translate("upload_failed") ?? "上传失败"}: ${response.statusCode}');
     }
   }
 
@@ -701,10 +709,12 @@ class DataSyncService extends ChangeNotifier {
             }
             uploadedCount += batch.length;
           } else {
-            errors.add('${_languageProvider?.translate("batch_upload_failed") ?? "批次上传失败"}: ${response['message']}');
+            errors.add(
+                '${_languageProvider?.translate("batch_upload_failed") ?? "批次上传失败"}: ${response['message']}');
           }
         } catch (e) {
-          errors.add('${_languageProvider?.translate("batch_upload_error") ?? "批次上传异常"}: $e');
+          errors.add(
+              '${_languageProvider?.translate("batch_upload_error") ?? "批次上传异常"}: $e');
         }
       }
 
@@ -742,7 +752,8 @@ class DataSyncService extends ChangeNotifier {
             'Authorization': 'Bearer ${_userProvider?.token}',
           },
           body: jsonEncode({
-            'Records': records.map((r) => _convertToServerFormat(r.toMap())).toList(),
+            'Records':
+                records.map((r) => _convertToServerFormat(r.toMap())).toList(),
             'SyncRequest': {
               'UserName': userName,
               'DeviceId': devId,
@@ -754,7 +765,8 @@ class DataSyncService extends ChangeNotifier {
     if (response.statusCode == 200) {
       return jsonDecode(utf8.decode(response.bodyBytes));
     } else {
-      throw Exception('${_languageProvider?.translate("upload_failed") ?? "上传失败"}: ${response.statusCode}');
+      throw Exception(
+          '${_languageProvider?.translate("upload_failed") ?? "上传失败"}: ${response.statusCode}');
     }
   }
 
@@ -786,7 +798,8 @@ class DataSyncService extends ChangeNotifier {
           );
 
           if (idsResponse['success'] != true) {
-            errors.add('${_languageProvider?.translate("fetch_ids_failed") ?? "获取ID列表失败"}: ${idsResponse['message']}');
+            errors.add(
+                '${_languageProvider?.translate("fetch_ids_failed") ?? "获取ID列表失败"}: ${idsResponse['message']}');
             break;
           }
 
@@ -808,12 +821,14 @@ class DataSyncService extends ChangeNotifier {
             await db.syncCollectionRecordsFromServer(records);
             downloadedCount += records.length;
           } else {
-            errors.add('${_languageProvider?.translate("fetch_details_failed") ?? "获取详情失败"}: ${detailsResponse['message']}');
+            errors.add(
+                '${_languageProvider?.translate("fetch_details_failed") ?? "获取详情失败"}: ${detailsResponse['message']}');
           }
 
           page++;
         } catch (e) {
-          errors.add('${_languageProvider?.translate("download_page_failed") ?? "下载第"}$page${_languageProvider?.translate("page_failed") ?? "页失败"}: $e');
+          errors.add(
+              '${_languageProvider?.translate("download_page_failed") ?? "下载第"}$page${_languageProvider?.translate("page_failed") ?? "页失败"}: $e');
           break;
         }
       }
@@ -866,7 +881,8 @@ class DataSyncService extends ChangeNotifier {
     if (response.statusCode == 200) {
       return jsonDecode(utf8.decode(response.bodyBytes));
     } else {
-      throw Exception('${_languageProvider?.translate("request_failed") ?? "请求失败"}: ${response.statusCode}');
+      throw Exception(
+          '${_languageProvider?.translate("request_failed") ?? "请求失败"}: ${response.statusCode}');
     }
   }
 
@@ -890,7 +906,8 @@ class DataSyncService extends ChangeNotifier {
     if (response.statusCode == 200) {
       return jsonDecode(utf8.decode(response.bodyBytes));
     } else {
-      throw Exception('${_languageProvider?.translate("request_failed") ?? "请求失败"}: ${response.statusCode}');
+      throw Exception(
+          '${_languageProvider?.translate("request_failed") ?? "请求失败"}: ${response.statusCode}');
     }
   }
 
@@ -921,7 +938,8 @@ class DataSyncService extends ChangeNotifier {
           );
 
           if (idsResponse['success'] != true) {
-            errors.add('${_languageProvider?.translate("fetch_ids_failed") ?? "获取ID列表失败"}: ${idsResponse['message']}');
+            errors.add(
+                '${_languageProvider?.translate("fetch_ids_failed") ?? "获取ID列表失败"}: ${idsResponse['message']}');
             break;
           }
 
@@ -941,12 +959,14 @@ class DataSyncService extends ChangeNotifier {
             await db.syncRawCollectionRecordsFromServer(records);
             downloadedCount += records.length;
           } else {
-            errors.add('${_languageProvider?.translate("fetch_details_failed") ?? "获取详情失败"}: ${detailsResponse['message']}');
+            errors.add(
+                '${_languageProvider?.translate("fetch_details_failed") ?? "获取详情失败"}: ${detailsResponse['message']}');
           }
 
           page++;
         } catch (e) {
-          errors.add('${_languageProvider?.translate("download_page_failed") ?? "下载第"}$page${_languageProvider?.translate("page_failed") ?? "页失败"}: $e');
+          errors.add(
+              '${_languageProvider?.translate("download_page_failed") ?? "下载第"}$page${_languageProvider?.translate("page_failed") ?? "页失败"}: $e');
           break;
         }
       }
@@ -999,7 +1019,8 @@ class DataSyncService extends ChangeNotifier {
     if (response.statusCode == 200) {
       return jsonDecode(utf8.decode(response.bodyBytes));
     } else {
-      throw Exception('${_languageProvider?.translate("request_failed") ?? "请求失败"}: ${response.statusCode}');
+      throw Exception(
+          '${_languageProvider?.translate("request_failed") ?? "请求失败"}: ${response.statusCode}');
     }
   }
 
@@ -1023,7 +1044,8 @@ class DataSyncService extends ChangeNotifier {
     if (response.statusCode == 200) {
       return jsonDecode(utf8.decode(response.bodyBytes));
     } else {
-      throw Exception('${_languageProvider?.translate("request_failed") ?? "请求失败"}: ${response.statusCode}');
+      throw Exception(
+          '${_languageProvider?.translate("request_failed") ?? "请求失败"}: ${response.statusCode}');
     }
   }
 
@@ -1053,7 +1075,8 @@ class DataSyncService extends ChangeNotifier {
           );
 
           if (idsResponse['success'] != true) {
-            errors.add('${_languageProvider?.translate("fetch_ids_failed") ?? "获取ID列表失败"}: ${idsResponse['message']}');
+            errors.add(
+                '${_languageProvider?.translate("fetch_ids_failed") ?? "获取ID列表失败"}: ${idsResponse['message']}');
             break;
           }
 
@@ -1073,12 +1096,14 @@ class DataSyncService extends ChangeNotifier {
             await db.syncInspectionRecordsFromServer(records);
             downloadedCount += records.length;
           } else {
-            errors.add('${_languageProvider?.translate("fetch_details_failed") ?? "获取详情失败"}: ${detailsResponse['message']}');
+            errors.add(
+                '${_languageProvider?.translate("fetch_details_failed") ?? "获取详情失败"}: ${detailsResponse['message']}');
           }
 
           page++;
         } catch (e) {
-          errors.add('${_languageProvider?.translate("download_page_failed") ?? "下载第"}$page${_languageProvider?.translate("page_failed") ?? "页失败"}: $e');
+          errors.add(
+              '${_languageProvider?.translate("download_page_failed") ?? "下载第"}$page${_languageProvider?.translate("page_failed") ?? "页失败"}: $e');
           break;
         }
       }
@@ -1131,7 +1156,8 @@ class DataSyncService extends ChangeNotifier {
     if (response.statusCode == 200) {
       return jsonDecode(utf8.decode(response.bodyBytes));
     } else {
-      throw Exception('${_languageProvider?.translate("request_failed") ?? "请求失败"}: ${response.statusCode}');
+      throw Exception(
+          '${_languageProvider?.translate("request_failed") ?? "请求失败"}: ${response.statusCode}');
     }
   }
 
@@ -1155,7 +1181,8 @@ class DataSyncService extends ChangeNotifier {
     if (response.statusCode == 200) {
       return jsonDecode(utf8.decode(response.bodyBytes));
     } else {
-      throw Exception('${_languageProvider?.translate("request_failed") ?? "请求失败"}: ${response.statusCode}');
+      throw Exception(
+          '${_languageProvider?.translate("request_failed") ?? "请求失败"}: ${response.statusCode}');
     }
   }
 
@@ -1268,16 +1295,14 @@ class DataSyncService extends ChangeNotifier {
     try {
       final url =
           Uri.parse('${AppConfig.instance.urlServer}/api/dataSync/summary');
-      final response = await http
-          .get(
-            url.replace(
-                queryParameters: userName != null ? {'userName': userName} : null),
-            headers: {
-              'Content-Type': 'application/json; charset=UTF-8',
-              'Authorization': 'Bearer ${_userProvider?.token}',
-            },
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await http.get(
+        url.replace(
+            queryParameters: userName != null ? {'userName': userName} : null),
+        headers: {
+          'Content-Type': 'application/json; charset=UTF-8',
+          'Authorization': 'Bearer ${_userProvider?.token}',
+        },
+      ).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final result = jsonDecode(utf8.decode(response.bodyBytes));
@@ -1315,7 +1340,7 @@ class DataSyncService extends ChangeNotifier {
     data.forEach((key, value) {
       // 将 dart 的驼峰命名转换为 C# 的 PascalCase
       final serverKey = key[0].toUpperCase() + key.substring(1);
-      
+
       if (value is List) {
         result[serverKey] = value.map((item) {
           if (item is Map<String, dynamic>) {
@@ -1338,7 +1363,7 @@ class DataSyncService extends ChangeNotifier {
     data.forEach((key, value) {
       // 将 C# 的 PascalCase 转换为 dart 的驼峰命名
       final clientKey = key[0].toLowerCase() + key.substring(1);
-      
+
       if (value is List) {
         result[clientKey] = value.map((item) {
           if (item is Map<String, dynamic>) {
@@ -1384,47 +1409,4 @@ class TableSyncResult {
     this.downloadedCount = 0,
     this.errors = const [],
   });
-}
-
-/// 同步摘要
-class SyncSummary {
-  final String tableName;
-  final int totalCount;
-  final int newCount;
-  final int updatedCount;
-  final int deletedCount;
-  final DateTime? lastSyncTime;
-
-  SyncSummary({
-    required this.tableName,
-    required this.totalCount,
-    required this.newCount,
-    required this.updatedCount,
-    required this.deletedCount,
-    this.lastSyncTime,
-  });
-
-  factory SyncSummary.fromJson(Map<String, dynamic> json) {
-    return SyncSummary(
-      tableName: json['tableName'] ?? json['TableName'] ?? '',
-      totalCount: json['totalCount'] ?? json['TotalCount'] ?? 0,
-      newCount: json['newCount'] ?? json['NewCount'] ?? 0,
-      updatedCount: json['updatedCount'] ?? json['UpdatedCount'] ?? 0,
-      deletedCount: json['deletedCount'] ?? json['DeletedCount'] ?? 0,
-      lastSyncTime: json['lastSyncTime'] != null || json['LastSyncTime'] != null
-          ? DateTime.tryParse(json['lastSyncTime'] ?? json['LastSyncTime'])
-          : null,
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'tableName': tableName,
-      'totalCount': totalCount,
-      'newCount': newCount,
-      'updatedCount': updatedCount,
-      'deletedCount': deletedCount,
-      'lastSyncTime': lastSyncTime?.toIso8601String(),
-    };
-  }
 }

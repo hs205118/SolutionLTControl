@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/presentation/common/user_utils.dart';
+import 'package:solutionltcontrol/presentation/sync/data_sync_page.dart';
 import 'package:solutionltcontrol/presentation/sync/sync_management_page.dart';
 import 'widgets/setting_section_current_theme_dialog.dart';
 import 'widgets/upgrade_language_page.dart';
@@ -467,7 +468,8 @@ class _ProfilePageState extends State<ProfilePage> {
     }
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (context) => const SyncManagementPage(),
+        //builder: (context) => const SyncManagementPage(),
+        builder: (context) => const DataSyncPage(),
       ),
     );
   }

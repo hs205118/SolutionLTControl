@@ -138,7 +138,7 @@ class SyncLogEntity {
   }
 }
 
-/// 同步摘要信息
+/// 同步摘要
 class SyncSummary {
   final String tableName;
   final int totalCount;
@@ -158,13 +158,13 @@ class SyncSummary {
 
   factory SyncSummary.fromJson(Map<String, dynamic> json) {
     return SyncSummary(
-      tableName: json['tableName'] as String,
-      totalCount: json['totalCount'] as int,
-      newCount: json['newCount'] as int,
-      updatedCount: json['updatedCount'] as int,
-      deletedCount: json['deletedCount'] as int,
-      lastSyncTime: json['lastSyncTime'] != null
-          ? DateTime.parse(json['lastSyncTime'] as String)
+      tableName: json['tableName'] ?? json['TableName'] ?? '',
+      totalCount: json['totalCount'] ?? json['TotalCount'] ?? 0,
+      newCount: json['newCount'] ?? json['NewCount'] ?? 0,
+      updatedCount: json['updatedCount'] ?? json['UpdatedCount'] ?? 0,
+      deletedCount: json['deletedCount'] ?? json['DeletedCount'] ?? 0,
+      lastSyncTime: json['lastSyncTime'] != null || json['LastSyncTime'] != null
+          ? DateTime.tryParse(json['lastSyncTime'] ?? json['LastSyncTime'])
           : null,
     );
   }
