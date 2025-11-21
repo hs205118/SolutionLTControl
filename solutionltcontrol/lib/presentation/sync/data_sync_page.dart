@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../providers/language_provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/data/entity/sync_log_entity.dart';
 import '../../services/sync/data_sync_service.dart';
 
 /// 数据同步页面
@@ -44,7 +45,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
 
   @override
   Widget build(BuildContext context) {
-    final lang = Provider.of<LanguageProvider>(context);
+    final lang = Provider.of<DownloadLanguageProvider>(context);
     final syncService = DataSyncService();
 
     return Scaffold(
@@ -99,7 +100,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
   /// 同步状态卡片
   Widget _buildSyncStatusCard(
     BuildContext context,
-    LanguageProvider lang,
+    DownloadLanguageProvider lang,
     DataSyncService syncService,
   ) {
     return ChangeNotifierProvider.value(
@@ -174,7 +175,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
   /// 同步操作按钮卡片
   Widget _buildSyncActionsCard(
     BuildContext context,
-    LanguageProvider lang,
+    DownloadLanguageProvider lang,
     DataSyncService syncService,
   ) {
     return Card(
@@ -250,7 +251,8 @@ class _DataSyncPageState extends State<DataSyncPage> {
   }
 
   /// 同步摘要卡片
-  Widget _buildSyncSummaryCard(BuildContext context, LanguageProvider lang) {
+  Widget _buildSyncSummaryCard(
+      BuildContext context, DownloadLanguageProvider lang) {
     if (_syncSummary == null || _syncSummary!.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -283,7 +285,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
   /// 单个摘要项
   Widget _buildSummaryItem(
     BuildContext context,
-    LanguageProvider lang,
+    DownloadLanguageProvider lang,
     SyncSummary summary,
   ) {
     return Padding(
@@ -348,7 +350,8 @@ class _DataSyncPageState extends State<DataSyncPage> {
   }
 
   /// 本地统计卡片
-  Widget _buildLocalStatsCard(BuildContext context, LanguageProvider lang) {
+  Widget _buildLocalStatsCard(
+      BuildContext context, DownloadLanguageProvider lang) {
     if (_syncStats == null || _syncStats!['local'] == null) {
       return const SizedBox.shrink();
     }
@@ -414,7 +417,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
   }
 
   Widget _buildLocalStatRow(
-    LanguageProvider lang,
+    DownloadLanguageProvider lang,
     String label,
     String value,
     IconData icon, {
@@ -471,7 +474,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
   /// 执行完整同步
   Future<void> _performFullSync(
     BuildContext context,
-    LanguageProvider lang,
+    DownloadLanguageProvider lang,
     DataSyncService syncService,
   ) async {
     try {
@@ -505,7 +508,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
   /// 执行上传
   Future<void> _performUpload(
     BuildContext context,
-    LanguageProvider lang,
+    DownloadLanguageProvider lang,
     DataSyncService syncService,
   ) async {
     try {
@@ -537,7 +540,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
   /// 执行下载
   Future<void> _performDownload(
     BuildContext context,
-    LanguageProvider lang,
+    DownloadLanguageProvider lang,
     DataSyncService syncService,
   ) async {
     try {
@@ -567,7 +570,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
     }
   }
 
-  String _getTableDisplayName(String tableName, LanguageProvider lang) {
+  String _getTableDisplayName(String tableName, DownloadLanguageProvider lang) {
     switch (tableName) {
       case 'DataCollectionRecord':
         return lang.translate('collection_records') ?? '数据采集记录';
