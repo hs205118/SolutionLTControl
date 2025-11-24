@@ -9,5 +9,7 @@ namespace LTControlServer.Service.Dto
     public class BaseSyncDto:BaseDto
     {
         public DateTime ServerUpdateTime { get; set; }
+
+        public string UserName { get; set; } = string.Empty;
     }
 }

@@ -19,6 +19,14 @@ namespace LTControlServer.Entity.Base
         /// 客户端通过记录当前已经同步的服务端时间来获取所有对应数据
         /// </summary>
         public DateTime ServerUpdateTime { get; set; }
-        
+
+        /// <summary>
+        /// 这条数据要对应哪个用户
+        /// 对应UserEntity的LoginName
+        /// 让每一个表对应这条数据
+        /// 不然不好同步 冗余存储
+        /// </summary>
+        public string UserName { get; set; } = string.Empty;
+
     }
 }

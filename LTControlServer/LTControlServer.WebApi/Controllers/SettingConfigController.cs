@@ -31,7 +31,7 @@ namespace LTControlServer.WebApi.Controllers
         public HttpResponseMessage Version()
         {
             var vLanguage = settingConfigService.Query(s => !s.IsDeleted,
-                    item => item.CreateDateTime, false)
+                    item => item.CreateTime, false)
                 .FirstOrDefault();
             if(vLanguage == null)
             {
@@ -50,7 +50,7 @@ namespace LTControlServer.WebApi.Controllers
         public HttpResponseMessage GetConfigs()
         {
             var vLanguages = settingConfigService.Query(s => !s.IsDeleted,
-                    item => item.CreateDateTime, false);
+                    item => item.CreateTime, false);
 
             return RetuenJson(new { success = true, data = vLanguages, message = "" });
         }

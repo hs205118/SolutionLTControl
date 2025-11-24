@@ -221,7 +221,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                     Version = d.Version,
                     FileMD5 = d.FileMD5,
                     FileName = d.FileName,
-                    CreateDateTime = d.CreateDateTime,
+                    CreateTime = d.CreateTime,
                     IsDeleted = d.IsDeleted
                 }).ToList()
             };
