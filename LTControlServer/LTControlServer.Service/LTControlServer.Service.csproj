@@ -98,7 +98,6 @@
   <ItemGroup>
     <Compile Include="Abstracts\AppService.cs" />
     <Compile Include="Abstracts\AutoMapperConfiguration.Partial.cs" />
-    <Compile Include="Abstracts\DataCollectionClassificationService.cs" />
     <Compile Include="Abstracts\DataCollectionPacketService.cs" />
     <Compile Include="Abstracts\DataCollectionRecordService.cs" />
     <Compile Include="Abstracts\DataInspectionPacketService.cs" />
@@ -108,7 +107,6 @@
     <Compile Include="Abstracts\EmailPoolService.Partial.cs" />
     <Compile Include="Abstracts\EmailReceiverService.Partial.cs" />
     <Compile Include="Abstracts\IAppService.cs" />
-    <Compile Include="Abstracts\IDataCollectionClassificationService.cs" />
     <Compile Include="Abstracts\IDataCollectionPacketService.cs" />
     <Compile Include="Abstracts\IDataCollectionRecordService.cs" />
     <Compile Include="Abstracts\IDataInspectionPacketService.cs" />
@@ -159,6 +157,7 @@
     <Compile Include="Dto\AppDto.cs" />
     <Compile Include="Dto\BaseDto.cs" />
     <Compile Include="Dto\BaseRequestDto.cs" />
+    <Compile Include="Dto\BaseSyncDto.cs" />
     <Compile Include="Dto\ChangePwdDto.cs" />
     <Compile Include="Dto\DataCollectionClassificationDto.cs" />
     <Compile Include="Dto\DataCollectionPacketDto.cs" />
@@ -181,6 +180,7 @@
     <Compile Include="Dto\ResultDto.cs" />
     <Compile Include="Dto\RoleDto.cs" />
     <Compile Include="Dto\RoleMenuDto.cs" />
+    <Compile Include="Dto\RootSyncDto.cs" />
     <Compile Include="Dto\SettingConfigDto.cs" />
     <Compile Include="Dto\SyncLogDto.cs" />
     <Compile Include="Dto\SyncRequestDto.cs" />

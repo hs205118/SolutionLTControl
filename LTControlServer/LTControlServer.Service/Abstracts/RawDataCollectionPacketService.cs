@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace LTControlServer.Service.Abstracts
 {
-    public class DataCollectionClassificationService : ServiceBaseCommon<DataCollectionClassificationEntity, DataCollectionClassificationDto>, IDependency, IDataCollectionClassificationService
+    public class RawDataCollectionPacketService : ServiceBaseCommon<RawDataCollectionPacketEntity, RawDataCollectionPacketDto>, IDependency, IRawDataCollectionPacketService
     {
     }
 }

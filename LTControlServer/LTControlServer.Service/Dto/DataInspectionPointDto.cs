@@ -6,13 +6,9 @@ using System.Threading.Tasks;
 
 namespace LTControlServer.Service.Dto
 {
-    public class DataInspectionPointDto : BaseDto
+    public class DataInspectionPointDto : BaseSyncDto
     {
         public int Id { get; set; }
-        public string UId { get; set; } = string.Empty;
-        public DateTime CreateDateTime { get; set; }
-        public bool IsDeleted { get; set; }
-        public DateTime? UpdateTime { get; set; }
         public string DataInspectionRecordUId { get; set; } = string.Empty;
         public string PointName { get; set; } = string.Empty;
         public string PointMark { get; set; } = string.Empty;

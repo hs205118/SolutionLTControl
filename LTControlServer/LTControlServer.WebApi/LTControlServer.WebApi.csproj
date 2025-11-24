@@ -275,6 +275,12 @@
     <Compile Include="Models\RegeisterDto.cs" />
     <Compile Include="Models\RequestDataDto.cs" />
     <Compile Include="Models\ResponseDataDto.cs" />
+    <Compile Include="Models\SyncDownloadRequest.cs" />
+    <Compile Include="Models\SyncDownloadResponse.cs" />
+    <Compile Include="Models\SyncError.cs" />
+    <Compile Include="Models\SyncUploadRequest.cs" />
+    <Compile Include="Models\SyncUploadResponse.cs" />
+    <Compile Include="Models\TableSyncSummary.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
