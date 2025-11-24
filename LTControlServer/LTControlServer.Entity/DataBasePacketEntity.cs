@@ -10,7 +10,7 @@ namespace LTControlServer.Entity
     /// <summary>
     /// 解析到一个数据包的基础类
     /// </summary>
-    public class DataBasePacketEntity:BaseEntity
+    public class DataBasePacketEntity:BaseSyncEntity
     {
         /// <summary>
         /// 产品代码

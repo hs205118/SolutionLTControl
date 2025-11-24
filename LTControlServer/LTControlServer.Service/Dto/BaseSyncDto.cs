@@ -4,10 +4,10 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace LTControlServer.Entity
+namespace LTControlServer.Service.Dto
 {
-    public class DataInsepectionClassificationEntity: DataBaseClassificationEntity
+    public class BaseSyncDto:BaseDto
     {
-        
+        public DateTime ServerUpdateTime { get; set; }
     }
 }

@@ -47,10 +47,9 @@
   <ItemGroup>
     <Compile Include="AppEntity.cs" />
     <Compile Include="Base\BaseEntity.cs" />
-    <Compile Include="DataBaseClassificationEntity.cs" />
-    <Compile Include="DataCollectionClassificationEntity.cs" />
+    <Compile Include="Base\BaseSyncEntity.cs" />
+    <Compile Include="Base\RootSyncEntity.cs" />
     <Compile Include="DataCollectionRecordEntity.cs" />
-    <Compile Include="DataInsepectionClassificationEntity.cs" />
     <Compile Include="DataInspectionPointEntity.cs" />
     <Compile Include="DataInspectionRecordEntity.cs" />
     <Compile Include="EmailPoolEntity.cs" />

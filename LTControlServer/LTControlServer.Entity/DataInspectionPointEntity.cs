@@ -10,7 +10,7 @@ namespace LTControlServer.Entity
     /// <summary>
     /// 测试点实体
     /// </summary>
-    public class DataInspectionPointEntity:BaseEntity
+    public class DataInspectionPointEntity: BaseSyncEntity
     {
         public string DataInspectionRecordUId { get; set; } = string.Empty;
         public string PointName { get; set; } = string.Empty;

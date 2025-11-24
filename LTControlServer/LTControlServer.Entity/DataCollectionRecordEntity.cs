@@ -11,17 +11,13 @@ namespace LTControlServer.Entity
     /// 数据采集记录，包括N组数据
     /// 将根据UId去识别唯一一组数据
     /// </summary>
-    public class DataCollectionRecordEntity:BaseEntity
+    public class DataCollectionRecordEntity:RootSyncEntity
     {
         public string ShowName { get; set; } = string.Empty;
         public int? MtCode { get; set; }
         public string MtName { get; set; } = string.Empty;
         public int? UniteCode { get; set; }
         public string UniteName { get; set; } = string.Empty;
-        public string UserName { get; set; } = string.Empty;
-        public int DataStatus { get; set; } = 0;
-        public int SyncStatus { get; set; } = 0;
-        public DateTime? ServerUpdateTime { get; set; }
 
         // 导航属性
         public virtual ICollection<DataCollectionPacketEntity> Packets { get; set; }
