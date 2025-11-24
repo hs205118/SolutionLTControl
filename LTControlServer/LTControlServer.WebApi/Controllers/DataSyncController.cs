@@ -324,6 +324,8 @@ public class DataSyncController : ApiController
                 existing.UniteName = record.UniteName;
                 existing.UserName = record.UserName;
                 existing.DataStatus = record.DataStatus;
+                //更新同步状态
+                existing.SyncStatus = 1;
             },
             deleteRelatedData: existing =>
             {
@@ -370,6 +372,7 @@ public class DataSyncController : ApiController
             {
                 foreach (var record in records)
                 {
+                    record.SyncStatus = 1; // 标记为已同步
                     record.Packets = _rawDataCollectionPacketService.Query(
                         p => p.RawDataCollectionRecordUId == record.UId && !p.IsDeleted,
                         o => o.CreateTime);
@@ -391,6 +394,7 @@ public class DataSyncController : ApiController
             request,
             updateFields: (existing, record) =>
             {
+                existing.SyncStatus = 1; //更新同步状态
                 existing.ShowName = record.ShowName;
                 existing.UserName = record.UserName;
                 existing.DataStatus = record.DataStatus;
@@ -469,6 +473,7 @@ public class DataSyncController : ApiController
             request,
             updateFields: (existing, record) =>
             {
+                existing.SyncStatus = 1;
                 existing.InspectionName = record.InspectionName;
                 existing.InspectionPerson = record.InspectionPerson;
                 existing.InspectionTime = record.InspectionTime;
