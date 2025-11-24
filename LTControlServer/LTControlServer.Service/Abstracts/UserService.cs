@@ -186,7 +186,7 @@ namespace LTControlServer.Service.Abstracts
             using (var scope = _dbScopeFactory.CreateReadOnly())
             {
                 var db = scope.DbContexts.Get<LTControlServerContext>();
-                var userRoleDbSet = db.Set<UserRoleEntity>().AsNoTracking().OrderBy(item => item.CreateDateTime)
+                var userRoleDbSet = db.Set<UserRoleEntity>().AsNoTracking().OrderBy(item => item.CreateTime)
                     .Where(item => item.UserId == userId).ToList();
                 var roleIds = userRoleDbSet.Select(item => item.RoleId).Distinct().ToList();
 
@@ -196,7 +196,7 @@ namespace LTControlServer.Service.Abstracts
                 var where = exp.Cast<RoleDto, RoleEntity, bool>();
                 var roleDbSet = db.Set<RoleEntity>()
                     .AsNoTracking()
-                    .OrderBy(item => item.CreateDateTime)
+                    .OrderBy(item => item.CreateTime)
                     .Where(where);
                 var list = roleDbSet.Skip(query.Start).Take(query.Length).ToList();
 
@@ -220,7 +220,7 @@ namespace LTControlServer.Service.Abstracts
             using (var scope = _dbScopeFactory.CreateReadOnly())
             {
                 var db = scope.DbContexts.Get<LTControlServerContext>();
-                var userRoleDbSet = db.Set<UserRoleEntity>().AsNoTracking().OrderBy(item => item.CreateDateTime)
+                var userRoleDbSet = db.Set<UserRoleEntity>().AsNoTracking().OrderBy(item => item.CreateTime)
                     .Where(item => item.UserId == userId).ToList();
                 var roleIds = userRoleDbSet.Select(item => item.RoleId).Distinct().ToList();
 
@@ -230,7 +230,7 @@ namespace LTControlServer.Service.Abstracts
                 var where = exp.Cast<RoleDto, RoleEntity, bool>();
                 var roleDbSet = db.Set<RoleEntity>()
                     .AsNoTracking()
-                    .OrderBy(item => item.CreateDateTime)
+                    .OrderBy(item => item.CreateTime)
                     .Where(where);
                 var list = roleDbSet.Skip(query.Start).Take(query.Length).ToList();
 

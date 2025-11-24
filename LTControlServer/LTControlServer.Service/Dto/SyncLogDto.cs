@@ -10,7 +10,7 @@ namespace LTControlServer.Service.Dto
     {
         public int Id { get; set; }
         public string UId { get; set; } = string.Empty;
-        public DateTime CreateDateTime { get; set; }
+        public DateTime CreateTime { get; set; }
         public bool IsDeleted { get; set; }
         public DateTime SyncTime { get; set; }
         public string SyncType { get; set; } = string.Empty;

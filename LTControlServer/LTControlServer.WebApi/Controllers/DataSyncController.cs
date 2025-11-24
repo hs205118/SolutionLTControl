@@ -183,7 +183,6 @@ public class DataSyncController : ApiController
                     {
                         // 新记录
                         record.ServerUpdateTime = DateTime.Now;
-                        //record.SyncStatus = 1;
 
                         // 添加关联数据
                         addRelatedData?.Invoke(record);
@@ -205,12 +204,10 @@ public class DataSyncController : ApiController
                             {
                                 // 默认更新策略：复制常用字段
                                 existing.UserName = record.UserName;
-                                existing.DataStatus = record.DataStatus;
                             }
 
                             existing.UpdateTime = record.UpdateTime;
                             existing.ServerUpdateTime = DateTime.Now;
-                            existing.SyncStatus = 1;
 
                             // 删除旧关联数据
                             deleteRelatedData?.Invoke(existing);
@@ -301,7 +298,7 @@ public class DataSyncController : ApiController
                 {
                     record.Packets = _dataCollectionPacketService.Query(
                         p => p.DataCollectionRecordUId == record.UId && !p.IsDeleted,
-                        o => o.CreateDateTime);
+                        o => o.CreateTime);
                 }
                 return records;
             });
@@ -375,7 +372,7 @@ public class DataSyncController : ApiController
                 {
                     record.Packets = _rawDataCollectionPacketService.Query(
                         p => p.RawDataCollectionRecordUId == record.UId && !p.IsDeleted,
-                        o => o.CreateDateTime);
+                        o => o.CreateTime);
                 }
                 return records;
             });
@@ -451,7 +448,7 @@ public class DataSyncController : ApiController
                     {
                         point.Packets = _dataInspectionPacketService.Query(
                             pk => pk.DataInspectionPointUId == point.UId && !pk.IsDeleted,
-                            o => o.CreateDateTime);
+                            o => o.CreateTime);
                     }
                 }
                 return records;
@@ -581,12 +578,11 @@ public class DataSyncController : ApiController
 
             var allRecords = service.Query(whereExp, o => o.Id);
             var totalCount = allRecords.Count;
-            var syncedCount = allRecords.Count(r => r.SyncStatus == 1);
+            var syncedCount = allRecords.Count();
             var unsyncedCount = totalCount - syncedCount;
 
             // 获取最新的 ServerUpdateTime
             var latestRecord = allRecords
-                .Where(r => r.ServerUpdateTime.HasValue)
                 .OrderByDescending(r => r.ServerUpdateTime)
                 .FirstOrDefault();
 

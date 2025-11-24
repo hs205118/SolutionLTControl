@@ -51,7 +51,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                 exp = exp.And(item => (item.FileName.Contains(queryBase.SearchKey) 
                 || item.Code.Contains(queryBase.SearchKey)
                 //|| item.Md5.Contains(queryBase.SearchKey)
-                //|| item.CreateDateTime.ToString().Contains(queryBase.SearchKey)
+                //|| item.CreateTime.ToString().Contains(queryBase.SearchKey)
                 ));
 
             var dto = settingConfigService.GetWithPages(queryBase, exp, Request["orderBy"], Request["orderDir"]);
@@ -67,7 +67,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                     Code=d.Code,
                     Version = d.Version,
                     FileName = d.FileName,
-                    CreateDateTime = d.CreateDateTime,
+                    CreateTime = d.CreateTime,
                     IsDeleted = d.IsDeleted
                 }).ToList()
             };
