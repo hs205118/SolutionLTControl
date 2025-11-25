@@ -12,7 +12,7 @@ abstract class DataBaseRecordEntity extends BaseEntity {
     super.uid,
     super.createTime,
     super.updateTime,
-    super.deleteFlag,
+    super.isDeleted,
     this.userName,
     this.subDataCount = 0,
     this.dataStatus = 0,

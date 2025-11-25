@@ -1,23 +1,22 @@
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart';
+import 'package:solutionltcontrol/data/entity/base_entity.dart';
 
 /// 同步日志实体
-class SyncLogEntity {
-  final String uid;
-  final DateTime syncTime;
-  final String syncType; // Upload / Download
-  final String tableName;
-  final int recordCount;
-  final String status; // Success / Failed / Partial
-  final String? errorMessage;
-  final String? userName;
-  final String? deviceId;
-  final int durationMs;
-  final String? details;
+class SyncLogEntity extends BaseEntity {
+  DateTime syncTime;
+  String syncType; // Upload / Download
+  String tableName;
+  int recordCount;
+  String status; // Success / Failed / Partial
+  String? errorMessage;
+  String? userName;
+  String? deviceId;
+  int durationMs;
+  String? details;
 
   SyncLogEntity({
-    required this.uid,
+    required super.uid,
     required this.syncTime,
     required this.syncType,
     required this.tableName,
@@ -30,9 +29,10 @@ class SyncLogEntity {
     this.details,
   });
 
+  @override
   Map<String, dynamic> toMap() {
     return {
-      'uid': uid,
+      ...super.toMap(),
       'syncTime': syncTime.toIso8601String(),
       'syncType': syncType,
       'tableName': tableName,
@@ -46,18 +46,41 @@ class SyncLogEntity {
     };
   }
 
+  @override
+  void fromMap(Map<String, dynamic> map) {
+    super.fromMap(map);
+    syncTime = map['syncTime'];
+    syncType = map['syncType'];
+    tableName = map['tableName'];
+    recordCount = map['recordCount'];
+    status = map['status'];
+    errorMessage = map['errorMessage'];
+    userName = map['userName'];
+    deviceId = map['deviceId'];
+    durationMs = map['durationMs'];
+    details = map['details'];
+  }
+
   factory SyncLogEntity.fromMap(Map<String, dynamic> map) {
+    DateTime parseSyncTime(dynamic v) {
+      if (v == null) return DateTime.now();
+      if (v is DateTime) return v;
+      if (v is int) return DateTime.fromMillisecondsSinceEpoch(v);
+      if (v is String) return DateTime.tryParse(v) ?? DateTime.now();
+      return DateTime.now();
+    }
+
     return SyncLogEntity(
-      uid: map['uid'] as String,
-      syncTime: DateTime.parse(map['syncTime'] as String),
-      syncType: map['syncType'] as String,
-      tableName: map['tableName'] as String,
-      recordCount: map['recordCount'] as int,
-      status: map['status'] as String,
+      uid: (map['uid'] as String?) ?? '',
+      syncTime: parseSyncTime(map['syncTime']),
+      syncType: (map['syncType'] as String?) ?? '',
+      tableName: (map['tableName'] as String?) ?? '',
+      recordCount: (map['recordCount'] as num?)?.toInt() ?? 0,
+      status: (map['status'] as String?) ?? '',
       errorMessage: map['errorMessage'] as String?,
       userName: map['userName'] as String?,
       deviceId: map['deviceId'] as String?,
-      durationMs: map['durationMs'] as int,
+      durationMs: (map['durationMs'] as num?)?.toInt() ?? 0,
       details: map['details'] as String?,
     );
   }

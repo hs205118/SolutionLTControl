@@ -168,7 +168,7 @@ class DatabaseDataStorage implements BaseDataStorage {
     try {
       final maps = await _db.query(
         'DataInspectionRecord',
-        where: 'dataStatus = 0 AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        where: 'dataStatus = 0 AND (isDeleted IS NULL OR isDeleted = 0)',
         orderBy: 'createTime DESC',
         limit: 1,
       );
@@ -194,7 +194,7 @@ class DatabaseDataStorage implements BaseDataStorage {
     try {
       final maps = await _db.query(
         'DataInspectionRecord',
-        where: 'dataStatus = 0 AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        where: 'dataStatus = 0 AND (isDeleted IS NULL OR isDeleted = 0)',
         orderBy: 'createTime DESC',
         limit: 1,
       );
@@ -217,7 +217,7 @@ class DatabaseDataStorage implements BaseDataStorage {
     try {
       final maps = await _db.query(
         'DataInspectionRecord',
-        where: 'dataStatus != 0 AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        where: 'dataStatus != 0 AND (isDeleted IS NULL OR isDeleted = 0)',
         orderBy: 'createTime DESC',
       );
       List<DataInspectionRecordEntity> listEntities = [];
@@ -246,7 +246,7 @@ class DatabaseDataStorage implements BaseDataStorage {
       final maps = await _db.query(
         'DataInspectionPoint',
         where:
-            'dataInspectionRecordUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+            'dataInspectionRecordUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [inspectionId],
         orderBy: 'pointOrder ASC',
       );
@@ -266,7 +266,7 @@ class DatabaseDataStorage implements BaseDataStorage {
       final maps = await _db.query(
         'DataInspectionPoint',
         where:
-            'dataInspectionRecordUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+            'dataInspectionRecordUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [inspectionId],
         orderBy: 'pointOrder ASC',
       );
@@ -291,7 +291,7 @@ class DatabaseDataStorage implements BaseDataStorage {
       final maps = await _db.query(
         'DataInspectionPacket',
         where:
-            'dataInspectionPointUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+            'dataInspectionPointUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [testPointId],
         orderBy: 'createTime ASC',
       );
@@ -311,7 +311,7 @@ class DatabaseDataStorage implements BaseDataStorage {
       final maps = await _db.query(
         'DataInspectionPacket',
         where:
-            'dataInspectionPointUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+            'dataInspectionPointUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [testPointId],
         orderBy: 'createTime ASC',
       );
@@ -459,7 +459,7 @@ class DatabaseDataStorage implements BaseDataStorage {
       await _db.update(
         'DataInspectionPacket',
         {
-          'deleteFlag': 1,
+          'isDeleted': 1,
           'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
         },
         where: 'uid = ?',
@@ -493,7 +493,7 @@ class DatabaseDataStorage implements BaseDataStorage {
             await txn.update(
               'DataInspectionPacket',
               {
-                'deleteFlag': 1,
+                'isDeleted': 1,
                 'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
               },
               where: 'dataInspectionPointUId = ?',
@@ -505,7 +505,7 @@ class DatabaseDataStorage implements BaseDataStorage {
           await txn.update(
             'DataInspectionPoint',
             {
-              'deleteFlag': 1,
+              'isDeleted': 1,
               'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
             },
             where: 'dataInspectionRecordUId = ?',
@@ -516,7 +516,7 @@ class DatabaseDataStorage implements BaseDataStorage {
           await txn.update(
             'DataInspectionRecord',
             {
-              'deleteFlag': 1,
+              'isDeleted': 1,
               'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
             },
             where: 'uid = ?',
@@ -542,7 +542,7 @@ class DatabaseDataStorage implements BaseDataStorage {
           await txn.update(
             'DataInspectionPacket',
             {
-              'deleteFlag': 1,
+              'isDeleted': 1,
               'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
             },
             where: 'dataInspectionPointUId = ?',
@@ -553,7 +553,7 @@ class DatabaseDataStorage implements BaseDataStorage {
           await txn.update(
             'DataInspectionPoint',
             {
-              'deleteFlag': 1,
+              'isDeleted': 1,
               'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
             },
             where: 'uid = ?',
