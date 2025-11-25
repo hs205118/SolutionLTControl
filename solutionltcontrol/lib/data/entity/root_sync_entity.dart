@@ -11,8 +11,8 @@ abstract class RootSyncEntity extends BaseSyncEntity {
 
   RootSyncEntity(
       {super.uid,
-      super.createTime,
-      super.updateTime,
+      super.createDateTime,
+      super.updateDateTime,
       super.isDeleted,
       super.version,
       this.userName,

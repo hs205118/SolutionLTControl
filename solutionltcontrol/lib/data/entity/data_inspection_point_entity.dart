@@ -15,8 +15,8 @@ class DataInspectionPointEntity extends BaseSyncEntity {
 
   DataInspectionPointEntity(
       {super.uid,
-      super.createTime,
-      super.updateTime,
+      super.createDateTime,
+      super.updateDateTime,
       super.isDeleted,
       super.version,
       this.mtCode,

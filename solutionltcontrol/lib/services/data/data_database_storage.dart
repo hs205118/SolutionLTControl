@@ -169,7 +169,7 @@ class DatabaseDataStorage implements BaseDataStorage {
       final maps = await _db.query(
         'DataInspectionRecord',
         where: 'dataStatus = 0 AND (isDeleted IS NULL OR isDeleted = 0)',
-        orderBy: 'createTime DESC',
+        orderBy: 'createDateTime DESC',
         limit: 1,
       );
 
@@ -195,7 +195,7 @@ class DatabaseDataStorage implements BaseDataStorage {
       final maps = await _db.query(
         'DataInspectionRecord',
         where: 'dataStatus = 0 AND (isDeleted IS NULL OR isDeleted = 0)',
-        orderBy: 'createTime DESC',
+        orderBy: 'createDateTime DESC',
         limit: 1,
       );
 
@@ -218,7 +218,7 @@ class DatabaseDataStorage implements BaseDataStorage {
       final maps = await _db.query(
         'DataInspectionRecord',
         where: 'dataStatus != 0 AND (isDeleted IS NULL OR isDeleted = 0)',
-        orderBy: 'createTime DESC',
+        orderBy: 'createDateTime DESC',
       );
       List<DataInspectionRecordEntity> listEntities = [];
       for (var map in maps) {
@@ -293,7 +293,7 @@ class DatabaseDataStorage implements BaseDataStorage {
         where:
             'dataInspectionPointUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [testPointId],
-        orderBy: 'createTime ASC',
+        orderBy: 'createDateTime ASC',
       );
 
       return maps;
@@ -313,7 +313,7 @@ class DatabaseDataStorage implements BaseDataStorage {
         where:
             'dataInspectionPointUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [testPointId],
-        orderBy: 'createTime ASC',
+        orderBy: 'createDateTime ASC',
       );
 
       List<DataInspectionPacketEntity> listEntities = [];
@@ -336,7 +336,7 @@ class DatabaseDataStorage implements BaseDataStorage {
   ) async {
     try {
       final updateData = <String, dynamic>{
-        'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
+        'updateDateTime': DateTime.now().millisecondsSinceEpoch.toString(),
       };
 
       // 添加传入的数据
@@ -388,7 +388,7 @@ class DatabaseDataStorage implements BaseDataStorage {
   Future<bool> updateTestPoint(String testPointId, ParsedData parseData) async {
     try {
       final updateData = <String, dynamic>{
-        'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
+        'updateDateTime': DateTime.now().millisecondsSinceEpoch.toString(),
       };
       updateData['mtCode'] = parseData.mtypeCode;
       updateData['mtName'] = parseData.deviceName;
@@ -460,7 +460,7 @@ class DatabaseDataStorage implements BaseDataStorage {
         'DataInspectionPacket',
         {
           'isDeleted': 1,
-          'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
+          'updateDateTime': DateTime.now().millisecondsSinceEpoch.toString(),
         },
         where: 'uid = ?',
         whereArgs: [dataId],
@@ -494,7 +494,8 @@ class DatabaseDataStorage implements BaseDataStorage {
               'DataInspectionPacket',
               {
                 'isDeleted': 1,
-                'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
+                'updateDateTime':
+                    DateTime.now().millisecondsSinceEpoch.toString(),
               },
               where: 'dataInspectionPointUId = ?',
               whereArgs: [point['uid']],
@@ -506,7 +507,8 @@ class DatabaseDataStorage implements BaseDataStorage {
             'DataInspectionPoint',
             {
               'isDeleted': 1,
-              'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
+              'updateDateTime':
+                  DateTime.now().millisecondsSinceEpoch.toString(),
             },
             where: 'dataInspectionRecordUId = ?',
             whereArgs: [inspectionId],
@@ -517,7 +519,8 @@ class DatabaseDataStorage implements BaseDataStorage {
             'DataInspectionRecord',
             {
               'isDeleted': 1,
-              'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
+              'updateDateTime':
+                  DateTime.now().millisecondsSinceEpoch.toString(),
             },
             where: 'uid = ?',
             whereArgs: [inspectionId],
@@ -543,7 +546,8 @@ class DatabaseDataStorage implements BaseDataStorage {
             'DataInspectionPacket',
             {
               'isDeleted': 1,
-              'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
+              'updateDateTime':
+                  DateTime.now().millisecondsSinceEpoch.toString(),
             },
             where: 'dataInspectionPointUId = ?',
             whereArgs: [testPointId],
@@ -554,7 +558,8 @@ class DatabaseDataStorage implements BaseDataStorage {
             'DataInspectionPoint',
             {
               'isDeleted': 1,
-              'updateTime': DateTime.now().millisecondsSinceEpoch.toString(),
+              'updateDateTime':
+                  DateTime.now().millisecondsSinceEpoch.toString(),
             },
             where: 'uid = ?',
             whereArgs: [testPointId],

@@ -4,8 +4,8 @@ import 'package:solutionltcontrol/data/entity/root_sync_entity.dart';
 abstract class DataBaseRecordEntity extends RootSyncEntity {
   DataBaseRecordEntity({
     super.uid,
-    super.createTime,
-    super.updateTime,
+    super.createDateTime,
+    super.updateDateTime,
     super.isDeleted,
     super.userName,
     super.dataStatus = 0,

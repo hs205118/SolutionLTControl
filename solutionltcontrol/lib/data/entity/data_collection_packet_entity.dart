@@ -5,8 +5,8 @@ class DataCollectionPacketEntity extends DataBasePacketEntity {
 
   DataCollectionPacketEntity({
     super.uid,
-    super.createTime,
-    super.updateTime,
+    super.createDateTime,
+    super.updateDateTime,
     super.isDeleted,
     super.decimalPlaces,
     super.value,

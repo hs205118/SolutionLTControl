@@ -132,7 +132,9 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            packet.createTime?.toString().substring(0, 19) ??
+                            packet.createDateTime
+                                    ?.toString()
+                                    .substring(0, 19) ??
                                 '',
                             style: const TextStyle(
                                 fontSize: 12, color: Colors.grey),
@@ -241,7 +243,7 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
                         context,
                         Icons.access_time,
                         lang.translate('data_collection.created_at'),
-                        _record.createTime?.toString().substring(0, 19) ??
+                        _record.createDateTime?.toString().substring(0, 19) ??
                             lang.translate('common.none'),
                       ),
                       const SizedBox(height: 8),

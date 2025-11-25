@@ -54,8 +54,8 @@
         batch.insert('DataCollectionRecord', record.toMap());
       } else {
         // 更新现有记录（服务器时间优先）
-        final existingTime = DateTime.parse(existing.first['updateTime'] as String);
-        if (record.updateTime.isAfter(existingTime)) {
+        final existingTime = DateTime.parse(existing.first['updateDateTime'] as String);
+        if (record.updateDateTime.isAfter(existingTime)) {
           batch.update(
             'DataCollectionRecord',
             record.toMap(),
@@ -92,7 +92,7 @@
       'DataCollectionRecord',
       {
         'isDeleted': 1,
-        'updateTime': DateTime.now().toIso8601String(),
+        'updateDateTime': DateTime.now().toIso8601String(),
       },
       where: 'uid IN (${List.filled(uids.length, '?').join(', ')})',
       whereArgs: uids,
@@ -150,8 +150,8 @@
       if (existing.isEmpty) {
         batch.insert('RawDataCollectionRecord', record.toMap());
       } else {
-        final existingTime = DateTime.parse(existing.first['updateTime'] as String);
-        if (record.updateTime.isAfter(existingTime)) {
+        final existingTime = DateTime.parse(existing.first['updateDateTime'] as String);
+        if (record.updateDateTime.isAfter(existingTime)) {
           batch.update(
             'RawDataCollectionRecord',
             record.toMap(),
@@ -185,7 +185,7 @@
       'RawDataCollectionRecord',
       {
         'isDeleted': 1,
-        'updateTime': DateTime.now().toIso8601String(),
+        'updateDateTime': DateTime.now().toIso8601String(),
       },
       where: 'uid IN (${List.filled(uids.length, '?').join(', ')})',
       whereArgs: uids,
@@ -243,8 +243,8 @@
       if (existing.isEmpty) {
         batch.insert('DataInspectionRecord', record.toMap());
       } else {
-        final existingTime = DateTime.parse(existing.first['updateTime'] as String);
-        if (record.updateTime != null && record.updateTime!.isAfter(existingTime)) {
+        final existingTime = DateTime.parse(existing.first['updateDateTime'] as String);
+        if (record.updateDateTime != null && record.updateDateTime!.isAfter(existingTime)) {
           batch.update(
             'DataInspectionRecord',
             record.toMap(),
@@ -291,7 +291,7 @@
       'DataInspectionRecord',
       {
         'isDeleted': 1,
-        'updateTime': DateTime.now().toIso8601String(),
+        'updateDateTime': DateTime.now().toIso8601String(),
       },
       where: 'uid IN (${List.filled(uids.length, '?').join(', ')})',
       whereArgs: uids,

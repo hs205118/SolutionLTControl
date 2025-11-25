@@ -110,10 +110,11 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
               downloadConfigProvider.getDeviceName(item.mtCode, item.mtName)),
           TextCellValue(downloadConfigProvider.getUniteName(
               item.mtCode, item.uniteCode, item.uniteName)),
-          TextCellValue(item.createTime?.toString().substring(0, 19) ?? ''),
+          TextCellValue(item.createDateTime?.toString().substring(0, 19) ?? ''),
           TextCellValue(item.subDataCount.toString()),
           TextCellValue(packet.value?.toString() ?? ''),
-          TextCellValue(packet.createTime?.toString().substring(0, 19) ?? ''),
+          TextCellValue(
+              packet.createDateTime?.toString().substring(0, 19) ?? ''),
         ]);
       }
     } else {
@@ -122,7 +123,7 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
             downloadConfigProvider.getDeviceName(item.mtCode, item.mtName)),
         TextCellValue(downloadConfigProvider.getUniteName(
             item.mtCode, item.uniteCode, item.uniteName)),
-        TextCellValue(item.createTime?.toString().substring(0, 19) ?? ''),
+        TextCellValue(item.createDateTime?.toString().substring(0, 19) ?? ''),
         TextCellValue(item.subDataCount.toString()),
         TextCellValue(''),
         TextCellValue(''),
@@ -344,7 +345,7 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                   const Icon(Icons.access_time, size: 14),
                   const SizedBox(width: 4),
                   Text(
-                    item.createTime?.toString().substring(0, 19) ?? '',
+                    item.createDateTime?.toString().substring(0, 19) ?? '',
                     style: const TextStyle(fontSize: 12),
                   ),
                 ],
@@ -421,7 +422,8 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          packet.createTime?.toString().substring(11, 19) ?? '',
+                          packet.createDateTime?.toString().substring(11, 19) ??
+                              '',
                           style: const TextStyle(fontSize: 11),
                         ),
                         IconButton(

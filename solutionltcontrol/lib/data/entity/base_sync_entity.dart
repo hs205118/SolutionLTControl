@@ -5,8 +5,8 @@ abstract class BaseSyncEntity extends BaseEntity {
 
   BaseSyncEntity({
     super.uid,
-    super.createTime,
-    super.updateTime,
+    super.createDateTime,
+    super.updateDateTime,
     super.isDeleted,
     this.version,
   });

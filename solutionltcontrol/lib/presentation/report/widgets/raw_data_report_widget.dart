@@ -101,7 +101,7 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
         // 使用 ! 是安全的，因为已经检查过
         rows.add([
           TextCellValue(item.uid),
-          TextCellValue(item.createTime?.toString().substring(0, 19) ?? ''),
+          TextCellValue(item.createDateTime?.toString().substring(0, 19) ?? ''),
           TextCellValue(item.subDataCount.toString()),
           TextCellValue(FormatUtils.bytesToAsciiString(packet.rawData)),
         ]);
@@ -109,7 +109,7 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
     } else {
       rows.add([
         TextCellValue(item.uid),
-        TextCellValue(item.createTime?.toString().substring(0, 19) ?? ''),
+        TextCellValue(item.createDateTime?.toString().substring(0, 19) ?? ''),
         TextCellValue(item.subDataCount.toString()),
         TextCellValue(''), // 保持原样，没有 packet 时数据为空
       ]);
@@ -205,7 +205,7 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
             children: [
               const Icon(Icons.access_time, size: 14),
               const SizedBox(width: 4),
-              Text(item.createTime?.toString().substring(0, 19) ?? '',
+              Text(item.createDateTime?.toString().substring(0, 19) ?? '',
                   style: const TextStyle(fontSize: 12)),
               const SizedBox(width: 16),
               Chip(

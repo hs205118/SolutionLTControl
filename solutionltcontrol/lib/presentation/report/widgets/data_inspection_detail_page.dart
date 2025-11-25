@@ -231,7 +231,7 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
                                   ],
                                 ),
                                 subtitle: Text(
-                                  packet.createTime
+                                  packet.createDateTime
                                           ?.toString()
                                           .substring(0, 19) ??
                                       '',

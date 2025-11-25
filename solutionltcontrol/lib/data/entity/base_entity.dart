@@ -3,29 +3,29 @@ import 'package:uuid/uuid.dart';
 // 基础实体类
 abstract class BaseEntity {
   String uid;
-  DateTime? createTime;
-  DateTime? updateTime;
+  DateTime? createDateTime;
+  DateTime? updateDateTime;
   int? isDeleted;
 
-  BaseEntity({uid, createTime, updateTime, isDeleted})
+  BaseEntity({uid, createDateTime, updateDateTime, isDeleted})
       : uid = uid ?? const Uuid().v4(),
-        createTime = createTime ?? DateTime.now(),
-        updateTime = updateTime ?? DateTime.now(),
+        createDateTime = createDateTime ?? DateTime.now(),
+        updateDateTime = updateDateTime ?? DateTime.now(),
         isDeleted = isDeleted ?? 0;
 
   Map<String, dynamic> toMap() {
     return {
       'uid': uid,
-      'createTime': createTime?.toIso8601String(),
-      'updateTime': updateTime?.toIso8601String(),
+      'createDateTime': createDateTime?.toIso8601String(),
+      'updateDateTime': updateDateTime?.toIso8601String(),
       'isDeleted': isDeleted
     };
   }
 
   void fromMap(Map<String, dynamic> map) {
     uid = map['uid'];
-    createTime = parseDateTime(map['createTime']);
-    updateTime = parseDateTime(map['updateTime']);
+    createDateTime = parseDateTime(map['createDateTime']);
+    updateDateTime = parseDateTime(map['updateDateTime']);
     isDeleted = map['isDeleted'];
   }
 
