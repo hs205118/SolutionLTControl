@@ -1,7 +1,7 @@
-import 'base_entity.dart';
+import 'package:solutionltcontrol/data/entity/base_sync_entity.dart';
 import 'data_inspection_packet_entity.dart';
 
-class DataInspectionPointEntity extends BaseEntity {
+class DataInspectionPointEntity extends BaseSyncEntity {
   int? mtCode;
   String? mtName;
   int? uniteCode;
@@ -18,6 +18,7 @@ class DataInspectionPointEntity extends BaseEntity {
       super.createTime,
       super.updateTime,
       super.isDeleted,
+      super.version,
       this.mtCode,
       this.mtName,
       this.uniteCode,

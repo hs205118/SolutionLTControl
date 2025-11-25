@@ -1,0 +1,27 @@
+import 'package:solutionltcontrol/data/entity/base_entity.dart';
+
+abstract class BaseSyncEntity extends BaseEntity {
+  int? version = 0;
+
+  BaseSyncEntity({
+    super.uid,
+    super.createTime,
+    super.updateTime,
+    super.isDeleted,
+    this.version,
+  });
+
+  @override
+  Map<String, dynamic> toMap() {
+    return {
+      ...super.toMap(),
+      'version': version,
+    };
+  }
+
+  @override
+  void fromMap(Map<String, dynamic> map) {
+    super.fromMap(map);
+    version = map['version'];
+  }
+}

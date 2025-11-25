@@ -1,8 +1,7 @@
 import 'dart:typed_data';
+import 'package:solutionltcontrol/data/entity/base_sync_entity.dart';
 
-import 'package:solutionltcontrol/data/entity/base_entity.dart';
-
-class RawDataCollectionPacketEntity extends BaseEntity {
+class RawDataCollectionPacketEntity extends BaseSyncEntity {
   String? rawDataCollectionRecordUId;
   Uint8List? rawData;
   RawDataCollectionPacketEntity(
@@ -10,6 +9,7 @@ class RawDataCollectionPacketEntity extends BaseEntity {
       super.createTime,
       super.updateTime,
       super.isDeleted,
+      super.version,
       this.rawDataCollectionRecordUId,
       this.rawData});
 
