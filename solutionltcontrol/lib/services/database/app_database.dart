@@ -78,7 +78,7 @@ class AppDatabase {
         uid TEXT PRIMARY KEY,
         createTime TEXT,
         updateTime TEXT,
-        deleteFlag INTEGER DEFAULT 0,
+        isDeleted INTEGER DEFAULT 0,
         showName TEXT,
         mtCode INTEGER,
         mtName TEXT,
@@ -97,7 +97,7 @@ class AppDatabase {
         uid TEXT PRIMARY KEY,
         createTime TEXT,
         updateTime TEXT,
-        deleteFlag INTEGER DEFAULT 0,
+        isDeleted INTEGER DEFAULT 0,
         decimalPlaces INTEGER,
         value REAL,
         dataCollectionRecordUId TEXT
@@ -109,7 +109,7 @@ class AppDatabase {
         uid TEXT PRIMARY KEY,
         createTime TEXT,
         updateTime TEXT,
-        deleteFlag INTEGER DEFAULT 0,
+        isDeleted INTEGER DEFAULT 0,
         showName TEXT,
         userName TEXT,
         dataStatus INTEGER DEFAULT 0,
@@ -124,7 +124,7 @@ class AppDatabase {
         uid TEXT PRIMARY KEY,
         createTime TEXT,
         updateTime TEXT,
-        deleteFlag INTEGER DEFAULT 0,
+        isDeleted INTEGER DEFAULT 0,
         rawData BLOB,
         rawDataCollectionRecordUId TEXT
       )
@@ -136,7 +136,7 @@ class AppDatabase {
         uid TEXT PRIMARY KEY,
         createTime TEXT,
         updateTime TEXT,
-        deleteFlag INTEGER DEFAULT 0,
+        isDeleted INTEGER DEFAULT 0,
         userName TEXT,
         photo BLOB,
         inspectionTime TEXT,
@@ -156,7 +156,7 @@ class AppDatabase {
         uid TEXT PRIMARY KEY,
         createTime TEXT,
         updateTime TEXT,
-        deleteFlag INTEGER DEFAULT 0,
+        isDeleted INTEGER DEFAULT 0,
         dataInspectionRecordUId TEXT,
         pointName TEXT,
         pointMark TEXT,
@@ -175,7 +175,7 @@ class AppDatabase {
         uid TEXT PRIMARY KEY,
         createTime TEXT,
         updateTime TEXT,
-        deleteFlag INTEGER DEFAULT 0,
+        isDeleted INTEGER DEFAULT 0,
         decimalPlaces INTEGER,
         value REAL,
         dataInspectionPointUId TEXT
@@ -188,7 +188,7 @@ class AppDatabase {
       uid TEXT PRIMARY KEY,
       createTime TEXT,
       updateTime TEXT,
-      deleteFlag INTEGER DEFAULT 0,
+      isDeleted INTEGER DEFAULT 0,
       syncTime TEXT,
       syncType TEXT,
       tableName TEXT,
@@ -266,7 +266,7 @@ class AppDatabase {
     // 组合索引
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_inspection_record_composite 
-      ON DataInspectionRecord(deleteFlag, dataStatus, inspectionTime DESC)
+      ON DataInspectionRecord(isDeleted, dataStatus, inspectionTime DESC)
     ''');
 
     // 创建索引
@@ -355,9 +355,9 @@ class AppDatabase {
   }
 
   /// 构建删除标记查询条件
-  QueryCondition _buildDeleteFlagCondition() {
+  QueryCondition _buildisDeletedCondition() {
     return QueryCondition(
-      where: '(deleteFlag IS NULL OR deleteFlag = 0)',
+      where: '(isDeleted IS NULL OR isDeleted = 0)',
       args: [],
     );
   }
@@ -459,7 +459,7 @@ class AppDatabase {
           'userName': userName,
           'updateTime': DateTime.now().toIso8601String(),
         },
-        where: 'userName IS NULL AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        where: 'userName IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
       );
       totalTransferred += collectionCount;
 
@@ -470,7 +470,7 @@ class AppDatabase {
           'userName': userName,
           'updateTime': DateTime.now().toIso8601String(),
         },
-        where: 'userName IS NULL AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        where: 'userName IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
       );
       totalTransferred += rawCollectionCount;
 
@@ -481,7 +481,7 @@ class AppDatabase {
           'userName': userName,
           'updateTime': DateTime.now().toIso8601String(),
         },
-        where: 'userName IS NULL AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        where: 'userName IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
       );
       totalTransferred += inspectionCount;
     });
@@ -497,7 +497,7 @@ class AppDatabase {
     String? userName,
   ) async {
     final userCondition = _buildUserNameCondition(userName);
-    final deleteCondition = _buildDeleteFlagCondition();
+    final deleteCondition = _buildisDeletedCondition();
 
     final combined = _combineConditions([
       userCondition,
@@ -518,7 +518,7 @@ class AppDatabase {
     String? userName,
   ) async {
     final userCondition = _buildUserNameCondition(userName);
-    final deleteCondition = _buildDeleteFlagCondition();
+    final deleteCondition = _buildisDeletedCondition();
 
     final combined = _combineConditions([
       userCondition,
@@ -539,7 +539,7 @@ class AppDatabase {
     String? userName,
   ) async {
     final userCondition = _buildUserNameCondition(userName);
-    final deleteCondition = _buildDeleteFlagCondition();
+    final deleteCondition = _buildisDeletedCondition();
 
     final combined = _combineConditions([
       userCondition,
@@ -571,7 +571,7 @@ class AppDatabase {
       final userCondition = _buildUserNameCondition(userName);
       final combined = _combineConditions([
         userCondition,
-        QueryCondition(where: 'deleteFlag = 1 AND syncStatus = 0', args: []),
+        QueryCondition(where: 'isDeleted = 1 AND syncStatus = 0', args: []),
       ]);
       final results = await db.query(table,
           columns: ['uid'], where: combined.where, whereArgs: combined.args);
@@ -938,7 +938,7 @@ class AppDatabase {
     for (var uid in deletedUids) {
       batch.update(
         'DataCollectionRecord',
-        {'deleteFlag': 1, 'updateTime': now},
+        {'isDeleted': 1, 'updateTime': now},
         where: 'uid = ?',
         whereArgs: [uid],
       );
@@ -958,7 +958,7 @@ class AppDatabase {
     for (var uid in deletedUids) {
       batch.update(
         'RawDataCollectionRecord',
-        {'deleteFlag': 1, 'updateTime': now},
+        {'isDeleted': 1, 'updateTime': now},
         where: 'uid = ?',
         whereArgs: [uid],
       );
@@ -977,7 +977,7 @@ class AppDatabase {
     for (var uid in deletedUids) {
       batch.update(
         'DataInspectionRecord',
-        {'deleteFlag': 1, 'updateTime': now},
+        {'isDeleted': 1, 'updateTime': now},
         where: 'uid = ?',
         whereArgs: [uid],
       );
@@ -1002,7 +1002,7 @@ class AppDatabase {
       startTime: startTime,
       endTime: endTime,
     );
-    final deleteCondition = _buildDeleteFlagCondition();
+    final deleteCondition = _buildisDeletedCondition();
 
     final combined = _combineConditions([
       userCondition,
@@ -1033,7 +1033,7 @@ class AppDatabase {
     buffer.write('SELECT r.*, (');
     buffer.write(' SELECT COUNT(*) FROM RawDataCollectionPacket p ');
     buffer.write(' WHERE p.rawDataCollectionRecordUId = r.uid ');
-    buffer.write(' AND (p.deleteFlag IS NULL OR p.deleteFlag = 0)');
+    buffer.write(' AND (p.isDeleted IS NULL OR p.isDeleted = 0)');
     buffer.write(') AS subDataCount ');
     buffer.write('FROM RawDataCollectionRecord r ');
 
@@ -1062,7 +1062,7 @@ class AppDatabase {
       startTime: startTime,
       endTime: endTime,
     );
-    final deleteCondition = _buildDeleteFlagCondition();
+    final deleteCondition = _buildisDeletedCondition();
 
     final combined = _combineConditions([
       userCondition,
@@ -1087,7 +1087,7 @@ class AppDatabase {
     final maps = await query(
       'RawDataCollectionPacket',
       where:
-          'rawDataCollectionRecordUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+          'rawDataCollectionRecordUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
       whereArgs: [strId],
     );
     return maps
@@ -1127,7 +1127,7 @@ class AppDatabase {
       startTime: startTime,
       endTime: endTime,
     );
-    final deleteCondition = _buildDeleteFlagCondition();
+    final deleteCondition = _buildisDeletedCondition();
     final searchCondition = _buildSearchConditionCollect(searchKeyword);
 
     final combined = _combineConditions([
@@ -1227,7 +1227,7 @@ class AppDatabase {
     buffer.write('SELECT r.*, (');
     buffer.write(' SELECT COUNT(*) FROM DataCollectionPacket p ');
     buffer.write(' WHERE p.dataCollectionRecordUId = r.uid ');
-    buffer.write('   AND (p.deleteFlag IS NULL OR p.deleteFlag = 0)');
+    buffer.write('   AND (p.isDeleted IS NULL OR p.isDeleted = 0)');
     buffer.write(') AS subDataCount ');
     buffer.write('FROM DataCollectionRecord r ');
 
@@ -1256,7 +1256,7 @@ class AppDatabase {
       startTime: startTime,
       endTime: endTime,
     );
-    final deleteCondition = _buildDeleteFlagCondition();
+    final deleteCondition = _buildisDeletedCondition();
 
     final combined = _combineConditions([
       userCondition,
@@ -1280,7 +1280,7 @@ class AppDatabase {
   ) async {
     return await getDataCollectionPackets(
       where:
-          'dataCollectionRecordUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+          'dataCollectionRecordUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
       whereArgs: [strId],
     );
   }
@@ -1315,7 +1315,7 @@ class AppDatabase {
       endTime: endTime,
     );
     final searchCondition = _buildSearchCondition(searchKeyword);
-    final deleteCondition = _buildDeleteFlagCondition();
+    final deleteCondition = _buildisDeletedCondition();
 
     final combined = _combineConditions([
       userCondition,
@@ -1350,7 +1350,7 @@ class AppDatabase {
       endTime: endTime,
     );
     final searchCondition = _buildSearchCondition(searchKeyword);
-    final deleteCondition = _buildDeleteFlagCondition();
+    final deleteCondition = _buildisDeletedCondition();
 
     final combined = _combineConditions([
       userCondition,
@@ -1370,7 +1370,7 @@ class AppDatabase {
     for (var record in records) {
       record.points = await getDataInspectionPoints(
         where:
-            'dataInspectionRecordUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+            'dataInspectionRecordUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [record.uid],
       );
 
@@ -1379,7 +1379,7 @@ class AppDatabase {
         for (var point in record.points!) {
           point.packets = await getDataInspectionPackets(
             where:
-                'dataInspectionPointUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+                'dataInspectionPointUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
             whereArgs: [point.uid],
           );
         }
@@ -1430,7 +1430,7 @@ class AppDatabase {
       endTime: endTime,
     );
     final searchCondition = _buildSearchCondition(searchKeyword);
-    final deleteCondition = _buildDeleteFlagCondition();
+    final deleteCondition = _buildisDeletedCondition();
 
     final combined = _combineConditions([
       userCondition,
@@ -1454,13 +1454,13 @@ class AppDatabase {
       String strId) async {
     var vPoints = await getDataInspectionPoints(
       where:
-          'dataInspectionRecordUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+          'dataInspectionRecordUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
       whereArgs: [strId],
     );
     for (var point in vPoints) {
       point.packets = await getDataInspectionPackets(
         where:
-            'dataInspectionPointUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+            'dataInspectionPointUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [point.uid],
       );
     }
@@ -1529,7 +1529,7 @@ class AppDatabase {
     for (var uid in uids) {
       batch.update(
         'RawDataCollectionRecord',
-        {'deleteFlag': 1, 'updateTime': DateTime.now().toIso8601String()},
+        {'isDeleted': 1, 'updateTime': DateTime.now().toIso8601String()},
         where: 'uid = ?',
         whereArgs: [uid],
       );
@@ -1556,7 +1556,7 @@ class AppDatabase {
       final records = await db.query(
         'RawDataCollectionRecord',
         columns: ['uid'],
-        where: 'createTime < ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        where: 'createTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [cutoffTime],
       );
       for (var record in records) {
@@ -1574,8 +1574,8 @@ class AppDatabase {
     } else {
       return await db.update(
         'RawDataCollectionRecord',
-        {'deleteFlag': 1, 'updateTime': DateTime.now().toIso8601String()},
-        where: 'createTime < ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        {'isDeleted': 1, 'updateTime': DateTime.now().toIso8601String()},
+        where: 'createTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [cutoffTime],
       );
     }
@@ -1670,7 +1670,7 @@ class AppDatabase {
     for (var uid in uids) {
       batch.update(
         'DataCollectionRecord',
-        {'deleteFlag': 1, 'updateTime': DateTime.now().toIso8601String()},
+        {'isDeleted': 1, 'updateTime': DateTime.now().toIso8601String()},
         where: 'uid = ?',
         whereArgs: [uid],
       );
@@ -1689,7 +1689,7 @@ class AppDatabase {
     for (var uid in uids) {
       batch.update(
         'DataCollectionPacket',
-        {'deleteFlag': 1, 'updateTime': DateTime.now().toIso8601String()},
+        {'isDeleted': 1, 'updateTime': DateTime.now().toIso8601String()},
         where: 'uid = ?',
         whereArgs: [uid],
       );
@@ -1735,7 +1735,7 @@ class AppDatabase {
     for (var uid in uids) {
       batch.update(
         'DataInspectionPacket',
-        {'deleteFlag': 1, 'updateTime': DateTime.now().toIso8601String()},
+        {'isDeleted': 1, 'updateTime': DateTime.now().toIso8601String()},
         where: 'uid = ?',
         whereArgs: [uid],
       );
@@ -1822,7 +1822,7 @@ class AppDatabase {
     for (var uid in uids) {
       batch.update(
         'DataInspectionRecord',
-        {'deleteFlag': 1, 'updateTime': DateTime.now().toIso8601String()},
+        {'isDeleted': 1, 'updateTime': DateTime.now().toIso8601String()},
         where: 'uid = ?',
         whereArgs: [uid],
       );
@@ -1850,7 +1850,7 @@ class AppDatabase {
       for (var point in testPoints) {
         await txn.update(
           'DataInspectionPacket',
-          {'deleteFlag': 1, 'updateTime': now},
+          {'isDeleted': 1, 'updateTime': now},
           where: 'dataInspectionPointUId = ?',
           whereArgs: [point['uid']],
         );
@@ -1859,7 +1859,7 @@ class AppDatabase {
       // 3. 软删除所有测试点
       await txn.update(
         'DataInspectionPoint',
-        {'deleteFlag': 1, 'updateTime': now},
+        {'isDeleted': 1, 'updateTime': now},
         where: 'dataInspectionRecordUId = ?',
         whereArgs: [inspectionId],
       );
@@ -1867,7 +1867,7 @@ class AppDatabase {
       // 4. 软删除巡检记录
       await txn.update(
         'DataInspectionRecord',
-        {'deleteFlag': 1, 'updateTime': now},
+        {'isDeleted': 1, 'updateTime': now},
         where: 'uid = ?',
         whereArgs: [inspectionId],
       );
@@ -1881,7 +1881,7 @@ class AppDatabase {
     try {
       final maps = await query(
         'DataInspectionRecord',
-        where: 'dataStatus = 0 AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        where: 'dataStatus = 0 AND (isDeleted IS NULL OR isDeleted = 0)',
         orderBy: 'createTime DESC',
         limit: 1,
       );
@@ -1904,7 +1904,7 @@ class AppDatabase {
       final maps = await query(
         'DataInspectionPoint',
         where:
-            'dataInspectionRecordUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+            'dataInspectionRecordUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [inspectionId],
         orderBy: 'pointOrder ASC',
       );
@@ -1924,7 +1924,7 @@ class AppDatabase {
       final maps = await query(
         'DataInspectionPacket',
         where:
-            'dataInspectionPointUId = ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+            'dataInspectionPointUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [testPointId],
         orderBy: 'createTime ASC',
       );
@@ -1970,7 +1970,7 @@ class AppDatabase {
       final records = await db.query(
         'DataCollectionRecord',
         columns: ['uid'],
-        where: 'createTime < ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        where: 'createTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [cutoffTime],
       );
 
@@ -1998,8 +1998,8 @@ class AppDatabase {
     } else {
       return await db.update(
         'DataCollectionRecord',
-        {'deleteFlag': 1, 'updateTime': DateTime.now().toIso8601String()},
-        where: 'createTime < ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        {'isDeleted': 1, 'updateTime': DateTime.now().toIso8601String()},
+        where: 'createTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [cutoffTime],
       );
     }
@@ -2018,7 +2018,7 @@ class AppDatabase {
       final records = await db.query(
         'DataInspectionRecord',
         columns: ['uid'],
-        where: 'inspectionTime < ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        where: 'inspectionTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [cutoffTime],
       );
 
@@ -2033,8 +2033,8 @@ class AppDatabase {
     } else {
       return await db.update(
         'DataInspectionRecord',
-        {'deleteFlag': 1, 'updateTime': DateTime.now().toIso8601String()},
-        where: 'inspectionTime < ? AND (deleteFlag IS NULL OR deleteFlag = 0)',
+        {'isDeleted': 1, 'updateTime': DateTime.now().toIso8601String()},
+        where: 'inspectionTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [cutoffTime],
       );
     }
@@ -2268,7 +2268,7 @@ class AppDatabase {
     final collectionRecords = await db.query(
       'DataCollectionRecord',
       columns: ['uid'],
-      where: 'deleteFlag = 1',
+      where: 'isDeleted = 1',
     );
 
     for (var record in collectionRecords) {
@@ -2282,7 +2282,7 @@ class AppDatabase {
     final rawCollectionRecords = await db.query(
       'RawDataCollectionRecord',
       columns: ['uid'],
-      where: 'deleteFlag = 1',
+      where: 'isDeleted = 1',
     );
     for (var record in rawCollectionRecords) {
       await db.delete(
@@ -2293,22 +2293,22 @@ class AppDatabase {
     }
     result['RawDataCollectionRecord'] = await db.delete(
       'RawDataCollectionRecord',
-      where: 'deleteFlag = 1',
+      where: 'isDeleted = 1',
     );
     result['DataCollectionPacket'] = await db.delete(
       'DataCollectionPacket',
-      where: 'deleteFlag = 1',
+      where: 'isDeleted = 1',
     );
 
     result['DataCollectionRecord'] = await db.delete(
       'DataCollectionRecord',
-      where: 'deleteFlag = 1',
+      where: 'isDeleted = 1',
     );
 
     final inspectionRecords = await db.query(
       'DataInspectionRecord',
       columns: ['uid'],
-      where: 'deleteFlag = 1',
+      where: 'isDeleted = 1',
     );
 
     for (var record in inspectionRecords) {
@@ -2336,7 +2336,7 @@ class AppDatabase {
 
     result['DataInspectionRecord'] = await db.delete(
       'DataInspectionRecord',
-      where: 'deleteFlag = 1',
+      where: 'isDeleted = 1',
     );
 
     return result;
@@ -2362,7 +2362,7 @@ class AppDatabase {
       stats['${table}_total'] = Sqflite.firstIntValue(result) ?? 0;
 
       final deletedResult = await db.rawQuery(
-        'SELECT COUNT(*) as count FROM $table WHERE deleteFlag = 1',
+        'SELECT COUNT(*) as count FROM $table WHERE isDeleted = 1',
       );
       stats['${table}_deleted'] = Sqflite.firstIntValue(deletedResult) ?? 0;
     }

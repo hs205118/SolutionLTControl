@@ -9,7 +9,7 @@ abstract class DataBasePacketEntity extends BaseEntity {
     super.uid,
     super.createTime,
     super.updateTime,
-    super.deleteFlag,
+    super.isDeleted,
     this.decimalPlaces,
     this.value,
   });

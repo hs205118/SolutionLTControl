@@ -7,7 +7,7 @@ class DataCollectionPacketEntity extends DataBasePacketEntity {
     super.uid,
     super.createTime,
     super.updateTime,
-    super.deleteFlag,
+    super.isDeleted,
     super.decimalPlaces,
     super.value,
     this.dataCollectionRecordUId,

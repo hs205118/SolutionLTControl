@@ -17,7 +17,7 @@ class DataInspectionPointEntity extends BaseEntity {
       {super.uid,
       super.createTime,
       super.updateTime,
-      super.deleteFlag,
+      super.isDeleted,
       this.mtCode,
       this.mtName,
       this.uniteCode,

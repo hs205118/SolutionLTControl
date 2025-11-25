@@ -16,7 +16,7 @@ class DataInspectionRecordEntity extends DataBaseRecordEntity {
     super.uid,
     super.createTime,
     super.updateTime,
-    super.deleteFlag,
+    super.isDeleted,
     super.userName,
     super.dataStatus,
     this.photo,
