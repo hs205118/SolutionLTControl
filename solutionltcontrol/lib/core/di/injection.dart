@@ -55,6 +55,7 @@ Future<void> configureDependencies() async {
   final userConfigProvider = UserConfigProvider();
   final multiCommManager = MultiCommManager([]);
   final syncService = SyncService(userProvider);
+  final databaseDataStorage = DatabaseDataStorage();
 
   //注册数据同步的服务
   sl.registerSingleton<SyncService>(syncService);
@@ -76,14 +77,14 @@ Future<void> configureDependencies() async {
 
   // 外部依赖 & 核心服务
   sl.registerLazySingleton<MultiCommManager>(() => multiCommManager);
-  sl.registerLazySingleton<DatabaseDataStorage>(() => DatabaseDataStorage());
+  sl.registerLazySingleton<DatabaseDataStorage>(() => databaseDataStorage);
   sl.registerLazySingleton<ProtocolParser>(() => SimpleProtocolParser());
 
   // 数据处理器 (依赖于其他服务)
   sl.registerLazySingleton<SimpleDataProcessor>(
     () => SimpleDataProcessor(
-        storage: sl<DatabaseDataStorage>(),
-        configStorageProvider: sl<ConfigStorageProvider>(),
+        storage: databaseDataStorage,
+        configStorageProvider: configStorageProvider,
         userProvider: userProvider,
         runningSectionProvider: runningSectionProvider,
         multiCommManager: multiCommManager,
