@@ -7,6 +7,8 @@ import '../../data/entity/data_inspection_record_entity.dart';
 import '../../data/models/parsed_data.dart';
 
 abstract class BaseDataStorage {
+  Future<int> transferAnonymousDataToUser(String userName);
+
   // 原始数据存储
   Future<bool> saveRawData(ConnectionData data, UserProvider userProvider);
 

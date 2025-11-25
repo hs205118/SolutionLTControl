@@ -56,6 +56,7 @@ Future<void> configureDependencies() async {
   final multiCommManager = MultiCommManager([]);
   final syncService = SyncService(userProvider);
   final databaseDataStorage = DatabaseDataStorage();
+  final themeProvider = ThemeProvider();
 
   //注册数据同步的服务
   sl.registerSingleton<SyncService>(syncService);
@@ -81,14 +82,15 @@ Future<void> configureDependencies() async {
   sl.registerLazySingleton<ProtocolParser>(() => SimpleProtocolParser());
 
   // 数据处理器 (依赖于其他服务)
+  final simpleDataProcessor = SimpleDataProcessor(
+      storage: databaseDataStorage,
+      configStorageProvider: configStorageProvider,
+      userProvider: userProvider,
+      runningSectionProvider: runningSectionProvider,
+      multiCommManager: multiCommManager,
+      userConfigProvider: userConfigProvider);
   sl.registerLazySingleton<SimpleDataProcessor>(
-    () => SimpleDataProcessor(
-        storage: databaseDataStorage,
-        configStorageProvider: configStorageProvider,
-        userProvider: userProvider,
-        runningSectionProvider: runningSectionProvider,
-        multiCommManager: multiCommManager,
-        userConfigProvider: userConfigProvider),
+    () => simpleDataProcessor,
   );
 
   // 其他需要异步初始化的 Provider
@@ -113,7 +115,7 @@ Future<void> configureDependencies() async {
   sl.registerSingleton<DownloadConfigProvider>(configProvider);
 
   // 无需异步初始化的 Provider
-  sl.registerLazySingleton<ThemeProvider>(() => ThemeProvider());
+  sl.registerLazySingleton<ThemeProvider>(() => themeProvider);
 
   // -------------------
   // 3. 注册并启动数据管道 (DataPipeline)
@@ -121,10 +123,10 @@ Future<void> configureDependencies() async {
   // 由于 DataPipeline 需要在启动时就开始工作，我们在这里直接创建它
   // 并调用 start() 方法。我们也可以将它注册，以便在需要时访问。
   final pipeline = DataPipeline(
-      multiManager: sl<MultiCommManager>(),
+      multiManager: multiCommManager,
       protocolParser: sl<ProtocolParser>(),
-      processor: sl<SimpleDataProcessor>(),
-      configProvider: sl<DownloadConfigProvider>(),
+      processor: simpleDataProcessor,
+      configProvider: configProvider,
       userConfigProvider: userConfigProvider);
   pipeline.start();
   sl.registerSingleton<DataPipeline>(pipeline); // 注册管道实例
@@ -134,7 +136,6 @@ Future<void> configureDependencies() async {
   Log.d("Service Locator: All services registered.", tag: "DI");
 
   // —— 这里初始化主题（根据持久化的 AppConfig）——
-  final themeProvider = sl<ThemeProvider>(); // 触发实例化
   // 假设已在 AppConfig.init() 里加载
   final savedThemeIndex = userConfigProvider.getThemeIndex();
   themeProvider.setTheme(savedThemeIndex);

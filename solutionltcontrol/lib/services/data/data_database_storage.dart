@@ -183,6 +183,7 @@ class DatabaseDataStorage implements BaseDataStorage {
     }
   }
 
+  @override
   Future<int> transferAnonymousDataToUser(String userName) async {
     return await _db.transferAnonymousDataToUser(userName);
   }
