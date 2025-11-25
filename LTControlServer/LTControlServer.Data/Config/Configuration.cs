@@ -80,7 +80,7 @@ namespace LTControlServer.Data
                         Name = "系统设置",
                         Url = "#",
                         Type = 1,
-                        CreateTime = now,
+                        CreateDateTime = now,
                         Order = ++nLevel1Order
                     };
                     menus.Add(system);
@@ -101,7 +101,7 @@ namespace LTControlServer.Data
                                 Name = "用户管理",
                                 Url = "/Adm/User/Index",
                                 Type = 2,
-                                CreateTime = now,
+                                CreateDateTime = now,
                                 Order = nLevel1Order * 100 + 3
                             };
                             nMenuCount++;
@@ -116,7 +116,7 @@ namespace LTControlServer.Data
                                 Name = "用户角色授权",
                                 Url = string.Format("/Adm/{0}/Authen", "User"),
                                 Type = 3,
-                                CreateTime = now,
+                                CreateDateTime = now,
                                 Order = 4
                             });
                             menus.AddRange(userBtns);
@@ -137,7 +137,7 @@ namespace LTControlServer.Data
                         Name = "配置管理",
                         Url = "#",
                         Type = 1,
-                        CreateTime = now,
+                        CreateDateTime = now,
                         Order = ++nLevel1Order
                     };
                     menus.Add(resource);
@@ -153,7 +153,7 @@ namespace LTControlServer.Data
                             Name = "语言管理",
                             Url = "/Adm/Language/Index",
                             Type = 2,
-                            CreateTime = now,
+                            CreateDateTime = now,
                             Order = nLevel1Order * 100 + 1
                         };
                         nMenuCount++;
@@ -170,7 +170,7 @@ namespace LTControlServer.Data
                                 Name = "上传",
                                 Url = string.Format("/Adm/{0}/Add", "Language"),
                                 Type = 3,
-                                CreateTime = now,
+                                CreateDateTime = now,
                                 Order = 1
                             },
                             new MenuEntity
@@ -179,7 +179,7 @@ namespace LTControlServer.Data
                                 Name = "删除",
                                 Url = string.Format("/Adm/{0}/Delete", "Language"),
                                 Type = 3,
-                                CreateTime = now,
+                                CreateDateTime = now,
                                 Order = 2
                             }
                         };
@@ -200,7 +200,7 @@ namespace LTControlServer.Data
                             Name = "配置管理",
                             Url = "/Adm/SettingConfig/Index",
                             Type = 2,
-                            CreateTime = now,
+                            CreateDateTime = now,
                             Order = nLevel1Order * 100 + 1
                         };
                         nMenuCount++;
@@ -217,7 +217,7 @@ namespace LTControlServer.Data
                                 Name = "上传",
                                 Url = string.Format("/Adm/{0}/Add", "SettingConfig"),
                                 Type = 3,
-                                CreateTime = now,
+                                CreateDateTime = now,
                                 Order = 1
                             },
                             new MenuEntity
@@ -226,7 +226,7 @@ namespace LTControlServer.Data
                                 Name = "删除",
                                 Url = string.Format("/Adm/{0}/Delete", "Language"),
                                 Type = 3,
-                                CreateTime = now,
+                                CreateDateTime = now,
                                 Order = 2
                             }
                         };
@@ -252,7 +252,7 @@ namespace LTControlServer.Data
                         Name = "日志查看",
                         Url = "#",
                         Type = 1,
-                        CreateTime = now,
+                        CreateDateTime = now,
                         Order = ++nLevel1Order
                     };
                     menus.Add(log);
@@ -265,7 +265,7 @@ namespace LTControlServer.Data
                         Name = "登录日志",
                         Url = "/Adm/Loginlog/Index",
                         Type = 2,
-                        CreateTime = now,
+                        CreateDateTime = now,
                         Order = nLevel1Order * 100 + 1
                     };
                     menus.Add(logLogin);
@@ -278,7 +278,7 @@ namespace LTControlServer.Data
                         Name = "访问日志",
                         Url = "/Adm/PageView/Index",
                         Type = 2,
-                        CreateTime = now,
+                        CreateDateTime = now,
                         Order = nLevel1Order * 100 + 2
                     };
                     menus.Add(logRecord);
@@ -296,7 +296,7 @@ namespace LTControlServer.Data
                         Name = "密码管理",
                         Url = "#",
                         Type = 1,
-                        CreateTime = now,
+                        CreateDateTime = now,
                         Order = ++nLevel1Order
                     };
                     menus.Add(pwd);
@@ -313,7 +313,7 @@ namespace LTControlServer.Data
                         Name = "修改密码",
                         Url = "/Adm/User/ChangePwd",
                         Type = 2,
-                        CreateTime = now,
+                        CreateDateTime = now,
                         Order = nLevel1Order * 100 + 1
                     };
                     menus.Add(pwdChange);
@@ -378,7 +378,7 @@ namespace LTControlServer.Data
                     Password = "123456".ToMD5(),
                     Email = "admin@LTControlServer.com",
                     Status = 2,
-                    CreateTime = now
+                    CreateDateTime = now
                 };
 
                 //用户
@@ -416,7 +416,7 @@ namespace LTControlServer.Data
                         Name = "添加",
                         Url = string.Format("/Adm/{0}/Add" + strFunctionOthers, controllerName),
                         Type = 3,
-                        CreateTime = now,
+                        CreateDateTime = now,
                         Order = liRet.Count + 1
                     });
                 }
@@ -430,7 +430,7 @@ namespace LTControlServer.Data
                 Name = "修改",
                 Url = string.Format("/Adm/{0}/Edit" + strFunctionOthers, controllerName),
                 Type = 3,
-                CreateTime = now,
+                CreateDateTime = now,
                 Order = liRet.Count + 1
             });
             #endregion
@@ -442,7 +442,7 @@ namespace LTControlServer.Data
                 Name = "删除",
                 Url = string.Format("/Adm/{0}/Delete" + strFunctionOthers, controllerName),
                 Type = 3,
-                CreateTime = now,
+                CreateDateTime = now,
                 Order = liRet.Count + 1
             });
             #endregion

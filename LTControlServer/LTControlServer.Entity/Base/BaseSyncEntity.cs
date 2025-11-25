@@ -27,6 +27,11 @@ namespace LTControlServer.Entity.Base
         /// 不然不好同步 冗余存储
         /// </summary>
         public string UserName { get; set; } = string.Empty;
+        /// <summary>
+        /// 这条记录的版本号
+        /// 客户端获取后低于这个版本就需要更新
+        /// </summary>
+        public int Version { get; set; } = 0;
 
     }
 }
