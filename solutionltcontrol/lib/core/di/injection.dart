@@ -4,9 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
-import 'package:solutionltcontrol/services/api/api_client.dart';
-import 'package:solutionltcontrol/services/database/app_database.dart';
-import 'package:solutionltcontrol/services/sync/data_sync_service.dart';
 import 'package:solutionltcontrol/services/sync/sync_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -29,17 +26,6 @@ import '../utils/log.dart';
 //import '../../domain/repositories/data_repository.dart';
 
 final GetIt sl = GetIt.instance;
-
-void registerSyncService(String? userName) {
-  if (sl.isRegistered<SyncService>()) {
-    sl.unregister<SyncService>();
-  }
-  sl.registerSingleton<SyncService>(SyncService(
-    database: sl<AppDatabase>(),
-    apiClient: sl<ApiClient>(),
-    userName: userName,
-  ));
-}
 
 Future<void> configureDependencies() async {
   // -------------------
@@ -68,10 +54,15 @@ Future<void> configureDependencies() async {
   final configStorageProvider = ConfigStorageProvider();
   final userConfigProvider = UserConfigProvider();
   final multiCommManager = MultiCommManager([]);
+  final syncService = SyncService(userProvider);
+
+  //注册数据同步的服务
+  sl.registerSingleton<SyncService>(syncService);
 
   // 注册监听者
   userProvider.registerWatcher(configStorageProvider);
   userProvider.registerWatcher(userConfigProvider);
+  userProvider.registerWatcher(syncService);
 
   // 初始化
   await userProvider.tryAutoLogin();
@@ -148,13 +139,5 @@ Future<void> configureDependencies() async {
   themeProvider.setTheme(savedThemeIndex);
   Log.d("Theme initialized. index=${themeProvider.themeIndex}", tag: "DI");
 
-  if (userProvider.isLoggedIn) {
-    final syncService = DataSyncService();
-    //await syncService.initialize(
-    //userName: userProvider.username, userProvider: userProvider);
-    //registerSyncService(userProvider.username);
-    //sl<SyncService>().syncAll();
-    //debugPrint(
-    //   "[main] App startup: Logged in user found, starting initial sync.");
-  }
+  //注册数据同步
 }
