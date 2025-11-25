@@ -6,8 +6,10 @@ import 'package:path/path.dart';
 import 'package:solutionltcontrol/data/entity/raw_data_collection_packet_entity.dart';
 import 'package:solutionltcontrol/data/entity/raw_data_collection_record_entity.dart';
 import 'package:solutionltcontrol/data/entity/sync_log_entity.dart';
+import 'package:solutionltcontrol/data/entity/sync_version_entity.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:uuid/uuid.dart';
 import '../../data/entity/data_collection_packet_entity.dart';
 import '../../data/entity/data_collection_record_entity.dart';
 import '../../data/entity/data_inspection_packet_entity.dart';
@@ -208,6 +210,18 @@ class AppDatabase {
       details TEXT
     )
   ''');
+
+    //记录版本信息
+    await db.execute('''
+      CREATE TABLE SyncVersion(
+        uid TEXT PRIMARY KEY,
+        createDateTime TEXT,
+        updateDateTime TEXT,
+        isDeleted INTEGER DEFAULT 0,
+        tableName TEXT,
+        lastSyncTime TEXT
+      )
+    ''');
 
     // 创建索引以提升查询性能
     await _createIndexes(db);
@@ -609,7 +623,7 @@ class AppDatabase {
   }
 
   /// 标记数据采集记录为已同步
-  Future<void> markCollectionRecordAsSynced(
+  Future<int> markCollectionRecordAsSynced(
     String uid,
     String? serverupdateDateTime,
   ) async {
@@ -623,10 +637,11 @@ class AppDatabase {
       where: 'uid = ?',
       whereArgs: [uid],
     );
+    return 0;
   }
 
   /// 新增：标记原始数据采集记录为已同步
-  Future<void> markRawCollectionRecordAsSynced(
+  Future<int> markRawCollectionRecordAsSynced(
     String uid,
     String? serverupdateDateTime,
   ) async {
@@ -640,10 +655,11 @@ class AppDatabase {
       where: 'uid = ?',
       whereArgs: [uid],
     );
+    return 0;
   }
 
   /// 标记巡检记录为已同步
-  Future<void> markInspectionRecordAsSynced(
+  Future<int> markInspectionRecordAsSynced(
     String uid,
     String? serverupdateDateTime,
   ) async {
@@ -657,6 +673,7 @@ class AppDatabase {
       where: 'uid = ?',
       whereArgs: [uid],
     );
+    return 0;
   }
 
   /// 修改：从服务器同步一批数据到本地（覆盖策略）
@@ -2387,6 +2404,52 @@ class AppDatabase {
     }
 
     return stats;
+  }
+
+  // ==================== 同步版本管理 ====================
+
+  /// 获取表的最后同步时间
+  /// 更新表的同步时间
+  Future<void> updateSyncVersion({
+    required String tableName,
+    required String syncType,
+    required DateTime syncTime,
+    required int recordCount,
+    String? userName,
+  }) async {
+    final existing = await query(
+      'SyncVersion',
+      where: 'tableName = ? AND syncType = ? AND userName = ?',
+      whereArgs: [tableName, syncType, userName ?? ''],
+    );
+
+    final entity = SyncVersionEntity(
+      uid: existing.isNotEmpty
+          ? existing.first['uid'] as String
+          : const Uuid().v4(),
+      tableName: tableName,
+      lastSyncTime: syncTime,
+      //syncType: syncType,
+      //recordCount: recordCount,
+      //userName: userName,
+    );
+
+    if (existing.isEmpty) {
+      await insert('SyncVersion', entity.toMap());
+    } else {
+      await update(
+        'SyncVersion',
+        entity.toMap(),
+        where: 'uid = ?',
+        whereArgs: [entity.uid],
+      );
+    }
+  }
+
+  /// 获取所有同步版本信息
+  Future<List<SyncVersionEntity>> getAllSyncVersions() async {
+    final maps = await query('SyncVersion', orderBy: 'updateTime DESC');
+    return maps.map((map) => SyncVersionEntity.fromMap(map)).toList();
   }
 
   /// 执行数据库优化（VACUUM）
