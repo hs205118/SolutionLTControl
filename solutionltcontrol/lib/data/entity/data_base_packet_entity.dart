@@ -1,7 +1,7 @@
-import 'base_entity.dart';
+import 'package:solutionltcontrol/data/entity/base_sync_entity.dart';
 
 // 基础数据包实体类
-abstract class DataBasePacketEntity extends BaseEntity {
+abstract class DataBasePacketEntity extends BaseSyncEntity {
   int? decimalPlaces;
   double? value;
 
@@ -10,6 +10,7 @@ abstract class DataBasePacketEntity extends BaseEntity {
     super.createTime,
     super.updateTime,
     super.isDeleted,
+    super.version,
     this.decimalPlaces,
     this.value,
   });

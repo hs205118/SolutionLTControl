@@ -5,20 +5,20 @@ abstract class BaseEntity {
   String uid;
   DateTime? createTime;
   DateTime? updateTime;
-  int? deleteFlag;
+  int? isDeleted;
 
-  BaseEntity({uid, createTime, updateTime, deleteFlag})
+  BaseEntity({uid, createTime, updateTime, isDeleted})
       : uid = uid ?? const Uuid().v4(),
         createTime = createTime ?? DateTime.now(),
         updateTime = updateTime ?? DateTime.now(),
-        deleteFlag = deleteFlag ?? 0;
+        isDeleted = isDeleted ?? 0;
 
   Map<String, dynamic> toMap() {
     return {
       'uid': uid,
       'createTime': createTime?.toIso8601String(),
       'updateTime': updateTime?.toIso8601String(),
-      'deleteFlag': deleteFlag
+      'isDeleted': isDeleted
     };
   }
 
@@ -26,7 +26,7 @@ abstract class BaseEntity {
     uid = map['uid'];
     createTime = parseDateTime(map['createTime']);
     updateTime = parseDateTime(map['updateTime']);
-    deleteFlag = map['deleteFlag'];
+    isDeleted = map['isDeleted'];
   }
 
   // 辅助函数，用于安全地解析 DateTime
