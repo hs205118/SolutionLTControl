@@ -69,7 +69,7 @@ class RawDataRecordDetailPage extends StatelessWidget {
             Text(record.showName ?? record.uid,
                 style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
-            Text(record.createTime?.toString().substring(0, 19) ?? ''),
+            Text(record.createDateTime?.toString().substring(0, 19) ?? ''),
             const Divider(height: 24),
             Expanded(
               child: Container(

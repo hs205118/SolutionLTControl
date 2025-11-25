@@ -6,8 +6,8 @@ class RawDataCollectionPacketEntity extends BaseSyncEntity {
   Uint8List? rawData;
   RawDataCollectionPacketEntity(
       {super.uid,
-      super.createTime,
-      super.updateTime,
+      super.createDateTime,
+      super.updateDateTime,
       super.isDeleted,
       super.version,
       this.rawDataCollectionRecordUId,

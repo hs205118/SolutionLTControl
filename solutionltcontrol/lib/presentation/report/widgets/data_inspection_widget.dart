@@ -152,7 +152,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                   point.mtCode, point.uniteCode, point.uniteName)),
               TextCellValue(packet.value?.toString() ?? ''),
               TextCellValue(
-                packet.createTime?.toString().substring(0, 19) ?? '',
+                packet.createDateTime?.toString().substring(0, 19) ?? '',
               ),
             ]);
           }
@@ -603,7 +603,9 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                               ],
                             ),
                             subtitle: Text(
-                              packet.createTime?.toString().substring(0, 19) ??
+                              packet.createDateTime
+                                      ?.toString()
+                                      .substring(0, 19) ??
                                   '',
                               style: const TextStyle(fontSize: 11),
                             ),

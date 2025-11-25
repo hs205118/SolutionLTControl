@@ -16,7 +16,7 @@ class TestData {
     return TestData(
       id: entity.uid,
       value: entity.value ?? 0.0,
-      receiveTime: entity.createTime ?? DateTime.now(),
+      receiveTime: entity.createDateTime ?? DateTime.now(),
     );
   }
 }
@@ -74,7 +74,7 @@ class InspectionInfo {
       name: entity.inspecetionName ?? '',
       inspector: entity.inspecetionPerson ?? '',
       address: entity.location ?? '',
-      time: entity.createTime ?? DateTime.now(),
+      time: entity.createDateTime ?? DateTime.now(),
       // 直接赋值 Uint8List
       photo: entity.photo,
       testPoints: [], // 测试点将在后续单独加载

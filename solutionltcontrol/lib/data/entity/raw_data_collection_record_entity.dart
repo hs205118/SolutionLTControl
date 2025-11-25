@@ -7,8 +7,8 @@ class RawDataCollectionRecordEntity extends DataBaseRecordEntity {
 
   RawDataCollectionRecordEntity(
       {super.uid,
-      super.createTime,
-      super.updateTime,
+      super.createDateTime,
+      super.updateDateTime,
       super.isDeleted,
       super.userName,
       super.dataStatus,

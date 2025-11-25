@@ -29,7 +29,7 @@ import '../../data/entity/data_inspection_record_entity.dart';
 //(1) 当我们用户登陆的时候，会执行一个操作，将当前userName为空的记录，全部改为当前登陆用户的userName
 
 //4. 希望优化当前类
-//(1) 封装有些相同的查询条件，避免重复代码。譬如createTime范围查询，userName查询等
+//(1) 封装有些相同的查询条件，避免重复代码。譬如createDateTime范围查询，userName查询等
 
 /// 数据库操作类 - 优化版本
 ///
@@ -76,8 +76,8 @@ class AppDatabase {
     await db.execute('''
       CREATE TABLE DataCollectionRecord(
         uid TEXT PRIMARY KEY,
-        createTime TEXT,
-        updateTime TEXT,
+        createDateTime TEXT,
+        updateDateTime TEXT,
         isDeleted INTEGER DEFAULT 0,
         showName TEXT,
         mtCode INTEGER,
@@ -87,7 +87,7 @@ class AppDatabase {
         userName TEXT,
         dataStatus INTEGER DEFAULT 0,
         syncStatus INTEGER DEFAULT 0,
-        serverUpdateTime TEXT
+        serverupdateDateTime TEXT
       )
     ''');
 
@@ -95,8 +95,8 @@ class AppDatabase {
     await db.execute('''
       CREATE TABLE DataCollectionPacket(
         uid TEXT PRIMARY KEY,
-        createTime TEXT,
-        updateTime TEXT,
+        createDateTime TEXT,
+        updateDateTime TEXT,
         isDeleted INTEGER DEFAULT 0,
         decimalPlaces INTEGER,
         value REAL,
@@ -107,14 +107,14 @@ class AppDatabase {
     await db.execute('''
       CREATE TABLE RawDataCollectionRecord(
         uid TEXT PRIMARY KEY,
-        createTime TEXT,
-        updateTime TEXT,
+        createDateTime TEXT,
+        updateDateTime TEXT,
         isDeleted INTEGER DEFAULT 0,
         showName TEXT,
         userName TEXT,
         dataStatus INTEGER DEFAULT 0,
         syncStatus INTEGER DEFAULT 0,
-        serverUpdateTime TEXT
+        serverupdateDateTime TEXT
       )
     ''');
 
@@ -122,8 +122,8 @@ class AppDatabase {
     await db.execute('''
       CREATE TABLE RawDataCollectionPacket(
         uid TEXT PRIMARY KEY,
-        createTime TEXT,
-        updateTime TEXT,
+        createDateTime TEXT,
+        updateDateTime TEXT,
         isDeleted INTEGER DEFAULT 0,
         rawData BLOB,
         rawDataCollectionRecordUId TEXT
@@ -134,8 +134,8 @@ class AppDatabase {
     await db.execute('''
       CREATE TABLE DataInspectionRecord(
         uid TEXT PRIMARY KEY,
-        createTime TEXT,
-        updateTime TEXT,
+        createDateTime TEXT,
+        updateDateTime TEXT,
         isDeleted INTEGER DEFAULT 0,
         userName TEXT,
         photo BLOB,
@@ -146,7 +146,7 @@ class AppDatabase {
         inspecetionMark TEXT,
         dataStatus INTEGER DEFAULT 0,
         syncStatus INTEGER DEFAULT 0,
-        serverUpdateTime TEXT
+        serverupdateDateTime TEXT
       )
     ''');
 
@@ -154,8 +154,8 @@ class AppDatabase {
     await db.execute('''
       CREATE TABLE DataInspectionPoint(
         uid TEXT PRIMARY KEY,
-        createTime TEXT,
-        updateTime TEXT,
+        createDateTime TEXT,
+        updateDateTime TEXT,
         isDeleted INTEGER DEFAULT 0,
         dataInspectionRecordUId TEXT,
         pointName TEXT,
@@ -173,8 +173,8 @@ class AppDatabase {
     await db.execute('''
       CREATE TABLE DataInspectionPacket(
         uid TEXT PRIMARY KEY,
-        createTime TEXT,
-        updateTime TEXT,
+        createDateTime TEXT,
+        updateDateTime TEXT,
         isDeleted INTEGER DEFAULT 0,
         decimalPlaces INTEGER,
         value REAL,
@@ -186,8 +186,8 @@ class AppDatabase {
     await db.execute('''
     CREATE TABLE SyncLog(
       uid TEXT PRIMARY KEY,
-      createTime TEXT,
-      updateTime TEXT,
+      createDateTime TEXT,
+      updateDateTime TEXT,
       isDeleted INTEGER DEFAULT 0,
       syncTime TEXT,
       syncType TEXT,
@@ -211,7 +211,7 @@ class AppDatabase {
     // 数据采集记录索引
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_collection_record_time 
-      ON DataCollectionRecord(createTime DESC)
+      ON DataCollectionRecord(createDateTime DESC)
     ''');
 
     await db.execute('''
@@ -290,7 +290,7 @@ class AppDatabase {
         await db.execute(
             'ALTER TABLE DataCollectionRecord ADD COLUMN syncStatus INTEGER DEFAULT 0');
         await db.execute(
-            'ALTER TABLE DataCollectionRecord ADD COLUMN serverUpdateTime TEXT');
+            'ALTER TABLE DataCollectionRecord ADD COLUMN serverupdateDateTime TEXT');
       } catch (e) {
         debugPrint('添加 DataCollectionRecord 同步字段失败: $e');
       }
@@ -299,7 +299,7 @@ class AppDatabase {
         await db.execute(
             'ALTER TABLE DataInspectionRecord ADD COLUMN syncStatus INTEGER DEFAULT 0');
         await db.execute(
-            'ALTER TABLE DataInspectionRecord ADD COLUMN serverUpdateTime TEXT');
+            'ALTER TABLE DataInspectionRecord ADD COLUMN serverupdateDateTime TEXT');
       } catch (e) {
         debugPrint('添加 DataInspectionRecord 同步字段失败: $e');
       }
@@ -457,7 +457,7 @@ class AppDatabase {
         'DataCollectionRecord',
         {
           'userName': userName,
-          'updateTime': DateTime.now().toIso8601String(),
+          'updateDateTime': DateTime.now().toIso8601String(),
         },
         where: 'userName IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
       );
@@ -468,7 +468,7 @@ class AppDatabase {
         'RawDataCollectionRecord',
         {
           'userName': userName,
-          'updateTime': DateTime.now().toIso8601String(),
+          'updateDateTime': DateTime.now().toIso8601String(),
         },
         where: 'userName IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
       );
@@ -479,7 +479,7 @@ class AppDatabase {
         'DataInspectionRecord',
         {
           'userName': userName,
-          'updateTime': DateTime.now().toIso8601String(),
+          'updateDateTime': DateTime.now().toIso8601String(),
         },
         where: 'userName IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
       );
@@ -594,7 +594,7 @@ class AppDatabase {
 
     for (var table in tables) {
       for (var uid in uids) {
-        batch.update(table, {'syncStatus': 1, 'updateTime': now},
+        batch.update(table, {'syncStatus': 1, 'updateDateTime': now},
             where: 'uid = ?', whereArgs: [uid]);
       }
     }
@@ -604,14 +604,14 @@ class AppDatabase {
   /// 标记数据采集记录为已同步
   Future<void> markCollectionRecordAsSynced(
     String uid,
-    String? serverUpdateTime,
+    String? serverupdateDateTime,
   ) async {
     await update(
       'DataCollectionRecord',
       {
         'syncStatus': 1,
-        'serverUpdateTime': serverUpdateTime,
-        'updateTime': DateTime.now().toIso8601String(),
+        'serverupdateDateTime': serverupdateDateTime,
+        'updateDateTime': DateTime.now().toIso8601String(),
       },
       where: 'uid = ?',
       whereArgs: [uid],
@@ -621,14 +621,14 @@ class AppDatabase {
   /// 新增：标记原始数据采集记录为已同步
   Future<void> markRawCollectionRecordAsSynced(
     String uid,
-    String? serverUpdateTime,
+    String? serverupdateDateTime,
   ) async {
     await update(
       'RawDataCollectionRecord',
       {
         'syncStatus': 1,
-        'serverUpdateTime': serverUpdateTime,
-        'updateTime': DateTime.now().toIso8601String(),
+        'serverupdateDateTime': serverupdateDateTime,
+        'updateDateTime': DateTime.now().toIso8601String(),
       },
       where: 'uid = ?',
       whereArgs: [uid],
@@ -638,14 +638,14 @@ class AppDatabase {
   /// 标记巡检记录为已同步
   Future<void> markInspectionRecordAsSynced(
     String uid,
-    String? serverUpdateTime,
+    String? serverupdateDateTime,
   ) async {
     await update(
       'DataInspectionRecord',
       {
         'syncStatus': 1,
-        'serverUpdateTime': serverUpdateTime,
-        'updateTime': DateTime.now().toIso8601String(),
+        'serverupdateDateTime': serverupdateDateTime,
+        'updateDateTime': DateTime.now().toIso8601String(),
       },
       where: 'uid = ?',
       whereArgs: [uid],
@@ -791,7 +791,7 @@ class AppDatabase {
           {
             ...record.toMap(),
             'syncStatus': 1,
-            'updateTime': DateTime.now().toIso8601String(),
+            'updateDateTime': DateTime.now().toIso8601String(),
           },
           where: 'uid = ?',
           whereArgs: [record.uid],
@@ -808,7 +808,7 @@ class AppDatabase {
         await txn.insert('DataCollectionRecord', {
           ...record.toMap(),
           'syncStatus': 1,
-          'updateTime': DateTime.now().toIso8601String(),
+          'updateDateTime': DateTime.now().toIso8601String(),
         });
       }
 
@@ -878,7 +878,7 @@ class AppDatabase {
           {
             ...record.toMap(),
             'syncStatus': 1,
-            'updateTime': DateTime.now().toIso8601String(),
+            'updateDateTime': DateTime.now().toIso8601String(),
           },
           where: 'uid = ?',
           whereArgs: [record.uid],
@@ -910,7 +910,7 @@ class AppDatabase {
         await txn.insert('DataInspectionRecord', {
           ...record.toMap(),
           'syncStatus': 1,
-          'updateTime': DateTime.now().toIso8601String(),
+          'updateDateTime': DateTime.now().toIso8601String(),
         });
       }
 
@@ -938,7 +938,7 @@ class AppDatabase {
     for (var uid in deletedUids) {
       batch.update(
         'DataCollectionRecord',
-        {'isDeleted': 1, 'updateTime': now},
+        {'isDeleted': 1, 'updateDateTime': now},
         where: 'uid = ?',
         whereArgs: [uid],
       );
@@ -958,7 +958,7 @@ class AppDatabase {
     for (var uid in deletedUids) {
       batch.update(
         'RawDataCollectionRecord',
-        {'isDeleted': 1, 'updateTime': now},
+        {'isDeleted': 1, 'updateDateTime': now},
         where: 'uid = ?',
         whereArgs: [uid],
       );
@@ -977,7 +977,7 @@ class AppDatabase {
     for (var uid in deletedUids) {
       batch.update(
         'DataInspectionRecord',
-        {'isDeleted': 1, 'updateTime': now},
+        {'isDeleted': 1, 'updateDateTime': now},
         where: 'uid = ?',
         whereArgs: [uid],
       );
@@ -998,7 +998,7 @@ class AppDatabase {
   }) async {
     final userCondition = _buildUserNameCondition(strUserName);
     final timeCondition = _buildTimeRangeCondition(
-      timeColumn: 'createTime',
+      timeColumn: 'createDateTime',
       startTime: startTime,
       endTime: endTime,
     );
@@ -1043,7 +1043,7 @@ class AppDatabase {
       args.addAll(whereArgs ?? []);
     }
 
-    buffer.write('ORDER BY r.createTime DESC ');
+    buffer.write('ORDER BY r.createDateTime DESC ');
     buffer.write('LIMIT $pageSize OFFSET $offset');
 
     final maps = await db.rawQuery(buffer.toString(), args);
@@ -1058,7 +1058,7 @@ class AppDatabase {
   }) async {
     final userCondition = _buildUserNameCondition(strUserName);
     final timeCondition = _buildTimeRangeCondition(
-      timeColumn: 'createTime',
+      timeColumn: 'createDateTime',
       startTime: startTime,
       endTime: endTime,
     );
@@ -1123,7 +1123,7 @@ class AppDatabase {
   }) async {
     final userCondition = _buildUserNameCondition(strUserName);
     final timeCondition = _buildTimeRangeCondition(
-      timeColumn: 'createTime',
+      timeColumn: 'createDateTime',
       startTime: startTime,
       endTime: endTime,
     );
@@ -1237,7 +1237,7 @@ class AppDatabase {
       args.addAll(whereArgs ?? []);
     }
 
-    buffer.write('ORDER BY r.createTime DESC ');
+    buffer.write('ORDER BY r.createDateTime DESC ');
     buffer.write('LIMIT $pageSize OFFSET $offset');
 
     final maps = await db.rawQuery(buffer.toString(), args);
@@ -1252,7 +1252,7 @@ class AppDatabase {
   }) async {
     final userCondition = _buildUserNameCondition(strUserName);
     final timeCondition = _buildTimeRangeCondition(
-      timeColumn: 'createTime',
+      timeColumn: 'createDateTime',
       startTime: startTime,
       endTime: endTime,
     );
@@ -1513,7 +1513,7 @@ class AppDatabase {
           'RawDataCollectionRecord',
           {
             'dataStatus': status,
-            'updateTime': DateTime.now().toIso8601String()
+            'updateDateTime': DateTime.now().toIso8601String()
           },
           where: 'uid = ?',
           whereArgs: [uid],
@@ -1529,7 +1529,7 @@ class AppDatabase {
     for (var uid in uids) {
       batch.update(
         'RawDataCollectionRecord',
-        {'isDeleted': 1, 'updateTime': DateTime.now().toIso8601String()},
+        {'isDeleted': 1, 'updateDateTime': DateTime.now().toIso8601String()},
         where: 'uid = ?',
         whereArgs: [uid],
       );
@@ -1556,7 +1556,7 @@ class AppDatabase {
       final records = await db.query(
         'RawDataCollectionRecord',
         columns: ['uid'],
-        where: 'createTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
+        where: 'createDateTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [cutoffTime],
       );
       for (var record in records) {
@@ -1568,14 +1568,14 @@ class AppDatabase {
       }
       return await db.delete(
         'RawDataCollectionRecord',
-        where: 'createTime < ?',
+        where: 'createDateTime < ?',
         whereArgs: [cutoffTime],
       );
     } else {
       return await db.update(
         'RawDataCollectionRecord',
-        {'isDeleted': 1, 'updateTime': DateTime.now().toIso8601String()},
-        where: 'createTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
+        {'isDeleted': 1, 'updateDateTime': DateTime.now().toIso8601String()},
+        where: 'createDateTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [cutoffTime],
       );
     }
@@ -1621,7 +1621,7 @@ class AppDatabase {
           'DataCollectionRecord',
           {
             'dataStatus': status,
-            'updateTime': DateTime.now().toIso8601String(),
+            'updateDateTime': DateTime.now().toIso8601String(),
           },
           where: 'uid = ?',
           whereArgs: [uid],
@@ -1670,7 +1670,7 @@ class AppDatabase {
     for (var uid in uids) {
       batch.update(
         'DataCollectionRecord',
-        {'isDeleted': 1, 'updateTime': DateTime.now().toIso8601String()},
+        {'isDeleted': 1, 'updateDateTime': DateTime.now().toIso8601String()},
         where: 'uid = ?',
         whereArgs: [uid],
       );
@@ -1689,7 +1689,7 @@ class AppDatabase {
     for (var uid in uids) {
       batch.update(
         'DataCollectionPacket',
-        {'isDeleted': 1, 'updateTime': DateTime.now().toIso8601String()},
+        {'isDeleted': 1, 'updateDateTime': DateTime.now().toIso8601String()},
         where: 'uid = ?',
         whereArgs: [uid],
       );
@@ -1735,7 +1735,7 @@ class AppDatabase {
     for (var uid in uids) {
       batch.update(
         'DataInspectionPacket',
-        {'isDeleted': 1, 'updateTime': DateTime.now().toIso8601String()},
+        {'isDeleted': 1, 'updateDateTime': DateTime.now().toIso8601String()},
         where: 'uid = ?',
         whereArgs: [uid],
       );
@@ -1796,7 +1796,7 @@ class AppDatabase {
           'DataInspectionRecord',
           {
             'dataStatus': status,
-            'updateTime': DateTime.now().toIso8601String(),
+            'updateDateTime': DateTime.now().toIso8601String(),
           },
           where: 'uid = ?',
           whereArgs: [uid],
@@ -1822,7 +1822,7 @@ class AppDatabase {
     for (var uid in uids) {
       batch.update(
         'DataInspectionRecord',
-        {'isDeleted': 1, 'updateTime': DateTime.now().toIso8601String()},
+        {'isDeleted': 1, 'updateDateTime': DateTime.now().toIso8601String()},
         where: 'uid = ?',
         whereArgs: [uid],
       );
@@ -1850,7 +1850,7 @@ class AppDatabase {
       for (var point in testPoints) {
         await txn.update(
           'DataInspectionPacket',
-          {'isDeleted': 1, 'updateTime': now},
+          {'isDeleted': 1, 'updateDateTime': now},
           where: 'dataInspectionPointUId = ?',
           whereArgs: [point['uid']],
         );
@@ -1859,7 +1859,7 @@ class AppDatabase {
       // 3. 软删除所有测试点
       await txn.update(
         'DataInspectionPoint',
-        {'isDeleted': 1, 'updateTime': now},
+        {'isDeleted': 1, 'updateDateTime': now},
         where: 'dataInspectionRecordUId = ?',
         whereArgs: [inspectionId],
       );
@@ -1867,7 +1867,7 @@ class AppDatabase {
       // 4. 软删除巡检记录
       await txn.update(
         'DataInspectionRecord',
-        {'isDeleted': 1, 'updateTime': now},
+        {'isDeleted': 1, 'updateDateTime': now},
         where: 'uid = ?',
         whereArgs: [inspectionId],
       );
@@ -1882,7 +1882,7 @@ class AppDatabase {
       final maps = await query(
         'DataInspectionRecord',
         where: 'dataStatus = 0 AND (isDeleted IS NULL OR isDeleted = 0)',
-        orderBy: 'createTime DESC',
+        orderBy: 'createDateTime DESC',
         limit: 1,
       );
 
@@ -1926,7 +1926,7 @@ class AppDatabase {
         where:
             'dataInspectionPointUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [testPointId],
-        orderBy: 'createTime ASC',
+        orderBy: 'createDateTime ASC',
       );
 
       return maps;
@@ -1942,7 +1942,7 @@ class AppDatabase {
     Map<String, dynamic> data,
   ) async {
     try {
-      data['updateTime'] = DateTime.now().toIso8601String();
+      data['updateDateTime'] = DateTime.now().toIso8601String();
       return await update(
         'DataInspectionRecord',
         data,
@@ -1970,7 +1970,7 @@ class AppDatabase {
       final records = await db.query(
         'DataCollectionRecord',
         columns: ['uid'],
-        where: 'createTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
+        where: 'createDateTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [cutoffTime],
       );
 
@@ -1998,8 +1998,8 @@ class AppDatabase {
     } else {
       return await db.update(
         'DataCollectionRecord',
-        {'isDeleted': 1, 'updateTime': DateTime.now().toIso8601String()},
-        where: 'createTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
+        {'isDeleted': 1, 'updateDateTime': DateTime.now().toIso8601String()},
+        where: 'createDateTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [cutoffTime],
       );
     }
@@ -2033,7 +2033,7 @@ class AppDatabase {
     } else {
       return await db.update(
         'DataInspectionRecord',
-        {'isDeleted': 1, 'updateTime': DateTime.now().toIso8601String()},
+        {'isDeleted': 1, 'updateDateTime': DateTime.now().toIso8601String()},
         where: 'inspectionTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [cutoffTime],
       );
