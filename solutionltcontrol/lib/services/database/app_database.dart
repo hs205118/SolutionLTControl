@@ -79,6 +79,7 @@ class AppDatabase {
         createDateTime TEXT,
         updateDateTime TEXT,
         isDeleted INTEGER DEFAULT 0,
+        version INTEGER DEFAULT 0,
         showName TEXT,
         mtCode INTEGER,
         mtName TEXT,
@@ -98,6 +99,7 @@ class AppDatabase {
         createDateTime TEXT,
         updateDateTime TEXT,
         isDeleted INTEGER DEFAULT 0,
+        version INTEGER DEFAULT 0,
         decimalPlaces INTEGER,
         value REAL,
         dataCollectionRecordUId TEXT
@@ -110,6 +112,7 @@ class AppDatabase {
         createDateTime TEXT,
         updateDateTime TEXT,
         isDeleted INTEGER DEFAULT 0,
+        version INTEGER DEFAULT 0,
         showName TEXT,
         userName TEXT,
         dataStatus INTEGER DEFAULT 0,
@@ -125,6 +128,7 @@ class AppDatabase {
         createDateTime TEXT,
         updateDateTime TEXT,
         isDeleted INTEGER DEFAULT 0,
+        version INTEGER DEFAULT 0,
         rawData BLOB,
         rawDataCollectionRecordUId TEXT
       )
@@ -137,6 +141,7 @@ class AppDatabase {
         createDateTime TEXT,
         updateDateTime TEXT,
         isDeleted INTEGER DEFAULT 0,
+        version INTEGER DEFAULT 0,
         userName TEXT,
         photo BLOB,
         inspectionTime TEXT,
@@ -157,6 +162,7 @@ class AppDatabase {
         createDateTime TEXT,
         updateDateTime TEXT,
         isDeleted INTEGER DEFAULT 0,
+        version INTEGER DEFAULT 0,
         dataInspectionRecordUId TEXT,
         pointName TEXT,
         pointMark TEXT,
@@ -176,6 +182,7 @@ class AppDatabase {
         createDateTime TEXT,
         updateDateTime TEXT,
         isDeleted INTEGER DEFAULT 0,
+        version INTEGER DEFAULT 0,
         decimalPlaces INTEGER,
         value REAL,
         dataInspectionPointUId TEXT
