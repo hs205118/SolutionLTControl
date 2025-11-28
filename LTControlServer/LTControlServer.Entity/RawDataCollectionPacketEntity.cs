@@ -15,7 +15,7 @@ namespace LTControlServer.Entity
         public string RawDataCollectionRecordUId { get; set; } = string.Empty;
 
         // 导航属性
-        public virtual RawDataCollectionRecordEntity RawDataCollectionRecord { get; set; }
+        //public virtual RawDataCollectionRecordEntity RawDataCollectionRecord { get; set; }
 
         public RawDataCollectionPacketEntity()
         {

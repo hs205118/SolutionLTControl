@@ -16,11 +16,11 @@ namespace LTControlServer.Entity
         public string ShowName { get; set; } = string.Empty;
 
         // 导航属性
-        public virtual ICollection<RawDataCollectionPacketEntity> Packets { get; set; }
+        //public virtual ICollection<RawDataCollectionPacketEntity> Packets { get; set; }
 
         public RawDataCollectionRecordEntity()
         {
-            Packets = new List<RawDataCollectionPacketEntity>();
+            //Packets = new List<RawDataCollectionPacketEntity>();
         }
     }
 }
