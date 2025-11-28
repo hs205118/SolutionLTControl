@@ -6,14 +6,13 @@ using System.Threading.Tasks;
 
 namespace LTControlServer.Service.Dto
 {
-    public class DataCollectionRecordDto : RootSyncDto
+    public class DataCollectionRecordDto : DataBaseRecordDto
     {
-        public int Id { get; set; }
-        public string ShowName { get; set; } = string.Empty;
         public int? MtCode { get; set; }
-        public string MtName { get; set; } = string.Empty;
+        public string MtName { get; set; }
         public int? UniteCode { get; set; }
-        public string UniteName { get; set; } = string.Empty;
+        public string UniteName { get; set; }
+        public string ShowName { get; set; }
 
         public List<DataCollectionPacketDto> Packets { get; set; } = new List<DataCollectionPacketDto>();
     }

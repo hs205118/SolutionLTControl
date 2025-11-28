@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace LTControlServer.Service.Dto
 {
-    public class DataCollectionClassificationDto : BaseDto
+    public class DataBaseRecordDto:RootSyncDto
     {
     }
 }

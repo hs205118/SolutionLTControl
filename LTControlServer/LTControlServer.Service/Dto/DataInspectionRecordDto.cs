@@ -6,9 +6,8 @@ using System.Threading.Tasks;
 
 namespace LTControlServer.Service.Dto
 {
-    public class DataInspectionRecordDto : RootSyncDto
+    public class DataInspectionRecordDto : DataBaseRecordDto
     {
-        public int Id { get; set; }
         public byte[] Photo { get; set; }
         public DateTime? InspectionTime { get; set; }
         public string Location { get; set; } = string.Empty;

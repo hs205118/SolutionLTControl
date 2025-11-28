@@ -6,9 +6,8 @@ using System.Threading.Tasks;
 
 namespace LTControlServer.Service.Dto
 {
-    public class RawDataCollectionPacketDto : BaseSyncDto
+    public class RawDataCollectionPacketDto : DataBasePacketDto
     {
-        public int Id { get; set; }
         public byte[] RawData { get; set; }
         public string RawDataCollectionRecordUId { get; set; } = string.Empty;
     }

@@ -159,7 +159,8 @@
     <Compile Include="Dto\BaseRequestDto.cs" />
     <Compile Include="Dto\BaseSyncDto.cs" />
     <Compile Include="Dto\ChangePwdDto.cs" />
-    <Compile Include="Dto\DataCollectionClassificationDto.cs" />
+    <Compile Include="Dto\DataBasePacketDto.cs" />
+    <Compile Include="Dto\DataBaseRecordDto.cs" />
     <Compile Include="Dto\DataCollectionPacketDto.cs" />
     <Compile Include="Dto\DataCollectionRecordDto.cs" />
     <Compile Include="Dto\DataInspectionPacketDto.cs" />

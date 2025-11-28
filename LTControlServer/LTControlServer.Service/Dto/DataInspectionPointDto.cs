@@ -8,16 +8,16 @@ namespace LTControlServer.Service.Dto
 {
     public class DataInspectionPointDto : BaseSyncDto
     {
-        public int Id { get; set; }
-        public string DataInspectionRecordUId { get; set; } = string.Empty;
-        public string PointName { get; set; } = string.Empty;
-        public string PointMark { get; set; } = string.Empty;
-        public int PointOrder { get; set; } = 0;
-        public string ShowName { get; set; } = string.Empty;
         public int? MtCode { get; set; }
-        public string MtName { get; set; } = string.Empty;
+        public string MtName { get; set; }
         public int? UniteCode { get; set; }
-        public string UniteName { get; set; } = string.Empty;
+        public string UniteName { get; set; }
+        public string DataInspectionRecordUId { get; set; }
+        public string PointName { get; set; }
+        public string PointMark { get; set; }
+        public int? PointOrder { get; set; }
+        //List<DataInspectionPacketEntity>? packets;
+        public string ShowName { get; set; }
 
         public List<DataInspectionPacketDto> Packets { get; set; } = new List<DataInspectionPacketDto>();
     }
