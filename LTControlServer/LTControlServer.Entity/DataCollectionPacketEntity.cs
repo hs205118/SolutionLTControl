@@ -11,12 +11,10 @@ namespace LTControlServer.Entity
     /// </summary>
     public class DataCollectionPacketEntity:DataBasePacketEntity
     {
-        public int? DecimalPlaces { get; set; }
-        public decimal? Value { get; set; }
         public string DataCollectionRecordUId { get; set; } = string.Empty;
 
         // 导航属性
-        public virtual DataCollectionRecordEntity DataCollectionRecord { get; set; }
+        //public virtual DataCollectionRecordEntity DataCollectionRecord { get; set; }
 
         public DataCollectionPacketEntity()
         {

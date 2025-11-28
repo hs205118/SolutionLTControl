@@ -13,25 +13,6 @@ namespace LTControlServer.Entity
     public class DataBasePacketEntity:BaseSyncEntity
     {
         /// <summary>
-        /// 产品代码
-        /// </summary>
-        public byte MTCode { get; set; }
-        /// <summary>
-        /// 产品名称
-        /// </summary>
-        public string MTName { get; set; }
-
-        /// <summary>
-        /// 功能代码
-        /// </summary>
-        public byte UniteCode { get; set; }
-
-        /// <summary>
-        /// 功能名称
-        /// </summary>
-        public string UniteName { get; set; }
-
-        /// <summary>
         /// 小数点位数
         /// </summary>
         public int DecimalPlaces { get; set; }

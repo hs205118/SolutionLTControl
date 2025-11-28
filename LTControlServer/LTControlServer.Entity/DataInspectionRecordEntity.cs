@@ -10,7 +10,7 @@ namespace LTControlServer.Entity
     /// <summary>
     /// 巡检记录
     /// </summary>
-    public class DataInspectionRecordEntity : RootSyncEntity
+    public class DataInspectionRecordEntity : DataBaseRecordEntity
     {
 
         public byte[] Photo { get; set; }
@@ -22,11 +22,11 @@ namespace LTControlServer.Entity
         
 
         // 导航属性
-        public virtual ICollection<DataInspectionPointEntity> Points { get; set; }
+        //public virtual ICollection<DataInspectionPointEntity> Points { get; set; }
 
         public DataInspectionRecordEntity()
         {
-            Points = new List<DataInspectionPointEntity>();
+            //Points = new List<DataInspectionPointEntity>();
         }
     }
 }

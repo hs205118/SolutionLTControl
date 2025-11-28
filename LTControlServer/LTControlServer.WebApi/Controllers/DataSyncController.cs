@@ -404,7 +404,7 @@ public class DataSyncController : ApiController
                         //开始执行更新Packets
                         foreach(var curPacket in record.Packets)
                         {
-                            var vFindPacket = vDbRecord?.Packets?.Find(s => s.UId == curPacket.UId);
+                            var vFindPacket = existingPackets?.Find(s => s.UId == curPacket.UId);
 
                             if (vFindPacket == null
                             || vFindPacket.Version < curPacket.Version
@@ -415,7 +415,7 @@ public class DataSyncController : ApiController
                                 DataCollectionPacketEntity packetEntity = _dataCollectionPacketService.MapperMap<DataCollectionPacketDto, DataCollectionPacketEntity>(curPacket);
                                 packetEntity.UserName = strUserName;
                                 packetEntity.ServerUpdateTime = DateTime.Now;
-                                //dbContext.Set<DataCollectionPacketEntity>().AddOrUpdate(packetEntity);
+                                dbContext.Set<DataCollectionPacketEntity>().AddOrUpdate(packetEntity);
                             }
                             else
                             { 
