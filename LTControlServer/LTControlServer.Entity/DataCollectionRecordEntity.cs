@@ -20,11 +20,11 @@ namespace LTControlServer.Entity
         public string UniteName { get; set; } = string.Empty;
 
         // 导航属性
-        public virtual ICollection<DataCollectionPacketEntity> Packets { get; set; }
+        //public virtual ICollection<DataCollectionPacketEntity> Packets { get; set; }
 
         public DataCollectionRecordEntity()
         {
-            Packets = new List<DataCollectionPacketEntity>();
+            //Packets = new List<DataCollectionPacketEntity>();
             
         }
     }

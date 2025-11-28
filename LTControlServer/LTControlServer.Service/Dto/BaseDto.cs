@@ -8,12 +8,7 @@ namespace LTControlServer.Service.Dto
     /// </summary>
     public class BaseDto
     {
-        public BaseDto()
-        {
-            CreateTime = DateTime.Now;
-            IsDeleted = false;
-            UId = Guid.NewGuid().ToString();
-        }
+        
 
         /// <summary>
         /// 主键
@@ -25,15 +20,24 @@ namespace LTControlServer.Service.Dto
         /// <summary>
         /// 创建时间
         /// </summary>
-        public DateTime CreateTime { get; set; }
+        public DateTime CreateDateTime { get; set; }
         /// <summary>
         /// 更新时间
         /// </summary>
-        public DateTime UpdateTime { get; set; }
+        public DateTime UpdateDateTime { get; set; }
 
         /// <summary>
         /// 是否删除
         /// </summary>
         public bool IsDeleted { get; set; }
+
+        public BaseDto()
+        {
+            Id = 0;
+            CreateDateTime = DateTime.Now;
+            UpdateDateTime = DateTime.Now;
+            IsDeleted = false;
+            UId = Guid.NewGuid().ToString();
+        }
     }
 }

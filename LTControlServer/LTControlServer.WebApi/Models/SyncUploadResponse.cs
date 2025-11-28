@@ -18,6 +18,16 @@ namespace LTControlServer.WebApi.Models
         public List<SyncError> Errors { get; set; }
         public DateTime ServerTime { get; set; }
         public string Message { get; set; }
+
+        /// <summary>
+        /// 成功更新的记录ID列表
+        /// </summary>
+        public List<string> SuccessRecordUIds { get; set; } = new List<string>();
+
+        /// <summary>
+        /// 失败的记录ID列表
+        /// </summary>
+        public List<string> FailedRecordUIds { get; set; } = new List<string>();
     }
 
 }

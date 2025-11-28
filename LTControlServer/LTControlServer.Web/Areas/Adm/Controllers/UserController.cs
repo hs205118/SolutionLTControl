@@ -181,7 +181,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                     LoginName = d.LoginName,
                     RealName = d.RealName,
                     Email = d.Email,
-                    CreateTime = d.CreateTime,
+                    CreateDateTime = d.CreateDateTime,
                     Status = d.Status,
                     IsDeleted = d.IsDeleted,
                 }).ToList()

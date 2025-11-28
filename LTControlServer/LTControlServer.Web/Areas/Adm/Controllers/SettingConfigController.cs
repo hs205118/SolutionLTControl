@@ -67,7 +67,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                     Code=d.Code,
                     Version = d.Version,
                     FileName = d.FileName,
-                    CreateTime = d.CreateTime,
+                    CreateDateTime = d.CreateDateTime,
                     IsDeleted = d.IsDeleted
                 }).ToList()
             };
