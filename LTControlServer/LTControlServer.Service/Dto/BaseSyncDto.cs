@@ -11,5 +11,7 @@ namespace LTControlServer.Service.Dto
         public DateTime ServerUpdateTime { get; set; }
 
         public string UserName { get; set; } = string.Empty;
+
+        public int Version { get; set; } = 0;
     }
 }

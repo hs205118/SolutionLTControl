@@ -1,9 +1,11 @@
-﻿using LTControlServer.Service.Abstracts;
+﻿using LTControlServer.Entity;
+using LTControlServer.Service.Abstracts;
 using LTControlServer.Service.Dto;
 using LTControlServer.WebApi.Models;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
+using System.Data.Entity.Migrations;
 using System.Diagnostics;
 using System.Linq;
 using System.Linq.Expressions;
@@ -193,7 +195,7 @@ public class DataSyncController : ApiController
                     else
                     {
                         // 更新记录 - 客户端数据更新时间更新时才覆盖
-                        if (record.UpdateTime > existing.UpdateTime)
+                        if (record.UpdateDateTime > existing.UpdateDateTime)
                         {
                             // 更新字段
                             if (updateFields != null)
@@ -206,7 +208,7 @@ public class DataSyncController : ApiController
                                 existing.UserName = record.UserName;
                             }
 
-                            existing.UpdateTime = record.UpdateTime;
+                            existing.UpdateDateTime = record.UpdateDateTime;
                             existing.ServerUpdateTime = DateTime.Now;
 
                             // 删除旧关联数据
@@ -298,7 +300,7 @@ public class DataSyncController : ApiController
                 {
                     record.Packets = _dataCollectionPacketService.Query(
                         p => p.DataCollectionRecordUId == record.UId && !p.IsDeleted,
-                        o => o.CreateTime);
+                        o => o.CreateDateTime);
                 }
                 return records;
             });
@@ -311,46 +313,307 @@ public class DataSyncController : ApiController
     [Route("collection/upload")]
     public HttpResponseMessage UploadCollectionRecords([FromBody] SyncUploadRequest<DataCollectionRecordDto> request)
     {
-        return UploadData(
-            _dataCollectionRecordService,
-            "DataCollectionRecord",
-            request,
-            updateFields: (existing, record) =>
+        var stopwatch = Stopwatch.StartNew();
+        var syncLog = CreateSyncLog("Upload", "DataCollectionRecord", request.UserName, request.DeviceId);
+        string strUserName = User?.Identity?.Name ?? string.Empty;
+        try
+        {
+            int newCount = 0;
+            int updatedCount = 0;
+            int skippedCount = 0;
+            var errors = new List<SyncError>();
+            var successRecordUIds = new List<string>();
+            var failedRecordUIds = new List<string>();
+
+            // ===== 步骤1: 批量查询所有相关的 Records 和 Packets =====
+            var uploadRecordUIds = request.Records.Select(r => r.UId).ToList();
+
+            // 批量查询现有的 Records
+            var existingRecords = _dataCollectionRecordService
+                .Query(r => uploadRecordUIds.Contains(r.UId), o => o.Id)
+                .ToList();
+
+            // 创建字典便于快速查找
+            var existingRecordsDict = existingRecords.ToDictionary(r => r.UId, r => r);
+
+            // 批量查询现有的 Packets
+            var existingPackets = _dataCollectionPacketService
+                .Query(p => uploadRecordUIds.Contains(p.DataCollectionRecordUId), o => o.Id)
+                .ToList();
+
+            // 按 RecordUId 分组
+            var existingPacketsDict = existingPackets
+                .GroupBy(p => p.DataCollectionRecordUId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            // ===== 步骤2: 在内存中进行完整性校验和版本对比 =====
+            var recordsToProcess = new List<(DataCollectionRecordDto uploadRecord, DataCollectionRecordDto existingRecord, bool isNew)>();
+
+            foreach (var record in request.Records)
             {
-                existing.ShowName = record.ShowName;
-                existing.MtCode = record.MtCode;
-                existing.MtName = record.MtName;
-                existing.UniteCode = record.UniteCode;
-                existing.UniteName = record.UniteName;
-                existing.UserName = record.UserName;
-                existing.DataStatus = record.DataStatus;
-                //更新同步状态
-                existing.SyncStatus = 1;
-            },
-            deleteRelatedData: existing =>
-            {
-                // 删除旧的 Packets
-                var oldPackets = _dataCollectionPacketService.Query(
-                    p => p.DataCollectionRecordUId == existing.UId,
-                    o => o.Id);
-                foreach (var packet in oldPackets)
+                try
                 {
-                    _dataCollectionPacketService.Delete(packet.Id);
-                }
-            },
-            addRelatedData: record =>
-            {
-                // 添加新的 Packets
-                if (record.Packets != null && record.Packets.Any())
-                {
-                    foreach (var packet in record.Packets)
+                    // 1. 校验 Packets 的完整性
+                    bool hasPacketIntegrityIssue = false;
+                    if (record.Packets != null && record.Packets.Any())
                     {
-                        packet.DataCollectionRecordUId = record.UId;
-                        packet.ServerUpdateTime = DateTime.Now;
-                        _dataCollectionPacketService.Add(packet);
+                        foreach (var packet in record.Packets)
+                        {
+                            if (packet.DataCollectionRecordUId != record.UId)
+                            {
+                                hasPacketIntegrityIssue = true;
+                                errors.Add(new SyncError
+                                {
+                                    UId = record.UId,
+                                    Message = $"Packet UId 不匹配: Packet的DataCollectionRecordUId({packet.DataCollectionRecordUId}) 与 Record的UId({record.UId}) 不一致",
+                                    ErrorType = "PacketMismatch"
+                                });
+                                break;
+                            }
+                        }
+                    }
+
+                    if (hasPacketIntegrityIssue)
+                    {
+                        failedRecordUIds.Add(record.UId);
+                        continue;
+                    }
+
+                    bool transactionSuccess = _dataCollectionRecordService.RunTransaction(dbContext =>
+                    {
+                        //判断是否是新纪录
+                        var vDbRecord = existingRecords.Find(s => s.UId == record.UId);
+                        if (vDbRecord == null
+                        || record.Version > vDbRecord.Version
+                        )
+                        {
+                            //没有记录，添加到数据库
+                            var recordEntity = _dataCollectionRecordService.MapperMap<DataCollectionRecordDto, DataCollectionRecordEntity>(record);
+                            recordEntity.ServerUpdateTime = DateTime.Now;
+                            recordEntity.SyncStatus = 1;
+                            //标记登录的用户
+                            recordEntity.UserName = strUserName;
+
+                            dbContext.Set<DataCollectionRecordEntity>().AddOrUpdate(recordEntity);
+                        }
+                        else
+                        {
+                            //不需要更新
+                        }
+
+                        //开始执行更新Packets
+                        foreach(var curPacket in record.Packets)
+                        {
+                            var vFindPacket = vDbRecord?.Packets?.Find(s => s.UId == curPacket.UId);
+
+                            if (vFindPacket == null
+                            || vFindPacket.Version < curPacket.Version
+                            )
+                            {
+                                //没有记录，直接添加
+                                //有记录，版本不同，更新
+                                DataCollectionPacketEntity packetEntity = _dataCollectionPacketService.MapperMap<DataCollectionPacketDto, DataCollectionPacketEntity>(curPacket);
+                                packetEntity.UserName = strUserName;
+                                packetEntity.ServerUpdateTime = DateTime.Now;
+                                //dbContext.Set<DataCollectionPacketEntity>().AddOrUpdate(packetEntity);
+                            }
+                            else
+                            { 
+                                // 版本相同，跳过
+                                skippedCount++;
+                            }
+                        }
+
+                        dbContext.SaveChanges();
+                    });
+                }
+                catch (Exception ex)
+                {
+                    errors.Add(new SyncError
+                    {
+                        UId = record.UId,
+                        Message = $"预处理失败: {ex.Message}",
+                        ErrorType = "Exception"
+                    });
+                    failedRecordUIds.Add(record.UId);
+                }
+            }
+
+            // ===== 步骤3: 使用事务逐个处理每条记录 =====
+            foreach (var (uploadRecord, existingRecord, isNew) in recordsToProcess)
+            {
+                try
+                {
+                    // 为每条记录单独执行事务
+                    bool transactionSuccess = false;
+
+                    if (isNew)
+                    {
+                        // 新记录的事务处理
+                        transactionSuccess = _dataCollectionRecordService.RunTransaction(dbContext =>
+                        {
+                            // 映射并添加主记录
+                            var recordEntity = _dataCollectionRecordService.MapperMap<DataCollectionRecordDto, DataCollectionRecordEntity>(uploadRecord);
+                            recordEntity.ServerUpdateTime = DateTime.Now;
+                            recordEntity.SyncStatus = 1;
+                            
+                            dbContext.Set<DataCollectionRecordEntity>().Add(recordEntity);
+
+                            // 添加关联的 Packets
+                            if (uploadRecord.Packets != null && uploadRecord.Packets.Any())
+                            {
+                                foreach (var packet in uploadRecord.Packets)
+                                {
+                                    var packetEntity = _dataCollectionPacketService.MapperMap<DataCollectionPacketDto, DataCollectionPacketEntity>(packet);
+                                    packetEntity.DataCollectionRecordUId = uploadRecord.UId;
+                                    packetEntity.UserName = uploadRecord.UserName;
+                                    packetEntity.ServerUpdateTime = DateTime.Now;
+                                    dbContext.Set<DataCollectionPacketEntity>().Add(packetEntity);
+                                }
+                            }
+
+                            dbContext.SaveChanges();
+                        });
+
+                        if (transactionSuccess)
+                        {
+                            newCount++;
+                            successRecordUIds.Add(uploadRecord.UId);
+                        }
+                        else
+                        {
+                            throw new Exception("事务执行失败");
+                        }
+                    }
+                    else
+                    {
+                        // 更新记录的事务处理
+                        transactionSuccess = _dataCollectionRecordService.RunTransaction(dbContext =>
+                        {
+                            // 查询要更新的记录实体
+                            var recordEntity = dbContext.Set<DataCollectionRecordEntity>()
+                                .FirstOrDefault(r => r.UId == existingRecord.UId);
+
+                            if (recordEntity != null)
+                            {
+                                // 更新字段
+                                recordEntity.ShowName = uploadRecord.ShowName;
+                                recordEntity.MtCode = uploadRecord.MtCode;
+                                recordEntity.MtName = uploadRecord.MtName;
+                                recordEntity.UniteCode = uploadRecord.UniteCode;
+                                recordEntity.UniteName = uploadRecord.UniteName;
+                                recordEntity.UserName = uploadRecord.UserName;
+                                recordEntity.DataStatus = uploadRecord.DataStatus;
+                                //recordEntity.UpdateTime = uploadRecord.UpdateTime;
+                                recordEntity.ServerUpdateTime = DateTime.Now;
+                                recordEntity.SyncStatus = 1;
+                                recordEntity.Version = uploadRecord.Version;
+
+                                // 删除旧的 Packets
+                                var oldPackets = dbContext.Set<DataCollectionPacketEntity>()
+                                    .Where(p => p.DataCollectionRecordUId == existingRecord.UId)
+                                    .ToList();
+
+                                foreach (var oldPacket in oldPackets)
+                                {
+                                    dbContext.Set<DataCollectionPacketEntity>().Remove(oldPacket);
+                                }
+
+                                // 添加新的 Packets
+                                if (uploadRecord.Packets != null && uploadRecord.Packets.Any())
+                                {
+                                    foreach (var packet in uploadRecord.Packets)
+                                    {
+                                        var packetEntity = _dataCollectionPacketService.MapperMap<DataCollectionPacketDto, DataCollectionPacketEntity>(packet);
+                                        packetEntity.DataCollectionRecordUId = uploadRecord.UId;
+                                        packetEntity.UserName = uploadRecord.UserName;
+                                        packetEntity.ServerUpdateTime = DateTime.Now;
+                                        dbContext.Set<DataCollectionPacketEntity>().Add(packetEntity);
+                                    }
+                                }
+
+                                dbContext.SaveChanges();
+                            }
+                            else
+                            {
+                                throw new Exception($"记录 {existingRecord.UId} 不存在");
+                            }
+                        });
+
+                        if (transactionSuccess)
+                        {
+                            updatedCount++;
+                            successRecordUIds.Add(uploadRecord.UId);
+                        }
+                        else
+                        {
+                            throw new Exception("事务执行失败");
+                        }
                     }
                 }
+                catch (Exception ex)
+                {
+                    errors.Add(new SyncError
+                    {
+                        UId = uploadRecord.UId,
+                        Message = $"事务处理失败: {ex.Message}",
+                        ErrorType = "Exception"
+                    });
+                    failedRecordUIds.Add(uploadRecord.UId);
+                }
+            }
+
+            stopwatch.Stop();
+
+            // 判断整体是否成功：只有没有失败记录时才算成功
+            bool overallSuccess = failedRecordUIds.Count == 0;
+
+            syncLog.RecordCount = newCount + updatedCount;
+            syncLog.Status = overallSuccess ? "Success" : (successRecordUIds.Count > 0 ? "Partial" : "Failed");
+            syncLog.ErrorMessage = errors.Any() ? string.Join("; ", errors.Select(e => $"{e.UId}:{e.Message}")) : null;
+            syncLog.DurationMs = stopwatch.ElapsedMilliseconds;
+            syncLog.Details = JsonConvert.SerializeObject(new
+            {
+                NewCount = newCount,
+                UpdatedCount = updatedCount,
+                SkippedCount = skippedCount,
+                ErrorCount = errors.Count,
+                SuccessCount = successRecordUIds.Count,
+                FailedCount = failedRecordUIds.Count
             });
+            _syncLogService.Add(syncLog);
+
+            return ReturnJson(new SyncUploadResponse
+            {
+                Success = overallSuccess,
+                NewCount = newCount,
+                UpdatedCount = updatedCount,
+                SkippedCount = skippedCount,
+                ErrorCount = errors.Count,
+                Errors = errors,
+                SuccessRecordUIds = successRecordUIds,
+                FailedRecordUIds = failedRecordUIds,
+                ServerTime = DateTime.Now,
+                Message = overallSuccess
+                    ? $"成功同步 {newCount + updatedCount} 条记录"
+                    : $"部分同步失败: 成功 {successRecordUIds.Count} 条，失败 {failedRecordUIds.Count} 条"
+            });
+        }
+        catch (Exception ex)
+        {
+            stopwatch.Stop();
+            syncLog.Status = "Failed";
+            syncLog.ErrorMessage = ex.Message;
+            syncLog.DurationMs = stopwatch.ElapsedMilliseconds;
+            _syncLogService.Add(syncLog);
+
+            return ReturnJson(new SyncUploadResponse
+            {
+                Success = false,
+                Message = $"同步失败: {ex.Message}",
+                FailedRecordUIds = request.Records.Select(r => r.UId).ToList()
+            });
+        }
     }
 
     #endregion
@@ -375,7 +638,7 @@ public class DataSyncController : ApiController
                     record.SyncStatus = 1; // 标记为已同步
                     record.Packets = _rawDataCollectionPacketService.Query(
                         p => p.RawDataCollectionRecordUId == record.UId && !p.IsDeleted,
-                        o => o.CreateTime);
+                        o => o.CreateDateTime);
                 }
                 return records;
             });
@@ -406,7 +669,7 @@ public class DataSyncController : ApiController
                     o => o.Id);
                 foreach (var packet in oldPackets)
                 {
-                    _rawDataCollectionPacketService.Delete(packet.Id);
+                    //_rawDataCollectionPacketService.Delete(packet.UId);
                 }
             },
             addRelatedData: record =>
@@ -452,7 +715,7 @@ public class DataSyncController : ApiController
                     {
                         point.Packets = _dataInspectionPacketService.Query(
                             pk => pk.DataInspectionPointUId == point.UId && !pk.IsDeleted,
-                            o => o.CreateTime);
+                            o => o.CreateDateTime);
                     }
                 }
                 return records;
@@ -497,9 +760,9 @@ public class DataSyncController : ApiController
                         o => o.Id);
                     foreach (var packet in oldPackets)
                     {
-                        _dataInspectionPacketService.Delete(packet.Id);
+                       // _dataInspectionPacketService.Delete(packet.UId);
                     }
-                    _dataInspectionPointService.Delete(point.Id);
+                    //_dataInspectionPointService.Delete(point.UId);
                 }
             },
             addRelatedData: record =>

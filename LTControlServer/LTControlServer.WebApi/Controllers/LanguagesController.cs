@@ -38,7 +38,7 @@ namespace LTControlServer.WebApi.Controllers
         public HttpResponseMessage GetAvailableLanguages()
         {
             var vLanguages = languageService.Query(s=>!s.IsDeleted,
-                    item => item.CreateTime, false);
+                    item => item.CreateDateTime, false);
 
             return RetuenJson(new { success = true, data = vLanguages, message = "" });
         }

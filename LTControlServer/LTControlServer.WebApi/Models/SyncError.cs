@@ -12,5 +12,7 @@ namespace LTControlServer.WebApi.Models
     {
         public string UId { get; set; }
         public string Message { get; set; }
+
+        public string ErrorType { get; set; } // VersionConflict, PacketMismatch, Exception
     }
 }
