@@ -11,12 +11,10 @@ namespace LTControlServer.Entity
     /// </summary>
     public class DataInspectionPacketEntity : DataBasePacketEntity
     {
-        public int? DecimalPlaces { get; set; }
-        public decimal? Value { get; set; }
         public string DataInspectionPointUId { get; set; } = string.Empty;
 
         // 导航属性
-        public virtual DataInspectionPointEntity DataInspectionPoint { get; set; }
+        //public virtual DataInspectionPointEntity DataInspectionPoint { get; set; }
 
         public DataInspectionPacketEntity()
         {

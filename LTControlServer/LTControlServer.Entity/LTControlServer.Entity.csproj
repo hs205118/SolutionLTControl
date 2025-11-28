@@ -49,6 +49,7 @@
     <Compile Include="Base\BaseEntity.cs" />
     <Compile Include="Base\BaseSyncEntity.cs" />
     <Compile Include="Base\RootSyncEntity.cs" />
+    <Compile Include="DataBaseRecordEntity.cs" />
     <Compile Include="DataCollectionRecordEntity.cs" />
     <Compile Include="DataInspectionPointEntity.cs" />
     <Compile Include="DataInspectionRecordEntity.cs" />
