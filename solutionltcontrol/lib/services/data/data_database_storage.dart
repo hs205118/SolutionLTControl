@@ -36,7 +36,8 @@ class DatabaseDataStorage implements BaseDataStorage {
         String strRecordUId = data.connectionId;
         RawDataCollectionRecordEntity curRecord = RawDataCollectionRecordEntity(
             uid: strRecordUId,
-            userName: userProvider.username,
+            userName: userProvider.userCode,
+            version: 0,
             //刚新建
             dataStatus: 0,
             showName: data.showName);
@@ -49,6 +50,7 @@ class DatabaseDataStorage implements BaseDataStorage {
 
     //存在记录，则添加一条数据到数据库
     RawDataCollectionPacketEntity curPacket = RawDataCollectionPacketEntity(
+      version: 0,
       rawDataCollectionRecordUId: data.connectionId,
       rawData: Uint8List.fromList(data.bytes),
     );
@@ -73,7 +75,8 @@ class DatabaseDataStorage implements BaseDataStorage {
         String strRecordUId = data.deviceGroupId;
         DataCollectionRecordEntity curRecord = DataCollectionRecordEntity(
             uid: strRecordUId,
-            userName: userProvider.username,
+            userName: userProvider.userCode,
+            version: 0,
             //刚新建
             dataStatus: 0,
             mtCode: data.mtypeCode,
@@ -90,10 +93,10 @@ class DatabaseDataStorage implements BaseDataStorage {
 
     //存在记录，则添加一条数据到数据库
     DataCollectionPacketEntity curPacket = DataCollectionPacketEntity(
-      dataCollectionRecordUId: data.deviceGroupId,
-      decimalPlaces: data.nDecimalPlaces,
-      value: data.dValue,
-    );
+        dataCollectionRecordUId: data.deviceGroupId,
+        decimalPlaces: data.nDecimalPlaces,
+        value: data.dValue,
+        version: 0);
     //异步方式
     return await _db.insertDataCollectionPacket(curPacket) > 0;
   }
@@ -135,7 +138,8 @@ class DatabaseDataStorage implements BaseDataStorage {
     String strInspectionUId = const Uuid().v4();
     DataInspectionRecordEntity curRecord = DataInspectionRecordEntity(
       uid: strInspectionUId,
-      userName: userProvider.username,
+      userName: userProvider.userCode,
+      version: 0,
       //新建
       dataStatus: 0,
     );
@@ -367,12 +371,12 @@ class DatabaseDataStorage implements BaseDataStorage {
       final testPointId = const Uuid().v4();
 
       final entity = DataInspectionPointEntity(
-        uid: testPointId,
-        dataInspectionRecordUId: inspectionId,
-        pointName: pointName,
-        pointMark: '',
-        pointOrder: 0,
-      );
+          uid: testPointId,
+          dataInspectionRecordUId: inspectionId,
+          pointName: pointName,
+          pointMark: '',
+          pointOrder: 0,
+          version: 0);
 
       final result = await _db.insertDataInspectionPoint(entity);
       if (result > 0) {

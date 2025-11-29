@@ -681,6 +681,7 @@
     "syncing": "Syncing...",
     "sync_idle": "Ready",
     "sync_in_progress": "Sync in progress",
+	"sync_not_login": "Not login",
     "sync_actions": "Sync Actions",
     "full_sync": "Full Sync",
     "upload_only": "Upload Only",

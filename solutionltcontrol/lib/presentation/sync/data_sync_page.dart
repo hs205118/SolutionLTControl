@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/data/entity/sync_log_entity.dart';
-import '../../services/sync/data_sync_service.dart';
+import 'package:solutionltcontrol/services/sync/sync_service.dart';
 
 /// 数据同步页面
 class DataSyncPage extends StatefulWidget {
@@ -26,27 +26,30 @@ class _DataSyncPageState extends State<DataSyncPage> {
   Future<void> _loadSyncStats() async {
     setState(() => _isLoadingStats = true);
 
-    final syncService = DataSyncService();
-
     try {
+      final syncService = context.read<SyncService>(); // 修改：从 context 获取
       final summary = await syncService.getSyncSummary();
       final stats = await syncService.getSyncStats();
 
-      setState(() {
-        _syncSummary = summary;
-        _syncStats = stats;
-      });
+      if (mounted) {
+        setState(() {
+          _syncSummary = summary;
+          _syncStats = stats;
+        });
+      }
     } catch (e) {
       debugPrint('加载同步统计失败: $e');
     } finally {
-      setState(() => _isLoadingStats = false);
+      if (mounted) {
+        setState(() => _isLoadingStats = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final lang = Provider.of<DownloadLanguageProvider>(context);
-    final syncService = DataSyncService();
+    final syncService = context.read<SyncService>();
 
     return Scaffold(
       appBar: AppBar(
@@ -101,11 +104,11 @@ class _DataSyncPageState extends State<DataSyncPage> {
   Widget _buildSyncStatusCard(
     BuildContext context,
     DownloadLanguageProvider lang,
-    DataSyncService syncService,
+    SyncService syncService,
   ) {
     return ChangeNotifierProvider.value(
       value: syncService,
-      child: Consumer<DataSyncService>(
+      child: Consumer<SyncService>(
         builder: (context, service, child) {
           return Card(
             child: Padding(
@@ -176,7 +179,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
   Widget _buildSyncActionsCard(
     BuildContext context,
     DownloadLanguageProvider lang,
-    DataSyncService syncService,
+    SyncService syncService,
   ) {
     return Card(
       child: Padding(
@@ -475,7 +478,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
   Future<void> _performFullSync(
     BuildContext context,
     DownloadLanguageProvider lang,
-    DataSyncService syncService,
+    SyncService syncService,
   ) async {
     try {
       final result = await syncService.performFullSync(showProgress: true);
@@ -509,7 +512,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
   Future<void> _performUpload(
     BuildContext context,
     DownloadLanguageProvider lang,
-    DataSyncService syncService,
+    SyncService syncService,
   ) async {
     try {
       final result = await syncService.syncUploadToServer(showProgress: true);
@@ -541,7 +544,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
   Future<void> _performDownload(
     BuildContext context,
     DownloadLanguageProvider lang,
-    DataSyncService syncService,
+    SyncService syncService,
   ) async {
     try {
       final result =

@@ -41,7 +41,8 @@ class DataInspectionPointEntity extends BaseSyncEntity {
       'pointName': pointName,
       'pointMark': pointMark,
       'pointOrder': pointOrder,
-      'showName': showName
+      'showName': showName,
+      'packets': packets?.map((p) => p.toMap()).toList(),
     };
   }
 

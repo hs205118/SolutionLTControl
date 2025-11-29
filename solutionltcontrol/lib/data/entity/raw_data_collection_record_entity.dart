@@ -10,13 +10,19 @@ class RawDataCollectionRecordEntity extends DataBaseRecordEntity {
       super.createDateTime,
       super.updateDateTime,
       super.isDeleted,
+      super.version,
       super.userName,
       super.dataStatus,
+      super.syncStatus,
       this.showName});
 
   @override
   Map<String, dynamic> toMap() {
-    return {...super.toMap(), 'showName': showName};
+    return {
+      ...super.toMap(),
+      'showName': showName,
+      'packets': packets?.map((p) => p.toMap()).toList(),
+    };
   }
 
   @override

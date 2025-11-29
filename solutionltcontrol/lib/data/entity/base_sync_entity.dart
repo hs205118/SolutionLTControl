@@ -1,14 +1,14 @@
 import 'package:solutionltcontrol/data/entity/base_entity.dart';
 
 abstract class BaseSyncEntity extends BaseEntity {
-  int? version = 0;
+  int version = 0;
 
   BaseSyncEntity({
     super.uid,
     super.createDateTime,
     super.updateDateTime,
     super.isDeleted,
-    this.version,
+    this.version = 0,
   });
 
   @override
