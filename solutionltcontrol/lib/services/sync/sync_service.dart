@@ -29,6 +29,12 @@ class SyncResult {
   });
 }
 
+/// 上传配置
+class UploadConfig {
+  static const int pageSize = 50; // 每批上传数量
+  static const int maxRetryCount = 2; // 最大重试次数
+}
+
 class SyncService extends UserAwareProvider {
   Timer? _syncTimer;
   bool _isSyncing = false;
@@ -37,9 +43,12 @@ class SyncService extends UserAwareProvider {
   late final ApiClientHttp _apiClient;
   final UserProvider _userProvider;
 
-  // 新增：同步状态和进度
+  // 同步状态和进度
   String _syncStatus = '就绪';
   double _syncProgress = 0.0;
+
+  // 记录上传失败次数的缓存（本次同步会话内有效）
+  final Map<String, int> _uploadFailureCount = {};
 
   SyncService(this._userProvider) {
     _apiClient = ApiClientHttp(_userProvider);
@@ -66,6 +75,9 @@ class SyncService extends UserAwareProvider {
     _syncTimer?.cancel();
     _syncTimer = null;
 
+    // 清空失败计数缓存
+    _uploadFailureCount.clear();
+
     if (_userProvider.isLoggedIn) {
       debugPrint('[SyncService] 用户已登录，启动同步服务');
       await performSync();
@@ -90,6 +102,9 @@ class SyncService extends UserAwareProvider {
     _isSyncing = true;
     _hasPendingSync = false;
     _updateStatus('同步开始...', 0.0);
+
+    // 每次新的同步周期，清空失败计数
+    _uploadFailureCount.clear();
 
     try {
       debugPrint('[SyncService] 开始执行同步...');
@@ -132,6 +147,9 @@ class SyncService extends UserAwareProvider {
     final startTime = DateTime.now();
     int uploadCount = 0;
     int downloadCount = 0;
+
+    // 清空失败计数
+    _uploadFailureCount.clear();
 
     try {
       if (showProgress) {
@@ -189,54 +207,64 @@ class SyncService extends UserAwareProvider {
       }
 
       // 上传数据采集记录
-      final collectionRecords =
-          await _db.getUnsyncedCollectionRecords(_userProvider.userCode);
-      if (collectionRecords.isNotEmpty) {
-        final response =
-            await _apiClient.uploadCollectionRecords(collectionRecords);
-        if (response.success) {
-          for (final uid in response.successIds) {
-            await _db.markCollectionRecordAsSynced(uid, null);
-          }
-          totalUploaded += response.successCount;
-        }
-      }
+      final collectionResult =
+          await _uploadTableOptimized<DataCollectionRecordEntity>(
+        tableName: 'DataCollectionRecord',
+        getUnsyncedRecords: (page, pageSize, excludeUids) =>
+            _db.getUnsyncedCollectionRecordsPaged(
+          _userProvider.userCode,
+          page: page,
+          pageSize: pageSize,
+          excludeUids: excludeUids,
+        ),
+        uploadRecords: (records) => _apiClient.uploadCollectionRecords(records),
+        batchMarkAsSynced: (uids) =>
+            _db.batchMarkCollectionRecordsAsSynced(uids),
+      );
+      totalUploaded += collectionResult;
 
       if (showProgress) {
         onProgress?.call('正在上传原始数据采集记录...');
       }
 
       // 上传原始数据采集记录
-      final rawRecords =
-          await _db.getUnsyncedRawCollectionRecords(_userProvider.userCode);
-      if (rawRecords.isNotEmpty) {
-        final response =
-            await _apiClient.uploadRawCollectionRecords(rawRecords);
-        if (response.success) {
-          for (final uid in response.successIds) {
-            await _db.markRawCollectionRecordAsSynced(uid, null);
-          }
-          totalUploaded += response.successCount;
-        }
-      }
+      final rawResult =
+          await _uploadTableOptimized<RawDataCollectionRecordEntity>(
+        tableName: 'RawDataCollectionRecord',
+        getUnsyncedRecords: (page, pageSize, excludeUids) =>
+            _db.getUnsyncedRawCollectionRecordsPaged(
+          _userProvider.userCode,
+          page: page,
+          pageSize: pageSize,
+          excludeUids: excludeUids,
+        ),
+        uploadRecords: (records) =>
+            _apiClient.uploadRawCollectionRecords(records),
+        batchMarkAsSynced: (uids) =>
+            _db.batchMarkRawCollectionRecordsAsSynced(uids),
+      );
+      totalUploaded += rawResult;
 
       if (showProgress) {
         onProgress?.call('正在上传巡检记录...');
       }
 
       // 上传巡检记录
-      final inspectionRecords =
-          await _db.getUnsyncedInspectionRecords(_userProvider.userCode);
-      if (inspectionRecords.isNotEmpty) {
-        final response =
-            await _apiClient.uploadInspectionRecords(inspectionRecords);
-        if (response.success) {
-          for (final uid in response.successIds) {
-            await _db.markInspectionRecordAsSynced(uid, null);
-          }
-          totalUploaded += response.successCount;
-        }
-      }
+      final inspectionResult =
+          await _uploadTableOptimized<DataInspectionRecordEntity>(
+        tableName: 'DataInspectionRecord',
+        getUnsyncedRecords: (page, pageSize, excludeUids) =>
+            _db.getUnsyncedInspectionRecordsPaged(
+          _userProvider.userCode,
+          page: page,
+          pageSize: pageSize,
+          excludeUids: excludeUids,
+        ),
+        uploadRecords: (records) => _apiClient.uploadInspectionRecords(records),
+        batchMarkAsSynced: (uids) =>
+            _db.batchMarkInspectionRecordsAsSynced(uids),
+      );
+      totalUploaded += inspectionResult;
 
       return SyncResult(
         success: true,
@@ -343,39 +371,54 @@ class SyncService extends UserAwareProvider {
     return await _db.getSyncStats();
   }
 
-  // ...existing code... (保留原有的私有方法)
+  // ==================== 优化后的上传方法 ====================
 
-  /// 上传本地数据到服务器
+  /// 上传本地数据到服务器（优化版）
   Future<void> _uploadLocalData() async {
     try {
       debugPrint('[SyncService] 开始上传本地数据...');
 
-      await _uploadTable<DataCollectionRecordEntity>(
+      await _uploadTableOptimized<DataCollectionRecordEntity>(
         tableName: 'DataCollectionRecord',
-        getUnsyncedRecords: () =>
-            _db.getUnsyncedCollectionRecords(_userProvider.userCode),
+        getUnsyncedRecords: (page, pageSize, excludeUids) =>
+            _db.getUnsyncedCollectionRecordsPaged(
+          _userProvider.userCode,
+          page: page,
+          pageSize: pageSize,
+          excludeUids: excludeUids,
+        ),
         uploadRecords: (records) => _apiClient.uploadCollectionRecords(records),
-        markAsSynced: (uid, serverTime) =>
-            _db.markCollectionRecordAsSynced(uid, serverTime),
+        batchMarkAsSynced: (uids) =>
+            _db.batchMarkCollectionRecordsAsSynced(uids),
       );
 
-      await _uploadTable<RawDataCollectionRecordEntity>(
+      await _uploadTableOptimized<RawDataCollectionRecordEntity>(
         tableName: 'RawDataCollectionRecord',
-        getUnsyncedRecords: () =>
-            _db.getUnsyncedRawCollectionRecords(_userProvider.userCode),
+        getUnsyncedRecords: (page, pageSize, excludeUids) =>
+            _db.getUnsyncedRawCollectionRecordsPaged(
+          _userProvider.userCode,
+          page: page,
+          pageSize: pageSize,
+          excludeUids: excludeUids,
+        ),
         uploadRecords: (records) =>
             _apiClient.uploadRawCollectionRecords(records),
-        markAsSynced: (uid, serverTime) =>
-            _db.markRawCollectionRecordAsSynced(uid, serverTime),
+        batchMarkAsSynced: (uids) =>
+            _db.batchMarkRawCollectionRecordsAsSynced(uids),
       );
 
-      await _uploadTable<DataInspectionRecordEntity>(
+      await _uploadTableOptimized<DataInspectionRecordEntity>(
         tableName: 'DataInspectionRecord',
-        getUnsyncedRecords: () =>
-            _db.getUnsyncedInspectionRecords(_userProvider.userCode),
+        getUnsyncedRecords: (page, pageSize, excludeUids) =>
+            _db.getUnsyncedInspectionRecordsPaged(
+          _userProvider.userCode,
+          page: page,
+          pageSize: pageSize,
+          excludeUids: excludeUids,
+        ),
         uploadRecords: (records) => _apiClient.uploadInspectionRecords(records),
-        markAsSynced: (uid, serverTime) =>
-            _db.markInspectionRecordAsSynced(uid, serverTime),
+        batchMarkAsSynced: (uids) =>
+            _db.batchMarkInspectionRecordsAsSynced(uids),
       );
 
       debugPrint('[SyncService] 本地数据上传完成');
@@ -384,34 +427,156 @@ class SyncService extends UserAwareProvider {
     }
   }
 
-  /// 通用上传表数据的模板方法
-  Future<void> _uploadTable<T>({
+  /// 优化后的通用上传表数据方法
+  ///
+  /// 特性：
+  /// 1. 分页获取数据，减少内存占用
+  /// 2. 批量标记已同步，减少数据库操作
+  /// 3. 失败重试限制（最多重试2次）
+  /// 4. 排除已失败多次的记录
+  Future<int> _uploadTableOptimized<T>({
     required String tableName,
-    required Future<List<T>> Function() getUnsyncedRecords,
-    required Future<dynamic> Function(List<T>) uploadRecords,
-    required Future<int> Function(String uid, String? serverTime) markAsSynced,
+    required Future<List<T>> Function(
+            int page, int pageSize, List<String> excludeUids)
+        getUnsyncedRecords,
+    required Future<UploadResponse> Function(List<T>) uploadRecords,
+    required Future<int> Function(List<UploadResponseId> successRecordUIds)
+        batchMarkAsSynced,
   }) async {
+    int totalUploaded = 0;
+    int page = 0;
+
+    // 获取需要排除的 UIDs（失败次数超过限制的）
+    List<String> excludeUids = _getExcludedUids(tableName);
+
     try {
       while (true) {
-        final records = await getUnsyncedRecords();
+        // 分页获取未同步记录，排除已失败多次的记录
+        final records = await getUnsyncedRecords(
+          page,
+          UploadConfig.pageSize,
+          excludeUids,
+        );
+
         if (records.isEmpty) {
-          debugPrint('[SyncService] $tableName: 无待上传数据');
-          return;
+          debugPrint('[SyncService] $tableName: 无更多待上传数据');
+          break;
         }
-        debugPrint('[SyncService] $tableName: 开始上传 ${records.length} 条记录');
-        final response = await uploadRecords(records);
-        if (response is UploadResponse && response.success) {
-          for (final uid in response.successRecordUIds) {
-            await markAsSynced(uid, null);
+
+        debugPrint(
+            '[SyncService] $tableName: 开始上传第 ${page + 1} 批，共 ${records.length} 条记录');
+
+        try {
+          final response = await uploadRecords(records);
+
+          // 处理成功的记录
+          if (response.successRecordUIds.isNotEmpty) {
+            // 批量标记为已同步
+            await batchMarkAsSynced(response.successRecordUIds);
+            totalUploaded += response.successRecordUIds.length;
+
+            debugPrint(
+                '[SyncService] $tableName: 批次上传成功 ${response.successRecordUIds.length} 条');
+
+            // 清除成功记录的失败计数
+            for (final curRecord in response.successRecordUIds) {
+              var curUid = curRecord.uId;
+              _uploadFailureCount.remove('$tableName:$curUid');
+            }
           }
-          debugPrint(
-              '[SyncService] $tableName: 批次上传成功 ${response.successCount} 条');
+
+          // 处理失败的记录
+          if (response.failedRecordUIds.isNotEmpty) {
+            for (final failed in response.failedRecordUIds) {
+              _incrementFailureCount(tableName, failed.uId);
+              debugPrint('[SyncService] $tableName: 记录 ${failed.uId} 上传失败');
+            }
+
+            // 更新排除列表
+            excludeUids = _getExcludedUids(tableName);
+          }
+
+          // 如果本批次全部失败，跳出循环避免无限重试
+          if (response.successRecordUIds.isEmpty &&
+              response.failedRecordUIds.isNotEmpty) {
+            debugPrint('[SyncService] $tableName: 本批次全部失败，跳过');
+            page++;
+            continue;
+          }
+
+          // 继续下一页（如果有更多数据）
+          // 注意：由于成功的已被标记，下一次查询会自动跳过
+          // 但如果全部成功，page 不需要增加，因为数据库会返回新的未同步数据
+          // 如果有失败的，需要增加 page 来跳过失败的
+          if (response.failedRecordUIds.isNotEmpty) {
+            page++;
+          }
+        } catch (e) {
+          debugPrint('[SyncService] $tableName 批次上传异常: $e');
+
+          // 为本批次所有记录增加失败计数
+          for (final record in records) {
+            final uid = _getRecordUid(record);
+            if (uid != null) {
+              _incrementFailureCount(tableName, uid);
+            }
+          }
+
+          // 更新排除列表
+          excludeUids = _getExcludedUids(tableName);
+          page++;
+          continue;
         }
       }
+
+      debugPrint('[SyncService] $tableName: 上传完成，共 $totalUploaded 条');
+      return totalUploaded;
     } catch (e) {
       debugPrint('[SyncService] $tableName 上传失败: $e');
+      return totalUploaded;
     }
   }
+
+  /// 获取记录的 UID
+  String? _getRecordUid<T>(T record) {
+    if (record is DataCollectionRecordEntity) {
+      return record.uid;
+    } else if (record is RawDataCollectionRecordEntity) {
+      return record.uid;
+    } else if (record is DataInspectionRecordEntity) {
+      return record.uid;
+    }
+    return null;
+  }
+
+  /// 增加失败计数
+  void _incrementFailureCount(String tableName, String uid) {
+    final key = '$tableName:$uid';
+    _uploadFailureCount[key] = (_uploadFailureCount[key] ?? 0) + 1;
+    debugPrint('[SyncService] $key 失败次数: ${_uploadFailureCount[key]}');
+  }
+
+  /// 获取需要排除的 UIDs（失败次数超过限制的）
+  List<String> _getExcludedUids(String tableName) {
+    final excludeUids = <String>[];
+
+    _uploadFailureCount.forEach((key, count) {
+      if (key.startsWith('$tableName:') &&
+          count >= UploadConfig.maxRetryCount) {
+        final uid = key.substring('$tableName:'.length);
+        excludeUids.add(uid);
+      }
+    });
+
+    if (excludeUids.isNotEmpty) {
+      debugPrint(
+          '[SyncService] $tableName: 排除 ${excludeUids.length} 条已失败多次的记录');
+    }
+
+    return excludeUids;
+  }
+
+  // ==================== 下载方法 ====================
 
   /// 从服务器下载数据
   Future<void> _downloadServerData() async {
@@ -602,9 +767,36 @@ class SyncService extends UserAwareProvider {
     await performSync();
   }
 
+  /// 清除失败记录的重试限制（允许重新上传）
+  void clearUploadFailures([String? tableName]) {
+    if (tableName != null) {
+      _uploadFailureCount
+          .removeWhere((key, _) => key.startsWith('$tableName:'));
+      debugPrint('[SyncService] 已清除 $tableName 的失败计数');
+    } else {
+      _uploadFailureCount.clear();
+      debugPrint('[SyncService] 已清除所有失败计数');
+    }
+  }
+
+  /// 获取当前失败的记录数
+  int getFailedRecordCount([String? tableName]) {
+    if (tableName != null) {
+      return _uploadFailureCount.keys
+          .where((key) =>
+              key.startsWith('$tableName:') &&
+              _uploadFailureCount[key]! >= UploadConfig.maxRetryCount)
+          .length;
+    }
+    return _uploadFailureCount.values
+        .where((count) => count >= UploadConfig.maxRetryCount)
+        .length;
+  }
+
   @override
   void dispose() {
     _syncTimer?.cancel();
+    _uploadFailureCount.clear();
     super.dispose();
   }
 }

@@ -6,13 +6,13 @@ class UploadResponseId {
 
   factory UploadResponseId.fromJson(Map<String, dynamic> json) {
     return UploadResponseId(
-      uId: json['uId'] as String? ?? '',
-      version: json['version'] as int,
+      uId: json['UId'] as String? ?? '',
+      version: json['Version'] as int,
     );
   }
 
   Map<String, dynamic> toJson() {
-    return {'uId': uId, 'version': version};
+    return {'UId': uId, 'Version': version};
   }
 }
 
@@ -40,12 +40,10 @@ class UploadResponse {
   });
 
   factory UploadResponse.fromJson(Map<String, dynamic> json) {
-    final data = json['data'] as Map<String, dynamic>?;
-
     // 解析 successIds
     List<UploadResponseId> successIds = [];
-    if (data != null && data['successIds'] != null) {
-      final successList = data['successIds'] as List<dynamic>;
+    if (json['SuccessRecordUIds'] != null) {
+      final successList = json['SuccessRecordUIds'] as List<dynamic>;
       successIds = successList
           .map(
               (item) => UploadResponseId.fromJson(item as Map<String, dynamic>))
@@ -54,8 +52,8 @@ class UploadResponse {
 
     // 解析 failedIds
     List<UploadResponseId> failedIds = [];
-    if (data != null && data['failedIds'] != null) {
-      final failedList = data['failedIds'] as List<dynamic>;
+    if (json['FailedRecordUIds'] != null) {
+      final failedList = json['FailedRecordUIds'] as List<dynamic>;
       failedIds = failedList
           .map(
               (item) => UploadResponseId.fromJson(item as Map<String, dynamic>))
@@ -63,11 +61,11 @@ class UploadResponse {
     }
 
     return UploadResponse(
-      success: json['success'] as bool? ?? false,
-      message: json['message'] as String? ?? '',
+      success: json['Success'] as bool? ?? false,
+      message: json['Message'] as String? ?? '',
       successRecordUIds: successIds,
       failedRecordUIds: failedIds,
-      totalCount: data?['totalCount'] as int? ?? 0,
+      totalCount: json['TotalCount'] as int? ?? 0,
     );
   }
 
