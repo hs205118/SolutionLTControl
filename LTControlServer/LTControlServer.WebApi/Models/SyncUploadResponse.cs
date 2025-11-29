@@ -5,6 +5,18 @@ using System.Web;
 
 namespace LTControlServer.WebApi.Models
 {
+    public class SyncUploadResponseId
+    {
+        public string Uid { get; set; }
+
+        public int Version { get; set; }
+
+        public SyncUploadResponseId(string Uid, int Version)
+        {
+            this.Uid = Uid;
+            this.Version = Version;
+        }
+    }
     /// <summary>
     /// 上传响应
     /// </summary>
@@ -15,19 +27,23 @@ namespace LTControlServer.WebApi.Models
         public int UpdatedCount { get; set; }
         public int SkippedCount { get; set; }
         public int ErrorCount { get; set; }
-        public List<SyncError> Errors { get; set; }
+
+        public int TotalCount { get; set; }
+        public List<SyncError> Errors { get; set; } = new List<SyncError>();
         public DateTime ServerTime { get; set; }
         public string Message { get; set; }
+
+
 
         /// <summary>
         /// 成功更新的记录ID列表
         /// </summary>
-        public List<string> SuccessRecordUIds { get; set; } = new List<string>();
+        public List<SyncUploadResponseId> SuccessRecordUIds { get; set; } = new List<SyncUploadResponseId>();
 
         /// <summary>
         /// 失败的记录ID列表
         /// </summary>
-        public List<string> FailedRecordUIds { get; set; } = new List<string>();
+        public List<SyncUploadResponseId> FailedRecordUIds { get; set; } = new List<SyncUploadResponseId>();
     }
 
 }
