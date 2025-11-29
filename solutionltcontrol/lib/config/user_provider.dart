@@ -8,6 +8,7 @@ import 'package:solutionltcontrol/config/user_aware_provider.dart';
 
 class UserProvider extends ChangeNotifier {
   String? _username = "";
+  String? _userCode = "";
   String? _token;
   bool _isLoggedIn = false;
 
@@ -15,6 +16,7 @@ class UserProvider extends ChangeNotifier {
   final List<UserAwareProvider> _watchers = [];
 
   String? get username => _username;
+  String? get userCode => _userCode;
   String? get token => _token;
   bool get isLoggedIn => _isLoggedIn;
 
@@ -39,18 +41,21 @@ class UserProvider extends ChangeNotifier {
   Future<void> _loadUserInfo() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     _username = prefs.getString('username');
+    _userCode = prefs.getString('_userCode');
     _token = null;
     _isLoggedIn = _token != null;
     await _notifyWatchers();
     notifyListeners();
   }
 
-  Future<void> login(String username, String token) async {
+  Future<void> login(String userCode, String username, String token) async {
     _username = username;
+    _userCode = userCode;
     _token = token;
     _isLoggedIn = true;
 
     SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString('userCode', userCode);
     await prefs.setString('username', username);
     await prefs.setString('token', token);
 
@@ -64,6 +69,7 @@ class UserProvider extends ChangeNotifier {
     _isLoggedIn = false;
 
     SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.remove('userCode');
     await prefs.remove('username');
     await prefs.remove('token');
 
@@ -99,6 +105,8 @@ class UserProvider extends ChangeNotifier {
           _username =
               serverUserName?.isNotEmpty == true ? serverUserName : savedUser;
           _token = savedToken;
+
+          await prefs.setString('username', _username!);
 
           await _notifyWatchers();
           notifyListeners();

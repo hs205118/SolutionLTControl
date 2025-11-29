@@ -54,23 +54,22 @@ class ApiClientHttp {
     try {
       final url = Uri.parse('${AppConfig.instance.urlServer}$endpoint');
       final devId = await deviceId;
-
+      String strBody = jsonEncode({
+        'Records':
+            records.map((r) => _convertToServerFormat(toMap(r))).toList(),
+        'SyncRequest': {
+          'UserName': _userProvider.userCode,
+          'DeviceId': devId,
+        },
+      });
+      debugPrint("SendBody:$strBody");
       final response = await http
-          .post(
-            url,
-            headers: {
-              'Content-Type': 'application/json; charset=UTF-8',
-              'Authorization': 'Bearer ${_userProvider.token}',
-            },
-            body: jsonEncode({
-              'Records':
-                  records.map((r) => _convertToServerFormat(toMap(r))).toList(),
-              'SyncRequest': {
-                'UserName': _userProvider.username,
-                'DeviceId': devId,
+          .post(url,
+              headers: {
+                'Content-Type': 'application/json; charset=UTF-8',
+                'Authorization': 'Bearer ${_userProvider.token}',
               },
-            }),
-          )
+              body: strBody)
           .timeout(timeout);
 
       if (response.statusCode == 200) {
@@ -112,7 +111,7 @@ class ApiClientHttp {
               'LastSyncTime': lastSyncTime,
               'Page': page,
               'PageSize': pageSize,
-              'UserName': _userProvider.username,
+              'UserName': _userProvider.userCode,
               'DeviceId': devId,
             }),
           )
@@ -232,7 +231,7 @@ class ApiClientHttp {
               'LastSyncTime': lastSyncTime,
               'Page': page,
               'PageSize': pageSize,
-              'UserName': _userProvider.username,
+              'UserName': _userProvider.userCode,
               'DeviceId': devId,
             }),
           )
@@ -280,7 +279,7 @@ class ApiClientHttp {
             },
             body: jsonEncode({
               'Uids': uids,
-              'UserName': _userProvider.username,
+              'UserName': _userProvider.userCode,
               'DeviceId': devId,
             }),
           )

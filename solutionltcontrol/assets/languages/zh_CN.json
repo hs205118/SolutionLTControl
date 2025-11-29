@@ -676,6 +676,7 @@
     "syncing": "同步中...",
     "sync_idle": "就绪",
     "sync_in_progress": "同步正在进行中",
+	"sync_not_login": "未登录",
     "sync_actions": "同步操作",
     "full_sync": "完整同步",
     "upload_only": "仅上传",

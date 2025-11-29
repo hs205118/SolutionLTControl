@@ -15,8 +15,10 @@ class DataCollectionRecordEntity extends DataBaseRecordEntity {
       super.createDateTime,
       super.updateDateTime,
       super.isDeleted,
+      super.version,
       super.userName,
       super.dataStatus,
+      super.syncStatus,
       this.mtCode,
       this.mtName,
       this.uniteCode,
@@ -31,7 +33,8 @@ class DataCollectionRecordEntity extends DataBaseRecordEntity {
       'mtName': mtName,
       'uniteCode': uniteCode,
       'uniteName': uniteName,
-      'showName': showName
+      'showName': showName,
+      'packets': packets?.map((p) => p.toMap()).toList(),
     };
   }
 

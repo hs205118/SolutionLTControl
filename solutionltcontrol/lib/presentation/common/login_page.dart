@@ -34,13 +34,13 @@ class _LoginPageState extends State<LoginPage> {
     setState(() {
       _isLoading = true;
     });
-
+    String strUserCode = _usernameController.text;
     try {
       final response = await http.post(
         Uri.parse('${AppConfig.instance.urlServer}/api/auth/login'),
         headers: {'Content-Type': 'application/json'},
         body: json.encode({
-          'UserCode': _usernameController.text,
+          'UserCode': strUserCode,
           'UserPwd': _passwordController.text,
         }),
       );
@@ -53,14 +53,14 @@ class _LoginPageState extends State<LoginPage> {
             listen: false,
           );
           // 设置用户信息
-          await userProvider.login(data['UserName'], data['Token']);
+          await userProvider.login(
+              strUserCode, data['UserName'], data['Token']);
 
           // 切换到“当前用户”的配置作用域
           await applyUserScope();
 
           //把匿名的数据全部同步到当前用户
-          await databaseDataStorage
-              .transferAnonymousDataToUser(data['UserName']);
+          await databaseDataStorage.transferAnonymousDataToUser(strUserCode);
 
           ScaffoldMessenger.of(
             context,

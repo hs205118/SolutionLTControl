@@ -2,6 +2,7 @@ import 'data_base_packet_entity.dart';
 
 class DataInspectionPacketEntity extends DataBasePacketEntity {
   String? dataInspectionPointUId;
+  List<DataInspectionPacketEntity>? points;
 
   DataInspectionPacketEntity({
     super.uid,
@@ -18,6 +19,7 @@ class DataInspectionPacketEntity extends DataBasePacketEntity {
     return {
       ...super.toMap(),
       'dataInspectionPointUId': dataInspectionPointUId,
+      'points': points?.map((p) => p.toMap()).toList(),
     };
   }
 

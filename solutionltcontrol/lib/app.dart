@@ -10,6 +10,7 @@ import 'package:solutionltcontrol/core/di/injection.dart';
 import 'package:solutionltcontrol/presentation/home_page.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 import 'package:solutionltcontrol/services/data/data_processor.dart';
+import 'package:solutionltcontrol/services/sync/sync_service.dart';
 
 import 'config/user_config_provider.dart';
 
@@ -34,6 +35,7 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider.value(value: sl<UserProvider>()),
         ChangeNotifierProvider.value(value: sl<SimpleDataProcessor>()),
         ChangeNotifierProvider.value(value: sl<UserConfigProvider>()),
+        ChangeNotifierProvider.value(value: sl<SyncService>()),
       ],
       // 使用 Consumer 来响应主题和语言的变化
       child: Consumer2<ThemeProvider, DownloadLanguageProvider>(

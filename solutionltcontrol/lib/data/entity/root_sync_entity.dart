@@ -7,6 +7,8 @@ abstract class RootSyncEntity extends BaseSyncEntity {
   ///巡检状态：0：新建（监测中）   1：监测完成
   int? dataStatus;
 
+  int? syncStatus;
+
   int subDataCount = 0;
 
   RootSyncEntity(
@@ -16,7 +18,8 @@ abstract class RootSyncEntity extends BaseSyncEntity {
       super.isDeleted,
       super.version,
       this.userName,
-      this.dataStatus});
+      this.dataStatus,
+      this.syncStatus});
 
   @override
   Map<String, dynamic> toMap() {

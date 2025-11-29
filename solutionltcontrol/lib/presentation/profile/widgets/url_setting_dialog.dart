@@ -7,8 +7,10 @@ import '../../../config/download_language_provider.dart';
 
 class UrlSettingDialog extends StatefulWidget {
   final DownloadLanguageProvider languageProvider;
+  final BuildContext parentContext; // 新增：保存外层 context
 
-  const UrlSettingDialog({super.key, required this.languageProvider});
+  const UrlSettingDialog(
+      {super.key, required this.languageProvider, required this.parentContext});
 
   @override
   State<UrlSettingDialog> createState() => _UrlSettingDialogState();
@@ -61,14 +63,12 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
           : '$url/api/verifyServer/verify';
 
       final uri = Uri.parse(fullUrl);
-      final response = await http
-          .get(uri)
-          .timeout(
-            const Duration(seconds: 10),
-            onTimeout: () {
-              throw Exception('连接超时');
-            },
-          );
+      final response = await http.get(uri).timeout(
+        const Duration(seconds: 10),
+        onTimeout: () {
+          throw Exception('连接超时');
+        },
+      );
 
       // 状态码必须在 200–399 之间
       if (response.statusCode >= 200 && response.statusCode < 400) {
@@ -135,7 +135,11 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
 
         // 显示成功消息
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          // 先关闭对话框
+          Navigator.of(context).pop();
+
+          // 使用外层的 parentContext 显示 SnackBar
+          ScaffoldMessenger.of(widget.parentContext).showSnackBar(
             SnackBar(
               content: Text(
                 widget.languageProvider.translate('url_set_success'),
@@ -144,7 +148,6 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
               duration: const Duration(seconds: 2),
             ),
           );
-          Navigator.of(context).pop();
         }
       } else {
         setState(() {
@@ -182,15 +185,31 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
             TextField(
               controller: _urlController,
               enabled: !_isLoading,
+              scrollController: ScrollController(), // 添加滚动控制器
               decoration: InputDecoration(
                 hintText: widget.languageProvider.translate('url_hint'),
+                hintStyle: const TextStyle(fontSize: 13, color: Colors.grey),
                 border: const OutlineInputBorder(),
                 errorText: _errorMessage,
+                errorMaxLines: 2, // 错误信息也可以多行
                 prefixIcon: const Icon(Icons.link),
+                suffixIcon: _urlController.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 20),
+                        onPressed: () {
+                          _urlController.clear();
+                          setState(() {});
+                        },
+                      )
+                    : null,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
               ),
               keyboardType: TextInputType.url,
               textInputAction: TextInputAction.done,
+              style: const TextStyle(fontSize: 14),
               onSubmitted: (_) => _handleUrlValidation(),
+              onChanged: (value) => setState(() {}), // 为了刷新清除按钮
             ),
             if (_isLoading) ...[
               const SizedBox(height: 16),
@@ -237,6 +256,7 @@ void showUrlSettingDialog(
   showDialog(
     context: context,
     barrierDismissible: false, // 防止在加载时误触关闭
-    builder: (context) => UrlSettingDialog(languageProvider: languageProvider),
+    builder: (dialogContext) => UrlSettingDialog(
+        languageProvider: languageProvider, parentContext: context),
   );
 }
