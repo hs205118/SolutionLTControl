@@ -65,6 +65,7 @@ class UserProvider extends ChangeNotifier {
 
   Future<void> logout() async {
     _username = null;
+    _userCode = null;
     _token = null;
     _isLoggedIn = false;
 
