@@ -7,13 +7,13 @@ namespace LTControlServer.WebApi.Models
 {
     public class SyncUploadResponseId
     {
-        public string Uid { get; set; }
+        public string UId { get; set; }
 
         public int Version { get; set; }
 
-        public SyncUploadResponseId(string Uid, int Version)
+        public SyncUploadResponseId(string UId, int Version)
         {
-            this.Uid = Uid;
+            this.UId = UId;
             this.Version = Version;
         }
     }
