@@ -11,10 +11,13 @@ namespace LTControlServer.WebApi.Models
 
         public int Version { get; set; }
 
-        public SyncUploadResponseId(string UId, int Version)
+        public string Message { get; set; }
+
+        public SyncUploadResponseId(string UId, int Version, string message)
         {
             this.UId = UId;
             this.Version = Version;
+            Message = message;
         }
     }
     /// <summary>
@@ -29,7 +32,6 @@ namespace LTControlServer.WebApi.Models
         public int ErrorCount { get; set; }
 
         public int TotalCount { get; set; }
-        public List<SyncError> Errors { get; set; } = new List<SyncError>();
         public DateTime ServerTime { get; set; }
         public string Message { get; set; }
 
