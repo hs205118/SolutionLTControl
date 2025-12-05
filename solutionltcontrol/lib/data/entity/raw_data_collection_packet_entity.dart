@@ -14,9 +14,9 @@ class RawDataCollectionPacketEntity extends BaseSyncEntity {
       this.rawData});
 
   @override
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toMap(bool bDb) {
     return {
-      ...super.toMap(),
+      ...super.toMap(bDb),
       'rawDataCollectionRecordUId': rawDataCollectionRecordUId,
       'rawData': rawData,
     };

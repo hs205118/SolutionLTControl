@@ -30,9 +30,9 @@ class SyncLogEntity extends BaseEntity {
   });
 
   @override
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toMap(bool bDb) {
     return {
-      ...super.toMap(),
+      ...super.toMap(bDb),
       'syncTime': syncTime.toIso8601String(),
       'syncType': syncType,
       'tableName': tableName,

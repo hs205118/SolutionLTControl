@@ -22,12 +22,12 @@ abstract class RootSyncEntity extends BaseSyncEntity {
       this.syncStatus});
 
   @override
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toMap(bool bDb) {
     return {
-      ...super.toMap(),
+      ...super.toMap(bDb),
       'userName': userName,
       //不要这个数量，因为这个不用插入到数据库
-      //'subDataCount': subDataCount,
+      if (!bDb) 'subDataCount': subDataCount,
       'dataStatus': dataStatus
     };
   }

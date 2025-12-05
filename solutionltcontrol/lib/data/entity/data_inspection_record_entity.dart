@@ -30,9 +30,9 @@ class DataInspectionRecordEntity extends DataBaseRecordEntity {
   });
 
   @override
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toMap(bool bDb) {
     return {
-      ...super.toMap(),
+      ...super.toMap(bDb),
       'photo': photo,
       'inspectionTime': inspectionTime?.toIso8601String(),
       'location': location,

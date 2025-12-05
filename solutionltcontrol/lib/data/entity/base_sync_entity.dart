@@ -12,9 +12,9 @@ abstract class BaseSyncEntity extends BaseEntity {
   });
 
   @override
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toMap(bool bDb) {
     return {
-      ...super.toMap(),
+      ...super.toMap(bDb),
       'version': version,
     };
   }

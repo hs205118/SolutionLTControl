@@ -30,9 +30,9 @@ class DataInspectionPointEntity extends BaseSyncEntity {
       this.showName});
 
   @override
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toMap(bool bDb) {
     return {
-      ...super.toMap(),
+      ...super.toMap(bDb),
       'mtCode': mtCode,
       'mtName': mtName,
       'uniteCode': uniteCode,
@@ -42,7 +42,7 @@ class DataInspectionPointEntity extends BaseSyncEntity {
       'pointMark': pointMark,
       'pointOrder': pointOrder,
       'showName': showName,
-      //'packets': packets?.map((p) => p.toMap()).toList(),
+      if (!bDb) 'packets': packets?.map((p) => p.toMap(bDb)).toList(),
     };
   }
 
