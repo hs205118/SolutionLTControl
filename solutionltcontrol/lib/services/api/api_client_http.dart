@@ -57,10 +57,7 @@ class ApiClientHttp {
       String strBody = jsonEncode({
         'Records':
             records.map((r) => _convertToServerFormat(toMap(r))).toList(),
-        'SyncRequest': {
-          'UserName': _userProvider.userCode,
-          'DeviceId': devId,
-        },
+        'DeviceId': devId,
       });
       debugPrint("SendBody:$strBody");
       final response = await http

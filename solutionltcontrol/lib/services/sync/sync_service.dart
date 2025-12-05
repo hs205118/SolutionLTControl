@@ -199,6 +199,13 @@ class SyncService extends UserAwareProvider {
     bool showProgress = false,
     Function(String)? onProgress,
   }) async {
+    if (_userProvider.userCode == null || _userProvider.userCode == '') {
+      return SyncResult(
+        success: false,
+        message: '需要先登录',
+        uploadCount: 0,
+      );
+    }
     int totalUploaded = 0;
 
     try {

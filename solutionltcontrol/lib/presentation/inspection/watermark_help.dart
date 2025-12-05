@@ -58,13 +58,13 @@ class WatermarkHelper {
     bool showLoading = true,
   }) async {
     BuildContext? loadingDialogContext;
-
+    final lang = context?.read<DownloadLanguageProvider>();
     try {
       // 1. 打开文件选择器让用户选择图片
       if (showLoading && context != null && context.mounted) {
-        context.read<DownloadLanguageProvider>().translate(
-              'watermark.desktop.pick_photo_hint',
-            );
+        lang?.translate(
+          'watermark.desktop.pick_photo_hint',
+        );
       }
 
       final XFile? photo = await _picker.pickImage(
@@ -76,9 +76,9 @@ class WatermarkHelper {
         if (context != null && context.mounted) {
           _showMessage(
             context,
-            context.read<DownloadLanguageProvider>().translate(
-                  'watermark.desktop.cancelled',
-                ),
+            lang!.translate(
+              'watermark.desktop.cancelled',
+            ),
           );
         }
         return null;
@@ -103,9 +103,7 @@ class WatermarkHelper {
                         const CircularProgressIndicator(),
                         const SizedBox(height: 16),
                         Text(
-                          dialogContext
-                              .read<DownloadLanguageProvider>()
-                              .translate('watermark.processing'),
+                          lang!.translate('watermark.processing'),
                         ),
                       ],
                     ),
