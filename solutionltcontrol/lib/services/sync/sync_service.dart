@@ -63,13 +63,6 @@ class SyncService extends UserAwareProvider {
   bool get isSyncing => _isSyncing;
   bool get hasPendingSync => _hasPendingSync;
 
-  /// 更新同步状态
-  void _updateStatus(String status, double progress) {
-    _syncStatus = status;
-    _syncProgress = progress;
-    notifyListeners();
-  }
-
   @override
   Future<void> onUserChanged() async {
     _syncTimer?.cancel();
@@ -80,7 +73,8 @@ class SyncService extends UserAwareProvider {
 
     if (_userProvider.isLoggedIn) {
       debugPrint('[SyncService] 用户已登录，启动同步服务');
-      await performSync();
+      //异步方式执行数据同步
+      performSync();
 
       _syncTimer = Timer.periodic(
         const Duration(minutes: 10),
@@ -89,6 +83,13 @@ class SyncService extends UserAwareProvider {
     } else {
       debugPrint('[SyncService] 用户已登出，停止同步服务');
     }
+  }
+
+  /// 更新同步状态
+  void _updateStatus(String status, double progress) {
+    _syncStatus = status;
+    _syncProgress = progress;
+    notifyListeners();
   }
 
   /// 执行同步操作
@@ -294,7 +295,14 @@ class SyncService extends UserAwareProvider {
     Function(String)? onProgress,
   }) async {
     int totalDownloaded = 0;
-
+    if (_userProvider.userCode == null || _userProvider.userCode == '') {
+      return SyncResult(
+        success: false,
+        message: '未登录',
+        downloadCount: totalDownloaded,
+      );
+    }
+    String strUserCode = _userProvider.userCode!;
     try {
       if (showProgress) {
         onProgress?.call('正在下载数据采集记录...');
@@ -302,6 +310,7 @@ class SyncService extends UserAwareProvider {
 
       // 下载数据采集记录
       await _downloadTable<DataCollectionRecordEntity>(
+        userName: strUserCode,
         tableName: 'DataCollectionRecord',
         downloadRecords: (lastSyncTime, page, pageSize) =>
             _apiClient.downloadCollectionRecords(
@@ -321,6 +330,7 @@ class SyncService extends UserAwareProvider {
 
       // 下载原始数据采集记录
       await _downloadTable<RawDataCollectionRecordEntity>(
+        userName: strUserCode,
         tableName: 'RawDataCollectionRecord',
         downloadRecords: (lastSyncTime, page, pageSize) =>
             _apiClient.downloadRawCollectionRecords(
@@ -340,6 +350,7 @@ class SyncService extends UserAwareProvider {
 
       // 下载巡检记录
       await _downloadTable<DataInspectionRecordEntity>(
+        userName: strUserCode,
         tableName: 'DataInspectionRecord',
         downloadRecords: (lastSyncTime, page, pageSize) =>
             _apiClient.downloadInspectionRecords(
@@ -588,9 +599,14 @@ class SyncService extends UserAwareProvider {
   /// 从服务器下载数据
   Future<void> _downloadServerData() async {
     try {
+      if (_userProvider.userCode == null || _userProvider.userCode == '') {
+        return;
+      }
+      String strUserCode = _userProvider.userCode!;
       debugPrint('[SyncService] 开始从服务器下载数据...');
 
       await _downloadTable<DataCollectionRecordEntity>(
+        userName: strUserCode,
         tableName: 'DataCollectionRecord',
         downloadRecords: (lastSyncTime, page, pageSize) =>
             _apiClient.downloadCollectionRecords(
@@ -602,6 +618,7 @@ class SyncService extends UserAwareProvider {
       );
 
       await _downloadTable<RawDataCollectionRecordEntity>(
+        userName: strUserCode,
         tableName: 'RawDataCollectionRecord',
         downloadRecords: (lastSyncTime, page, pageSize) =>
             _apiClient.downloadRawCollectionRecords(
@@ -614,6 +631,7 @@ class SyncService extends UserAwareProvider {
       );
 
       await _downloadTable<DataInspectionRecordEntity>(
+        userName: strUserCode,
         tableName: 'DataInspectionRecord',
         downloadRecords: (lastSyncTime, page, pageSize) =>
             _apiClient.downloadInspectionRecords(
@@ -632,6 +650,7 @@ class SyncService extends UserAwareProvider {
 
   /// 通用下载表数据的模板方法
   Future<void> _downloadTable<T>({
+    required String userName,
     required String tableName,
     required Future<dynamic> Function(
             String? lastSyncTime, int page, int pageSize)
@@ -639,7 +658,12 @@ class SyncService extends UserAwareProvider {
     required Future<void> Function(List<T>) saveRecords,
   }) async {
     try {
-      var lastSyncTime = await _db.getLastSyncTime(tableName, 'Download');
+      if (_userProvider.userCode == null || _userProvider.userCode == '') {
+        return;
+      }
+
+      var lastSyncTime = await _db.getLastSyncTime(
+          _userProvider.userCode!, tableName, 'Download');
 
       int page = 0;
       const pageSize = 100;
@@ -710,6 +734,9 @@ class SyncService extends UserAwareProvider {
   /// 同步删除记录
   Future<void> _syncDeletions() async {
     try {
+      if (_userProvider.userCode == null || _userProvider.userCode == '') {
+        return;
+      }
       debugPrint('[SyncService] 开始同步删除记录...');
 
       final localDeletedUids =
@@ -720,8 +747,8 @@ class SyncService extends UserAwareProvider {
         await _db.markRecordsAsSynced(localDeletedUids);
       }
 
-      final lastSyncTime =
-          await _db.getLastSyncTime('DeletedRecords', 'Download');
+      final lastSyncTime = await _db.getLastSyncTime(
+          _userProvider.userCode!, 'DeletedRecords', 'Download');
 
       var page = 0;
       const pageSize = 100;

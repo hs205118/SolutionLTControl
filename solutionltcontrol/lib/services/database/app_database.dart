@@ -217,7 +217,9 @@ class AppDatabase {
         updateDateTime TEXT,
         isDeleted INTEGER DEFAULT 0,
         tableName TEXT,
-        lastSyncTime TEXT
+        lastSyncTime TEXT,
+        userName TEXT,
+        syncType TEXT
       )
     ''');
 
@@ -2471,17 +2473,18 @@ class AppDatabase {
   }
 
   /// 获取最后同步时间
-  Future<DateTime?> getLastSyncTime(String tableName, String syncType) async {
+  Future<DateTime?> getLastSyncTime(
+      String userName, String tableName, String syncType) async {
     final maps = await query(
-      'SyncLog',
-      where: 'tableName = ? AND syncType = ? AND status = ?',
-      whereArgs: [tableName, syncType, 'Success'],
-      orderBy: 'syncTime DESC',
+      'SyncVersion',
+      where: 'userName = ? AND tableName = ? ',
+      whereArgs: [userName, tableName],
+      orderBy: 'lastSyncTime DESC',
       limit: 1,
     );
 
     if (maps.isNotEmpty) {
-      return DateTime.parse(maps.first['syncTime'] as String);
+      return DateTime.parse(maps.first['lastSyncTime'] as String);
     }
     return null;
   }
