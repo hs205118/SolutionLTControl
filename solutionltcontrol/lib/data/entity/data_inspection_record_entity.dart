@@ -39,6 +39,7 @@ class DataInspectionRecordEntity extends DataBaseRecordEntity {
       'inspecetionPerson': inspecetionPerson,
       'inspecetionName': inspecetionName,
       'inspecetionMark': inspecetionMark,
+      if (!bDb) 'points': points?.map((p) => p.toMap(bDb)).toList(),
     };
   }
 

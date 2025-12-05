@@ -82,7 +82,7 @@ class UserProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final savedToken = prefs.getString('token');
     final savedUser = prefs.getString('username');
-
+    final savedUserCode = prefs.getString('userCode');
     if (savedToken == null || savedToken.isEmpty) return;
 
     try {
@@ -102,12 +102,18 @@ class UserProvider extends ChangeNotifier {
         final bool ok = (body['Success'] == true);
         if (ok) {
           final serverUserName = body['UserName'] as String?;
+          final serverUserCode = body['UserCode'] as String?;
           _isLoggedIn = true;
           _username =
               serverUserName?.isNotEmpty == true ? serverUserName : savedUser;
+          _userCode = serverUserCode?.isNotEmpty == true
+              ? serverUserCode
+              : savedUserCode;
           _token = savedToken;
 
           await prefs.setString('username', _username!);
+          await prefs.setString('userCode', _userCode!);
+          await prefs.setString('token', savedToken!);
 
           await _notifyWatchers();
           notifyListeners();
