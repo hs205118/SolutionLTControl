@@ -311,14 +311,16 @@ public class DataSyncController : ApiController
         {
             // ===== 步骤1: 批量查询所有相关的 Records 和 Packets =====
             var uploadRecordUIds = request.Records.Select(r => r.UId).ToList();
+            var ids = uploadRecordUIds?.Where(id => !string.IsNullOrEmpty(id)).ToList() ?? new List<string>();
 
             // 批量查询现有的 Records
             var existingRecords = _dataInspectionRecordService
-                .Query(r => uploadRecordUIds.Contains(r.UId), o => o.Id)
+            .Query(p => p.UId != null && ids.Contains(p.UId), o => o.Id)
                 .ToList();
 
+            
             var existingPoints = _dataInspectionPointService
-                .Query(p => uploadRecordUIds.Contains(p.DataInspectionRecordUId), o => o.Id)
+                .Query(p => p.DataInspectionRecordUId != null && ids.Contains(p.DataInspectionRecordUId), o => o.Id)
                 .ToList();
 
             // 批量查询现有的 Packets
@@ -426,7 +428,7 @@ public class DataSyncController : ApiController
                                 {
                                     //没有记录，直接添加
                                     //有记录，版本不同，更新
-                                    DataInspectionPacketEntity packetEntity = _rawDataCollectionPacketService.MapperMap<DataInspectionPacketDto, DataInspectionPacketEntity>(curPacket);
+                                    DataInspectionPacketEntity packetEntity = _dataInspectionPacketService.MapperMap<DataInspectionPacketDto, DataInspectionPacketEntity>(curPacket);
                                     packetEntity.UserName = strUserName;
                                     packetEntity.ServerUpdateTime = DateTime.Now;
                                     dbContext.Set<DataInspectionPacketEntity>().AddOrUpdate(packetEntity);
