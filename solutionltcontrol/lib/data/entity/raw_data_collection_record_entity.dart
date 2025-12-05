@@ -21,7 +21,7 @@ class RawDataCollectionRecordEntity extends DataBaseRecordEntity {
     return {
       ...super.toMap(),
       'showName': showName,
-      'packets': packets?.map((p) => p.toMap()).toList(),
+      //'packets': packets?.map((p) => p.toMap()).toList(),
     };
   }
 

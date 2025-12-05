@@ -3092,7 +3092,7 @@ class AppDatabase {
     for (final item in successRecordUIds) {
       batch.rawUpdate(
         'UPDATE DataCollectionRecord SET syncStatus = 1, updateDateTime = ? WHERE uid = ? AND version <= ?',
-        [now, item.uId, item.version ?? 0],
+        [now, item.uId, item.version],
       );
     }
     final results = await batch.commit();
@@ -3112,7 +3112,7 @@ class AppDatabase {
     for (final item in successRecordUIds) {
       batch.rawUpdate(
         'UPDATE RawDataCollectionRecord SET syncStatus = 1, updateDateTime = ? WHERE uid = ? AND version <= ?',
-        [now, item.uId, item.version ?? 0],
+        [now, item.uId, item.version],
       );
     }
     final results = await batch.commit();
@@ -3133,7 +3133,7 @@ class AppDatabase {
     for (final item in successRecordUIds) {
       batch.rawUpdate(
         'UPDATE DataInspectionRecord SET syncStatus = 1, updateDateTime = ? WHERE uid = ? AND version <= ?',
-        [now, item.uId, item.version ?? 0],
+        [now, item.uId, item.version],
       );
     }
     final results = await batch.commit();

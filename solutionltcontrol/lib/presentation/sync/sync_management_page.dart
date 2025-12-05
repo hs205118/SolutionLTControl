@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:solutionltcontrol/presentation/sync/widgets/sync_log_detail_page.dart';
 import 'package:solutionltcontrol/presentation/sync/widgets/sync_log_list_view.dart';
 import 'package:solutionltcontrol/services/sync/sync_service.dart';
-
-import '../../config/download_language_provider.dart';
 import '../../data/entity/sync_log_entity.dart';
 
 /// 同步管理页面

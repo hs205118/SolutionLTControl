@@ -34,7 +34,7 @@ class DataCollectionRecordEntity extends DataBaseRecordEntity {
       'uniteCode': uniteCode,
       'uniteName': uniteName,
       'showName': showName,
-      'packets': packets?.map((p) => p.toMap()).toList(),
+      //'packets': packets?.map((p) => p.toMap()).toList(),
     };
   }
 
