@@ -26,15 +26,15 @@ class DataCollectionRecordEntity extends DataBaseRecordEntity {
       this.showName});
 
   @override
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toMap(bool bDb) {
     return {
-      ...super.toMap(),
+      ...super.toMap(bDb),
       'mtCode': mtCode,
       'mtName': mtName,
       'uniteCode': uniteCode,
       'uniteName': uniteName,
       'showName': showName,
-      //'packets': packets?.map((p) => p.toMap()).toList(),
+      if (!bDb) 'packets': packets?.map((p) => p.toMap(bDb)).toList(),
     };
   }
 

@@ -14,9 +14,9 @@ class SyncVersionEntity extends BaseEntity {
       this.lastSyncTime});
 
   @override
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toMap(bool bDb) {
     return {
-      ...super.toMap(),
+      ...super.toMap(bDb),
       'tableName': tableName,
       'lastSyncTime': lastSyncTime
     };

@@ -1085,7 +1085,7 @@ class AppDatabase {
       List<DataCollectionPacketEntity> packets) async {
     final existing = await txn.query('DataCollectionRecord',
         where: 'uid = ?', whereArgs: [record.uid]);
-    final recordMap = record.toMap()..['syncStatus'] = 1;
+    final recordMap = record.toMap(true)..['syncStatus'] = 1;
 
     if (existing.isNotEmpty) {
       await txn.update('DataCollectionRecord', recordMap,
@@ -1096,7 +1096,7 @@ class AppDatabase {
       await txn.insert('DataCollectionRecord', recordMap);
     }
     for (var packet in packets) {
-      await txn.insert('DataCollectionPacket', packet.toMap());
+      await txn.insert('DataCollectionPacket', packet.toMap(true));
     }
   }
 
@@ -1109,7 +1109,7 @@ class AppDatabase {
       for (var record in records) {
         final existing = await txn.query('RawDataCollectionRecord',
             where: 'uid = ?', whereArgs: [record.uid]);
-        final recordMap = record.toMap()..['syncStatus'] = 1;
+        final recordMap = record.toMap(true)..['syncStatus'] = 1;
         if (existing.isNotEmpty) {
           await txn.update('RawDataCollectionRecord', recordMap,
               where: 'uid = ?', whereArgs: [record.uid]);
@@ -1120,7 +1120,7 @@ class AppDatabase {
         }
         if (record.packets != null) {
           for (var packet in record.packets!) {
-            await txn.insert('RawDataCollectionPacket', packet.toMap());
+            await txn.insert('RawDataCollectionPacket', packet.toMap(true));
           }
         }
       }
@@ -1146,7 +1146,7 @@ class AppDatabase {
       List<DataInspectionPointEntity> points) async {
     final existing = await txn.query('DataInspectionRecord',
         where: 'uid = ?', whereArgs: [record.uid]);
-    final recordMap = record.toMap()..['syncStatus'] = 1;
+    final recordMap = record.toMap(true)..['syncStatus'] = 1;
 
     if (existing.isNotEmpty) {
       await txn.update('DataInspectionRecord', recordMap,
@@ -1166,10 +1166,10 @@ class AppDatabase {
     }
 
     for (var point in points) {
-      await txn.insert('DataInspectionPoint', point.toMap());
+      await txn.insert('DataInspectionPoint', point.toMap(true));
       if (point.packets != null) {
         for (var packet in point.packets!) {
-          await txn.insert('DataInspectionPacket', packet.toMap());
+          await txn.insert('DataInspectionPacket', packet.toMap(true));
         }
       }
     }
@@ -1203,7 +1203,7 @@ class AppDatabase {
         await txn.update(
           'DataCollectionRecord',
           {
-            ...record.toMap(),
+            ...record.toMap(true),
             'syncStatus': 1,
             'updateDateTime': DateTime.now().toIso8601String(),
           },
@@ -1220,7 +1220,7 @@ class AppDatabase {
       } else {
         // 插入新记录
         await txn.insert('DataCollectionRecord', {
-          ...record.toMap(),
+          ...record.toMap(true),
           'syncStatus': 1,
           'updateDateTime': DateTime.now().toIso8601String(),
         });
@@ -1228,7 +1228,7 @@ class AppDatabase {
 
       // 插入新的 packets
       for (var packet in packets) {
-        await txn.insert('DataCollectionPacket', packet.toMap());
+        await txn.insert('DataCollectionPacket', packet.toMap(true));
       }
     });
   }
@@ -1250,7 +1250,7 @@ class AppDatabase {
       if (existing.isNotEmpty) {
         await txn.update(
           'RawDataCollectionRecord',
-          {...record.toMap(), 'syncStatus': 1},
+          {...record.toMap(true), 'syncStatus': 1},
           where: 'uid = ?',
           whereArgs: [record.uid],
         );
@@ -1260,12 +1260,12 @@ class AppDatabase {
           whereArgs: [record.uid],
         );
       } else {
-        await txn.insert(
-            'RawDataCollectionRecord', {...record.toMap(), 'syncStatus': 1});
+        await txn.insert('RawDataCollectionRecord',
+            {...record.toMap(true), 'syncStatus': 1});
       }
 
       for (var packet in packets) {
-        await txn.insert('RawDataCollectionPacket', packet.toMap());
+        await txn.insert('RawDataCollectionPacket', packet.toMap(true));
       }
     });
   }
@@ -1290,7 +1290,7 @@ class AppDatabase {
         await txn.update(
           'DataInspectionRecord',
           {
-            ...record.toMap(),
+            ...record.toMap(true),
             'syncStatus': 1,
             'updateDateTime': DateTime.now().toIso8601String(),
           },
@@ -1322,7 +1322,7 @@ class AppDatabase {
       } else {
         // 插入新记录
         await txn.insert('DataInspectionRecord', {
-          ...record.toMap(),
+          ...record.toMap(true),
           'syncStatus': 1,
           'updateDateTime': DateTime.now().toIso8601String(),
         });
@@ -1330,11 +1330,11 @@ class AppDatabase {
 
       // 插入新的 points 和 packets
       for (var point in points) {
-        await txn.insert('DataInspectionPoint', point.toMap());
+        await txn.insert('DataInspectionPoint', point.toMap(true));
 
         if (point.packets != null) {
           for (var packet in point.packets!) {
-            await txn.insert('DataInspectionPacket', packet.toMap());
+            await txn.insert('DataInspectionPacket', packet.toMap(true));
           }
         }
       }
@@ -1786,7 +1786,7 @@ class AppDatabase {
   Future<int> insertRawDataCollectionPacket(
     RawDataCollectionPacketEntity entity,
   ) async {
-    return await insert('RawDataCollectionPacket', entity.toMap());
+    return await insert('RawDataCollectionPacket', entity.toMap(true));
   }
 
   // ==================== 原始数据采集记录相关 ====================
@@ -1794,7 +1794,7 @@ class AppDatabase {
   Future<int> insertRawDataCollectionRecord(
     RawDataCollectionRecordEntity entity,
   ) async {
-    return await insert('RawDataCollectionRecord', entity.toMap());
+    return await insert('RawDataCollectionRecord', entity.toMap(true));
   }
 
   Future<bool> updateRawCollectionRecordStatus(String uid, int status) async {
@@ -1874,7 +1874,7 @@ class AppDatabase {
   Future<int> insertDataCollectionPacket(
     DataCollectionPacketEntity entity,
   ) async {
-    return await insert('DataCollectionPacket', entity.toMap());
+    return await insert('DataCollectionPacket', entity.toMap(true));
   }
 
   Future<int> updateDataCollectionPacket(
@@ -1882,7 +1882,7 @@ class AppDatabase {
   ) async {
     return await update(
       'DataCollectionPacket',
-      entity.toMap(),
+      entity.toMap(true),
       where: 'uid = ?',
       whereArgs: [entity.uid],
     );
@@ -1901,7 +1901,7 @@ class AppDatabase {
   Future<int> insertDataCollectionRecord(
     DataCollectionRecordEntity entity,
   ) async {
-    return await insert('DataCollectionRecord', entity.toMap());
+    return await insert('DataCollectionRecord', entity.toMap(true));
   }
 
   Future<bool> updateCollectionRecordStatus(String uid, int status) async {
@@ -1935,7 +1935,7 @@ class AppDatabase {
   ) async {
     return await update(
       'DataCollectionRecord',
-      entity.toMap(),
+      entity.toMap(true),
       where: 'uid = ?',
       whereArgs: [entity.uid],
     );
@@ -1992,7 +1992,7 @@ class AppDatabase {
   Future<int> insertDataInspectionPacket(
     DataInspectionPacketEntity entity,
   ) async {
-    return await insert('DataInspectionPacket', entity.toMap());
+    return await insert('DataInspectionPacket', entity.toMap(true));
   }
 
   Future<int> updateDataInspectionPacket(
@@ -2000,7 +2000,7 @@ class AppDatabase {
   ) async {
     return await update(
       'DataInspectionPacket',
-      entity.toMap(),
+      entity.toMap(true),
       where: 'uid = ?',
       whereArgs: [entity.uid],
     );
@@ -2038,7 +2038,7 @@ class AppDatabase {
   Future<int> insertDataInspectionPoint(
     DataInspectionPointEntity entity,
   ) async {
-    return await insert('DataInspectionPoint', entity.toMap());
+    return await insert('DataInspectionPoint', entity.toMap(true));
   }
 
   Future<int> updateDataInspectionPoint(
@@ -2046,7 +2046,7 @@ class AppDatabase {
   ) async {
     return await update(
       'DataInspectionPoint',
-      entity.toMap(),
+      entity.toMap(true),
       where: 'uid = ?',
       whereArgs: [entity.uid],
     );
@@ -2065,7 +2065,7 @@ class AppDatabase {
   Future<int> insertDataInspectionRecord(
     DataInspectionRecordEntity entity,
   ) async {
-    return await insert('DataInspectionRecord', entity.toMap());
+    return await insert('DataInspectionRecord', entity.toMap(true));
   }
 
   Future<int> updateDataInspectionRecord(
@@ -2073,7 +2073,7 @@ class AppDatabase {
   ) async {
     return await update(
       'DataInspectionRecord',
-      entity.toMap(),
+      entity.toMap(true),
       where: 'uid = ?',
       whereArgs: [entity.uid],
     );
@@ -2366,7 +2366,7 @@ class AppDatabase {
   // 添加同步日志相关方法
   /// 插入同步日志
   Future<int> insertSyncLog(SyncLogEntity entity) async {
-    return await insert('SyncLog', entity.toMap());
+    return await insert('SyncLog', entity.toMap(true));
   }
 
   /// 查询同步日志
@@ -2805,11 +2805,11 @@ class AppDatabase {
     );
 
     if (existing.isEmpty) {
-      await insert('SyncVersion', entity.toMap());
+      await insert('SyncVersion', entity.toMap(true));
     } else {
       await update(
         'SyncVersion',
-        entity.toMap(),
+        entity.toMap(true),
         where: 'uid = ?',
         whereArgs: [entity.uid],
       );
@@ -2844,6 +2844,9 @@ class AppDatabase {
     required int pageSize,
     List<String> excludeUids = const [],
   }) async {
+    if (userName == null || userName == "") {
+      return [];
+    }
     final db = await database;
 
     final userCondition = _buildUserNameCondition(userName);
@@ -2917,6 +2920,10 @@ class AppDatabase {
     required int pageSize,
     List<String> excludeUids = const [],
   }) async {
+    if (userName == null || userName == "") {
+      return [];
+    }
+
     final db = await database;
 
     final userCondition = _buildUserNameCondition(userName);
@@ -2985,6 +2992,9 @@ class AppDatabase {
     required int pageSize,
     List<String> excludeUids = const [],
   }) async {
+    if (userName == null || userName == "") {
+      return [];
+    }
     final db = await database;
 
     final userCondition = _buildUserNameCondition(userName);

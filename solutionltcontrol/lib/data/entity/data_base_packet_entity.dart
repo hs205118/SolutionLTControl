@@ -16,9 +16,9 @@ abstract class DataBasePacketEntity extends BaseSyncEntity {
   });
 
   @override
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toMap(bool bDb) {
     return {
-      ...super.toMap(),
+      ...super.toMap(bDb),
       'decimalPlaces': decimalPlaces,
       'value': value,
     };

@@ -138,7 +138,7 @@ class ApiClientHttp {
     return uploadRecords<DataCollectionRecordEntity>(
       endpoint: '/api/dataSync/collection/upload',
       records: records,
-      toMap: (r) => r.toMap(),
+      toMap: (r) => r.toMap(false),
     );
   }
 
@@ -148,7 +148,7 @@ class ApiClientHttp {
     return uploadRecords<RawDataCollectionRecordEntity>(
       endpoint: '/api/dataSync/rawCollection/upload',
       records: records,
-      toMap: (r) => r.toMap(),
+      toMap: (r) => r.toMap(false),
     );
   }
 
@@ -158,7 +158,7 @@ class ApiClientHttp {
     return uploadRecords<DataInspectionRecordEntity>(
       endpoint: '/api/dataSync/inspection/upload',
       records: records,
-      toMap: (r) => r.toMap(),
+      toMap: (r) => r.toMap(false),
       timeout: const Duration(seconds: 120), // 巡检数据较大
     );
   }

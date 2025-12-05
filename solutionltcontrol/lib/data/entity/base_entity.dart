@@ -13,7 +13,7 @@ abstract class BaseEntity {
         updateDateTime = updateDateTime ?? DateTime.now(),
         isDeleted = isDeleted ?? 0;
 
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toMap(bool bDb) {
     return {
       'uid': uid,
       'createDateTime': createDateTime?.toIso8601String(),

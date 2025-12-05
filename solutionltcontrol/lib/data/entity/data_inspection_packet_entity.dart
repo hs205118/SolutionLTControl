@@ -15,11 +15,11 @@ class DataInspectionPacketEntity extends DataBasePacketEntity {
   });
 
   @override
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toMap(bool bDb) {
     return {
-      ...super.toMap(),
+      ...super.toMap(bDb),
       'dataInspectionPointUId': dataInspectionPointUId,
-      'points': points?.map((p) => p.toMap()).toList(),
+      if (!bDb) 'points': points?.map((p) => p.toMap(bDb)).toList(),
     };
   }
 
