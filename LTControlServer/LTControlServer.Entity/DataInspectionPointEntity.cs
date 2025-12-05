@@ -12,16 +12,16 @@ namespace LTControlServer.Entity
     /// </summary>
     public class DataInspectionPointEntity: BaseSyncEntity
     {
-        int? MtCode { get; set; }
-        string MtName { get; set; }
-        int? UniteCode { get; set; }
-        string UniteName { get; set; }
-        string DataInspectionRecordUId { get; set; }
-        string PointName { get; set; }
-        string PointMark { get; set; }
-        int? PointOrder { get; set; }
+        public int? MtCode { get; set; }
+        public string MtName { get; set; }
+        public int? UniteCode { get; set; }
+        public string UniteName { get; set; }
+        public string DataInspectionRecordUId { get; set; }
+        public string PointName { get; set; }
+        public string PointMark { get; set; }
+        public int? PointOrder { get; set; }
         //List<DataInspectionPacketEntity>? packets;
-        string ShowName { get; set; }
+        public string ShowName { get; set; }
 
         // 导航属性
         //public virtual DataInspectionRecordEntity DataInspectionRecord { get; set; }

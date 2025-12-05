@@ -313,15 +313,20 @@ public class DataSyncController : ApiController
             var uploadRecordUIds = request.Records.Select(r => r.UId).ToList();
             var ids = uploadRecordUIds?.Where(id => !string.IsNullOrEmpty(id)).ToList() ?? new List<string>();
 
+            var existingRecords222 = _dataInspectionRecordService
+           .Query(p=>!p.IsDeleted,o=>o.Id);
+
             // 批量查询现有的 Records
             var existingRecords = _dataInspectionRecordService
             .Query(p => p.UId != null && ids.Contains(p.UId), o => o.Id)
                 .ToList();
-
-            
+            var existingRecords333 = _dataInspectionPointService
+           .Query(p => !p.IsDeleted, o => o.Id);
+            var vv =  _dataInspectionPointService.Query(s => s.DataInspectionRecordUId != null, o => o.Id)
+            .ToList();
             var existingPoints = _dataInspectionPointService
                 .Query(p => p.DataInspectionRecordUId != null && ids.Contains(p.DataInspectionRecordUId), o => o.Id)
-                .ToList();
+                ?.ToList();
 
             // 批量查询现有的 Packets
             var vPointsUId = existingPoints.Select(s => s.UId);
