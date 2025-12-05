@@ -97,14 +97,32 @@ namespace LTControlServer.WebApi.Controllers
                 }
 
                 var userId = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                var userName = principal.FindFirst(ClaimTypes.Name)?.Value;
+                var userCode = principal.FindFirst(ClaimTypes.Name)?.Value;
+                var userName = "";
+                try
+                {
+                    int nUserId = int.Parse(userId);
+                    var vFind = userService.GetOne(s => s.Id == nUserId
+                    && !s.IsDeleted);
+                    if (vFind == null)
+                    {
+                        return Ok(new { Success = false, Message = "Id不存在" });
+                    }
+                    userName = vFind.RealName;
+                }
+                catch (Exception)
+                {
+                    return Ok(new { Success = false, Message = "Id不存在" });
+                }
 
+                
                 return Ok(new
                 {
                     Success = true,
                     Message = "校验成功",
                     UserId = userId,
-                    UserName = userName
+                    UserName = userName,
+                    UserCode = userCode
                 });
             }
             catch (Exception)
