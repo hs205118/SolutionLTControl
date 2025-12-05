@@ -3,7 +3,6 @@ import 'package:solutionltcontrol/data/entity/data_collection_packet_entity.dart
 import '../../data/entity/data_collection_record_entity.dart';
 import '../../data/entity/data_inspection_record_entity.dart';
 import '../../data/entity/raw_data_collection_record_entity.dart';
-import 'package:flutter/foundation.dart';
 
 /// 通用分页响应模型
 class SyncPage<T> {
