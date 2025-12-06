@@ -8,6 +8,10 @@ import 'package:solutionltcontrol/data/entity/raw_data_collection_record_entity.
 import 'package:solutionltcontrol/data/entity/sync_log_entity.dart';
 import 'package:solutionltcontrol/data/entity/sync_version_entity.dart';
 import 'package:solutionltcontrol/services/api/upload_response.dart';
+import 'package:solutionltcontrol/services/database/daos/data_collection_dao.dart';
+import 'package:solutionltcontrol/services/database/daos/data_inspection_dao.dart';
+import 'package:solutionltcontrol/services/database/daos/raw_data_collection_dao.dart';
+import 'package:solutionltcontrol/services/database/daos/database_base.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:uuid/uuid.dart';
@@ -43,373 +47,39 @@ import '../../data/entity/data_inspection_record_entity.dart';
 /// 4. 添加用户登录时的数据归属转移
 /// 5. 优化代码复用性
 class AppDatabase {
-  final String _dbName = 'SolutionLTControlDB3.db';
   static final AppDatabase _instance = AppDatabase._internal();
-  static Database? _database;
-
   factory AppDatabase() => _instance;
-
   AppDatabase._internal();
 
-  Future<Database> get database async {
-    _database ??= await _initDatabase();
-    return _database!;
+  // Database base
+  final DatabaseBase _base = DatabaseBase();
+
+  // DAOs (lazy initialization)
+  DataCollectionDao? _dataCollectionDao;
+  RawDataCollectionDao? _rawDataCollectionDao;
+  DataInspectionDao? _dataInspectionDao;
+  // DAO getters
+  DataCollectionDao get dataCollection {
+    _dataCollectionDao ??= DataCollectionDao(_base);
+    return _dataCollectionDao!;
   }
 
-  Future<Database> _initDatabase() async {
-    // 初始化数据库工厂（适配不同平台）
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-      sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
-    }
-
-    Directory documentsDirectory = await getApplicationDocumentsDirectory();
-    String path = join(documentsDirectory.path, _dbName);
-
-    return await openDatabase(
-      path,
-      version: 2,
-      onCreate: _createTables,
-      onUpgrade: _onUpgrade,
-    );
+  RawDataCollectionDao get rawDataCollection {
+    _rawDataCollectionDao ??= RawDataCollectionDao(_base);
+    return _rawDataCollectionDao!;
   }
 
-  Future<void> _createTables(Database db, int version) async {
-    // 创建数据采集记录表
-    await db.execute('''
-      CREATE TABLE DataCollectionRecord(
-        uid TEXT PRIMARY KEY,
-        createDateTime TEXT,
-        updateDateTime TEXT,
-        isDeleted INTEGER DEFAULT 0,
-        version INTEGER DEFAULT 0,
-        showName TEXT,
-        mtCode INTEGER,
-        mtName TEXT,
-        uniteCode INTEGER,
-        uniteName TEXT,
-        userName TEXT,
-        dataStatus INTEGER DEFAULT 0,
-        syncStatus INTEGER DEFAULT 0
-      )
-    ''');
-
-    // 创建数据采集数据包表
-    await db.execute('''
-      CREATE TABLE DataCollectionPacket(
-        uid TEXT PRIMARY KEY,
-        createDateTime TEXT,
-        updateDateTime TEXT,
-        isDeleted INTEGER DEFAULT 0,
-        version INTEGER DEFAULT 0,
-        decimalPlaces INTEGER,
-        value REAL,
-        dataCollectionRecordUId TEXT
-      )
-    ''');
-
-    await db.execute('''
-      CREATE TABLE RawDataCollectionRecord(
-        uid TEXT PRIMARY KEY,
-        createDateTime TEXT,
-        updateDateTime TEXT,
-        isDeleted INTEGER DEFAULT 0,
-        version INTEGER DEFAULT 0,
-        showName TEXT,
-        userName TEXT,
-        dataStatus INTEGER DEFAULT 0,
-        syncStatus INTEGER DEFAULT 0
-      )
-    ''');
-
-    // 创建数据采集数据包表
-    await db.execute('''
-      CREATE TABLE RawDataCollectionPacket(
-        uid TEXT PRIMARY KEY,
-        createDateTime TEXT,
-        updateDateTime TEXT,
-        isDeleted INTEGER DEFAULT 0,
-        version INTEGER DEFAULT 0,
-        rawData BLOB,
-        rawDataCollectionRecordUId TEXT
-      )
-    ''');
-
-    // 创建数据检查记录表
-    await db.execute('''
-      CREATE TABLE DataInspectionRecord(
-        uid TEXT PRIMARY KEY,
-        createDateTime TEXT,
-        updateDateTime TEXT,
-        isDeleted INTEGER DEFAULT 0,
-        version INTEGER DEFAULT 0,
-        userName TEXT,
-        photo BLOB,
-        inspectionTime TEXT,
-        location TEXT,
-        inspecetionPerson TEXT,
-        inspecetionName TEXT,
-        inspecetionMark TEXT,
-        dataStatus INTEGER DEFAULT 0,
-        syncStatus INTEGER DEFAULT 0
-      )
-    ''');
-
-    // 创建数据检查点表
-    await db.execute('''
-      CREATE TABLE DataInspectionPoint(
-        uid TEXT PRIMARY KEY,
-        createDateTime TEXT,
-        updateDateTime TEXT,
-        isDeleted INTEGER DEFAULT 0,
-        version INTEGER DEFAULT 0,
-        dataInspectionRecordUId TEXT,
-        pointName TEXT,
-        pointMark TEXT,
-        pointOrder INTEGER DEFAULT 0,
-        showName TEXT,
-        mtCode INTEGER,
-        mtName TEXT,
-        uniteCode INTEGER,
-        uniteName TEXT
-      )
-    ''');
-
-    // 创建数据检查数据包表
-    await db.execute('''
-      CREATE TABLE DataInspectionPacket(
-        uid TEXT PRIMARY KEY,
-        createDateTime TEXT,
-        updateDateTime TEXT,
-        isDeleted INTEGER DEFAULT 0,
-        version INTEGER DEFAULT 0,
-        decimalPlaces INTEGER,
-        value REAL,
-        dataInspectionPointUId TEXT
-      )
-    ''');
-
-    // 创建同步日志表
-    await db.execute('''
-    CREATE TABLE SyncLog(
-      uid TEXT PRIMARY KEY,
-      createDateTime TEXT,
-      updateDateTime TEXT,
-      isDeleted INTEGER DEFAULT 0,
-      syncTime TEXT,
-      syncType TEXT,
-      tableName TEXT,
-      recordCount INTEGER,
-      status TEXT,
-      errorMessage TEXT,
-      userName TEXT,
-      deviceId TEXT,
-      durationMs INTEGER,
-      details TEXT
-    )
-  ''');
-
-    //记录版本信息
-    await db.execute('''
-      CREATE TABLE SyncVersion(
-        uid TEXT PRIMARY KEY,
-        createDateTime TEXT,
-        updateDateTime TEXT,
-        isDeleted INTEGER DEFAULT 0,
-        tableName TEXT,
-        lastSyncTime TEXT,
-        userName TEXT,
-        syncType TEXT
-      )
-    ''');
-
-    // 创建索引以提升查询性能
-    await _createIndexes(db);
+  DataInspectionDao get dataInspection {
+    _dataInspectionDao ??= DataInspectionDao(_base);
+    return _dataInspectionDao!;
   }
 
-  /// 创建索引以优化查询性能
-  Future<void> _createIndexes(Database db) async {
-    // 数据采集记录索引
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_collection_record_time 
-      ON DataCollectionRecord(createDateTime DESC)
-    ''');
-
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_collection_record_user 
-      ON DataCollectionRecord(userName)
-    ''');
-
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_collection_record_sync 
-      ON DataCollectionRecord(syncStatus)
-    ''');
-
-    // 数据采集包索引
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_collection_packet_record 
-      ON DataCollectionPacket(dataCollectionRecordUId)
-    ''');
-
-    // 巡检记录索引
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_inspection_record_time 
-      ON DataInspectionRecord(inspectionTime DESC)
-    ''');
-
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_inspection_record_user 
-      ON DataInspectionRecord(userName)
-    ''');
-
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_inspection_record_statue 
-      ON DataInspectionRecord(dataStatus)
-    ''');
-
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_inspection_record_sync 
-      ON DataInspectionRecord(syncStatus)
-    ''');
-
-    // 巡检点索引
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_inspection_point_record 
-      ON DataInspectionPoint(dataInspectionRecordUId)
-    ''');
-
-    // 巡检包索引
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_inspection_packet_point 
-      ON DataInspectionPacket(dataInspectionPointUId)
-    ''');
-
-    // 组合索引
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_inspection_record_composite 
-      ON DataInspectionRecord(isDeleted, dataStatus, inspectionTime DESC)
-    ''');
-
-    // 创建索引
-    await db.execute('''
-    CREATE INDEX IF NOT EXISTS idx_sync_log_time 
-    ON SyncLog(syncTime DESC)
-  ''');
-
-    await db.execute('''
-    CREATE INDEX IF NOT EXISTS idx_sync_log_type 
-    ON SyncLog(syncType, tableName)
-  ''');
-  }
-
-  /// 数据库升级处理
-  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {}
-
-  // ==================== 通用查询条件构建器 ====================
-
-  /// 构建 userName 查询条件
-  /// 规则：
-  /// - 如果 userName 为空，查询 userName IS NULL 的记录
-  /// - 如果 userName 不为空，查询 userName = ? OR userName IS NULL 的记录
-  QueryCondition _buildUserNameCondition(String? userName,
-      {bool bSync = false}) {
-    if (bSync) {
-      //如果是同步
-      if (userName == null || userName.isEmpty) {
-        return QueryCondition(
-          where: '(userName IS ?)',
-          //给个空值
-          args: ['nnxnxnxn'],
-        );
-      } else {
-        return QueryCondition(
-          where: '(userName = ?)',
-          args: [userName],
-        );
-      }
-    } else {
-      if (userName == null || userName.isEmpty) {
-        return QueryCondition(
-          where: 'userName IS NULL',
-          args: [],
-        );
-      } else {
-        return QueryCondition(
-          where: '(userName = ? OR userName IS NULL  OR userName IS \'\')',
-          args: [userName],
-        );
-      }
-    }
-  }
-
-  /// 构建时间范围查询条件
-  QueryCondition _buildTimeRangeCondition({
-    required String timeColumn,
-    DateTime? startTime,
-    DateTime? endTime,
-  }) {
-    List<String> conditions = [];
-    List<dynamic> args = [];
-
-    if (startTime != null) {
-      conditions.add('$timeColumn >= ?');
-      args.add(startTime.toIso8601String());
-    }
-
-    if (endTime != null) {
-      conditions.add('$timeColumn <= ?');
-      args.add(endTime.toIso8601String());
-    }
-
-    return QueryCondition(
-      where: conditions.isNotEmpty ? conditions.join(' AND ') : null,
-      args: args,
-    );
-  }
-
-  /// 构建删除标记查询条件
-  QueryCondition _buildisDeletedCondition() {
-    return QueryCondition(
-      where: '(isDeleted IS NULL OR isDeleted = 0)',
-      args: [],
-    );
-  }
-
-  /// 构建关键词搜索条件（用于巡检记录）
-  QueryCondition _buildSearchCondition(String? searchKeyword) {
-    if (searchKeyword == null || searchKeyword.trim().isEmpty) {
-      return QueryCondition(where: null, args: []);
-    }
-
-    final keyword = '%${searchKeyword.trim()}%';
-    return QueryCondition(
-      where:
-          '(inspecetionName LIKE ? OR inspecetionPerson LIKE ? OR inspecetionMark LIKE ?)',
-      args: [keyword, keyword, keyword],
-    );
-  }
-
-  /// 合并多个查询条件
-  QueryCondition _combineConditions(List<QueryCondition> conditions) {
-    final validConditions = conditions
-        .where((c) => c.where != null && c.where!.isNotEmpty)
-        .toList();
-
-    if (validConditions.isEmpty) {
-      return QueryCondition(where: null, args: []);
-    }
-
-    return QueryCondition(
-      where: validConditions.map((c) => '(${c.where})').join(' AND '),
-      args: validConditions.expand((c) => c.args).toList(),
-    );
-  }
+  // Direct database access for backwards compatibility
+  Future<Database> get database => _base.database;
 
   // ==================== 通用增删改查方法 ====================
-
   Future<int> insert(String tableName, Map<String, dynamic> data) async {
-    final db = await database;
-    return await db.insert(tableName, data);
+    return await _base.insert(tableName, data);
   }
 
   Future<List<Map<String, dynamic>>> query(
@@ -421,8 +91,7 @@ class AppDatabase {
     int? limit,
     int? offset,
   }) async {
-    final db = await database;
-    return await db.query(
+    return await _base.query(
       tableName,
       where: where,
       columns: columns,
@@ -439,8 +108,8 @@ class AppDatabase {
     String? where,
     List<dynamic>? whereArgs,
   }) async {
-    final db = await database;
-    return await db.update(tableName, data, where: where, whereArgs: whereArgs);
+    return await _base.update(tableName, data,
+        where: where, whereArgs: whereArgs);
   }
 
   Future<int> delete(
@@ -448,59 +117,12 @@ class AppDatabase {
     String? where,
     List<dynamic>? whereArgs,
   }) async {
-    final db = await database;
-    return await db.delete(tableName, where: where, whereArgs: whereArgs);
+    return await _base.delete(tableName, where: where, whereArgs: whereArgs);
   }
-
-  // ==================== 用户登录时的数据处理 ====================
 
   /// 用户登录时，将未登录用户（userName为空）的数据转移到当前用户
   Future<int> transferAnonymousDataToUser(String userName) async {
-    if (userName.isEmpty) {
-      //throw ArgumentError('userName 不能为空');
-      return 0;
-    }
-
-    final db = await database;
-    int totalTransferred = 0;
-
-    await db.transaction((txn) async {
-      // 转移数据采集记录
-      final collectionCount = await txn.update(
-        'DataCollectionRecord',
-        {
-          'userName': userName,
-          'updateDateTime': DateTime.now().toIso8601String(),
-        },
-        where: 'userName IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
-      );
-      totalTransferred += collectionCount;
-
-// 新增：转移原始数据采集记录
-      final rawCollectionCount = await txn.update(
-        'RawDataCollectionRecord',
-        {
-          'userName': userName,
-          'updateDateTime': DateTime.now().toIso8601String(),
-        },
-        where: 'userName IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
-      );
-      totalTransferred += rawCollectionCount;
-
-      // 转移巡检记录
-      final inspectionCount = await txn.update(
-        'DataInspectionRecord',
-        {
-          'userName': userName,
-          'updateDateTime': DateTime.now().toIso8601String(),
-        },
-        where: 'userName IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
-      );
-      totalTransferred += inspectionCount;
-    });
-
-    debugPrint('已将 $totalTransferred 条匿名记录转移到用户: $userName');
-    return totalTransferred;
+    return await _base.transferAnonymousDataToUser(userName);
   }
 
   // ==================== 数据同步相关方法 ====================
@@ -510,214 +132,21 @@ class AppDatabase {
   Future<List<DataCollectionRecordEntity>> getUnsyncedCollectionRecords(
     String? userName,
   ) async {
-    final db = await database;
-
-    // 1. 构建查询条件
-    final userCondition = _buildUserNameCondition(userName, bSync: true);
-    final deleteCondition = _buildisDeletedCondition();
-    final combined = _combineConditions([
-      userCondition,
-      deleteCondition,
-      QueryCondition(where: 'syncStatus = 0 AND dataStatus = 1', args: []),
-    ]);
-
-    // 2. 查询所有未同步的记录
-    final recordMaps = await db.query(
-      'DataCollectionRecord',
-      where: combined.where,
-      whereArgs: combined.args,
-      orderBy: 'createDateTime DESC',
-    );
-
-    if (recordMaps.isEmpty) {
-      return [];
-    }
-
-    // 3. 提取所有 record UIDs
-    final recordUids = recordMaps.map((m) => m['uid'] as String).toList();
-
-    // 4. 一次性查询所有 packets（使用 IN 子句）
-    final placeholders = List.filled(recordUids.length, '?').join(',');
-    final packetMaps = await db.query(
-      'DataCollectionPacket',
-      where:
-          'dataCollectionRecordUId IN ($placeholders) AND (isDeleted IS NULL OR isDeleted = 0)',
-      whereArgs: recordUids,
-      orderBy: 'createDateTime ASC',
-    );
-
-    // 5. 将 packets 按 recordUId 分组
-    final Map<String, List<DataCollectionPacketEntity>> packetsMap = {};
-    for (var packetMap in packetMaps) {
-      final recordUid = packetMap['dataCollectionRecordUId'] as String;
-      packetsMap.putIfAbsent(recordUid, () => []);
-      packetsMap[recordUid]!.add(DataCollectionPacketEntity.fromMap(packetMap));
-    }
-
-    // 6. 组装 records 和 packets
-    final records = <DataCollectionRecordEntity>[];
-    for (var recordMap in recordMaps) {
-      final record = DataCollectionRecordEntity.fromMap(recordMap);
-      final recordUid = record.uid;
-      record.packets = packetsMap[recordUid] ?? [];
-      records.add(record);
-    }
-
-    debugPrint(
-        '[优化查询] 数据采集记录: ${records.length} 条, packets: ${packetMaps.length} 条');
-    return records;
+    return await dataCollection.getUnsyncedCollectionRecords(userName);
   }
 
   /// 获取需要上传的原始数据采集记录（包含 packets，一次查询完成）
   Future<List<RawDataCollectionRecordEntity>> getUnsyncedRawCollectionRecords(
     String? userName,
   ) async {
-    final db = await database;
-
-    final userCondition = _buildUserNameCondition(userName);
-    final deleteCondition = _buildisDeletedCondition();
-    final combined = _combineConditions([
-      userCondition,
-      deleteCondition,
-      QueryCondition(where: 'syncStatus = 0 AND dataStatus = 1', args: []),
-    ]);
-
-    // 查询所有未同步的记录
-    final recordMaps = await db.query(
-      'RawDataCollectionRecord',
-      where: combined.where,
-      whereArgs: combined.args,
-      orderBy: 'createDateTime DESC',
-    );
-
-    if (recordMaps.isEmpty) {
-      return [];
-    }
-
-    // 提取所有 record UIDs
-    final recordUids = recordMaps.map((m) => m['uid'] as String).toList();
-
-    // 一次性查询所有 packets
-    final placeholders = List.filled(recordUids.length, '?').join(',');
-    final packetMaps = await db.query(
-      'RawDataCollectionPacket',
-      where:
-          'rawDataCollectionRecordUId IN ($placeholders) AND (isDeleted IS NULL OR isDeleted = 0)',
-      whereArgs: recordUids,
-      orderBy: 'createDateTime ASC',
-    );
-
-    // 将 packets 按 recordUId 分组
-    final Map<String, List<RawDataCollectionPacketEntity>> packetsMap = {};
-    for (var packetMap in packetMaps) {
-      final recordUid = packetMap['rawDataCollectionRecordUId'] as String;
-      packetsMap.putIfAbsent(recordUid, () => []);
-      packetsMap[recordUid]!
-          .add(RawDataCollectionPacketEntity.fromMap(packetMap));
-    }
-
-    // 组装 records 和 packets
-    final records = <RawDataCollectionRecordEntity>[];
-    for (var recordMap in recordMaps) {
-      final record = RawDataCollectionRecordEntity.fromMap(recordMap);
-      record.packets = packetsMap[record.uid] ?? [];
-      records.add(record);
-    }
-
-    debugPrint(
-        '[优化查询] 原始数据采集记录: ${records.length} 条, packets: ${packetMaps.length} 条');
-    return records;
+    return await rawDataCollection.getUnsyncedRawCollectionRecords(userName);
   }
 
   /// 获取需要上传的巡检记录（包含 points 和 packets，三级关联，两次查询完成）
   Future<List<DataInspectionRecordEntity>> getUnsyncedInspectionRecords(
     String? userName,
   ) async {
-    final db = await database;
-
-    final userCondition = _buildUserNameCondition(userName, bSync: true);
-    final deleteCondition = _buildisDeletedCondition();
-    final combined = _combineConditions([
-      userCondition,
-      deleteCondition,
-      QueryCondition(where: 'syncStatus = 0 AND dataStatus = 1', args: []),
-    ]);
-
-    // 1. 查询所有未同步的记录
-    final recordMaps = await db.query(
-      'DataInspectionRecord',
-      where: combined.where,
-      whereArgs: combined.args,
-      orderBy: 'inspectionTime DESC',
-    );
-
-    if (recordMaps.isEmpty) {
-      return [];
-    }
-
-    // 2. 提取所有 record UIDs
-    final recordUids = recordMaps.map((m) => m['uid'] as String).toList();
-
-    // 3. 一次性查询所有 points
-    final recordPlaceholders = List.filled(recordUids.length, '?').join(',');
-    final pointMaps = await db.query(
-      'DataInspectionPoint',
-      where:
-          'dataInspectionRecordUId IN ($recordPlaceholders) AND (isDeleted IS NULL OR isDeleted = 0)',
-      whereArgs: recordUids,
-      orderBy: 'pointOrder ASC',
-    );
-
-    if (pointMaps.isEmpty) {
-      // 如果没有 points，直接返回空 points 的 records
-      return recordMaps
-          .map((m) => DataInspectionRecordEntity.fromMap(m)..points = [])
-          .toList();
-    }
-
-    // 4. 提取所有 point UIDs
-    final pointUids = pointMaps.map((m) => m['uid'] as String).toList();
-
-    // 5. 一次性查询所有 packets
-    final pointPlaceholders = List.filled(pointUids.length, '?').join(',');
-    final packetMaps = await db.query(
-      'DataInspectionPacket',
-      where:
-          'dataInspectionPointUId IN ($pointPlaceholders) AND (isDeleted IS NULL OR isDeleted = 0)',
-      whereArgs: pointUids,
-      orderBy: 'createDateTime ASC',
-    );
-
-    // 6. 将 packets 按 pointUId 分组
-    final Map<String, List<DataInspectionPacketEntity>> packetsMap = {};
-    for (var packetMap in packetMaps) {
-      final pointUid = packetMap['dataInspectionPointUId'] as String;
-      packetsMap.putIfAbsent(pointUid, () => []);
-      packetsMap[pointUid]!.add(DataInspectionPacketEntity.fromMap(packetMap));
-    }
-
-    // 7. 将 points 按 recordUId 分组，并附加 packets
-    final Map<String, List<DataInspectionPointEntity>> pointsMap = {};
-    for (var pointMap in pointMaps) {
-      final recordUid = pointMap['dataInspectionRecordUId'] as String;
-      final point = DataInspectionPointEntity.fromMap(pointMap);
-      point.packets = packetsMap[point.uid] ?? [];
-
-      pointsMap.putIfAbsent(recordUid, () => []);
-      pointsMap[recordUid]!.add(point);
-    }
-
-    // 8. 组装 records、points 和 packets
-    final records = <DataInspectionRecordEntity>[];
-    for (var recordMap in recordMaps) {
-      final record = DataInspectionRecordEntity.fromMap(recordMap);
-      record.points = pointsMap[record.uid] ?? [];
-      records.add(record);
-    }
-
-    debugPrint(
-        '[优化查询] 巡检记录: ${records.length} 条, points: ${pointMaps.length} 条, packets: ${packetMaps.length} 条');
-    return records;
+    return await dataInspection.getUnsyncedInspectionRecords(userName);
   }
 
   // ==================== 优化的查询方法（支持懒加载和预加载两种模式）====================
