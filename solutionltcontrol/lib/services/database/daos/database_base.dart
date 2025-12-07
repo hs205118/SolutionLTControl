@@ -8,7 +8,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Base class for database initialization and management
 class DatabaseBase {
-  final String dbName = 'SolutionLTControlDB3.db';
+  String dbName = 'SolutionLTControlDB3.db';
   static Database? _database;
 
   Future<Database> get database async {
@@ -378,5 +378,12 @@ class DatabaseBase {
 
     debugPrint('已将 $totalTransferred 条匿名记录转移到用户: $userName');
     return totalTransferred;
+  }
+
+  /// 关闭数据库
+  Future<void> close() async {
+    final db = await database;
+    await db.close();
+    _database = null;
   }
 }
