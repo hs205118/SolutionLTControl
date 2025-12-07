@@ -7,11 +7,10 @@ import 'package:solutionltcontrol/data/entity/raw_data_collection_packet_entity.
 import 'package:solutionltcontrol/data/entity/raw_data_collection_record_entity.dart';
 import 'package:solutionltcontrol/data/entity/sync_log_entity.dart';
 import 'package:solutionltcontrol/data/entity/sync_version_entity.dart';
-import 'package:solutionltcontrol/services/api/upload_response.dart';
 import 'package:solutionltcontrol/services/database/daos/data_collection_dao.dart';
 import 'package:solutionltcontrol/services/database/daos/data_inspection_dao.dart';
+import 'package:solutionltcontrol/services/database/daos/query_helper.dart';
 import 'package:solutionltcontrol/services/database/daos/raw_data_collection_dao.dart';
-import 'package:solutionltcontrol/services/database/daos/database_base.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:uuid/uuid.dart';
@@ -20,7 +19,7 @@ import '../../data/entity/data_collection_record_entity.dart';
 import '../../data/entity/data_inspection_packet_entity.dart';
 import '../../data/entity/data_inspection_point_entity.dart';
 import '../../data/entity/data_inspection_record_entity.dart';
-
+import 'daos/database_base.dart';
 //1. 我们查询采集或者巡检的record记录的时候，会传入userName参数，用来做不同用户的数据管理
 //(1) 如果userName为空，则查询记录中userName为空的所有记录
 //(2) 如果userName不为空，则查询记录中userName等于传入值的所有记录，并且加上userName is null的记录
@@ -46,108 +45,22 @@ import '../../data/entity/data_inspection_record_entity.dart';
 /// 3. 添加数据同步相关方法
 /// 4. 添加用户登录时的数据归属转移
 /// 5. 优化代码复用性
-class AppDatabase {
-  static final AppDatabase _instance = AppDatabase._internal();
-  factory AppDatabase() => _instance;
-  AppDatabase._internal();
-
-  // Database base
-  final DatabaseBase _base = DatabaseBase();
-
-  // DAOs (lazy initialization)
-  DataCollectionDao? _dataCollectionDao;
-  RawDataCollectionDao? _rawDataCollectionDao;
-  DataInspectionDao? _dataInspectionDao;
-  // DAO getters
-  DataCollectionDao get dataCollection {
-    _dataCollectionDao ??= DataCollectionDao(_base);
-    return _dataCollectionDao!;
-  }
-
-  RawDataCollectionDao get rawDataCollection {
-    _rawDataCollectionDao ??= RawDataCollectionDao(_base);
-    return _rawDataCollectionDao!;
-  }
-
-  DataInspectionDao get dataInspection {
-    _dataInspectionDao ??= DataInspectionDao(_base);
-    return _dataInspectionDao!;
-  }
-
-  // Direct database access for backwards compatibility
-  Future<Database> get database => _base.database;
-
-  // ==================== 通用增删改查方法 ====================
-  Future<int> insert(String tableName, Map<String, dynamic> data) async {
-    return await _base.insert(tableName, data);
-  }
-
-  Future<List<Map<String, dynamic>>> query(
-    String tableName, {
-    List<String>? columns,
-    String? where,
-    List<dynamic>? whereArgs,
-    String? orderBy,
-    int? limit,
-    int? offset,
-  }) async {
-    return await _base.query(
-      tableName,
-      where: where,
-      columns: columns,
-      whereArgs: whereArgs,
-      orderBy: orderBy,
-      limit: limit,
-      offset: offset,
-    );
-  }
-
-  Future<int> update(
-    String tableName,
-    Map<String, dynamic> data, {
-    String? where,
-    List<dynamic>? whereArgs,
-  }) async {
-    return await _base.update(tableName, data,
-        where: where, whereArgs: whereArgs);
-  }
-
-  Future<int> delete(
-    String tableName, {
-    String? where,
-    List<dynamic>? whereArgs,
-  }) async {
-    return await _base.delete(tableName, where: where, whereArgs: whereArgs);
-  }
-
-  /// 用户登录时，将未登录用户（userName为空）的数据转移到当前用户
-  Future<int> transferAnonymousDataToUser(String userName) async {
-    return await _base.transferAnonymousDataToUser(userName);
-  }
+class AppDatabase extends DatabaseBase
+    with
+        QueryBuilderMixin,
+        DataCollectionDaoMixin,
+        RawDataCollectionDaoMixin,
+        DataInspectionDaoMixin {
+  // ==================== 通用查询条件构建器 ====================
 
   // ==================== 数据同步相关方法 ====================
 
   /// 获取需要上传的数据采集记录（syncStatus = 0 且已完成的）
   /// 获取需要上传的数据采集记录（包含 packets，一次查询完成）
-  Future<List<DataCollectionRecordEntity>> getUnsyncedCollectionRecords(
-    String? userName,
-  ) async {
-    return await dataCollection.getUnsyncedCollectionRecords(userName);
-  }
 
   /// 获取需要上传的原始数据采集记录（包含 packets，一次查询完成）
-  Future<List<RawDataCollectionRecordEntity>> getUnsyncedRawCollectionRecords(
-    String? userName,
-  ) async {
-    return await rawDataCollection.getUnsyncedRawCollectionRecords(userName);
-  }
 
   /// 获取需要上传的巡检记录（包含 points 和 packets，三级关联，两次查询完成）
-  Future<List<DataInspectionRecordEntity>> getUnsyncedInspectionRecords(
-    String? userName,
-  ) async {
-    return await dataInspection.getUnsyncedInspectionRecords(userName);
-  }
 
   // ==================== 优化的查询方法（支持懒加载和预加载两种模式）====================
 
@@ -161,16 +74,16 @@ class AppDatabase {
     int pageSize = 20,
     bool loadPackets = false, // 新增：是否预加载 packets
   }) async {
-    final userCondition = _buildUserNameCondition(strUserName);
-    final timeCondition = _buildTimeRangeCondition(
+    final userCondition = buildUserNameCondition(strUserName);
+    final timeCondition = buildTimeRangeCondition(
       timeColumn: 'createDateTime',
       startTime: startTime,
       endTime: endTime,
     );
-    final deleteCondition = _buildisDeletedCondition();
-    final searchCondition = _buildSearchConditionCollect(searchKeyword);
+    final deleteCondition = buildisDeletedCondition();
+    final searchCondition = buildSearchConditionCollect(searchKeyword);
 
-    final combined = _combineConditions([
+    final combined = combineConditions([
       userCondition,
       timeCondition,
       searchCondition,
@@ -234,16 +147,16 @@ class AppDatabase {
     int pageSize = 20,
     bool loadPoints = false, // 新增：是否预加载 points 和 packets
   }) async {
-    final userCondition = _buildUserNameCondition(userName);
-    final timeCondition = _buildTimeRangeCondition(
+    final userCondition = buildUserNameCondition(userName);
+    final timeCondition = buildTimeRangeCondition(
       timeColumn: 'inspectionTime',
       startTime: startTime,
       endTime: endTime,
     );
-    final searchCondition = _buildSearchCondition(searchKeyword);
-    final deleteCondition = _buildisDeletedCondition();
+    final searchCondition = buildSearchCondition(searchKeyword);
+    final deleteCondition = buildisDeletedCondition();
 
-    final combined = _combineConditions([
+    final combined = combineConditions([
       userCondition,
       timeCondition,
       searchCondition,
@@ -413,8 +326,8 @@ class AppDatabase {
     ];
 
     for (var table in tables) {
-      final userCondition = _buildUserNameCondition(userName);
-      final combined = _combineConditions([
+      final userCondition = buildUserNameCondition(userName);
+      final combined = combineConditions([
         userCondition,
         QueryCondition(where: 'isDeleted = 1 AND syncStatus = 0', args: []),
       ]);
@@ -841,15 +754,15 @@ class AppDatabase {
     int page = 0,
     int pageSize = 20,
   }) async {
-    final userCondition = _buildUserNameCondition(strUserName);
-    final timeCondition = _buildTimeRangeCondition(
+    final userCondition = buildUserNameCondition(strUserName);
+    final timeCondition = buildTimeRangeCondition(
       timeColumn: 'createDateTime',
       startTime: startTime,
       endTime: endTime,
     );
-    final deleteCondition = _buildisDeletedCondition();
+    final deleteCondition = buildisDeletedCondition();
 
-    final combined = _combineConditions([
+    final combined = combineConditions([
       userCondition,
       timeCondition,
       deleteCondition,
@@ -901,15 +814,15 @@ class AppDatabase {
     DateTime? startTime,
     DateTime? endTime,
   }) async {
-    final userCondition = _buildUserNameCondition(strUserName);
-    final timeCondition = _buildTimeRangeCondition(
+    final userCondition = buildUserNameCondition(strUserName);
+    final timeCondition = buildTimeRangeCondition(
       timeColumn: 'createDateTime',
       startTime: startTime,
       endTime: endTime,
     );
-    final deleteCondition = _buildisDeletedCondition();
+    final deleteCondition = buildisDeletedCondition();
 
-    final combined = _combineConditions([
+    final combined = combineConditions([
       userCondition,
       timeCondition,
       deleteCondition,
@@ -957,7 +870,7 @@ class AppDatabase {
 
   // ==================== 数据采集记录查询（优化版） ====================
 
-  QueryCondition _buildSearchConditionCollect(String? searchKeyword) {
+  QueryCondition buildSearchConditionCollect(String? searchKeyword) {
     if (searchKeyword == null || searchKeyword.trim().isEmpty) {
       return QueryCondition(where: null, args: []);
     }
@@ -1060,15 +973,15 @@ class AppDatabase {
     DateTime? startTime,
     DateTime? endTime,
   }) async {
-    final userCondition = _buildUserNameCondition(strUserName);
-    final timeCondition = _buildTimeRangeCondition(
+    final userCondition = buildUserNameCondition(strUserName);
+    final timeCondition = buildTimeRangeCondition(
       timeColumn: 'createDateTime',
       startTime: startTime,
       endTime: endTime,
     );
-    final deleteCondition = _buildisDeletedCondition();
+    final deleteCondition = buildisDeletedCondition();
 
-    final combined = _combineConditions([
+    final combined = combineConditions([
       userCondition,
       timeCondition,
       deleteCondition,
@@ -1143,16 +1056,16 @@ class AppDatabase {
     DateTime? endTime,
     String? searchKeyword,
   }) async {
-    final userCondition = _buildUserNameCondition(strUserName);
-    final timeCondition = _buildTimeRangeCondition(
+    final userCondition = buildUserNameCondition(strUserName);
+    final timeCondition = buildTimeRangeCondition(
       timeColumn: 'inspectionTime',
       startTime: startTime,
       endTime: endTime,
     );
-    final searchCondition = _buildSearchCondition(searchKeyword);
-    final deleteCondition = _buildisDeletedCondition();
+    final searchCondition = buildSearchCondition(searchKeyword);
+    final deleteCondition = buildisDeletedCondition();
 
-    final combined = _combineConditions([
+    final combined = combineConditions([
       userCondition,
       timeCondition,
       searchCondition,
@@ -2090,7 +2003,7 @@ class AppDatabase {
 
     try {
       Directory documentsDirectory = await getApplicationDocumentsDirectory();
-      String path = join(documentsDirectory.path, _dbName);
+      String path = join(documentsDirectory.path, dbName);
       final file = File(path);
       if (await file.exists()) {
         stats['database_size_bytes'] = await file.length();
@@ -2118,9 +2031,9 @@ class AppDatabase {
     for (final tableName in tables) {
       try {
         // 1. 获取总记录数
-        final userCondition = _buildUserNameCondition(userName);
-        final deleteCondition = _buildisDeletedCondition();
-        final combined = _combineConditions([userCondition, deleteCondition]);
+        final userCondition = buildUserNameCondition(userName);
+        final deleteCondition = buildisDeletedCondition();
+        final combined = combineConditions([userCondition, deleteCondition]);
 
         final totalResult = await db.rawQuery(
           'SELECT COUNT(*) as count FROM $tableName WHERE ${combined.where}',
@@ -2129,7 +2042,7 @@ class AppDatabase {
         final totalCount = totalResult.first['count'] as int? ?? 0;
 
         // 2. 获取未同步记录数
-        final unsyncedCondition = _combineConditions([
+        final unsyncedCondition = combineConditions([
           userCondition,
           deleteCondition,
           QueryCondition(where: 'syncStatus = 0', args: []),
@@ -2260,338 +2173,9 @@ class AppDatabase {
     await db.execute('VACUUM');
   }
 
-  /// 关闭数据库
-  Future<void> close() async {
-    final db = await database;
-    await db.close();
-    _database = null;
-  }
-
   // ==================== 分页获取未同步记录（优化版）====================
-
-  /// 分页获取未同步的数据采集记录（排除指定 UIDs）
-  Future<List<DataCollectionRecordEntity>> getUnsyncedCollectionRecordsPaged(
-    String? userName, {
-    required int page,
-    required int pageSize,
-    List<String> excludeUids = const [],
-  }) async {
-    if (userName == null || userName == "") {
-      return [];
-    }
-    final db = await database;
-
-    final userCondition = _buildUserNameCondition(userName);
-    final deleteCondition = _buildisDeletedCondition();
-    var combined = _combineConditions([
-      userCondition,
-      deleteCondition,
-      QueryCondition(where: 'syncStatus = 0 AND dataStatus = 1', args: []),
-    ]);
-
-    // 排除失败多次的记录
-    String? whereClause = combined.where;
-    List<dynamic> whereArgs = List.from(combined.args);
-
-    if (excludeUids.isNotEmpty) {
-      final placeholders = List.filled(excludeUids.length, '?').join(',');
-      whereClause = '$whereClause AND uid NOT IN ($placeholders)';
-      whereArgs.addAll(excludeUids);
-    }
-
-    // 分页查询记录
-    final recordMaps = await db.query(
-      'DataCollectionRecord',
-      where: whereClause,
-      whereArgs: whereArgs,
-      orderBy: 'createDateTime ASC',
-      limit: pageSize,
-      offset: page * pageSize,
-    );
-
-    if (recordMaps.isEmpty) {
-      return [];
-    }
-
-    // 提取所有 record UIDs 并加载 packets
-    final recordUids = recordMaps.map((m) => m['uid'] as String).toList();
-    final placeholders = List.filled(recordUids.length, '?').join(',');
-    final packetMaps = await db.query(
-      'DataCollectionPacket',
-      where:
-          'dataCollectionRecordUId IN ($placeholders) AND (isDeleted IS NULL OR isDeleted = 0)',
-      whereArgs: recordUids,
-    );
-
-    // 按 recordUId 分组 packets
-    final Map<String, List<DataCollectionPacketEntity>> packetsMap = {};
-    for (var packetMap in packetMaps) {
-      final recordUid = packetMap['dataCollectionRecordUId'] as String;
-      packetsMap.putIfAbsent(recordUid, () => []);
-      packetsMap[recordUid]!.add(DataCollectionPacketEntity.fromMap(packetMap));
-    }
-
-    // 组装 records 和 packets
-    final records = <DataCollectionRecordEntity>[];
-    for (var recordMap in recordMaps) {
-      final record = DataCollectionRecordEntity.fromMap(recordMap);
-      record.packets = packetsMap[record.uid] ?? [];
-      records.add(record);
-    }
-
-    debugPrint(
-        '[AppDatabase] 查询未同步数据采集记录: ${records.length} 条 (page=$page, excludes=${excludeUids.length})');
-    return records;
-  }
-
-  /// 分页获取未同步的原始数据采集记录
-  Future<List<RawDataCollectionRecordEntity>>
-      getUnsyncedRawCollectionRecordsPaged(
-    String? userName, {
-    required int page,
-    required int pageSize,
-    List<String> excludeUids = const [],
-  }) async {
-    if (userName == null || userName == "") {
-      return [];
-    }
-
-    final db = await database;
-
-    final userCondition = _buildUserNameCondition(userName);
-    final deleteCondition = _buildisDeletedCondition();
-    var combined = _combineConditions([
-      userCondition,
-      deleteCondition,
-      QueryCondition(where: 'syncStatus = 0 AND dataStatus = 1', args: []),
-    ]);
-
-    String? whereClause = combined.where;
-    List<dynamic> whereArgs = List.from(combined.args);
-
-    if (excludeUids.isNotEmpty) {
-      final placeholders = List.filled(excludeUids.length, '?').join(',');
-      whereClause = '$whereClause AND uid NOT IN ($placeholders)';
-      whereArgs.addAll(excludeUids);
-    }
-
-    final recordMaps = await db.query(
-      'RawDataCollectionRecord',
-      where: whereClause,
-      whereArgs: whereArgs,
-      orderBy: 'createDateTime ASC',
-      limit: pageSize,
-      offset: page * pageSize,
-    );
-
-    if (recordMaps.isEmpty) {
-      return [];
-    }
-
-    // 加载 packets
-    final recordUids = recordMaps.map((m) => m['uid'] as String).toList();
-    final placeholders = List.filled(recordUids.length, '?').join(',');
-    final packetMaps = await db.query(
-      'RawDataCollectionPacket',
-      where:
-          'rawDataCollectionRecordUId IN ($placeholders) AND (isDeleted IS NULL OR isDeleted = 0)',
-      whereArgs: recordUids,
-    );
-
-    final Map<String, List<RawDataCollectionPacketEntity>> packetsMap = {};
-    for (var packetMap in packetMaps) {
-      final recordUid = packetMap['rawDataCollectionRecordUId'] as String;
-      packetsMap.putIfAbsent(recordUid, () => []);
-      packetsMap[recordUid]!
-          .add(RawDataCollectionPacketEntity.fromMap(packetMap));
-    }
-
-    final records = <RawDataCollectionRecordEntity>[];
-    for (var recordMap in recordMaps) {
-      final record = RawDataCollectionRecordEntity.fromMap(recordMap);
-      record.packets = packetsMap[record.uid] ?? [];
-      records.add(record);
-    }
-
-    debugPrint('[AppDatabase] 查询未同步原始数据采集记录: ${records.length} 条 (page=$page)');
-    return records;
-  }
-
-  /// 分页获取未同步的巡检记录
-  Future<List<DataInspectionRecordEntity>> getUnsyncedInspectionRecordsPaged(
-    String? userName, {
-    required int page,
-    required int pageSize,
-    List<String> excludeUids = const [],
-  }) async {
-    if (userName == null || userName == "") {
-      return [];
-    }
-    final db = await database;
-
-    final userCondition = _buildUserNameCondition(userName);
-    final deleteCondition = _buildisDeletedCondition();
-    var combined = _combineConditions([
-      userCondition,
-      deleteCondition,
-      QueryCondition(where: 'syncStatus = 0 AND dataStatus = 1', args: []),
-    ]);
-
-    String? whereClause = combined.where;
-    List<dynamic> whereArgs = List.from(combined.args);
-
-    if (excludeUids.isNotEmpty) {
-      final placeholders = List.filled(excludeUids.length, '?').join(',');
-      whereClause = '$whereClause AND uid NOT IN ($placeholders)';
-      whereArgs.addAll(excludeUids);
-    }
-
-    final recordMaps = await db.query(
-      'DataInspectionRecord',
-      where: whereClause,
-      whereArgs: whereArgs,
-      orderBy: 'inspectionTime ASC',
-      limit: pageSize,
-      offset: page * pageSize,
-    );
-
-    if (recordMaps.isEmpty) {
-      return [];
-    }
-
-    // 加载 points 和 packets（三级关联）
-    final recordUids = recordMaps.map((m) => m['uid'] as String).toList();
-    final recordPlaceholders = List.filled(recordUids.length, '?').join(',');
-
-    final pointMaps = await db.query(
-      'DataInspectionPoint',
-      where:
-          'dataInspectionRecordUId IN ($recordPlaceholders) AND (isDeleted IS NULL OR isDeleted = 0)',
-      whereArgs: recordUids,
-      orderBy: 'pointOrder ASC',
-    );
-
-    if (pointMaps.isNotEmpty) {
-      final pointUids = pointMaps.map((m) => m['uid'] as String).toList();
-      final pointPlaceholders = List.filled(pointUids.length, '?').join(',');
-
-      final packetMaps = await db.query(
-        'DataInspectionPacket',
-        where:
-            'dataInspectionPointUId IN ($pointPlaceholders) AND (isDeleted IS NULL OR isDeleted = 0)',
-        whereArgs: pointUids,
-      );
-
-      // 按 pointUId 分组 packets
-      final Map<String, List<DataInspectionPacketEntity>> packetsMap = {};
-      for (var packetMap in packetMaps) {
-        final pointUid = packetMap['dataInspectionPointUId'] as String;
-        packetsMap.putIfAbsent(pointUid, () => []);
-        packetsMap[pointUid]!
-            .add(DataInspectionPacketEntity.fromMap(packetMap));
-      }
-
-      // 按 recordUId 分组 points
-      final Map<String, List<DataInspectionPointEntity>> pointsMap = {};
-      for (var pointMap in pointMaps) {
-        final recordUid = pointMap['dataInspectionRecordUId'] as String;
-        final point = DataInspectionPointEntity.fromMap(pointMap);
-        point.packets = packetsMap[point.uid] ?? [];
-        pointsMap.putIfAbsent(recordUid, () => []);
-        pointsMap[recordUid]!.add(point);
-      }
-
-      // 组装 records
-      final records = <DataInspectionRecordEntity>[];
-      for (var recordMap in recordMaps) {
-        final record = DataInspectionRecordEntity.fromMap(recordMap);
-        record.points = pointsMap[record.uid] ?? [];
-        records.add(record);
-      }
-
-      debugPrint('[AppDatabase] 查询未同步巡检记录: ${records.length} 条 (page=$page)');
-      return records;
-    }
-
-    // 没有 points 的情况
-    return recordMaps
-        .map((m) => DataInspectionRecordEntity.fromMap(m)..points = [])
-        .toList();
-  }
 
   // ==================== 批量标记已同步 ====================
 
   /// 批量标记数据采集记录为已同步
-
-  Future<int> batchMarkCollectionRecordsAsSynced(
-      List<UploadResponseId> successRecordUIds) async {
-    if (successRecordUIds.isEmpty) return 0;
-    final db = await database;
-    final now = DateTime.now().toIso8601String();
-    int count = 0;
-    final batch = db.batch();
-
-    for (final item in successRecordUIds) {
-      batch.rawUpdate(
-        'UPDATE DataCollectionRecord SET syncStatus = 1, updateDateTime = ? WHERE uid = ? AND version <= ?',
-        [now, item.uId, item.version],
-      );
-    }
-    final results = await batch.commit();
-    count = results.fold<int>(0, (sum, v) => sum + (v as int? ?? 0));
-    debugPrint('[AppDatabase] 批量记录已同步: $count 条');
-    return count;
-  }
-
-  Future<int> batchMarkRawCollectionRecordsAsSynced(
-      List<UploadResponseId> successRecordUIds) async {
-    if (successRecordUIds.isEmpty) return 0;
-    final db = await database;
-    final now = DateTime.now().toIso8601String();
-    int count = 0;
-    final batch = db.batch();
-
-    for (final item in successRecordUIds) {
-      batch.rawUpdate(
-        'UPDATE RawDataCollectionRecord SET syncStatus = 1, updateDateTime = ? WHERE uid = ? AND version <= ?',
-        [now, item.uId, item.version],
-      );
-    }
-    final results = await batch.commit();
-    count = results.fold<int>(0, (sum, v) => sum + (v as int? ?? 0));
-    debugPrint('[AppDatabase] 批量记录已同步: $count 条');
-    return count;
-  }
-
-  /// 批量标记巡检记录为已同步
-  Future<int> batchMarkInspectionRecordsAsSynced(
-      List<UploadResponseId> successRecordUIds) async {
-    if (successRecordUIds.isEmpty) return 0;
-    final db = await database;
-    final now = DateTime.now().toIso8601String();
-    int count = 0;
-    final batch = db.batch();
-
-    for (final item in successRecordUIds) {
-      batch.rawUpdate(
-        'UPDATE DataInspectionRecord SET syncStatus = 1, updateDateTime = ? WHERE uid = ? AND version <= ?',
-        [now, item.uId, item.version],
-      );
-    }
-    final results = await batch.commit();
-    count = results.fold<int>(0, (sum, v) => sum + (v as int? ?? 0));
-    debugPrint('[AppDatabase] 批量标记巡检记录已同步: $count 条');
-    return count;
-  }
-}
-
-/// 查询条件辅助类
-class QueryCondition {
-  final String? where;
-  final List<dynamic> args;
-
-  QueryCondition({
-    required this.where,
-    required this.args,
-  });
 }

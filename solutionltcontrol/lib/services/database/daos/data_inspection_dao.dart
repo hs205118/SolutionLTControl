@@ -1,24 +1,114 @@
-// lib/services/database/daos/raw_data_collection_dao.dart
-import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:solutionltcontrol/data/entity/data_inspection_packet_entity.dart';
 import 'package:solutionltcontrol/data/entity/data_inspection_point_entity.dart';
 import 'package:solutionltcontrol/data/entity/data_inspection_record_entity.dart';
-import 'package:sqflite/sqflite.dart';
-import '../../../data/entity/raw_data_collection_packet_entity.dart';
-import '../../../data/entity/raw_data_collection_record_entity.dart';
-import '../../api/upload_response.dart';
-import 'database_base.dart';
-import 'query_helper.dart';
+import 'package:solutionltcontrol/services/api/upload_response.dart';
+import 'package:solutionltcontrol/services/database/daos/database_base.dart';
+import 'package:solutionltcontrol/services/database/daos/query_helper.dart';
 
-/// DAO for RawDataCollectionRecord and RawDataCollectionPacket tables
-class DataInspectionDao with QueryBuilderMixin {
-  final DatabaseBase _base;
+mixin DataInspectionDaoMixin on DatabaseBase implements QueryBuilderMixin {
+  /// 分页获取未同步的巡检记录
+  Future<List<DataInspectionRecordEntity>> getUnsyncedInspectionRecordsPaged(
+    String? userName, {
+    required int page,
+    required int pageSize,
+    List<String> excludeUids = const [],
+  }) async {
+    if (userName == null || userName == "") {
+      return [];
+    }
+    final db = await database;
 
-  DataInspectionDao(this._base);
+    final userCondition = buildUserNameCondition(userName);
+    final deleteCondition = buildisDeletedCondition();
+    var combined = combineConditions([
+      userCondition,
+      deleteCondition,
+      QueryCondition(where: 'syncStatus = 0 AND dataStatus = 1', args: []),
+    ]);
 
-  Future<Database> get database => _base.database;
+    String? whereClause = combined.where;
+    List<dynamic> whereArgs = List.from(combined.args);
 
-  /// 获取需要上传的巡检记录（包含 points 和 packets，三级关联，两次查询完成）
+    if (excludeUids.isNotEmpty) {
+      final placeholders = List.filled(excludeUids.length, '?').join(',');
+      whereClause = '$whereClause AND uid NOT IN ($placeholders)';
+      whereArgs.addAll(excludeUids);
+    }
+
+    final recordMaps = await db.query(
+      'DataInspectionRecord',
+      where: whereClause,
+      whereArgs: whereArgs,
+      orderBy: 'inspectionTime ASC',
+      limit: pageSize,
+      offset: page * pageSize,
+    );
+
+    if (recordMaps.isEmpty) {
+      return [];
+    }
+
+    // 加载 points 和 packets（三级关联）
+    final recordUids = recordMaps.map((m) => m['uid'] as String).toList();
+    final recordPlaceholders = List.filled(recordUids.length, '?').join(',');
+
+    final pointMaps = await db.query(
+      'DataInspectionPoint',
+      where:
+          'dataInspectionRecordUId IN ($recordPlaceholders) AND (isDeleted IS NULL OR isDeleted = 0)',
+      whereArgs: recordUids,
+      orderBy: 'pointOrder ASC',
+    );
+
+    if (pointMaps.isNotEmpty) {
+      final pointUids = pointMaps.map((m) => m['uid'] as String).toList();
+      final pointPlaceholders = List.filled(pointUids.length, '?').join(',');
+
+      final packetMaps = await db.query(
+        'DataInspectionPacket',
+        where:
+            'dataInspectionPointUId IN ($pointPlaceholders) AND (isDeleted IS NULL OR isDeleted = 0)',
+        whereArgs: pointUids,
+      );
+
+      // 按 pointUId 分组 packets
+      final Map<String, List<DataInspectionPacketEntity>> packetsMap = {};
+      for (var packetMap in packetMaps) {
+        final pointUid = packetMap['dataInspectionPointUId'] as String;
+        packetsMap.putIfAbsent(pointUid, () => []);
+        packetsMap[pointUid]!
+            .add(DataInspectionPacketEntity.fromMap(packetMap));
+      }
+
+      // 按 recordUId 分组 points
+      final Map<String, List<DataInspectionPointEntity>> pointsMap = {};
+      for (var pointMap in pointMaps) {
+        final recordUid = pointMap['dataInspectionRecordUId'] as String;
+        final point = DataInspectionPointEntity.fromMap(pointMap);
+        point.packets = packetsMap[point.uid] ?? [];
+        pointsMap.putIfAbsent(recordUid, () => []);
+        pointsMap[recordUid]!.add(point);
+      }
+
+      // 组装 records
+      final records = <DataInspectionRecordEntity>[];
+      for (var recordMap in recordMaps) {
+        final record = DataInspectionRecordEntity.fromMap(recordMap);
+        record.points = pointsMap[record.uid] ?? [];
+        records.add(record);
+      }
+
+      debugPrint('[AppDatabase] 查询未同步巡检记录: ${records.length} 条 (page=$page)');
+      return records;
+    }
+
+    // 没有 points 的情况
+    return recordMaps
+        .map((m) => DataInspectionRecordEntity.fromMap(m)..points = [])
+        .toList();
+  }
+
   Future<List<DataInspectionRecordEntity>> getUnsyncedInspectionRecords(
     String? userName,
   ) async {
@@ -107,5 +197,26 @@ class DataInspectionDao with QueryBuilderMixin {
     debugPrint(
         '[优化查询] 巡检记录: ${records.length} 条, points: ${pointMaps.length} 条, packets: ${packetMaps.length} 条');
     return records;
+  }
+
+  /// 批量标记巡检记录为已同步
+  Future<int> batchMarkInspectionRecordsAsSynced(
+      List<UploadResponseId> successRecordUIds) async {
+    if (successRecordUIds.isEmpty) return 0;
+    final db = await database;
+    final now = DateTime.now().toIso8601String();
+    int count = 0;
+    final batch = db.batch();
+
+    for (final item in successRecordUIds) {
+      batch.rawUpdate(
+        'UPDATE DataInspectionRecord SET syncStatus = 1, updateDateTime = ? WHERE uid = ? AND version <= ?',
+        [now, item.uId, item.version],
+      );
+    }
+    final results = await batch.commit();
+    count = results.fold<int>(0, (sum, v) => sum + (v as int? ?? 0));
+    debugPrint('[AppDatabase] 批量标记巡检记录已同步: $count 条');
+    return count;
   }
 }
