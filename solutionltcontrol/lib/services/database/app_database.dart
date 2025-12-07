@@ -15,9 +15,9 @@ import 'package:solutionltcontrol/services/database/daos/sync_version_dao.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 import 'daos/database_base.dart';
-//1. 我们查询采集或者巡检的record记录的时候，会传入userName参数，用来做不同用户的数据管理
-//(1) 如果userName为空，则查询记录中userName为空的所有记录
-//(2) 如果userName不为空，则查询记录中userName等于传入值的所有记录，并且加上userName is null的记录
+//1. 我们查询采集或者巡检的record记录的时候，会传入userCode参数，用来做不同用户的数据管理
+//(1) 如果userCode为空，则查询记录中userCode为空的所有记录
+//(2) 如果userCode不为空，则查询记录中userCode等于传入值的所有记录，并且加上userCode is null的记录
 
 //2. 我们的数据要与服务器做同步，上传和下载（用户无感）
 //(1) 上传： 当用户创建采集或者巡检记录（用户点击了完成巡检的才上传）的时候，我们会将数据上传到服务器
@@ -26,16 +26,16 @@ import 'daos/database_base.dart';
 //(4) 要考虑我们的软件有时候没有网络所以导致没有做数据同步，所以我们要在用户登录成功后，做数据同步操作
 //(5) 要考虑我们的数据在本地删除或者服务器做了删除操作，都要处理相关的可能性
 
-//3. 我们的采集数据是可能用户没有登陆的，即userName为空的时候
-//(1) 当我们用户登陆的时候，会执行一个操作，将当前userName为空的记录，全部改为当前登陆用户的userName
+//3. 我们的采集数据是可能用户没有登陆的，即userCode为空的时候
+//(1) 当我们用户登陆的时候，会执行一个操作，将当前userCode为空的记录，全部改为当前登陆用户的userCode
 
 //4. 希望优化当前类
-//(1) 封装有些相同的查询条件，避免重复代码。譬如createDateTime范围查询，userName查询等
+//(1) 封装有些相同的查询条件，避免重复代码。譬如createDateTime范围查询，userCode查询等
 
 /// 数据库操作类 - 优化版本
 ///
 /// 优化要点：
-/// 1. 修复 userName 查询逻辑
+/// 1. 修复 userCode 查询逻辑
 /// 2. 封装通用查询条件构建器
 /// 3. 添加数据同步相关方法
 /// 4. 添加用户登录时的数据归属转移
@@ -68,7 +68,7 @@ class AppDatabase extends DatabaseBase
   }
 
   /// 获取同步统计信息
-  Future<Map<String, dynamic>> getSyncStats({String? userName}) async {
+  Future<Map<String, dynamic>> getSyncStats({String? userCode}) async {
     final db = await database;
     Map<String, dynamic> stats = {};
 
@@ -77,8 +77,8 @@ class AppDatabase extends DatabaseBase
       SELECT COUNT(*) as count, SUM(recordCount) as total
       FROM SyncLog 
       WHERE syncType = 'Upload' AND status = 'Success'
-      ${userName != null ? "AND userName = ?" : ""}
-    ''', userName != null ? [userName] : null);
+      ${userCode != null ? "AND userCode = ?" : ""}
+    ''', userCode != null ? [userCode] : null);
 
     stats['upload_count'] = Sqflite.firstIntValue(uploadResult) ?? 0;
     stats['upload_records'] = uploadResult.first['total'] ?? 0;
@@ -88,8 +88,8 @@ class AppDatabase extends DatabaseBase
       SELECT COUNT(*) as count, SUM(recordCount) as total
       FROM SyncLog 
       WHERE syncType = 'Download' AND status = 'Success'
-      ${userName != null ? "AND userName = ?" : ""}
-    ''', userName != null ? [userName] : null);
+      ${userCode != null ? "AND userCode = ?" : ""}
+    ''', userCode != null ? [userCode] : null);
 
     stats['download_count'] = Sqflite.firstIntValue(downloadResult) ?? 0;
     stats['download_records'] = downloadResult.first['total'] ?? 0;
@@ -99,16 +99,16 @@ class AppDatabase extends DatabaseBase
       SELECT COUNT(*) as count
       FROM SyncLog 
       WHERE status = 'Failed'
-      ${userName != null ? "AND userName = ?" : ""}
-    ''', userName != null ? [userName] : null);
+      ${userCode != null ? "AND userCode = ?" : ""}
+    ''', userCode != null ? [userCode] : null);
 
     stats['failed_count'] = Sqflite.firstIntValue(failedResult) ?? 0;
 
     // 最后同步时间
     final lastSyncResult = await db.query(
       'SyncLog',
-      where: userName != null ? 'userName = ?' : null,
-      whereArgs: userName != null ? [userName] : null,
+      where: userCode != null ? 'userCode = ?' : null,
+      whereArgs: userCode != null ? [userCode] : null,
       orderBy: 'syncTime DESC',
       limit: 1,
     );
@@ -243,7 +243,7 @@ class AppDatabase extends DatabaseBase
   }
 
   /// 获取同步摘要（每个表的同步情况）
-  Future<List<SyncSummary>> getSyncSummary(String? userName) async {
+  Future<List<SyncSummary>> getSyncSummary(String? userCode) async {
     final db = await database;
     final summaries = <SyncSummary>[];
 
@@ -257,7 +257,7 @@ class AppDatabase extends DatabaseBase
     for (final tableName in tables) {
       try {
         // 1. 获取总记录数
-        final userCondition = buildUserCodeCondition(userName);
+        final userCondition = buildUserCodeCondition(userCode);
         final deleteCondition = buildisDeletedCondition();
         final combined = combineConditions([userCondition, deleteCondition]);
 
@@ -286,8 +286,8 @@ class AppDatabase extends DatabaseBase
           final syncTimeResult = await db.query(
             'SyncVersion',
             columns: ['syncTime'],
-            where: 'tableName = ? AND userName = ?',
-            whereArgs: [tableName, userName ?? ''],
+            where: 'tableName = ? AND userCode = ?',
+            whereArgs: [tableName, userCode ?? ''],
             orderBy: 'syncTime DESC',
             limit: 1,
           );
