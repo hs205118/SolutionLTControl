@@ -108,7 +108,7 @@ class ApiClientHttp {
               'LastSyncTime': lastSyncTime,
               'Page': page,
               'PageSize': pageSize,
-              'UserName': _userProvider.userCode,
+              'userCode': _userProvider.userCode,
               'DeviceId': devId,
             }),
           )
@@ -228,7 +228,7 @@ class ApiClientHttp {
               'LastSyncTime': lastSyncTime,
               'Page': page,
               'PageSize': pageSize,
-              'UserName': _userProvider.userCode,
+              'userCode': _userProvider.userCode,
               'DeviceId': devId,
             }),
           )
@@ -276,7 +276,7 @@ class ApiClientHttp {
             },
             body: jsonEncode({
               'Uids': uids,
-              'UserName': _userProvider.userCode,
+              'userCode': _userProvider.userCode,
               'DeviceId': devId,
             }),
           )

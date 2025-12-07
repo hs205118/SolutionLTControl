@@ -113,7 +113,7 @@ class UserProvider extends ChangeNotifier {
 
           await prefs.setString('username', _username!);
           await prefs.setString('userCode', _userCode!);
-          await prefs.setString('token', savedToken!);
+          await prefs.setString('token', savedToken);
 
           await _notifyWatchers();
           notifyListeners();

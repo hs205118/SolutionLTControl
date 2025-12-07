@@ -5,7 +5,7 @@ class SyncVersionEntity extends BaseEntity {
   String? tableName = '';
   DateTime? lastSyncTime;
   //哪个用户的
-  String? userName = '';
+  String? userCode = '';
 
   String? syncType = '';
 
@@ -16,7 +16,7 @@ class SyncVersionEntity extends BaseEntity {
       super.isDeleted,
       this.tableName,
       this.lastSyncTime,
-      this.userName,
+      this.userCode,
       this.syncType});
 
   @override
@@ -25,7 +25,7 @@ class SyncVersionEntity extends BaseEntity {
       ...super.toMap(bDb),
       'tableName': tableName,
       'lastSyncTime': lastSyncTime,
-      'userName': userName,
+      'userCode': userCode,
       'syncType': syncType
     };
   }
@@ -35,7 +35,7 @@ class SyncVersionEntity extends BaseEntity {
     super.fromMap(map);
     tableName = map['tableName'];
     lastSyncTime = map['lastSyncTime'];
-    userName = map['userName'];
+    userCode = map['userCode'];
     syncType = map['syncType'];
   }
 

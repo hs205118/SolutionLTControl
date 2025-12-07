@@ -27,13 +27,13 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
 
   @override
   Future<int> getRecordsCount({
-    String? userName,
+    String? userCode,
     DateTime? startTime,
     DateTime? endTime,
     String? searchKeyword,
   }) async {
     return await _database.getRawDataCollectionRecordsCount(
-      strUserName: userName,
+      userCode: userCode,
       startTime: startTime,
       endTime: endTime,
     );
@@ -41,7 +41,7 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
 
   @override
   Future<List<RawDataCollectionRecordEntity>> queryRecordsPaginated({
-    String? userName,
+    String? userCode,
     DateTime? startTime,
     DateTime? endTime,
     String? searchKeyword,
@@ -49,7 +49,7 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
     required int pageSize,
   }) async {
     return await _database.queryRawDataCollectionRecordsBasic(
-      strUserName: userName,
+      userCode: userCode,
       startTime: startTime,
       endTime: endTime,
       page: page,

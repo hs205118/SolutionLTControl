@@ -296,6 +296,7 @@ class InspectionViewModel extends ChangeNotifier {
     return await saveInspectionInfo(inspectionData);
   }
 
+  //巡检人名字
   Future<bool> saveInspectionInfoUserName() async {
     String strName = inspectorController.text;
     _currentInspection?.inspector = strName;

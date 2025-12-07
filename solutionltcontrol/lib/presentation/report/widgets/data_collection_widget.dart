@@ -26,18 +26,18 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
 
   @override
   Future<int> getRecordsCount({
-    String? userName,
+    String? userCode,
     DateTime? startTime,
     DateTime? endTime,
     String? searchKeyword,
   }) async {
     return await _database.getDataCollectionRecordsCount(
-        strUserName: userName, startTime: startTime, endTime: endTime);
+        userCode: userCode, startTime: startTime, endTime: endTime);
   }
 
   @override
   Future<List<DataCollectionRecordEntity>> queryRecordsPaginated({
-    String? userName,
+    String? userCode,
     DateTime? startTime,
     DateTime? endTime,
     String? searchKeyword,
@@ -46,7 +46,7 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
   }) async {
     // 仅查询记录基本信息（不带 packets）
     final results = await _database.queryDataCollectionRecordsBasic(
-      strUserName: userName,
+      userCode: userCode,
       startTime: startTime,
       endTime: endTime,
       searchKeyword: searchKeyword,

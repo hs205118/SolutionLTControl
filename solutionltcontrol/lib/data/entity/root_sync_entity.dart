@@ -2,7 +2,7 @@ import 'package:solutionltcontrol/data/entity/base_sync_entity.dart';
 
 abstract class RootSyncEntity extends BaseSyncEntity {
   //这条记录是针对哪个用户的
-  String? userName;
+  String? userCode;
 
   ///巡检状态：0：新建（监测中）   1：监测完成
   int? dataStatus;
@@ -17,7 +17,7 @@ abstract class RootSyncEntity extends BaseSyncEntity {
       super.updateDateTime,
       super.isDeleted,
       super.version,
-      this.userName,
+      this.userCode,
       this.dataStatus,
       this.syncStatus});
 
@@ -25,7 +25,7 @@ abstract class RootSyncEntity extends BaseSyncEntity {
   Map<String, dynamic> toMap(bool bDb) {
     return {
       ...super.toMap(bDb),
-      'userName': userName,
+      'userCode': userCode,
       //不要这个数量，因为这个不用插入到数据库
       if (!bDb) 'subDataCount': subDataCount,
       'dataStatus': dataStatus
@@ -35,7 +35,7 @@ abstract class RootSyncEntity extends BaseSyncEntity {
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    userName = map['userName'];
+    userCode = map['userCode'];
     dataStatus = map['dataStatus'];
     subDataCount = map['subDataCount'] ?? 0;
   }
