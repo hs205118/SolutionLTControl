@@ -8,7 +8,7 @@ abstract class DataBaseRecordEntity extends RootSyncEntity {
       super.updateDateTime,
       super.isDeleted,
       super.version,
-      super.userName,
+      super.userCode,
       super.dataStatus = 0,
       super.syncStatus = 0});
 }

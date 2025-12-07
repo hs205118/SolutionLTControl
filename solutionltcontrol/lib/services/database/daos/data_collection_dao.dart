@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:solutionltcontrol/data/entity/data_collection_packet_entity.dart';
 import 'package:solutionltcontrol/data/entity/data_collection_record_entity.dart';
 import 'package:solutionltcontrol/services/api/upload_response.dart';
+import 'package:sqflite/sqflite.dart';
 
 import 'database_base.dart';
 import 'query_helper.dart';
@@ -9,17 +10,17 @@ import 'query_helper.dart';
 mixin DataCollectionDaoMixin on DatabaseBase implements QueryBuilderMixin {
   /// 分页获取未同步的数据采集记录（排除指定 UIDs）
   Future<List<DataCollectionRecordEntity>> getUnsyncedCollectionRecordsPaged(
-    String? userName, {
+    String? userCode, {
     required int page,
     required int pageSize,
     List<String> excludeUids = const [],
   }) async {
-    if (userName == null || userName == "") {
+    if (userCode == null || userCode == "") {
       return [];
     }
     final db = await database;
 
-    final userCondition = buildUserNameCondition(userName);
+    final userCondition = buildUserCodeCondition(userCode);
     final deleteCondition = buildisDeletedCondition();
     var combined = combineConditions([
       userCondition,
@@ -83,12 +84,12 @@ mixin DataCollectionDaoMixin on DatabaseBase implements QueryBuilderMixin {
   }
 
   Future<List<DataCollectionRecordEntity>> getUnsyncedCollectionRecords(
-    String? userName,
+    String? userCode,
   ) async {
     final db = await database;
 
     // 1. 构建查询条件
-    final userCondition = buildUserNameCondition(userName, bSync: true);
+    final userCondition = buildUserCodeCondition(userCode, bSync: true);
     final deleteCondition = buildisDeletedCondition();
     final combined = combineConditions([
       userCondition,
@@ -161,5 +162,496 @@ mixin DataCollectionDaoMixin on DatabaseBase implements QueryBuilderMixin {
     count = results.fold<int>(0, (sum, v) => sum + (v as int? ?? 0));
     debugPrint('[AppDatabase] 批量记录已同步: $count 条');
     return count;
+  }
+
+  /// 查询数据采集记录（支持预加载 packets）
+  Future<List<DataCollectionRecordEntity>> queryDataCollectionRecordsBasic({
+    String? userCode,
+    DateTime? startTime,
+    DateTime? endTime,
+    String? searchKeyword,
+    int page = 0,
+    int pageSize = 20,
+    bool loadPackets = false, // 新增：是否预加载 packets
+  }) async {
+    final userCondition = buildUserCodeCondition(userCode);
+    final timeCondition = buildTimeRangeCondition(
+      timeColumn: 'createDateTime',
+      startTime: startTime,
+      endTime: endTime,
+    );
+    final deleteCondition = buildisDeletedCondition();
+    final searchCondition = buildSearchConditionCollect(searchKeyword);
+
+    final combined = combineConditions([
+      userCondition,
+      timeCondition,
+      searchCondition,
+      deleteCondition,
+      QueryCondition(where: 'dataStatus = 1', args: []),
+    ]);
+
+    final records = await getDataCollectionRecordsPaged(
+      where: combined.where,
+      whereArgs: combined.args,
+      page: page,
+      pageSize: pageSize,
+    );
+
+    // 如果需要预加载 packets
+    if (loadPackets && records.isNotEmpty) {
+      await _batchLoadCollectionPackets(records);
+    }
+
+    return records;
+  }
+
+  /// 批量加载数据采集记录的 packets
+  Future<void> _batchLoadCollectionPackets(
+    List<DataCollectionRecordEntity> records,
+  ) async {
+    if (records.isEmpty) return;
+
+    final db = await database;
+    final recordUids = records.map((r) => r.uid).toList();
+    final placeholders = List.filled(recordUids.length, '?').join(',');
+
+    final packetMaps = await db.query(
+      'DataCollectionPacket',
+      where:
+          'dataCollectionRecordUId IN ($placeholders) AND (isDeleted IS NULL OR isDeleted = 0)',
+      whereArgs: recordUids,
+    );
+
+    // 按 recordUId 分组
+    final Map<String, List<DataCollectionPacketEntity>> packetsMap = {};
+    for (var packetMap in packetMaps) {
+      final recordUid = packetMap['dataCollectionRecordUId'] as String;
+      packetsMap.putIfAbsent(recordUid, () => []);
+      packetsMap[recordUid]!.add(DataCollectionPacketEntity.fromMap(packetMap));
+    }
+
+    // 附加到 records
+    for (var record in records) {
+      record.packets = packetsMap[record.uid] ?? [];
+    }
+  }
+
+  /// 分页查询数据采集记录
+  Future<List<DataCollectionRecordEntity>> getDataCollectionRecordsPaged({
+    String? where,
+    List<dynamic>? whereArgs,
+    int page = 0,
+    int pageSize = 20,
+  }) async {
+    final db = await database;
+    final offset = page * pageSize;
+
+    final buffer = StringBuffer();
+    buffer.write('SELECT r.*, (');
+    buffer.write(' SELECT COUNT(*) FROM DataCollectionPacket p ');
+    buffer.write(' WHERE p.dataCollectionRecordUId = r.uid ');
+    buffer.write('   AND (p.isDeleted IS NULL OR p.isDeleted = 0)');
+    buffer.write(') AS subDataCount ');
+    buffer.write('FROM DataCollectionRecord r ');
+
+    List<dynamic> args = [];
+    if (where != null && where.isNotEmpty) {
+      buffer.write('WHERE $where ');
+      args.addAll(whereArgs ?? []);
+    }
+
+    buffer.write('ORDER BY r.createDateTime DESC ');
+    buffer.write('LIMIT $pageSize OFFSET $offset');
+
+    final maps = await db.rawQuery(buffer.toString(), args);
+    return maps.map((e) => DataCollectionRecordEntity.fromMap(e)).toList();
+  }
+
+  /// 获取数据采集记录总数
+  Future<int> getDataCollectionRecordsCount({
+    String? userCode,
+    DateTime? startTime,
+    DateTime? endTime,
+  }) async {
+    final userCondition = buildUserCodeCondition(userCode);
+    final timeCondition = buildTimeRangeCondition(
+      timeColumn: 'createDateTime',
+      startTime: startTime,
+      endTime: endTime,
+    );
+    final deleteCondition = buildisDeletedCondition();
+
+    final combined = combineConditions([
+      userCondition,
+      timeCondition,
+      deleteCondition,
+      QueryCondition(where: 'dataStatus = 1', args: []),
+    ]);
+
+    final db = await database;
+    final result = await db.rawQuery(
+      'SELECT COUNT(*) as count FROM DataCollectionRecord WHERE ${combined.where}',
+      combined.args,
+    );
+
+    return Sqflite.firstIntValue(result) ?? 0;
+  }
+
+  /// 获取数据采集包数据
+  Future<List<DataCollectionPacketEntity>> getDataCollectionPacketsById(
+    String strId,
+  ) async {
+    return await getDataCollectionPackets(
+      where:
+          'dataCollectionRecordUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
+      whereArgs: [strId],
+    );
+  }
+
+  Future<List<DataCollectionPacketEntity>> getDataCollectionPackets({
+    String? where,
+    List<dynamic>? whereArgs,
+  }) async {
+    final maps = await query(
+      'DataCollectionPacket',
+      where: where,
+      whereArgs: whereArgs,
+    );
+    return maps.map((map) => DataCollectionPacketEntity.fromMap(map)).toList();
+  }
+
+  Future<int> insertDataCollectionPacket(
+    DataCollectionPacketEntity entity,
+  ) async {
+    return await insert('DataCollectionPacket', entity.toMap(true));
+  }
+
+  Future<int> updateDataCollectionPacket(
+    DataCollectionPacketEntity entity,
+  ) async {
+    return await update(
+      'DataCollectionPacket',
+      entity.toMap(true),
+      where: 'uid = ?',
+      whereArgs: [entity.uid],
+    );
+  }
+
+  Future<int> deleteDataCollectionPacket(String uid) async {
+    return await delete(
+      'DataCollectionPacket',
+      where: 'uid = ?',
+      whereArgs: [uid],
+    );
+  }
+
+  // ==================== 数据采集记录相关 ====================
+
+  Future<int> insertDataCollectionRecord(
+    DataCollectionRecordEntity entity,
+  ) async {
+    return await insert('DataCollectionRecord', entity.toMap(true));
+  }
+
+  Future<bool> updateCollectionRecordStatus(String uid, int status) async {
+    debugPrint("更新巡检记录状态: uid=$uid, status=$status");
+    return await update(
+          'DataCollectionRecord',
+          {
+            'dataStatus': status,
+            'updateDateTime': DateTime.now().toIso8601String(),
+          },
+          where: 'uid = ?',
+          whereArgs: [uid],
+        ) >
+        0;
+  }
+
+  Future<List<DataCollectionRecordEntity>> getDataCollectionRecords({
+    String? where,
+    List<dynamic>? whereArgs,
+  }) async {
+    final maps = await query(
+      'DataCollectionRecord',
+      where: where,
+      whereArgs: whereArgs,
+    );
+    return maps.map((map) => DataCollectionRecordEntity.fromMap(map)).toList();
+  }
+
+  Future<int> updateDataCollectionRecord(
+    DataCollectionRecordEntity entity,
+  ) async {
+    return await update(
+      'DataCollectionRecord',
+      entity.toMap(true),
+      where: 'uid = ?',
+      whereArgs: [entity.uid],
+    );
+  }
+
+  Future<int> deleteDataCollectionRecord(String uid) async {
+    return await delete(
+      'DataCollectionRecord',
+      where: 'uid = ?',
+      whereArgs: [uid],
+    );
+  }
+
+  /// 批量软删除数据采集记录
+  Future<void> deleteDataCollectionRecords(List<String> uids) async {
+    if (uids.isEmpty) return;
+
+    final db = await database;
+    final batch = db.batch();
+
+    for (var uid in uids) {
+      batch.update(
+        'DataCollectionRecord',
+        {'isDeleted': 1, 'updateDateTime': DateTime.now().toIso8601String()},
+        where: 'uid = ?',
+        whereArgs: [uid],
+      );
+    }
+
+    await batch.commit(noResult: true);
+  }
+
+  /// 批量软删除数据采集数据包
+  Future<void> deleteDataCollectionPackets(List<String> uids) async {
+    if (uids.isEmpty) return;
+
+    final db = await database;
+    final batch = db.batch();
+
+    for (var uid in uids) {
+      batch.update(
+        'DataCollectionPacket',
+        {'isDeleted': 1, 'updateDateTime': DateTime.now().toIso8601String()},
+        where: 'uid = ?',
+        whereArgs: [uid],
+      );
+    }
+
+    await batch.commit(noResult: true);
+  }
+
+  Future<int> archiveOldCollectionRecords({
+    int days = 90,
+    bool hardDelete = false,
+  }) async {
+    final db = await database;
+    final cutoffDate = DateTime.now().subtract(Duration(days: days));
+    final cutoffTime = cutoffDate.toIso8601String();
+
+    if (hardDelete) {
+      final records = await db.query(
+        'DataCollectionRecord',
+        columns: ['uid'],
+        where: 'createDateTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
+        whereArgs: [cutoffTime],
+      );
+
+      int deletedCount = 0;
+      for (var record in records) {
+        final uid = record['uid'] as String;
+
+        await db.delete(
+          'DataCollectionPacket',
+          where: 'dataCollectionRecordUId = ?',
+          whereArgs: [uid],
+        );
+
+        await db.delete(
+          'DataCollectionRecord',
+          where: 'uid = ?',
+          whereArgs: [uid],
+        );
+
+        deletedCount++;
+      }
+      // 新增：同时归档原始数据
+      return deletedCount;
+    } else {
+      return await db.update(
+        'DataCollectionRecord',
+        {'isDeleted': 1, 'updateDateTime': DateTime.now().toIso8601String()},
+        where: 'createDateTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
+        whereArgs: [cutoffTime],
+      );
+    }
+  }
+
+  Future<List<DataCollectionRecordEntity>> getCollectionRecordsByUids(
+      List<String> uids,
+      {bool loadPackets = true}) async {
+    if (uids.isEmpty) return [];
+
+    final db = await database;
+    final placeholders = List.filled(uids.length, '?').join(',');
+
+    final recordMaps = await db.query(
+      'DataCollectionRecord',
+      where: 'uid IN ($placeholders)',
+      whereArgs: uids,
+    );
+
+    final records =
+        recordMaps.map((m) => DataCollectionRecordEntity.fromMap(m)).toList();
+
+    if (loadPackets && records.isNotEmpty) {
+      await _batchLoadCollectionPackets(records);
+    }
+
+    return records;
+  }
+
+  /// 标记数据采集记录为已同步
+  Future<int> markCollectionRecordAsSynced(
+    String uid,
+    String? serverupdateDateTime,
+  ) async {
+    await update(
+      'DataCollectionRecord',
+      {
+        'syncStatus': 1,
+        'updateDateTime': DateTime.now().toIso8601String(),
+      },
+      where: 'uid = ?',
+      whereArgs: [uid],
+    );
+    return 0;
+  }
+
+  /// 修改：从服务器同步一批数据到本地（覆盖策略）
+  Future<void> syncCollectionRecordsFromServer(
+      List<DataCollectionRecordEntity> records) async {
+    if (records.isEmpty) return;
+    final db = await database;
+    await db.transaction((txn) async {
+      for (var record in records) {
+        await _syncSingleCollectionRecordWithTxn(
+            txn, record, record.packets ?? []);
+      }
+    });
+  }
+
+  Future<void> _syncSingleCollectionRecordWithTxn(
+      Transaction txn,
+      DataCollectionRecordEntity record,
+      List<DataCollectionPacketEntity> packets) async {
+    final existing = await txn.query('DataCollectionRecord',
+        where: 'uid = ?', whereArgs: [record.uid]);
+    final recordMap = record.toMap(true)..['syncStatus'] = 1;
+
+    if (existing.isNotEmpty) {
+      await txn.update('DataCollectionRecord', recordMap,
+          where: 'uid = ?', whereArgs: [record.uid]);
+      await txn.delete('DataCollectionPacket',
+          where: 'dataCollectionRecordUId = ?', whereArgs: [record.uid]);
+    } else {
+      await txn.insert('DataCollectionRecord', recordMap);
+    }
+    for (var packet in packets) {
+      await txn.insert('DataCollectionPacket', packet.toMap(true));
+    }
+  }
+
+  /// 从服务器同步数据到本地（覆盖策略）
+  Future<void> syncCollectionRecordFromServer(
+    DataCollectionRecordEntity record,
+    List<DataCollectionPacketEntity> packets,
+  ) async {
+    final db = await database;
+
+    await db.transaction((txn) async {
+      // 检查本地是否存在
+      final existing = await txn.query(
+        'DataCollectionRecord',
+        where: 'uid = ?',
+        whereArgs: [record.uid],
+      );
+
+      if (existing.isNotEmpty) {
+        // 更新记录
+        await txn.update(
+          'DataCollectionRecord',
+          {
+            ...record.toMap(true),
+            'syncStatus': 1,
+            'updateDateTime': DateTime.now().toIso8601String(),
+          },
+          where: 'uid = ?',
+          whereArgs: [record.uid],
+        );
+
+        // 删除旧的 packets
+        await txn.delete(
+          'DataCollectionPacket',
+          where: 'dataCollectionRecordUId = ?',
+          whereArgs: [record.uid],
+        );
+      } else {
+        // 插入新记录
+        await txn.insert('DataCollectionRecord', {
+          ...record.toMap(true),
+          'syncStatus': 1,
+          'updateDateTime': DateTime.now().toIso8601String(),
+        });
+      }
+
+      // 插入新的 packets
+      for (var packet in packets) {
+        await txn.insert('DataCollectionPacket', packet.toMap(true));
+      }
+    });
+  }
+
+  /// 处理服务器端删除的记录（本地也标记删除）
+  Future<void> syncDeletedCollectionRecords(List<String> deletedUids) async {
+    if (deletedUids.isEmpty) return;
+
+    final db = await database;
+    final batch = db.batch();
+    final now = DateTime.now().toIso8601String();
+
+    for (var uid in deletedUids) {
+      batch.update(
+        'DataCollectionRecord',
+        {'isDeleted': 1, 'updateDateTime': now},
+        where: 'uid = ?',
+        whereArgs: [uid],
+      );
+    }
+
+    await batch.commit(noResult: true);
+  }
+
+  Future<bool> deleteCollectionData(String strCollectionDataUId) async {
+    try {
+      final db = await database;
+      // 开始事务
+      await db.transaction((txn) async {
+        // 删除数据采集包
+        await txn.delete(
+          'DataCollectionPacket',
+          where: 'dataCollectionRecordUId = ?',
+          whereArgs: [strCollectionDataUId],
+        );
+
+        // 删除数据采集记录
+        await txn.delete(
+          'DataCollectionRecord',
+          where: 'uid = ?',
+          whereArgs: [strCollectionDataUId],
+        );
+      });
+
+      return true;
+    } catch (e) {
+      debugPrint("删除巡检失败: $e");
+      return false;
+    }
   }
 }

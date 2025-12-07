@@ -31,13 +31,13 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
 
   @override
   Future<int> getRecordsCount({
-    String? userName,
+    String? userCode,
     DateTime? startTime,
     DateTime? endTime,
     String? searchKeyword,
   }) async {
     return await _database.getDataInspectionRecordsCount(
-      strUserName: userName,
+      userCode: userCode,
       startTime: startTime,
       endTime: endTime,
       searchKeyword: searchKeyword,
@@ -46,7 +46,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
 
   @override
   Future<List<DataInspectionRecordEntity>> queryRecordsPaginated({
-    String? userName,
+    String? userCode,
     DateTime? startTime,
     DateTime? endTime,
     String? searchKeyword,
@@ -54,7 +54,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
     required int pageSize,
   }) async {
     final results = await _database.queryDataInspectionRecordsBasic(
-      userName: userName,
+      userCode: userCode,
       startTime: startTime,
       endTime: endTime,
       searchKeyword: searchKeyword,

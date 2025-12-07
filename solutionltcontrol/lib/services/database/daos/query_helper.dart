@@ -11,36 +11,36 @@ class QueryCondition {
 
 /// Mixin for common query condition builders
 mixin QueryBuilderMixin {
-  /// 构建 userName 查询条件
+  /// 构建 userCode 查询条件
   /// 规则：
-  /// - 如果 userName 为空，查询 userName IS NULL 的记录
-  /// - 如果 userName 不为空，查询 userName = ? OR userName IS NULL 的记录
-  QueryCondition buildUserNameCondition(String? userName,
+  /// - 如果 userCode 为空，查询 userCode IS NULL 的记录
+  /// - 如果 userCode 不为空，查询 userCode = ? OR userCode IS NULL 的记录
+  QueryCondition buildUserCodeCondition(String? userCode,
       {bool bSync = false}) {
     if (bSync) {
       //如果是同步
-      if (userName == null || userName.isEmpty) {
+      if (userCode == null || userCode.isEmpty) {
         return QueryCondition(
-          where: '(userName IS ?)',
+          where: '(userCode IS ?)',
           //给个空值
           args: ['nnxnxnxn'],
         );
       } else {
         return QueryCondition(
-          where: '(userName = ?)',
-          args: [userName],
+          where: '(userCode = ?)',
+          args: [userCode],
         );
       }
     } else {
-      if (userName == null || userName.isEmpty) {
+      if (userCode == null || userCode.isEmpty) {
         return QueryCondition(
-          where: 'userName IS NULL',
+          where: 'userCode IS NULL',
           args: [],
         );
       } else {
         return QueryCondition(
-          where: '(userName = ? OR userName IS NULL  OR userName IS \'\')',
-          args: [userName],
+          where: '(userCode = ? OR userCode IS NULL  OR userCode IS \'\')',
+          args: [userCode],
         );
       }
     }
@@ -106,6 +106,18 @@ mixin QueryBuilderMixin {
     return QueryCondition(
       where: validConditions.map((c) => '(${c.where})').join(' AND '),
       args: validConditions.expand((c) => c.args).toList(),
+    );
+  }
+
+  QueryCondition buildSearchConditionCollect(String? searchKeyword) {
+    if (searchKeyword == null || searchKeyword.trim().isEmpty) {
+      return QueryCondition(where: null, args: []);
+    }
+
+    final keyword = '%${searchKeyword.trim()}%';
+    return QueryCondition(
+      where: '(mtName LIKE ? OR uniteName LIKE ? )',
+      args: [keyword, keyword],
     );
   }
 }

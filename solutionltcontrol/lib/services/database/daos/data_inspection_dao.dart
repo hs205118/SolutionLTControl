@@ -5,21 +5,22 @@ import 'package:solutionltcontrol/data/entity/data_inspection_record_entity.dart
 import 'package:solutionltcontrol/services/api/upload_response.dart';
 import 'package:solutionltcontrol/services/database/daos/database_base.dart';
 import 'package:solutionltcontrol/services/database/daos/query_helper.dart';
+import 'package:sqflite/sqflite.dart';
 
 mixin DataInspectionDaoMixin on DatabaseBase implements QueryBuilderMixin {
   /// 分页获取未同步的巡检记录
   Future<List<DataInspectionRecordEntity>> getUnsyncedInspectionRecordsPaged(
-    String? userName, {
+    String? userCode, {
     required int page,
     required int pageSize,
     List<String> excludeUids = const [],
   }) async {
-    if (userName == null || userName == "") {
+    if (userCode == null || userCode == "") {
       return [];
     }
     final db = await database;
 
-    final userCondition = buildUserNameCondition(userName);
+    final userCondition = buildUserCodeCondition(userCode);
     final deleteCondition = buildisDeletedCondition();
     var combined = combineConditions([
       userCondition,
@@ -110,11 +111,11 @@ mixin DataInspectionDaoMixin on DatabaseBase implements QueryBuilderMixin {
   }
 
   Future<List<DataInspectionRecordEntity>> getUnsyncedInspectionRecords(
-    String? userName,
+    String? userCode,
   ) async {
     final db = await database;
 
-    final userCondition = buildUserNameCondition(userName, bSync: true);
+    final userCondition = buildUserCodeCondition(userCode, bSync: true);
     final deleteCondition = buildisDeletedCondition();
     final combined = combineConditions([
       userCondition,
@@ -218,5 +219,742 @@ mixin DataInspectionDaoMixin on DatabaseBase implements QueryBuilderMixin {
     count = results.fold<int>(0, (sum, v) => sum + (v as int? ?? 0));
     debugPrint('[AppDatabase] 批量标记巡检记录已同步: $count 条');
     return count;
+  }
+
+  /// 查询巡检记录（支持预加载 points 和 packets）
+  Future<List<DataInspectionRecordEntity>> queryDataInspectionRecordsBasic({
+    String? userCode,
+    DateTime? startTime,
+    DateTime? endTime,
+    String? searchKeyword,
+    int page = 0,
+    int pageSize = 20,
+    bool loadPoints = false, // 新增：是否预加载 points 和 packets
+  }) async {
+    final userCondition = buildUserCodeCondition(userCode);
+    final timeCondition = buildTimeRangeCondition(
+      timeColumn: 'inspectionTime',
+      startTime: startTime,
+      endTime: endTime,
+    );
+    final searchCondition = buildSearchCondition(searchKeyword);
+    final deleteCondition = buildisDeletedCondition();
+
+    final combined = combineConditions([
+      userCondition,
+      timeCondition,
+      searchCondition,
+      deleteCondition,
+    ]);
+
+    final records = await getDataInspectionRecordsPaged(
+      where: combined.where,
+      whereArgs: combined.args,
+      page: page,
+      pageSize: pageSize,
+    );
+
+    // 如果需要预加载 points 和 packets
+    if (loadPoints && records.isNotEmpty) {
+      await _batchLoadInspectionPointsAndPackets(records);
+    }
+
+    return records;
+  }
+
+  /// 批量加载巡检记录的 points 和 packets（两次查询完成）
+  Future<void> _batchLoadInspectionPointsAndPackets(
+    List<DataInspectionRecordEntity> records,
+  ) async {
+    if (records.isEmpty) return;
+
+    final db = await database;
+
+    // 1. 获取所有 record UIDs
+    final recordUids = records.map((r) => r.uid).toList();
+    final recordPlaceholders = List.filled(recordUids.length, '?').join(',');
+
+    // 2. 一次性查询所有 points
+    final pointMaps = await db.query(
+      'DataInspectionPoint',
+      where:
+          'dataInspectionRecordUId IN ($recordPlaceholders) AND (isDeleted IS NULL OR isDeleted = 0)',
+      whereArgs: recordUids,
+      orderBy: 'pointOrder ASC',
+    );
+
+    if (pointMaps.isEmpty) {
+      // 如果没有 points，设置空列表
+      for (var record in records) {
+        record.points = [];
+      }
+      return;
+    }
+
+    // 3. 获取所有 point UIDs
+    final pointUids = pointMaps.map((m) => m['uid'] as String).toList();
+    final pointPlaceholders = List.filled(pointUids.length, '?').join(',');
+
+    // 4. 一次性查询所有 packets
+    final packetMaps = await db.query(
+      'DataInspectionPacket',
+      where:
+          'dataInspectionPointUId IN ($pointPlaceholders) AND (isDeleted IS NULL OR isDeleted = 0)',
+      whereArgs: pointUids,
+      orderBy: 'createDateTime ASC',
+    );
+
+    // 5. 按 pointUId 分组 packets
+    final Map<String, List<DataInspectionPacketEntity>> packetsMap = {};
+    for (var packetMap in packetMaps) {
+      final pointUid = packetMap['dataInspectionPointUId'] as String;
+      packetsMap.putIfAbsent(pointUid, () => []);
+      packetsMap[pointUid]!.add(DataInspectionPacketEntity.fromMap(packetMap));
+    }
+
+    // 6. 按 recordUId 分组 points，并附加 packets
+    final Map<String, List<DataInspectionPointEntity>> pointsMap = {};
+    for (var pointMap in pointMaps) {
+      final recordUid = pointMap['dataInspectionRecordUId'] as String;
+      final point = DataInspectionPointEntity.fromMap(pointMap);
+      point.packets = packetsMap[point.uid] ?? [];
+
+      pointsMap.putIfAbsent(recordUid, () => []);
+      pointsMap[recordUid]!.add(point);
+    }
+
+    // 7. 附加到 records
+    for (var record in records) {
+      record.points = pointsMap[record.uid] ?? [];
+    }
+  }
+
+  /// 优化的查询巡检记录方法（完整数据，使用预加载）
+  Future<List<DataInspectionRecordEntity>> queryDataInspectionRecords({
+    String? userCode,
+    DateTime? startTime,
+    DateTime? endTime,
+    String? searchKeyword,
+    int page = 0,
+    int pageSize = 20,
+  }) async {
+    return await queryDataInspectionRecordsBasic(
+      userCode: userCode,
+      startTime: startTime,
+      endTime: endTime,
+      searchKeyword: searchKeyword,
+      page: page,
+      pageSize: pageSize,
+      loadPoints: true, // 自动预加载
+    );
+  }
+
+  /// 分页查询巡检记录
+  Future<List<DataInspectionRecordEntity>> getDataInspectionRecordsPaged({
+    String? where,
+    List<dynamic>? whereArgs,
+    int page = 0,
+    int pageSize = 20,
+  }) async {
+    String finalWhere = 'dataStatus = 1';
+    List<dynamic> finalWhereArgs = [];
+
+    if (where != null && where.isNotEmpty) {
+      finalWhere = '$finalWhere AND ($where)';
+      finalWhereArgs.addAll(whereArgs ?? []);
+    }
+
+    final offset = page * pageSize;
+    final maps = await query(
+      'DataInspectionRecord',
+      where: finalWhere,
+      whereArgs: finalWhereArgs,
+      orderBy: 'inspectionTime DESC',
+      limit: pageSize,
+      offset: offset,
+    );
+    return maps.map((map) => DataInspectionRecordEntity.fromMap(map)).toList();
+  }
+
+  /// 获取巡检记录总数
+  Future<int> getDataInspectionRecordsCount({
+    String? userCode,
+    DateTime? startTime,
+    DateTime? endTime,
+    String? searchKeyword,
+  }) async {
+    final userCondition = buildUserCodeCondition(userCode);
+    final timeCondition = buildTimeRangeCondition(
+      timeColumn: 'inspectionTime',
+      startTime: startTime,
+      endTime: endTime,
+    );
+    final searchCondition = buildSearchCondition(searchKeyword);
+    final deleteCondition = buildisDeletedCondition();
+
+    final combined = combineConditions([
+      userCondition,
+      timeCondition,
+      searchCondition,
+      deleteCondition,
+      QueryCondition(where: 'dataStatus = 1', args: []),
+    ]);
+
+    final db = await database;
+    final result = await db.rawQuery(
+      'SELECT COUNT(*) as count FROM DataInspectionRecord WHERE ${combined.where}',
+      combined.args,
+    );
+
+    return Sqflite.firstIntValue(result) ?? 0;
+  }
+
+  /// 获取巡检测试点数据
+  Future<List<DataInspectionPointEntity>> getDataInspectionPointsById(
+      String strId) async {
+    var vPoints = await getDataInspectionPoints(
+      where:
+          'dataInspectionRecordUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
+      whereArgs: [strId],
+    );
+    for (var point in vPoints) {
+      point.packets = await getDataInspectionPackets(
+        where:
+            'dataInspectionPointUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
+        whereArgs: [point.uid],
+      );
+    }
+    return vPoints;
+  }
+
+  Future<List<DataInspectionPointEntity>> getDataInspectionPoints({
+    String? where,
+    List<dynamic>? whereArgs,
+  }) async {
+    final maps = await query(
+      'DataInspectionPoint',
+      where: where,
+      whereArgs: whereArgs,
+      orderBy: 'pointOrder ASC',
+    );
+    return maps.map((map) => DataInspectionPointEntity.fromMap(map)).toList();
+  }
+
+  /// 获取巡检包数据
+  Future<List<DataInspectionPacketEntity>> getDataInspectionPackets({
+    String? where,
+    List<dynamic>? whereArgs,
+  }) async {
+    final maps = await query(
+      'DataInspectionPacket',
+      where: where,
+      whereArgs: whereArgs,
+    );
+    return maps.map((map) => DataInspectionPacketEntity.fromMap(map)).toList();
+  }
+
+  Future<int> insertDataInspectionPacket(
+    DataInspectionPacketEntity entity,
+  ) async {
+    return await insert('DataInspectionPacket', entity.toMap(true));
+  }
+
+  Future<int> updateDataInspectionPacket(
+    DataInspectionPacketEntity entity,
+  ) async {
+    return await update(
+      'DataInspectionPacket',
+      entity.toMap(true),
+      where: 'uid = ?',
+      whereArgs: [entity.uid],
+    );
+  }
+
+  Future<int> deleteDataInspectionPacket(String uid) async {
+    return await delete(
+      'DataInspectionPacket',
+      where: 'uid = ?',
+      whereArgs: [uid],
+    );
+  }
+
+  /// 批量软删除巡检数据包
+  Future<void> deleteDataInspectionPackets(List<String> uids) async {
+    if (uids.isEmpty) return;
+
+    final db = await database;
+    final batch = db.batch();
+
+    for (var uid in uids) {
+      batch.update(
+        'DataInspectionPacket',
+        {'isDeleted': 1, 'updateDateTime': DateTime.now().toIso8601String()},
+        where: 'uid = ?',
+        whereArgs: [uid],
+      );
+    }
+
+    await batch.commit(noResult: true);
+  }
+
+  // ==================== 数据检查点相关 ====================
+
+  Future<int> insertDataInspectionPoint(
+    DataInspectionPointEntity entity,
+  ) async {
+    return await insert('DataInspectionPoint', entity.toMap(true));
+  }
+
+  Future<int> updateDataInspectionPoint(
+    DataInspectionPointEntity entity,
+  ) async {
+    return await update(
+      'DataInspectionPoint',
+      entity.toMap(true),
+      where: 'uid = ?',
+      whereArgs: [entity.uid],
+    );
+  }
+
+  Future<int> deleteDataInspectionPoint(String uid) async {
+    return await delete(
+      'DataInspectionPoint',
+      where: 'uid = ?',
+      whereArgs: [uid],
+    );
+  }
+
+  // ==================== 数据检查记录相关 ====================
+
+  Future<int> insertDataInspectionRecord(
+    DataInspectionRecordEntity entity,
+  ) async {
+    return await insert('DataInspectionRecord', entity.toMap(true));
+  }
+
+  Future<int> updateDataInspectionRecord(
+    DataInspectionRecordEntity entity,
+  ) async {
+    return await update(
+      'DataInspectionRecord',
+      entity.toMap(true),
+      where: 'uid = ?',
+      whereArgs: [entity.uid],
+    );
+  }
+
+  Future<bool> updateInspectionStatus(String uid, int status) async {
+    debugPrint("更新巡检记录状态: uid=$uid, status=$status");
+    return await update(
+          'DataInspectionRecord',
+          {
+            'dataStatus': status,
+            'updateDateTime': DateTime.now().toIso8601String(),
+          },
+          where: 'uid = ?',
+          whereArgs: [uid],
+        ) >
+        0;
+  }
+
+  Future<int> deleteDataInspectionRecord(String uid) async {
+    return await delete(
+      'DataInspectionRecord',
+      where: 'uid = ?',
+      whereArgs: [uid],
+    );
+  }
+
+  /// 批量软删除巡检记录
+  Future<void> deleteDataInspectionRecords(List<String> uids) async {
+    if (uids.isEmpty) return;
+
+    final db = await database;
+    final batch = db.batch();
+
+    for (var uid in uids) {
+      batch.update(
+        'DataInspectionRecord',
+        {'isDeleted': 1, 'updateDateTime': DateTime.now().toIso8601String()},
+        where: 'uid = ?',
+        whereArgs: [uid],
+      );
+    }
+
+    await batch.commit(noResult: true);
+  }
+
+  /// 软删除巡检记录及相关数据（事务处理）
+  Future<void> deleteInspectionWithTransaction(String inspectionId) async {
+    final db = await database;
+
+    await db.transaction((txn) async {
+      final now = DateTime.now().toIso8601String();
+
+      // 1. 获取所有测试点
+      final testPoints = await txn.query(
+        'DataInspectionPoint',
+        columns: ['uid'],
+        where: 'dataInspectionRecordUId = ?',
+        whereArgs: [inspectionId],
+      );
+
+      // 2. 软删除所有测试数据
+      for (var point in testPoints) {
+        await txn.update(
+          'DataInspectionPacket',
+          {'isDeleted': 1, 'updateDateTime': now},
+          where: 'dataInspectionPointUId = ?',
+          whereArgs: [point['uid']],
+        );
+      }
+
+      // 3. 软删除所有测试点
+      await txn.update(
+        'DataInspectionPoint',
+        {'isDeleted': 1, 'updateDateTime': now},
+        where: 'dataInspectionRecordUId = ?',
+        whereArgs: [inspectionId],
+      );
+
+      // 4. 软删除巡检记录
+      await txn.update(
+        'DataInspectionRecord',
+        {'isDeleted': 1, 'updateDateTime': now},
+        where: 'uid = ?',
+        whereArgs: [inspectionId],
+      );
+    });
+  }
+
+  // ==================== 巡检相关辅助方法 ====================
+
+  /// 获取最近一次状态为0的巡检记录（未完成的）
+  Future<Map<String, dynamic>?> getLastUnfinishedInspection() async {
+    try {
+      final maps = await query(
+        'DataInspectionRecord',
+        where: 'dataStatus = 0 AND (isDeleted IS NULL OR isDeleted = 0)',
+        orderBy: 'createDateTime DESC',
+        limit: 1,
+      );
+
+      if (maps.isNotEmpty) {
+        return maps.first;
+      }
+      return null;
+    } catch (e) {
+      debugPrint("获取未完成巡检记录失败: $e");
+      return null;
+    }
+  }
+
+  /// 获取巡检的测试点列表
+  Future<List<Map<String, dynamic>>?> getTestPointsForInspection(
+    String inspectionId,
+  ) async {
+    try {
+      final maps = await query(
+        'DataInspectionPoint',
+        where:
+            'dataInspectionRecordUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
+        whereArgs: [inspectionId],
+        orderBy: 'pointOrder ASC',
+      );
+
+      return maps;
+    } catch (e) {
+      debugPrint("获取测试点失败: $e");
+      return null;
+    }
+  }
+
+  /// 获取测试点的测试数据
+  Future<List<Map<String, dynamic>>?> getTestDataForPoint(
+    String testPointId,
+  ) async {
+    try {
+      final maps = await query(
+        'DataInspectionPacket',
+        where:
+            'dataInspectionPointUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
+        whereArgs: [testPointId],
+        orderBy: 'createDateTime ASC',
+      );
+
+      return maps;
+    } catch (e) {
+      debugPrint("获取测试数据失败: $e");
+      return null;
+    }
+  }
+
+  /// 更新巡检信息（基础方法）
+  Future<int> updateInspection(
+    String inspectionId,
+    Map<String, dynamic> data,
+  ) async {
+    try {
+      data['updateDateTime'] = DateTime.now().toIso8601String();
+      return await update(
+        'DataInspectionRecord',
+        data,
+        where: 'uid = ?',
+        whereArgs: [inspectionId],
+      );
+    } catch (e) {
+      debugPrint("更新巡检信息失败: $e");
+      throw Exception("更新巡检信息失败: $e");
+    }
+  }
+
+  /// 归档旧的巡检记录
+  Future<int> archiveOldInspectionRecords({
+    int days = 90,
+    bool hardDelete = false,
+  }) async {
+    final db = await database;
+    final cutoffDate = DateTime.now().subtract(Duration(days: days));
+    final cutoffTime = cutoffDate.toIso8601String();
+
+    if (hardDelete) {
+      final records = await db.query(
+        'DataInspectionRecord',
+        columns: ['uid'],
+        where: 'inspectionTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
+        whereArgs: [cutoffTime],
+      );
+
+      int deletedCount = 0;
+      for (var record in records) {
+        final uid = record['uid'] as String;
+        await _hardDeleteInspectionRecord(uid);
+        deletedCount++;
+      }
+
+      return deletedCount;
+    } else {
+      return await db.update(
+        'DataInspectionRecord',
+        {'isDeleted': 1, 'updateDateTime': DateTime.now().toIso8601String()},
+        where: 'inspectionTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
+        whereArgs: [cutoffTime],
+      );
+    }
+  }
+
+  /// 硬删除巡检记录及其关联数据
+  Future<void> _hardDeleteInspectionRecord(String inspectionId) async {
+    final db = await database;
+
+    await db.transaction((txn) async {
+      final testPoints = await txn.query(
+        'DataInspectionPoint',
+        columns: ['uid'],
+        where: 'dataInspectionRecordUId = ?',
+        whereArgs: [inspectionId],
+      );
+
+      for (var point in testPoints) {
+        await txn.delete(
+          'DataInspectionPacket',
+          where: 'dataInspectionPointUId = ?',
+          whereArgs: [point['uid']],
+        );
+      }
+
+      await txn.delete(
+        'DataInspectionPoint',
+        where: 'dataInspectionRecordUId = ?',
+        whereArgs: [inspectionId],
+      );
+
+      await txn.delete(
+        'DataInspectionRecord',
+        where: 'uid = ?',
+        whereArgs: [inspectionId],
+      );
+    });
+  }
+
+  /// 优化：批量查询指定 UIDs 的巡检记录
+  Future<List<DataInspectionRecordEntity>> getInspectionRecordsByUids(
+      List<String> uids,
+      {bool loadPoints = true}) async {
+    if (uids.isEmpty) return [];
+
+    final db = await database;
+    final placeholders = List.filled(uids.length, '?').join(',');
+
+    final recordMaps = await db.query(
+      'DataInspectionRecord',
+      where: 'uid IN ($placeholders)',
+      whereArgs: uids,
+    );
+
+    final records =
+        recordMaps.map((m) => DataInspectionRecordEntity.fromMap(m)).toList();
+
+    if (loadPoints && records.isNotEmpty) {
+      await _batchLoadInspectionPointsAndPackets(records);
+    }
+
+    return records;
+  }
+
+  /// 标记巡检记录为已同步
+  Future<int> markInspectionRecordAsSynced(
+    String uid,
+    String? serverupdateDateTime,
+  ) async {
+    await update(
+      'DataInspectionRecord',
+      {
+        'syncStatus': 1,
+        'updateDateTime': DateTime.now().toIso8601String(),
+      },
+      where: 'uid = ?',
+      whereArgs: [uid],
+    );
+    return 0;
+  }
+
+  /// 修改：从服务器同步一批巡检数据到本地
+  Future<void> syncInspectionRecordsFromServer(
+      List<DataInspectionRecordEntity> records) async {
+    if (records.isEmpty) return;
+    final db = await database;
+    await db.transaction((txn) async {
+      for (var record in records) {
+        await _syncSingleInspectionRecordWithTxn(
+            txn, record, record.points ?? []);
+      }
+    });
+  }
+
+  Future<void> _syncSingleInspectionRecordWithTxn(
+      Transaction txn,
+      DataInspectionRecordEntity record,
+      List<DataInspectionPointEntity> points) async {
+    final existing = await txn.query('DataInspectionRecord',
+        where: 'uid = ?', whereArgs: [record.uid]);
+    final recordMap = record.toMap(true)..['syncStatus'] = 1;
+
+    if (existing.isNotEmpty) {
+      await txn.update('DataInspectionRecord', recordMap,
+          where: 'uid = ?', whereArgs: [record.uid]);
+      final oldPoints = await txn.query('DataInspectionPoint',
+          columns: ['uid'],
+          where: 'dataInspectionRecordUId = ?',
+          whereArgs: [record.uid]);
+      for (var point in oldPoints) {
+        await txn.delete('DataInspectionPacket',
+            where: 'dataInspectionPointUId = ?', whereArgs: [point['uid']]);
+      }
+      await txn.delete('DataInspectionPoint',
+          where: 'dataInspectionRecordUId = ?', whereArgs: [record.uid]);
+    } else {
+      await txn.insert('DataInspectionRecord', recordMap);
+    }
+
+    for (var point in points) {
+      await txn.insert('DataInspectionPoint', point.toMap(true));
+      if (point.packets != null) {
+        for (var packet in point.packets!) {
+          await txn.insert('DataInspectionPacket', packet.toMap(true));
+        }
+      }
+    }
+  }
+
+  /// 从服务器同步巡检数据到本地（覆盖策略）
+  Future<void> syncInspectionRecordFromServer(
+    DataInspectionRecordEntity record,
+    List<DataInspectionPointEntity> points,
+  ) async {
+    final db = await database;
+
+    await db.transaction((txn) async {
+      // 检查本地是否存在
+      final existing = await txn.query(
+        'DataInspectionRecord',
+        where: 'uid = ?',
+        whereArgs: [record.uid],
+      );
+
+      if (existing.isNotEmpty) {
+        // 更新记录
+        await txn.update(
+          'DataInspectionRecord',
+          {
+            ...record.toMap(true),
+            'syncStatus': 1,
+            'updateDateTime': DateTime.now().toIso8601String(),
+          },
+          where: 'uid = ?',
+          whereArgs: [record.uid],
+        );
+
+        // 删除旧的关联数据
+        final oldPoints = await txn.query(
+          'DataInspectionPoint',
+          columns: ['uid'],
+          where: 'dataInspectionRecordUId = ?',
+          whereArgs: [record.uid],
+        );
+
+        for (var point in oldPoints) {
+          await txn.delete(
+            'DataInspectionPacket',
+            where: 'dataInspectionPointUId = ?',
+            whereArgs: [point['uid']],
+          );
+        }
+
+        await txn.delete(
+          'DataInspectionPoint',
+          where: 'dataInspectionRecordUId = ?',
+          whereArgs: [record.uid],
+        );
+      } else {
+        // 插入新记录
+        await txn.insert('DataInspectionRecord', {
+          ...record.toMap(true),
+          'syncStatus': 1,
+          'updateDateTime': DateTime.now().toIso8601String(),
+        });
+      }
+
+      // 插入新的 points 和 packets
+      for (var point in points) {
+        await txn.insert('DataInspectionPoint', point.toMap(true));
+
+        if (point.packets != null) {
+          for (var packet in point.packets!) {
+            await txn.insert('DataInspectionPacket', packet.toMap(true));
+          }
+        }
+      }
+    });
+  }
+
+  /// 处理服务器端删除的巡检记录（本地也标记删除）
+  Future<void> syncDeletedInspectionRecords(List<String> deletedUids) async {
+    if (deletedUids.isEmpty) return;
+
+    final db = await database;
+    final batch = db.batch();
+    final now = DateTime.now().toIso8601String();
+
+    for (var uid in deletedUids) {
+      batch.update(
+        'DataInspectionRecord',
+        {'isDeleted': 1, 'updateDateTime': now},
+        where: 'uid = ?',
+        whereArgs: [uid],
+      );
+    }
+
+    await batch.commit(noResult: true);
   }
 }

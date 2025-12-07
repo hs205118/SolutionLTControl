@@ -36,7 +36,7 @@ class DatabaseDataStorage implements BaseDataStorage {
         String strRecordUId = data.connectionId;
         RawDataCollectionRecordEntity curRecord = RawDataCollectionRecordEntity(
             uid: strRecordUId,
-            userName: userProvider.userCode,
+            userCode: userProvider.userCode,
             version: 0,
             //刚新建
             dataStatus: 0,
@@ -75,7 +75,7 @@ class DatabaseDataStorage implements BaseDataStorage {
         String strRecordUId = data.deviceGroupId;
         DataCollectionRecordEntity curRecord = DataCollectionRecordEntity(
             uid: strRecordUId,
-            userName: userProvider.userCode,
+            userCode: userProvider.userCode,
             version: 0,
             //刚新建
             dataStatus: 0,
@@ -138,7 +138,7 @@ class DatabaseDataStorage implements BaseDataStorage {
     String strInspectionUId = const Uuid().v4();
     DataInspectionRecordEntity curRecord = DataInspectionRecordEntity(
       uid: strInspectionUId,
-      userName: userProvider.userCode,
+      userCode: userProvider.userCode,
       version: 0,
       //新建
       dataStatus: 0,
@@ -188,8 +188,8 @@ class DatabaseDataStorage implements BaseDataStorage {
   }
 
   @override
-  Future<int> transferAnonymousDataToUser(String userName) async {
-    return await _db.transferAnonymousDataToUser(userName);
+  Future<int> transferAnonymousDataToUser(String userCode) async {
+    return await _db.transferAnonymousDataToUser(userCode);
   }
 
   // 获取最近一次状态为0的巡检记录

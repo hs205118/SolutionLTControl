@@ -63,14 +63,14 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
 
   // 抽象方法 - 子类必须实现
   Future<int> getRecordsCount({
-    String? userName,
+    String? userCode,
     DateTime? startTime,
     DateTime? endTime,
     String? searchKeyword,
   });
 
   Future<List<T>> queryRecordsPaginated({
-    String? userName,
+    String? userCode,
     DateTime? startTime,
     DateTime? endTime,
     String? searchKeyword,
@@ -140,7 +140,7 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
   }
 
   Future<void> queryData({bool isRefresh = true}) async {
-    final userName = context.read<UserProvider>().username;
+    final userCode = context.read<UserProvider>().userCode;
 
     if (isRefresh) {
       setState(() {
@@ -157,7 +157,7 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
     try {
       if (isRefresh) {
         totalCount = await getRecordsCount(
-          userName: userName,
+          userCode: userCode,
           startTime: startTime,
           endTime: endTime,
           searchKeyword: searchController.text.trim().isEmpty
@@ -167,7 +167,7 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
       }
 
       final results = await queryRecordsPaginated(
-        userName: userName,
+        userCode: userCode,
         startTime: startTime,
         endTime: endTime,
         searchKeyword: searchController.text.trim().isEmpty

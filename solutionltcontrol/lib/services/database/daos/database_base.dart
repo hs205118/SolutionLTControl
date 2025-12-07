@@ -48,7 +48,7 @@ class DatabaseBase {
         mtName TEXT,
         uniteCode INTEGER,
         uniteName TEXT,
-        userName TEXT,
+        userCode TEXT,
         dataStatus INTEGER DEFAULT 0,
         syncStatus INTEGER DEFAULT 0
       )
@@ -77,7 +77,7 @@ class DatabaseBase {
         isDeleted INTEGER DEFAULT 0,
         version INTEGER DEFAULT 0,
         showName TEXT,
-        userName TEXT,
+        userCode TEXT,
         dataStatus INTEGER DEFAULT 0,
         syncStatus INTEGER DEFAULT 0
       )
@@ -104,7 +104,7 @@ class DatabaseBase {
         updateDateTime TEXT,
         isDeleted INTEGER DEFAULT 0,
         version INTEGER DEFAULT 0,
-        userName TEXT,
+        userCode TEXT,
         photo BLOB,
         inspectionTime TEXT,
         location TEXT,
@@ -163,7 +163,7 @@ class DatabaseBase {
         recordCount INTEGER,
         status TEXT,
         errorMessage TEXT,
-        userName TEXT,
+        userCode TEXT,
         deviceId TEXT,
         durationMs INTEGER,
         details TEXT
@@ -179,7 +179,7 @@ class DatabaseBase {
         isDeleted INTEGER DEFAULT 0,
         tableName TEXT,
         lastSyncTime TEXT,
-        userName TEXT,
+        userCode TEXT,
         syncType TEXT
       )
     ''');
@@ -196,7 +196,7 @@ class DatabaseBase {
     ''');
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_collection_record_user 
-      ON DataCollectionRecord(userName)
+      ON DataCollectionRecord(userCode)
     ''');
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_collection_record_sync 
@@ -216,7 +216,7 @@ class DatabaseBase {
     ''');
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_raw_collection_record_user 
-      ON RawDataCollectionRecord(userName)
+      ON RawDataCollectionRecord(userCode)
     ''');
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_raw_collection_record_sync 
@@ -236,7 +236,7 @@ class DatabaseBase {
     ''');
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_inspection_record_user 
-      ON DataInspectionRecord(userName)
+      ON DataInspectionRecord(userCode)
     ''');
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_inspection_record_sync 
@@ -262,7 +262,7 @@ class DatabaseBase {
     ''');
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_sync_log_user 
-      ON SyncLog(userName)
+      ON SyncLog(userCode)
     ''');
 
     // SyncVersion indexes
@@ -331,10 +331,10 @@ class DatabaseBase {
     return await db.delete(tableName, where: where, whereArgs: whereArgs);
   }
 
-  /// 用户登录时，将未登录用户（userName为空）的数据转移到当前用户
-  Future<int> transferAnonymousDataToUser(String userName) async {
-    if (userName.isEmpty) {
-      //throw ArgumentError('userName 不能为空');
+  /// 用户登录时，将未登录用户（uuserCode为空）的数据转移到当前用户
+  Future<int> transferAnonymousDataToUser(String userCode) async {
+    if (userCode.isEmpty) {
+      //throw ArgumentError('userCode 不能为空');
       return 0;
     }
 
@@ -346,10 +346,10 @@ class DatabaseBase {
       final collectionCount = await txn.update(
         'DataCollectionRecord',
         {
-          'userName': userName,
+          'userCode': userCode,
           'updateDateTime': DateTime.now().toIso8601String(),
         },
-        where: 'userName IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
+        where: 'userCode IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
       );
       totalTransferred += collectionCount;
 
@@ -357,10 +357,10 @@ class DatabaseBase {
       final rawCollectionCount = await txn.update(
         'RawDataCollectionRecord',
         {
-          'userName': userName,
+          'userCode': userCode,
           'updateDateTime': DateTime.now().toIso8601String(),
         },
-        where: 'userName IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
+        where: 'userCode IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
       );
       totalTransferred += rawCollectionCount;
 
@@ -368,15 +368,15 @@ class DatabaseBase {
       final inspectionCount = await txn.update(
         'DataInspectionRecord',
         {
-          'userName': userName,
+          'userCode': userCode,
           'updateDateTime': DateTime.now().toIso8601String(),
         },
-        where: 'userName IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
+        where: 'userCode IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
       );
       totalTransferred += inspectionCount;
     });
 
-    debugPrint('已将 $totalTransferred 条匿名记录转移到用户: $userName');
+    debugPrint('已将 $totalTransferred 条匿名记录转移到用户: $userCode');
     return totalTransferred;
   }
 

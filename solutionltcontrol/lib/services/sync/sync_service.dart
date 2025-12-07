@@ -310,7 +310,7 @@ class SyncService extends UserAwareProvider {
 
       // 下载数据采集记录
       await _downloadTable<DataCollectionRecordEntity>(
-        userName: strUserCode,
+        userCode: strUserCode,
         tableName: 'DataCollectionRecord',
         downloadRecords: (lastSyncTime, page, pageSize) =>
             _apiClient.downloadCollectionRecords(
@@ -330,7 +330,7 @@ class SyncService extends UserAwareProvider {
 
       // 下载原始数据采集记录
       await _downloadTable<RawDataCollectionRecordEntity>(
-        userName: strUserCode,
+        userCode: strUserCode,
         tableName: 'RawDataCollectionRecord',
         downloadRecords: (lastSyncTime, page, pageSize) =>
             _apiClient.downloadRawCollectionRecords(
@@ -350,7 +350,7 @@ class SyncService extends UserAwareProvider {
 
       // 下载巡检记录
       await _downloadTable<DataInspectionRecordEntity>(
-        userName: strUserCode,
+        userCode: strUserCode,
         tableName: 'DataInspectionRecord',
         downloadRecords: (lastSyncTime, page, pageSize) =>
             _apiClient.downloadInspectionRecords(
@@ -606,7 +606,7 @@ class SyncService extends UserAwareProvider {
       debugPrint('[SyncService] 开始从服务器下载数据...');
 
       await _downloadTable<DataCollectionRecordEntity>(
-        userName: strUserCode,
+        userCode: strUserCode,
         tableName: 'DataCollectionRecord',
         downloadRecords: (lastSyncTime, page, pageSize) =>
             _apiClient.downloadCollectionRecords(
@@ -618,7 +618,7 @@ class SyncService extends UserAwareProvider {
       );
 
       await _downloadTable<RawDataCollectionRecordEntity>(
-        userName: strUserCode,
+        userCode: strUserCode,
         tableName: 'RawDataCollectionRecord',
         downloadRecords: (lastSyncTime, page, pageSize) =>
             _apiClient.downloadRawCollectionRecords(
@@ -631,7 +631,7 @@ class SyncService extends UserAwareProvider {
       );
 
       await _downloadTable<DataInspectionRecordEntity>(
-        userName: strUserCode,
+        userCode: strUserCode,
         tableName: 'DataInspectionRecord',
         downloadRecords: (lastSyncTime, page, pageSize) =>
             _apiClient.downloadInspectionRecords(
@@ -650,7 +650,7 @@ class SyncService extends UserAwareProvider {
 
   /// 通用下载表数据的模板方法
   Future<void> _downloadTable<T>({
-    required String userName,
+    required String userCode,
     required String tableName,
     required Future<dynamic> Function(
             String? lastSyncTime, int page, int pageSize)
@@ -708,8 +708,7 @@ class SyncService extends UserAwareProvider {
               tableName: tableName,
               syncType: 'Download',
               syncTime: recordTime,
-              recordCount: totalDownloaded,
-              userName: _userProvider.userCode,
+              userCode: _userProvider.userCode!,
             );
             lastSyncTime = recordTime;
           }
@@ -784,8 +783,7 @@ class SyncService extends UserAwareProvider {
           tableName: 'DeletedRecords',
           syncType: 'Download',
           syncTime: DateTime.now(),
-          recordCount: totalDeleted,
-          userName: _userProvider.userCode,
+          userCode: _userProvider.userCode!,
         );
       }
 

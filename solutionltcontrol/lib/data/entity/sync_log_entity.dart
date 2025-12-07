@@ -10,7 +10,7 @@ class SyncLogEntity extends BaseEntity {
   int recordCount;
   String status; // Success / Failed / Partial
   String? errorMessage;
-  String? userName;
+  String? userCode;
   String? deviceId;
   int durationMs;
   String? details;
@@ -23,7 +23,7 @@ class SyncLogEntity extends BaseEntity {
     required this.recordCount,
     required this.status,
     this.errorMessage,
-    this.userName,
+    this.userCode,
     this.deviceId,
     required this.durationMs,
     this.details,
@@ -39,7 +39,7 @@ class SyncLogEntity extends BaseEntity {
       'recordCount': recordCount,
       'status': status,
       'errorMessage': errorMessage,
-      'userName': userName,
+      'userCode': userCode,
       'deviceId': deviceId,
       'durationMs': durationMs,
       'details': details,
@@ -55,7 +55,7 @@ class SyncLogEntity extends BaseEntity {
     recordCount = map['recordCount'];
     status = map['status'];
     errorMessage = map['errorMessage'];
-    userName = map['userName'];
+    userCode = map['userCode'];
     deviceId = map['deviceId'];
     durationMs = map['durationMs'];
     details = map['details'];
@@ -78,7 +78,7 @@ class SyncLogEntity extends BaseEntity {
       recordCount: (map['recordCount'] as num?)?.toInt() ?? 0,
       status: (map['status'] as String?) ?? '',
       errorMessage: map['errorMessage'] as String?,
-      userName: map['userName'] as String?,
+      userCode: map['userCode'] as String?,
       deviceId: map['deviceId'] as String?,
       durationMs: (map['durationMs'] as num?)?.toInt() ?? 0,
       details: map['details'] as String?,

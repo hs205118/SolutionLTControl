@@ -120,8 +120,8 @@ class SyncLogDetailPage extends StatelessWidget {
               DateFormat('yyyy-MM-dd HH:mm:ss').format(log.syncTime),
             ),
             _buildInfoRow('耗时', log.getFormattedDuration()),
-            if (log.userName != null && log.userName!.isNotEmpty)
-              _buildInfoRow('用户', log.userName!),
+            if (log.userCode != null && log.userCode!.isNotEmpty)
+              _buildInfoRow('用户', log.userCode!),
             if (log.deviceId != null && log.deviceId!.isNotEmpty)
               _buildInfoRow('设备ID', log.deviceId!),
           ],
@@ -335,7 +335,7 @@ class SyncLogDetailPage extends StatelessWidget {
     buffer.writeln(
         '同步时间: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(log.syncTime)}');
     buffer.writeln('耗时: ${log.getFormattedDuration()}');
-    if (log.userName != null) buffer.writeln('用户: ${log.userName}');
+    if (log.userCode != null) buffer.writeln('用户: ${log.userCode}');
     if (log.deviceId != null) buffer.writeln('设备ID: ${log.deviceId}');
     if (log.details != null) buffer.writeln('详情: ${log.details}');
     if (log.errorMessage != null) buffer.writeln('错误: ${log.errorMessage}');
