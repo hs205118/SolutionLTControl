@@ -1,9 +1,11 @@
 import 'package:solutionltcontrol/data/entity/sync_log_entity.dart';
 import 'package:solutionltcontrol/services/database/daos/database_base.dart';
+import 'package:solutionltcontrol/services/database/daos/database_table_helper.dart';
 import 'package:solutionltcontrol/services/database/daos/query_helper.dart';
 import 'package:sqflite/sqflite.dart';
 
-mixin SyncLogDaoMixin on DatabaseBase implements QueryBuilderMixin {
+mixin SyncLogDaoMixin on DatabaseBase
+    implements QueryBuilderMixin, DatabaseTableHelper {
   /// 查询同步日志
   Future<List<SyncLogEntity>> querySyncLogs({
     DateTime? startTime,

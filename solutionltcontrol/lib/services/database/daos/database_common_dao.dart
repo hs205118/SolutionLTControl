@@ -1,7 +1,9 @@
 import 'package:solutionltcontrol/services/database/daos/database_base.dart';
+import 'package:solutionltcontrol/services/database/daos/database_table_helper.dart';
 import 'package:solutionltcontrol/services/database/daos/query_helper.dart';
 
-mixin DatabaseCommonDaoMixin on DatabaseBase implements QueryBuilderMixin {
+mixin DatabaseCommonDaoMixin on DatabaseBase
+    implements QueryBuilderMixin, DatabaseTableHelper {
   /// 新增：批量将记录标记为已同步（通常用于删除操作后）
   Future<void> markRecordsAsSynced(List<String> uids) async {
     if (uids.isEmpty) return;
