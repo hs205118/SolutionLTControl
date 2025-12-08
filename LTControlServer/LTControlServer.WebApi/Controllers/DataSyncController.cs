@@ -320,10 +320,7 @@ public class DataSyncController : ApiController
             var existingRecords = _dataInspectionRecordService
             .Query(p => p.UId != null && ids.Contains(p.UId), o => o.Id)
                 .ToList();
-            var existingRecords333 = _dataInspectionPointService
-           .Query(p => !p.IsDeleted, o => o.Id);
-            var vv =  _dataInspectionPointService.Query(s => s.DataInspectionRecordUId != null, o => o.Id)
-            .ToList();
+
             var existingPoints = _dataInspectionPointService
                 .Query(p => p.DataInspectionRecordUId != null && ids.Contains(p.DataInspectionRecordUId), o => o.Id)
                 ?.ToList();
@@ -475,6 +472,16 @@ public class DataSyncController : ApiController
         ,Action<SyncUploadResponse> actionRun)
     {
         string strUserName = User?.Identity?.Name ?? string.Empty;
+        if(strUserName == string.Empty)
+        {
+            SyncUploadResponse curResponseRet = new SyncUploadResponse() 
+            {
+                Success = false,
+                Message = "Not login"
+            };
+            return ReturnJson(curResponseRet);
+        }
+
         var stopwatch = Stopwatch.StartNew();
         var syncLog = CreateSyncLog("Upload", strTableName, strUserName, strDeviceId);
         SyncUploadResponse curResponse = new SyncUploadResponse() { };
@@ -517,7 +524,126 @@ public class DataSyncController : ApiController
     #endregion
     #endregion
 
+    #region 下载数据
 
+    #region DownloadCommon
+    private HttpResponseMessage DownloadCommon<TDto>(
+        IServiceBaseCommon<TDto> service
+        ,DateTime? lastSyncTime
+        , int nMaxQty = 100)
+        where TDto : BaseSyncDto
+    {
+        string strUserCode = User?.Identity?.Name ?? string.Empty;
+        #region 需要先登录
+        {
+            if (strUserCode == string.Empty)
+            {
+                SyncDownloadResponse<TDto> curResponseRet = new SyncDownloadResponse<TDto>()
+                {
+                    Success = false,
+                    Message = "Not login"
+                };
+                return ReturnJson(curResponseRet);
+            }
+        }
+        #endregion
+
+        Expression<Func<TDto, bool>> whereExp = s => !s.IsDeleted;
+
+        #region 过滤
+        if (lastSyncTime != null && lastSyncTime.HasValue)
+        {
+            var currentExp = whereExp;
+            whereExp = s => currentExp.Compile()(s) &&
+                s.ServerUpdateTime > lastSyncTime;
+        }
+
+        // 用户过滤（如果提供）
+        {
+            var currentExp = whereExp;
+            whereExp = s => currentExp.Compile()(s) &&
+                (s.UserCode == strUserCode);
+        }
+        #endregion
+
+        var vData = service.Query(whereExp, s => s.ServerUpdateTime)
+                 .Take(10)
+                    .ToList();
+        SyncDownloadResponse<TDto> curResponseRet = new SyncDownloadResponse<TDto>()
+        {
+            Success = true,
+            TotalCount = (vData==null)?0: vData.Count,
+            Message = "No records found",
+            Data = vData
+        };
+        return ReturnJson(curResponseRet);
+    }
+    #endregion
+
+    #region DownloadCollectionPackets
+    [HttpPost]
+    [Route("collectionPackets/download")]
+    public HttpResponseMessage DownloadCollectionPackets([FromBody] SyncDownloadRequest request)
+    {
+        return DownloadCommon(_dataCollectionPacketService, request.LastSyncTime);
+    }
+    #endregion
+
+    #region DownloadCollectionRecords
+    [HttpPost]
+    [Route("collectionRecords/download")]
+    public HttpResponseMessage DownloadCollectionRecords([FromBody] SyncDownloadRequest request)
+    {
+        return DownloadCommon(_dataCollectionRecordService, request.LastSyncTime);
+    }
+    #endregion
+
+    #region DownloadRawCollectionPackets
+    [HttpPost]
+    [Route("rawCollectionPackets/download")]
+    public HttpResponseMessage DownloadRawCollectionPackets([FromBody] SyncDownloadRequest request)
+    {
+        return DownloadCommon(_rawDataCollectionPacketService, request.LastSyncTime);
+    }
+    #endregion
+
+    #region DownloadRawCollectionRecords
+    [HttpPost]
+    [Route("rawCollectionRecords/download")]
+    public HttpResponseMessage DownloadRawCollectionRecords([FromBody] SyncDownloadRequest request)
+    {
+        return DownloadCommon(_rawDataCollectionRecordService, request.LastSyncTime);
+    }
+    #endregion
+
+    #region DownloadDataInspectionPackets
+    [HttpPost]
+    [Route("inspectionPackets/download")]
+    public HttpResponseMessage DownloadDataInspectionPackets([FromBody] SyncDownloadRequest request)
+    {
+        return DownloadCommon(_dataInspectionPacketService, request.LastSyncTime);
+    }
+    #endregion
+
+    #region DownloadDataInspectionPoints
+    [HttpPost]
+    [Route("inspectionPoints/download")]
+    public HttpResponseMessage DownloadDataInspectionPoints([FromBody] SyncDownloadRequest request)
+    {
+        return DownloadCommon(_dataInspectionPointService, request.LastSyncTime);
+    }
+    #endregion
+
+    #region DownloadDataInspectionRecords
+    [HttpPost]
+    [Route("inspectionRecords/download")]
+    public HttpResponseMessage DownloadDataInspectionRecords([FromBody] SyncDownloadRequest request)
+    {
+        return DownloadCommon(_dataInspectionRecordService, request.LastSyncTime);
+    }
+    #endregion
+
+    #endregion
 
 
 
@@ -581,7 +707,7 @@ public class DataSyncController : ApiController
                 var userName = request.UserName;
                 var currentExp = whereExp;
                 whereExp = s => currentExp.Compile()(s) &&
-                    (s.UserName == userName || string.IsNullOrEmpty(s.UserName));
+                    (s.UserCode == userName || string.IsNullOrEmpty(s.UserCode));
             }
 
             // 附加过滤条件
@@ -661,26 +787,7 @@ public class DataSyncController : ApiController
     /// <summary>
     /// 下载数据采集记录（增量同步）
     /// </summary>
-    [HttpPost]
-    [Route("collection/download")]
-    public HttpResponseMessage DownloadCollectionRecords([FromBody] SyncDownloadRequest request)
-    {
-        return DownloadData(
-            _dataCollectionRecordService,
-            "DataCollectionRecord",
-            request,
-            loadRelatedData: records =>
-            {
-                // 加载关联的 Packets
-                foreach (var record in records)
-                {
-                    record.Packets = _dataCollectionPacketService.Query(
-                        p => p.DataCollectionRecordUId == record.UId && !p.IsDeleted,
-                        o => o.CreateDateTime);
-                }
-                return records;
-            });
-    }
+    
 
     
 
@@ -800,7 +907,7 @@ public class DataSyncController : ApiController
             {
                 var uName = userName;
                 whereExp = s => !s.IsDeleted &&
-                    (s.UserName == uName || string.IsNullOrEmpty(s.UserName));
+                    (s.UserCode == uName || string.IsNullOrEmpty(s.UserCode));
             }
 
             var allRecords = service.Query(whereExp, o => o.Id);
