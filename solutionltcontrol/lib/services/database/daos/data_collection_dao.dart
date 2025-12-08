@@ -1,13 +1,16 @@
 import 'package:flutter/foundation.dart';
+import 'package:solutionltcontrol/data/entity/base_sync_entity.dart';
 import 'package:solutionltcontrol/data/entity/data_collection_packet_entity.dart';
 import 'package:solutionltcontrol/data/entity/data_collection_record_entity.dart';
 import 'package:solutionltcontrol/services/api/upload_response.dart';
+import 'package:solutionltcontrol/services/database/daos/database_table_helper.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'database_base.dart';
 import 'query_helper.dart';
 
-mixin DataCollectionDaoMixin on DatabaseBase implements QueryBuilderMixin {
+mixin DataCollectionDaoMixin on DatabaseBase
+    implements QueryBuilderMixin, DatabaseTableHelper {
   /// 分页获取未同步的数据采集记录（排除指定 UIDs）
   Future<List<DataCollectionRecordEntity>> getUnsyncedCollectionRecordsPaged(
     String? userCode, {
@@ -525,87 +528,13 @@ mixin DataCollectionDaoMixin on DatabaseBase implements QueryBuilderMixin {
   }
 
   /// 修改：从服务器同步一批数据到本地（覆盖策略）
-  Future<void> syncCollectionRecordsFromServer(
-      List<DataCollectionRecordEntity> records) async {
-    if (records.isEmpty) return;
-    final db = await database;
-    await db.transaction((txn) async {
-      for (var record in records) {
-        await _syncSingleCollectionRecordWithTxn(
-            txn, record, record.packets ?? []);
-      }
-    });
-  }
-
-  Future<void> _syncSingleCollectionRecordWithTxn(
-      Transaction txn,
-      DataCollectionRecordEntity record,
-      List<DataCollectionPacketEntity> packets) async {
-    final existing = await txn.query('DataCollectionRecord',
-        where: 'uid = ?', whereArgs: [record.uid]);
-    final recordMap = record.toMap(true)..['syncStatus'] = 1;
-
-    if (existing.isNotEmpty) {
-      await txn.update('DataCollectionRecord', recordMap,
-          where: 'uid = ?', whereArgs: [record.uid]);
-      await txn.delete('DataCollectionPacket',
-          where: 'dataCollectionRecordUId = ?', whereArgs: [record.uid]);
-    } else {
-      await txn.insert('DataCollectionRecord', recordMap);
-    }
-    for (var packet in packets) {
-      await txn.insert('DataCollectionPacket', packet.toMap(true));
-    }
-  }
-
-  /// 从服务器同步数据到本地（覆盖策略）
-  Future<void> syncCollectionRecordFromServer(
-    DataCollectionRecordEntity record,
-    List<DataCollectionPacketEntity> packets,
-  ) async {
-    final db = await database;
-
-    await db.transaction((txn) async {
-      // 检查本地是否存在
-      final existing = await txn.query(
-        'DataCollectionRecord',
-        where: 'uid = ?',
-        whereArgs: [record.uid],
-      );
-
-      if (existing.isNotEmpty) {
-        // 更新记录
-        await txn.update(
-          'DataCollectionRecord',
-          {
-            ...record.toMap(true),
-            'syncStatus': 1,
-            'updateDateTime': DateTime.now().toIso8601String(),
-          },
-          where: 'uid = ?',
-          whereArgs: [record.uid],
-        );
-
-        // 删除旧的 packets
-        await txn.delete(
-          'DataCollectionPacket',
-          where: 'dataCollectionRecordUId = ?',
-          whereArgs: [record.uid],
-        );
-      } else {
-        // 插入新记录
-        await txn.insert('DataCollectionRecord', {
-          ...record.toMap(true),
-          'syncStatus': 1,
-          'updateDateTime': DateTime.now().toIso8601String(),
-        });
-      }
-
-      // 插入新的 packets
-      for (var packet in packets) {
-        await txn.insert('DataCollectionPacket', packet.toMap(true));
-      }
-    });
+  ///
+  Future<DateTime?> syncDataFromServer<T extends BaseSyncEntity>({
+    required String tableName,
+    required List<T> records,
+  }) async {
+    return await syncDataBaseFromServer(
+        database: await database, tableName: tableName, records: records);
   }
 
   /// 处理服务器端删除的记录（本地也标记删除）

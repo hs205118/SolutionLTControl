@@ -1,6 +1,11 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/data/entity/base_sync_entity.dart';
+import 'package:solutionltcontrol/data/entity/data_collection_packet_entity.dart';
+import 'package:solutionltcontrol/data/entity/data_inspection_packet_entity.dart';
+import 'package:solutionltcontrol/data/entity/data_inspection_point_entity.dart';
+import 'package:solutionltcontrol/data/entity/raw_data_collection_packet_entity.dart';
 import 'package:solutionltcontrol/data/entity/sync_log_entity.dart';
 import 'package:solutionltcontrol/services/api/paged_response.dart';
 import 'package:solutionltcontrol/services/api/upload_response.dart';
@@ -117,7 +122,7 @@ class SyncService extends UserAwareProvider {
 
       // 2. 从服务器下载数据
       _updateStatus('正在下载...', 0.5);
-      await _downloadServerData();
+      await syncDownloadFromServer();
 
       // 3. 同步删除记录
       _updateStatus('同步删除记录...', 0.9);
@@ -309,60 +314,62 @@ class SyncService extends UserAwareProvider {
       }
 
       // 下载数据采集记录
-      await _downloadTable<DataCollectionRecordEntity>(
-        userCode: strUserCode,
-        tableName: 'DataCollectionRecord',
-        downloadRecords: (lastSyncTime, page, pageSize) =>
-            _apiClient.downloadCollectionRecords(
-          lastSyncTime: lastSyncTime,
-          page: page,
-          pageSize: pageSize,
-        ),
-        saveRecords: (records) async {
-          await _db.syncCollectionRecordsFromServer(records);
-          totalDownloaded += records.length;
-        },
-      );
+      {
+        await _runDownloadData(
+            userCode: strUserCode,
+            tableName: 'DataCollectionPacket',
+            endPoint: 'collectionPackets',
+            fromJson: (json) => DataCollectionPacketEntity.fromMap(json));
+      }
+      {
+        await _runDownloadData(
+            userCode: strUserCode,
+            tableName: 'DataCollectionRecord',
+            endPoint: 'collectionRecords',
+            fromJson: (json) => DataCollectionRecordEntity.fromMap(json));
+      }
+      {
+        await _runDownloadData(
+            userCode: strUserCode,
+            tableName: 'RawDataCollectionPacket',
+            endPoint: 'rawCollectionPackets',
+            fromJson: (json) => RawDataCollectionPacketEntity.fromMap(json));
+      }
+      {
+        await _runDownloadData(
+            userCode: strUserCode,
+            tableName: 'RawDataCollectionRecord',
+            endPoint: 'rawCollectionRecords',
+            fromJson: (json) => RawDataCollectionRecordEntity.fromMap(json));
+      }
+
+      {
+        await _runDownloadData(
+            userCode: strUserCode,
+            tableName: 'DataInspectionPacket',
+            endPoint: 'inspectionPackets',
+            fromJson: (json) => DataInspectionPacketEntity.fromMap(json));
+      }
+
+      {
+        await _runDownloadData(
+            userCode: strUserCode,
+            tableName: 'DataInspectionPoint',
+            endPoint: 'inspectionPoints',
+            fromJson: (json) => DataInspectionPointEntity.fromMap(json));
+      }
+
+      {
+        await _runDownloadData(
+            userCode: strUserCode,
+            tableName: 'DataInspectionRecord',
+            endPoint: 'inspectionRecords',
+            fromJson: (json) => DataInspectionRecordEntity.fromMap(json));
+      }
 
       if (showProgress) {
         onProgress?.call('正在下载原始数据采集记录...');
       }
-
-      // 下载原始数据采集记录
-      await _downloadTable<RawDataCollectionRecordEntity>(
-        userCode: strUserCode,
-        tableName: 'RawDataCollectionRecord',
-        downloadRecords: (lastSyncTime, page, pageSize) =>
-            _apiClient.downloadRawCollectionRecords(
-          lastSyncTime: lastSyncTime,
-          page: page,
-          pageSize: pageSize,
-        ),
-        saveRecords: (records) async {
-          await _db.syncRawCollectionRecordsFromServer(records);
-          totalDownloaded += records.length;
-        },
-      );
-
-      if (showProgress) {
-        onProgress?.call('正在下载巡检记录...');
-      }
-
-      // 下载巡检记录
-      await _downloadTable<DataInspectionRecordEntity>(
-        userCode: strUserCode,
-        tableName: 'DataInspectionRecord',
-        downloadRecords: (lastSyncTime, page, pageSize) =>
-            _apiClient.downloadInspectionRecords(
-          lastSyncTime: lastSyncTime,
-          page: page,
-          pageSize: pageSize,
-        ),
-        saveRecords: (records) async {
-          await _db.syncInspectionRecordsFromServer(records);
-          totalDownloaded += records.length;
-        },
-      );
 
       return SyncResult(
         success: true,
@@ -387,6 +394,81 @@ class SyncService extends UserAwareProvider {
   /// 获取同步统计
   Future<Map<String, dynamic>> getSyncStats() async {
     return await _db.getSyncStats();
+  }
+
+  Future<void> _runDownloadData<T extends BaseSyncEntity>(
+      {required String userCode,
+      required String tableName,
+      required String endPoint,
+      required T Function(Map<String, dynamic>) fromJson}) async {
+    await _downloadData<T>(
+      userCode: userCode,
+      tableName: tableName,
+      downloadRecords: (lastSyncTime) => _apiClient.downloadData(
+        lastSyncTime: lastSyncTime,
+        strEndPoint: endPoint,
+        fromJson: fromJson,
+      ),
+      saveRecords: (records) async {
+        return await _db.syncDataFromServer(
+            tableName: tableName, records: records);
+      },
+    );
+  }
+
+  Future<void> _downloadData<T>({
+    required String userCode,
+    required String tableName,
+    required Future<dynamic> Function(String? lastSyncTime) downloadRecords,
+    required Future<DateTime?> Function(List<T>) saveRecords,
+  }) async {
+    try {
+      if (_userProvider.userCode == null || _userProvider.userCode == '') {
+        return;
+      }
+
+      var lastSyncTime = await _db.getLastSyncTime(
+          _userProvider.userCode!, tableName, 'Download');
+
+      int totalDownloaded = 0;
+
+      while (true) {
+        //下载数据
+        final response = await downloadRecords(lastSyncTime?.toIso8601String());
+
+        if (response is! PagedResponse<T> || !response.success) {
+          debugPrint('[SyncService] $tableName: 下载失败');
+          break;
+        }
+
+        if (response.records.isEmpty) {
+          debugPrint('[SyncService] $tableName: 无更多数据');
+          break;
+        }
+
+        //执行保存操作
+
+        DateTime? recordTime = await saveRecords(response.records);
+
+        if (recordTime != null) {
+          await _db.updateSyncVersion(
+            tableName: tableName,
+            syncType: 'Download',
+            syncTime: recordTime,
+            userCode: _userProvider.userCode!,
+          );
+          lastSyncTime = recordTime;
+        }
+
+        if (!response.hasMore) {
+          break;
+        }
+      }
+
+      debugPrint('[SyncService] $tableName: 下载完成，共 $totalDownloaded 条');
+    } catch (e) {
+      debugPrint('[SyncService] $tableName 下载失败: $e');
+    }
   }
 
   // ==================== 优化后的上传方法 ====================
@@ -597,138 +679,6 @@ class SyncService extends UserAwareProvider {
   // ==================== 下载方法 ====================
 
   /// 从服务器下载数据
-  Future<void> _downloadServerData() async {
-    try {
-      if (_userProvider.userCode == null || _userProvider.userCode == '') {
-        return;
-      }
-      String strUserCode = _userProvider.userCode!;
-      debugPrint('[SyncService] 开始从服务器下载数据...');
-
-      await _downloadTable<DataCollectionRecordEntity>(
-        userCode: strUserCode,
-        tableName: 'DataCollectionRecord',
-        downloadRecords: (lastSyncTime, page, pageSize) =>
-            _apiClient.downloadCollectionRecords(
-          lastSyncTime: lastSyncTime,
-          page: page,
-          pageSize: pageSize,
-        ),
-        saveRecords: (records) => _db.syncCollectionRecordsFromServer(records),
-      );
-
-      await _downloadTable<RawDataCollectionRecordEntity>(
-        userCode: strUserCode,
-        tableName: 'RawDataCollectionRecord',
-        downloadRecords: (lastSyncTime, page, pageSize) =>
-            _apiClient.downloadRawCollectionRecords(
-          lastSyncTime: lastSyncTime,
-          page: page,
-          pageSize: pageSize,
-        ),
-        saveRecords: (records) =>
-            _db.syncRawCollectionRecordsFromServer(records),
-      );
-
-      await _downloadTable<DataInspectionRecordEntity>(
-        userCode: strUserCode,
-        tableName: 'DataInspectionRecord',
-        downloadRecords: (lastSyncTime, page, pageSize) =>
-            _apiClient.downloadInspectionRecords(
-          lastSyncTime: lastSyncTime,
-          page: page,
-          pageSize: pageSize,
-        ),
-        saveRecords: (records) => _db.syncInspectionRecordsFromServer(records),
-      );
-
-      debugPrint('[SyncService] 服务器数据下载完成');
-    } catch (e) {
-      debugPrint('[SyncService] 下载服务器数据失败: $e');
-    }
-  }
-
-  /// 通用下载表数据的模板方法
-  Future<void> _downloadTable<T>({
-    required String userCode,
-    required String tableName,
-    required Future<dynamic> Function(
-            String? lastSyncTime, int page, int pageSize)
-        downloadRecords,
-    required Future<void> Function(List<T>) saveRecords,
-  }) async {
-    try {
-      if (_userProvider.userCode == null || _userProvider.userCode == '') {
-        return;
-      }
-
-      var lastSyncTime = await _db.getLastSyncTime(
-          _userProvider.userCode!, tableName, 'Download');
-
-      int page = 0;
-      const pageSize = 100;
-      int totalDownloaded = 0;
-
-      while (true) {
-        debugPrint('[SyncService] $tableName: 下载第 ${page + 1} 页');
-
-        final response = await downloadRecords(
-          lastSyncTime?.toIso8601String(),
-          page,
-          pageSize,
-        );
-
-        if (response is! PagedResponse<T> || !response.success) {
-          debugPrint('[SyncService] $tableName: 下载失败');
-          break;
-        }
-
-        if (response.records.isEmpty) {
-          debugPrint('[SyncService] $tableName: 无更多数据');
-          break;
-        }
-
-        await saveRecords(response.records);
-        totalDownloaded += response.records.length;
-
-        if (response.records.isNotEmpty) {
-          final lastRecord = response.records.last;
-          DateTime? recordTime;
-
-          if (lastRecord is DataCollectionRecordEntity) {
-            recordTime = lastRecord.updateDateTime;
-          } else if (lastRecord is RawDataCollectionRecordEntity) {
-            recordTime = lastRecord.updateDateTime;
-          } else if (lastRecord is DataInspectionRecordEntity) {
-            recordTime = lastRecord.updateDateTime;
-          }
-
-          if (recordTime != null) {
-            await _db.updateSyncVersion(
-              tableName: tableName,
-              syncType: 'Download',
-              syncTime: recordTime,
-              userCode: _userProvider.userCode!,
-            );
-            lastSyncTime = recordTime;
-          }
-        }
-
-        debugPrint(
-            '[SyncService] $tableName: 已下载 ${response.records.length} 条记录');
-
-        if (!response.hasMore) {
-          break;
-        }
-
-        page++;
-      }
-
-      debugPrint('[SyncService] $tableName: 下载完成，共 $totalDownloaded 条');
-    } catch (e) {
-      debugPrint('[SyncService] $tableName 下载失败: $e');
-    }
-  }
 
   /// 同步删除记录
   Future<void> _syncDeletions() async {

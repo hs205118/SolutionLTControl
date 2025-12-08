@@ -3,10 +3,12 @@ import 'package:solutionltcontrol/data/entity/raw_data_collection_packet_entity.
 import 'package:solutionltcontrol/data/entity/raw_data_collection_record_entity.dart';
 import 'package:solutionltcontrol/services/api/upload_response.dart';
 import 'package:solutionltcontrol/services/database/daos/database_base.dart';
+import 'package:solutionltcontrol/services/database/daos/database_table_helper.dart';
 import 'package:solutionltcontrol/services/database/daos/query_helper.dart';
 import 'package:sqflite/sqflite.dart';
 
-mixin RawDataCollectionDaoMixin on DatabaseBase implements QueryBuilderMixin {
+mixin RawDataCollectionDaoMixin on DatabaseBase
+    implements QueryBuilderMixin, DatabaseTableHelper {
   /// 分页获取未同步的原始数据采集记录
   Future<List<RawDataCollectionRecordEntity>>
       getUnsyncedRawCollectionRecordsPaged(

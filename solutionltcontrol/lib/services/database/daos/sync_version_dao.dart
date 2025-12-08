@@ -1,9 +1,11 @@
 import 'package:solutionltcontrol/data/entity/sync_version_entity.dart';
 import 'package:solutionltcontrol/services/database/daos/database_base.dart';
+import 'package:solutionltcontrol/services/database/daos/database_table_helper.dart';
 import 'package:solutionltcontrol/services/database/daos/query_helper.dart';
 import 'package:uuid/uuid.dart';
 
-mixin SyncVersionDaoMixin on DatabaseBase implements QueryBuilderMixin {
+mixin SyncVersionDaoMixin on DatabaseBase
+    implements QueryBuilderMixin, DatabaseTableHelper {
   /// 获取最后同步时间
   Future<DateTime?> getLastSyncTime(
       String userCode, String tableName, String syncType) async {

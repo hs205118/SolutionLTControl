@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:solutionltcontrol/data/entity/base_sync_entity.dart';
+import 'package:solutionltcontrol/data/entity/root_sync_entity.dart';
 import 'package:solutionltcontrol/services/api/paged_response.dart';
 import 'package:solutionltcontrol/services/api/upload_response.dart';
 import 'package:uuid/uuid.dart';
@@ -160,50 +162,14 @@ class ApiClientHttp {
     );
   }
 
-  /// 下载数据采集记录
-  Future<PagedResponse<DataCollectionRecordEntity>> downloadCollectionRecords({
-    String? lastSyncTime,
-    int page = 0,
-    int pageSize = 100,
-  }) {
-    return downloadRecords<DataCollectionRecordEntity>(
-      endpoint: '/api/dataSync/collection/download',
-      fromJson: (json) => DataCollectionRecordEntity.fromMap(json),
-      lastSyncTime: lastSyncTime,
-      page: page,
-      pageSize: pageSize,
-    );
-  }
-
-  /// 下载原始数据采集记录
-  Future<PagedResponse<RawDataCollectionRecordEntity>>
-      downloadRawCollectionRecords({
-    String? lastSyncTime,
-    int page = 0,
-    int pageSize = 100,
-  }) {
-    return downloadRecords<RawDataCollectionRecordEntity>(
-      endpoint: '/api/dataSync/rawCollection/download',
-      fromJson: (json) => RawDataCollectionRecordEntity.fromMap(json),
-      lastSyncTime: lastSyncTime,
-      page: page,
-      pageSize: pageSize,
-    );
-  }
-
-  /// 下载巡检记录
-  Future<PagedResponse<DataInspectionRecordEntity>> downloadInspectionRecords({
-    String? lastSyncTime,
-    int page = 0,
-    int pageSize = 100,
-  }) {
-    return downloadRecords<DataInspectionRecordEntity>(
-      endpoint: '/api/dataSync/inspection/download',
-      fromJson: (json) => DataInspectionRecordEntity.fromMap(json),
-      lastSyncTime: lastSyncTime,
-      page: page,
-      pageSize: pageSize,
-    );
+  Future<PagedResponse<T>> downloadData<T extends BaseSyncEntity>(
+      {String? lastSyncTime,
+      required String strEndPoint,
+      required T Function(Map<String, dynamic>) fromJson}) {
+    return downloadRecords<T>(
+        endpoint: '/api/dataSync/$strEndPoint/download',
+        fromJson: fromJson,
+        lastSyncTime: lastSyncTime);
   }
 
   /// 下载已删除记录ID列表

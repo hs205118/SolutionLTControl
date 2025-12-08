@@ -1,389 +1,120 @@
-// lib/services/database/database_base.dart
-import 'dart:io';
 import 'package:flutter/widgets.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart';
+import 'package:solutionltcontrol/data/entity/base_sync_entity.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Base class for database initialization and management
 class DatabaseBase {
-  String dbName = 'SolutionLTControlDB3.db';
-  static Database? _database;
-
-  Future<Database> get database async {
-    _database ??= await _initDatabase();
-    return _database!;
-  }
-
-  Future<Database> _initDatabase() async {
-    // Initialize database factory for different platforms
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-      sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
-    }
-
-    Directory documentsDirectory = await getApplicationDocumentsDirectory();
-    String path = join(documentsDirectory.path, dbName);
-
-    return await openDatabase(
-      path,
-      version: 2,
-      onCreate: _createTables,
-      onUpgrade: _onUpgrade,
-    );
-  }
-
-  Future<void> _createTables(Database db, int version) async {
-    // Create DataCollectionRecord table
-    await db.execute('''
-      CREATE TABLE DataCollectionRecord(
-        uid TEXT PRIMARY KEY,
-        createDateTime TEXT,
-        updateDateTime TEXT,
-        isDeleted INTEGER DEFAULT 0,
-        version INTEGER DEFAULT 0,
-        showName TEXT,
-        mtCode INTEGER,
-        mtName TEXT,
-        uniteCode INTEGER,
-        uniteName TEXT,
-        userCode TEXT,
-        dataStatus INTEGER DEFAULT 0,
-        syncStatus INTEGER DEFAULT 0
-      )
-    ''');
-
-    // Create DataCollectionPacket table
-    await db.execute('''
-      CREATE TABLE DataCollectionPacket(
-        uid TEXT PRIMARY KEY,
-        createDateTime TEXT,
-        updateDateTime TEXT,
-        isDeleted INTEGER DEFAULT 0,
-        version INTEGER DEFAULT 0,
-        decimalPlaces INTEGER,
-        value REAL,
-        dataCollectionRecordUId TEXT
-      )
-    ''');
-
-    // Create RawDataCollectionRecord table
-    await db.execute('''
-      CREATE TABLE RawDataCollectionRecord(
-        uid TEXT PRIMARY KEY,
-        createDateTime TEXT,
-        updateDateTime TEXT,
-        isDeleted INTEGER DEFAULT 0,
-        version INTEGER DEFAULT 0,
-        showName TEXT,
-        userCode TEXT,
-        dataStatus INTEGER DEFAULT 0,
-        syncStatus INTEGER DEFAULT 0
-      )
-    ''');
-
-    // Create RawDataCollectionPacket table
-    await db.execute('''
-      CREATE TABLE RawDataCollectionPacket(
-        uid TEXT PRIMARY KEY,
-        createDateTime TEXT,
-        updateDateTime TEXT,
-        isDeleted INTEGER DEFAULT 0,
-        version INTEGER DEFAULT 0,
-        rawData BLOB,
-        rawDataCollectionRecordUId TEXT
-      )
-    ''');
-
-    // Create DataInspectionRecord table
-    await db.execute('''
-      CREATE TABLE DataInspectionRecord(
-        uid TEXT PRIMARY KEY,
-        createDateTime TEXT,
-        updateDateTime TEXT,
-        isDeleted INTEGER DEFAULT 0,
-        version INTEGER DEFAULT 0,
-        userCode TEXT,
-        photo BLOB,
-        inspectionTime TEXT,
-        location TEXT,
-        inspecetionPerson TEXT,
-        inspecetionName TEXT,
-        inspecetionMark TEXT,
-        dataStatus INTEGER DEFAULT 0,
-        syncStatus INTEGER DEFAULT 0
-      )
-    ''');
-
-    // Create DataInspectionPoint table
-    await db.execute('''
-      CREATE TABLE DataInspectionPoint(
-        uid TEXT PRIMARY KEY,
-        createDateTime TEXT,
-        updateDateTime TEXT,
-        isDeleted INTEGER DEFAULT 0,
-        version INTEGER DEFAULT 0,
-        dataInspectionRecordUId TEXT,
-        pointName TEXT,
-        pointMark TEXT,
-        pointOrder INTEGER DEFAULT 0,
-        showName TEXT,
-        mtCode INTEGER,
-        mtName TEXT,
-        uniteCode INTEGER,
-        uniteName TEXT
-      )
-    ''');
-
-    // Create DataInspectionPacket table
-    await db.execute('''
-      CREATE TABLE DataInspectionPacket(
-        uid TEXT PRIMARY KEY,
-        createDateTime TEXT,
-        updateDateTime TEXT,
-        isDeleted INTEGER DEFAULT 0,
-        version INTEGER DEFAULT 0,
-        decimalPlaces INTEGER,
-        value REAL,
-        dataInspectionPointUId TEXT
-      )
-    ''');
-
-    // Create SyncLog table
-    await db.execute('''
-      CREATE TABLE SyncLog(
-        uid TEXT PRIMARY KEY,
-        createDateTime TEXT,
-        updateDateTime TEXT,
-        isDeleted INTEGER DEFAULT 0,
-        syncTime TEXT,
-        syncType TEXT,
-        tableName TEXT,
-        recordCount INTEGER,
-        status TEXT,
-        errorMessage TEXT,
-        userCode TEXT,
-        deviceId TEXT,
-        durationMs INTEGER,
-        details TEXT
-      )
-    ''');
-
-    // Create SyncVersion table
-    await db.execute('''
-      CREATE TABLE SyncVersion(
-        uid TEXT PRIMARY KEY,
-        createDateTime TEXT,
-        updateDateTime TEXT,
-        isDeleted INTEGER DEFAULT 0,
-        tableName TEXT,
-        lastSyncTime TEXT,
-        userCode TEXT,
-        syncType TEXT
-      )
-    ''');
-
-    // Create indexes
-    await _createIndexes(db);
-  }
-
-  Future<void> _createIndexes(Database db) async {
-    // DataCollectionRecord indexes
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_collection_record_time 
-      ON DataCollectionRecord(createDateTime DESC)
-    ''');
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_collection_record_user 
-      ON DataCollectionRecord(userCode)
-    ''');
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_collection_record_sync 
-      ON DataCollectionRecord(syncStatus)
-    ''');
-
-    // DataCollectionPacket indexes
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_collection_packet_record 
-      ON DataCollectionPacket(dataCollectionRecordUId)
-    ''');
-
-    // RawDataCollectionRecord indexes
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_raw_collection_record_time 
-      ON RawDataCollectionRecord(createDateTime DESC)
-    ''');
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_raw_collection_record_user 
-      ON RawDataCollectionRecord(userCode)
-    ''');
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_raw_collection_record_sync 
-      ON RawDataCollectionRecord(syncStatus)
-    ''');
-
-    // RawDataCollectionPacket indexes
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_raw_collection_packet_record 
-      ON RawDataCollectionPacket(rawDataCollectionRecordUId)
-    ''');
-
-    // DataInspectionRecord indexes
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_inspection_record_time 
-      ON DataInspectionRecord(inspectionTime DESC)
-    ''');
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_inspection_record_user 
-      ON DataInspectionRecord(userCode)
-    ''');
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_inspection_record_sync 
-      ON DataInspectionRecord(syncStatus)
-    ''');
-
-    // DataInspectionPoint indexes
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_inspection_point_record 
-      ON DataInspectionPoint(dataInspectionRecordUId)
-    ''');
-
-    // DataInspectionPacket indexes
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_inspection_packet_point 
-      ON DataInspectionPacket(dataInspectionPointUId)
-    ''');
-
-    // SyncLog indexes
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_sync_log_time 
-      ON SyncLog(syncTime DESC)
-    ''');
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_sync_log_user 
-      ON SyncLog(userCode)
-    ''');
-
-    // SyncVersion indexes
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_sync_version_table 
-      ON SyncVersion(tableName)
-    ''');
-  }
-
-  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    debugPrint(
-        '[DatabaseBase] Upgrading database from v$oldVersion to v$newVersion');
-
-    if (oldVersion < 2) {
-      // Add upgrade logic here if needed
-    }
-  }
-
-  /// Generic insert method
-  Future<int> insert(String tableName, Map<String, dynamic> data) async {
-    final db = await database;
-    return await db.insert(tableName, data,
-        conflictAlgorithm: ConflictAlgorithm.replace);
-  }
-
-  /// Generic query method
-  Future<List<Map<String, dynamic>>> query(
-    String tableName, {
-    String? where,
-    List<String>? columns,
-    List<dynamic>? whereArgs,
-    String? orderBy,
-    int? limit,
-    int? offset,
+  @protected
+  Future<DateTime?> syncDataBaseFromServer<T extends BaseSyncEntity>({
+    required Database database,
+    required String tableName,
+    required List<T> records,
   }) async {
-    final db = await database;
-    return await db.query(
+    if (records.isEmpty) return null;
+
+    final db = database;
+
+    // 1. 先批量查询所有记录的存在状态
+    final uids = records.map((r) => r.uid).toList();
+    final placeholders = List.filled(uids.length, '?').join(',');
+    final existingRecords = await db.query(
       tableName,
-      where: where,
-      columns: columns,
-      whereArgs: whereArgs,
-      orderBy: orderBy,
-      limit: limit,
-      offset: offset,
+      columns: ['uid'],
+      where: 'uid IN ($placeholders)',
+      whereArgs: uids,
     );
-  }
 
-  /// Generic update method
-  Future<int> update(
-    String tableName,
-    Map<String, dynamic> data, {
-    String? where,
-    List<dynamic>? whereArgs,
-  }) async {
-    final db = await database;
-    return await db.update(tableName, data, where: where, whereArgs: whereArgs);
-  }
-
-  /// Generic delete method
-  Future<int> delete(
-    String tableName, {
-    String? where,
-    List<dynamic>? whereArgs,
-  }) async {
-    final db = await database;
-    return await db.delete(tableName, where: where, whereArgs: whereArgs);
-  }
-
-  /// 用户登录时，将未登录用户（uuserCode为空）的数据转移到当前用户
-  Future<int> transferAnonymousDataToUser(String userCode) async {
-    if (userCode.isEmpty) {
-      //throw ArgumentError('userCode 不能为空');
-      return 0;
+    // 2. 创建存在状态映射
+    final existingUids = <String>{};
+    for (var record in existingRecords) {
+      existingUids.add(record['uid'] as String);
     }
 
-    final db = await database;
-    int totalTransferred = 0;
+    debugPrint(
+        '[$tableName] 批量查询完成: 现有 ${existingUids.length} 条，待同步 ${records.length} 条');
 
-    await db.transaction((txn) async {
-      // 转移数据采集记录
-      final collectionCount = await txn.update(
-        'DataCollectionRecord',
-        {
-          'userCode': userCode,
-          'updateDateTime': DateTime.now().toIso8601String(),
-        },
-        where: 'userCode IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
-      );
-      totalTransferred += collectionCount;
+    try {
+      // 3. 尝试事务批量插入/更新
+      await db.transaction((txn) async {
+        for (var record in records) {
+          final uid = record.uid;
+          final recordMap = record.toMap(true);
+          final isExisting = existingUids.contains(uid);
 
-// 新增：转移原始数据采集记录
-      final rawCollectionCount = await txn.update(
-        'RawDataCollectionRecord',
-        {
-          'userCode': userCode,
-          'updateDateTime': DateTime.now().toIso8601String(),
-        },
-        where: 'userCode IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
-      );
-      totalTransferred += rawCollectionCount;
+          if (isExisting) {
+            // 更新现有记录
+            await txn.update(
+              tableName,
+              {...recordMap, 'syncStatus': 1},
+              where: 'uid = ?',
+              whereArgs: [uid],
+            );
+          } else {
+            // 插入新记录
+            await txn.insert(
+              tableName,
+              {...recordMap, 'syncStatus': 1},
+            );
+          }
+        }
+      });
 
-      // 转移巡检记录
-      final inspectionCount = await txn.update(
-        'DataInspectionRecord',
-        {
-          'userCode': userCode,
-          'updateDateTime': DateTime.now().toIso8601String(),
-        },
-        where: 'userCode IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
-      );
-      totalTransferred += inspectionCount;
-    });
+      // 事务成功，返回最后一条记录的时间
+      debugPrint('[$tableName] 事务同步成功: ${records.length} 条记录');
+      return records.last.updateDateTime;
+    } catch (e) {
+      debugPrint('[$tableName] 事务同步失败: $e，开始逐条同步');
+    }
 
-    debugPrint('已将 $totalTransferred 条匿名记录转移到用户: $userCode');
-    return totalTransferred;
-  }
+    // 4. 事务失败，逐条插入（重新查询每条记录的状态）
+    DateTime? lastSuccessTime;
+    int successCount = 0;
 
-  /// 关闭数据库
-  Future<void> close() async {
-    final db = await database;
-    await db.close();
-    _database = null;
+    for (var record in records) {
+      try {
+        final uid = record.uid;
+        final recordMap = record.toMap(true);
+
+        // 重新检查单条记录是否存在（因为事务失败后状态可能已变）
+        final existing = await db.query(
+          tableName,
+          where: 'uid = ?',
+          whereArgs: [uid],
+        );
+
+        int result;
+        if (existing.isNotEmpty) {
+          // 更新现有记录
+          result = await db.update(
+            tableName,
+            {...recordMap, 'syncStatus': 1},
+            where: 'uid = ?',
+            whereArgs: [uid],
+          );
+        } else {
+          // 插入新记录
+          result = await db.insert(
+            tableName,
+            {...recordMap, 'syncStatus': 1},
+          );
+        }
+
+        if (result > 0) {
+          successCount++;
+          lastSuccessTime = record.updateDateTime;
+          debugPrint('[$tableName] 同步成功: $uid');
+        } else {
+          debugPrint('[$tableName] 同步失败: $uid');
+          break; // 遇到失败就停止，保证返回连续成功的最后时间
+        }
+      } catch (e) {
+        debugPrint('[$tableName] 同步记录失败: ${record.uid}, 错误: $e');
+        break; // 遇到异常就停止
+      }
+    }
+
+    debugPrint('[$tableName] 逐条同步完成: $successCount/${records.length} 条成功');
+    return lastSuccessTime;
   }
 }

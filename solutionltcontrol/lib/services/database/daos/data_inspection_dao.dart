@@ -4,10 +4,12 @@ import 'package:solutionltcontrol/data/entity/data_inspection_point_entity.dart'
 import 'package:solutionltcontrol/data/entity/data_inspection_record_entity.dart';
 import 'package:solutionltcontrol/services/api/upload_response.dart';
 import 'package:solutionltcontrol/services/database/daos/database_base.dart';
+import 'package:solutionltcontrol/services/database/daos/database_table_helper.dart';
 import 'package:solutionltcontrol/services/database/daos/query_helper.dart';
 import 'package:sqflite/sqflite.dart';
 
-mixin DataInspectionDaoMixin on DatabaseBase implements QueryBuilderMixin {
+mixin DataInspectionDaoMixin on DatabaseBase
+    implements QueryBuilderMixin, DatabaseTableHelper {
   /// 分页获取未同步的巡检记录
   Future<List<DataInspectionRecordEntity>> getUnsyncedInspectionRecordsPaged(
     String? userCode, {
