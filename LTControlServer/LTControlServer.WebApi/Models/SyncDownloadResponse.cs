@@ -11,6 +11,9 @@ namespace LTControlServer.WebApi.Models
     public class SyncDownloadResponse<T>
     {
         public bool Success { get; set; }
+
+        public int TotalCount { get; set; } = -1;
+
         public List<T> Data { get; set; }
         public DateTime ServerTime { get; set; }
 
