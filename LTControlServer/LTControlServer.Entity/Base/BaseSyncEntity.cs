@@ -26,7 +26,7 @@ namespace LTControlServer.Entity.Base
         /// 让每一个表对应这条数据
         /// 不然不好同步 冗余存储
         /// </summary>
-        public string UserName { get; set; } = string.Empty;
+        public string UserCode { get; set; } = string.Empty;
         /// <summary>
         /// 这条记录的版本号
         /// 客户端获取后低于这个版本就需要更新
