@@ -1,4 +1,5 @@
-﻿using LTControlServer.Entity;
+﻿using LTControlServer.Core.Extentions;
+using LTControlServer.Entity;
 using LTControlServer.Service.Abstracts;
 using LTControlServer.Service.Dto;
 using LTControlServer.WebApi.Models;
@@ -12,6 +13,7 @@ using System.Linq.Expressions;
 using System.Net;
 using System.Net.Http;
 using System.Web.Http;
+using System.Web.Security;
 
 /// <summary>
 /// 数据同步控制器
@@ -48,6 +50,35 @@ public class DataSyncController : ApiController
         _dataInspectionPacketService = inspectionPacketService;
         _syncLogService = syncLogService;
     }
+
+    #region 添加静态变量用于序列号生成
+    private static long _sequenceNumber = 0;
+    private static DateTime _lastTimestamp = DateTime.MinValue;
+    private static readonly object _lock = new object();
+
+    /// <summary>
+    /// 生成唯一时间戳(精确到Ticks + 序列号)
+    /// </summary>
+    private DateTime GetUniqueServerUpdateTime()
+    {
+        lock (_lock)
+        {
+            var now = DateTime.Now;
+            if (now <= _lastTimestamp)
+            {
+                // 如果时间相同或回退,增加Ticks
+                _sequenceNumber++;
+                now = _lastTimestamp.AddTicks(_sequenceNumber);
+            }
+            else
+            {
+                _sequenceNumber = 0;
+                _lastTimestamp = now;
+            }
+            return now;
+        }
+    }
+    #endregion
 
     #region 上传数据采集记录到服务器
     #region UploadCollectionRecords
@@ -114,10 +145,10 @@ public class DataSyncController : ApiController
                         {
                             //没有记录，添加到数据库
                             var recordEntity = _dataCollectionRecordService.MapperMap<DataCollectionRecordDto, DataCollectionRecordEntity>(record);
-                            recordEntity.ServerUpdateTime = DateTime.Now;
+                            recordEntity.ServerUpdateTime = GetUniqueServerUpdateTime();
                             recordEntity.SyncStatus = 1;
                             //标记登录的用户
-                            recordEntity.UserName = strUserName;
+                            recordEntity.UserCode = strUserName;
 
                             dbContext.Set<DataCollectionRecordEntity>().AddOrUpdate(recordEntity);
                         }
@@ -138,8 +169,8 @@ public class DataSyncController : ApiController
                                 //没有记录，直接添加
                                 //有记录，版本不同，更新
                                 DataCollectionPacketEntity packetEntity = _dataCollectionPacketService.MapperMap<DataCollectionPacketDto, DataCollectionPacketEntity>(curPacket);
-                                packetEntity.UserName = strUserName;
-                                packetEntity.ServerUpdateTime = DateTime.Now;
+                                packetEntity.UserCode = strUserName;
+                                packetEntity.ServerUpdateTime = GetUniqueServerUpdateTime();
                                 dbContext.Set<DataCollectionPacketEntity>().AddOrUpdate(packetEntity);
                             }
                             else
@@ -237,10 +268,10 @@ public class DataSyncController : ApiController
                         {
                             //没有记录，添加到数据库
                             var recordEntity = _rawDataCollectionRecordService.MapperMap<RawDataCollectionRecordDto, RawDataCollectionRecordEntity>(record);
-                            recordEntity.ServerUpdateTime = DateTime.Now;
+                            recordEntity.ServerUpdateTime = GetUniqueServerUpdateTime();
                             recordEntity.SyncStatus = 1;
                             //标记登录的用户
-                            recordEntity.UserName = strUserName;
+                            recordEntity.UserCode = strUserName;
 
                             dbContext.Set<RawDataCollectionRecordEntity>().AddOrUpdate(recordEntity);
                         }
@@ -261,8 +292,8 @@ public class DataSyncController : ApiController
                                 //没有记录，直接添加
                                 //有记录，版本不同，更新
                                 RawDataCollectionPacketEntity packetEntity = _rawDataCollectionPacketService.MapperMap<RawDataCollectionPacketDto, RawDataCollectionPacketEntity>(curPacket);
-                                packetEntity.UserName = strUserName;
-                                packetEntity.ServerUpdateTime = DateTime.Now;
+                                packetEntity.UserCode = strUserName;
+                                packetEntity.ServerUpdateTime = GetUniqueServerUpdateTime();
                                 dbContext.Set<RawDataCollectionPacketEntity>().AddOrUpdate(packetEntity);
                             }
                             else
@@ -386,10 +417,10 @@ public class DataSyncController : ApiController
                         {
                             //没有记录，添加到数据库
                             var recordEntity = _dataInspectionRecordService.MapperMap<DataInspectionRecordDto, DataInspectionRecordEntity>(record);
-                            recordEntity.ServerUpdateTime = DateTime.Now;
+                            recordEntity.ServerUpdateTime = GetUniqueServerUpdateTime();
                             recordEntity.SyncStatus = 1;
                             //标记登录的用户
-                            recordEntity.UserName = strUserName;
+                            recordEntity.UserCode = strUserName;
 
                             dbContext.Set<DataInspectionRecordEntity>().AddOrUpdate(recordEntity);
                         }
@@ -410,8 +441,8 @@ public class DataSyncController : ApiController
                                 //没有记录，直接添加
                                 //有记录，版本不同，更新
                                 DataInspectionPointEntity packetEntity = _dataInspectionPointService.MapperMap<DataInspectionPointDto, DataInspectionPointEntity>(curPoint);
-                                packetEntity.UserName = strUserName;
-                                packetEntity.ServerUpdateTime = DateTime.Now;
+                                packetEntity.UserCode = strUserName;
+                                packetEntity.ServerUpdateTime = GetUniqueServerUpdateTime();
                                 dbContext.Set<DataInspectionPointEntity>().AddOrUpdate(packetEntity);
                             }
                             else
@@ -431,8 +462,8 @@ public class DataSyncController : ApiController
                                     //没有记录，直接添加
                                     //有记录，版本不同，更新
                                     DataInspectionPacketEntity packetEntity = _dataInspectionPacketService.MapperMap<DataInspectionPacketDto, DataInspectionPacketEntity>(curPacket);
-                                    packetEntity.UserName = strUserName;
-                                    packetEntity.ServerUpdateTime = DateTime.Now;
+                                    packetEntity.UserCode = strUserName;
+                                    packetEntity.ServerUpdateTime = GetUniqueServerUpdateTime();
                                     dbContext.Set<DataInspectionPacketEntity>().AddOrUpdate(packetEntity);
                                 }
                                 else
@@ -538,36 +569,27 @@ public class DataSyncController : ApiController
         {
             if (strUserCode == string.Empty)
             {
-                SyncDownloadResponse<TDto> curResponseRet = new SyncDownloadResponse<TDto>()
+                SyncDownloadResponse<TDto> curResponse = new SyncDownloadResponse<TDto>()
                 {
                     Success = false,
                     Message = "Not login"
                 };
-                return ReturnJson(curResponseRet);
+                return ReturnJson(curResponse);
             }
         }
         #endregion
 
-        Expression<Func<TDto, bool>> whereExp = s => !s.IsDeleted;
-
-        #region 过滤
+        Expression<Func<TDto, bool>> exp = item => (!item.IsDeleted
+            && item.UserCode == strUserCode
+        );
+        
         if (lastSyncTime != null && lastSyncTime.HasValue)
         {
-            var currentExp = whereExp;
-            whereExp = s => currentExp.Compile()(s) &&
-                s.ServerUpdateTime > lastSyncTime;
+            exp = exp.And(item => item.ServerUpdateTime > lastSyncTime.Value);
         }
 
-        // 用户过滤（如果提供）
-        {
-            var currentExp = whereExp;
-            whereExp = s => currentExp.Compile()(s) &&
-                (s.UserCode == strUserCode);
-        }
-        #endregion
-
-        var vData = service.Query(whereExp, s => s.ServerUpdateTime)
-                 .Take(10)
+        var vData = service.Query(exp, s => s.ServerUpdateTime)?
+                 .Take(nMaxQty)?
                     .ToList();
         SyncDownloadResponse<TDto> curResponseRet = new SyncDownloadResponse<TDto>()
         {
@@ -672,115 +694,7 @@ public class DataSyncController : ApiController
 
 
 
-    #region 通用同步模板方法
-
-    /// <summary>
-    /// 下载数据的通用方法（基于 ServerUpdateTime 增量同步）
-    /// </summary>
-    private HttpResponseMessage DownloadData<TDto>(
-        IServiceBaseCommon<TDto> service,
-        string tableName,
-        SyncDownloadRequest request,
-        Func<List<TDto>, List<TDto>> loadRelatedData = null,
-        Expression<Func<TDto, bool>> additionalFilter = null)
-        where TDto : BaseSyncDto
-    {
-        var stopwatch = Stopwatch.StartNew();
-        var syncLog = CreateSyncLog("Download", tableName, request.UserName, request.DeviceId);
-
-        try
-        {
-            // 构建基础查询条件：未删除 + ServerUpdateTime > LastSyncTime
-            Expression<Func<TDto, bool>> whereExp = s => !s.IsDeleted;
-
-            if (request.LastSyncTime.HasValue)
-            {
-                var lastSyncTime = request.LastSyncTime.Value;
-                var currentExp = whereExp;
-                whereExp = s => currentExp.Compile()(s) &&
-                    s.ServerUpdateTime > lastSyncTime;
-            }
-
-            // 用户过滤（如果提供）
-            if (!string.IsNullOrEmpty(request.UserName))
-            {
-                var userName = request.UserName;
-                var currentExp = whereExp;
-                whereExp = s => currentExp.Compile()(s) &&
-                    (s.UserCode == userName || string.IsNullOrEmpty(s.UserCode));
-            }
-
-            // 附加过滤条件
-            if (additionalFilter != null)
-            {
-                var currentExp = whereExp;
-                whereExp = s => currentExp.Compile()(s) && additionalFilter.Compile()(s);
-            }
-
-            // 按 ServerUpdateTime 排序并分页
-            var records = service.Query(whereExp, o => o.ServerUpdateTime)
-                .Skip(request.Page * request.PageSize)
-                .Take(request.PageSize)
-                .ToList();
-
-            // 加载关联数据（如 Packets、Points）
-            if (loadRelatedData != null)
-            {
-                records = loadRelatedData(records);
-            }
-
-            // 获取最后一条记录的 ServerUpdateTime
-            DateTime? lastRecordTime = null;
-            if (records.Any())
-            {
-                lastRecordTime = records.Last().ServerUpdateTime;
-            }
-
-            stopwatch.Stop();
-            syncLog.RecordCount = records.Count;
-            syncLog.Status = "Success";
-            syncLog.DurationMs = stopwatch.ElapsedMilliseconds;
-            syncLog.Details = JsonConvert.SerializeObject(new
-            {
-                Page = request.Page,
-                PageSize = request.PageSize,
-                RecordCount = records.Count,
-                LastRecordTime = lastRecordTime
-            });
-            _syncLogService.Add(syncLog);
-
-            return ReturnJson(new SyncDownloadResponse<TDto>
-            {
-                Success = true,
-                Data = records,
-                ServerTime = DateTime.Now,
-                LastRecordTime = lastRecordTime,
-                HasMore = records.Count == request.PageSize,
-                Message = $"成功获取 {records.Count} 条记录"
-            });
-        }
-        catch (Exception ex)
-        {
-            stopwatch.Stop();
-            syncLog.Status = "Failed";
-            syncLog.ErrorMessage = ex.Message;
-            syncLog.DurationMs = stopwatch.ElapsedMilliseconds;
-            _syncLogService.Add(syncLog);
-
-            return ReturnJson(new SyncDownloadResponse<TDto>
-            {
-                Success = false,
-                Message = $"同步失败: {ex.Message}"
-            });
-        }
-    }
-
-    /// <summary>
-    /// 上传数据的通用方法
-    /// </summary>
-
-
-    #endregion
+    /*
 
     #region 数据采集记录同步
 
@@ -949,6 +863,14 @@ public class DataSyncController : ApiController
     /// <summary>
     /// 创建同步日志
     /// </summary>
+    
+
+    
+
+    #endregion
+
+    */
+
     private SyncLogDto CreateSyncLog(string syncType, string tableName, string userName, string deviceId)
     {
         return new SyncLogDto
@@ -969,9 +891,6 @@ public class DataSyncController : ApiController
     {
         return Request.CreateResponse(HttpStatusCode.OK, data);
     }
-
-    #endregion
-
 
 }
 
