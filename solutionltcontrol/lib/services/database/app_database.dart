@@ -287,15 +287,15 @@ class AppDatabase extends DatabaseBase
         try {
           final syncTimeResult = await db.query(
             'SyncVersion',
-            columns: ['syncTime'],
+            columns: ['lastSyncTime'],
             where: 'tableName = ? AND userCode = ?',
             whereArgs: [tableName, userCode ?? ''],
-            orderBy: 'syncTime DESC',
+            orderBy: 'lastSyncTime DESC',
             limit: 1,
           );
 
           if (syncTimeResult.isNotEmpty) {
-            final timeStr = syncTimeResult.first['syncTime'] as String?;
+            final timeStr = syncTimeResult.first['lastSyncTime'] as String?;
             if (timeStr != null) {
               lastSyncTime = DateTime.parse(timeStr);
             }
