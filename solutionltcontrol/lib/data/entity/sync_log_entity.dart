@@ -49,15 +49,15 @@ class SyncLogEntity extends BaseEntity {
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    syncTime = getMapValue(map, 'syncTime');
+    syncTime = parseDateTime(getMapValue(map, 'syncTime')) ?? DateTime.now();
     syncType = getMapValue(map, 'syncType');
     tableName = getMapValue(map, 'tableName');
-    recordCount = getMapValue(map, 'recordCount');
+    recordCount = parseIntFromDynamic(getMapValue(map, 'recordCount')) ?? 0;
     status = getMapValue(map, 'status');
     errorMessage = getMapValue(map, 'errorMessage');
     userCode = getMapValue(map, 'userCode');
     deviceId = getMapValue(map, 'deviceId');
-    durationMs = getMapValue(map, 'durationMs');
+    durationMs = parseIntFromDynamic(getMapValue(map, 'durationMs')) ?? 0;
     details = getMapValue(map, 'details');
   }
 

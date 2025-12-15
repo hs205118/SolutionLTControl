@@ -52,10 +52,10 @@ class DataInspectionPointEntity extends BaseSyncEntity {
     dataInspectionRecordUId = getMapValue(map, 'dataInspectionRecordUId');
     pointName = getMapValue(map, 'pointName');
     pointMark = getMapValue(map, 'pointMark');
-    pointOrder = getMapValue(map, 'pointOrder') ?? 0;
-    mtCode = getMapValue(map, 'mtCode');
+    pointOrder = parseIntFromDynamic(getMapValue(map, 'pointOrder')) ?? 0;
+    mtCode = parseIntFromDynamic(getMapValue(map, 'mtCode'));
     mtName = getMapValue(map, 'mtName');
-    uniteCode = getMapValue(map, 'uniteCode');
+    uniteCode = parseIntFromDynamic(getMapValue(map, 'uniteCode'));
     uniteName = getMapValue(map, 'uniteName');
     showName = getMapValue(map, 'showName');
   }
