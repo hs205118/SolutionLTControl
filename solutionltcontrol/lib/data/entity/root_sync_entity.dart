@@ -36,7 +36,7 @@ abstract class RootSyncEntity extends BaseSyncEntity {
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
     userCode = getMapValue(map, 'userCode');
-    dataStatus = getMapValue(map, 'dataStatus');
-    subDataCount = getMapValue(map, 'subDataCount') ?? 0;
+    dataStatus = parseIntFromDynamic(getMapValue(map, 'dataStatus'));
+    subDataCount = parseIntFromDynamic(getMapValue(map, 'subDataCount')) ?? 0;
   }
 }

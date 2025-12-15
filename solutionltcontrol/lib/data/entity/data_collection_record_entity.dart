@@ -41,9 +41,9 @@ class DataCollectionRecordEntity extends DataBaseRecordEntity {
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    mtCode = getMapValue(map, 'mtCode');
+    mtCode = parseIntFromDynamic(getMapValue(map, 'mtCode'));
     mtName = getMapValue(map, 'mtName');
-    uniteCode = getMapValue(map, 'uniteCode');
+    uniteCode = parseIntFromDynamic(getMapValue(map, 'uniteCode'));
     uniteName = getMapValue(map, 'uniteName');
     showName = getMapValue(map, 'showName');
   }

@@ -27,7 +27,18 @@ abstract class BaseEntity {
     uid = getMapValue(map, 'uid') ?? uid;
     createDateTime = parseDateTime(getMapValue(map, 'createDateTime'));
     updateDateTime = parseDateTime(getMapValue(map, 'updateDateTime'));
-    isDeleted = getMapValue(map, 'isDeleted');
+    isDeleted = parseIntFromDynamic(getMapValue(map, 'isDeleted'));
+  }
+
+  // 辅助函数：将动态类型安全转换为 int（支持 bool -> int 转换）
+  @protected
+  int? parseIntFromDynamic(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    if (value is bool) return value ? 1 : 0; // bool -> int 转换
+    if (value is String) return int.tryParse(value);
+    if (value is double) return value.toInt();
+    return null;
   }
 
   // 辅助函数：大小写不敏感地获取 Map 中的值

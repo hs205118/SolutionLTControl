@@ -24,7 +24,7 @@ class SyncVersionEntity extends BaseEntity {
     return {
       ...super.toMap(bDb),
       'tableName': tableName,
-      'lastSyncTime': lastSyncTime,
+      'lastSyncTime': lastSyncTime?.toIso8601String(),
       'userCode': userCode,
       'syncType': syncType
     };
@@ -34,7 +34,7 @@ class SyncVersionEntity extends BaseEntity {
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
     tableName = getMapValue(map, 'tableName');
-    lastSyncTime = getMapValue(map, 'lastSyncTime');
+    lastSyncTime = parseDateTime(getMapValue(map, 'lastSyncTime'));
     userCode = getMapValue(map, 'userCode');
     syncType = getMapValue(map, 'syncType');
   }

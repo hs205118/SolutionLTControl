@@ -22,6 +22,6 @@ abstract class BaseSyncEntity extends BaseEntity {
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    version = getMapValue(map, 'version') ?? 0;
+    version = parseIntFromDynamic(getMapValue(map, 'version')) ?? 0;
   }
 }

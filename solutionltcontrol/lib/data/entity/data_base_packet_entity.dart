@@ -27,8 +27,16 @@ abstract class DataBasePacketEntity extends BaseSyncEntity {
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    decimalPlaces = getMapValue(map, 'decimalPlaces');
-    final rawValue = getMapValue(map, 'value');
-    value = rawValue?.toDouble();
+    decimalPlaces = parseIntFromDynamic(getMapValue(map, 'decimalPlaces'));
+    value = parseDoubleFromDynamic(getMapValue(map, 'value'));
+  }
+
+  // 辅助函数：将动态类型安全转换为 double
+  double? parseDoubleFromDynamic(dynamic value) {
+    if (value == null) return null;
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
   }
 }
