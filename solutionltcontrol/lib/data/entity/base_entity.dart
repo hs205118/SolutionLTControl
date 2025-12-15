@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:uuid/uuid.dart';
+import 'dart:convert';
+import 'dart:typed_data';
 
 // 基础实体类
 abstract class BaseEntity {
@@ -82,6 +84,24 @@ abstract class BaseEntity {
     // 如果是字符串
     if (value is String) {
       return DateTime.tryParse(value); // 使用 tryParse 避免因格式错误而崩溃
+    }
+    return null;
+  }
+
+  // 辅助函数：安全地将动态类型转换为 Uint8List（支持 Base64 字符串解码）
+  @protected
+  Uint8List? parseUint8List(dynamic value) {
+    if (value == null) return null;
+    if (value is Uint8List) return value;
+    if (value is List<int>) return Uint8List.fromList(value);
+    if (value is String) {
+      try {
+        // 尝试从 Base64 字符串解码
+        return base64Decode(value);
+      } catch (e) {
+        debugPrint('Failed to decode Base64 string: $e');
+        return null;
+      }
     }
     return null;
   }

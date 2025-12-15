@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:convert';
 import 'package:solutionltcontrol/data/entity/base_sync_entity.dart';
 
 class RawDataCollectionPacketEntity extends BaseSyncEntity {
@@ -18,7 +19,9 @@ class RawDataCollectionPacketEntity extends BaseSyncEntity {
     return {
       ...super.toMap(bDb),
       'rawDataCollectionRecordUId': rawDataCollectionRecordUId,
-      'rawData': rawData,
+      // 当用于API传输时，将 Uint8List 转换为 Base64 字符串
+      'rawData':
+          bDb ? rawData : (rawData != null ? base64Encode(rawData!) : null),
     };
   }
 
@@ -26,7 +29,7 @@ class RawDataCollectionPacketEntity extends BaseSyncEntity {
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
     rawDataCollectionRecordUId = getMapValue(map, 'rawDataCollectionRecordUId');
-    rawData = getMapValue(map, 'rawData');
+    rawData = parseUint8List(getMapValue(map, 'rawData'));
   }
 
   factory RawDataCollectionPacketEntity.fromMap(Map<String, dynamic> map) {
