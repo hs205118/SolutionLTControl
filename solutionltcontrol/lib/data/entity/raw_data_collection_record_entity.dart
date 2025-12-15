@@ -28,7 +28,7 @@ class RawDataCollectionRecordEntity extends DataBaseRecordEntity {
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    showName = map['showName'];
+    showName = getMapValue(map, 'showName');
   }
 
   factory RawDataCollectionRecordEntity.fromMap(Map<String, dynamic> map) {

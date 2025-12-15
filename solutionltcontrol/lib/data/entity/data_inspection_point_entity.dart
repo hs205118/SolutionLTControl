@@ -49,15 +49,15 @@ class DataInspectionPointEntity extends BaseSyncEntity {
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    dataInspectionRecordUId = map['dataInspectionRecordUId'];
-    pointName = map['pointName'];
-    pointMark = map['pointMark'];
-    pointOrder = map['pointOrder'] ?? 0;
-    mtCode = map['mtCode'];
-    mtName = map['mtName'];
-    uniteCode = map['uniteCode'];
-    uniteName = map['uniteName'];
-    showName = map['showName'];
+    dataInspectionRecordUId = getMapValue(map, 'dataInspectionRecordUId');
+    pointName = getMapValue(map, 'pointName');
+    pointMark = getMapValue(map, 'pointMark');
+    pointOrder = getMapValue(map, 'pointOrder') ?? 0;
+    mtCode = getMapValue(map, 'mtCode');
+    mtName = getMapValue(map, 'mtName');
+    uniteCode = getMapValue(map, 'uniteCode');
+    uniteName = getMapValue(map, 'uniteName');
+    showName = getMapValue(map, 'showName');
   }
 
   factory DataInspectionPointEntity.fromMap(Map<String, dynamic> map) {

@@ -35,8 +35,8 @@ abstract class RootSyncEntity extends BaseSyncEntity {
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    userCode = map['userCode'];
-    dataStatus = map['dataStatus'];
-    subDataCount = map['subDataCount'] ?? 0;
+    userCode = getMapValue(map, 'userCode');
+    dataStatus = getMapValue(map, 'dataStatus');
+    subDataCount = getMapValue(map, 'subDataCount') ?? 0;
   }
 }
