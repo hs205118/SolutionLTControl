@@ -1,5 +1,6 @@
 import 'package:solutionltcontrol/data/entity/data_base_record_entity.dart';
 import 'dart:typed_data';
+import 'dart:convert';
 import 'data_inspection_point_entity.dart';
 
 class DataInspectionRecordEntity extends DataBaseRecordEntity {
@@ -33,7 +34,8 @@ class DataInspectionRecordEntity extends DataBaseRecordEntity {
   Map<String, dynamic> toMap(bool bDb) {
     return {
       ...super.toMap(bDb),
-      'photo': photo,
+      // 当用于API传输时，将 Uint8List 转换为 Base64 字符串
+      'photo': bDb ? photo : (photo != null ? base64Encode(photo!) : null),
       'inspectionTime': inspectionTime?.toIso8601String(),
       'location': location,
       'inspecetionPerson': inspecetionPerson,
@@ -46,7 +48,7 @@ class DataInspectionRecordEntity extends DataBaseRecordEntity {
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    photo = getMapValue(map, 'photo');
+    photo = parseUint8List(getMapValue(map, 'photo'));
     inspectionTime = parseDateTime(getMapValue(map, 'inspectionTime'));
     location = getMapValue(map, 'location');
     inspecetionPerson = getMapValue(map, 'inspecetionPerson');
