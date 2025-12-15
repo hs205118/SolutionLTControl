@@ -27,7 +27,8 @@ abstract class DataBasePacketEntity extends BaseSyncEntity {
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    decimalPlaces = map['decimalPlaces'];
-    value = map['value']?.toDouble();
+    decimalPlaces = getMapValue(map, 'decimalPlaces');
+    final rawValue = getMapValue(map, 'value');
+    value = rawValue?.toDouble();
   }
 }

@@ -25,7 +25,7 @@ class DataCollectionPacketEntity extends DataBasePacketEntity {
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    dataCollectionRecordUId = map['dataCollectionRecordUId'];
+    dataCollectionRecordUId = getMapValue(map, 'dataCollectionRecordUId');
   }
 
   factory DataCollectionPacketEntity.fromMap(Map<String, dynamic> map) {

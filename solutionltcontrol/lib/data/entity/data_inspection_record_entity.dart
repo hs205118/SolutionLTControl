@@ -46,12 +46,12 @@ class DataInspectionRecordEntity extends DataBaseRecordEntity {
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    photo = map['photo'];
-    inspectionTime = parseDateTime(map['inspectionTime']);
-    location = map['location'];
-    inspecetionPerson = map['inspecetionPerson'];
-    inspecetionName = map['inspecetionName'];
-    inspecetionMark = map['inspecetionMark'];
+    photo = getMapValue(map, 'photo');
+    inspectionTime = parseDateTime(getMapValue(map, 'inspectionTime'));
+    location = getMapValue(map, 'location');
+    inspecetionPerson = getMapValue(map, 'inspecetionPerson');
+    inspecetionName = getMapValue(map, 'inspecetionName');
+    inspecetionMark = getMapValue(map, 'inspecetionMark');
   }
 
   factory DataInspectionRecordEntity.fromMap(Map<String, dynamic> map) {

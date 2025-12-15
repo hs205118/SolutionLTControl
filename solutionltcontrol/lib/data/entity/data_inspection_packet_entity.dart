@@ -26,7 +26,7 @@ class DataInspectionPacketEntity extends DataBasePacketEntity {
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    dataInspectionPointUId = map['dataInspectionPointUId'];
+    dataInspectionPointUId = getMapValue(map, 'dataInspectionPointUId');
   }
 
   factory DataInspectionPacketEntity.fromMap(Map<String, dynamic> map) {

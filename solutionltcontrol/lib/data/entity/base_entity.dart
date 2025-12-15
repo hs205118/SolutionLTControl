@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:uuid/uuid.dart';
 
 // 基础实体类
@@ -23,10 +24,41 @@ abstract class BaseEntity {
   }
 
   void fromMap(Map<String, dynamic> map) {
-    uid = map['uid'];
-    createDateTime = parseDateTime(map['createDateTime']);
-    updateDateTime = parseDateTime(map['updateDateTime']);
-    isDeleted = map['isDeleted'];
+    uid = getMapValue(map, 'uid') ?? uid;
+    createDateTime = parseDateTime(getMapValue(map, 'createDateTime'));
+    updateDateTime = parseDateTime(getMapValue(map, 'updateDateTime'));
+    isDeleted = getMapValue(map, 'isDeleted');
+  }
+
+  // 辅助函数：大小写不敏感地获取 Map 中的值
+  // 优先使用完全匹配，然后尝试首字母大写、全小写的变体
+  @protected
+  dynamic getMapValue(Map<String, dynamic> map, String key) {
+    // 1. 完全匹配（优先）
+    if (map.containsKey(key)) {
+      return map[key];
+    }
+
+    // 2. 首字母大写（如 uid -> Uid）
+    final capitalizedKey = key[0].toUpperCase() + key.substring(1);
+    if (map.containsKey(capitalizedKey)) {
+      return map[capitalizedKey];
+    }
+
+    // 3. 全小写
+    final lowerKey = key.toLowerCase();
+    if (map.containsKey(lowerKey)) {
+      return map[lowerKey];
+    }
+
+    // 4. 大小写不敏感搜索（作为最后手段）
+    for (var mapKey in map.keys) {
+      if (mapKey.toLowerCase() == lowerKey) {
+        return map[mapKey];
+      }
+    }
+
+    return null;
   }
 
   // 辅助函数，用于安全地解析 DateTime

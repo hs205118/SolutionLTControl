@@ -33,10 +33,10 @@ class SyncVersionEntity extends BaseEntity {
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    tableName = map['tableName'];
-    lastSyncTime = map['lastSyncTime'];
-    userCode = map['userCode'];
-    syncType = map['syncType'];
+    tableName = getMapValue(map, 'tableName');
+    lastSyncTime = getMapValue(map, 'lastSyncTime');
+    userCode = getMapValue(map, 'userCode');
+    syncType = getMapValue(map, 'syncType');
   }
 
   factory SyncVersionEntity.fromMap(Map<String, dynamic> map) {

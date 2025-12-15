@@ -25,8 +25,8 @@ class RawDataCollectionPacketEntity extends BaseSyncEntity {
   @override
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
-    rawDataCollectionRecordUId = map['rawDataCollectionRecordUId'];
-    rawData = map['rawData'];
+    rawDataCollectionRecordUId = getMapValue(map, 'rawDataCollectionRecordUId');
+    rawData = getMapValue(map, 'rawData');
   }
 
   factory RawDataCollectionPacketEntity.fromMap(Map<String, dynamic> map) {
