@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:solutionltcontrol/data/entity/base_sync_entity.dart';
+import 'package:solutionltcontrol/data/entity/root_sync_entity.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -14,6 +15,8 @@ class DatabaseBase {
     if (records.isEmpty) return null;
 
     final db = database;
+
+    final hasSyncStatus = records.first is RootSyncEntity;
 
     // 1. 先批量查询所有记录的存在状态
     final uids = records.map((r) => r.uid).toList();
@@ -42,11 +45,15 @@ class DatabaseBase {
           final recordMap = record.toMap(true);
           final isExisting = existingUids.contains(uid);
 
+          // 3. 只对有 syncStatus 字段的表设置该值
+          final dataToSave =
+              hasSyncStatus ? {...recordMap, 'syncStatus': 1} : recordMap;
+
           if (isExisting) {
             // 更新现有记录
             await txn.update(
               tableName,
-              {...recordMap, 'syncStatus': 1},
+              dataToSave,
               where: 'uid = ?',
               whereArgs: [uid],
             );
@@ -54,7 +61,7 @@ class DatabaseBase {
             // 插入新记录
             await txn.insert(
               tableName,
-              {...recordMap, 'syncStatus': 1},
+              dataToSave,
             );
           }
         }
