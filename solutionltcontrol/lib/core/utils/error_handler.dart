@@ -184,23 +184,49 @@ class ErrorHandler {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.error_outline, color: Colors.white),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                message,
-                style: const TextStyle(color: Colors.white),
-              ),
+        content: GestureDetector(
+          onTap: () {}, // 防止点击穿透
+          child: MouseRegion(
+            onEnter: (_) {
+              // 鼠标进入时，隐藏当前并重新显示（重置倒计时）
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              Future.delayed(const Duration(milliseconds: 100), () {
+                if (context.mounted) {
+                  showErrorSnackBar(context, error,
+                      customMessage: customMessage,
+                      duration: const Duration(days: 1)); // 设置超长时间
+                }
+              });
+            },
+            onExit: (_) {
+              // 鼠标移出时，隐藏当前并重新显示正常倒计时
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              Future.delayed(const Duration(milliseconds: 100), () {
+                if (context.mounted) {
+                  showErrorSnackBar(context, error,
+                      customMessage: customMessage, duration: duration);
+                }
+              });
+            },
+            child: Row(
+              children: [
+                const Icon(Icons.error_outline, color: Colors.white),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
         backgroundColor: Colors.red.shade700,
         duration: duration,
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
-          label: lang.translate('close'),
+          label: lang.translate('close') ?? 'Close',
           textColor: Colors.white,
           onPressed: () {
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -223,17 +249,39 @@ class ErrorHandler {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.check_circle_outline, color: Colors.white),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                message,
-                style: const TextStyle(color: Colors.white),
-              ),
+        content: GestureDetector(
+          onTap: () {}, // 防止点击穿透
+          child: MouseRegion(
+            onEnter: (_) {
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              Future.delayed(const Duration(milliseconds: 100), () {
+                if (context.mounted) {
+                  showSuccessSnackBar(context, message,
+                      duration: const Duration(days: 1));
+                }
+              });
+            },
+            onExit: (_) {
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              Future.delayed(const Duration(milliseconds: 100), () {
+                if (context.mounted) {
+                  showSuccessSnackBar(context, message, duration: duration);
+                }
+              });
+            },
+            child: Row(
+              children: [
+                const Icon(Icons.check_circle_outline, color: Colors.white),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
         backgroundColor: Colors.green.shade700,
         duration: duration,
@@ -255,17 +303,39 @@ class ErrorHandler {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.warning_outlined, color: Colors.white),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                message,
-                style: const TextStyle(color: Colors.white),
-              ),
+        content: GestureDetector(
+          onTap: () {}, // 防止点击穿透
+          child: MouseRegion(
+            onEnter: (_) {
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              Future.delayed(const Duration(milliseconds: 100), () {
+                if (context.mounted) {
+                  showWarningSnackBar(context, message,
+                      duration: const Duration(days: 1));
+                }
+              });
+            },
+            onExit: (_) {
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              Future.delayed(const Duration(milliseconds: 100), () {
+                if (context.mounted) {
+                  showWarningSnackBar(context, message, duration: duration);
+                }
+              });
+            },
+            child: Row(
+              children: [
+                const Icon(Icons.warning_outlined, color: Colors.white),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
         backgroundColor: Colors.orange.shade700,
         duration: duration,
