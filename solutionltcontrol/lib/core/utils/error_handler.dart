@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 
 /// 错误处理工具类
@@ -83,72 +85,91 @@ class ErrorHandler {
     }
   }
 
-  /// 获取用户友好的错误消息
-  static String getUserFriendlyMessage(dynamic error) {
-    if (error == null) return '发生未知错误';
+  /// 获取用户友好的错误消息（支持多语言）
+  static String getUserFriendlyMessage(dynamic error, BuildContext? context) {
+    if (error == null) {
+      return context != null
+          ? context
+                  .read<DownloadLanguageProvider>()
+                  .translate('error.unknown') ??
+              'Unknown error'
+          : 'Unknown error';
+    }
 
     final String errorStr = error.toString();
+
+    // 获取翻译键
+    String translationKey;
 
     // 网络相关错误
     if (errorStr.contains('SocketException') ||
         errorStr.contains('TimeoutException') ||
         errorStr.contains('Connection')) {
-      return '网络连接失败，请检查网络设置';
+      translationKey = 'error.network_failed';
     }
-
     // 数据库相关错误
-    if (errorStr.contains('Database') ||
+    else if (errorStr.contains('Database') ||
         errorStr.contains('SQLite') ||
         errorStr.contains('sql')) {
-      return '数据库操作失败，请稍后重试';
+      translationKey = 'error.database_failed';
     }
-
     // 权限相关错误
-    if (errorStr.contains('Permission') ||
+    else if (errorStr.contains('Permission') ||
         errorStr.contains('权限') ||
         errorStr.contains('denied')) {
-      return '权限不足，请检查应用权限设置';
+      translationKey = 'error.permission_denied';
     }
-
     // 文件相关错误
-    if (errorStr.contains('FileSystemException') ||
+    else if (errorStr.contains('FileSystemException') ||
         errorStr.contains('File not found')) {
-      return '文件操作失败';
+      translationKey = 'error.file_operation_failed';
     }
-
     // 蓝牙相关错误
-    if (errorStr.contains('Bluetooth') || errorStr.contains('BLE')) {
-      return '蓝牙操作失败，请检查蓝牙设置';
+    else if (errorStr.contains('Bluetooth') || errorStr.contains('BLE')) {
+      translationKey = 'error.bluetooth_failed';
     }
-
     // 服务器错误
-    if (errorStr.contains('500') ||
+    else if (errorStr.contains('500') ||
         errorStr.contains('502') ||
         errorStr.contains('503') ||
         errorStr.contains('504')) {
-      return '服务器错误，请稍后重试';
+      translationKey = 'error.server_error';
     }
-
-    // HTTP 错误
-    if (errorStr.contains('401')) {
-      return '认证失败，请重新登录';
+    // HTTP 401 错误
+    else if (errorStr.contains('401')) {
+      translationKey = 'error.auth_failed';
     }
-    if (errorStr.contains('403')) {
-      return '访问被拒绝';
+    // HTTP 403 错误
+    else if (errorStr.contains('403')) {
+      translationKey = 'error.access_denied';
     }
-    if (errorStr.contains('404')) {
-      return '请求的资源不存在';
+    // HTTP 404 错误
+    else if (errorStr.contains('404')) {
+      translationKey = 'error.not_found';
     }
-
     // 解析错误
-    if (errorStr.contains('FormatException') ||
+    else if (errorStr.contains('FormatException') ||
         errorStr.contains('JSON') ||
         errorStr.contains('parse')) {
-      return '数据格式错误';
+      translationKey = 'error.parse_error';
+    }
+    // 默认错误消息
+    else {
+      final shortError =
+          errorStr.length > 100 ? errorStr.substring(0, 100) + '...' : errorStr;
+      return context != null
+          ? '${context.read<DownloadLanguageProvider>().translate('error.operation_failed') ?? 'Operation failed'}: $shortError'
+          : 'Operation failed: $shortError';
     }
 
-    // 默认错误消息
-    return '操作失败: ${errorStr.length > 100 ? errorStr.substring(0, 100) + '...' : errorStr}';
+    // 返回翻译后的消息
+    if (context != null) {
+      return context
+              .read<DownloadLanguageProvider>()
+              .translate(translationKey) ??
+          errorStr;
+    }
+    return errorStr;
   }
 
   /// 显示错误消息 SnackBar
@@ -158,9 +179,11 @@ class ErrorHandler {
     String? customMessage,
     Duration duration = const Duration(seconds: 2),
   }) {
-    final message = customMessage ?? getUserFriendlyMessage(error);
+    final message = customMessage ?? getUserFriendlyMessage(error, context);
 
     if (!context.mounted) return;
+
+    final lang = context.read<DownloadLanguageProvider>();
 
     // 清除所有之前的消息，防止堆积
     ScaffoldMessenger.of(context).clearSnackBars();
@@ -183,7 +206,7 @@ class ErrorHandler {
         duration: duration,
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
-          label: '关闭',
+          label: lang.translate('close') ?? 'Close',
           textColor: Colors.white,
           onPressed: () {
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -261,13 +284,15 @@ class ErrorHandler {
   static Future<void> showErrorDialog(
     BuildContext context,
     dynamic error, {
-    String title = '错误',
+    String? title,
     String? customMessage,
     VoidCallback? onRetry,
   }) async {
     if (!context.mounted) return;
 
-    final message = customMessage ?? getUserFriendlyMessage(error);
+    final lang = context.read<DownloadLanguageProvider>();
+    final message = customMessage ?? getUserFriendlyMessage(error, context);
+    final dialogTitle = title ?? lang.translate('error_title') ?? 'Error';
 
     return showDialog(
       context: context,
@@ -276,7 +301,7 @@ class ErrorHandler {
           children: [
             Icon(Icons.error_outline, color: Colors.red.shade700),
             const SizedBox(width: 8),
-            Text(title),
+            Text(dialogTitle),
           ],
         ),
         content: Text(message),
@@ -287,11 +312,11 @@ class ErrorHandler {
                 Navigator.of(context).pop();
                 onRetry();
               },
-              child: const Text('重试'),
+              child: Text(lang.translate('retry') ?? 'Retry'),
             ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('确定'),
+            child: Text(lang.translate('confirm') ?? 'OK'),
           ),
         ],
       ),
@@ -303,6 +328,7 @@ class ErrorHandler {
     required Widget Function() builder,
     Widget? errorWidget,
     String? errorMessage,
+    BuildContext? context,
   }) {
     try {
       return builder();
@@ -313,6 +339,14 @@ class ErrorHandler {
         stackTrace: stackTrace,
       );
 
+      String displayMessage = errorMessage ?? 'Display error';
+      if (context != null && errorMessage == null) {
+        displayMessage = context
+                .read<DownloadLanguageProvider>()
+                .translate('error.display_error') ??
+            'Display error';
+      }
+
       return errorWidget ??
           Center(
             child: Column(
@@ -321,7 +355,7 @@ class ErrorHandler {
                 Icon(Icons.error_outline, size: 48, color: Colors.red.shade700),
                 const SizedBox(height: 16),
                 Text(
-                  errorMessage ?? '显示内容时出错',
+                  displayMessage,
                   style: TextStyle(color: Colors.red.shade700),
                   textAlign: TextAlign.center,
                 ),

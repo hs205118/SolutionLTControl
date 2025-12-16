@@ -54,9 +54,21 @@ Future<void> configureDependencies() async {
   final configStorageProvider = ConfigStorageProvider();
   final userConfigProvider = UserConfigProvider();
   final multiCommManager = MultiCommManager([]);
-  final syncService = SyncService(userProvider);
   final databaseDataStorage = DatabaseDataStorage();
   final themeProvider = ThemeProvider();
+
+  // 初始化语言提供者 (需要在 SyncService 之前)
+  final languageProvider = DownloadLanguageProvider();
+  await languageProvider.initialize(userConfigProvider);
+  await languageProvider.changePackage(
+    userConfigProvider.getLanguageCode(),
+    userConfigProvider,
+    false,
+  );
+  sl.registerSingleton<DownloadLanguageProvider>(languageProvider);
+
+  // 创建 SyncService (需要 languageProvider)
+  final syncService = SyncService(userProvider, languageProvider);
 
   //注册数据同步的服务
   sl.registerSingleton<SyncService>(syncService);
@@ -93,16 +105,7 @@ Future<void> configureDependencies() async {
     () => simpleDataProcessor,
   );
 
-  // 其他需要异步初始化的 Provider
-  final languageProvider = DownloadLanguageProvider();
-  await languageProvider.initialize(userConfigProvider);
-  //设置当前程序语言
-  await languageProvider.changePackage(
-    userConfigProvider.getLanguageCode(),
-    userConfigProvider,
-    false,
-  );
-  sl.registerSingleton<DownloadLanguageProvider>(languageProvider);
+  // languageProvider 已在上面初始化并注册
 
   final configProvider = DownloadConfigProvider();
   await configProvider.initialize(userConfigProvider);
