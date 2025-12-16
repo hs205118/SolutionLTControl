@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/core/utils/error_handler.dart';
 import 'package:solutionltcontrol/core/utils/exten_utils.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/datasources/communication/connection.dart';
 import 'package:solutionltcontrol/data/models/inspection_data_append_event.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
@@ -126,111 +128,134 @@ class SimpleDataProcessor extends ChangeNotifier {
   }
 
   Future<void> process(ParsedData d) async {
-    //找到有没有配置
-    IgnoreConfig? vFindIgnore = configStorageProvider.listIgnoreConfig
-        .firstWhereOrNull((element) => element.deviceCode == d.dtypeCode);
-    if (vFindIgnore != null) {
-      //当不为空的时候则去判断对应值是否在指定范围
-      if (vFindIgnore.enableMinIgnore && vFindIgnore.minValue >= d.dValue) {
-        //直接忽略
-        return;
-      }
-      if (vFindIgnore.enableMaxIgnore && vFindIgnore.maxValue <= d.dValue) {
-        return;
-      }
-    }
-    //添加一条数据
-    addDataToGroup(d);
+    await ErrorHandler.safeExecute(
+      operation: () async {
+        //找到有没有配置
+        IgnoreConfig? vFindIgnore = configStorageProvider.listIgnoreConfig
+            .firstWhereOrNull((element) => element.deviceCode == d.dtypeCode);
+        if (vFindIgnore != null) {
+          //当不为空的时候则去判断对应值是否在指定范围
+          if (vFindIgnore.enableMinIgnore && vFindIgnore.minValue >= d.dValue) {
+            //直接忽略
+            return;
+          }
+          if (vFindIgnore.enableMaxIgnore && vFindIgnore.maxValue <= d.dValue) {
+            return;
+          }
+        }
+        //添加一条数据
+        addDataToGroup(d);
 
-    scheduleMicrotask(() {
-      notifyListeners(); // 确保在主线程调用
-    });
+        scheduleMicrotask(() {
+          notifyListeners(); // 确保在主线程调用
+        });
+      },
+      operationName: 'DataProcessor.process',
+    );
   }
 
   void addDataToGroup(ParsedData newData) {
-    // 查找是否已有该 groupId
-    final group = listDeviceGroupData.firstWhere(
-      (g) => g.deviceGroupId == newData.deviceGroupId,
-      orElse: () {
-        // 如果没有，就创建新的 group
-        final newGroup = DeviceGroupData(
-          connectionId: newData.connectionId,
-          deviceGroupId: newData.deviceGroupId,
-          data: [],
-          stats: DataStatistics(),
+    ErrorHandler.safeExecuteSync(
+      operation: () {
+        // 查找是否已有该 groupId
+        final group = listDeviceGroupData.firstWhere(
+          (g) => g.deviceGroupId == newData.deviceGroupId,
+          orElse: () {
+            // 如果没有，就创建新的 group
+            final newGroup = DeviceGroupData(
+              connectionId: newData.connectionId,
+              deviceGroupId: newData.deviceGroupId,
+              data: [],
+              stats: DataStatistics(),
+            );
+            listDeviceGroupData.insert(0, newGroup);
+            return newGroup;
+          },
         );
-        listDeviceGroupData.insert(0, newGroup);
-        return newGroup;
+
+        //异步方式存储这条数据到数据库
+        ErrorHandler.safeExecute(
+          operation: () => storage.saveCollectionData(newData, userProvider),
+          operationName: 'saveCollectionData',
+        );
+
+        //异步方式存储巡检数据到数据库
+        addData2Inspection(newData);
+
+        // 添加数据
+        group.addData(newData);
       },
+      operationName: 'DataProcessor.addDataToGroup',
     );
-
-    //异步方式存储这条数据到数据库
-    storage.saveCollectionData(newData, userProvider);
-
-    //异步方式存储巡检数据到数据库
-    addData2Inspection(newData);
-
-    // 添加数据
-    group.addData(newData);
   }
 
   Future<void> addData2Inspection(ParsedData parseData) async {
-    await _lockForInspectionDataSave.synchronized(() async {
-      //1. 判断是不是在巡检
-      if (!runningSectionProvider.getIsInspection()) {
-        //没有在巡检
-        debugPrint("没有启动巡检丢弃这个数据包存储到巡检");
-        return;
-      }
+    await ErrorHandler.safeExecute(
+      operation: () async {
+        await _lockForInspectionDataSave.synchronized(() async {
+          try {
+            //1. 判断是不是在巡检
+            if (!runningSectionProvider.getIsInspection()) {
+              //没有在巡检
+              return;
+            }
 
-      //2 判断当前数据是不是选择的设备
-      String? strConnectionId =
-          runningSectionProvider.getInspectionConnectionId();
-      if (strConnectionId == null) {
-        debugPrint("没有选择巡检的设备丢弃这个数据包存储到巡检");
-        return;
-      }
-      if (strConnectionId != parseData.connectionId) {
-        debugPrint("不是选择巡检的设备丢弃这个数据包存储到巡检");
-        return;
-      }
+            //2 判断当前数据是不是选择的设备
+            String? strConnectionId =
+                runningSectionProvider.getInspectionConnectionId();
+            if (strConnectionId == null) {
+              return;
+            }
+            if (strConnectionId != parseData.connectionId) {
+              return;
+            }
 
-      //3.在巡检则判断当前有没有设置测试点开始采集
-      String strInspectionTestPointUId =
-          runningSectionProvider.getInspectionTestPointUId();
-      if (strInspectionTestPointUId == '') {
-        //没有选择巡检点
-        debugPrint("没有启动巡检中的测试点丢弃这个包存储到巡检测试点");
-        return;
-      }
+            //3.在巡检则判断当前有没有设置测试点开始采集
+            String strInspectionTestPointUId =
+                runningSectionProvider.getInspectionTestPointUId();
+            if (strInspectionTestPointUId == '') {
+              //没有选择巡检点
+              return;
+            }
 
-      //4 获取上次保存的mtcode信息，可能重复更新，不管
-      final strInspectionSaveMTCodeTestPointUId =
-          runningSectionProvider.getInspectionSaveMTCodeTestPointUId();
-      if (strInspectionTestPointUId != strInspectionSaveMTCodeTestPointUId) {
-        //去存储MTCode相关信息
-        if (await storage.updateTestPoint(
-            strInspectionTestPointUId, parseData)) {
-          runningSectionProvider
-              .setInspectionSaveMTCodeTestPointUId(strInspectionTestPointUId);
-        }
-      }
-      //5. 去存储当前数据到巡检的packet
-      final packetUId = await storage.insertInspectionPacket(
-          strInspectionTestPointUId, parseData);
+            //4 获取上次保存的mtcode信息，可能重复更新，不管
+            final strInspectionSaveMTCodeTestPointUId =
+                runningSectionProvider.getInspectionSaveMTCodeTestPointUId();
+            if (strInspectionTestPointUId !=
+                strInspectionSaveMTCodeTestPointUId) {
+              //去存储MTCode相关信息
+              if (await storage.updateTestPoint(
+                  strInspectionTestPointUId, parseData)) {
+                runningSectionProvider.setInspectionSaveMTCodeTestPointUId(
+                    strInspectionTestPointUId);
+              }
+            }
+            //5. 去存储当前数据到巡检的packet
+            final packetUId = await storage.insertInspectionPacket(
+                strInspectionTestPointUId, parseData);
 
-      // 6. 存储成功后，通过 MultiCommManager 发布事件，通知 UI 追加数据
-      if (packetUId.isNotEmpty) {
-        multiCommManager.notifyInspectionDataAppend(
-          InspectionDataAppendEvent(
-            testPointUId: strInspectionTestPointUId,
-            packetUId: packetUId,
-            receiveTime: DateTime.now(),
-            value: parseData.dValue,
-          ),
-        );
-      }
-    });
+            // 6. 存储成功后，通过 MultiCommManager 发布事件，通知 UI 追加数据
+            if (packetUId.isNotEmpty) {
+              multiCommManager.notifyInspectionDataAppend(
+                InspectionDataAppendEvent(
+                  testPointUId: strInspectionTestPointUId,
+                  packetUId: packetUId,
+                  receiveTime: DateTime.now(),
+                  value: parseData.dValue,
+                ),
+              );
+            }
+          } catch (e, stackTrace) {
+            Log.e(
+              '保存巡检数据失败',
+              error: e,
+              stackTrace: stackTrace,
+            );
+          }
+        });
+      },
+      operationName: 'DataProcessor.addData2Inspection',
+    );
   }
 
   DeviceGroupData getLatest(String deviceGroupId) =>

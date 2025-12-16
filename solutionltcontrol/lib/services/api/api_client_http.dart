@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:solutionltcontrol/core/utils/error_handler.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/entity/base_sync_entity.dart';
 import 'package:solutionltcontrol/data/entity/root_sync_entity.dart';
 import 'package:solutionltcontrol/services/api/paged_response.dart';
@@ -25,23 +28,25 @@ class ApiClientHttp {
   Future<String> get deviceId async {
     if (_deviceId != null) return _deviceId!;
 
-    try {
-      final deviceInfo = DeviceInfoPlugin();
-      if (defaultTargetPlatform == TargetPlatform.android) {
-        final androidInfo = await deviceInfo.androidInfo;
-        _deviceId = androidInfo.id;
-      } else if (defaultTargetPlatform == TargetPlatform.iOS) {
-        final iosInfo = await deviceInfo.iosInfo;
-        _deviceId = iosInfo.identifierForVendor;
-      } else if (defaultTargetPlatform == TargetPlatform.windows) {
-        final windowsInfo = await deviceInfo.windowsInfo;
-        _deviceId = windowsInfo.deviceId;
-      } else {
-        _deviceId = const Uuid().v4();
-      }
-    } catch (e) {
-      _deviceId = const Uuid().v4();
-    }
+    _deviceId = await ErrorHandler.safeExecute(
+      operation: () async {
+        final deviceInfo = DeviceInfoPlugin();
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          final androidInfo = await deviceInfo.androidInfo;
+          return androidInfo.id;
+        } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+          final iosInfo = await deviceInfo.iosInfo;
+          return iosInfo.identifierForVendor ?? const Uuid().v4();
+        } else if (defaultTargetPlatform == TargetPlatform.windows) {
+          final windowsInfo = await deviceInfo.windowsInfo;
+          return windowsInfo.deviceId;
+        } else {
+          return const Uuid().v4();
+        }
+      },
+      operationName: 'ApiClient.getDeviceId',
+      defaultValue: const Uuid().v4(),
+    );
 
     return _deviceId!;
   }
@@ -53,37 +58,60 @@ class ApiClientHttp {
     required Map<String, dynamic> Function(T) toMap,
     Duration timeout = const Duration(seconds: 60),
   }) async {
-    try {
-      final url = Uri.parse('${AppConfig.instance.urlServer}$endpoint');
-      final devId = await deviceId;
-      String strBody = jsonEncode({
-        'Records':
-            records.map((r) => _convertToServerFormat(toMap(r))).toList(),
-        'DeviceId': devId,
-      });
-      debugPrint("SendBody:$strBody");
-      final response = await http
-          .post(url,
-              headers: {
-                'Content-Type': 'application/json; charset=UTF-8',
-                'Authorization': 'Bearer ${_userProvider.token}',
-              },
-              body: strBody)
-          .timeout(timeout);
+    return await ErrorHandler.safeExecute(
+          operation: () async {
+            final url = Uri.parse('${AppConfig.instance.urlServer}$endpoint');
+            final devId = await deviceId;
+            String strBody = jsonEncode({
+              'Records':
+                  records.map((r) => _convertToServerFormat(toMap(r))).toList(),
+              'DeviceId': devId,
+            });
 
-      if (response.statusCode == 200) {
-        final json = jsonDecode(utf8.decode(response.bodyBytes));
-        return UploadResponse.fromJson(json);
-      } else {
-        throw Exception('上传失败: HTTP ${response.statusCode}');
-      }
-    } catch (e) {
-      debugPrint('上传记录失败: $e');
-      return UploadResponse(
-        success: false,
-        message: '上传失败: $e',
-      );
-    }
+            Log.d("API上传请求: $endpoint, 记录数: ${records.length}");
+
+            try {
+              final response = await http
+                  .post(url,
+                      headers: {
+                        'Content-Type': 'application/json; charset=UTF-8',
+                        'Authorization': 'Bearer ${_userProvider.token}',
+                      },
+                      body: strBody)
+                  .timeout(timeout);
+
+              if (response.statusCode == 200) {
+                final json = jsonDecode(utf8.decode(response.bodyBytes));
+                Log.i("API上传成功: $endpoint");
+                return UploadResponse.fromJson(json);
+              } else {
+                Log.e(
+                  'API上传失败: HTTP ${response.statusCode}',
+                  error: Exception(response.body),
+                );
+                throw Exception('上传失败: HTTP ${response.statusCode}');
+              }
+            } on http.ClientException catch (e, stackTrace) {
+              Log.e('HTTP客户端错误', error: e, stackTrace: stackTrace);
+              throw Exception('网络连接失败: $e');
+            } on TimeoutException catch (e, stackTrace) {
+              Log.e('请求超时', error: e, stackTrace: stackTrace);
+              throw Exception('请求超时');
+            } catch (e, stackTrace) {
+              Log.e('API上传失败', error: e, stackTrace: stackTrace);
+              rethrow;
+            }
+          },
+          operationName: 'ApiClient.uploadRecords($endpoint)',
+          defaultValue: UploadResponse(
+            success: false,
+            message: '上传失败',
+          ),
+        ) ??
+        UploadResponse(
+          success: false,
+          message: '上传过程发生未知错误',
+        );
   }
 
   /// 通用下载模板方法
@@ -95,40 +123,63 @@ class ApiClientHttp {
     int pageSize = 100,
     Duration timeout = const Duration(seconds: 30),
   }) async {
-    try {
-      final url = Uri.parse('${AppConfig.instance.urlServer}$endpoint');
-      final devId = await deviceId;
+    return await ErrorHandler.safeExecute(
+          operation: () async {
+            final url = Uri.parse('${AppConfig.instance.urlServer}$endpoint');
+            final devId = await deviceId;
 
-      final response = await http
-          .post(
-            url,
-            headers: {
-              'Content-Type': 'application/json; charset=UTF-8',
-              'Authorization': 'Bearer ${_userProvider.token}',
-            },
-            body: jsonEncode({
-              'LastSyncTime': lastSyncTime,
-              'Page': page,
-              'PageSize': pageSize,
-              'userCode': _userProvider.userCode,
-              'DeviceId': devId,
-            }),
-          )
-          .timeout(timeout);
+            Log.d("API下载请求: $endpoint, Page: $page, PageSize: $pageSize");
 
-      if (response.statusCode == 200) {
-        final json = jsonDecode(utf8.decode(response.bodyBytes));
-        return PagedResponse<T>.fromJson(json, fromJson);
-      } else {
-        throw Exception('下载失败: HTTP ${response.statusCode}');
-      }
-    } catch (e) {
-      debugPrint('下载记录失败: $e');
-      return PagedResponse<T>(
-        success: false,
-        message: '下载失败: $e',
-      );
-    }
+            try {
+              final response = await http
+                  .post(
+                    url,
+                    headers: {
+                      'Content-Type': 'application/json; charset=UTF-8',
+                      'Authorization': 'Bearer ${_userProvider.token}',
+                    },
+                    body: jsonEncode({
+                      'LastSyncTime': lastSyncTime,
+                      'Page': page,
+                      'PageSize': pageSize,
+                      'userCode': _userProvider.userCode,
+                      'DeviceId': devId,
+                    }),
+                  )
+                  .timeout(timeout);
+
+              if (response.statusCode == 200) {
+                final json = jsonDecode(utf8.decode(response.bodyBytes));
+                Log.i("API下载成功: $endpoint");
+                return PagedResponse<T>.fromJson(json, fromJson);
+              } else {
+                Log.e(
+                  'API下载失败: HTTP ${response.statusCode}',
+                  error: Exception(response.body),
+                );
+                throw Exception('下载失败: HTTP ${response.statusCode}');
+              }
+            } on http.ClientException catch (e, stackTrace) {
+              Log.e('HTTP客户端错误', error: e, stackTrace: stackTrace);
+              throw Exception('网络连接失败: $e');
+            } on TimeoutException catch (e, stackTrace) {
+              Log.e('请求超时', error: e, stackTrace: stackTrace);
+              throw Exception('请求超时');
+            } catch (e, stackTrace) {
+              Log.e('API下载失败', error: e, stackTrace: stackTrace);
+              rethrow;
+            }
+          },
+          operationName: 'ApiClient.downloadRecords($endpoint)',
+          defaultValue: PagedResponse<T>(
+            success: false,
+            message: '下载失败',
+          ),
+        ) ??
+        PagedResponse<T>(
+          success: false,
+          message: '下载过程发生未知错误',
+        );
   }
 
   /// 上传数据采集记录

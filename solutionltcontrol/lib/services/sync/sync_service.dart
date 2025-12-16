@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/core/utils/error_handler.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/entity/base_sync_entity.dart';
 import 'package:solutionltcontrol/data/entity/data_collection_packet_entity.dart';
 import 'package:solutionltcontrol/data/entity/data_inspection_packet_entity.dart';
@@ -101,7 +103,7 @@ class SyncService extends UserAwareProvider {
   Future<void> performSync() async {
     if (_isSyncing) {
       _hasPendingSync = true;
-      debugPrint('[SyncService] 同步正在进行中，标记待处理同步请求');
+      Log.i('[SyncService] 同步正在进行中，标记待处理同步请求');
       return;
     }
 
@@ -112,37 +114,55 @@ class SyncService extends UserAwareProvider {
     // 每次新的同步周期，清空失败计数
     _uploadFailureCount.clear();
 
-    try {
-      debugPrint('[SyncService] 开始执行同步...');
-      final startTime = DateTime.now();
+    await ErrorHandler.safeExecute(
+      operation: () async {
+        Log.i('[SyncService] 开始执行同步...');
+        final startTime = DateTime.now();
 
-      // 1. 上传本地数据到服务器
-      _updateStatus('正在上传...', 0.1);
-      await _uploadLocalData();
+        try {
+          // 1. 上传本地数据到服务器
+          _updateStatus('正在上传...', 0.1);
+          await _uploadLocalData();
+        } catch (e, stackTrace) {
+          Log.e('[SyncService] 上传数据失败', error: e, stackTrace: stackTrace);
+          // 继续执行下载，不中断整个同步流程
+        }
 
-      // 2. 从服务器下载数据
-      _updateStatus('正在下载...', 0.5);
-      await syncDownloadFromServer();
+        try {
+          // 2. 从服务器下载数据
+          _updateStatus('正在下载...', 0.5);
+          await syncDownloadFromServer();
+        } catch (e, stackTrace) {
+          Log.e('[SyncService] 下载数据失败', error: e, stackTrace: stackTrace);
+          // 继续执行删除同步，不中断整个同步流程
+        }
 
-      // 3. 同步删除记录
-      _updateStatus('同步删除记录...', 0.9);
-      await _syncDeletions();
+        try {
+          // 3. 同步删除记录
+          _updateStatus('同步删除记录...', 0.9);
+          await _syncDeletions();
+        } catch (e, stackTrace) {
+          Log.e('[SyncService] 同步删除记录失败', error: e, stackTrace: stackTrace);
+        }
 
-      final duration = DateTime.now().difference(startTime);
-      _updateStatus('同步完成', 1.0);
-      debugPrint('[SyncService] 同步完成，耗时: ${duration.inSeconds}秒');
+        final duration = DateTime.now().difference(startTime);
+        _updateStatus('同步完成', 1.0);
+        Log.i('[SyncService] 同步完成，耗时: ${duration.inSeconds}秒');
 
-      if (_hasPendingSync) {
-        debugPrint('[SyncService] 检测到待处理的同步请求，再次执行同步');
-        _isSyncing = false;
-        await performSync();
-      }
-    } catch (e) {
-      _updateStatus('同步失败: $e', 0.0);
-      debugPrint('[SyncService] 同步失败: $e');
-    } finally {
-      _isSyncing = false;
-    }
+        if (_hasPendingSync) {
+          Log.i('[SyncService] 检测到待处理的同步请求，再次执行同步');
+          _isSyncing = false;
+          await performSync();
+        }
+      },
+      operationName: 'SyncService.performSync',
+      onError: (error, stackTrace) {
+        _updateStatus(
+            '同步失败: ${ErrorHandler.getUserFriendlyMessage(error)}', 0.0);
+      },
+    );
+
+    _isSyncing = false;
   }
 
   /// 执行完整同步（供UI调用）
@@ -150,54 +170,72 @@ class SyncService extends UserAwareProvider {
     bool showProgress = false,
     Function(String)? onProgress,
   }) async {
-    final startTime = DateTime.now();
-    int uploadCount = 0;
-    int downloadCount = 0;
+    return await ErrorHandler.safeExecute(
+          operation: () async {
+            final startTime = DateTime.now();
+            int uploadCount = 0;
+            int downloadCount = 0;
 
-    // 清空失败计数
-    _uploadFailureCount.clear();
+            // 清空失败计数
+            _uploadFailureCount.clear();
 
-    try {
-      if (showProgress) {
-        onProgress?.call('开始同步...');
-      }
+            try {
+              if (showProgress) {
+                onProgress?.call('开始同步...');
+              }
 
-      // 上传
-      if (showProgress) {
-        onProgress?.call('正在上传数据...');
-      }
-      final uploadResult = await syncUploadToServer(
-        showProgress: showProgress,
-        onProgress: onProgress,
-      );
-      uploadCount = uploadResult.uploadCount;
+              // 上传
+              if (showProgress) {
+                onProgress?.call('正在上传数据...');
+              }
+              final uploadResult = await syncUploadToServer(
+                showProgress: showProgress,
+                onProgress: onProgress,
+              );
+              uploadCount = uploadResult.uploadCount;
 
-      // 下载
-      if (showProgress) {
-        onProgress?.call('正在下载数据...');
-      }
-      final downloadResult = await syncDownloadFromServer(
-        showProgress: showProgress,
-        onProgress: onProgress,
-      );
-      downloadCount = downloadResult.downloadCount;
+              // 下载
+              if (showProgress) {
+                onProgress?.call('正在下载数据...');
+              }
+              final downloadResult = await syncDownloadFromServer(
+                showProgress: showProgress,
+                onProgress: onProgress,
+              );
+              downloadCount = downloadResult.downloadCount;
 
-      return SyncResult(
-        success: true,
-        message: '同步完成：上传 $uploadCount 条，下载 $downloadCount 条',
-        uploadCount: uploadCount,
-        downloadCount: downloadCount,
-        syncTime: startTime,
-      );
-    } catch (e) {
-      return SyncResult(
-        success: false,
-        message: '同步失败: $e',
-        uploadCount: uploadCount,
-        downloadCount: downloadCount,
-        syncTime: startTime,
-      );
-    }
+              return SyncResult(
+                success: true,
+                message: '同步完成：上传 $uploadCount 条，下载 $downloadCount 条',
+                uploadCount: uploadCount,
+                downloadCount: downloadCount,
+                syncTime: startTime,
+              );
+            } catch (e, stackTrace) {
+              Log.e('[SyncService] 完整同步失败', error: e, stackTrace: stackTrace);
+              return SyncResult(
+                success: false,
+                message: '同步失败: ${ErrorHandler.getUserFriendlyMessage(e)}',
+                uploadCount: uploadCount,
+                downloadCount: downloadCount,
+                syncTime: startTime,
+              );
+            }
+          },
+          operationName: 'SyncService.performFullSync',
+          defaultValue: SyncResult(
+            success: false,
+            message: '同步过程发生严重错误',
+            uploadCount: 0,
+            downloadCount: 0,
+          ),
+        ) ??
+        SyncResult(
+          success: false,
+          message: '同步过程发生未知错误',
+          uploadCount: 0,
+          downloadCount: 0,
+        );
   }
 
   /// 仅上传到服务器
