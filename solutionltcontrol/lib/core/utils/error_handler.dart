@@ -1,0 +1,333 @@
+import 'package:flutter/material.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
+
+/// 错误处理工具类
+/// 提供统一的错误处理和用户友好的错误消息
+class ErrorHandler {
+  /// 安全执行异步操作，捕获所有错误
+  ///
+  /// [operation] 要执行的操作
+  /// [operationName] 操作名称，用于日志记录
+  /// [onError] 错误回调（可选）
+  /// [defaultValue] 出错时返回的默认值（可选）
+  /// [showUserError] 是否向用户显示错误（默认true）
+  static Future<T?> safeExecute<T>({
+    required Future<T> Function() operation,
+    required String operationName,
+    Function(dynamic error, StackTrace stackTrace)? onError,
+    T? defaultValue,
+    bool showUserError = false,
+  }) async {
+    try {
+      return await operation();
+    } on Exception catch (e, stackTrace) {
+      Log.e(
+        '[$operationName] 发生异常',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      onError?.call(e, stackTrace);
+      return defaultValue;
+    } on Error catch (e, stackTrace) {
+      Log.e(
+        '[$operationName] 发生错误',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      onError?.call(e, stackTrace);
+      return defaultValue;
+    } catch (e, stackTrace) {
+      Log.e(
+        '[$operationName] 发生未知错误',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      onError?.call(e, stackTrace);
+      return defaultValue;
+    }
+  }
+
+  /// 安全执行同步操作
+  static T? safeExecuteSync<T>({
+    required T Function() operation,
+    required String operationName,
+    Function(dynamic error, StackTrace stackTrace)? onError,
+    T? defaultValue,
+  }) {
+    try {
+      return operation();
+    } on Exception catch (e, stackTrace) {
+      Log.e(
+        '[$operationName] 发生异常',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      onError?.call(e, stackTrace);
+      return defaultValue;
+    } on Error catch (e, stackTrace) {
+      Log.e(
+        '[$operationName] 发生错误',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      onError?.call(e, stackTrace);
+      return defaultValue;
+    } catch (e, stackTrace) {
+      Log.e(
+        '[$operationName] 发生未知错误',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      onError?.call(e, stackTrace);
+      return defaultValue;
+    }
+  }
+
+  /// 获取用户友好的错误消息
+  static String getUserFriendlyMessage(dynamic error) {
+    if (error == null) return '发生未知错误';
+
+    final String errorStr = error.toString();
+
+    // 网络相关错误
+    if (errorStr.contains('SocketException') ||
+        errorStr.contains('TimeoutException') ||
+        errorStr.contains('Connection')) {
+      return '网络连接失败，请检查网络设置';
+    }
+
+    // 数据库相关错误
+    if (errorStr.contains('Database') ||
+        errorStr.contains('SQLite') ||
+        errorStr.contains('sql')) {
+      return '数据库操作失败，请稍后重试';
+    }
+
+    // 权限相关错误
+    if (errorStr.contains('Permission') ||
+        errorStr.contains('权限') ||
+        errorStr.contains('denied')) {
+      return '权限不足，请检查应用权限设置';
+    }
+
+    // 文件相关错误
+    if (errorStr.contains('FileSystemException') ||
+        errorStr.contains('File not found')) {
+      return '文件操作失败';
+    }
+
+    // 蓝牙相关错误
+    if (errorStr.contains('Bluetooth') || errorStr.contains('BLE')) {
+      return '蓝牙操作失败，请检查蓝牙设置';
+    }
+
+    // 服务器错误
+    if (errorStr.contains('500') ||
+        errorStr.contains('502') ||
+        errorStr.contains('503') ||
+        errorStr.contains('504')) {
+      return '服务器错误，请稍后重试';
+    }
+
+    // HTTP 错误
+    if (errorStr.contains('401')) {
+      return '认证失败，请重新登录';
+    }
+    if (errorStr.contains('403')) {
+      return '访问被拒绝';
+    }
+    if (errorStr.contains('404')) {
+      return '请求的资源不存在';
+    }
+
+    // 解析错误
+    if (errorStr.contains('FormatException') ||
+        errorStr.contains('JSON') ||
+        errorStr.contains('parse')) {
+      return '数据格式错误';
+    }
+
+    // 默认错误消息
+    return '操作失败: ${errorStr.length > 100 ? errorStr.substring(0, 100) + '...' : errorStr}';
+  }
+
+  /// 显示错误消息 SnackBar
+  static void showErrorSnackBar(
+    BuildContext context,
+    dynamic error, {
+    String? customMessage,
+    Duration duration = const Duration(seconds: 2),
+  }) {
+    final message = customMessage ?? getUserFriendlyMessage(error);
+
+    if (!context.mounted) return;
+
+    // 清除所有之前的消息，防止堆积
+    ScaffoldMessenger.of(context).clearSnackBars();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(Icons.error_outline, color: Colors.white),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: Colors.red.shade700,
+        duration: duration,
+        behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(
+          label: '关闭',
+          textColor: Colors.white,
+          onPressed: () {
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          },
+        ),
+      ),
+    );
+  }
+
+  /// 显示成功消息 SnackBar
+  static void showSuccessSnackBar(
+    BuildContext context,
+    String message, {
+    Duration duration = const Duration(seconds: 1),
+  }) {
+    if (!context.mounted) return;
+
+    // 清除所有之前的消息，防止堆积
+    ScaffoldMessenger.of(context).clearSnackBars();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(Icons.check_circle_outline, color: Colors.white),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: Colors.green.shade700,
+        duration: duration,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  /// 显示警告消息 SnackBar
+  static void showWarningSnackBar(
+    BuildContext context,
+    String message, {
+    Duration duration = const Duration(milliseconds: 1500),
+  }) {
+    if (!context.mounted) return;
+
+    // 清除所有之前的消息，防止堆积
+    ScaffoldMessenger.of(context).clearSnackBars();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(Icons.warning_outlined, color: Colors.white),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: Colors.orange.shade700,
+        duration: duration,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  /// 显示错误对话框
+  static Future<void> showErrorDialog(
+    BuildContext context,
+    dynamic error, {
+    String title = '错误',
+    String? customMessage,
+    VoidCallback? onRetry,
+  }) async {
+    if (!context.mounted) return;
+
+    final message = customMessage ?? getUserFriendlyMessage(error);
+
+    return showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.error_outline, color: Colors.red.shade700),
+            const SizedBox(width: 8),
+            Text(title),
+          ],
+        ),
+        content: Text(message),
+        actions: [
+          if (onRetry != null)
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                onRetry();
+              },
+              child: const Text('重试'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 包装 Widget 构建方法，捕获构建错误
+  static Widget safeBuild({
+    required Widget Function() builder,
+    Widget? errorWidget,
+    String? errorMessage,
+  }) {
+    try {
+      return builder();
+    } catch (e, stackTrace) {
+      Log.e(
+        'Widget 构建错误',
+        error: e,
+        stackTrace: stackTrace,
+      );
+
+      return errorWidget ??
+          Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.error_outline, size: 48, color: Colors.red.shade700),
+                const SizedBox(height: 16),
+                Text(
+                  errorMessage ?? '显示内容时出错',
+                  style: TextStyle(color: Colors.red.shade700),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          );
+    }
+  }
+}
