@@ -991,8 +991,10 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   void showMessageBottom(String msg) {
     debugPrint('[$runtimeType] Message: $msg');
     if (mounted) {
+      ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), duration: const Duration(seconds: 3)),
+        SnackBar(
+            content: Text(msg), duration: const Duration(milliseconds: 1500)),
       );
     }
   }
@@ -1001,8 +1003,9 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   void showMessage(String msg) {
     debugPrint('[$runtimeType] Message: $msg');
     if (mounted) {
+      ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), duration: const Duration(seconds: 2)),
+        SnackBar(content: Text(msg), duration: const Duration(seconds: 1)),
       );
     }
   }
