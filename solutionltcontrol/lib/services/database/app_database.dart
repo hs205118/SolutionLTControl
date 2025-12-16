@@ -14,7 +14,6 @@ import 'package:solutionltcontrol/services/database/daos/raw_data_collection_dao
 import 'package:solutionltcontrol/services/database/daos/sync_log_dao.dart';
 import 'package:solutionltcontrol/services/database/daos/sync_version_dao.dart';
 import 'package:sqflite/sqflite.dart';
-import 'package:uuid/uuid.dart';
 import 'daos/database_base.dart';
 //1. 我们查询采集或者巡检的record记录的时候，会传入userCode参数，用来做不同用户的数据管理
 //(1) 如果userCode为空，则查询记录中userCode为空的所有记录

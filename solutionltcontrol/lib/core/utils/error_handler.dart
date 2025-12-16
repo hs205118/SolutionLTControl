@@ -89,10 +89,7 @@ class ErrorHandler {
   static String getUserFriendlyMessage(dynamic error, BuildContext? context) {
     if (error == null) {
       return context != null
-          ? context
-                  .read<DownloadLanguageProvider>()
-                  .translate('error.unknown') ??
-              'Unknown error'
+          ? context.read<DownloadLanguageProvider>().translate('error.unknown')
           : 'Unknown error';
     }
 
@@ -158,16 +155,13 @@ class ErrorHandler {
       final shortError =
           errorStr.length > 100 ? errorStr.substring(0, 100) + '...' : errorStr;
       return context != null
-          ? '${context.read<DownloadLanguageProvider>().translate('error.operation_failed') ?? 'Operation failed'}: $shortError'
+          ? '${context.read<DownloadLanguageProvider>().translate('error.operation_failed')}: $shortError'
           : 'Operation failed: $shortError';
     }
 
     // 返回翻译后的消息
     if (context != null) {
-      return context
-              .read<DownloadLanguageProvider>()
-              .translate(translationKey) ??
-          errorStr;
+      return context.read<DownloadLanguageProvider>().translate(translationKey);
     }
     return errorStr;
   }
@@ -206,7 +200,7 @@ class ErrorHandler {
         duration: duration,
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
-          label: lang.translate('close') ?? 'Close',
+          label: lang.translate('close'),
           textColor: Colors.white,
           onPressed: () {
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -292,7 +286,7 @@ class ErrorHandler {
 
     final lang = context.read<DownloadLanguageProvider>();
     final message = customMessage ?? getUserFriendlyMessage(error, context);
-    final dialogTitle = title ?? lang.translate('error_title') ?? 'Error';
+    final dialogTitle = title ?? lang.translate('error_title');
 
     return showDialog(
       context: context,
@@ -312,11 +306,11 @@ class ErrorHandler {
                 Navigator.of(context).pop();
                 onRetry();
               },
-              child: Text(lang.translate('retry') ?? 'Retry'),
+              child: Text(lang.translate('retry')),
             ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(lang.translate('confirm') ?? 'OK'),
+            child: Text(lang.translate('confirm')),
           ),
         ],
       ),
@@ -342,9 +336,8 @@ class ErrorHandler {
       String displayMessage = errorMessage ?? 'Display error';
       if (context != null && errorMessage == null) {
         displayMessage = context
-                .read<DownloadLanguageProvider>()
-                .translate('error.display_error') ??
-            'Display error';
+            .read<DownloadLanguageProvider>()
+            .translate('error.display_error');
       }
 
       return errorWidget ??
