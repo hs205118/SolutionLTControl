@@ -4,6 +4,8 @@ import 'package:flutter/rendering.dart';
 import 'package:get_it/get_it.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/core/utils/error_handler.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/models/inspection_data_append_event.dart';
 import '../../../../services/data/data_processor.dart';
 import '../../../data/datasources/communication/i_comm_manager.dart';
@@ -98,28 +100,31 @@ class InspectionViewModel extends ChangeNotifier {
   // 加载最近一次未完成的巡检记录
   Future<void> _loadLastUnfinishedInspection() async {
     _setLoading(true);
-    try {
-      var curInspectionEntity =
-          await _processor.getLastUnfinishedInspectionEntity();
-      if (curInspectionEntity != null) {
-        debugPrint("查询到巡检历史记录: ${curInspectionEntity.uid}");
-        _currentInspection = InspectionInfo.fromEntity(curInspectionEntity);
+    await ErrorHandler.safeExecute(
+      operation: () async {
+        var curInspectionEntity =
+            await _processor.getLastUnfinishedInspectionEntity();
+        if (curInspectionEntity != null) {
+          Log.i("查询到巡检历史记录: ${curInspectionEntity.uid}");
+          _currentInspection = InspectionInfo.fromEntity(curInspectionEntity);
 
-        await _loadTestPointsForInspection(_currentInspection!.uid);
+          await _loadTestPointsForInspection(_currentInspection!.uid);
 
-        nameController.text = _currentInspection!.name;
-        inspectorController.text = _currentInspection!.inspector;
-        addressController.text = _currentInspection!.address;
-      } else {
+          nameController.text = _currentInspection!.name;
+          inspectorController.text = _currentInspection!.inspector;
+          addressController.text = _currentInspection!.address;
+        } else {
+          _currentInspection = null;
+          Log.i("没有查询到巡检历史记录");
+          _clearControllers();
+        }
+      },
+      operationName: 'InspectionViewModel._loadLastUnfinishedInspection',
+      onError: (error, stackTrace) {
         _currentInspection = null;
-        debugPrint("没有查询到巡检历史记录");
         _clearControllers();
-      }
-    } catch (e) {
-      debugPrint("加载未完成巡检记录失败: $e");
-      _currentInspection = null;
-      _clearControllers();
-    }
+      },
+    );
 
     if (!_disposed) {
       notifyListeners();
@@ -135,22 +140,23 @@ class InspectionViewModel extends ChangeNotifier {
 
   // 加载巡检的测试点数据
   Future<void> _loadTestPointsForInspection(String inspectionId) async {
-    try {
-      final testPoints = await _processor.getTestPointsForInspectionEntity(
-        inspectionId,
-      );
-      _currentInspection!.testPoints.clear();
+    await ErrorHandler.safeExecute(
+      operation: () async {
+        final testPoints = await _processor.getTestPointsForInspectionEntity(
+          inspectionId,
+        );
+        _currentInspection!.testPoints.clear();
 
-      if (testPoints != null && testPoints.isNotEmpty) {
-        for (var testPointData in testPoints) {
-          final testPoint = TestPoint.fromEntity(testPointData);
-          await _loadTestDataForPoint(testPoint, testPointData.uid);
-          currentInspection!.testPoints.add(testPoint);
+        if (testPoints != null && testPoints.isNotEmpty) {
+          for (var testPointData in testPoints) {
+            final testPoint = TestPoint.fromEntity(testPointData);
+            await _loadTestDataForPoint(testPoint, testPointData.uid);
+            currentInspection!.testPoints.add(testPoint);
+          }
         }
-      }
-    } catch (e) {
-      debugPrint("加载测试点数据失败: $e");
-    }
+      },
+      operationName: 'InspectionViewModel._loadTestPointsForInspection',
+    );
   }
 
   // 加载测试点的测试数据
@@ -158,34 +164,43 @@ class InspectionViewModel extends ChangeNotifier {
     TestPoint testPoint,
     String testPointId,
   ) async {
-    try {
-      final testDataList = await _processor.getTestDataForPointEntity(
-        testPointId,
-      );
+    await ErrorHandler.safeExecute(
+      operation: () async {
+        final testDataList = await _processor.getTestDataForPointEntity(
+          testPointId,
+        );
 
-      if (testDataList != null && testDataList.isNotEmpty) {
-        for (var data in testDataList) {
-          final testData = TestData.fromEntity(data);
-          testPoint.data.add(testData);
+        if (testDataList != null && testDataList.isNotEmpty) {
+          for (var data in testDataList) {
+            final testData = TestData.fromEntity(data);
+            testPoint.data.add(testData);
+          }
         }
-      }
-    } catch (e) {
-      debugPrint("加载测试数据失败: $e");
-    }
+      },
+      operationName: 'InspectionViewModel._loadTestDataForPoint',
+    );
   }
 
   // 创建新巡检
   Future<bool> createNewInspection(UserProvider userProvider) async {
-    final curId = await _processor.createInspection(userProvider);
-    if (curId == '') {
-      return false;
-    }
-    _currentInspection = InspectionInfo(uid: curId, time: DateTime.now());
+    return await ErrorHandler.safeExecute(
+          operation: () async {
+            final curId = await _processor.createInspection(userProvider);
+            if (curId == '') {
+              return false;
+            }
+            _currentInspection =
+                InspectionInfo(uid: curId, time: DateTime.now());
 
-    if (!_disposed) {
-      notifyListeners();
-    }
-    return true;
+            if (!_disposed) {
+              notifyListeners();
+            }
+            return true;
+          },
+          operationName: 'InspectionViewModel.createNewInspection',
+          defaultValue: false,
+        ) ??
+        false;
   }
 
   // 拍照并添加水印 - 优化错误处理
