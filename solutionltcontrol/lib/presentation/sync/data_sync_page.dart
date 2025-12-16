@@ -53,12 +53,12 @@ class _DataSyncPageState extends State<DataSyncPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(lang.translate('data_sync') ?? '数据同步'),
+        title: Text(lang.translate('data_sync')),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _loadSyncStats,
-            tooltip: lang.translate('refresh') ?? '刷新',
+            tooltip: lang.translate('refresh'),
           ),
         ],
       ),
@@ -131,8 +131,8 @@ class _DataSyncPageState extends State<DataSyncPage> {
                           children: [
                             Text(
                               service.isSyncing
-                                  ? lang.translate('syncing') ?? '同步中...'
-                                  : lang.translate('sync_idle') ?? '就绪',
+                                  ? lang.translate('syncing')
+                                  : lang.translate('sync_idle'),
                               style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
@@ -188,7 +188,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              lang.translate('sync_actions') ?? '同步操作',
+              lang.translate('sync_actions'),
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
@@ -204,7 +204,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
                         : () => _performFullSync(context, lang, syncService),
                     icon: const Icon(Icons.sync),
                     label: Text(
-                      lang.translate('full_sync') ?? '完整同步',
+                      lang.translate('full_sync'),
                     ),
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -223,7 +223,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
                         : () => _performUpload(context, lang, syncService),
                     icon: const Icon(Icons.cloud_upload),
                     label: Text(
-                      lang.translate('upload_only') ?? '仅上传',
+                      lang.translate('upload_only'),
                     ),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -238,7 +238,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
                         : () => _performDownload(context, lang, syncService),
                     icon: const Icon(Icons.cloud_download),
                     label: Text(
-                      lang.translate('download_only') ?? '仅下载',
+                      lang.translate('download_only'),
                     ),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -267,7 +267,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              lang.translate('server_sync_summary') ?? '服务器同步摘要',
+              lang.translate('server_sync_summary'),
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
@@ -308,28 +308,28 @@ class _DataSyncPageState extends State<DataSyncPage> {
             children: [
               Expanded(
                 child: _buildStatItem(
-                  lang.translate('total') ?? '总计',
+                  lang.translate('total'),
                   summary.totalCount.toString(),
                   Colors.blue,
                 ),
               ),
               Expanded(
                 child: _buildStatItem(
-                  lang.translate('new') ?? '新增',
+                  lang.translate('new'),
                   summary.newCount.toString(),
                   Colors.green,
                 ),
               ),
               Expanded(
                 child: _buildStatItem(
-                  lang.translate('updated') ?? '更新',
+                  lang.translate('updated'),
                   summary.updatedCount.toString(),
                   Colors.orange,
                 ),
               ),
               Expanded(
                 child: _buildStatItem(
-                  lang.translate('deleted') ?? '删除',
+                  lang.translate('deleted'),
                   summary.deletedCount.toString(),
                   Colors.red,
                 ),
@@ -339,7 +339,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
           if (summary.lastSyncTime != null) ...[
             const SizedBox(height: 4),
             Text(
-              '${lang.translate("last_sync") ?? "最后同步"}: ${_formatDateTime(summary.lastSyncTime!)}',
+              '${lang.translate("last_sync")}: ${_formatDateTime(summary.lastSyncTime!)}',
               style: TextStyle(
                 fontSize: 12,
                 color: Colors.grey[600],
@@ -368,7 +368,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              lang.translate('local_sync_stats') ?? '本地同步统计',
+              lang.translate('local_sync_stats'),
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
@@ -377,31 +377,31 @@ class _DataSyncPageState extends State<DataSyncPage> {
             const SizedBox(height: 16),
             _buildLocalStatRow(
               lang,
-              lang.translate('upload_count') ?? '上传次数',
+              lang.translate('upload_count'),
               localStats['upload_count']?.toString() ?? '0',
               Icons.cloud_upload,
             ),
             _buildLocalStatRow(
               lang,
-              lang.translate('upload_records') ?? '上传记录数',
+              lang.translate('upload_records'),
               localStats['upload_records']?.toString() ?? '0',
               Icons.file_upload,
             ),
             _buildLocalStatRow(
               lang,
-              lang.translate('download_count') ?? '下载次数',
+              lang.translate('download_count'),
               localStats['download_count']?.toString() ?? '0',
               Icons.cloud_download,
             ),
             _buildLocalStatRow(
               lang,
-              lang.translate('download_records') ?? '下载记录数',
+              lang.translate('download_records'),
               localStats['download_records']?.toString() ?? '0',
               Icons.file_download,
             ),
             _buildLocalStatRow(
               lang,
-              lang.translate('failed_count') ?? '失败次数',
+              lang.translate('failed_count'),
               localStats['failed_count']?.toString() ?? '0',
               Icons.error,
               valueColor: Colors.red,
@@ -409,7 +409,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
             if (localStats['last_sync_time'] != null)
               _buildLocalStatRow(
                 lang,
-                lang.translate('last_sync_time') ?? '最后同步时间',
+                lang.translate('last_sync_time'),
                 _formatDateTime(DateTime.parse(localStats['last_sync_time'])),
                 Icons.access_time,
               ),
@@ -503,7 +503,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${lang.translate("sync_error") ?? "同步错误"}: $e'),
+          content: Text('${lang.translate("sync_error")}: $e'),
           backgroundColor: Colors.red,
           duration: const Duration(seconds: 2),
         ),
@@ -538,7 +538,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${lang.translate("upload_error") ?? "上传错误"}: $e'),
+          content: Text('${lang.translate("upload_error")}: $e'),
           backgroundColor: Colors.red,
           duration: const Duration(seconds: 2),
         ),
@@ -574,7 +574,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${lang.translate("download_error") ?? "下载错误"}: $e'),
+          content: Text('${lang.translate("download_error")}: $e'),
           backgroundColor: Colors.red,
           duration: const Duration(seconds: 2),
         ),
@@ -585,11 +585,11 @@ class _DataSyncPageState extends State<DataSyncPage> {
   String _getTableDisplayName(String tableName, DownloadLanguageProvider lang) {
     switch (tableName) {
       case 'DataCollectionRecord':
-        return lang.translate('collection_records') ?? '数据采集记录';
+        return lang.translate('collection_records');
       case 'RawDataCollectionRecord':
-        return lang.translate('raw_collection_records') ?? '原始数据采集记录';
+        return lang.translate('raw_collection_records');
       case 'DataInspectionRecord':
-        return lang.translate('inspection_records') ?? '巡检记录';
+        return lang.translate('inspection_records');
       default:
         return tableName;
     }

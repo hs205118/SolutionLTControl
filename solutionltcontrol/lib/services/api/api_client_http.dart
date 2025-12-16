@@ -6,7 +6,6 @@ import 'package:http/http.dart' as http;
 import 'package:solutionltcontrol/core/utils/error_handler.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/entity/base_sync_entity.dart';
-import 'package:solutionltcontrol/data/entity/root_sync_entity.dart';
 import 'package:solutionltcontrol/services/api/paged_response.dart';
 import 'package:solutionltcontrol/services/api/upload_response.dart';
 import 'package:uuid/uuid.dart';

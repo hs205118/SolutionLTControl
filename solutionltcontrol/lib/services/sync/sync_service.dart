@@ -61,7 +61,7 @@ class SyncService extends UserAwareProvider {
 
   SyncService(this._userProvider, this._languageProvider) {
     _apiClient = ApiClientHttp(_userProvider);
-    _syncStatus = _languageProvider.translate('sync.ready') ?? 'Ready';
+    _syncStatus = _languageProvider.translate('sync.ready');
   }
 
   // 公开访问数据库（供页面使用）
@@ -112,8 +112,7 @@ class SyncService extends UserAwareProvider {
 
     _isSyncing = true;
     _hasPendingSync = false;
-    _updateStatus(
-        _languageProvider.translate('sync.starting') ?? 'Syncing...', 0.0);
+    _updateStatus(_languageProvider.translate('sync.starting'), 0.0);
 
     // 每次新的同步周期，清空失败计数
     _uploadFailureCount.clear();
@@ -125,9 +124,7 @@ class SyncService extends UserAwareProvider {
 
         try {
           // 1. 上传本地数据到服务器
-          _updateStatus(
-              _languageProvider.translate('sync.uploading') ?? 'Uploading...',
-              0.1);
+          _updateStatus(_languageProvider.translate('sync.uploading'), 0.1);
           await _uploadLocalData();
         } catch (e, stackTrace) {
           Log.e('[SyncService] 上传数据失败', error: e, stackTrace: stackTrace);
@@ -136,10 +133,7 @@ class SyncService extends UserAwareProvider {
 
         try {
           // 2. 从服务器下载数据
-          _updateStatus(
-              _languageProvider.translate('sync.downloading') ??
-                  'Downloading...',
-              0.5);
+          _updateStatus(_languageProvider.translate('sync.downloading'), 0.5);
           await syncDownloadFromServer();
         } catch (e, stackTrace) {
           Log.e('[SyncService] 下载数据失败', error: e, stackTrace: stackTrace);
@@ -149,18 +143,14 @@ class SyncService extends UserAwareProvider {
         try {
           // 3. 同步删除记录
           _updateStatus(
-              _languageProvider.translate('sync.syncing_deletions') ??
-                  'Syncing deletions...',
-              0.9);
+              _languageProvider.translate('sync.syncing_deletions'), 0.9);
           await _syncDeletions();
         } catch (e, stackTrace) {
           Log.e('[SyncService] 同步删除记录失败', error: e, stackTrace: stackTrace);
         }
 
         final duration = DateTime.now().difference(startTime);
-        _updateStatus(
-            _languageProvider.translate('sync.completed') ?? 'Sync completed',
-            1.0);
+        _updateStatus(_languageProvider.translate('sync.completed'), 1.0);
         Log.i('[SyncService] 同步完成，耗时: ${duration.inSeconds}秒');
 
         if (_hasPendingSync) {
@@ -173,8 +163,7 @@ class SyncService extends UserAwareProvider {
       onError: (error, stackTrace) {
         final errorMsg = ErrorHandler.getUserFriendlyMessage(error, null);
         _updateStatus(
-            '${_languageProvider.translate('sync.failed') ?? 'Sync failed'}: $errorMsg',
-            0.0);
+            '${_languageProvider.translate('sync.failed')}: $errorMsg', 0.0);
       },
     );
 
@@ -223,7 +212,7 @@ class SyncService extends UserAwareProvider {
               return SyncResult(
                 success: true,
                 message:
-                    '${_languageProvider.translate('sync.completed') ?? 'Sync completed'}: ${_languageProvider.translate('sync.uploaded') ?? 'uploaded'} $uploadCount, ${_languageProvider.translate('sync.downloaded') ?? 'downloaded'} $downloadCount',
+                    '${_languageProvider.translate('sync.completed')}: ${_languageProvider.translate('sync.uploaded')} $uploadCount, ${_languageProvider.translate('sync.downloaded')} $downloadCount',
                 uploadCount: uploadCount,
                 downloadCount: downloadCount,
                 syncTime: startTime,
@@ -234,7 +223,7 @@ class SyncService extends UserAwareProvider {
               return SyncResult(
                 success: false,
                 message:
-                    '${_languageProvider.translate('sync.failed') ?? 'Sync failed'}: $errorMsg',
+                    '${_languageProvider.translate('sync.failed')}: $errorMsg',
                 uploadCount: uploadCount,
                 downloadCount: downloadCount,
                 syncTime: startTime,
@@ -244,16 +233,14 @@ class SyncService extends UserAwareProvider {
           operationName: 'SyncService.performFullSync',
           defaultValue: SyncResult(
             success: false,
-            message: _languageProvider.translate('sync.critical_error') ??
-                'Critical sync error',
+            message: _languageProvider.translate('sync.critical_error'),
             uploadCount: 0,
             downloadCount: 0,
           ),
         ) ??
         SyncResult(
           success: false,
-          message:
-              _languageProvider.translate('error.unknown') ?? 'Unknown error',
+          message: _languageProvider.translate('error.unknown'),
           uploadCount: 0,
           downloadCount: 0,
         );
@@ -267,8 +254,7 @@ class SyncService extends UserAwareProvider {
     if (_userProvider.userCode == null || _userProvider.userCode == '') {
       return SyncResult(
         success: false,
-        message: _languageProvider.translate('sync.login_required') ??
-            'Login required',
+        message: _languageProvider.translate('sync.login_required'),
         uploadCount: 0,
       );
     }
@@ -342,15 +328,14 @@ class SyncService extends UserAwareProvider {
       return SyncResult(
         success: true,
         message:
-            '${_languageProvider.translate('sync.upload_completed') ?? 'Upload completed'}: $totalUploaded ${_languageProvider.translate('records') ?? 'records'}',
+            '${_languageProvider.translate('sync.upload_completed')}: $totalUploaded ${_languageProvider.translate('records')}',
         uploadCount: totalUploaded,
         syncTime: DateTime.now(),
       );
     } catch (e) {
       return SyncResult(
         success: false,
-        message:
-            '${_languageProvider.translate('sync.upload_failed') ?? 'Upload failed'}: $e',
+        message: '${_languageProvider.translate('sync.upload_failed')}: $e',
         uploadCount: totalUploaded,
       );
     }
@@ -365,8 +350,7 @@ class SyncService extends UserAwareProvider {
     if (_userProvider.userCode == null || _userProvider.userCode == '') {
       return SyncResult(
         success: false,
-        message: _languageProvider.translate('sync.not_logged_in') ??
-            'Not logged in',
+        message: _languageProvider.translate('sync.not_logged_in'),
         downloadCount: totalDownloaded,
       );
     }
@@ -432,21 +416,20 @@ class SyncService extends UserAwareProvider {
 
       if (showProgress) {
         onProgress?.call(
-            '${_languageProvider.translate('sync.downloading_raw_records') ?? 'Downloading raw records'}...');
+            '${_languageProvider.translate('sync.downloading_raw_records')}...');
       }
 
       return SyncResult(
         success: true,
         message:
-            '${_languageProvider.translate('sync.download_completed') ?? 'Download completed'}: $totalDownloaded ${_languageProvider.translate('records') ?? 'records'}',
+            '${_languageProvider.translate('sync.download_completed')}: $totalDownloaded ${_languageProvider.translate('records')}',
         downloadCount: totalDownloaded,
         syncTime: DateTime.now(),
       );
     } catch (e) {
       return SyncResult(
         success: false,
-        message:
-            '${_languageProvider.translate('sync.download_failed') ?? 'Download failed'}: $e',
+        message: '${_languageProvider.translate('sync.download_failed')}: $e',
         downloadCount: totalDownloaded,
       );
     }
@@ -750,6 +733,7 @@ class SyncService extends UserAwareProvider {
   Future<void> _syncDeletions() async {
     //删除后面再看吧
     return;
+    /*
     try {
       if (_userProvider.userCode == null || _userProvider.userCode == '') {
         return;
@@ -809,6 +793,7 @@ class SyncService extends UserAwareProvider {
     } catch (e) {
       debugPrint('[SyncService] 同步删除记录失败: $e');
     }
+    */
   }
 
   /// 手动触发同步（供UI调用）
