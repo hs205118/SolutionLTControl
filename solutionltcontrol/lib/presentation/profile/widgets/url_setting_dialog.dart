@@ -139,13 +139,14 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
           Navigator.of(context).pop();
 
           // 使用外层的 parentContext 显示 SnackBar
+          ScaffoldMessenger.of(widget.parentContext).clearSnackBars();
           ScaffoldMessenger.of(widget.parentContext).showSnackBar(
             SnackBar(
               content: Text(
                 widget.languageProvider.translate('url_set_success'),
               ),
               backgroundColor: Colors.green,
-              duration: const Duration(seconds: 2),
+              duration: const Duration(seconds: 1),
             ),
           );
         }

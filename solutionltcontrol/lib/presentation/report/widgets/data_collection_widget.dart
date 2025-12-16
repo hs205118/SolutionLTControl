@@ -215,22 +215,26 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
               }
 
               if (context.mounted) {
+                ScaffoldMessenger.of(context).clearSnackBars();
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                       content: Text(
-                    context
-                        .read<DownloadLanguageProvider>()
-                        .translate('report.delete_success'),
-                  )),
+                        context
+                            .read<DownloadLanguageProvider>()
+                            .translate('report.delete_success'),
+                      ),
+                      duration: const Duration(seconds: 1)),
                 );
               }
               return true;
             } catch (e) {
               if (context.mounted) {
+                ScaffoldMessenger.of(context).clearSnackBars();
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                       content: Text(
-                          '${context.read<DownloadLanguageProvider>().translate('report.delete_failed_prefix')}: $e')),
+                          '${context.read<DownloadLanguageProvider>().translate('report.delete_failed_prefix')}: $e'),
+                      duration: const Duration(seconds: 2)),
                 );
               }
               return false;
@@ -486,17 +490,21 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                                 }
                               });
 
+                              ScaffoldMessenger.of(context).clearSnackBars();
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                     content: Text(lang
-                                        .translate('report.delete_success'))),
+                                        .translate('report.delete_success')),
+                                    duration: const Duration(seconds: 1)),
                               );
                             } catch (e) {
                               if (!mounted) return;
+                              ScaffoldMessenger.of(context).clearSnackBars();
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
                                       '${lang.translate('report.delete_failed_prefix')}: $e'),
+                                  duration: const Duration(seconds: 2),
                                 ),
                               );
                             }

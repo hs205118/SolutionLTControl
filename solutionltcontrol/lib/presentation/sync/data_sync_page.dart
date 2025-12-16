@@ -485,11 +485,12 @@ class _DataSyncPageState extends State<DataSyncPage> {
 
       if (!mounted) return;
 
+      ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(result.message),
           backgroundColor: result.success ? Colors.green : Colors.red,
-          duration: const Duration(seconds: 3),
+          duration: const Duration(seconds: 1),
         ),
       );
 
@@ -499,10 +500,12 @@ class _DataSyncPageState extends State<DataSyncPage> {
     } catch (e) {
       if (!mounted) return;
 
+      ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${lang.translate("sync_error") ?? "同步错误"}: $e'),
           backgroundColor: Colors.red,
+          duration: const Duration(seconds: 2),
         ),
       );
     }
@@ -519,11 +522,12 @@ class _DataSyncPageState extends State<DataSyncPage> {
 
       if (!mounted) return;
 
+      ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(result.message),
           backgroundColor: result.success ? Colors.green : Colors.orange,
-          duration: const Duration(seconds: 3),
+          duration: const Duration(seconds: 1),
         ),
       );
 
@@ -531,10 +535,12 @@ class _DataSyncPageState extends State<DataSyncPage> {
     } catch (e) {
       if (!mounted) return;
 
+      ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${lang.translate("upload_error") ?? "上传错误"}: $e'),
           backgroundColor: Colors.red,
+          duration: const Duration(seconds: 2),
         ),
       );
     }
@@ -552,11 +558,12 @@ class _DataSyncPageState extends State<DataSyncPage> {
 
       if (!mounted) return;
 
+      ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(result.message),
           backgroundColor: result.success ? Colors.green : Colors.orange,
-          duration: const Duration(seconds: 3),
+          duration: const Duration(seconds: 1),
         ),
       );
 
@@ -564,10 +571,12 @@ class _DataSyncPageState extends State<DataSyncPage> {
     } catch (e) {
       if (!mounted) return;
 
+      ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${lang.translate("download_error") ?? "下载错误"}: $e'),
           backgroundColor: Colors.red,
+          duration: const Duration(seconds: 2),
         ),
       );
     }

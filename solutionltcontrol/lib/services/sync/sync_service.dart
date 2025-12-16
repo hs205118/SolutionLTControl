@@ -720,6 +720,8 @@ class SyncService extends UserAwareProvider {
 
   /// 同步删除记录
   Future<void> _syncDeletions() async {
+    //删除后面再看吧
+    return;
     try {
       if (_userProvider.userCode == null || _userProvider.userCode == '') {
         return;
