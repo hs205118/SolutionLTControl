@@ -61,12 +61,6 @@ class WatermarkHelper {
     final lang = context?.read<DownloadLanguageProvider>();
     try {
       // 1. 打开文件选择器让用户选择图片
-      if (showLoading && context != null && context.mounted) {
-        lang?.translate(
-          'watermark.desktop.pick_photo_hint',
-        );
-      }
-
       final XFile? photo = await _picker.pickImage(
         source: ImageSource.gallery,
         imageQuality: 85,
@@ -84,7 +78,7 @@ class WatermarkHelper {
         return null;
       }
 
-      // 2. 显示处理中提示
+      // 2. 显示处理中提示（只在选择了照片后才显示）
       if (showLoading && context != null && context.mounted) {
         showDialog(
           context: context,
@@ -131,12 +125,6 @@ class WatermarkHelper {
         address: address,
       );
 
-      // 6. 关闭加载对话框
-      if (loadingDialogContext != null && context != null && context.mounted) {
-        Navigator.of(loadingDialogContext!).pop();
-        loadingDialogContext = null;
-      }
-
       if (watermarkedImage == null) {
         if (context != null && context.mounted) {
           _showMessage(
@@ -149,7 +137,7 @@ class WatermarkHelper {
         return null;
       }
 
-      // 7. 显示成功提示
+      // 6. 显示成功提示
       if (context != null && context.mounted) {
         _showMessage(
           context,
@@ -163,13 +151,6 @@ class WatermarkHelper {
     } catch (e) {
       debugPrint('[WatermarkHelper] Desktop Error: $e');
 
-      // 确保关闭加载对话框
-      if (loadingDialogContext != null && context != null && context.mounted) {
-        try {
-          Navigator.of(loadingDialogContext!).pop();
-        } catch (_) {}
-      }
-
       if (context != null && context.mounted) {
         _showMessage(
           context,
@@ -177,6 +158,15 @@ class WatermarkHelper {
         );
       }
       return null;
+    } finally {
+      // 确保关闭加载对话框
+      if (loadingDialogContext != null && context != null && context.mounted) {
+        try {
+          Navigator.of(loadingDialogContext!).pop();
+        } catch (e) {
+          debugPrint('[WatermarkHelper] Error closing dialog: $e');
+        }
+      }
     }
   }
 
