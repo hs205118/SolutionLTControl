@@ -14,6 +14,7 @@ using System.Net;
 using System.Net.Http;
 using System.Web.Http;
 using System.Web.Security;
+using System.Xml.Linq;
 
 /// <summary>
 /// 数据同步控制器
@@ -80,7 +81,104 @@ public class DataSyncController : ApiController
     }
     #endregion
 
+
+
+
     #region 上传数据采集记录到服务器
+
+    #region 同步删除操作
+    [HttpPost]
+    [Route("deletedRecords/upload")]
+    public HttpResponseMessage UploadDeletedRecords([FromBody] SyncUploadRequest<DeletedRecordDto> request)
+    {
+        return UploadData("DeletedRecords", request.DeviceId, (SyncUploadResponse curResponse)
+            =>
+        {
+            List<string> liTableName = new List<string>() { "DataCollectionRecord"
+            ,"DataCollectionPacket","RawDataCollectionRecord","RawDataCollectionPacket"
+            ,"DataInspectionRecord","DataInspectionPoint","DataInspectionPacket"};
+
+            foreach(var curTableName in liTableName)
+            {
+                var curExecuteIds = request.Records.Where(s=>s.TableName == curTableName).Select(r => r.UId).ToList();
+                if(curExecuteIds.Count == 0)
+                {
+                    continue;
+                }
+
+                if (curTableName == "DataCollectionRecord")
+                {
+                    ExecuteDelete(_dataCollectionRecordService,curResponse, curExecuteIds);
+                }
+                else if (curTableName == "DataCollectionPacket")
+                {
+                    ExecuteDelete(_dataCollectionPacketService, curResponse, curExecuteIds);
+                }
+                else if(curTableName == "RawDataCollectionRecord")
+                {
+                    ExecuteDelete(_rawDataCollectionRecordService, curResponse, curExecuteIds);
+                }
+                else if (curTableName == "RawDataCollectionPacket")
+                {
+                    ExecuteDelete(_rawDataCollectionPacketService, curResponse, curExecuteIds);
+                }
+                else if (curTableName == "DataInspectionRecord")
+                {
+                    ExecuteDelete(_dataInspectionRecordService, curResponse, curExecuteIds);
+                }
+                else if (curTableName == "DataInspectionPoint")
+                {
+                    ExecuteDelete(_dataInspectionPointService, curResponse, curExecuteIds);
+                }
+                else if (curTableName == "DataInspectionPacket")
+                {
+                    ExecuteDelete(_dataInspectionPacketService, curResponse, curExecuteIds);
+                }
+                else 
+                {
+                    // 未知表，跳过
+                    foreach (var curId in curExecuteIds)
+                    {
+                        curResponse.FailedRecordUIds.Add(new SyncUploadResponseId(curId, 0, "未知表名"));
+                    }
+                    continue;
+                }
+            }
+        });
+    }
+
+    #region 执行一个删除操作
+    private void ExecuteDelete<T>(IServiceBaseCommon<T> serviceDelete, SyncUploadResponse curResponse
+        ,List<string> curExecuteIds)
+        where T: BaseSyncDto
+    {
+        bool bSuccess = serviceDelete.Delete(s => curExecuteIds.Contains(s.UId));
+        if(bSuccess)
+        {
+            foreach(var curId in curExecuteIds)
+            {
+                curResponse.SuccessRecordUIds.Add(new SyncUploadResponseId(curId, 0, ""));
+            }
+            return;
+        }
+        //如果批量删除失败，则一个个删除
+        foreach(var curId in curExecuteIds)
+        {
+            bSuccess = serviceDelete.Delete(s => s.UId == curId);
+            if(bSuccess)
+            {
+                curResponse.SuccessRecordUIds.Add(new SyncUploadResponseId(curId, 0, ""));
+            }
+            else
+            {
+                curResponse.FailedRecordUIds.Add(new SyncUploadResponseId(curId, 0, ""));
+            }
+        }
+    }
+    #endregion
+
+    #endregion
+
     #region UploadCollectionRecords
     /// <summary>
     /// 上传数据采集记录到服务器
@@ -604,6 +702,22 @@ public class DataSyncController : ApiController
 
     #region DownloadCollectionPackets
     [HttpPost]
+    [Route("deletedRecords/download")]
+    public HttpResponseMessage DownloadDeletedRecords([FromBody] SyncDownloadRequest request)
+    {
+        SyncDownloadResponse<int> curResponseRet = new SyncDownloadResponse<int>()
+        {
+            Success = true,
+            TotalCount = 0,
+            Message = "No records found",
+            Data = new List<int>() { }
+        };
+        return ReturnJson(curResponseRet);
+    }
+    #endregion
+
+    #region DownloadCollectionPackets
+    [HttpPost]
     [Route("collectionPackets/download")]
     public HttpResponseMessage DownloadCollectionPackets([FromBody] SyncDownloadRequest request)
     {
@@ -692,184 +806,6 @@ public class DataSyncController : ApiController
 
 
 
-
-
-    /*
-
-    #region 数据采集记录同步
-
-    /// <summary>
-    /// 下载数据采集记录（增量同步）
-    /// </summary>
-    
-
-    
-
-    #endregion
-
-    #region 原始数据采集记录同步
-
-    /// <summary>
-    /// 下载原始数据采集记录（增量同步）
-    /// </summary>
-    [HttpPost]
-    [Route("rawCollection/download")]
-    public HttpResponseMessage DownloadRawCollectionRecords([FromBody] SyncDownloadRequest request)
-    {
-        return DownloadData(
-            _rawDataCollectionRecordService,
-            "RawDataCollectionRecord",
-            request,
-            loadRelatedData: records =>
-            {
-                foreach (var record in records)
-                {
-                    record.SyncStatus = 1; // 标记为已同步
-                    record.Packets = _rawDataCollectionPacketService.Query(
-                        p => p.RawDataCollectionRecordUId == record.UId && !p.IsDeleted,
-                        o => o.CreateDateTime);
-                }
-                return records;
-            });
-    }
-
-    #endregion
-
-    #region 巡检记录同步
-
-    /// <summary>
-    /// 下载巡检记录（增量同步，只同步已完成的记录）
-    /// </summary>
-    [HttpPost]
-    [Route("inspection/download")]
-    public HttpResponseMessage DownloadInspectionRecords([FromBody] SyncDownloadRequest request)
-    {
-        return DownloadData(
-            _dataInspectionRecordService,
-            "DataInspectionRecord",
-            request,
-            loadRelatedData: records =>
-            {
-                foreach (var record in records)
-                {
-                    // 加载检查点
-                    record.Points = _dataInspectionPointService.Query(
-                        p => p.DataInspectionRecordUId == record.UId && !p.IsDeleted,
-                        o => o.PointOrder);
-
-                    // 加载检查点的数据包
-                    foreach (var point in record.Points)
-                    {
-                        point.Packets = _dataInspectionPacketService.Query(
-                            pk => pk.DataInspectionPointUId == point.UId && !pk.IsDeleted,
-                            o => o.CreateDateTime);
-                    }
-                }
-                return records;
-            },
-            additionalFilter: s => s.DataStatus == 1); // 只同步已完成的记录
-    }
-
-    #endregion
-
-    #region 同步统计接口
-
-    /// <summary>
-    /// 获取同步统计信息
-    /// </summary>
-    [HttpGet]
-    [Route("summary")]
-    public HttpResponseMessage GetSyncSummary(string userName = null)
-    {
-        try
-        {
-            var summaries = new List<TableSyncSummary>
-                {
-                    GetTableSyncSummary(_dataCollectionRecordService, "DataCollectionRecord", userName),
-                    GetTableSyncSummary(_rawDataCollectionRecordService, "RawDataCollectionRecord", userName),
-                    GetTableSyncSummary(_dataInspectionRecordService, "DataInspectionRecord", userName)
-                };
-
-            return ReturnJson(new
-            {
-                success = true,
-                data = summaries,
-                serverTime = DateTime.Now,
-                message = "成功获取同步统计信息"
-            });
-        }
-        catch (Exception ex)
-        {
-            return ReturnJson(new { success = false, message = ex.Message });
-        }
-    }
-
-    /// <summary>
-    /// 获取指定表的同步摘要
-    /// </summary>
-    private TableSyncSummary GetTableSyncSummary<TDto>(
-        IServiceBaseCommon<TDto> service,
-        string tableName,
-        string userName)
-        where TDto : BaseSyncDto
-    {
-        try
-        {
-            Expression<Func<TDto, bool>> whereExp = s => !s.IsDeleted;
-
-            if (!string.IsNullOrEmpty(userName))
-            {
-                var uName = userName;
-                whereExp = s => !s.IsDeleted &&
-                    (s.UserCode == uName || string.IsNullOrEmpty(s.UserCode));
-            }
-
-            var allRecords = service.Query(whereExp, o => o.Id);
-            var totalCount = allRecords.Count;
-            var syncedCount = allRecords.Count();
-            var unsyncedCount = totalCount - syncedCount;
-
-            // 获取最新的 ServerUpdateTime
-            var latestRecord = allRecords
-                .OrderByDescending(r => r.ServerUpdateTime)
-                .FirstOrDefault();
-
-            return new TableSyncSummary
-            {
-                TableName = tableName,
-                TotalCount = totalCount,
-                SyncedCount = syncedCount,
-                UnsyncedCount = unsyncedCount,
-                LatestServerUpdateTime = latestRecord?.ServerUpdateTime
-            };
-        }
-        catch (Exception)
-        {
-            return new TableSyncSummary
-            {
-                TableName = tableName,
-                TotalCount = 0,
-                SyncedCount = 0,
-                UnsyncedCount = 0,
-                LatestServerUpdateTime = null
-            };
-        }
-    }
-
-    #endregion
-
-    #region 辅助方法
-
-    /// <summary>
-    /// 创建同步日志
-    /// </summary>
-    
-
-    
-
-    #endregion
-
-    */
 
     private SyncLogDto CreateSyncLog(string syncType, string tableName, string userName, string deviceId)
     {

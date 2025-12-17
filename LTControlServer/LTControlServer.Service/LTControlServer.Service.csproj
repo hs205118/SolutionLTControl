@@ -166,6 +166,7 @@
     <Compile Include="Dto\DataInspectionPacketDto.cs" />
     <Compile Include="Dto\DataInspectionPointDto.cs" />
     <Compile Include="Dto\DataInspectionRecordDto.cs" />
+    <Compile Include="Dto\DeletedRecordDto.cs" />
     <Compile Include="Dto\EmailPoolDto.cs" />
     <Compile Include="Dto\EmailReceiverDto.cs" />
     <Compile Include="Dto\LanguageDto.cs" />
