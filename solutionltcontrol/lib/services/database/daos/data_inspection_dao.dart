@@ -7,6 +7,7 @@ import 'package:solutionltcontrol/services/database/daos/database_base.dart';
 import 'package:solutionltcontrol/services/database/daos/database_table_helper.dart';
 import 'package:solutionltcontrol/services/database/daos/query_helper.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:uuid/uuid.dart';
 
 mixin DataInspectionDaoMixin on DatabaseBase
     implements QueryBuilderMixin, DatabaseTableHelper {
@@ -559,7 +560,27 @@ mixin DataInspectionDaoMixin on DatabaseBase
         0;
   }
 
-  Future<int> deleteDataInspectionRecord(String uid) async {
+  Future<int> deleteDataInspectionRecord(String uid, {String? userCode}) async {
+    // 记录删除操作
+    if (userCode != null) {
+      try {
+        final db = await database;
+        await db.insert('DataDeletedRecord', {
+          'uid': const Uuid().v4(),
+          'recordUid': uid,
+          'tableName': 'DataInspectionRecord',
+          'userCode': userCode,
+          'syncStatus': 0,
+          'createDateTime': DateTime.now().toIso8601String(),
+          'updateDateTime': DateTime.now().toIso8601String(),
+          'isDeleted': 0,
+          'version': 1,
+        });
+      } catch (e) {
+        debugPrint('[记录删除失败] $e');
+      }
+    }
+
     return await delete(
       'DataInspectionRecord',
       where: 'uid = ?',
@@ -568,11 +589,29 @@ mixin DataInspectionDaoMixin on DatabaseBase
   }
 
   /// 批量软删除巡检记录
-  Future<void> deleteDataInspectionRecords(List<String> uids) async {
+  Future<void> deleteDataInspectionRecords(List<String> uids,
+      {String? userCode}) async {
     if (uids.isEmpty) return;
 
     final db = await database;
     final batch = db.batch();
+
+    // 记录删除操作
+    if (userCode != null) {
+      for (var uid in uids) {
+        batch.insert('DataDeletedRecord', {
+          'uid': const Uuid().v4(),
+          'recordUid': uid,
+          'tableName': 'DataInspectionRecord',
+          'userCode': userCode,
+          'syncStatus': 0,
+          'createDateTime': DateTime.now().toIso8601String(),
+          'updateDateTime': DateTime.now().toIso8601String(),
+          'isDeleted': 0,
+          'version': 1,
+        });
+      }
+    }
 
     for (var uid in uids) {
       batch.update(

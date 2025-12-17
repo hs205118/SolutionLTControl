@@ -124,16 +124,17 @@ class UserProvider extends ChangeNotifier {
           return;
         }
       } else {
-        await logout();
+        //await logout();
+        _isLoggedIn = false;
         return;
       }
     } catch (_) {
-      _isLoggedIn = true;
-      _username = savedUser;
-      _token = savedToken;
+      _isLoggedIn = false;
+      //_username = savedUser;
+      //_token = savedToken;
 
-      await _notifyWatchers();
-      notifyListeners();
+      //await _notifyWatchers();
+      //notifyListeners();
       return;
     }
   }

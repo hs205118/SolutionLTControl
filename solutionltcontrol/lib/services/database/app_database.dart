@@ -6,6 +6,7 @@ import 'package:path/path.dart';
 import 'package:solutionltcontrol/data/entity/sync_log_entity.dart';
 import 'package:solutionltcontrol/data/entity/sync_version_entity.dart';
 import 'package:solutionltcontrol/services/database/daos/data_collection_dao.dart';
+import 'package:solutionltcontrol/services/database/daos/data_deleted_record_dao.dart';
 import 'package:solutionltcontrol/services/database/daos/data_inspection_dao.dart';
 import 'package:solutionltcontrol/services/database/daos/database_common_dao.dart';
 import 'package:solutionltcontrol/services/database/daos/database_table_helper.dart';
@@ -47,6 +48,7 @@ class AppDatabase extends DatabaseBase
         DataCollectionDaoMixin,
         RawDataCollectionDaoMixin,
         DataInspectionDaoMixin,
+        DataDeletedRecordDaoMixin,
         SyncLogDaoMixin,
         SyncVersionDaoMixin,
         DatabaseTableHelper {
@@ -216,6 +218,7 @@ class AppDatabase extends DatabaseBase
       'DataInspectionRecord',
       'DataInspectionPoint',
       'DataInspectionPacket',
+      'DataDeletedRecord', // 删除记录表
     ];
 
     for (var table in tables) {

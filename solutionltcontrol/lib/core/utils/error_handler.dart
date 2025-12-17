@@ -226,7 +226,7 @@ class ErrorHandler {
         duration: duration,
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
-          label: lang.translate('close') ?? 'Close',
+          label: lang.translate('close'),
           textColor: Colors.white,
           onPressed: () {
             ScaffoldMessenger.of(context).hideCurrentSnackBar();

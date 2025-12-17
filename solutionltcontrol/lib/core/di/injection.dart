@@ -68,7 +68,8 @@ Future<void> configureDependencies() async {
   sl.registerSingleton<DownloadLanguageProvider>(languageProvider);
 
   // 创建 SyncService (需要 languageProvider)
-  final syncService = SyncService(userProvider, languageProvider);
+  final syncService =
+      SyncService(userProvider, languageProvider, userConfigProvider);
 
   //注册数据同步的服务
   sl.registerSingleton<SyncService>(syncService);

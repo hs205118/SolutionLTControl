@@ -13,6 +13,7 @@ import 'package:uuid/uuid.dart';
 import '../../config/app_config.dart';
 import '../../config/user_provider.dart';
 import '../../data/entity/data_collection_record_entity.dart';
+import '../../data/entity/data_deleted_record_entity.dart';
 import '../../data/entity/data_inspection_record_entity.dart';
 import '../../data/entity/raw_data_collection_record_entity.dart';
 import 'api_response.dart';
@@ -212,6 +213,16 @@ class ApiClientHttp {
     );
   }
 
+  /// 上传删除记录
+  Future<UploadResponse> uploadDeletedRecords(
+      List<DataDeletedRecordEntity> records) {
+    return uploadRecords<DataDeletedRecordEntity>(
+      endpoint: '/api/dataSync/deletedRecords/upload',
+      records: records,
+      toMap: (r) => r.toMap(false),
+    );
+  }
+
   Future<PagedResponse<T>> downloadData<T extends BaseSyncEntity>(
       {String? lastSyncTime,
       required String strEndPoint,
@@ -220,6 +231,17 @@ class ApiClientHttp {
         endpoint: '/api/dataSync/$strEndPoint/download',
         fromJson: fromJson,
         lastSyncTime: lastSyncTime);
+  }
+
+  /// 下载删除记录
+  Future<PagedResponse<DataDeletedRecordEntity>> downloadDeletedRecords({
+    String? lastSyncTime,
+  }) {
+    return downloadRecords<DataDeletedRecordEntity>(
+      endpoint: '/api/dataSync/deletedRecords/download',
+      fromJson: (json) => DataDeletedRecordEntity.fromMap(json),
+      lastSyncTime: lastSyncTime,
+    );
   }
 
   /// 下载已删除记录ID列表

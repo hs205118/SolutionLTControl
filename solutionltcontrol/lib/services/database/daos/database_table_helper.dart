@@ -8,7 +8,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Base class for database initialization and management
 mixin DatabaseTableHelper {
-  String dbName = 'SolutionLTControlDB3.db';
+  String dbName = 'SolutionLTControlDB17.db';
   static Database? _database;
 
   Future<Database> get database async {
@@ -184,6 +184,22 @@ mixin DatabaseTableHelper {
       )
     ''');
 
+    // Create DataDeletedRecord table
+    await db.execute('''
+      CREATE TABLE DataDeletedRecord(
+        uid TEXT PRIMARY KEY,
+        createDateTime TEXT,
+        updateDateTime TEXT,
+        isDeleted INTEGER DEFAULT 0,
+        version INTEGER DEFAULT 0,
+        userCode TEXT,
+        dataStatus INTEGER DEFAULT 0,
+        syncStatus INTEGER DEFAULT 0,
+        recordUid TEXT,
+        tableName TEXT
+      )
+    ''');
+
     // Create indexes
     await _createIndexes(db);
   }
@@ -269,6 +285,24 @@ mixin DatabaseTableHelper {
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_sync_version_table 
       ON SyncVersion(tableName)
+    ''');
+
+    // DataDeletedRecord indexes
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_deleted_record_sync 
+      ON DataDeletedRecord(syncStatus)
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_deleted_record_user 
+      ON DataDeletedRecord(userCode)
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_deleted_record_table 
+      ON DataDeletedRecord(tableName)
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_deleted_record_uid 
+      ON DataDeletedRecord(recordUid)
     ''');
   }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solutionltcontrol/app.dart';
 import 'package:solutionltcontrol/core/di/injection.dart' as di;
 import 'package:solutionltcontrol/core/utils/log.dart';
@@ -25,6 +26,11 @@ class _AppInitializerState extends State<AppInitializer> {
     super.initState();
     // 在 Widget 初始化后，立即开始执行异步的初始化任务。
     _initializeApp();
+  }
+
+  Future<void> clearAllPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.clear();
   }
 
   /// 执行所有应用启动前的异步任务。
