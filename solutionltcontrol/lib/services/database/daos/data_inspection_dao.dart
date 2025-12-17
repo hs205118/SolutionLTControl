@@ -473,7 +473,27 @@ mixin DataInspectionDaoMixin on DatabaseBase
     );
   }
 
-  Future<int> deleteDataInspectionPacket(String uid) async {
+  Future<int> deleteDataInspectionPacket(String uid, {String? userCode}) async {
+    // 记录删除操作
+    if (userCode != null) {
+      try {
+        final db = await database;
+        await db.insert('DataDeletedRecord', {
+          'uid': const Uuid().v4(),
+          'recordUid': uid,
+          'tableName': 'DataInspectionPacket',
+          'userCode': userCode,
+          'syncStatus': 0,
+          'createDateTime': DateTime.now().toIso8601String(),
+          'updateDateTime': DateTime.now().toIso8601String(),
+          'isDeleted': 0,
+          'version': 1,
+        });
+      } catch (e) {
+        debugPrint('[记录删除失败] $e');
+      }
+    }
+
     return await delete(
       'DataInspectionPacket',
       where: 'uid = ?',
@@ -482,11 +502,29 @@ mixin DataInspectionDaoMixin on DatabaseBase
   }
 
   /// 批量软删除巡检数据包
-  Future<void> deleteDataInspectionPackets(List<String> uids) async {
+  Future<void> deleteDataInspectionPackets(List<String> uids,
+      {String? userCode}) async {
     if (uids.isEmpty) return;
 
     final db = await database;
     final batch = db.batch();
+
+    // 记录删除操作
+    if (userCode != null) {
+      for (var uid in uids) {
+        batch.insert('DataDeletedRecord', {
+          'uid': const Uuid().v4(),
+          'recordUid': uid,
+          'tableName': 'DataInspectionPacket',
+          'userCode': userCode,
+          'syncStatus': 0,
+          'createDateTime': DateTime.now().toIso8601String(),
+          'updateDateTime': DateTime.now().toIso8601String(),
+          'isDeleted': 0,
+          'version': 1,
+        });
+      }
+    }
 
     for (var uid in uids) {
       batch.update(
@@ -519,7 +557,27 @@ mixin DataInspectionDaoMixin on DatabaseBase
     );
   }
 
-  Future<int> deleteDataInspectionPoint(String uid) async {
+  Future<int> deleteDataInspectionPoint(String uid, {String? userCode}) async {
+    // 记录删除操作
+    if (userCode != null) {
+      try {
+        final db = await database;
+        await db.insert('DataDeletedRecord', {
+          'uid': const Uuid().v4(),
+          'recordUid': uid,
+          'tableName': 'DataInspectionPoint',
+          'userCode': userCode,
+          'syncStatus': 0,
+          'createDateTime': DateTime.now().toIso8601String(),
+          'updateDateTime': DateTime.now().toIso8601String(),
+          'isDeleted': 0,
+          'version': 1,
+        });
+      } catch (e) {
+        debugPrint('[记录删除失败] $e');
+      }
+    }
+
     return await delete(
       'DataInspectionPoint',
       where: 'uid = ?',
@@ -626,11 +684,27 @@ mixin DataInspectionDaoMixin on DatabaseBase
   }
 
   /// 软删除巡检记录及相关数据（事务处理）
-  Future<void> deleteInspectionWithTransaction(String inspectionId) async {
+  Future<void> deleteInspectionWithTransaction(String inspectionId,
+      {String? userCode}) async {
     final db = await database;
 
     await db.transaction((txn) async {
       final now = DateTime.now().toIso8601String();
+
+      // 记录删除操作
+      if (userCode != null) {
+        await txn.insert('DataDeletedRecord', {
+          'uid': const Uuid().v4(),
+          'recordUid': inspectionId,
+          'tableName': 'DataInspectionRecord',
+          'userCode': userCode,
+          'syncStatus': 0,
+          'createDateTime': now,
+          'updateDateTime': now,
+          'isDeleted': 0,
+          'version': 1,
+        });
+      }
 
       // 1. 获取所有测试点
       final testPoints = await txn.query(
