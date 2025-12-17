@@ -11,6 +11,15 @@ import 'package:solutionltcontrol/config/download_language_provider.dart';
 
 import '../../core/utils/log.dart';
 
+// 自定义异常：不支持的图片格式
+class UnsupportedImageFormatException implements Exception {
+  final String format;
+  UnsupportedImageFormatException(this.format);
+
+  @override
+  String toString() => 'UnsupportedImageFormatException: $format';
+}
+
 class WatermarkResult {
   Uint8List? imageBytes;
   String address = "";
@@ -156,6 +165,25 @@ class WatermarkHelper {
       }
 
       return WatermarkResult(imageBytes: watermarkedImage, address: address);
+    } on UnsupportedImageFormatException catch (e) {
+      debugPrint('[WatermarkHelper] Unsupported format: ${e.format}');
+
+      if (context != null && context.mounted) {
+        _showMessage(
+          context,
+          '不支持的图片格式：${e.format}\n\n'
+          '请选择以下格式的图片：\n'
+          '• JPEG (.jpg, .jpeg)\n'
+          '• PNG (.png)\n'
+          '• GIF (.gif)\n'
+          '• BMP (.bmp)\n'
+          '• WebP (.webp)\n\n'
+          '提示：如果您的图片是 ${e.format} 格式，\n'
+          '请使用系统自带的图片编辑器将其\n'
+          '转换为 JPEG 或 PNG 格式后再试。',
+        );
+      }
+      return null;
     } catch (e) {
       debugPrint('[WatermarkHelper] Desktop Error: $e');
 
@@ -336,6 +364,63 @@ class WatermarkHelper {
     }
   }
 
+  /// 检测图片格式
+  String _detectImageFormat(Uint8List imageBytes) {
+    if (imageBytes.length < 20) return 'Unknown';
+
+    // PNG: 89 50 4E 47
+    if (imageBytes[0] == 0x89 &&
+        imageBytes[1] == 0x50 &&
+        imageBytes[2] == 0x4E &&
+        imageBytes[3] == 0x47) {
+      return 'PNG';
+    }
+
+    // JPEG: FF D8 FF
+    if (imageBytes[0] == 0xFF &&
+        imageBytes[1] == 0xD8 &&
+        imageBytes[2] == 0xFF) {
+      return 'JPEG';
+    }
+
+    // GIF: 47 49 46
+    if (imageBytes[0] == 0x47 &&
+        imageBytes[1] == 0x49 &&
+        imageBytes[2] == 0x46) {
+      return 'GIF';
+    }
+
+    // BMP: 42 4D
+    if (imageBytes[0] == 0x42 && imageBytes[1] == 0x4D) {
+      return 'BMP';
+    }
+
+    // WebP: RIFF....WEBP
+    if (imageBytes[0] == 0x52 &&
+        imageBytes[1] == 0x49 &&
+        imageBytes[2] == 0x46 &&
+        imageBytes[3] == 0x46 &&
+        imageBytes[8] == 0x57 &&
+        imageBytes[9] == 0x45 &&
+        imageBytes[10] == 0x42 &&
+        imageBytes[11] == 0x50) {
+      return 'WebP';
+    }
+
+    // AVIF: ....ftypavif
+    String header = String.fromCharCodes(imageBytes.take(20));
+    if (header.contains('avif')) {
+      return 'AVIF';
+    }
+
+    // HEIC/HEIF
+    if (header.contains('heic') || header.contains('heif')) {
+      return 'HEIC';
+    }
+
+    return 'Unknown';
+  }
+
   /// 核心私有方法：添加水印到图片
   Future<Uint8List?> _addWatermark(
     Uint8List imageBytes, {
@@ -345,12 +430,22 @@ class WatermarkHelper {
       debugPrint(
           '[WatermarkHelper] Starting watermark process, image size: ${imageBytes.length} bytes');
 
+      // 检测图片格式
+      String format = _detectImageFormat(imageBytes);
+      debugPrint('[WatermarkHelper] Detected image format: $format');
+
       // 解码图片
       img.Image? image = img.decodeImage(imageBytes);
       if (image == null) {
         debugPrint('[WatermarkHelper] Failed to decode image - image is null');
         debugPrint(
             '[WatermarkHelper] Image bytes preview: ${imageBytes.take(20).toList()}');
+
+        // 如果是不支持的格式，返回特殊标记
+        if (format == 'AVIF' || format == 'HEIC') {
+          throw UnsupportedImageFormatException(format);
+        }
+
         return null;
       }
 

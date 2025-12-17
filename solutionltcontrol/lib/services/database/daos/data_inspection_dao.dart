@@ -622,6 +622,7 @@ mixin DataInspectionDaoMixin on DatabaseBase
           'DataInspectionRecord',
           {
             'dataStatus': status,
+            'inspectionTime': DateTime.now().toIso8601String(),
             'updateDateTime': DateTime.now().toIso8601String(),
           },
           where: 'uid = ?',
