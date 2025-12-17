@@ -3,6 +3,7 @@ import 'package:excel/excel.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/utils/format_utils.dart';
 import 'package:solutionltcontrol/data/entity/raw_data_collection_record_entity.dart';
 import 'package:solutionltcontrol/services/database/app_database.dart';
@@ -59,7 +60,8 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
 
   @override
   Future<void> deleteRecords(List<String> uids) async {
-    await _database.deleteRawDataCollectionRecords(uids);
+    final userCode = context.read<UserProvider>().userCode;
+    await _database.deleteRawDataCollectionRecords(uids, userCode: userCode);
   }
 
   @override

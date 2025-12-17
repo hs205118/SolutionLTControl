@@ -194,35 +194,39 @@ mixin RawDataCollectionDaoMixin on DatabaseBase
   Future<bool> deleteRawDataCollectionRecords(List<String> uids,
       {String? userCode}) async {
     if (uids.isEmpty) return true;
+
     final db = await database;
-    final batch = db.batch();
 
-    // 记录删除操作
-    if (userCode != null) {
-      for (var uid in uids) {
-        batch.insert('DataDeletedRecord', {
-          'uid': const Uuid().v4(),
-          'recordUid': uid,
-          'tableName': 'RawDataCollectionRecord',
-          'userCode': userCode,
-          'syncStatus': 0,
-          'createDateTime': DateTime.now().toIso8601String(),
-          'updateDateTime': DateTime.now().toIso8601String(),
-          'isDeleted': 0,
-          'version': 1,
-        });
+    await db.transaction((txn) async {
+      final now = DateTime.now().toIso8601String();
+
+      // 记录删除操作
+      if (userCode != null) {
+        for (var uid in uids) {
+          await txn.insert('DataDeletedRecord', {
+            'uid': const Uuid().v4(),
+            'recordUid': uid,
+            'tableName': 'RawDataCollectionRecord',
+            'userCode': userCode,
+            'syncStatus': 0,
+            'createDateTime': now,
+            'updateDateTime': now,
+            'isDeleted': 0,
+            'version': 1,
+          });
+        }
       }
-    }
 
-    for (var uid in uids) {
-      batch.update(
-        'RawDataCollectionRecord',
-        {'isDeleted': 1, 'updateDateTime': DateTime.now().toIso8601String()},
-        where: 'uid = ?',
-        whereArgs: [uid],
-      );
-    }
-    await batch.commit(noResult: true);
+      // 执行软删除
+      for (var uid in uids) {
+        await txn.update(
+          'RawDataCollectionRecord',
+          {'isDeleted': 1, 'updateDateTime': now},
+          where: 'uid = ?',
+          whereArgs: [uid],
+        );
+      }
+    });
 
     return true;
   }
@@ -494,9 +498,11 @@ mixin RawDataCollectionDaoMixin on DatabaseBase
       {String? userCode}) async {
     try {
       final db = await database;
-      // 开始事务
+
       await db.transaction((txn) async {
-        // 记录删除操作
+        final now = DateTime.now().toIso8601String();
+
+        // 记录删除操作 - Record
         if (userCode != null) {
           await txn.insert('DataDeletedRecord', {
             'uid': const Uuid().v4(),
@@ -504,11 +510,33 @@ mixin RawDataCollectionDaoMixin on DatabaseBase
             'tableName': 'RawDataCollectionRecord',
             'userCode': userCode,
             'syncStatus': 0,
-            'createDateTime': DateTime.now().toIso8601String(),
-            'updateDateTime': DateTime.now().toIso8601String(),
+            'createDateTime': now,
+            'updateDateTime': now,
             'isDeleted': 0,
             'version': 1,
           });
+
+          // 记录关联 Packet 的删除
+          final packets = await txn.query(
+            'RawDataCollectionPacket',
+            columns: ['uid'],
+            where: 'rawDataCollectionRecordUId = ?',
+            whereArgs: [strCollectionDataUId],
+          );
+
+          for (var packet in packets) {
+            await txn.insert('DataDeletedRecord', {
+              'uid': const Uuid().v4(),
+              'recordUid': packet['uid'],
+              'tableName': 'RawDataCollectionPacket',
+              'userCode': userCode,
+              'syncStatus': 0,
+              'createDateTime': now,
+              'updateDateTime': now,
+              'isDeleted': 0,
+              'version': 1,
+            });
+          }
         }
 
         // 删除数据采集包

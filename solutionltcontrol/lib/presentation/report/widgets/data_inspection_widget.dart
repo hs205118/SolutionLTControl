@@ -4,6 +4,7 @@ import 'package:excel/excel.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/data/entity/data_inspection_point_entity.dart';
 import '../../../../data/entity/data_inspection_record_entity.dart';
 import '../../../../services/database/app_database.dart';
@@ -75,7 +76,8 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
 
   @override
   Future<void> deleteRecords(List<String> uids) async {
-    await _database.deleteDataInspectionRecords(uids);
+    final userCode = context.read<UserProvider>().userCode;
+    await _database.deleteDataInspectionRecords(uids, userCode: userCode);
     // 清理缓存
     for (var uid in uids) {
       _pointsCache.remove(uid);
@@ -85,7 +87,9 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
 
   @override
   Future<void> deletePacket(String packetUid) async {
-    await _database.deleteDataInspectionPackets([packetUid]);
+    final userCode = context.read<UserProvider>().userCode;
+    await _database
+        .deleteDataInspectionPackets([packetUid], userCode: userCode);
   }
 
   @override
