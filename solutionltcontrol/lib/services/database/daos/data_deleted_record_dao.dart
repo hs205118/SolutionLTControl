@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:solutionltcontrol/data/entity/data_deleted_record_entity.dart';
 import 'package:solutionltcontrol/services/database/daos/database_base.dart';
 import 'package:solutionltcontrol/services/database/daos/database_table_helper.dart';
@@ -123,7 +124,7 @@ mixin DataDeletedRecordDaoMixin on DatabaseBase
           whereArgs: [deletion.recordUid],
         );
       } catch (e) {
-        print(
+        debugPrint(
             '[DataDeletedRecordDao] 应用删除失败 ${deletion.tableName}:${deletion.recordUid} - $e');
       }
     }

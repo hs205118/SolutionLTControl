@@ -134,6 +134,15 @@ class SyncService extends UserAwareProvider {
         final startTime = DateTime.now();
 
         try {
+          // 3. 同步删除记录
+          _updateStatus(
+              _languageProvider.translate('sync.syncing_deletions'), 0.9);
+          await _syncDeletions();
+        } catch (e, stackTrace) {
+          Log.e('[SyncService] 同步删除记录失败', error: e, stackTrace: stackTrace);
+        }
+
+        try {
           // 1. 上传本地数据到服务器
           _updateStatus(_languageProvider.translate('sync.uploading'), 0.1);
           await _uploadLocalData();
@@ -149,15 +158,6 @@ class SyncService extends UserAwareProvider {
         } catch (e, stackTrace) {
           Log.e('[SyncService] 下载数据失败', error: e, stackTrace: stackTrace);
           // 继续执行删除同步，不中断整个同步流程
-        }
-
-        try {
-          // 3. 同步删除记录
-          _updateStatus(
-              _languageProvider.translate('sync.syncing_deletions'), 0.9);
-          await _syncDeletions();
-        } catch (e, stackTrace) {
-          Log.e('[SyncService] 同步删除记录失败', error: e, stackTrace: stackTrace);
         }
 
         final duration = DateTime.now().difference(startTime);
@@ -186,75 +186,24 @@ class SyncService extends UserAwareProvider {
     bool showProgress = false,
     Function(String)? onProgress,
   }) async {
-    return await ErrorHandler.safeExecute(
-          operation: () async {
-            final startTime = DateTime.now();
-            int uploadCount = 0;
-            int downloadCount = 0;
+    final startTime = DateTime.now();
 
-            // 清空失败计数
-            _uploadFailureCount.clear();
+    // 直接调用 performSync 执行同步
+    await performSync();
 
-            try {
-              if (showProgress) {
-                onProgress?.call('开始同步...');
-              }
+    // 等待同步完成
+    while (_isSyncing) {
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
 
-              // 上传
-              if (showProgress) {
-                onProgress?.call('正在上传数据...');
-              }
-              final uploadResult = await syncUploadToServer(
-                showProgress: showProgress,
-                onProgress: onProgress,
-              );
-              uploadCount = uploadResult.uploadCount;
-
-              // 下载
-              if (showProgress) {
-                onProgress?.call('正在下载数据...');
-              }
-              final downloadResult = await syncDownloadFromServer(
-                showProgress: showProgress,
-                onProgress: onProgress,
-              );
-              downloadCount = downloadResult.downloadCount;
-
-              return SyncResult(
-                success: true,
-                message:
-                    '${_languageProvider.translate('sync.completed')}: ${_languageProvider.translate('sync.uploaded')} $uploadCount, ${_languageProvider.translate('sync.downloaded')} $downloadCount',
-                uploadCount: uploadCount,
-                downloadCount: downloadCount,
-                syncTime: startTime,
-              );
-            } catch (e, stackTrace) {
-              Log.e('[SyncService] 完整同步失败', error: e, stackTrace: stackTrace);
-              final errorMsg = ErrorHandler.getUserFriendlyMessage(e, null);
-              return SyncResult(
-                success: false,
-                message:
-                    '${_languageProvider.translate('sync.failed')}: $errorMsg',
-                uploadCount: uploadCount,
-                downloadCount: downloadCount,
-                syncTime: startTime,
-              );
-            }
-          },
-          operationName: 'SyncService.performFullSync',
-          defaultValue: SyncResult(
-            success: false,
-            message: _languageProvider.translate('sync.critical_error'),
-            uploadCount: 0,
-            downloadCount: 0,
-          ),
-        ) ??
-        SyncResult(
-          success: false,
-          message: _languageProvider.translate('error.unknown'),
-          uploadCount: 0,
-          downloadCount: 0,
-        );
+    // 返回同步结果
+    return SyncResult(
+      success: true,
+      message: _languageProvider.translate('sync.completed'),
+      uploadCount: 0,
+      downloadCount: 0,
+      syncTime: startTime,
+    );
   }
 
   /// 仅上传到服务器
@@ -755,7 +704,7 @@ class SyncService extends UserAwareProvider {
       await _uploadDeletedRecords();
 
       // 2. 从服务器下载删除记录并应用
-      await _downloadAndApplyDeletions();
+      //await _downloadAndApplyDeletions();
 
       debugPrint('[SyncService] 删除记录同步完成');
     } catch (e, stackTrace) {

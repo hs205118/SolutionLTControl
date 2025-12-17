@@ -6,6 +6,7 @@ import 'package:solutionltcontrol/services/database/daos/database_base.dart';
 import 'package:solutionltcontrol/services/database/daos/database_table_helper.dart';
 import 'package:solutionltcontrol/services/database/daos/query_helper.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:uuid/uuid.dart';
 
 mixin RawDataCollectionDaoMixin on DatabaseBase
     implements QueryBuilderMixin, DatabaseTableHelper {
@@ -190,10 +191,29 @@ mixin RawDataCollectionDaoMixin on DatabaseBase
   }
 
   /// 批量软删除原始数据采集记录
-  Future<bool> deleteRawDataCollectionRecords(List<String> uids) async {
+  Future<bool> deleteRawDataCollectionRecords(List<String> uids,
+      {String? userCode}) async {
     if (uids.isEmpty) return true;
     final db = await database;
     final batch = db.batch();
+
+    // 记录删除操作
+    if (userCode != null) {
+      for (var uid in uids) {
+        batch.insert('DataDeletedRecord', {
+          'uid': const Uuid().v4(),
+          'recordUid': uid,
+          'tableName': 'RawDataCollectionRecord',
+          'userCode': userCode,
+          'syncStatus': 0,
+          'createDateTime': DateTime.now().toIso8601String(),
+          'updateDateTime': DateTime.now().toIso8601String(),
+          'isDeleted': 0,
+          'version': 1,
+        });
+      }
+    }
+
     for (var uid in uids) {
       batch.update(
         'RawDataCollectionRecord',
@@ -470,11 +490,27 @@ mixin RawDataCollectionDaoMixin on DatabaseBase
 
   // ==================== 数据采集记录查询（优化版） ====================
 
-  Future<bool> deleteRawDataCollectionData(String strCollectionDataUId) async {
+  Future<bool> deleteRawDataCollectionData(String strCollectionDataUId,
+      {String? userCode}) async {
     try {
       final db = await database;
       // 开始事务
       await db.transaction((txn) async {
+        // 记录删除操作
+        if (userCode != null) {
+          await txn.insert('DataDeletedRecord', {
+            'uid': const Uuid().v4(),
+            'recordUid': strCollectionDataUId,
+            'tableName': 'RawDataCollectionRecord',
+            'userCode': userCode,
+            'syncStatus': 0,
+            'createDateTime': DateTime.now().toIso8601String(),
+            'updateDateTime': DateTime.now().toIso8601String(),
+            'isDeleted': 0,
+            'version': 1,
+          });
+        }
+
         // 删除数据采集包
         await txn.delete(
           'RawDataCollectionPacket',
@@ -492,7 +528,7 @@ mixin RawDataCollectionDaoMixin on DatabaseBase
 
       return true;
     } catch (e) {
-      debugPrint("删除巡检失败: $e");
+      debugPrint("删除原始采集数据失败: $e");
       return false;
     }
   }

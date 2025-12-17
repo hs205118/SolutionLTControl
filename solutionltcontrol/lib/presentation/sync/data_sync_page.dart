@@ -166,6 +166,28 @@ class _DataSyncPageState extends State<DataSyncPage> {
                       ),
                     ),
                   ],
+                  // 显示上次同步时间
+                  if (!service.isSyncing &&
+                      _syncStats != null &&
+                      _syncStats!['last_sync_time'] != null) ...[
+                    const SizedBox(height: 12),
+                    const Divider(),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(Icons.access_time,
+                            size: 16, color: Colors.grey[600]),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${lang.translate("last_sync_time")}: ${_formatDateTime(DateTime.parse(_syncStats!['last_sync_time']))}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Colors.grey[700],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -185,7 +207,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               lang.translate('sync_actions'),
@@ -195,57 +217,17 @@ class _DataSyncPageState extends State<DataSyncPage> {
               ),
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: syncService.isSyncing
-                        ? null
-                        : () => _performFullSync(context, lang, syncService),
-                    icon: const Icon(Icons.sync),
-                    label: Text(
-                      lang.translate('full_sync'),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: syncService.isSyncing
-                        ? null
-                        : () => _performUpload(context, lang, syncService),
-                    icon: const Icon(Icons.cloud_upload),
-                    label: Text(
-                      lang.translate('upload_only'),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: syncService.isSyncing
-                        ? null
-                        : () => _performDownload(context, lang, syncService),
-                    icon: const Icon(Icons.cloud_download),
-                    label: Text(
-                      lang.translate('download_only'),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                  ),
-                ),
-              ],
+            ElevatedButton.icon(
+              onPressed: syncService.isSyncing
+                  ? null
+                  : () => _performFullSync(context, lang, syncService),
+              icon: const Icon(Icons.sync),
+              label: Text(
+                lang.translate('full_sync'),
+              ),
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+              ),
             ),
           ],
         ),
@@ -490,7 +472,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
         SnackBar(
           content: Text(result.message),
           backgroundColor: result.success ? Colors.green : Colors.red,
-          duration: const Duration(seconds: 1),
+          duration: const Duration(seconds: 2),
         ),
       );
 
@@ -504,77 +486,6 @@ class _DataSyncPageState extends State<DataSyncPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${lang.translate("sync_error")}: $e'),
-          backgroundColor: Colors.red,
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    }
-  }
-
-  /// 执行上传
-  Future<void> _performUpload(
-    BuildContext context,
-    DownloadLanguageProvider lang,
-    SyncService syncService,
-  ) async {
-    try {
-      final result = await syncService.syncUploadToServer(showProgress: true);
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).clearSnackBars();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result.message),
-          backgroundColor: result.success ? Colors.green : Colors.orange,
-          duration: const Duration(seconds: 1),
-        ),
-      );
-
-      await _loadSyncStats();
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).clearSnackBars();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${lang.translate("upload_error")}: $e'),
-          backgroundColor: Colors.red,
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    }
-  }
-
-  /// 执行下载
-  Future<void> _performDownload(
-    BuildContext context,
-    DownloadLanguageProvider lang,
-    SyncService syncService,
-  ) async {
-    try {
-      final result =
-          await syncService.syncDownloadFromServer(showProgress: true);
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).clearSnackBars();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result.message),
-          backgroundColor: result.success ? Colors.green : Colors.orange,
-          duration: const Duration(seconds: 1),
-        ),
-      );
-
-      await _loadSyncStats();
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).clearSnackBars();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${lang.translate("download_error")}: $e'),
           backgroundColor: Colors.red,
           duration: const Duration(seconds: 2),
         ),
