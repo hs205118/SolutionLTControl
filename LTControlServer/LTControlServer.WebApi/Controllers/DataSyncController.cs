@@ -98,9 +98,16 @@ public class DataSyncController : ApiController
             ,"DataCollectionPacket","RawDataCollectionRecord","RawDataCollectionPacket"
             ,"DataInspectionRecord","DataInspectionPoint","DataInspectionPacket"};
 
-            foreach(var curTableName in liTableName)
+            //不在这些表里面的ID直接标记成功
+            var vIds = request.Records.Where(r => !liTableName.Contains(r.TableName)).Select(r => r.RecordUid).ToList();
+            foreach(var curId in vIds)
             {
-                var curExecuteIds = request.Records.Where(s=>s.TableName == curTableName).Select(r => r.UId).ToList();
+                curResponse.SuccessRecordUIds.Add(new SyncUploadResponseId(curId, 0, ""));
+            }
+
+            foreach (var curTableName in liTableName)
+            {
+                var curExecuteIds = request.Records.Where(s=>s.TableName == curTableName).Select(r => r.RecordUid).ToList();
                 if(curExecuteIds.Count == 0)
                 {
                     continue;
@@ -134,15 +141,6 @@ public class DataSyncController : ApiController
                 {
                     ExecuteDelete(_dataInspectionPacketService, curResponse, curExecuteIds);
                 }
-                else 
-                {
-                    // 未知表，跳过
-                    foreach (var curId in curExecuteIds)
-                    {
-                        curResponse.FailedRecordUIds.Add(new SyncUploadResponseId(curId, 0, "未知表名"));
-                    }
-                    continue;
-                }
             }
         });
     }
@@ -152,19 +150,40 @@ public class DataSyncController : ApiController
         ,List<string> curExecuteIds)
         where T: BaseSyncDto
     {
-        bool bSuccess = serviceDelete.Delete(s => curExecuteIds.Contains(s.UId));
+        var existingRecords = _rawDataCollectionRecordService
+                .Query(r => curExecuteIds.Contains(r.UId), o => o.Id)
+                .ToList();
+
+        var vNotExistIds = curExecuteIds.Where(id => !existingRecords.Any(r => r.UId == id)).ToList();
+        if(vNotExistIds .Count > 0)
+        {
+            //有不存在的，直接标记为成功删除
+            foreach(var curId in vNotExistIds)
+            {
+                curResponse.SuccessRecordUIds.Add(new SyncUploadResponseId(curId, 0, ""));
+            }
+        }
+
+        var curIdsToDelete = existingRecords.Select(r => r.UId).ToList();
+        if(curIdsToDelete.Count == 0)
+        {
+            //没有需要删除的，直接返回
+            return;
+        }
+
+        bool bSuccess = serviceDelete.DeleteBySetTag(s => curIdsToDelete.Contains(s.UId));
         if(bSuccess)
         {
-            foreach(var curId in curExecuteIds)
+            foreach(var curId in curIdsToDelete)
             {
                 curResponse.SuccessRecordUIds.Add(new SyncUploadResponseId(curId, 0, ""));
             }
             return;
         }
         //如果批量删除失败，则一个个删除
-        foreach(var curId in curExecuteIds)
+        foreach(var curId in curIdsToDelete)
         {
-            bSuccess = serviceDelete.Delete(s => s.UId == curId);
+            bSuccess = serviceDelete.DeleteBySetTag(s => s.UId == curId);
             if(bSuccess)
             {
                 curResponse.SuccessRecordUIds.Add(new SyncUploadResponseId(curId, 0, ""));
