@@ -3,6 +3,7 @@ import 'package:excel/excel.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/config/user_provider.dart';
 import '../../../../data/entity/data_collection_record_entity.dart';
 import '../../../../services/database/app_database.dart';
 import 'base_data_query_widget.dart';
@@ -59,12 +60,15 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
 
   @override
   Future<void> deleteRecords(List<String> uids) async {
-    await _database.deleteDataCollectionRecords(uids);
+    final userCode = context.read<UserProvider>().userCode;
+    await _database.deleteDataCollectionRecords(uids, userCode: userCode);
   }
 
   @override
   Future<void> deletePacket(String packetUid) async {
-    await _database.deleteDataCollectionPackets([packetUid]);
+    final userCode = context.read<UserProvider>().userCode;
+    await _database
+        .deleteDataCollectionPackets([packetUid], userCode: userCode);
   }
 
   @override

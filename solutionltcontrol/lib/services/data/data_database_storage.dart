@@ -122,8 +122,10 @@ class DatabaseDataStorage implements BaseDataStorage {
   }
 
   @override
-  Future<bool> deleteCollectionData(String strCollectionDataUId) async {
-    return await _db.deleteCollectionData(strCollectionDataUId);
+  Future<bool> deleteCollectionData(String strCollectionDataUId,
+      {String? userCode}) async {
+    return await _db.deleteCollectionData(strCollectionDataUId,
+        userCode: userCode);
   }
 
   //数据巡检
