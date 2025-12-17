@@ -14,7 +14,9 @@ import 'package:solutionltcontrol/services/api/paged_response.dart';
 import 'package:solutionltcontrol/services/api/upload_response.dart';
 
 import '../../config/user_aware_provider.dart';
+import '../../config/user_config_provider.dart';
 import '../../data/entity/data_collection_record_entity.dart';
+import '../../data/entity/data_deleted_record_entity.dart';
 import '../../data/entity/data_inspection_record_entity.dart';
 import '../../data/entity/raw_data_collection_record_entity.dart';
 import '../api/api_client_http.dart';
@@ -51,6 +53,7 @@ class SyncService extends UserAwareProvider {
   late final ApiClientHttp _apiClient;
   final UserProvider _userProvider;
   final DownloadLanguageProvider _languageProvider;
+  final UserConfigProvider _userConfigProvider;
 
   // 同步状态和进度
   String _syncStatus = '';
@@ -59,7 +62,8 @@ class SyncService extends UserAwareProvider {
   // 记录上传失败次数的缓存（本次同步会话内有效）
   final Map<String, int> _uploadFailureCount = {};
 
-  SyncService(this._userProvider, this._languageProvider) {
+  SyncService(
+      this._userProvider, this._languageProvider, this._userConfigProvider) {
     _apiClient = ApiClientHttp(_userProvider);
     _syncStatus = _languageProvider.translate('sync.ready');
   }
@@ -87,7 +91,7 @@ class SyncService extends UserAwareProvider {
       performSync();
 
       _syncTimer = Timer.periodic(
-        const Duration(minutes: 10),
+        const Duration(minutes: 2),
         (_) => performSync(),
       );
     } else {
@@ -104,6 +108,13 @@ class SyncService extends UserAwareProvider {
 
   /// 执行同步操作
   Future<void> performSync() async {
+    //获取配置了允许同步
+    if (!await _userConfigProvider.getSyncData()) {
+      _hasPendingSync = false;
+      Log.i('[SyncService] 用户配置不允许同步数据，跳过同步');
+      return;
+    }
+
     if (_isSyncing) {
       _hasPendingSync = true;
       Log.i('[SyncService] 同步正在进行中，标记待处理同步请求');
@@ -694,6 +705,8 @@ class SyncService extends UserAwareProvider {
       return record.uid;
     } else if (record is DataInspectionRecordEntity) {
       return record.uid;
+    } else if (record is DataDeletedRecordEntity) {
+      return record.uid;
     }
     return null;
   }
@@ -731,69 +744,109 @@ class SyncService extends UserAwareProvider {
 
   /// 同步删除记录
   Future<void> _syncDeletions() async {
-    //删除后面再看吧
-    return;
-    /*
     try {
       if (_userProvider.userCode == null || _userProvider.userCode == '') {
         return;
       }
+
       debugPrint('[SyncService] 开始同步删除记录...');
 
-      final localDeletedUids =
-          await _db.getUnsyncedDeletedRecordUids(_userProvider.userCode);
-      if (localDeletedUids.isNotEmpty) {
-        debugPrint('[SyncService] 上传本地删除记录: ${localDeletedUids.length} 条');
-        await _apiClient.notifyServerDeletions(localDeletedUids);
-        await _db.markRecordsAsSynced(localDeletedUids);
-      }
+      // 1. 上传本地删除记录到服务器
+      await _uploadDeletedRecords();
 
-      final lastSyncTime = await _db.getLastSyncTime(
-          _userProvider.userCode!, 'DeletedRecords', 'Download');
+      // 2. 从服务器下载删除记录并应用
+      await _downloadAndApplyDeletions();
 
-      var page = 0;
-      const pageSize = 100;
-      int totalDeleted = 0;
+      debugPrint('[SyncService] 删除记录同步完成');
+    } catch (e, stackTrace) {
+      Log.e('[SyncService] 同步删除记录失败', error: e, stackTrace: stackTrace);
+    }
+  }
 
-      while (true) {
-        final response = await _apiClient.downloadDeletedRecordIds(
-          lastSyncTime: lastSyncTime?.toIso8601String(),
+  /// 上传本地删除记录到服务器
+  Future<void> _uploadDeletedRecords() async {
+    try {
+      debugPrint('[SyncService] 开始上传本地删除记录...');
+
+      int totalUploaded = await _uploadTableOptimized<DataDeletedRecordEntity>(
+        tableName: 'DataDeletedRecord',
+        getUnsyncedRecords: (page, pageSize, excludeUids) =>
+            _db.getUnsyncedDeletedRecordsPaged(
+          _userProvider.userCode,
           page: page,
           pageSize: pageSize,
+        ),
+        uploadRecords: (records) => _apiClient.uploadDeletedRecords(records),
+        batchMarkAsSynced: (uids) {
+          // 转换 UploadResponseId 列表为 String 列表
+          final uidStrings = uids.map((id) => id.uId).toList();
+          return _db.batchMarkDeletedRecordsAsSynced(uidStrings);
+        },
+      );
+
+      debugPrint('[SyncService] 本地删除记录上传完成，共 $totalUploaded 条');
+    } catch (e, stackTrace) {
+      Log.e('[SyncService] 上传删除记录失败', error: e, stackTrace: stackTrace);
+    }
+  }
+
+  /// 从服务器下载删除记录并应用
+  Future<void> _downloadAndApplyDeletions() async {
+    try {
+      debugPrint('[SyncService] 开始下载服务器删除记录...');
+
+      final lastSyncTime = await _db.getLastSyncTime(
+          _userProvider.userCode!, 'DataDeletedRecord', 'Download');
+
+      int totalApplied = 0;
+
+      while (true) {
+        // 下载删除记录
+        final response = await _apiClient.downloadDeletedRecords(
+          lastSyncTime: lastSyncTime?.toIso8601String(),
         );
 
         if (!response.success || response.records.isEmpty) {
+          debugPrint('[SyncService] 无更多服务器删除记录');
           break;
         }
 
-        await _db.syncDeletedCollectionRecords(response.records);
-        await _db.syncDeletedRawCollectionRecords(response.records);
-        await _db.syncDeletedInspectionRecords(response.records);
+        // 应用删除记录（标记为已删除）
+        await _db.applyServerDeletions(response.records);
+        totalApplied += response.records.length;
 
-        totalDeleted += response.records.length;
-        debugPrint('[SyncService] 已处理服务器删除记录: ${response.records.length} 条');
+        debugPrint('[SyncService] 已应用服务器删除记录: ${response.records.length} 条');
+
+        // 找到最新的同步时间
+        DateTime? maxUpdateTime;
+        for (final record in response.records) {
+          if (record.updateDateTime != null) {
+            if (maxUpdateTime == null ||
+                record.updateDateTime!.isAfter(maxUpdateTime)) {
+              maxUpdateTime = record.updateDateTime;
+            }
+          }
+        }
+
+        // 更新同步版本
+        if (maxUpdateTime != null) {
+          await _db.updateSyncVersion(
+            tableName: 'DataDeletedRecord',
+            syncType: 'Download',
+            syncTime: maxUpdateTime,
+            userCode: _userProvider.userCode!,
+          );
+        }
 
         if (!response.hasMore) {
           break;
         }
-
-        page++;
       }
 
-      if (totalDeleted > 0) {
-        await _db.updateSyncVersion(
-          tableName: 'DeletedRecords',
-          syncType: 'Download',
-          syncTime: DateTime.now(),
-          userCode: _userProvider.userCode!,
-        );
-      }
-
-      debugPrint('[SyncService] 删除记录同步完成');
-    } catch (e) {
-      debugPrint('[SyncService] 同步删除记录失败: $e');
+      debugPrint('[SyncService] 服务器删除记录下载完成，共应用 $totalApplied 条');
+    } catch (e, stackTrace) {
+      Log.e('[SyncService] 下载删除记录失败', error: e, stackTrace: stackTrace);
     }
-    */
   }
 
   /// 手动触发同步（供UI调用）

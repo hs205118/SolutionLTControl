@@ -1,0 +1,182 @@
+import 'package:solutionltcontrol/data/entity/data_deleted_record_entity.dart';
+import 'package:solutionltcontrol/services/database/daos/database_base.dart';
+import 'package:solutionltcontrol/services/database/daos/database_table_helper.dart';
+import 'package:solutionltcontrol/services/database/daos/query_helper.dart';
+import 'package:uuid/uuid.dart';
+
+/// 删除记录数据访问对象
+mixin DataDeletedRecordDaoMixin on DatabaseBase
+    implements QueryBuilderMixin, DatabaseTableHelper {
+  /// 插入删除记录
+  Future<void> insertDeletedRecord({
+    required String recordUid,
+    required String tableName,
+    required String? userCode,
+  }) async {
+    final entity = DataDeletedRecordEntity(
+      uid: const Uuid().v4(),
+      recordUid: recordUid,
+      tableName: tableName,
+      userCode: userCode,
+      syncStatus: 0, // 未同步
+      createDateTime: DateTime.now(),
+      updateDateTime: DateTime.now(),
+      isDeleted: 0,
+      version: 1,
+    );
+
+    await insert('DataDeletedRecord', entity.toMap(true));
+  }
+
+  /// 批量插入删除记录
+  Future<void> batchInsertDeletedRecords({
+    required List<String> recordUids,
+    required String tableName,
+    required String? userCode,
+  }) async {
+    if (recordUids.isEmpty) return;
+
+    final db = await database;
+    final batch = db.batch();
+
+    for (final recordUid in recordUids) {
+      final entity = DataDeletedRecordEntity(
+        uid: const Uuid().v4(),
+        recordUid: recordUid,
+        tableName: tableName,
+        userCode: userCode,
+        syncStatus: 0,
+        createDateTime: DateTime.now(),
+        updateDateTime: DateTime.now(),
+        isDeleted: 0,
+        version: 1,
+      );
+
+      batch.insert('DataDeletedRecord', entity.toMap(true));
+    }
+
+    await batch.commit(noResult: true);
+  }
+
+  /// 获取未同步的删除记录（分页）
+  Future<List<DataDeletedRecordEntity>> getUnsyncedDeletedRecordsPaged(
+    String? userCode, {
+    int page = 0,
+    int pageSize = 50,
+  }) async {
+    final offset = page * pageSize;
+
+    final maps = await query(
+      'DataDeletedRecord',
+      where: 'syncStatus = 0 AND (userCode = ? OR userCode IS NULL)',
+      whereArgs: [userCode ?? ''],
+      orderBy: 'createDateTime ASC',
+      limit: pageSize,
+      offset: offset,
+    );
+
+    return maps.map((map) => DataDeletedRecordEntity.fromMap(map)).toList();
+  }
+
+  /// 批量标记删除记录为已同步
+  Future<int> batchMarkDeletedRecordsAsSynced(List<String> uids) async {
+    if (uids.isEmpty) return 0;
+
+    final db = await database;
+    final batch = db.batch();
+
+    for (final uid in uids) {
+      batch.update(
+        'DataDeletedRecord',
+        {
+          'syncStatus': 1,
+          'updateDateTime': DateTime.now().toIso8601String(),
+        },
+        where: 'uid = ?',
+        whereArgs: [uid],
+      );
+    }
+
+    final results = await batch.commit();
+    return results.length;
+  }
+
+  /// 从服务器同步删除记录（应用删除操作）
+  Future<void> applyServerDeletions(
+      List<DataDeletedRecordEntity> deletions) async {
+    if (deletions.isEmpty) return;
+
+    final db = await database;
+
+    for (final deletion in deletions) {
+      if (deletion.recordUid == null || deletion.tableName == null) continue;
+
+      try {
+        // 标记为已删除，而不是物理删除
+        await db.update(
+          deletion.tableName!,
+          {
+            'isDeleted': 1,
+            'updateDateTime': DateTime.now().toIso8601String(),
+          },
+          where: 'uid = ?',
+          whereArgs: [deletion.recordUid],
+        );
+      } catch (e) {
+        print(
+            '[DataDeletedRecordDao] 应用删除失败 ${deletion.tableName}:${deletion.recordUid} - $e');
+      }
+    }
+  }
+
+  /// 清理已同步的删除记录（可选，定期清理）
+  Future<int> cleanSyncedDeletedRecords({int daysToKeep = 30}) async {
+    final cutoffDate = DateTime.now().subtract(Duration(days: daysToKeep));
+
+    return await delete(
+      'DataDeletedRecord',
+      where: 'syncStatus = 1 AND updateDateTime < ?',
+      whereArgs: [cutoffDate.toIso8601String()],
+    );
+  }
+
+  /// 获取删除记录统计
+  Future<Map<String, int>> getDeletedRecordStats(String? userCode) async {
+    final db = await database;
+    final result = <String, int>{};
+
+    // 未同步的删除记录数
+    final unsyncedResult = await db.rawQuery('''
+      SELECT COUNT(*) as count 
+      FROM DataDeletedRecord 
+      WHERE syncStatus = 0 AND (userCode = ? OR userCode IS NULL)
+    ''', [userCode ?? '']);
+    result['unsynced'] = unsyncedResult.first['count'] as int? ?? 0;
+
+    // 已同步的删除记录数
+    final syncedResult = await db.rawQuery('''
+      SELECT COUNT(*) as count 
+      FROM DataDeletedRecord 
+      WHERE syncStatus = 1 AND (userCode = ? OR userCode IS NULL)
+    ''', [userCode ?? '']);
+    result['synced'] = syncedResult.first['count'] as int? ?? 0;
+
+    // 按表统计
+    final tableStatsResult = await db.rawQuery('''
+      SELECT tableName, COUNT(*) as count 
+      FROM DataDeletedRecord 
+      WHERE userCode = ? OR userCode IS NULL
+      GROUP BY tableName
+    ''', [userCode ?? '']);
+
+    for (final row in tableStatsResult) {
+      final tableName = row['tableName'] as String?;
+      final count = row['count'] as int? ?? 0;
+      if (tableName != null) {
+        result['table_$tableName'] = count;
+      }
+    }
+
+    return result;
+  }
+}
