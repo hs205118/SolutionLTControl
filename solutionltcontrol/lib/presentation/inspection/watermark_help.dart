@@ -80,6 +80,7 @@ class WatermarkHelper {
 
       // 2. 显示处理中提示（只在选择了照片后才显示）
       if (showLoading && context != null && context.mounted) {
+        // 不使用 await，让对话框异步显示
         showDialog(
           context: context,
           barrierDismissible: false,
@@ -106,7 +107,13 @@ class WatermarkHelper {
               ),
             );
           },
-        );
+        ).then((_) {
+          // 对话框被关闭时清理引用
+          loadingDialogContext = null;
+        });
+
+        // 等待一小段时间确保对话框已经显示
+        await Future.delayed(const Duration(milliseconds: 100));
       }
 
       // 3. 使用固定的模拟位置信息进行测试
@@ -130,8 +137,9 @@ class WatermarkHelper {
           _showMessage(
             context,
             context.read<DownloadLanguageProvider>().translate(
-                  'watermark.add_watermark_failed',
-                ),
+                      'watermark.add_watermark_failed',
+                    ) +
+                '\n可能原因：图片格式不支持或文件已损坏',
           );
         }
         return null;
@@ -160,12 +168,27 @@ class WatermarkHelper {
       return null;
     } finally {
       // 确保关闭加载对话框
-      if (loadingDialogContext != null && context != null && context.mounted) {
+      if (loadingDialogContext != null && context != null) {
         try {
-          Navigator.of(loadingDialogContext!).pop();
+          // 等待一小段时间确保对话框已经完全显示
+          await Future.delayed(const Duration(milliseconds: 50));
+
+          if (context.mounted) {
+            Navigator.of(loadingDialogContext!).pop();
+          }
         } catch (e) {
           debugPrint('[WatermarkHelper] Error closing dialog: $e');
+          // 如果第一次失败，再尝试一次
+          try {
+            await Future.delayed(const Duration(milliseconds: 100));
+            if (context.mounted) {
+              Navigator.of(loadingDialogContext!).pop();
+            }
+          } catch (e2) {
+            debugPrint('[WatermarkHelper] Error closing dialog (retry): $e2');
+          }
         }
+        loadingDialogContext = null;
       }
     }
   }
@@ -319,12 +342,20 @@ class WatermarkHelper {
     required String address,
   }) async {
     try {
+      debugPrint(
+          '[WatermarkHelper] Starting watermark process, image size: ${imageBytes.length} bytes');
+
       // 解码图片
       img.Image? image = img.decodeImage(imageBytes);
       if (image == null) {
-        debugPrint('[WatermarkHelper] Failed to decode image');
+        debugPrint('[WatermarkHelper] Failed to decode image - image is null');
+        debugPrint(
+            '[WatermarkHelper] Image bytes preview: ${imageBytes.take(20).toList()}');
         return null;
       }
+
+      debugPrint(
+          '[WatermarkHelper] Image decoded successfully: ${image.width}x${image.height}');
 
       // 获取当前时间
       DateTime now = DateTime.now();
