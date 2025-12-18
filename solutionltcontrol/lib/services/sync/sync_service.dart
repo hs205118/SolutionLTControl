@@ -134,30 +134,31 @@ class SyncService extends UserAwareProvider {
         final startTime = DateTime.now();
 
         try {
-          // 3. 同步删除记录
+          // 1. 同步删除记录（优先执行，确保删除操作先同步）
           _updateStatus(
-              _languageProvider.translate('sync.syncing_deletions'), 0.9);
+              _languageProvider.translate('sync.syncing_deletions'), 0.1);
           await _syncDeletions();
         } catch (e, stackTrace) {
           Log.e('[SyncService] 同步删除记录失败', error: e, stackTrace: stackTrace);
+          // 继续执行下一步，不中断整个同步流程
         }
 
         try {
-          // 1. 上传本地数据到服务器
-          _updateStatus(_languageProvider.translate('sync.uploading'), 0.1);
+          // 2. 上传本地数据到服务器
+          _updateStatus(_languageProvider.translate('sync.uploading'), 0.4);
           await _uploadLocalData();
         } catch (e, stackTrace) {
           Log.e('[SyncService] 上传数据失败', error: e, stackTrace: stackTrace);
-          // 继续执行下载，不中断整个同步流程
+          // 继续执行下一步，不中断整个同步流程
         }
 
         try {
-          // 2. 从服务器下载数据
-          _updateStatus(_languageProvider.translate('sync.downloading'), 0.5);
+          // 3. 从服务器下载数据
+          _updateStatus(_languageProvider.translate('sync.downloading'), 0.7);
           await syncDownloadFromServer();
         } catch (e, stackTrace) {
           Log.e('[SyncService] 下载数据失败', error: e, stackTrace: stackTrace);
-          // 继续执行删除同步，不中断整个同步流程
+          // 继续执行，不中断整个同步流程
         }
 
         final duration = DateTime.now().difference(startTime);
@@ -726,6 +727,7 @@ class SyncService extends UserAwareProvider {
           _userProvider.userCode,
           page: page,
           pageSize: pageSize,
+          excludeUids: excludeUids,
         ),
         uploadRecords: (records) => _apiClient.uploadDeletedRecords(records),
         batchMarkAsSynced: (uids) {
