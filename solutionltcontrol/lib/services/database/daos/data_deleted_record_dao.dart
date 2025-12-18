@@ -128,23 +128,33 @@ mixin DataDeletedRecordDaoMixin on DatabaseBase
 
     final db = await database;
 
+    // 按表名分组
+    final Map<String, List<String>> deletionsByTable = {};
     for (final deletion in deletions) {
       if (deletion.recordUid == null || deletion.tableName == null) continue;
 
+      deletionsByTable.putIfAbsent(deletion.tableName!, () => []);
+      deletionsByTable[deletion.tableName!]!.add(deletion.recordUid!);
+    }
+
+    // 按表批量删除
+    for (final entry in deletionsByTable.entries) {
+      final tableName = entry.key;
+      final recordUids = entry.value;
+
+      if (recordUids.isEmpty) continue;
+
       try {
-        // 标记为已删除，而不是物理删除
-        await db.update(
-          deletion.tableName!,
-          {
-            'isDeleted': 1,
-            'updateDateTime': DateTime.now().toIso8601String(),
-          },
-          where: 'uid = ?',
-          whereArgs: [deletion.recordUid],
+        final placeholders = List.filled(recordUids.length, '?').join(',');
+        await db.delete(
+          tableName,
+          where: 'uid IN ($placeholders)',
+          whereArgs: recordUids,
         );
-      } catch (e) {
         debugPrint(
-            '[DataDeletedRecordDao] 应用删除失败 ${deletion.tableName}:${deletion.recordUid} - $e');
+            '[DataDeletedRecordDao] 批量删除 $tableName: ${recordUids.length} 条');
+      } catch (e) {
+        debugPrint('[DataDeletedRecordDao] 批量删除失败 $tableName - $e');
       }
     }
   }
