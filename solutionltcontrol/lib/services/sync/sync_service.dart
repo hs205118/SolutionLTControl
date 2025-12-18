@@ -752,7 +752,7 @@ class SyncService extends UserAwareProvider {
   }
 
   /// 从服务器下载删除记录并应用
-  Future<void> _downloadAndApplyDeletions() async {
+  Future<void> downloadAndApplyDeletions() async {
     try {
       debugPrint('[SyncService] 开始下载服务器删除记录...');
 
