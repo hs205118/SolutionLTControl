@@ -23,6 +23,22 @@ mixin SyncVersionDaoMixin on DatabaseBase
     return null;
   }
 
+  /// 获取最新的同步时间（所有表中最新的一条记录）
+  Future<DateTime?> getLatestSyncTime(String userCode) async {
+    final maps = await query(
+      'SyncVersion',
+      where: 'userCode = ?',
+      whereArgs: [userCode],
+      orderBy: 'updateDateTime DESC',
+      limit: 1,
+    );
+
+    if (maps.isNotEmpty) {
+      return DateTime.parse(maps.first['updateDateTime'] as String);
+    }
+    return null;
+  }
+
   Future<void> updateSyncVersion({
     required String tableName,
     required String syncType,

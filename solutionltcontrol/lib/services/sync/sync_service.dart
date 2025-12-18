@@ -406,6 +406,14 @@ class SyncService extends UserAwareProvider {
     return await _db.getSyncStats();
   }
 
+  /// 获取最新的同步时间
+  Future<DateTime?> getLatestSyncTime() async {
+    if (_userProvider.userCode == null || _userProvider.userCode == '') {
+      return null;
+    }
+    return await _db.getLatestSyncTime(_userProvider.userCode!);
+  }
+
   Future<void> _runDownloadData<T extends BaseSyncEntity>(
       {required String userCode,
       required String tableName,
