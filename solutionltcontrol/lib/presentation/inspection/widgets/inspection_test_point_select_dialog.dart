@@ -157,8 +157,8 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog>
       return widget.records;
     }
     return widget.records.where((record) {
-      final name = record.inspecetionName?.toLowerCase() ?? '';
-      final person = record.inspecetionPerson?.toLowerCase() ?? '';
+      final name = record.inspectionName?.toLowerCase() ?? '';
+      final person = record.inspectionPerson?.toLowerCase() ?? '';
       final location = record.location?.toLowerCase() ?? '';
       final query = _searchQuery.toLowerCase();
       return name.contains(query) ||
@@ -343,7 +343,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog>
 
     final result = InspectionSelectionResult(
       recordUid: selectedRecord!.uid,
-      recordName: selectedRecord!.inspecetionName ??
+      recordName: selectedRecord!.inspectionName ??
           _lang.translate('inspection_tree.unnamed_record'),
       pointUids: selectedPointUids.toList(),
       pointNames: pointNames,
@@ -459,7 +459,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          selectedRecord!.inspecetionName ??
+                          selectedRecord!.inspectionName ??
                               _lang.translate('inspection_tree.unnamed_record'),
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
@@ -631,7 +631,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog>
                             children: [
                               Expanded(
                                 child: Text(
-                                  record.inspecetionName ??
+                                  record.inspectionName ??
                                       _lang.translate(
                                           'inspection_tree.unnamed_record'),
                                   style: TextStyle(
@@ -656,7 +656,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog>
                           const SizedBox(height: 8),
                           _buildInfoRow(
                             Icons.person,
-                            record.inspecetionPerson ??
+                            record.inspectionPerson ??
                                 _lang.translate('common.none'),
                           ),
                           const SizedBox(height: 4),

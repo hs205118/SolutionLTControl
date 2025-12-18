@@ -71,8 +71,8 @@ class InspectionInfo {
   factory InspectionInfo.fromEntity(DataInspectionRecordEntity entity) {
     return InspectionInfo(
       uid: entity.uid,
-      name: entity.inspecetionName ?? '',
-      inspector: entity.inspecetionPerson ?? '',
+      name: entity.inspectionName ?? '',
+      inspector: entity.inspectionPerson ?? '',
       address: entity.location ?? '',
       time: entity.createDateTime ?? DateTime.now(),
       // 直接赋值 Uint8List

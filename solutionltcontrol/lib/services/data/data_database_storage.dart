@@ -348,12 +348,12 @@ class DatabaseDataStorage implements BaseDataStorage {
       };
 
       // 添加传入的数据
-      if (data['inspecetionName'] != null) {
-        updateData['inspecetionName'] = data['inspecetionName'];
+      if (data['inspectionName'] != null) {
+        updateData['inspectionName'] = data['inspectionName'];
       }
 
-      if (data['inspecetionPerson'] != null) {
-        updateData['inspecetionPerson'] = data['inspecetionPerson'];
+      if (data['inspectionPerson'] != null) {
+        updateData['inspectionPerson'] = data['inspectionPerson'];
       }
       if (data['location'] != null) updateData['location'] = data['location'];
       if (data['photo'] != null) updateData['photo'] = data['photo'];

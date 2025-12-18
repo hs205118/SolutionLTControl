@@ -340,7 +340,7 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
               context,
               Icons.assignment,
               lang.translate('data_inspection.name'),
-              _record.inspecetionName ??
+              _record.inspectionName ??
                   lang.translate('data_inspection.unnamed_inspection'),
             ),
             const SizedBox(height: 12),
@@ -348,7 +348,7 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
               context,
               Icons.person,
               lang.translate('data_inspection.inspector'),
-              _record.inspecetionPerson ?? lang.translate('common.none'),
+              _record.inspectionPerson ?? lang.translate('common.none'),
             ),
             const SizedBox(height: 12),
             _buildInfoRowHorizontal(
@@ -366,14 +366,14 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
               _record.location ?? lang.translate('common.none'),
               isLongText: true,
             ),
-            if (_record.inspecetionMark != null &&
-                _record.inspecetionMark!.isNotEmpty) ...[
+            if (_record.inspectionMark != null &&
+                _record.inspectionMark!.isNotEmpty) ...[
               const SizedBox(height: 12),
               _buildInfoRowHorizontal(
                 context,
                 Icons.note,
                 lang.translate('data_inspection.remark'),
-                _record.inspecetionMark!,
+                _record.inspectionMark!,
                 isLongText: true,
               ),
             ],

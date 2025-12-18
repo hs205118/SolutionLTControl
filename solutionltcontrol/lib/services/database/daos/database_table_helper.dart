@@ -108,9 +108,9 @@ mixin DatabaseTableHelper {
         photo BLOB,
         inspectionTime TEXT,
         location TEXT,
-        inspecetionPerson TEXT,
-        inspecetionName TEXT,
-        inspecetionMark TEXT,
+        inspectionPerson TEXT,
+        inspectionName TEXT,
+        inspectionMark TEXT,
         dataStatus INTEGER DEFAULT 0,
         syncStatus INTEGER DEFAULT 0
       )

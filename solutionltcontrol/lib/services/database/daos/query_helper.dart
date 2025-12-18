@@ -88,7 +88,7 @@ mixin QueryBuilderMixin {
     final keyword = '%${searchKeyword.trim()}%';
     return QueryCondition(
       where:
-          '(inspecetionName LIKE ? OR inspecetionPerson LIKE ? OR inspecetionMark LIKE ?)',
+          '(inspectionName LIKE ? OR inspectionPerson LIKE ? OR inspectionMark LIKE ?)',
       args: [keyword, keyword, keyword],
     );
   }

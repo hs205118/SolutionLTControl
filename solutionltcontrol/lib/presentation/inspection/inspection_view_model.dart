@@ -307,7 +307,7 @@ class InspectionViewModel extends ChangeNotifier {
   Future<bool> saveInspectionInfoName() async {
     String strName = nameController.text;
     _currentInspection?.name = strName;
-    Map<String, dynamic> inspectionData = {'inspecetionName': strName};
+    Map<String, dynamic> inspectionData = {'inspectionName': strName};
     return await saveInspectionInfo(inspectionData);
   }
 
@@ -315,7 +315,7 @@ class InspectionViewModel extends ChangeNotifier {
   Future<bool> saveInspectionInfoUserName() async {
     String strName = inspectorController.text;
     _currentInspection?.inspector = strName;
-    Map<String, dynamic> inspectionData = {'inspecetionPerson': strName};
+    Map<String, dynamic> inspectionData = {'inspectionPerson': strName};
     return await saveInspectionInfo(inspectionData);
   }
 
