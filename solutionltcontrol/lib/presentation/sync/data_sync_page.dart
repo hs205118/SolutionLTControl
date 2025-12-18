@@ -13,8 +13,7 @@ class DataSyncPage extends StatefulWidget {
 }
 
 class _DataSyncPageState extends State<DataSyncPage> {
-  List<SyncSummary>? _syncSummary;
-  Map<String, dynamic>? _syncStats;
+  DateTime? _lastSyncTime;
   bool _isLoadingStats = false;
 
   @override
@@ -27,14 +26,12 @@ class _DataSyncPageState extends State<DataSyncPage> {
     setState(() => _isLoadingStats = true);
 
     try {
-      final syncService = context.read<SyncService>(); // 修改：从 context 获取
-      final summary = await syncService.getSyncSummary();
-      final stats = await syncService.getSyncStats();
+      final syncService = context.read<SyncService>();
+      final latestSyncTime = await syncService.getLatestSyncTime();
 
       if (mounted) {
         setState(() {
-          _syncSummary = summary;
-          _syncStats = stats;
+          _lastSyncTime = latestSyncTime;
         });
       }
     } catch (e) {
@@ -77,22 +74,6 @@ class _DataSyncPageState extends State<DataSyncPage> {
 
               // 同步操作按钮
               _buildSyncActionsCard(context, lang, syncService),
-
-              const SizedBox(height: 16),
-
-              // 同步统计
-              if (_isLoadingStats)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(32),
-                    child: CircularProgressIndicator(),
-                  ),
-                )
-              else ...[
-                _buildSyncSummaryCard(context, lang),
-                const SizedBox(height: 16),
-                _buildLocalStatsCard(context, lang),
-              ],
             ],
           ),
         ),
@@ -166,10 +147,8 @@ class _DataSyncPageState extends State<DataSyncPage> {
                       ),
                     ),
                   ],
-                  // 显示上次同步时间
-                  if (!service.isSyncing &&
-                      _syncStats != null &&
-                      _syncStats!['last_sync_time'] != null) ...[
+                  // 显示最后同步时间
+                  if (!service.isSyncing && _lastSyncTime != null) ...[
                     const SizedBox(height: 12),
                     const Divider(),
                     const SizedBox(height: 8),
@@ -179,13 +158,24 @@ class _DataSyncPageState extends State<DataSyncPage> {
                             size: 16, color: Colors.grey[600]),
                         const SizedBox(width: 8),
                         Text(
-                          '${lang.translate("last_sync_time")}: ${_formatDateTime(DateTime.parse(_syncStats!['last_sync_time']))}',
+                          '${lang.translate("last_sync")}: ${_formatDateTime(_lastSyncTime!)}',
                           style: TextStyle(
                             fontSize: 13,
                             color: Colors.grey[700],
                           ),
                         ),
                       ],
+                    ),
+                  ],
+                  // 显示加载状态
+                  if (_isLoadingStats && !service.isSyncing) ...[
+                    const SizedBox(height: 12),
+                    const Center(
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
                     ),
                   ],
                 ],
@@ -235,227 +225,6 @@ class _DataSyncPageState extends State<DataSyncPage> {
     );
   }
 
-  /// 同步摘要卡片
-  Widget _buildSyncSummaryCard(
-      BuildContext context, DownloadLanguageProvider lang) {
-    if (_syncSummary == null || _syncSummary!.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              lang.translate('server_sync_summary'),
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 16),
-            ..._syncSummary!.map((summary) => _buildSummaryItem(
-                  context,
-                  lang,
-                  summary,
-                )),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// 单个摘要项
-  Widget _buildSummaryItem(
-    BuildContext context,
-    DownloadLanguageProvider lang,
-    SyncSummary summary,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            _getTableDisplayName(summary.tableName, lang),
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: _buildStatItem(
-                  lang.translate('total'),
-                  summary.totalCount.toString(),
-                  Colors.blue,
-                ),
-              ),
-              Expanded(
-                child: _buildStatItem(
-                  lang.translate('new'),
-                  summary.newCount.toString(),
-                  Colors.green,
-                ),
-              ),
-              Expanded(
-                child: _buildStatItem(
-                  lang.translate('updated'),
-                  summary.updatedCount.toString(),
-                  Colors.orange,
-                ),
-              ),
-              Expanded(
-                child: _buildStatItem(
-                  lang.translate('deleted'),
-                  summary.deletedCount.toString(),
-                  Colors.red,
-                ),
-              ),
-            ],
-          ),
-          if (summary.lastSyncTime != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              '${lang.translate("last_sync")}: ${_formatDateTime(summary.lastSyncTime!)}',
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey[600],
-              ),
-            ),
-          ],
-          const Divider(height: 24),
-        ],
-      ),
-    );
-  }
-
-  /// 本地统计卡片
-  Widget _buildLocalStatsCard(
-      BuildContext context, DownloadLanguageProvider lang) {
-    if (_syncStats == null || _syncStats!['local'] == null) {
-      return const SizedBox.shrink();
-    }
-
-    final localStats = _syncStats!['local'] as Map<String, dynamic>;
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              lang.translate('local_sync_stats'),
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 16),
-            _buildLocalStatRow(
-              lang,
-              lang.translate('upload_count'),
-              localStats['upload_count']?.toString() ?? '0',
-              Icons.cloud_upload,
-            ),
-            _buildLocalStatRow(
-              lang,
-              lang.translate('upload_records'),
-              localStats['upload_records']?.toString() ?? '0',
-              Icons.file_upload,
-            ),
-            _buildLocalStatRow(
-              lang,
-              lang.translate('download_count'),
-              localStats['download_count']?.toString() ?? '0',
-              Icons.cloud_download,
-            ),
-            _buildLocalStatRow(
-              lang,
-              lang.translate('download_records'),
-              localStats['download_records']?.toString() ?? '0',
-              Icons.file_download,
-            ),
-            _buildLocalStatRow(
-              lang,
-              lang.translate('failed_count'),
-              localStats['failed_count']?.toString() ?? '0',
-              Icons.error,
-              valueColor: Colors.red,
-            ),
-            if (localStats['last_sync_time'] != null)
-              _buildLocalStatRow(
-                lang,
-                lang.translate('last_sync_time'),
-                _formatDateTime(DateTime.parse(localStats['last_sync_time'])),
-                Icons.access_time,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLocalStatRow(
-    DownloadLanguageProvider lang,
-    String label,
-    String value,
-    IconData icon, {
-    Color? valueColor,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: Colors.grey[600]),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(fontSize: 14),
-            ),
-          ),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: valueColor,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatItem(String label, String value, Color color) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: color,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: Colors.grey[600],
-          ),
-        ),
-      ],
-    );
-  }
-
   /// 执行完整同步
   Future<void> _performFullSync(
     BuildContext context,
@@ -490,19 +259,6 @@ class _DataSyncPageState extends State<DataSyncPage> {
           duration: const Duration(seconds: 2),
         ),
       );
-    }
-  }
-
-  String _getTableDisplayName(String tableName, DownloadLanguageProvider lang) {
-    switch (tableName) {
-      case 'DataCollectionRecord':
-        return lang.translate('collection_records');
-      case 'RawDataCollectionRecord':
-        return lang.translate('raw_collection_records');
-      case 'DataInspectionRecord':
-        return lang.translate('inspection_records');
-      default:
-        return tableName;
     }
   }
 
