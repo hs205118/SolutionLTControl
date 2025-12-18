@@ -62,15 +62,33 @@ mixin DataDeletedRecordDaoMixin on DatabaseBase
   /// 获取未同步的删除记录（分页）
   Future<List<DataDeletedRecordEntity>> getUnsyncedDeletedRecordsPaged(
     String? userCode, {
-    int page = 0,
-    int pageSize = 50,
+    required int page,
+    required int pageSize,
+    List<String> excludeUids = const [],
   }) async {
+    if (userCode == null || userCode == "") {
+      return [];
+    }
+
+    final db = await database;
     final offset = page * pageSize;
 
-    final maps = await query(
+    // 构建查询条件
+    String whereClause =
+        'syncStatus = 0 AND (userCode = ? OR userCode IS NULL)';
+    List<dynamic> whereArgs = [userCode];
+
+    // 排除失败多次的记录
+    if (excludeUids.isNotEmpty) {
+      final placeholders = List.filled(excludeUids.length, '?').join(',');
+      whereClause = '$whereClause AND uid NOT IN ($placeholders)';
+      whereArgs.addAll(excludeUids);
+    }
+
+    final maps = await db.query(
       'DataDeletedRecord',
-      where: 'syncStatus = 0 AND (userCode = ? OR userCode IS NULL)',
-      whereArgs: [userCode ?? ''],
+      where: whereClause,
+      whereArgs: whereArgs,
       orderBy: 'createDateTime ASC',
       limit: pageSize,
       offset: offset,
