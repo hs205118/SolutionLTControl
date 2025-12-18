@@ -442,6 +442,8 @@ class SyncService extends UserAwareProvider {
       int totalDownloaded = 0;
 
       while (true) {
+        debugPrint(
+            "[$tableName]  Last Download Time:${(lastSyncTime == null) ? "" : lastSyncTime.toIso8601String()}");
         //下载数据
         final response = await downloadRecords(lastSyncTime?.toIso8601String());
 

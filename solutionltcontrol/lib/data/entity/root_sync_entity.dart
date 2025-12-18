@@ -28,7 +28,8 @@ abstract class RootSyncEntity extends BaseSyncEntity {
       'userCode': userCode,
       //不要这个数量，因为这个不用插入到数据库
       if (!bDb) 'subDataCount': subDataCount,
-      'dataStatus': dataStatus
+      'dataStatus': dataStatus,
+      'syncStatus': syncStatus
     };
   }
 
@@ -38,5 +39,6 @@ abstract class RootSyncEntity extends BaseSyncEntity {
     userCode = getMapValue(map, 'userCode');
     dataStatus = parseIntFromDynamic(getMapValue(map, 'dataStatus'));
     subDataCount = parseIntFromDynamic(getMapValue(map, 'subDataCount')) ?? 0;
+    syncStatus = parseIntFromDynamic(getMapValue(map, 'syncStatus'));
   }
 }

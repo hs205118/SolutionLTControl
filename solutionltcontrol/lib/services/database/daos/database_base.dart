@@ -73,7 +73,7 @@ class DatabaseBase {
 
           // 事务成功，返回最后一条记录的时间
           Log.i('[$tableName] 事务同步成功: ${records.length} 条记录');
-          return records.last.updateDateTime;
+          return records.last.serverUpdateTime;
         } catch (e, stackTrace) {
           Log.e('[$tableName] 事务同步失败，开始逐条同步', error: e, stackTrace: stackTrace);
         }
@@ -113,7 +113,7 @@ class DatabaseBase {
 
             if (result > 0) {
               successCount++;
-              lastSuccessTime = record.updateDateTime;
+              lastSuccessTime = record.serverUpdateTime;
             } else {
               Log.w('[$tableName] 同步失败: $uid');
               break; // 遇到失败就停止，保证返回连续成功的最后时间
