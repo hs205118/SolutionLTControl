@@ -111,7 +111,8 @@ mixin DataDeletedRecordDaoMixin on DatabaseBase
           'syncStatus': 1,
           'updateDateTime': DateTime.now().toIso8601String(),
         },
-        where: 'uid = ?',
+        //服务器返回的是recordUid，不是该对象的uId
+        where: 'recordUid = ?',
         whereArgs: [uid],
       );
     }
