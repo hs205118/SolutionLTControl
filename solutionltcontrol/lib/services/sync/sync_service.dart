@@ -161,6 +161,19 @@ class SyncService extends UserAwareProvider {
           // 继续执行，不中断整个同步流程
         }
 
+        // 每次同步完成后，更新最后同步时间记录
+        try {
+          await _db.updateSyncVersion(
+            tableName: 'LastUpdateTime',
+            syncType: 'RecordTime',
+            syncTime: DateTime.now(),
+            userCode: _userProvider.userCode!,
+          );
+          debugPrint('[SyncService] 已更新最后同步时间记录');
+        } catch (e) {
+          debugPrint('[SyncService] 更新最后同步时间失败: $e');
+        }
+
         final duration = DateTime.now().difference(startTime);
         _updateStatus(_languageProvider.translate('sync.completed'), 1.0);
         Log.i('[SyncService] 同步完成，耗时: ${duration.inSeconds}秒');
@@ -411,6 +424,19 @@ class SyncService extends UserAwareProvider {
     if (_userProvider.userCode == null || _userProvider.userCode == '') {
       return null;
     }
+
+    // 优先查询特殊的LastUpdateTime记录（每次同步完成后更新）
+    final lastUpdateTime = await _db.getLastSyncTime(
+      _userProvider.userCode!,
+      'LastUpdateTime',
+      'RecordTime',
+    );
+
+    if (lastUpdateTime != null) {
+      return lastUpdateTime;
+    }
+
+    // 如果没有特殊记录，则查询所有表中最新的同步时间（兜底方案）
     return await _db.getLatestSyncTime(_userProvider.userCode!);
   }
 
