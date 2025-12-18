@@ -139,13 +139,13 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
         if (point.packets != null && point.packets!.isNotEmpty) {
           for (var packet in point.packets!) {
             rows.add([
-              TextCellValue(item.inspecetionName ?? ''),
+              TextCellValue(item.inspectionName ?? ''),
               TextCellValue(
                 item.inspectionTime?.toString().substring(0, 19) ?? '',
               ),
-              TextCellValue(item.inspecetionPerson ?? ''),
+              TextCellValue(item.inspectionPerson ?? ''),
               TextCellValue(item.location ?? ''),
-              TextCellValue(item.inspecetionMark ?? ''),
+              TextCellValue(item.inspectionMark ?? ''),
               TextCellValue(point.pointName ?? ''),
               TextCellValue(downloadConfigProvider.getDeviceName(
                   point.mtCode, point.mtName)),
@@ -162,13 +162,13 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
           }
         } else {
           rows.add([
-            TextCellValue(item.inspecetionName ?? ''),
+            TextCellValue(item.inspectionName ?? ''),
             TextCellValue(
               item.inspectionTime?.toString().substring(0, 19) ?? '',
             ),
-            TextCellValue(item.inspecetionPerson ?? ''),
+            TextCellValue(item.inspectionPerson ?? ''),
             TextCellValue(item.location ?? ''),
-            TextCellValue(item.inspecetionMark ?? ''),
+            TextCellValue(item.inspectionMark ?? ''),
             TextCellValue(point.pointName ?? ''),
             TextCellValue(downloadConfigProvider.getDeviceName(
                 point.mtCode, point.mtName)),
@@ -182,11 +182,11 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
       }
     } else {
       rows.add([
-        TextCellValue(item.inspecetionName ?? ''),
+        TextCellValue(item.inspectionName ?? ''),
         TextCellValue(item.inspectionTime?.toString().substring(0, 19) ?? ''),
-        TextCellValue(item.inspecetionPerson ?? ''),
+        TextCellValue(item.inspectionPerson ?? ''),
         TextCellValue(item.location ?? ''),
-        TextCellValue(item.inspecetionMark ?? ''),
+        TextCellValue(item.inspectionMark ?? ''),
         TextCellValue(''),
         TextCellValue(''),
         TextCellValue(''),
@@ -351,7 +351,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
           children: [
             Expanded(
               child: Text(
-                item.inspecetionName ??
+                item.inspectionName ??
                     lang.translate('data_inspection.unnamed_inspection'),
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
@@ -419,7 +419,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                   const Icon(Icons.person, size: 14),
                   const SizedBox(width: 4),
                   Text(
-                    item.inspecetionPerson ?? '',
+                    item.inspectionPerson ?? '',
                     style: const TextStyle(fontSize: 12),
                   ),
                   const SizedBox(width: 12),
@@ -451,8 +451,8 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                     ],
                   ),
                 ),
-              if (item.inspecetionMark != null &&
-                  item.inspecetionMark!.isNotEmpty)
+              if (item.inspectionMark != null &&
+                  item.inspectionMark!.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 4.0),
                   child: Row(
@@ -461,7 +461,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          item.inspecetionMark!,
+                          item.inspectionMark!,
                           style: const TextStyle(fontSize: 12),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,

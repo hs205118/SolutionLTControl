@@ -7,9 +7,9 @@ class DataInspectionRecordEntity extends DataBaseRecordEntity {
   Uint8List? photo;
   DateTime? inspectionTime;
   String? location;
-  String? inspecetionPerson;
-  String? inspecetionName;
-  String? inspecetionMark;
+  String? inspectionPerson;
+  String? inspectionName;
+  String? inspectionMark;
 
   List<DataInspectionPointEntity>? points;
 
@@ -25,9 +25,9 @@ class DataInspectionRecordEntity extends DataBaseRecordEntity {
     this.photo,
     this.inspectionTime,
     this.location,
-    this.inspecetionPerson,
-    this.inspecetionName,
-    this.inspecetionMark,
+    this.inspectionPerson,
+    this.inspectionName,
+    this.inspectionMark,
   });
 
   @override
@@ -38,9 +38,9 @@ class DataInspectionRecordEntity extends DataBaseRecordEntity {
       'photo': bDb ? photo : (photo != null ? base64Encode(photo!) : null),
       'inspectionTime': inspectionTime?.toIso8601String(),
       'location': location,
-      'inspecetionPerson': inspecetionPerson,
-      'inspecetionName': inspecetionName,
-      'inspecetionMark': inspecetionMark,
+      'inspectionPerson': inspectionPerson,
+      'inspectionName': inspectionName,
+      'inspectionMark': inspectionMark,
       if (!bDb) 'points': points?.map((p) => p.toMap(bDb)).toList(),
     };
   }
@@ -51,9 +51,9 @@ class DataInspectionRecordEntity extends DataBaseRecordEntity {
     photo = parseUint8List(getMapValue(map, 'photo'));
     inspectionTime = parseDateTime(getMapValue(map, 'inspectionTime'));
     location = getMapValue(map, 'location');
-    inspecetionPerson = getMapValue(map, 'inspecetionPerson');
-    inspecetionName = getMapValue(map, 'inspecetionName');
-    inspecetionMark = getMapValue(map, 'inspecetionMark');
+    inspectionPerson = getMapValue(map, 'inspectionPerson');
+    inspectionName = getMapValue(map, 'inspectionName');
+    inspectionMark = getMapValue(map, 'inspectionMark');
   }
 
   factory DataInspectionRecordEntity.fromMap(Map<String, dynamic> map) {
