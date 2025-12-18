@@ -565,12 +565,19 @@ class SyncService extends UserAwareProvider {
   }) async {
     int totalUploaded = 0;
     int page = 0;
+    int maxIterations = 100; // 最大循环次数，防止死循环
+    int iteration = 0;
+    int consecutiveEmptyBatches = 0; // 连续空批次计数
 
     // 获取需要排除的 UIDs（失败次数超过限制的）
     List<String> excludeUids = _getExcludedUids(tableName);
 
+    debugPrint('[SyncService] $tableName: 开始上传，排除 ${excludeUids.length} 条失败记录');
+
     try {
-      while (true) {
+      while (iteration < maxIterations) {
+        iteration++;
+
         // 分页获取未同步记录，排除已失败多次的记录
         final records = await getUnsyncedRecords(
           page,
@@ -579,12 +586,23 @@ class SyncService extends UserAwareProvider {
         );
 
         if (records.isEmpty) {
-          debugPrint('[SyncService] $tableName: 无更多待上传数据');
-          break;
+          consecutiveEmptyBatches++;
+          debugPrint('[SyncService] $tableName: 第 $iteration 次迭代，无更多待上传数据');
+
+          // 如果连续多次查询为空，退出
+          if (consecutiveEmptyBatches >= 2) {
+            debugPrint('[SyncService] $tableName: 连续查询为空，退出');
+            break;
+          }
+
+          page++;
+          continue;
         }
 
+        consecutiveEmptyBatches = 0; // 重置计数器
+
         debugPrint(
-            '[SyncService] $tableName: 开始上传第 ${page + 1} 批，共 ${records.length} 条记录');
+            '[SyncService] $tableName: 第 $iteration 次迭代，开始上传第 ${page + 1} 页，共 ${records.length} 条记录');
 
         try {
           final response = await uploadRecords(records);
@@ -607,27 +625,27 @@ class SyncService extends UserAwareProvider {
 
           // 处理失败的记录
           if (response.failedRecordUIds.isNotEmpty) {
+            debugPrint(
+                '[SyncService] $tableName: 批次上传失败 ${response.failedRecordUIds.length} 条');
+
             for (final failed in response.failedRecordUIds) {
               _incrementFailureCount(tableName, failed.uId);
-              debugPrint('[SyncService] $tableName: 记录 ${failed.uId} 上传失败');
             }
 
             // 更新排除列表
             excludeUids = _getExcludedUids(tableName);
           }
 
-          // 如果本批次全部失败，跳出循环避免无限重试
+          // 如果本批次全部失败，跳过到下一页
           if (response.successRecordUIds.isEmpty &&
               response.failedRecordUIds.isNotEmpty) {
-            debugPrint('[SyncService] $tableName: 本批次全部失败，跳过');
+            debugPrint('[SyncService] $tableName: 本批次全部失败，跳到下一页');
             page++;
             continue;
           }
 
-          // 继续下一页（如果有更多数据）
-          // 注意：由于成功的已被标记，下一次查询会自动跳过
-          // 但如果全部成功，page 不需要增加，因为数据库会返回新的未同步数据
-          // 如果有失败的，需要增加 page 来跳过失败的
+          // 如果有失败的记录，增加 page 来跳过它们
+          // 如果全部成功，page 不增加，因为数据库会返回新的未同步数据
           if (response.failedRecordUIds.isNotEmpty) {
             page++;
           }
@@ -647,6 +665,11 @@ class SyncService extends UserAwareProvider {
           page++;
           continue;
         }
+      }
+
+      if (iteration >= maxIterations) {
+        debugPrint(
+            '[SyncService] $tableName: 达到最大迭代次数 $maxIterations，退出以防止死循环');
       }
 
       debugPrint('[SyncService] $tableName: 上传完成，共 $totalUploaded 条');
@@ -728,6 +751,22 @@ class SyncService extends UserAwareProvider {
     try {
       debugPrint('[SyncService] 开始上传本地删除记录...');
 
+      // 先快速检查是否有未同步的删除记录
+      final firstBatch = await _db.getUnsyncedDeletedRecordsPaged(
+        _userProvider.userCode,
+        page: 0,
+        pageSize: 1,
+        excludeUids: [],
+      );
+
+      if (firstBatch.isEmpty) {
+        debugPrint('[SyncService] 没有待上传的删除记录，跳过');
+        return;
+      }
+
+      debugPrint('[SyncService] 检测到 ${firstBatch.length} 条待上传的删除记录，开始处理...');
+
+      // 添加超时保护，最多30秒
       int totalUploaded = await _uploadTableOptimized<DataDeletedRecordEntity>(
         tableName: 'DataDeletedRecord',
         getUnsyncedRecords: (page, pageSize, excludeUids) =>
@@ -742,6 +781,12 @@ class SyncService extends UserAwareProvider {
           // 转换 UploadResponseId 列表为 String 列表
           final uidStrings = uids.map((id) => id.uId).toList();
           return _db.batchMarkDeletedRecordsAsSynced(uidStrings);
+        },
+      ).timeout(
+        const Duration(seconds: 30),
+        onTimeout: () {
+          debugPrint('[SyncService] 删除记录上传超时（30秒），终止操作');
+          return 0;
         },
       );
 
