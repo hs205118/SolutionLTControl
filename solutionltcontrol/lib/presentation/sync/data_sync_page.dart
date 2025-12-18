@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
-import 'package:solutionltcontrol/data/entity/sync_log_entity.dart';
 import 'package:solutionltcontrol/services/sync/sync_service.dart';
 
 /// 数据同步页面
 class DataSyncPage extends StatefulWidget {
-  const DataSyncPage({Key? key}) : super(key: key);
+  const DataSyncPage({super.key});
 
   @override
   State<DataSyncPage> createState() => _DataSyncPageState();
