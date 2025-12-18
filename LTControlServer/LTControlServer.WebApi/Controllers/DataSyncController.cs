@@ -150,7 +150,7 @@ public class DataSyncController : ApiController
         ,List<string> curExecuteIds)
         where T: BaseSyncDto
     {
-        var existingRecords = _rawDataCollectionRecordService
+        var existingRecords = serviceDelete
                 .Query(r => curExecuteIds.Contains(r.UId), o => o.Id)
                 .ToList();
 
