@@ -178,14 +178,17 @@ mixin RawDataCollectionDaoMixin on DatabaseBase
   }
 
   Future<bool> updateRawCollectionRecordStatus(String uid, int status) async {
-    return await update(
-          'RawDataCollectionRecord',
-          {
-            'dataStatus': status,
-            'updateDateTime': DateTime.now().toIso8601String()
-          },
-          where: 'uid = ?',
-          whereArgs: [uid],
+    final db = await database;
+    return await db.rawUpdate(
+          '''
+          UPDATE RawDataCollectionRecord 
+          SET dataStatus = ?,
+              updateDateTime = ?,
+              syncStatus = 0,
+              version = version + 1
+          WHERE uid = ?
+          ''',
+          [status, DateTime.now().toIso8601String(), uid],
         ) >
         0;
   }
@@ -217,13 +220,13 @@ mixin RawDataCollectionDaoMixin on DatabaseBase
         }
       }
 
-      // 执行软删除
-      for (var uid in uids) {
-        await txn.update(
+      // 执行软删除（一次性更新）
+      if (uids.isNotEmpty) {
+        final placeholders = List.filled(uids.length, '?').join(',');
+        await txn.delete(
           'RawDataCollectionRecord',
-          {'isDeleted': 1, 'updateDateTime': now},
-          where: 'uid = ?',
-          whereArgs: [uid],
+          where: 'uid IN ($placeholders)',
+          whereArgs: uids,
         );
       }
     });
@@ -260,9 +263,8 @@ mixin RawDataCollectionDaoMixin on DatabaseBase
         whereArgs: [cutoffTime],
       );
     } else {
-      return await db.update(
+      return await db.delete(
         'RawDataCollectionRecord',
-        {'isDeleted': 1, 'updateDateTime': DateTime.now().toIso8601String()},
         where: 'createDateTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [cutoffTime],
       );
@@ -356,16 +358,15 @@ mixin RawDataCollectionDaoMixin on DatabaseBase
 
     final db = await database;
     final batch = db.batch();
-    final now = DateTime.now().toIso8601String();
+    DateTime.now().toIso8601String();
 
-    for (var uid in deletedUids) {
-      batch.update(
-        'RawDataCollectionRecord',
-        {'isDeleted': 1, 'updateDateTime': now},
-        where: 'uid = ?',
-        whereArgs: [uid],
-      );
-    }
+    final placeholders = List.filled(deletedUids.length, '?').join(',');
+    batch.delete(
+      'RawDataCollectionRecord',
+      where: 'uid IN ($placeholders)', // uid IN (?,?,?)
+      whereArgs: deletedUids, // ['id1', 'id2', 'id3']
+    );
+
     await batch.commit(noResult: true);
   }
 

@@ -16,11 +16,15 @@ mixin DatabaseCommonDaoMixin on DatabaseBase
       'RawDataCollectionRecord'
     ];
 
+    // 使用IN子句一次性更新多条记录
+    final placeholders = List.filled(uids.length, '?').join(',');
     for (var table in tables) {
-      for (var uid in uids) {
-        batch.update(table, {'syncStatus': 1, 'updateDateTime': now},
-            where: 'uid = ?', whereArgs: [uid]);
-      }
+      batch.update(
+        table,
+        {'syncStatus': 1, 'updateDateTime': now},
+        where: 'uid IN ($placeholders)',
+        whereArgs: uids,
+      );
     }
     await batch.commit(noResult: true);
   }

@@ -344,22 +344,30 @@ class DatabaseDataStorage implements BaseDataStorage {
     try {
       final updateData = <String, dynamic>{
         'updateDateTime': DateTime.now().millisecondsSinceEpoch.toString(),
+        'syncStatus': 0, // 标记为未同步
       };
 
       // 添加传入的数据
-      if (data['inspecetionName'] != null)
+      if (data['inspecetionName'] != null) {
         updateData['inspecetionName'] = data['inspecetionName'];
+      }
+
       if (data['inspecetionPerson'] != null) {
         updateData['inspecetionPerson'] = data['inspecetionPerson'];
       }
       if (data['location'] != null) updateData['location'] = data['location'];
       if (data['photo'] != null) updateData['photo'] = data['photo'];
 
-      await _db.update(
-        'DataInspectionRecord',
-        updateData,
-        where: 'uid = ?',
-        whereArgs: [inspectionId],
+      // 使用原生SQL来实现version自增
+      final db = await _db.database;
+      await db.rawUpdate(
+        '''
+        UPDATE DataInspectionRecord 
+        SET ${updateData.keys.map((key) => '$key = ?').join(', ')},
+            version = version + 1
+        WHERE uid = ?
+        ''',
+        [...updateData.values, inspectionId],
       );
     } catch (e) {
       debugPrint("更新巡检信息失败: $e");
@@ -397,6 +405,7 @@ class DatabaseDataStorage implements BaseDataStorage {
     try {
       final updateData = <String, dynamic>{
         'updateDateTime': DateTime.now().millisecondsSinceEpoch.toString(),
+        'syncStatus': 0, // 标记为未同步
       };
       updateData['mtCode'] = parseData.mtypeCode;
       updateData['mtName'] = parseData.deviceName;
@@ -404,11 +413,16 @@ class DatabaseDataStorage implements BaseDataStorage {
       updateData['uniteName'] = parseData.unitName;
       updateData['showName'] = parseData.showName;
 
-      await _db.update(
-        'DataInspectionPoint',
-        updateData,
-        where: 'uid = ?',
-        whereArgs: [testPointId],
+      // 使用原生SQL来实现version自增
+      final db = await _db.database;
+      await db.rawUpdate(
+        '''
+        UPDATE DataInspectionPoint 
+        SET ${updateData.keys.map((key) => '$key = ?').join(', ')},
+            version = version + 1
+        WHERE uid = ?
+        ''',
+        [...updateData.values, testPointId],
       );
       return true;
     } catch (e) {
@@ -464,12 +478,8 @@ class DatabaseDataStorage implements BaseDataStorage {
   @override
   Future<void> deleteTestData(String dataId) async {
     try {
-      await _db.update(
+      await _db.delete(
         'DataInspectionPacket',
-        {
-          'isDeleted': 1,
-          'updateDateTime': DateTime.now().millisecondsSinceEpoch.toString(),
-        },
         where: 'uid = ?',
         whereArgs: [dataId],
       );
@@ -496,40 +506,28 @@ class DatabaseDataStorage implements BaseDataStorage {
             whereArgs: [inspectionId],
           );
 
-          // 2. 删除所有测试数据
-          for (var point in testPoints) {
-            await txn.update(
+          // 2. 批量删除所有测试数据
+          if (testPoints.isNotEmpty) {
+            final pointUids =
+                testPoints.map((p) => p['uid'] as String).toList();
+            final placeholders = List.filled(pointUids.length, '?').join(',');
+            await txn.delete(
               'DataInspectionPacket',
-              {
-                'isDeleted': 1,
-                'updateDateTime':
-                    DateTime.now().millisecondsSinceEpoch.toString(),
-              },
-              where: 'dataInspectionPointUId = ?',
-              whereArgs: [point['uid']],
+              where: 'dataInspectionPointUId IN ($placeholders)',
+              whereArgs: pointUids,
             );
           }
 
           // 3. 删除所有测试点
-          await txn.update(
+          await txn.delete(
             'DataInspectionPoint',
-            {
-              'isDeleted': 1,
-              'updateDateTime':
-                  DateTime.now().millisecondsSinceEpoch.toString(),
-            },
             where: 'dataInspectionRecordUId = ?',
             whereArgs: [inspectionId],
           );
 
           // 4. 删除巡检记录
-          await txn.update(
+          await txn.delete(
             'DataInspectionRecord',
-            {
-              'isDeleted': 1,
-              'updateDateTime':
-                  DateTime.now().millisecondsSinceEpoch.toString(),
-            },
             where: 'uid = ?',
             whereArgs: [inspectionId],
           );
@@ -550,25 +548,15 @@ class DatabaseDataStorage implements BaseDataStorage {
         // 开始事务
         await db.transaction((txn) async {
           // 1. 删除所有测试数据
-          await txn.update(
+          await txn.delete(
             'DataInspectionPacket',
-            {
-              'isDeleted': 1,
-              'updateDateTime':
-                  DateTime.now().millisecondsSinceEpoch.toString(),
-            },
             where: 'dataInspectionPointUId = ?',
             whereArgs: [testPointId],
           );
 
           // 2. 删除所有测试点
-          await txn.update(
+          await txn.delete(
             'DataInspectionPoint',
-            {
-              'isDeleted': 1,
-              'updateDateTime':
-                  DateTime.now().millisecondsSinceEpoch.toString(),
-            },
             where: 'uid = ?',
             whereArgs: [testPointId],
           );

@@ -533,13 +533,13 @@ mixin DataInspectionDaoMixin on DatabaseBase
         }
       }
 
-      // 执行软删除
-      for (var uid in uids) {
-        await txn.update(
+      // 执行软删除（一次性更新）
+      if (uids.isNotEmpty) {
+        final placeholders = List.filled(uids.length, '?').join(',');
+        await txn.delete(
           'DataInspectionPacket',
-          {'isDeleted': 1, 'updateDateTime': now},
-          where: 'uid = ?',
-          whereArgs: [uid],
+          where: 'uid IN ($placeholders)',
+          whereArgs: uids,
         );
       }
     });
@@ -618,15 +618,23 @@ mixin DataInspectionDaoMixin on DatabaseBase
 
   Future<bool> updateInspectionStatus(String uid, int status) async {
     debugPrint("更新巡检记录状态: uid=$uid, status=$status");
-    return await update(
-          'DataInspectionRecord',
-          {
-            'dataStatus': status,
-            'inspectionTime': DateTime.now().toIso8601String(),
-            'updateDateTime': DateTime.now().toIso8601String(),
-          },
-          where: 'uid = ?',
-          whereArgs: [uid],
+    final db = await database;
+    return await db.rawUpdate(
+          '''
+          UPDATE DataInspectionRecord 
+          SET dataStatus = ?,
+              inspectionTime = ?,
+              updateDateTime = ?,
+              syncStatus = 0,
+              version = version + 1
+          WHERE uid = ?
+          ''',
+          [
+            status,
+            DateTime.now().toIso8601String(),
+            DateTime.now().toIso8601String(),
+            uid
+          ],
         ) >
         0;
   }
@@ -691,13 +699,13 @@ mixin DataInspectionDaoMixin on DatabaseBase
         }
       }
 
-      // 执行软删除
-      for (var uid in uids) {
-        await txn.update(
+      // 执行软删除（一次性更新）
+      if (uids.isNotEmpty) {
+        final placeholders = List.filled(uids.length, '?').join(',');
+        await txn.delete(
           'DataInspectionRecord',
-          {'isDeleted': 1, 'updateDateTime': now},
-          where: 'uid = ?',
-          whereArgs: [uid],
+          where: 'uid IN ($placeholders)',
+          whereArgs: uids,
         );
       }
     });
@@ -720,26 +728,55 @@ mixin DataInspectionDaoMixin on DatabaseBase
       );
 
       // 2. 获取所有测试点的测试数据包并软删除
-      for (var point in testPoints) {
-        final pointUid = point['uid'] as String;
+      if (testPoints.isNotEmpty) {
+        final pointUids = testPoints.map((p) => p['uid'] as String).toList();
+        final pointPlaceholders = List.filled(pointUids.length, '?').join(',');
 
-        // 获取该测试点的所有数据包
+        // 获取所有数据包
         final packets = await txn.query(
           'DataInspectionPacket',
           columns: ['uid'],
-          where: 'dataInspectionPointUId = ? AND isDeleted = 0',
-          whereArgs: [pointUid],
+          where:
+              'dataInspectionPointUId IN ($pointPlaceholders) AND isDeleted = 0',
+          whereArgs: pointUids,
         );
 
-        // 记录并软删除每个数据包
-        for (var packet in packets) {
-          final packetUid = packet['uid'] as String;
+        // 记录并删除所有数据包
+        if (packets.isNotEmpty) {
+          final packetUids = packets.map((p) => p['uid'] as String).toList();
 
           if (userCode != null) {
+            for (var packetUid in packetUids) {
+              await txn.insert('DataDeletedRecord', {
+                'uid': const Uuid().v4(),
+                'recordUid': packetUid,
+                'tableName': 'DataInspectionPacket',
+                'userCode': userCode,
+                'syncStatus': 0,
+                'createDateTime': now,
+                'updateDateTime': now,
+                'isDeleted': 0,
+                'version': 1,
+              });
+            }
+          }
+
+          final packetPlaceholders =
+              List.filled(packetUids.length, '?').join(',');
+          await txn.delete(
+            'DataInspectionPacket',
+            where: 'uid IN ($packetPlaceholders)',
+            whereArgs: packetUids,
+          );
+        }
+
+        // 记录并删除所有测试点
+        if (userCode != null) {
+          for (var pointUid in pointUids) {
             await txn.insert('DataDeletedRecord', {
               'uid': const Uuid().v4(),
-              'recordUid': packetUid,
-              'tableName': 'DataInspectionPacket',
+              'recordUid': pointUid,
+              'tableName': 'DataInspectionPoint',
               'userCode': userCode,
               'syncStatus': 0,
               'createDateTime': now,
@@ -748,35 +785,12 @@ mixin DataInspectionDaoMixin on DatabaseBase
               'version': 1,
             });
           }
-
-          await txn.update(
-            'DataInspectionPacket',
-            {'isDeleted': 1, 'updateDateTime': now},
-            where: 'uid = ?',
-            whereArgs: [packetUid],
-          );
         }
 
-        // 记录并软删除测试点
-        if (userCode != null) {
-          await txn.insert('DataDeletedRecord', {
-            'uid': const Uuid().v4(),
-            'recordUid': pointUid,
-            'tableName': 'DataInspectionPoint',
-            'userCode': userCode,
-            'syncStatus': 0,
-            'createDateTime': now,
-            'updateDateTime': now,
-            'isDeleted': 0,
-            'version': 1,
-          });
-        }
-
-        await txn.update(
+        await txn.delete(
           'DataInspectionPoint',
-          {'isDeleted': 1, 'updateDateTime': now},
-          where: 'uid = ?',
-          whereArgs: [pointUid],
+          where: 'uid IN ($pointPlaceholders)',
+          whereArgs: pointUids,
         );
       }
 
@@ -795,9 +809,8 @@ mixin DataInspectionDaoMixin on DatabaseBase
         });
       }
 
-      await txn.update(
+      await txn.delete(
         'DataInspectionRecord',
-        {'isDeleted': 1, 'updateDateTime': now},
         where: 'uid = ?',
         whereArgs: [inspectionId],
       );
@@ -911,9 +924,8 @@ mixin DataInspectionDaoMixin on DatabaseBase
 
       return deletedCount;
     } else {
-      return await db.update(
+      return await db.delete(
         'DataInspectionRecord',
-        {'isDeleted': 1, 'updateDateTime': DateTime.now().toIso8601String()},
         where: 'inspectionTime < ? AND (isDeleted IS NULL OR isDeleted = 0)',
         whereArgs: [cutoffTime],
       );
@@ -932,11 +944,13 @@ mixin DataInspectionDaoMixin on DatabaseBase
         whereArgs: [inspectionId],
       );
 
-      for (var point in testPoints) {
+      if (testPoints.isNotEmpty) {
+        final pointUids = testPoints.map((p) => p['uid']).toList();
+        final placeholders = List.filled(pointUids.length, '?').join(',');
         await txn.delete(
           'DataInspectionPacket',
-          where: 'dataInspectionPointUId = ?',
-          whereArgs: [point['uid']],
+          where: 'dataInspectionPointUId IN ($placeholders)',
+          whereArgs: pointUids,
         );
       }
 
@@ -1024,9 +1038,12 @@ mixin DataInspectionDaoMixin on DatabaseBase
           columns: ['uid'],
           where: 'dataInspectionRecordUId = ?',
           whereArgs: [record.uid]);
-      for (var point in oldPoints) {
+      if (oldPoints.isNotEmpty) {
+        final pointUids = oldPoints.map((p) => p['uid']).toList();
+        final placeholders = List.filled(pointUids.length, '?').join(',');
         await txn.delete('DataInspectionPacket',
-            where: 'dataInspectionPointUId = ?', whereArgs: [point['uid']]);
+            where: 'dataInspectionPointUId IN ($placeholders)',
+            whereArgs: pointUids);
       }
       await txn.delete('DataInspectionPoint',
           where: 'dataInspectionRecordUId = ?', whereArgs: [record.uid]);
@@ -1080,11 +1097,13 @@ mixin DataInspectionDaoMixin on DatabaseBase
           whereArgs: [record.uid],
         );
 
-        for (var point in oldPoints) {
+        if (oldPoints.isNotEmpty) {
+          final pointUids = oldPoints.map((p) => p['uid']).toList();
+          final placeholders = List.filled(pointUids.length, '?').join(',');
           await txn.delete(
             'DataInspectionPacket',
-            where: 'dataInspectionPointUId = ?',
-            whereArgs: [point['uid']],
+            where: 'dataInspectionPointUId IN ($placeholders)',
+            whereArgs: pointUids,
           );
         }
 
@@ -1121,17 +1140,12 @@ mixin DataInspectionDaoMixin on DatabaseBase
 
     final db = await database;
     final batch = db.batch();
-    final now = DateTime.now().toIso8601String();
-
-    for (var uid in deletedUids) {
-      batch.update(
-        'DataInspectionRecord',
-        {'isDeleted': 1, 'updateDateTime': now},
-        where: 'uid = ?',
-        whereArgs: [uid],
-      );
-    }
-
+    final placeholders = List.filled(deletedUids.length, '?').join(',');
+    batch.delete(
+      'DataInspectionRecord',
+      where: 'uid IN ($placeholders)', // uid IN (?,?,?)
+      whereArgs: deletedUids, // ['id1', 'id2', 'id3']
+    );
     await batch.commit(noResult: true);
   }
 }

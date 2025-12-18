@@ -134,11 +134,13 @@ class AppDatabase extends DatabaseBase
       where: 'isDeleted = 1',
     );
 
-    for (var record in collectionRecords) {
+    if (collectionRecords.isNotEmpty) {
+      final uids = collectionRecords.map((r) => r['uid']).toList();
+      final placeholders = List.filled(uids.length, '?').join(',');
       await db.delete(
         'DataCollectionPacket',
-        where: 'dataCollectionRecordUId = ?',
-        whereArgs: [record['uid']],
+        where: 'dataCollectionRecordUId IN ($placeholders)',
+        whereArgs: uids,
       );
     }
 // 新增：清理 RawDataCollection
@@ -147,11 +149,13 @@ class AppDatabase extends DatabaseBase
       columns: ['uid'],
       where: 'isDeleted = 1',
     );
-    for (var record in rawCollectionRecords) {
+    if (rawCollectionRecords.isNotEmpty) {
+      final uids = rawCollectionRecords.map((r) => r['uid']).toList();
+      final placeholders = List.filled(uids.length, '?').join(',');
       await db.delete(
         'RawDataCollectionPacket',
-        where: 'rawDataCollectionRecordUId = ?',
-        whereArgs: [record['uid']],
+        where: 'rawDataCollectionRecordUId IN ($placeholders)',
+        whereArgs: uids,
       );
     }
     result['RawDataCollectionRecord'] = await db.delete(
@@ -174,26 +178,31 @@ class AppDatabase extends DatabaseBase
       where: 'isDeleted = 1',
     );
 
-    for (var record in inspectionRecords) {
+    if (inspectionRecords.isNotEmpty) {
+      final recordUids = inspectionRecords.map((r) => r['uid']).toList();
+      final recordPlaceholders = List.filled(recordUids.length, '?').join(',');
+
       final points = await db.query(
         'DataInspectionPoint',
         columns: ['uid'],
-        where: 'dataInspectionRecordUId = ?',
-        whereArgs: [record['uid']],
+        where: 'dataInspectionRecordUId IN ($recordPlaceholders)',
+        whereArgs: recordUids,
       );
 
-      for (var point in points) {
+      if (points.isNotEmpty) {
+        final pointUids = points.map((p) => p['uid']).toList();
+        final pointPlaceholders = List.filled(pointUids.length, '?').join(',');
         await db.delete(
           'DataInspectionPacket',
-          where: 'dataInspectionPointUId = ?',
-          whereArgs: [point['uid']],
+          where: 'dataInspectionPointUId IN ($pointPlaceholders)',
+          whereArgs: pointUids,
         );
       }
 
       await db.delete(
         'DataInspectionPoint',
-        where: 'dataInspectionRecordUId = ?',
-        whereArgs: [record['uid']],
+        where: 'dataInspectionRecordUId IN ($recordPlaceholders)',
+        whereArgs: recordUids,
       );
     }
 
