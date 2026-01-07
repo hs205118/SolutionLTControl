@@ -9,7 +9,7 @@ import 'chart_widget.dart';
 import 'data_table_widget.dart';
 
 class DeviceCardWidget extends StatelessWidget {
-  final DeviceGroupData device;
+  final MergedDeviceGroupData device;
   final DeviceMonitorViewModel viewModel;
   final Animation<double> pulseAnimation;
 
@@ -26,7 +26,9 @@ class DeviceCardWidget extends StatelessWidget {
     final scheme = theme.colorScheme;
     final isExpanded = viewModel.isDeviceExpanded(device.deviceGroupId);
     final isCardCollapsed = viewModel.isCardCollapsed(device.deviceGroupId);
-    final vLast = device.data.last;
+    final vLast = device.latestData;
+
+    if (vLast == null) return const SizedBox.shrink();
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -65,25 +67,27 @@ class DeviceCardWidget extends StatelessWidget {
                 ? const SizedBox.shrink()
                 : Column(
                     children: [
-                      // 实时数据
-                      RealtimeDataWidget(device: device),
+                      // 实时数据 - 传递第一个原始组数据
+                      RealtimeDataWidget(device: device.originalGroups.first),
 
-                      // 展开/收起详情按钮
+                      // 历史数据表格 - 始终显示，不需要展开
+                      DataTableWidget(device: device.originalGroups.first),
+
+                      // 展开/收起历史曲线按钮
                       _buildExpandButton(context, isExpanded),
 
-                      // 展开内容（图表和表格）
+                      // 展开内容（历史曲线 - 每个原始组显示一个独立的图表）
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 300),
                         height: isExpanded ? null : 0,
                         child: isExpanded
                             ? Column(
-                                children: [
-                                  ChartWidget(
-                                    device: device,
+                                children: device.originalGroups.map((group) {
+                                  return ChartWidget(
+                                    device: group,
                                     viewModel: viewModel,
-                                  ),
-                                  DataTableWidget(device: device),
-                                ],
+                                  );
+                                }).toList(),
                               )
                             : const SizedBox.shrink(),
                       ),
@@ -180,8 +184,8 @@ class DeviceCardWidget extends StatelessWidget {
           children: [
             Text(
               isExpanded
-                  ? lang.translate('device_card.collapse_details')
-                  : lang.translate('device_card.view_details'),
+                  ? lang.translate('device_card.collapse_chart')
+                  : lang.translate('device_card.view_chart'),
               style: theme.textTheme.titleSmall?.copyWith(
                 color: scheme.primary,
                 fontWeight: FontWeight.w600,

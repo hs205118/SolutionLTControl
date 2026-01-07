@@ -391,6 +391,8 @@
 "page_device_card_widget":"start",
 "device_card.view_details": "View details",
 "device_card.collapse_details": "Collapse details",
+"device_card.view_chart": "View History Chart",
+"device_card.collapse_chart": "Collapse History Chart",
 
 "page_realtime_data_widget":"start",
 "device_monitor.no_data": "No data",
@@ -629,6 +631,9 @@
 "data_collection.unknown_device": "Unknown device",
 "data_collection.sub_data_count_with_unit": "{count} sub items",
 "data_collection.confirm_delete_packet": "Delete this sub item?",
+"data_collection.records": "records",
+"data_collection.latest_value": "Latest Data",
+"data_collection.history_data": "History Data",
 
 
 "page_report_data_inspection_detail_page":"data_inspection_detail_page start",
