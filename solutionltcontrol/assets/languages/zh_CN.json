@@ -765,6 +765,10 @@
     "sync.upload_failed": "上传失败",
     "sync.download_completed": "下载完成",
     "sync.download_failed": "下载失败",
-    "sync.downloading_raw_records": "正在下载原始数据采集记录"
+    "sync.downloading_raw_records": "正在下载原始数据采集记录",
+    
+    "enable_mock_device": "启用模拟设备",
+    "enable_mock_device_desc": "启用模拟设备",
+    "status": "状态"
 
 }

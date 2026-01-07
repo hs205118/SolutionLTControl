@@ -349,22 +349,22 @@ class _ProfilePageState extends State<ProfilePage> {
       DownloadLanguageProvider languageProvider,
       UserConfigProvider configUserProvider,
       RunningSectionProvider runningSectionProvider) {
-    return ListTile(
-      title: Text(languageProvider.translate('use_lite_mode')),
-      trailing: FutureBuilder<bool>(
-        // 使用 FutureBuilder 来异步获取 `enable_inspection` 的初始值。
-        future: configUserProvider.getUseLiteModeSync(),
-        builder: (context, snapshot) {
-          // 如果 future 完成，则使用其结果；否则使用默认值 false。
-          bool enabled = snapshot.data ?? false;
-          // 使用 StatefulBuilder 来管理 Switch 的局部状态，避免整个页面重绘。
-          return StatefulBuilder(
-            builder: (context, setState) {
-              return GestureDetector(
-                onTap: () {
-                  _onMockDeviceTileTap(languageProvider, configUserProvider);
-                },
-                child: Switch(
+    return GestureDetector(
+      onTap: () {
+        _onMockDeviceTileTap(languageProvider, configUserProvider);
+      },
+      child: ListTile(
+        title: Text(languageProvider.translate('use_lite_mode')),
+        trailing: FutureBuilder<bool>(
+          // 使用 FutureBuilder 来异步获取 `enable_inspection` 的初始值。
+          future: configUserProvider.getUseLiteModeSync(),
+          builder: (context, snapshot) {
+            // 如果 future 完成，则使用其结果；否则使用默认值 false。
+            bool enabled = snapshot.data ?? false;
+            // 使用 StatefulBuilder 来管理 Switch 的局部状态，避免整个页面重绘。
+            return StatefulBuilder(
+              builder: (context, setState) {
+                return Switch(
                   value: enabled,
                   onChanged: (bool value) async {
                     // 仅当试图关闭且当前处于巡检中时拦截
@@ -382,11 +382,11 @@ class _ProfilePageState extends State<ProfilePage> {
                     // 将新值持久化到 AppConfig 中。
                     await configUserProvider.setUseLiteMode(value);
                   },
-                ),
-              );
-            },
-          );
-        },
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }
