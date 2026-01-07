@@ -390,6 +390,8 @@
 "page_device_card_widget":"start",
 "device_card.view_details": "查看详情",
 "device_card.collapse_details": "收起详情",
+"device_card.view_chart": "查看历史曲线",
+"device_card.collapse_chart": "收起历史曲线",
 
 "page_realtime_data_widget":"start",
 "device_monitor.no_data": "暂无数据",
@@ -621,6 +623,9 @@
 "data_collection.unknown_device": "未知设备",
 "data_collection.sub_data_count_with_unit": "{count} 条子数据",
 "data_collection.confirm_delete_packet": "确定要删除这条子数据吗？",
+"data_collection.records": "条记录",
+"data_collection.latest_value": "最新数据",
+"data_collection.history_data": "历史数据",
 
 
 "page_report_data_inspection_detail_page":"data_inspection_detail_page start",
