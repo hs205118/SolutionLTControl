@@ -471,77 +471,123 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     }
   }
 
+  // 响应式按钮布局：≤3个按钮强制单行，>3个按钮根据屏幕宽度自适应
+  Widget _buildResponsiveButtonLayout(List<Widget> buttons) {
+    if (buttons.isEmpty) return const SizedBox.shrink();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final buttonCount = buttons.length;
+
+        // 如果按钮数量 ≤ 3，强制单行显示（靠右对齐）
+        if (buttonCount <= 3) {
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: buttons
+                .map((btn) => Padding(
+                      padding: const EdgeInsets.only(left: 8.0),
+                      child: btn,
+                    ))
+                .toList(),
+          );
+        }
+
+        // 按钮数量 > 3 时，根据屏幕宽度决定布局
+        // 宽屏（>600px）优先单行显示（靠右对齐），否则自动换行
+        if (constraints.maxWidth > 600) {
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: buttons
+                  .map((btn) => Padding(
+                        padding: const EdgeInsets.only(left: 8.0),
+                        child: btn,
+                      ))
+                  .toList(),
+            ),
+          );
+        } else {
+          // 窄屏自动换行
+          return Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: buttons,
+          );
+        }
+      },
+    );
+  }
+
   // 已连接状态的按钮组
   Widget _buildConnectedDeviceActions(
       ICommManager device, bool isThisDeviceOperating, bool hasOtherOperation) {
     final lang = context.read<DownloadLanguageProvider>();
     final recvStatus = device.recvStatus;
 
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        // 数据接收控制按钮
-        if (recvStatus == CommDataRecvStatus.waitStart)
-          ElevatedButton.icon(
-            onPressed:
-                hasOtherOperation ? null : () => _startReceivingData(device),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green,
-              foregroundColor: Colors.white,
-            ),
-            icon: const Icon(Icons.play_arrow, size: 18),
-            label: Text(lang.translate('action.start_receiving')),
-          )
-        else if (recvStatus == CommDataRecvStatus.recving)
-          ElevatedButton.icon(
-            onPressed:
-                hasOtherOperation ? null : () => _pauseReceivingData(device),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange,
-              foregroundColor: Colors.white,
-            ),
-            icon: const Icon(Icons.pause, size: 18),
-            label: Text(lang.translate('action.pause_receiving')),
-          )
-        else if (recvStatus == CommDataRecvStatus.stopped)
-          ElevatedButton.icon(
-            onPressed:
-                hasOtherOperation ? null : () => _resumeReceivingData(device),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.blue,
-              foregroundColor: Colors.white,
-            ),
-            icon: const Icon(Icons.play_arrow, size: 18),
-            label: Text(lang.translate('action.resume_receiving')),
-          ),
-
-        // 保存数据按钮（仅在暂停或接收中时显示）
-        if (recvStatus == CommDataRecvStatus.recving ||
-            recvStatus == CommDataRecvStatus.stopped)
-          ElevatedButton.icon(
-            onPressed: hasOtherOperation ? null : () => _saveData(device),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.teal,
-              foregroundColor: Colors.white,
-            ),
-            icon: const Icon(Icons.save, size: 18),
-            label: Text(lang.translate('action.save_data')),
-          ),
-
-        // 断开连接按钮
+    final buttons = <Widget>[
+      // 数据接收控制按钮
+      if (recvStatus == CommDataRecvStatus.waitStart)
         ElevatedButton.icon(
           onPressed:
-              hasOtherOperation ? null : () => _showDisconnectDialog(device),
+              hasOtherOperation ? null : () => _startReceivingData(device),
           style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.red,
+            backgroundColor: Colors.green,
             foregroundColor: Colors.white,
           ),
-          icon: const Icon(Icons.link_off, size: 18),
-          label: Text(lang.translate('scan.disconnect')),
+          icon: const Icon(Icons.play_arrow, size: 18),
+          label: Text(lang.translate('action.start_receiving')),
+        )
+      else if (recvStatus == CommDataRecvStatus.recving)
+        ElevatedButton.icon(
+          onPressed:
+              hasOtherOperation ? null : () => _pauseReceivingData(device),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.orange,
+            foregroundColor: Colors.white,
+          ),
+          icon: const Icon(Icons.pause, size: 18),
+          label: Text(lang.translate('action.pause_receiving')),
+        )
+      else if (recvStatus == CommDataRecvStatus.stopped)
+        ElevatedButton.icon(
+          onPressed:
+              hasOtherOperation ? null : () => _resumeReceivingData(device),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.blue,
+            foregroundColor: Colors.white,
+          ),
+          icon: const Icon(Icons.play_arrow, size: 18),
+          label: Text(lang.translate('action.resume_receiving')),
         ),
-      ],
-    );
+
+      // 保存数据按钮（仅在暂停或接收中时显示）
+      if (recvStatus == CommDataRecvStatus.recving ||
+          recvStatus == CommDataRecvStatus.stopped)
+        ElevatedButton.icon(
+          onPressed: hasOtherOperation ? null : () => _saveData(device),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.teal,
+            foregroundColor: Colors.white,
+          ),
+          icon: const Icon(Icons.save, size: 18),
+          label: Text(lang.translate('action.save_data')),
+        ),
+
+      // 断开连接按钮
+      ElevatedButton.icon(
+        onPressed:
+            hasOtherOperation ? null : () => _showDisconnectDialog(device),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.red,
+          foregroundColor: Colors.white,
+        ),
+        icon: const Icon(Icons.link_off, size: 18),
+        label: Text(lang.translate('scan.disconnect')),
+      ),
+    ];
+
+    return _buildResponsiveButtonLayout(buttons);
   }
 
   // 被远程断开状态的按钮组
@@ -555,51 +601,49 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     final bool canSave =
         device.dataCollectionHaveSaved == false && handler.getExistData();
 
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        if (canSave)
-          ElevatedButton.icon(
-            onPressed: hasOtherOperation ? null : () => _saveData(device),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.teal,
-              foregroundColor: Colors.white,
-            ),
-            icon: const Icon(Icons.save, size: 18),
-            label: Text(lang.translate('action.save_data')),
-          ),
+    final buttons = <Widget>[
+      if (canSave)
         ElevatedButton.icon(
-          onPressed: hasOtherOperation ? null : () => _reconnectDevice(device),
+          onPressed: hasOtherOperation ? null : () => _saveData(device),
           style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.blue,
+            backgroundColor: Colors.teal,
             foregroundColor: Colors.white,
           ),
-          icon: isThisDeviceOperating
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : const Icon(Icons.refresh, size: 18),
-          label: Text(lang.translate('action.reconnect')),
+          icon: const Icon(Icons.save, size: 18),
+          label: Text(lang.translate('action.save_data')),
         ),
-        // 新增：断开（移除）按钮，远程断开后若多次重连失败可手动清理
-        ElevatedButton.icon(
-          onPressed:
-              hasOtherOperation ? null : () => _showDisconnectDialog(device),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.red,
-            foregroundColor: Colors.white,
-          ),
-          icon: const Icon(Icons.link_off, size: 18),
-          label: Text(lang.translate('scan.disconnect')),
+      ElevatedButton.icon(
+        onPressed: hasOtherOperation ? null : () => _reconnectDevice(device),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.blue,
+          foregroundColor: Colors.white,
         ),
-      ],
-    );
+        icon: isThisDeviceOperating
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : const Icon(Icons.refresh, size: 18),
+        label: Text(lang.translate('action.reconnect')),
+      ),
+      // 新增：断开（移除）按钮，远程断开后若多次重连失败可手动清理
+      ElevatedButton.icon(
+        onPressed:
+            hasOtherOperation ? null : () => _showDisconnectDialog(device),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.red,
+          foregroundColor: Colors.white,
+        ),
+        icon: const Icon(Icons.link_off, size: 18),
+        label: Text(lang.translate('scan.disconnect')),
+      ),
+    ];
+
+    return _buildResponsiveButtonLayout(buttons);
   }
 
   // 连接后断开状态的按钮组（只能查看，无法操作）

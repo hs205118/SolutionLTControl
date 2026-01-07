@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
-import '../../../services/data/data_processor.dart';
 import '../device_monitor_view_model.dart';
 import 'realtime_data_widget.dart';
 import 'chart_widget.dart';
