@@ -9,6 +9,7 @@ import 'widgets/upgrade_language_page.dart';
 import 'widgets/setting_config_page.dart';
 import 'widgets/url_setting_dialog.dart';
 import 'widgets/upgrade_config_page.dart';
+import 'widgets/enable_mock_device_dialog.dart';
 import '../common/login_page.dart';
 import '../../config/download_language_provider.dart';
 import '../../config/user_provider.dart';
@@ -33,12 +34,17 @@ class ProfilePage extends StatefulWidget {
 
 /// `ProfilePage` 的状态管理类。
 class _ProfilePageState extends State<ProfilePage> {
-  // 用于实现“连续点击10次进入隐藏设置”功能的计数器。
+  // 用于实现"连续点击10次进入隐藏设置"功能的计数器。
   int _tapCount = 0;
   // 记录上一次点击的时间，用于判断是否重置计数器。
   DateTime? _lastTapTime;
   // 用于存储和显示当前设置的设备数量。
   int _deviceQuantity = 1;
+
+  // 用于实现"3秒内点击10次启用模拟设备对话框"功能的计数器。
+  int _mockDeviceTapCount = 0;
+  // 记录上一次点击的时间，用于判断是否重置计数器。
+  DateTime? _mockDeviceLastTapTime;
 
   @override
   void initState() {
@@ -354,24 +360,29 @@ class _ProfilePageState extends State<ProfilePage> {
           // 使用 StatefulBuilder 来管理 Switch 的局部状态，避免整个页面重绘。
           return StatefulBuilder(
             builder: (context, setState) {
-              return Switch(
-                value: enabled,
-                onChanged: (bool value) async {
-                  // 仅当试图关闭且当前处于巡检中时拦截
-                  if (!value &&
-                      runningSectionProvider.hasConnectedDevices == true) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                          content: Text(languageProvider
-                              .translate("update_before_disconect_devices"))),
-                    );
-                    return; // 不更新状态、不持久化
-                  }
-                  // 更新局部UI状态。
-                  setState(() => enabled = value);
-                  // 将新值持久化到 AppConfig 中。
-                  await configUserProvider.setUseLiteMode(value);
+              return GestureDetector(
+                onTap: () {
+                  _onMockDeviceTileTap(languageProvider, configUserProvider);
                 },
+                child: Switch(
+                  value: enabled,
+                  onChanged: (bool value) async {
+                    // 仅当试图关闭且当前处于巡检中时拦截
+                    if (!value &&
+                        runningSectionProvider.hasConnectedDevices == true) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                            content: Text(languageProvider
+                                .translate("update_before_disconect_devices"))),
+                      );
+                      return; // 不更新状态、不持久化
+                    }
+                    // 更新局部UI状态。
+                    setState(() => enabled = value);
+                    // 将新值持久化到 AppConfig 中。
+                    await configUserProvider.setUseLiteMode(value);
+                  },
+                ),
               );
             },
           );
@@ -574,6 +585,37 @@ class _ProfilePageState extends State<ProfilePage> {
       _tapCount = 0;
       showUrlSettingDialog(context, languageProvider);
     }
+  }
+
+  /// 处理模拟设备开关的连续点击事件，3秒内点击10次弹出对话框。
+  void _onMockDeviceTileTap(DownloadLanguageProvider languageProvider,
+      UserConfigProvider userConfigProvider) {
+    final now = DateTime.now();
+    // 如果距离上次点击超过3秒，则重置计数器。
+    if (_mockDeviceLastTapTime == null ||
+        now.difference(_mockDeviceLastTapTime!) > const Duration(seconds: 3)) {
+      _mockDeviceTapCount = 0;
+    }
+    _mockDeviceLastTapTime = now;
+    _mockDeviceTapCount++;
+
+    // 如果连续点击达到10次，则显示启用模拟设备对话框并重置计数器。
+    if (_mockDeviceTapCount >= 10) {
+      _mockDeviceTapCount = 0;
+      _showEnableMockDeviceDialog(languageProvider, userConfigProvider);
+    }
+  }
+
+  /// 显示启用模拟设备对话框。
+  void _showEnableMockDeviceDialog(DownloadLanguageProvider languageProvider,
+      UserConfigProvider userConfigProvider) {
+    showDialog(
+      context: context,
+      builder: (context) => EnableMockDeviceDialog(
+        languageProvider: languageProvider,
+        userConfigProvider: userConfigProvider,
+      ),
+    );
   }
 
   /// 导航到语言包下载/管理页面。
