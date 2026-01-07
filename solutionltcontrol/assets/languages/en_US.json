@@ -770,5 +770,9 @@
     "sync.upload_failed": "Upload failed",
     "sync.download_completed": "Download completed",
     "sync.download_failed": "Download failed",
-    "sync.downloading_raw_records": "Downloading raw collection records"
+    "sync.downloading_raw_records": "Downloading raw collection records",
+    
+    "enable_mock_device": "Enable Mock Device",
+    "enable_mock_device_desc": "Enable mock device",
+    "status": "Status"
 }
