@@ -149,8 +149,9 @@ class ApiClientHttp {
                   .timeout(timeout);
 
               if (response.statusCode == 200) {
+                //debugPrint(utf8.decode(response.bodyBytes));
                 final json = jsonDecode(utf8.decode(response.bodyBytes));
-                Log.i("API下载成功: $endpoint");
+                Log.i("（$endpoint） API下载成功: $endpoint");
                 return PagedResponse<T>.fromJson(json, fromJson);
               } else {
                 Log.e(

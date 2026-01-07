@@ -26,6 +26,9 @@ class UserConfigProvider extends UserAwareProvider {
   //选择程序的配置（设备名字那些）对应的语言
   static const String _configLanguageCodeKey = 'config_language_code';
 
+  ///是否启用模拟设备
+  static const String _enableMockDeviceKey = 'enable_mock_device';
+
   //使用精简模式
   bool _useLiteMode = false;
   bool _enableInspection = true;
@@ -39,6 +42,8 @@ class UserConfigProvider extends UserAwareProvider {
   String _languageCode = '';
 
   String _configLanguageCode = '';
+
+  bool _enableMockDevice = false;
 
   Future<void> initialize() async {
     await initializeUser();
@@ -68,6 +73,8 @@ class UserConfigProvider extends UserAwareProvider {
 
     _configLanguageCode = await getValue<String>(_configLanguageCodeKey) ??
         _getDefaultLanguageByRegion();
+
+    _enableMockDevice = await getValue<bool>(_enableMockDeviceKey) ?? false;
   }
 
   Future<void> setEnableInspection(bool enableInspection) async {
@@ -187,5 +194,22 @@ class UserConfigProvider extends UserAwareProvider {
 
     // 其他国家使用英文
     return 'en_US';
+  }
+
+  /// 设置是否启用模拟设备
+  Future<void> setEnableMockDevice(bool enableMockDevice) async {
+    _enableMockDevice = enableMockDevice;
+    await saveValue<bool>(_enableMockDeviceKey, _enableMockDevice);
+    notifyListeners();
+  }
+
+  /// 获取是否启用模拟设备
+  Future<bool> getEnableMockDevice() async {
+    return _enableMockDevice;
+  }
+
+  /// 同步获取是否启用模拟设备
+  bool getEnableMockDeviceSync() {
+    return _enableMockDevice;
   }
 }
