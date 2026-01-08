@@ -54,10 +54,8 @@ class DataPipeline {
         processor.processRawData(cd);
       } else {
         // 1) 协议解析：bytes -> List<RawDataPacket>
-        final pkts = protocolParser.parseBytes(
-          cd.bytes,
-          connectionId: cd.connectionId,
-        );
+        final pkts = protocolParser.parseBytes(cd.bytes,
+            connectionId: cd.connectionId, deviceId: cd.deviceId);
         for (var p in pkts) {
           //先找到设备
           var matchingDevices = configProvider

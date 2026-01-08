@@ -2,6 +2,9 @@ import 'dart:async';
 
 /// 单个连接（客户端）包装：统一接口
 class Connection {
+  //MAC地址
+  final String deviceId;
+
   /// 针对这个连接创建一个ID
   final String connectionId;
   final Stream<List<int>> _bytesStream;
@@ -9,6 +12,7 @@ class Connection {
   final Future<void> Function() disconnectFn;
 
   Connection({
+    required this.deviceId,
     required this.connectionId,
     required Stream<List<int>> bytesStream,
     required this.sendFn,
@@ -24,12 +28,14 @@ class Connection {
 
 /// 从某个连接来的原始数据事件（带来源）
 class ConnectionData {
+  final String deviceId;
   final String connectionId;
   final List<int> bytes;
   final DateTime timestamp;
   String showName = '';
 
   ConnectionData({
+    required this.deviceId,
     required this.connectionId,
     required this.bytes,
     DateTime? timestamp,

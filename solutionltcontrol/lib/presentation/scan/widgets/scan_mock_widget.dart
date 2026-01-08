@@ -4,6 +4,7 @@ import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
+import 'package:uuid/uuid.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
 import '../../../../data/repositories/settings_config.dart';
 import 'package:provider/provider.dart';
@@ -226,18 +227,11 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
     setState(() {
       _isConnecting = true;
     });
-    String strDeviceId;
-    final deviceCode = selectedDeviceConfig?.deviceCode.toString();
-    final unitCode = selectedUnitConfig?.unitCode.toString();
-    if (deviceCode != null &&
-        deviceCode.isNotEmpty &&
-        unitCode != null &&
-        unitCode.isNotEmpty) {
-      strDeviceId = '${deviceCode}_$unitCode';
-    } else {
-      // 若只有一个存在则返回那个值，两个都不存在则返回空字符串
-      strDeviceId = deviceCode ?? unitCode ?? '';
+    String strDeviceId = Uuid().v4();
+    if (selectedDeviceConfig != null) {
+      strDeviceId = selectedDeviceConfig!.deviceId;
     }
+
     try {
       debugPrint('[_ScanMockWidgetState] Creating GenericCommManager...');
       final newManager = GenericCommManager(

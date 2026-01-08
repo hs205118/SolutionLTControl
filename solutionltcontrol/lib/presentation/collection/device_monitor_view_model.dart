@@ -44,9 +44,10 @@ class DeviceMonitorViewModel extends ChangeNotifier {
 
       // 获取第一条数据的 mtCode 和 unitCode 作为分组依据
       final firstData = group.data.first;
-      final mtCode = firstData.mtypeCode.toString();
-      final unitCode = firstData.dtypeCode.toString();
-      final groupKey = '${mtCode}_$unitCode';
+      //final mtCode = firstData.mtypeCode.toString();
+      //final unitCode = firstData.dtypeCode.toString();
+      //final groupKey = '${mtCode}_$unitCode';
+      final groupKey = firstData.deviceId;
 
       if (mergedGroups.containsKey(groupKey)) {
         // 合并数据：将当前组添加到已存在的组中

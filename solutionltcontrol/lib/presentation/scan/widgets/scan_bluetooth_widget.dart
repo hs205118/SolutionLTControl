@@ -162,6 +162,9 @@ class _ScanBluetoothWidgetState
       List<BluetoothDevice> connectedDevices = FlutterBluePlus.connectedDevices;
 
       for (BluetoothDevice device in connectedDevices) {
+        // 注意：已连接的设备无法获取广播数据来验证 SolutionLT 标记
+        // 这里我们添加已连接的设备，但在实际应用中，
+        // 应该通过服务特征或其他方式验证设备身份
         if (!devices.any((d) => d.remoteId == device.remoteId)) {
           devices.add(device);
           deviceStates[device.remoteId.toString()] =

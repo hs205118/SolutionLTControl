@@ -142,7 +142,9 @@ class MultiCommManager extends ChangeNotifier {
             debugPrint(bytes.toString());
             _controller.add(
               ConnectionData(
-                  connectionId: connection.connectionId, bytes: bytes),
+                  deviceId: connection.deviceId,
+                  connectionId: connection.connectionId,
+                  bytes: bytes),
             );
           },
           onError: (e) {
