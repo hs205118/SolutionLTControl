@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:excel/excel.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
@@ -165,11 +169,91 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
             await deleteSingleRecord(item);
             if (context.mounted) Navigator.pop(context);
           },
-          onExport: () => exportToExcel(downloadConfigProvider, items: [item]),
+          onExport: () => exportToTxt(downloadConfigProvider, items: [item]),
         ),
       ),
     );
     if (mounted) setState(() {});
+  }
+
+  /// 导出为 TXT 文件（覆盖父类的 Excel 导出）
+  Future<void> exportToTxt(DownloadConfigProvider downloadConfigProvider,
+      {List<RawDataCollectionRecordEntity>? items}) async {
+    final exportList = items ?? dataList;
+    final lang = context.read<DownloadLanguageProvider>();
+
+    if (exportList.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(lang.translate('report.no_data_to_export'))),
+      );
+      return;
+    }
+
+    try {
+      // 构建 TXT 内容
+      final StringBuffer buffer = StringBuffer();
+
+      for (var item in exportList) {
+        // 添加记录头信息
+        buffer.writeln('========================================');
+        buffer.writeln(
+            '${lang.translate('raw_data_report.header.device_id')}: ${item.showName ?? item.uid}');
+        buffer.writeln(
+            '${lang.translate('raw_data_report.header.created_at')}: ${item.createDateTime?.toString().substring(0, 19) ?? ''}');
+        buffer.writeln(
+            '${lang.translate('raw_data_report.header.sub_data_count')}: ${item.subDataCount}');
+        buffer.writeln('----------------------------------------');
+
+        // 添加原始数据
+        if (item.packets != null && item.packets!.isNotEmpty) {
+          for (var packet in item.packets!) {
+            buffer.writeln(FormatUtils.bytesToAsciiString(packet.rawData));
+          }
+        }
+        buffer.writeln();
+      }
+
+      // 保存文件
+      final directory = await getApplicationDocumentsDirectory();
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final filePath = '${directory.path}/raw_data_$timestamp.txt';
+
+      final file = File(filePath);
+      await file.writeAsString(buffer.toString(), flush: true);
+
+      // 分享文件
+      await Share.shareXFiles(
+        [XFile(filePath)],
+        subject: getRecordTypeText(),
+        text: lang
+            .translate('report.export_count_message')
+            .replaceFirst('{count}', '${exportList.length}'),
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(lang.translate('report.export_success'))),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${lang.translate('report.export_failed_prefix')}: $e',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  /// 重写父类方法，使用 TXT 导出代替 Excel
+  @override
+  Future<void> exportToExcel(DownloadConfigProvider downloadConfigProvider,
+      {List<RawDataCollectionRecordEntity>? items}) async {
+    // 对于 raw_data，导出为 TXT 而不是 Excel
+    await exportToTxt(downloadConfigProvider, items: items);
   }
 
   @override
