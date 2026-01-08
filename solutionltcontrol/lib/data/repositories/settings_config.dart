@@ -1,5 +1,3 @@
-import 'package:uuid/uuid.dart';
-
 class UnitConfig {
   final int unitCode;
   final String unitName;
@@ -34,17 +32,15 @@ class UnitConfig {
 }
 
 class DeviceConfig {
-  final String deviceId; // GUID 作为唯一标识
   final int deviceCode;
   final String deviceName;
   final List<UnitConfig> listUnit;
 
   DeviceConfig({
-    String? deviceId,
     required this.deviceCode,
     required this.deviceName,
     required this.listUnit,
-  }) : deviceId = deviceId ?? const Uuid().v4();
+  });
 
   @override
   bool operator ==(Object other) =>

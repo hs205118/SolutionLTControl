@@ -229,7 +229,7 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
     });
     String strDeviceId = Uuid().v4();
     if (selectedDeviceConfig != null) {
-      strDeviceId = selectedDeviceConfig!.deviceId;
+      strDeviceId = selectedDeviceConfig!.deviceCode.toString();
     }
 
     try {
