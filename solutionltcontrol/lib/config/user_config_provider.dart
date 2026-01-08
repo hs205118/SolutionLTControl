@@ -29,6 +29,9 @@ class UserConfigProvider extends UserAwareProvider {
   ///是否启用模拟设备
   static const String _enableMockDeviceKey = 'enable_mock_device';
 
+  ///是否启用BLE设备过滤（过滤掉无名设备）
+  static const String _enableBleFilterKey = 'enable_ble_filter';
+
   //使用精简模式
   bool _useLiteMode = false;
   bool _enableInspection = true;
@@ -44,6 +47,8 @@ class UserConfigProvider extends UserAwareProvider {
   String _configLanguageCode = '';
 
   bool _enableMockDevice = false;
+
+  bool _enableBleFilter = true; // 默认启用过滤
 
   Future<void> initialize() async {
     await initializeUser();
@@ -75,6 +80,8 @@ class UserConfigProvider extends UserAwareProvider {
         _getDefaultLanguageByRegion();
 
     _enableMockDevice = await getValue<bool>(_enableMockDeviceKey) ?? false;
+
+    _enableBleFilter = await getValue<bool>(_enableBleFilterKey) ?? true;
   }
 
   Future<void> setEnableInspection(bool enableInspection) async {
@@ -211,5 +218,17 @@ class UserConfigProvider extends UserAwareProvider {
   /// 同步获取是否启用模拟设备
   bool getEnableMockDeviceSync() {
     return _enableMockDevice;
+  }
+
+  /// 设置是否启用BLE设备过滤
+  Future<void> setEnableBleFilter(bool enableBleFilter) async {
+    _enableBleFilter = enableBleFilter;
+    await saveValue<bool>(_enableBleFilterKey, _enableBleFilter);
+    notifyListeners();
+  }
+
+  /// 获取是否启用BLE设备过滤
+  bool getEnableBleFilter() {
+    return _enableBleFilter;
   }
 }

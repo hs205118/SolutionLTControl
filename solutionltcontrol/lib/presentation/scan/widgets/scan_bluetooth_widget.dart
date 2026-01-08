@@ -349,6 +349,14 @@ class _ScanBluetoothWidgetState
     // 检查是否有全局操作正在进行（来自父类）
     final hasGlobalOperation = super.hasActiveOperation;
     final lang = context.watch<DownloadLanguageProvider>();
+    final userConfigProvider = context.watch<UserConfigProvider>();
+    final enableBleFilter = userConfigProvider.getEnableBleFilter();
+
+    // 根据过滤设置筛选设备列表
+    final displayDevices = enableBleFilter
+        ? devices.where((d) => d.platformName.isNotEmpty).toList()
+        : devices;
+
     return Column(
       children: [
         // 蓝牙状态栏
@@ -372,6 +380,22 @@ class _ScanBluetoothWidgetState
                 style: TextStyle(
                   color: bluetoothEnabled ? Colors.green : Colors.red,
                   fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(width: 16),
+              // 过滤开关按钮
+              FilterChip(
+                label: Text(lang.translate('ble.filter')),
+                selected: enableBleFilter,
+                onSelected: (bool selected) {
+                  userConfigProvider.setEnableBleFilter(selected);
+                },
+                selectedColor: Colors.blue.withValues(alpha: 0.2),
+                checkmarkColor: Colors.blue,
+                avatar: Icon(
+                  enableBleFilter ? Icons.filter_alt : Icons.filter_alt_off,
+                  size: 18,
+                  color: enableBleFilter ? Colors.blue : Colors.grey,
                 ),
               ),
               const Spacer(),
@@ -401,7 +425,7 @@ class _ScanBluetoothWidgetState
 
         // 设备列表
         Expanded(
-          child: devices.isEmpty
+          child: displayDevices.isEmpty
               ? Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -433,9 +457,9 @@ class _ScanBluetoothWidgetState
                   ),
                 )
               : ListView.builder(
-                  itemCount: devices.length,
+                  itemCount: displayDevices.length,
                   itemBuilder: (context, index) {
-                    return buildDeviceCard(devices[index]);
+                    return buildDeviceCard(displayDevices[index]);
                   },
                 ),
         ),
