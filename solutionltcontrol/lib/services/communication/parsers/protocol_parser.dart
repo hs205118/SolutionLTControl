@@ -4,7 +4,8 @@ import '../../../data/models/parsed_data.dart';
 /// 抽象协议解析器
 abstract class ProtocolParser {
   /// 接收 bytes，返回 0..n 个 RawDataPacket（每个包内已经带 sourceId）
-  List<ParsedData> parseBytes(List<int> bytes, {required String connectionId});
+  List<ParsedData> parseBytes(List<int> bytes,
+      {required String connectionId, required String deviceId});
 }
 
 /// 示例简单解析器：包格式 [0xAA, b1, b2, b3, 0x55]
@@ -12,7 +13,8 @@ class SimpleProtocolParser implements ProtocolParser {
   final Map<String, List<int>> _buffers = {};
 
   @override
-  List<ParsedData> parseBytes(List<int> bytes, {required String connectionId}) {
+  List<ParsedData> parseBytes(List<int> bytes,
+      {required String connectionId, required String deviceId}) {
     _buffers.putIfAbsent(connectionId, () => []);
     final buf = _buffers[connectionId]!;
     buf.addAll(bytes);
@@ -64,8 +66,7 @@ class SimpleProtocolParser implements ProtocolParser {
         continue;
       }
 
-      int nValue =
-          getByteValue(packet[4]) * 10000 +
+      int nValue = getByteValue(packet[4]) * 10000 +
           getByteValue(packet[5]) * 1000 +
           getByteValue(packet[6]) * 100 +
           getByteValue(packet[7]) * 10 +
@@ -78,6 +79,7 @@ class SimpleProtocolParser implements ProtocolParser {
       // step8: 构造 ParsedData
       //解析的这个数据包，定义这个数据包对应值以及对应哪个连接
       var curParsedPacket = ParsedData(
+        deviceId: deviceId,
         connectionId: connectionId,
         mtypeCode: mtype,
         dtypeCode: dtype,

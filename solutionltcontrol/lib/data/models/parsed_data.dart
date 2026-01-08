@@ -3,6 +3,9 @@ class ParsedData {
   ///这个连接来自哪个连接ID
   String connectionId;
 
+  ///这个连接对应哪个硬件设备 对于蓝牙 是mac地址 永远不变化
+  String deviceId;
+
   /// 数据源 ID （connectionId + deviceCode + unitCode)相同
   /// 则认为这个数据包要存储到同一个曲线中
   String deviceGroupId;
@@ -37,6 +40,7 @@ class ParsedData {
   String showName = '';
 
   ParsedData({
+    required this.deviceId,
     required this.connectionId,
     required this.mtypeCode,
     required this.dtypeCode,

@@ -138,6 +138,7 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
 
     //所有连接都重置，只是id不变化
     Connection connection = Connection(
+      deviceId: deviceId,
       //为每个连接创建一个id
       connectionId: connectionId,
       bytesStream: _client!.dataStream,

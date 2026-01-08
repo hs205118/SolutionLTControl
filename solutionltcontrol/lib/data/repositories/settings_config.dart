@@ -1,3 +1,5 @@
+import 'package:uuid/uuid.dart';
+
 class UnitConfig {
   final int unitCode;
   final String unitName;
@@ -19,28 +21,30 @@ class UnitConfig {
           material == other.material;
 
   factory UnitConfig.fromJson(Map<String, dynamic> json) => UnitConfig(
-    unitCode: json['Code'] as int? ?? 0,
-    unitName: json['Name'] as String? ?? "",
-    material: json['Material'] as String? ?? "",
-  );
+        unitCode: json['Code'] as int? ?? 0,
+        unitName: json['Name'] as String? ?? "",
+        material: json['Material'] as String? ?? "",
+      );
 
   Map<String, dynamic> toJson() => {
-    'Code': unitCode,
-    'Name': unitName,
-    'Material': material,
-  };
+        'Code': unitCode,
+        'Name': unitName,
+        'Material': material,
+      };
 }
 
 class DeviceConfig {
+  final String deviceId; // GUID 作为唯一标识
   final int deviceCode;
   final String deviceName;
   final List<UnitConfig> listUnit;
 
   DeviceConfig({
+    String? deviceId,
     required this.deviceCode,
     required this.deviceName,
     required this.listUnit,
-  });
+  }) : deviceId = deviceId ?? const Uuid().v4();
 
   @override
   bool operator ==(Object other) =>
@@ -60,18 +64,18 @@ class DeviceConfig {
   }
 
   factory DeviceConfig.fromJson(Map<String, dynamic> json) => DeviceConfig(
-    deviceCode: json['Code'] as int? ?? 0,
-    deviceName: json['DevName'] as String? ?? "",
-    listUnit: (json['UnitLst'] as List? ?? [])
-        .map((e) => UnitConfig.fromJson(e as Map<String, dynamic>))
-        .toList(),
-  );
+        deviceCode: json['Code'] as int? ?? 0,
+        deviceName: json['DevName'] as String? ?? "",
+        listUnit: (json['UnitLst'] as List? ?? [])
+            .map((e) => UnitConfig.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
 
   Map<String, dynamic> toJson() => {
-    'Code': deviceCode,
-    'DevName': deviceName,
-    'UnitLst': listUnit.map((e) => e.toJson()).toList(),
-  };
+        'Code': deviceCode,
+        'DevName': deviceName,
+        'UnitLst': listUnit.map((e) => e.toJson()).toList(),
+      };
 }
 
 class SettingsConfig {
@@ -81,16 +85,16 @@ class SettingsConfig {
   SettingsConfig({required this.deviceList, required this.version});
 
   factory SettingsConfig.fromJson(Map<String, dynamic> json) => SettingsConfig(
-    version: json['Version'] ?? "0.0.1",
-    deviceList: (json['ListDevices'] as List? ?? [])
-        .map((e) => DeviceConfig.fromJson(e as Map<String, dynamic>))
-        .toList(),
-  );
+        version: json['Version'] ?? "0.0.1",
+        deviceList: (json['ListDevices'] as List? ?? [])
+            .map((e) => DeviceConfig.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
 
   Map<String, dynamic> toJson() => {
-    'Version': version,
-    'ListDevices': deviceList.map((e) => e.toJson()).toList(),
-  };
+        'Version': version,
+        'ListDevices': deviceList.map((e) => e.toJson()).toList(),
+      };
 
   SettingsConfig copyWith({
     String? urlServer,
