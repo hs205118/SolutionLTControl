@@ -263,6 +263,7 @@
 "page_scan_bluetooth_widget":"start scan_bluetooth_widget",
 "ble.on": "蓝牙已开启",
 "ble.off": "蓝牙未开启",
+"ble.filter": "过滤",
 "ble.turned_off": "蓝牙已关闭",
 "ble.please_enable": "请先开启蓝牙",
 "ble.start_scan":"开始扫描",
