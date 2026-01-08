@@ -57,7 +57,16 @@ Future<void> configureDependencies() async {
   final databaseDataStorage = DatabaseDataStorage();
   final themeProvider = ThemeProvider();
 
-  // 初始化语言提供者 (需要在 SyncService 之前)
+  // 注册监听者（在初始化之前注册，确保用户变更时能通知到）
+  userProvider.registerWatcher(configStorageProvider);
+  userProvider.registerWatcher(userConfigProvider);
+
+  // 先初始化 userProvider 和 userConfigProvider，确保语言配置已加载
+  await userProvider.tryAutoLogin();
+  await configStorageProvider.initialize();
+  await userConfigProvider.initialize();
+
+  // 初始化语言提供者 (需要在 SyncService 之前，且需要 userConfigProvider 已初始化)
   final languageProvider = DownloadLanguageProvider();
   await languageProvider.initialize(userConfigProvider);
   await languageProvider.changePackage(
@@ -74,15 +83,8 @@ Future<void> configureDependencies() async {
   //注册数据同步的服务
   sl.registerSingleton<SyncService>(syncService);
 
-  // 注册监听者
-  userProvider.registerWatcher(configStorageProvider);
-  userProvider.registerWatcher(userConfigProvider);
+  // 注册 syncService 为监听者
   userProvider.registerWatcher(syncService);
-
-  // 初始化
-  await userProvider.tryAutoLogin();
-  await configStorageProvider.initialize();
-  await userConfigProvider.initialize();
 
   sl.registerSingleton<UserConfigProvider>(userConfigProvider);
   // 配置存储 Provider (有异步初始化，所以先创建再注册)
