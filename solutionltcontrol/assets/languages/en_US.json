@@ -266,6 +266,7 @@
 "page_scan_bluetooth_widget":"start scan_bluetooth_widget",
 "ble.on": "Bluetooth On",
 "ble.off": "Bluetooth Off",
+"ble.filter": "Filter",
 "ble.turned_off": "Bluetooth has been turned off",
 "ble.please_enable": "Please enable Bluetooth first",
 "ble.start_scan":"Start scanning",
