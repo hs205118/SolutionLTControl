@@ -131,6 +131,7 @@
 "language_pack_description": "选择要下载的语言包，下载后即可在语言设置中切换使用。",
 "available_packs_count": "共找到 {count} 个可用语言包",
 
+"page_profile_url_setting_dialog":"start",
 "set_server_address": "设置服务器地址",
 "enter_server_url": "请输入服务器URL地址：",
 "url_hint": "https://example.com",
