@@ -84,8 +84,9 @@ class DataPipeline {
           }
           //根据配置进行进一步数据配置
           //settingsRepository.
-          p.deviceGroupId =
-              p.connectionId + p.mtypeCode.toString() + p.dtypeCode.toString();
+          p.deviceGroupId = p.connectionId +
+              //只用mttypeCode来获取这个分组
+              p.mtypeCode.toString(); //+ p.dtypeCode.toString();
           p.deviceName = vDevice.deviceName;
           p.unitName = vUnit.unitName;
           p.material = vUnit.material;
