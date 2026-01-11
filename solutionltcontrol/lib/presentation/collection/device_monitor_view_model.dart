@@ -157,7 +157,7 @@ class MergedDeviceGroupData {
   /// 遍历所有 DeviceGroupData 中的 ParsedData，按 lineGroupId 分组
   void _buildLineGroups() {
     lineGroups.clear();
-    for (var group in originalGroups) {
+    for (var group in originalGroups.reversed) {
       for (var data in group.data) {
         final lineGroupId = _getLineGroupId(data);
         if (!lineGroups.containsKey(lineGroupId)) {
@@ -194,7 +194,7 @@ class MergedDeviceGroupData {
   /// 注意：使用 deviceId 而不是 connectionId，因为 connectionId 每次连接会变化
   /// deviceId 才是硬件设备的唯一标识（如蓝牙 MAC 地址）
   String _getLineGroupId(ParsedData data) {
-    return '${data.deviceId}_${data.mtypeCode}_${data.dtypeCode}';
+    return '${data.connectionId}_${data.mtypeCode}_${data.dtypeCode}';
   }
 
   // 获取最新的一条数据（用于实时数据显示）

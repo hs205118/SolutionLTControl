@@ -337,7 +337,7 @@ class DataSourceCommunicationMock extends DataSourceCommunicationBase {
         if (curMtType == 0x04) {
           if (_nSimulateCount % 4 == 0) {
             //模拟同一个设备但是切换了单位的情况
-            if (_nDeviceAddTimes <= 4) {
+            if (_nDeviceAddTimes <= 1) {
               _nDeviceAddTimes++;
               curDtType++;
             } else {
