@@ -58,7 +58,9 @@ class DeviceCardWidget extends StatelessWidget {
           // 卡片标题行
           _buildCardHeader(context, vLast, isCardCollapsed),
 
+          // ═══════════════════════════════════════════════════════════════════════════
           // 卡片内容 - 支持折叠
+          // ═══════════════════════════════════════════════════════════════════════════
           AnimatedContainer(
             duration: const Duration(milliseconds: 300),
             height: isCardCollapsed ? 0 : null,
@@ -72,19 +74,78 @@ class DeviceCardWidget extends StatelessWidget {
                       // 历史数据表格 - 始终显示，不需要展开
                       DataTableWidget(device: device.originalGroups.first),
 
-                      // 展开/收起历史曲线按钮
+                      // ═══════════════════════════════════════════════════════════════
+                      // 【历史曲线展开/收起按钮】
+                      // ═══════════════════════════════════════════════════════════════
+                      // 这个按钮控制下方历史曲线区域的展开/收起状态
+                      // 点击后会调用 viewModel.toggleDeviceExpansion(device.deviceGroupId)
+                      // isExpanded 状态存储在 DeviceMonitorViewModel._expandedDevices 中
                       _buildExpandButton(context, isExpanded),
 
-                      // 展开内容（历史曲线 - 每个原始组显示一个独立的图表）
+                      // ═══════════════════════════════════════════════════════════════
+                      // 【历史曲线显示区域】- 曲线数据流程说明
+                      // ═══════════════════════════════════════════════════════════════
+                      //
+                      // 【数据流向】:
+                      // 1. MergedDeviceGroupData (本widget的device参数)
+                      //    - 这是一个合并后的设备组，按 deviceId 合并
+                      //    - 包含多个 originalGroups (类型为 List<DeviceGroupData>)
+                      //
+                      // 2. device.originalGroups
+                      //    - 每个 DeviceGroupData 按 deviceGroupId 分组
+                      //    - deviceGroupId = connectionId + mtypeCode (设备连接ID + 主类型)
+                      //    - 例如: "BLE_ABC123" + "4" = "BLE_ABC1234"
+                      //
+                      // 3. DeviceGroupData 结构:
+                      //    - deviceGroupId: String (分组唯一标识)
+                      //    - data: List<ParsedData> (该组的所有解析数据)
+                      //    - latestData: ParsedData? (最新的一条数据)
+                      //    - statistics: DataStatistics (统计信息: 最大/最小/平均值等)
+                      //
+                      // 4. ParsedData 结构 (每条数据):
+                      //    - connectionId: 蓝牙连接ID
+                      //    - mtypeCode: 主类型代码 (如 4=声级计)
+                      //    - dtypeCode: 子类型代码 (如 17=dBA, 18=dBC)
+                      //    - value: double (测量值)
+                      //    - unitName: String (单位名称)
+                      //    - timestamp: DateTime (时间戳)
+                      //    - deviceGroupId: connectionId + mtypeCode
+                      //    - lineGroupId: connectionId + mtypeCode + dtypeCode (曲线分组ID)
+                      //
+                      // 【曲线绘制流程】:
+                      // 1. 遍历 device.originalGroups，每个 group 创建一个 ChartWidget
+                      // 2. ChartWidget 接收 DeviceGroupData 和 viewModel
+                      // 3. ChartWidget 内部使用 CustomPaint + InteractiveLineChartPainter 绘制
+                      // 4. InteractiveLineChartPainter 读取 group.data (List<ParsedData>) 绘制曲线
+                      // 5. 每个数据点的 X 轴 = 时间戳, Y 轴 = value
+                      //
+                      // 【当前问题】:
+                      // - 目前按 deviceGroupId (connectionId + mtypeCode) 分组
+                      // - 这意味着同一设备的不同 dtypeCode 数据会画在同一张图上
+                      // - 如果需要每条曲线独立显示，应该按 lineGroupId 分组
+                      //   (lineGroupId = connectionId + mtypeCode + dtypeCode)
+                      //
+                      // 【如何修改】:
+                      // - DeviceGroupData 中已添加 getLineGroups() 方法
+                      // - 可以将 group 替换为 group.getLineGroups().values
+                      // - 这样每个 LineGroupData 就是一条独立的曲线
+                      //
+                      // ═══════════════════════════════════════════════════════════════
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 300),
                         height: isExpanded ? null : 0,
                         child: isExpanded
                             ? Column(
+                                // 遍历所有原始组 (DeviceGroupData)
+                                // 每个 group 对应一个 ChartWidget
+                                // ChartWidget 会绘制该组内所有 ParsedData 的曲线
                                 children: device.originalGroups.map((group) {
+                                  // group: DeviceGroupData
+                                  // group.data: List<ParsedData> - 该组所有数据点
+                                  // ChartWidget 内部会使用这些数据点绘制曲线
                                   return ChartWidget(
-                                    device: group,
-                                    viewModel: viewModel,
+                                    device: group, // 传入 DeviceGroupData
+                                    viewModel: viewModel, // 传入 ViewModel 用于状态管理
                                   );
                                 }).toList(),
                               )
