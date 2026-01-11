@@ -12,6 +12,8 @@ class DataSourceCommunicationMock extends DataSourceCommunicationBase {
   var _decimal = 0;
   //模拟40个数据包就断开
   int _nSimulateCount = 0;
+  int _nDeviceAddTimes = 0;
+  int _nInitDtType = 0;
   UserConfigProvider? userProvider;
   final _szData = <int>[
     0x1b,
@@ -286,6 +288,7 @@ class DataSourceCommunicationMock extends DataSourceCommunicationBase {
     int curDtType = config['unitCode'] ?? 0x74;
     _deviceName = config['deviceName'] ?? 'Name';
     userProvider = config['userProvider'];
+    _nInitDtType = curDtType;
 
     final random = Random();
     _decimal = random.nextInt(4);
@@ -334,7 +337,14 @@ class DataSourceCommunicationMock extends DataSourceCommunicationBase {
         if (curMtType == 0x04) {
           if (_nSimulateCount % 4 == 0) {
             //模拟同一个设备但是切换了单位的情况
-            curDtType++;
+            if (_nDeviceAddTimes <= 4) {
+              _nDeviceAddTimes++;
+              curDtType++;
+            } else {
+              //最多模拟4条曲线去显示
+              _nDeviceAddTimes = 0;
+              curDtType = _nInitDtType;
+            }
           }
         }
         final fakePacket = generateMockPacket(curMtType, curDtType);

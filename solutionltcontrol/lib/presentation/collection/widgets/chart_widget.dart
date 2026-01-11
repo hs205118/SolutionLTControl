@@ -7,12 +7,15 @@ import '../../../services/data/data_processor.dart';
 import '../device_monitor_view_model.dart';
 import '../pages/chart_detail_page.dart';
 
+// LineGroupData 从 device_monitor_view_model.dart 导出
+// 用于基于 lineGroupId 的曲线绘制
+
 class ChartWidget extends StatefulWidget {
   final DeviceGroupData device;
   final DeviceMonitorViewModel viewModel;
 
   const ChartWidget({Key? key, required this.device, required this.viewModel})
-    : super(key: key);
+      : super(key: key);
 
   @override
   State<ChartWidget> createState() => _ChartWidgetState();
@@ -83,7 +86,7 @@ class _ChartWidgetState extends State<ChartWidget> {
               Text(
                 lang.translate('chart.gesture_hint'),
                 style: theme.textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant.withValues(alpha:0.6),
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
                 ),
               ),
               // 重置按钮
@@ -137,8 +140,8 @@ class _ChartWidgetState extends State<ChartWidget> {
             child: Container(
               height: 200,
               decoration: BoxDecoration(
-                color: scheme.surface.withValues(alpha:
-                  theme.brightness == Brightness.dark ? 0.5 : 1.0,
+                color: scheme.surface.withValues(
+                  alpha: theme.brightness == Brightness.dark ? 0.5 : 1.0,
                 ),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: theme.dividerColor),
@@ -152,7 +155,7 @@ class _ChartWidgetState extends State<ChartWidget> {
                     widget.device.data.last.unitName,
                     chartState: chartState,
                     lineColor: scheme.primary,
-                    fillTopColor: scheme.primary.withValues(alpha:0.3),
+                    fillTopColor: scheme.primary.withValues(alpha: 0.3),
                     gridColor: theme.dividerColor,
                     pointColor: scheme.secondary,
                     textColor: scheme.onSurfaceVariant,
@@ -275,12 +278,12 @@ class InteractiveLineChartPainter extends CustomPainter {
 
     // 根据偏移和缩放计算可见数据范围
     final dataPerPixel = data.length / drawWidth;
-    final visibleDataCount = (drawWidth * dataPerPixel / chartState.scale)
-        .round();
+    final visibleDataCount =
+        (drawWidth * dataPerPixel / chartState.scale).round();
 
     // 计算起始索引
-    final offsetRatio = (-chartState.offset / (drawWidth * chartState.scale))
-        .clamp(0.0, 1.0);
+    final offsetRatio =
+        (-chartState.offset / (drawWidth * chartState.scale)).clamp(0.0, 1.0);
     final startIndex = ((data.length - visibleDataCount) * offsetRatio)
         .round()
         .clamp(0, data.length - 1);
@@ -411,4 +414,433 @@ class InteractiveLineChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// 【基于 LineGroupData 的曲线组件】
+// 每个 ChartWidgetForLineGroup 显示一条独立的曲线
+// lineGroupId = connectionId + mtypeCode + dtypeCode
+// ═══════════════════════════════════════════════════════════════════════════════
+class ChartWidgetForLineGroup extends StatefulWidget {
+  final LineGroupData lineGroup;
+  final DeviceMonitorViewModel viewModel;
+
+  const ChartWidgetForLineGroup({
+    Key? key,
+    required this.lineGroup,
+    required this.viewModel,
+  }) : super(key: key);
+
+  @override
+  State<ChartWidgetForLineGroup> createState() =>
+      _ChartWidgetForLineGroupState();
+}
+
+class _ChartWidgetForLineGroupState extends State<ChartWidgetForLineGroup> {
+  double _baseScale = 1.0;
+  double _baseOffset = 0.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    // 使用 lineGroupId 作为 chartViewState 的 key
+    final chartState = widget.viewModel.getChartViewState(
+      widget.lineGroup.lineGroupId,
+    );
+    final lang = context.watch<DownloadLanguageProvider>();
+    final data = widget.lineGroup.data;
+
+    if (data.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              // 显示曲线名称（单位名称）
+              Text(
+                //'${lang.translate('chart.title')} - ${widget.lineGroup.displayName}',
+                widget.lineGroup.displayName,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Row(
+                children: [
+                  Text(
+                    '${lang.translate('chart.latest')}${data.length}${lang.translate('table.records')}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  // 全屏查看按钮
+                  IconButton(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => ChartDetailPageForLineGroup(
+                            lineGroup: widget.lineGroup,
+                            viewModel: widget.viewModel,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: Icon(Icons.fullscreen, color: scheme.primary),
+                    tooltip: lang.translate('chart.fullscreen'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // 缩放提示
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                lang.translate('chart.gesture_hint'),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+                ),
+              ),
+              // 重置按钮
+              TextButton.icon(
+                onPressed: () {
+                  widget.viewModel.resetChartViewState(
+                    widget.lineGroup.lineGroupId,
+                  );
+                },
+                icon: Icon(Icons.refresh, size: 14, color: scheme.primary),
+                label: Text(
+                  lang.translate('chart.reset'),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // 可交互的图表
+          GestureDetector(
+            onScaleStart: (details) {
+              _baseScale = chartState.scale;
+              _baseOffset = chartState.offset;
+            },
+            onScaleUpdate: (details) {
+              // 更新缩放
+              double newScale = (_baseScale * details.scale).clamp(0.5, 5.0);
+
+              // 更新偏移（水平滑动）
+              double newOffset = _baseOffset + details.focalPointDelta.dx;
+
+              // 计算最大偏移范围
+              final totalWidth = data.length * 10.0 * newScale;
+              final viewWidth = MediaQuery.of(context).size.width - 100;
+              double maxOffset = 0;
+              double minOffset = math.max(
+                -(totalWidth - viewWidth),
+                -totalWidth,
+              );
+
+              newOffset = newOffset.clamp(minOffset, maxOffset);
+
+              widget.viewModel.updateChartViewState(
+                widget.lineGroup.lineGroupId,
+                chartState.copyWith(scale: newScale, offset: newOffset),
+              );
+            },
+            child: Container(
+              height: 200,
+              decoration: BoxDecoration(
+                color: scheme.surface.withValues(
+                  alpha: theme.brightness == Brightness.dark ? 0.5 : 1.0,
+                ),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: theme.dividerColor),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: CustomPaint(
+                  size: Size.infinite,
+                  painter: InteractiveLineChartPainter(
+                    data,
+                    widget.lineGroup.unitName,
+                    chartState: chartState,
+                    lineColor: scheme.primary,
+                    fillTopColor: scheme.primary.withValues(alpha: 0.3),
+                    gridColor: theme.dividerColor,
+                    pointColor: scheme.secondary,
+                    textColor: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          // 时间轴标签
+          _buildTimeLabels(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTimeLabels(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final data = widget.lineGroup.data;
+    final lang = context.read<DownloadLanguageProvider>();
+
+    if (data.isEmpty) return const SizedBox.shrink();
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          _formatTime(data.first.timestamp),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        Text(
+          lang.translate('table.header.time'),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        Text(
+          _formatTime(data.last.timestamp),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _formatTime(DateTime time) {
+    return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// 【基于 LineGroupData 的全屏曲线详情页】
+// ═══════════════════════════════════════════════════════════════════════════════
+class ChartDetailPageForLineGroup extends StatefulWidget {
+  final LineGroupData lineGroup;
+  final DeviceMonitorViewModel viewModel;
+
+  const ChartDetailPageForLineGroup({
+    Key? key,
+    required this.lineGroup,
+    required this.viewModel,
+  }) : super(key: key);
+
+  @override
+  State<ChartDetailPageForLineGroup> createState() =>
+      _ChartDetailPageForLineGroupState();
+}
+
+class _ChartDetailPageForLineGroupState
+    extends State<ChartDetailPageForLineGroup> {
+  double _baseScale = 1.0;
+  double _baseOffset = 0.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final chartState = widget.viewModel.getChartViewState(
+      widget.lineGroup.lineGroupId,
+    );
+    final lang = context.watch<DownloadLanguageProvider>();
+    final data = widget.lineGroup.data;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.lineGroup.displayName),
+        //'${lang.translate('chart.title')} - ${widget.lineGroup.displayName}'),
+        actions: [
+          IconButton(
+            onPressed: () {
+              widget.viewModel
+                  .resetChartViewState(widget.lineGroup.lineGroupId);
+            },
+            icon: const Icon(Icons.refresh),
+            tooltip: lang.translate('chart.reset'),
+          ),
+        ],
+      ),
+      body: data.isEmpty
+          ? Center(child: Text(lang.translate('chart.no_data')))
+          : Column(
+              children: [
+                // 统计信息
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _buildStatItem(
+                        context,
+                        lang.translate('stats.min'),
+                        widget.lineGroup.stats.min.toStringAsFixed(
+                          widget.lineGroup.stats.nDecimalPlaces,
+                        ),
+                        scheme.error,
+                      ),
+                      _buildStatItem(
+                        context,
+                        lang.translate('stats.max'),
+                        widget.lineGroup.stats.max.toStringAsFixed(
+                          widget.lineGroup.stats.nDecimalPlaces,
+                        ),
+                        scheme.primary,
+                      ),
+                      _buildStatItem(
+                        context,
+                        lang.translate('stats.avg'),
+                        widget.lineGroup.stats.avg.toStringAsFixed(
+                          widget.lineGroup.stats.nDecimalPlaces,
+                        ),
+                        scheme.tertiary,
+                      ),
+                      _buildStatItem(
+                        context,
+                        lang.translate('stats.count'),
+                        widget.lineGroup.stats.count.toString(),
+                        scheme.secondary,
+                      ),
+                    ],
+                  ),
+                ),
+
+                // 全屏图表
+                Expanded(
+                  child: GestureDetector(
+                    onScaleStart: (details) {
+                      _baseScale = chartState.scale;
+                      _baseOffset = chartState.offset;
+                    },
+                    onScaleUpdate: (details) {
+                      double newScale =
+                          (_baseScale * details.scale).clamp(0.5, 5.0);
+                      double newOffset =
+                          _baseOffset + details.focalPointDelta.dx;
+
+                      final totalWidth = data.length * 10.0 * newScale;
+                      final viewWidth = MediaQuery.of(context).size.width - 100;
+                      double maxOffset = 0;
+                      double minOffset = math.max(
+                        -(totalWidth - viewWidth),
+                        -totalWidth,
+                      );
+
+                      newOffset = newOffset.clamp(minOffset, maxOffset);
+
+                      widget.viewModel.updateChartViewState(
+                        widget.lineGroup.lineGroupId,
+                        chartState.copyWith(scale: newScale, offset: newOffset),
+                      );
+                    },
+                    child: Container(
+                      margin: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: scheme.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: theme.dividerColor),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: CustomPaint(
+                          size: Size.infinite,
+                          painter: InteractiveLineChartPainter(
+                            data,
+                            widget.lineGroup.unitName,
+                            chartState: chartState,
+                            lineColor: scheme.primary,
+                            fillTopColor: scheme.primary.withValues(alpha: 0.3),
+                            gridColor: theme.dividerColor,
+                            pointColor: scheme.secondary,
+                            textColor: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                // 时间轴标签
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _formatTime(data.first.timestamp),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(
+                        lang.translate('table.header.time'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(
+                        _formatTime(data.last.timestamp),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildStatItem(
+    BuildContext context,
+    String label,
+    String value,
+    Color color,
+  ) {
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: color,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _formatTime(DateTime time) {
+    return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}:${time.second.toString().padLeft(2, '0')}';
+  }
 }

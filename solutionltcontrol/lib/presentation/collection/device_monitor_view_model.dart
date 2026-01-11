@@ -33,35 +33,37 @@ class DeviceMonitorViewModel extends ChangeNotifier {
   }
 
   // 获取设备列表（按 mtCode + unitCode 分组合并）
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 【重要】每次调用此 getter 都会重新构建 MergedDeviceGroupData
+  // 这确保了新数据到来时，lineGroups 会被正确更新
+  // ═══════════════════════════════════════════════════════════════════════════
   List<MergedDeviceGroupData> get deviceList {
     final allGroups = dataProcessor.listDeviceGroupData;
 
-    // 使用 Map 来合并相同 mtCode + unitCode 的设备
-    final Map<String, MergedDeviceGroupData> mergedGroups = {};
+    // 使用 Map 来合并相同 deviceId 的设备
+    final Map<String, List<DeviceGroupData>> groupsByDeviceId = {};
 
     for (var group in allGroups) {
       if (group.data.isEmpty) continue;
 
-      // 获取第一条数据的 mtCode 和 unitCode 作为分组依据
+      // 获取第一条数据的 deviceId 作为分组依据
       final firstData = group.data.first;
-      //final mtCode = firstData.mtypeCode.toString();
-      //final unitCode = firstData.dtypeCode.toString();
-      //final groupKey = '${mtCode}_$unitCode';
       final groupKey = firstData.deviceId;
 
-      if (mergedGroups.containsKey(groupKey)) {
-        // 合并数据：将当前组添加到已存在的组中
-        mergedGroups[groupKey]!.originalGroups.add(group);
+      if (groupsByDeviceId.containsKey(groupKey)) {
+        groupsByDeviceId[groupKey]!.add(group);
       } else {
-        // 创建新的合并组
-        mergedGroups[groupKey] = MergedDeviceGroupData(
-          deviceGroupId: groupKey,
-          originalGroups: [group],
-        );
+        groupsByDeviceId[groupKey] = [group];
       }
     }
 
-    return mergedGroups.values.toList();
+    // 创建 MergedDeviceGroupData，构造函数中会自动构建 lineGroups
+    return groupsByDeviceId.entries.map((entry) {
+      return MergedDeviceGroupData(
+        deviceGroupId: entry.key,
+        originalGroups: entry.value,
+      );
+    }).toList();
   }
 
   // 切换全部卡片
@@ -109,14 +111,91 @@ class DeviceMonitorViewModel extends ChangeNotifier {
 }
 
 // 合并后的设备组数据（用于 UI 层展示）
+// ═══════════════════════════════════════════════════════════════════════════════
+// 【数据结构说明】
+// MergedDeviceGroupData 是 UI 层最顶层的数据容器，按 deviceId 合并设备数据
+//
+// 层级结构:
+// MergedDeviceGroupData (按 deviceId 合并)
+//   ├── originalGroups: List<DeviceGroupData> (按 deviceGroupId 分组)
+//   │     └── DeviceGroupData.data: List<ParsedData>
+//   │
+//   └── lineGroups: Map<String, LineGroupData> (按 lineGroupId 分组，用于曲线绘制)
+//         └── LineGroupData.data: List<ParsedData> (同一条曲线的所有数据点)
+//
+// 分组ID说明:
+// - deviceId: 硬件设备唯一标识 (如蓝牙MAC地址)
+// - deviceGroupId: connectionId + mtypeCode (设备连接 + 主类型)
+// - lineGroupId: deviceId + mtypeCode + dtypeCode (硬件设备 + 主类型 + 子类型)
+//               ↑ 注意：使用 deviceId 而非 connectionId，确保同一设备的数据始终归入同一曲线
+//
+// 使用场景:
+// - originalGroups: 用于实时数据显示、历史表格等
+// - lineGroups: 用于曲线图绘制，每个 LineGroupData 对应一条独立的曲线
+// ═══════════════════════════════════════════════════════════════════════════════
 class MergedDeviceGroupData {
   final String deviceGroupId;
   final List<DeviceGroupData> originalGroups;
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 【曲线数据】按 lineGroupId 分组的数据，用于绘制独立的曲线
+  // Key: lineGroupId (deviceId + mtypeCode + dtypeCode)
+  // Value: LineGroupData (该曲线的所有数据点和统计信息)
+  // 注意：使用 deviceId 确保同一硬件设备的数据总是归入同一曲线
+  // ═══════════════════════════════════════════════════════════════════════════
+  final Map<String, LineGroupData> lineGroups = {};
+
   MergedDeviceGroupData({
     required this.deviceGroupId,
     required this.originalGroups,
-  });
+  }) {
+    // 初始化时，从 originalGroups 中提取并按 lineGroupId 分组
+    _buildLineGroups();
+  }
+
+  /// 从 originalGroups 中构建 lineGroups
+  /// 遍历所有 DeviceGroupData 中的 ParsedData，按 lineGroupId 分组
+  void _buildLineGroups() {
+    lineGroups.clear();
+    for (var group in originalGroups) {
+      for (var data in group.data) {
+        final lineGroupId = _getLineGroupId(data);
+        if (!lineGroups.containsKey(lineGroupId)) {
+          lineGroups[lineGroupId] = LineGroupData(
+            lineGroupId: lineGroupId,
+            unitName: data.material,
+          );
+        }
+        lineGroups[lineGroupId]!.addData(data);
+      }
+    }
+  }
+
+  /// 当新数据添加到 originalGroups 时，同步更新 lineGroups
+  /// 这个方法应该在 DeviceGroupData.addData 之后调用
+  void refreshLineGroups() {
+    _buildLineGroups();
+  }
+
+  /// 添加单条数据到对应的 lineGroup（增量更新，性能更好）
+  void addDataToLineGroup(ParsedData data) {
+    final lineGroupId = _getLineGroupId(data);
+    if (!lineGroups.containsKey(lineGroupId)) {
+      lineGroups[lineGroupId] = LineGroupData(
+        lineGroupId: lineGroupId,
+        unitName: data.unitName,
+      );
+    }
+    lineGroups[lineGroupId]!.addData(data);
+  }
+
+  /// 计算 lineGroupId
+  /// lineGroupId = deviceId + mtypeCode + dtypeCode
+  /// 注意：使用 deviceId 而不是 connectionId，因为 connectionId 每次连接会变化
+  /// deviceId 才是硬件设备的唯一标识（如蓝牙 MAC 地址）
+  String _getLineGroupId(ParsedData data) {
+    return '${data.deviceId}_${data.mtypeCode}_${data.dtypeCode}';
+  }
 
   // 获取最新的一条数据（用于实时数据显示）
   ParsedData? get latestData {
@@ -150,6 +229,42 @@ class MergedDeviceGroupData {
     if (originalGroups.isEmpty) return null;
     return originalGroups.first.stats;
   }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// 【曲线组数据】每条独立曲线的数据容器
+// 用于曲线图绘制，每个 LineGroupData 实例代表一条独立的曲线
+// ═══════════════════════════════════════════════════════════════════════════════
+class LineGroupData {
+  /// 曲线唯一标识: deviceId + mtypeCode + dtypeCode
+  /// 使用 deviceId（硬件设备ID）确保同一设备的数据始终在同一条曲线
+  final String lineGroupId;
+
+  /// 该曲线的单位名称 (如 "dBA", "dBC")
+  final String unitName;
+
+  /// 该曲线的所有数据点，按时间顺序排列
+  final List<ParsedData> data = [];
+
+  /// 该曲线的统计信息
+  final DataStatistics stats = DataStatistics();
+
+  LineGroupData({
+    required this.lineGroupId,
+    required this.unitName,
+  });
+
+  /// 添加数据点到该曲线
+  void addData(ParsedData d) {
+    data.add(d);
+    stats.add(d.dValue, d.nDecimalPlaces);
+  }
+
+  /// 获取最新数据点
+  ParsedData? get latestData => data.isNotEmpty ? data.last : null;
+
+  /// 获取曲线显示名称（使用单位名称）
+  String get displayName => unitName.isNotEmpty ? unitName : lineGroupId;
 }
 
 // 图表视图状态
