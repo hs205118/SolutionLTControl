@@ -136,15 +136,23 @@ class DeviceCardWidget extends StatelessWidget {
                         height: isExpanded ? null : 0,
                         child: isExpanded
                             ? Column(
-                                // 遍历所有原始组 (DeviceGroupData)
-                                // 每个 group 对应一个 ChartWidget
-                                // ChartWidget 会绘制该组内所有 ParsedData 的曲线
-                                children: device.originalGroups.map((group) {
-                                  // group: DeviceGroupData
-                                  // group.data: List<ParsedData> - 该组所有数据点
-                                  // ChartWidget 内部会使用这些数据点绘制曲线
-                                  return ChartWidget(
-                                    device: group, // 传入 DeviceGroupData
+                                // ═══════════════════════════════════════════════════════════
+                                // 【基于 lineGroupId 绘制曲线】
+                                // 遍历 device.lineGroups，每个 lineGroup 对应一条独立的曲线
+                                // lineGroupId = deviceId + mtypeCode + dtypeCode
+                                // 这样每条曲线只包含相同 dtypeCode 的数据点
+                                // 【新曲线显示在顶部】：使用 reversed 倒序显示
+                                // ═══════════════════════════════════════════════════════════
+                                children: device.lineGroups.values
+                                    .toList()
+                                    .reversed // 倒序，使新创建的曲线显示在顶部
+                                    .map((lineGroup) {
+                                  // lineGroup: LineGroupData
+                                  // lineGroup.data: List<ParsedData> - 该曲线的所有数据点
+                                  // lineGroup.unitName: 曲线的单位名称 (如 "dBA")
+                                  // lineGroup.stats: 该曲线的统计信息
+                                  return ChartWidgetForLineGroup(
+                                    lineGroup: lineGroup, // 传入 LineGroupData
                                     viewModel: viewModel, // 传入 ViewModel 用于状态管理
                                   );
                                 }).toList(),
