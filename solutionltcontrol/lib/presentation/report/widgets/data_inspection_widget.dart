@@ -258,7 +258,8 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
               Navigator.pop(context);
             }
           },
-          onExport: () => exportToExcel(downloadConfigProvider, items: [item]),
+          onExport: () => saveToExcel(downloadConfigProvider, items: [item]),
+          onShare: () => exportToExcel(downloadConfigProvider, items: [item]),
           onPacketDelete: (packetUid) async {
             try {
               await deletePacket(packetUid);
@@ -363,8 +364,11 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                   case 'view':
                     navigateToDetailPage(downloadConfigProvider, item);
                     break;
-                  case 'export':
+                  case 'share':
                     exportToExcel(downloadConfigProvider, items: [item]);
+                    break;
+                  case 'export':
+                    saveToExcel(downloadConfigProvider, items: [item]);
                     break;
                   case 'delete':
                     deleteSingleRecord(item);
@@ -379,6 +383,16 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                       const Icon(Icons.visibility, size: 18),
                       const SizedBox(width: 8),
                       Text(lang.translate('common.view_detail')),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'share',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.share, size: 18),
+                      const SizedBox(width: 8),
+                      Text(lang.translate('share')),
                     ],
                   ),
                 ),

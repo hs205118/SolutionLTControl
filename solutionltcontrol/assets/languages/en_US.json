@@ -623,6 +623,7 @@
 "data_collection.sheet_name": "Data Collection",
 "data_collection.record_type": "Data Collection",
 "data_collection.header.device_name": "Device",
+"data_collection.header.index": "Index",
 "data_collection.header.material_name": "Material",
 "data_collection.header.created_at": "Created at",
 "data_collection.header.sub_data_count": "Sub data count",
