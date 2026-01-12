@@ -64,7 +64,7 @@ mixin DatabaseTableHelper {
         value REAL,
         dataCollectionRecordUId TEXT,
         uniteCode INTEGER,
-        uniteName TEXT,
+        uniteName TEXT
       )
     ''');
 
