@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:excel/excel.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +9,9 @@ import '../../../../data/entity/data_collection_record_entity.dart';
 import '../../../../services/database/app_database.dart';
 import 'base_data_query_widget.dart';
 import 'data_collection_detail_page.dart';
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 class DataCollectionWidget
     extends BaseDataQueryWidget<DataCollectionRecordEntity> {
@@ -93,13 +97,26 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
   List<CellValue> getExcelHeaders() {
     final lang = context.read<DownloadLanguageProvider>();
     return [
+      TextCellValue(lang.translate('data_collection.header.index')),
       TextCellValue(lang.translate('data_collection.header.device_name')),
-      TextCellValue(lang.translate('data_collection.header.material_name')),
       TextCellValue(lang.translate('data_collection.header.created_at')),
-      TextCellValue(lang.translate('data_collection.header.sub_data_count')),
       TextCellValue(lang.translate('data_collection.header.value')),
-      TextCellValue(lang.translate('data_collection.header.measure_time')),
+      TextCellValue(lang.translate('data_collection.header.material_name')),
+      TextCellValue(lang.translate('data_collection.header.unit')),
     ];
+  }
+
+  String _getMaterialName(
+      DownloadConfigProvider provider, int? mtCode, int? uniteCode) {
+    try {
+      if (mtCode == null || uniteCode == null) return '';
+      var device = provider.currentSettingsConfigData.deviceList
+          .firstWhere((element) => element.deviceCode == mtCode);
+      var unit = device.listUnit.firstWhere((u) => u.unitCode == uniteCode);
+      return unit.material;
+    } catch (e) {
+      return '';
+    }
   }
 
   @override
@@ -110,31 +127,225 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
     if (item.packets != null && item.packets!.isNotEmpty) {
       for (var packet in item.packets!) {
         rows.add([
+          IntCellValue(0), // Placeholder for index
           TextCellValue(
               downloadConfigProvider.getDeviceName(item.mtCode, item.mtName)),
+          TextCellValue(item.createDateTime?.toString().substring(0, 19) ?? ''),
+          TextCellValue(packet.value?.toString() ?? ''),
+          TextCellValue(_getMaterialName(
+              downloadConfigProvider, item.mtCode, item.uniteCode)),
           TextCellValue(downloadConfigProvider.getUniteName(
               item.mtCode, item.uniteCode, item.uniteName)),
-          TextCellValue(item.createDateTime?.toString().substring(0, 19) ?? ''),
-          TextCellValue(item.subDataCount.toString()),
-          TextCellValue(packet.value?.toString() ?? ''),
-          TextCellValue(
-              packet.createDateTime?.toString().substring(0, 19) ?? ''),
         ]);
       }
     } else {
       rows.add([
+        IntCellValue(0), // Placeholder
         TextCellValue(
             downloadConfigProvider.getDeviceName(item.mtCode, item.mtName)),
+        TextCellValue(item.createDateTime?.toString().substring(0, 19) ?? ''),
+        TextCellValue(''),
+        TextCellValue(_getMaterialName(
+            downloadConfigProvider, item.mtCode, item.uniteCode)),
         TextCellValue(downloadConfigProvider.getUniteName(
             item.mtCode, item.uniteCode, item.uniteName)),
-        TextCellValue(item.createDateTime?.toString().substring(0, 19) ?? ''),
-        TextCellValue(item.subDataCount.toString()),
-        TextCellValue(''),
-        TextCellValue(''),
       ]);
     }
 
     return rows;
+  }
+
+  @override
+  Future<void> exportToExcel(DownloadConfigProvider downloadConfigProvider,
+      {List<DataCollectionRecordEntity>? items}) async {
+    final exportList = items ?? dataList;
+    final lang = context.read<DownloadLanguageProvider>();
+    if (exportList.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(lang.translate('report.no_data_to_export'))),
+      );
+      return;
+    }
+
+    try {
+      var excel = Excel.createExcel();
+
+      // Delete default sheet if exists
+      if (excel.sheets.containsKey('Sheet1')) {
+        excel.delete('Sheet1');
+      }
+
+      // Group by mtCode and uniteCode
+      final Map<String, List<DataCollectionRecordEntity>> groupedData = {};
+      for (var item in exportList) {
+        final key = "${item.mtCode}_${item.uniteCode}";
+        groupedData.putIfAbsent(key, () => []).add(item);
+      }
+
+      int sheetIndex = 1;
+
+      for (var entry in groupedData.entries) {
+        final groupItems = entry.value;
+        if (groupItems.isEmpty) continue;
+
+        final firstItem = groupItems.first;
+        final date = firstItem.createDateTime ?? DateTime.now();
+        final dateStr =
+            "${date.year}${date.month.toString().padLeft(2, '0')}${date.day.toString().padLeft(2, '0')}";
+
+        // Sheet Name: (SheetIndex) + "_" + UnitCode + "_" + yyyyMMdd
+        final sheetName = "${sheetIndex}_${firstItem.uniteCode}_$dateStr";
+
+        Sheet sheetObject = excel[sheetName];
+
+        // Headers
+        sheetObject.appendRow(getExcelHeaders());
+
+        // Rows
+        int rowIndex = 1;
+        for (var item in groupItems) {
+          final rows = getExcelRowsForItem(item, downloadConfigProvider);
+          for (var row in rows) {
+            // Update Index (First column)
+            row[0] = IntCellValue(rowIndex++);
+            sheetObject.appendRow(row);
+          }
+        }
+        sheetIndex++;
+      }
+
+      final directory = await getApplicationDocumentsDirectory();
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final filePath =
+          '${directory.path}/${getExcelFileName()}_$timestamp.xlsx';
+
+      File(filePath)
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(excel.encode()!);
+
+      await Share.shareXFiles(
+        [XFile(filePath)],
+        subject: getRecordTypeText(),
+        text: lang
+            .translate('report.export_count_message')
+            .replaceFirst('{count}', '${exportList.length}'),
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(lang.translate('report.export_success'))),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${lang.translate('report.export_failed_prefix')}: $e',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Future<void> saveToExcel(DownloadConfigProvider downloadConfigProvider,
+      {List<DataCollectionRecordEntity>? items}) async {
+    final exportList = items ?? dataList;
+    final lang = context.read<DownloadLanguageProvider>();
+    if (exportList.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(lang.translate('report.no_data_to_export'))),
+      );
+      return;
+    }
+
+    try {
+      var excel = Excel.createExcel();
+
+      // Delete default sheet if exists
+      if (excel.sheets.containsKey('Sheet1')) {
+        excel.delete('Sheet1');
+      }
+
+      // Group by mtCode and uniteCode
+      final Map<String, List<DataCollectionRecordEntity>> groupedData = {};
+      for (var item in exportList) {
+        final key = "${item.mtCode}_${item.uniteCode}";
+        groupedData.putIfAbsent(key, () => []).add(item);
+      }
+
+      int sheetIndex = 1;
+
+      for (var entry in groupedData.entries) {
+        final groupItems = entry.value;
+        if (groupItems.isEmpty) continue;
+
+        final firstItem = groupItems.first;
+        final date = firstItem.createDateTime ?? DateTime.now();
+        final dateStr =
+            "${date.year}${date.month.toString().padLeft(2, '0')}${date.day.toString().padLeft(2, '0')}";
+
+        // Sheet Name: (SheetIndex) + "_" + UnitCode + "_" + yyyyMMdd
+        final sheetName = "${sheetIndex}_${firstItem.uniteCode}_$dateStr";
+
+        Sheet sheetObject = excel[sheetName];
+
+        // Headers
+        sheetObject.appendRow(getExcelHeaders());
+
+        // Rows
+        int rowIndex = 1;
+        for (var item in groupItems) {
+          final rows = getExcelRowsForItem(item, downloadConfigProvider);
+          for (var row in rows) {
+            // Update Index (First column)
+            row[0] = IntCellValue(rowIndex++);
+            sheetObject.appendRow(row);
+          }
+        }
+        sheetIndex++;
+      }
+
+      String? outputFile = await FilePicker.platform.saveFile(
+        dialogTitle: lang.translate('report.export'),
+        fileName: '${getExcelFileName()}.xlsx',
+        type: FileType.custom,
+        allowedExtensions: ['xlsx'],
+      );
+
+      if (outputFile == null) {
+        return;
+      }
+
+      if (!outputFile.toLowerCase().endsWith('.xlsx')) {
+        outputFile = '$outputFile.xlsx';
+      }
+
+      var fileBytes = excel.encode();
+      if (fileBytes != null) {
+        File(outputFile)
+          ..createSync(recursive: true)
+          ..writeAsBytesSync(fileBytes);
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(lang.translate('report.export_success'))),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${lang.translate('report.export_failed_prefix')}: $e',
+            ),
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _loadPacketsForRecord(DataCollectionRecordEntity item) async {
@@ -192,7 +403,8 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
               Navigator.pop(context);
             }
           },
-          onExport: () => exportToExcel(downloadConfigProvider, items: [item]),
+          onExport: () => saveToExcel(downloadConfigProvider, items: [item]),
+          onShare: () => exportToExcel(downloadConfigProvider, items: [item]),
           onPacketDelete: (packetUid) async {
             try {
               // 删除数据库记录
@@ -297,8 +509,11 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                   case 'view':
                     navigateToDetailPage(downloadConfigProvider, item);
                     break;
-                  case 'export':
+                  case 'share':
                     exportToExcel(downloadConfigProvider, items: [item]);
+                    break;
+                  case 'export':
+                    saveToExcel(downloadConfigProvider, items: [item]);
                     break;
                   case 'delete':
                     deleteSingleRecord(item);
@@ -313,6 +528,16 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                       const Icon(Icons.visibility, size: 18),
                       const SizedBox(width: 8),
                       Text(lang.translate('common.view_detail')),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'share',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.share, size: 18),
+                      const SizedBox(width: 8),
+                      Text(lang.translate('share')),
                     ],
                   ),
                 ),

@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 
 import '../../../config/download_language_provider.dart';
 
@@ -277,6 +278,72 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(lang.translate('report.export_success'))),
         );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${lang.translate('report.export_failed_prefix')}: $e',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> saveToExcel(DownloadConfigProvider downloadConfigProvider,
+      {List<T>? items}) async {
+    final exportList = items ?? dataList;
+    final lang = context.read<DownloadLanguageProvider>();
+    if (exportList.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(lang.translate('report.no_data_to_export'))),
+      );
+      return;
+    }
+
+    try {
+      var excel = Excel.createExcel();
+      Sheet sheetObject = excel[getExcelSheetName()];
+
+      sheetObject.appendRow(getExcelHeaders());
+
+      for (var item in exportList) {
+        final rows = getExcelRowsForItem(item, downloadConfigProvider);
+        for (var row in rows) {
+          sheetObject.appendRow(row);
+        }
+      }
+
+      String? outputFile = await FilePicker.platform.saveFile(
+        dialogTitle: lang.translate('report.export'),
+        fileName: '${getExcelFileName()}.xlsx',
+        type: FileType.custom,
+        allowedExtensions: ['xlsx'],
+      );
+
+      if (outputFile == null) {
+        // User canceled the picker
+        return;
+      }
+
+      // Ensure extension if not present (sometimes needed on some platforms, file_picker handles it well usually)
+      if (!outputFile.toLowerCase().endsWith('.xlsx')) {
+        outputFile = '$outputFile.xlsx';
+      }
+
+      var fileBytes = excel.encode();
+      if (fileBytes != null) {
+        File(outputFile)
+          ..createSync(recursive: true)
+          ..writeAsBytesSync(fileBytes);
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(lang.translate('report.export_success'))),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {

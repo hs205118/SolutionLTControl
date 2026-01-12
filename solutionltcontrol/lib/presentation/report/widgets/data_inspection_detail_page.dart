@@ -10,6 +10,7 @@ class DataInspectionDetailPage extends StatefulWidget {
   final DataInspectionRecordEntity record;
   final VoidCallback onDelete;
   final VoidCallback onExport;
+  final VoidCallback onShare;
   final Future<bool> Function(String) onPacketDelete;
 
   const DataInspectionDetailPage({
@@ -17,6 +18,7 @@ class DataInspectionDetailPage extends StatefulWidget {
     required this.record,
     required this.onDelete,
     required this.onExport,
+    required this.onShare,
     required this.onPacketDelete,
   });
 
@@ -43,6 +45,11 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
       appBar: AppBar(
         title: Text(lang.translate('data_inspection.detail_title')),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.share),
+            onPressed: widget.onShare,
+            tooltip: lang.translate('share'),
+          ),
           IconButton(
             icon: const Icon(Icons.download),
             onPressed: widget.onExport,

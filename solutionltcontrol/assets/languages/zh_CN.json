@@ -615,6 +615,7 @@
 "data_collection.sheet_name": "数据采集记录",
 "data_collection.record_type": "数据采集记录",
 "data_collection.header.device_name": "设备名称",
+"data_collection.header.index": "序号",
 "data_collection.header.material_name": "材料名称",
 "data_collection.header.created_at": "创建时间",
 "data_collection.header.sub_data_count": "子数据数量",

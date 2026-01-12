@@ -8,12 +8,14 @@ class RawDataRecordDetailPage extends StatelessWidget {
   final RawDataCollectionRecordEntity record;
   final VoidCallback onDelete;
   final VoidCallback onExport;
+  final VoidCallback onShare;
 
   const RawDataRecordDetailPage({
     super.key,
     required this.record,
     required this.onDelete,
     required this.onExport,
+    required this.onShare,
   });
 
   @override
@@ -26,8 +28,13 @@ class RawDataRecordDetailPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(lang.translate('raw_data_report.detail_title')), // 新增多语言键
+        title: Text(lang.translate('raw_data_report.detail_title')),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.share),
+            tooltip: lang.translate('share'),
+            onPressed: onShare,
+          ),
           IconButton(
             icon: const Icon(Icons.download),
             tooltip: lang.translate('report.export'),

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:excel/excel.dart';
 import 'package:path_provider/path_provider.dart';
@@ -169,7 +170,8 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
             await deleteSingleRecord(item);
             if (context.mounted) Navigator.pop(context);
           },
-          onExport: () => exportToTxt(downloadConfigProvider, items: [item]),
+          onExport: () => saveToTxt(downloadConfigProvider, items: [item]),
+          onShare: () => exportToTxt(downloadConfigProvider, items: [item]),
         ),
       ),
     );
@@ -191,27 +193,8 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
 
     try {
       // 构建 TXT 内容
-      final StringBuffer buffer = StringBuffer();
-
-      for (var item in exportList) {
-        // 添加记录头信息
-        buffer.writeln('========================================');
-        buffer.writeln(
-            '${lang.translate('raw_data_report.header.device_id')}: ${item.showName ?? item.uid}');
-        buffer.writeln(
-            '${lang.translate('raw_data_report.header.created_at')}: ${item.createDateTime?.toString().substring(0, 19) ?? ''}');
-        buffer.writeln(
-            '${lang.translate('raw_data_report.header.sub_data_count')}: ${item.subDataCount}');
-        buffer.writeln('----------------------------------------');
-
-        // 添加原始数据
-        if (item.packets != null && item.packets!.isNotEmpty) {
-          for (var packet in item.packets!) {
-            buffer.writeln(FormatUtils.bytesToAsciiString(packet.rawData));
-          }
-        }
-        buffer.writeln();
-      }
+      final buffer =
+          _generateTxtContent(downloadConfigProvider, exportList, lang);
 
       // 保存文件
       final directory = await getApplicationDocumentsDirectory();
@@ -248,12 +231,99 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
     }
   }
 
+  Future<void> saveToTxt(DownloadConfigProvider downloadConfigProvider,
+      {List<RawDataCollectionRecordEntity>? items}) async {
+    final exportList = items ?? dataList;
+    final lang = context.read<DownloadLanguageProvider>();
+
+    if (exportList.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(lang.translate('report.no_data_to_export'))),
+      );
+      return;
+    }
+
+    try {
+      // 构建 TXT 内容
+      final buffer =
+          _generateTxtContent(downloadConfigProvider, exportList, lang);
+
+      String? outputFile = await FilePicker.platform.saveFile(
+        dialogTitle: lang.translate('report.export'),
+        fileName: 'raw_data_${DateTime.now().millisecondsSinceEpoch}.txt',
+        type: FileType.custom,
+        allowedExtensions: ['txt'],
+      );
+
+      if (outputFile == null) {
+        return;
+      }
+
+      if (!outputFile.toLowerCase().endsWith('.txt')) {
+        outputFile = '$outputFile.txt';
+      }
+
+      final file = File(outputFile);
+      await file.writeAsString(buffer.toString(), flush: true);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(lang.translate('report.export_success'))),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${lang.translate('report.export_failed_prefix')}: $e',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  StringBuffer _generateTxtContent(
+      DownloadConfigProvider downloadConfigProvider,
+      List<RawDataCollectionRecordEntity> list,
+      DownloadLanguageProvider lang) {
+    final StringBuffer buffer = StringBuffer();
+
+    for (var item in list) {
+      // 添加记录头信息
+      buffer.writeln('========================================');
+      buffer.writeln(
+          '${lang.translate('raw_data_report.header.device_id')}: ${item.showName ?? item.uid}');
+      buffer.writeln(
+          '${lang.translate('raw_data_report.header.created_at')}: ${item.createDateTime?.toString().substring(0, 19) ?? ''}');
+      buffer.writeln(
+          '${lang.translate('raw_data_report.header.sub_data_count')}: ${item.subDataCount}');
+      buffer.writeln('----------------------------------------');
+
+      // 添加原始数据
+      if (item.packets != null && item.packets!.isNotEmpty) {
+        for (var packet in item.packets!) {
+          buffer.writeln(FormatUtils.bytesToAsciiString(packet.rawData));
+        }
+      }
+      buffer.writeln();
+    }
+    return buffer;
+  }
+
   /// 重写父类方法，使用 TXT 导出代替 Excel
   @override
   Future<void> exportToExcel(DownloadConfigProvider downloadConfigProvider,
       {List<RawDataCollectionRecordEntity>? items}) async {
     // 对于 raw_data，导出为 TXT 而不是 Excel
     await exportToTxt(downloadConfigProvider, items: items);
+  }
+
+  @override
+  Future<void> saveToExcel(DownloadConfigProvider downloadConfigProvider,
+      {List<RawDataCollectionRecordEntity>? items}) async {
+    await saveToTxt(downloadConfigProvider, items: items);
   }
 
   @override
@@ -285,6 +355,70 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
           item.showName ?? item.uid, // 新增多语言键
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
         ),
+        trailing: PopupMenuButton<String>(
+          icon: const Icon(Icons.more_vert, size: 20),
+          onSelected: (value) {
+            switch (value) {
+              case 'view':
+                navigateToDetailPage(downloadConfigProvider, item);
+                break;
+              case 'share':
+                exportToTxt(downloadConfigProvider, items: [item]);
+                break;
+              case 'export':
+                saveToTxt(downloadConfigProvider, items: [item]);
+                break;
+              case 'delete':
+                deleteSingleRecord(item);
+                break;
+            }
+          },
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: 'view',
+              child: Row(
+                children: [
+                  const Icon(Icons.visibility, size: 18),
+                  const SizedBox(width: 8),
+                  Text(lang.translate('common.view_detail')),
+                ],
+              ),
+            ),
+            PopupMenuItem(
+              value: 'share',
+              child: Row(
+                children: [
+                  const Icon(Icons.share, size: 18),
+                  const SizedBox(width: 8),
+                  Text(lang.translate('share')),
+                ],
+              ),
+            ),
+            PopupMenuItem(
+              value: 'export',
+              child: Row(
+                children: [
+                  const Icon(Icons.download, size: 18),
+                  const SizedBox(width: 8),
+                  Text(lang.translate('report.export')),
+                ],
+              ),
+            ),
+            PopupMenuItem(
+              value: 'delete',
+              child: Row(
+                children: [
+                  const Icon(Icons.delete, size: 18, color: Colors.red),
+                  const SizedBox(width: 8),
+                  Text(
+                    lang.translate('report.delete'),
+                    style: const TextStyle(color: Colors.red),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 8.0),
           child: Row(
@@ -309,40 +443,6 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
         onExpansionChanged: (expanded) async {
           if (expanded) await _loadPacketsForRecord(item);
         },
-        trailing: PopupMenuButton<String>(
-          icon: const Icon(Icons.more_vert, size: 20),
-          onSelected: (value) {
-            if (value == 'view')
-              navigateToDetailPage(downloadConfigProvider, item);
-            if (value == 'export')
-              exportToExcel(downloadConfigProvider, items: [item]);
-            if (value == 'delete') deleteSingleRecord(item);
-          },
-          itemBuilder: (context) => [
-            PopupMenuItem(
-                value: 'view',
-                child: Row(children: [
-                  const Icon(Icons.fullscreen, size: 18),
-                  const SizedBox(width: 8),
-                  Text(lang.translate('common.view_detail'))
-                ])),
-            PopupMenuItem(
-                value: 'export',
-                child: Row(children: [
-                  const Icon(Icons.download, size: 18),
-                  const SizedBox(width: 8),
-                  Text(lang.translate('report.export'))
-                ])),
-            PopupMenuItem(
-                value: 'delete',
-                child: Row(children: [
-                  const Icon(Icons.delete, size: 18, color: Colors.red),
-                  const SizedBox(width: 8),
-                  Text(lang.translate('report.delete'),
-                      style: const TextStyle(color: Colors.red))
-                ])),
-          ],
-        ),
         children: [
           if (isLoading)
             const Padding(

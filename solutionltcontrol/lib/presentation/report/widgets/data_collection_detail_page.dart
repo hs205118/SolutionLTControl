@@ -10,6 +10,7 @@ class DataCollectionDetailPage extends StatefulWidget {
   final Future<bool> Function(String) onPacketDelete;
   final Future<void> Function() onDelete;
   final VoidCallback onExport;
+  final VoidCallback onShare;
 
   const DataCollectionDetailPage({
     super.key,
@@ -17,6 +18,7 @@ class DataCollectionDetailPage extends StatefulWidget {
     required this.onPacketDelete,
     required this.onDelete,
     required this.onExport,
+    required this.onShare,
   });
 
   @override
@@ -44,6 +46,11 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
       appBar: AppBar(
         title: Text(lang.translate('data_collection.detail_title')),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.share),
+            tooltip: lang.translate('share'),
+            onPressed: widget.onShare,
+          ),
           IconButton(
             icon: const Icon(Icons.download),
             onPressed: widget.onExport,
