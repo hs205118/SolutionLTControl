@@ -15,8 +15,7 @@ namespace LTControlServer.Entity
     {
         public int? MtCode { get; set; }
         public string MtName { get; set; }
-        public int? UniteCode { get; set; }
-        public string UniteName { get; set; }
+        
         public string ShowName { get; set; }
 
 

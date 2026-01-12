@@ -9,5 +9,8 @@ namespace LTControlServer.Service.Dto
     public class DataCollectionPacketDto : DataBasePacketDto
     {
         public string DataCollectionRecordUId { get; set; } = string.Empty;
+
+        public int? UniteCode { get; set; }
+        public string UniteName { get; set; }
     }
 }
