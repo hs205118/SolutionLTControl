@@ -81,8 +81,6 @@ class DatabaseDataStorage implements BaseDataStorage {
             dataStatus: 0,
             mtCode: data.mtypeCode,
             mtName: data.deviceName,
-            uniteCode: data.dtypeCode,
-            uniteName: data.unitName,
             showName: data.showName);
         if (await _db.insertDataCollectionRecord(curRecord) <= 0) {
           return false;
@@ -93,10 +91,13 @@ class DatabaseDataStorage implements BaseDataStorage {
 
     //存在记录，则添加一条数据到数据库
     DataCollectionPacketEntity curPacket = DataCollectionPacketEntity(
-        dataCollectionRecordUId: data.deviceGroupId,
-        decimalPlaces: data.nDecimalPlaces,
-        value: data.dValue,
-        version: 0);
+      dataCollectionRecordUId: data.deviceGroupId,
+      decimalPlaces: data.nDecimalPlaces,
+      value: data.dValue,
+      version: 0,
+      uniteCode: data.dtypeCode,
+      uniteName: data.unitName,
+    );
     //异步方式
     return await _db.insertDataCollectionPacket(curPacket) > 0;
   }

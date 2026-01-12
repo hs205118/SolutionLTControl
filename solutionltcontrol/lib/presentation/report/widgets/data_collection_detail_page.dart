@@ -39,8 +39,14 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
   Widget build(BuildContext context) {
     final lang = context.watch<DownloadLanguageProvider>();
     final downloadConfigProvider = context.read<DownloadConfigProvider>();
-    final strUnitName = downloadConfigProvider.getUniteName(
-        _record.mtCode, _record.uniteCode, _record.uniteName);
+
+    // 获取基本信息显示的单位名称（优先取第一个数据包的单位）
+    String strUnitName = '';
+    if (_record.packets != null && _record.packets!.isNotEmpty) {
+      final firstPacket = _record.packets!.first;
+      strUnitName = downloadConfigProvider.getUniteName(
+          _record.mtCode, firstPacket.uniteCode, firstPacket.uniteName);
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -109,6 +115,8 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
                 itemCount: _record.packets!.length,
                 itemBuilder: (context, index) {
                   final packet = _record.packets![index];
+                  final packetUnitName = downloadConfigProvider.getUniteName(
+                      _record.mtCode, packet.uniteCode, packet.uniteName);
                   return Card(
                     margin: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
@@ -131,7 +139,7 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
                         children: [
                           Expanded(
                             child: Text(
-                              strUnitName,
+                              packetUnitName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 13),

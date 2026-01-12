@@ -4,8 +4,6 @@ import 'data_collection_packet_entity.dart';
 class DataCollectionRecordEntity extends DataBaseRecordEntity {
   int? mtCode;
   String? mtName;
-  int? uniteCode;
-  String? uniteName;
   String? showName;
 
   List<DataCollectionPacketEntity>? packets;
@@ -21,8 +19,6 @@ class DataCollectionRecordEntity extends DataBaseRecordEntity {
       super.syncStatus,
       this.mtCode,
       this.mtName,
-      this.uniteCode,
-      this.uniteName,
       this.showName});
 
   @override
@@ -31,8 +27,6 @@ class DataCollectionRecordEntity extends DataBaseRecordEntity {
       ...super.toMap(bDb),
       'mtCode': mtCode,
       'mtName': mtName,
-      'uniteCode': uniteCode,
-      'uniteName': uniteName,
       'showName': showName,
       if (!bDb) 'packets': packets?.map((p) => p.toMap(bDb)).toList(),
     };
@@ -43,8 +37,7 @@ class DataCollectionRecordEntity extends DataBaseRecordEntity {
     super.fromMap(map);
     mtCode = parseIntFromDynamic(getMapValue(map, 'mtCode'));
     mtName = getMapValue(map, 'mtName');
-    uniteCode = parseIntFromDynamic(getMapValue(map, 'uniteCode'));
-    uniteName = getMapValue(map, 'uniteName');
+
     showName = getMapValue(map, 'showName');
   }
 
