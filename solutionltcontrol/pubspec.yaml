@@ -65,6 +65,7 @@ dependencies:
   
   # 文件操作
   path_provider: ^2.1.1
+  file_picker: ^8.1.4
   
   # 分享功能（可选）
   share_plus: ^7.2.1
