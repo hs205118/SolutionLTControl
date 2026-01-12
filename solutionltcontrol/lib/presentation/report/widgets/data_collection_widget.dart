@@ -167,18 +167,22 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
       return;
     }
 
+    // 确保加载子数据
+    for (var item in exportList) {
+      if (item.packets == null) {
+        try {
+          item.packets = await _database.getDataCollectionPacketsById(item.uid);
+        } catch (_) {}
+      }
+    }
+
     try {
       var excel = Excel.createExcel();
 
-      // Delete default sheet if exists
-      if (excel.sheets.containsKey('Sheet1')) {
-        excel.delete('Sheet1');
-      }
-
-      // Group by mtCode and uniteCode
+      // Group by uniteCode
       final Map<String, List<DataCollectionRecordEntity>> groupedData = {};
       for (var item in exportList) {
-        final key = "${item.mtCode}_${item.uniteCode}";
+        final key = "${item.uniteCode}";
         groupedData.putIfAbsent(key, () => []).add(item);
       }
 
@@ -212,6 +216,11 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
           }
         }
         sheetIndex++;
+      }
+
+      // Delete default sheet if exists and we have other sheets
+      if (excel.sheets.length > 1 && excel.sheets.containsKey('Sheet1')) {
+        excel.delete('Sheet1');
       }
 
       final directory = await getApplicationDocumentsDirectory();
@@ -261,18 +270,22 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
       return;
     }
 
+    // 确保加载子数据
+    for (var item in exportList) {
+      if (item.packets == null) {
+        try {
+          item.packets = await _database.getDataCollectionPacketsById(item.uid);
+        } catch (_) {}
+      }
+    }
+
     try {
       var excel = Excel.createExcel();
 
-      // Delete default sheet if exists
-      if (excel.sheets.containsKey('Sheet1')) {
-        excel.delete('Sheet1');
-      }
-
-      // Group by mtCode and uniteCode
+      // Group by uniteCode
       final Map<String, List<DataCollectionRecordEntity>> groupedData = {};
       for (var item in exportList) {
-        final key = "${item.mtCode}_${item.uniteCode}";
+        final key = "${item.uniteCode}";
         groupedData.putIfAbsent(key, () => []).add(item);
       }
 
@@ -306,6 +319,11 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
           }
         }
         sheetIndex++;
+      }
+
+      // Delete default sheet if exists and we have other sheets
+      if (excel.sheets.length > 1 && excel.sheets.containsKey('Sheet1')) {
+        excel.delete('Sheet1');
       }
 
       String? outputFile = await FilePicker.platform.saveFile(

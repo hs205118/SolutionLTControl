@@ -191,6 +191,16 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
       return;
     }
 
+    // 确保加载数据包
+    for (var item in exportList) {
+      if (item.packets == null) {
+        try {
+          item.packets =
+              await _database.getRawDataCollectionPacketsById(item.uid);
+        } catch (_) {}
+      }
+    }
+
     try {
       // 构建 TXT 内容
       final buffer =
@@ -241,6 +251,16 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
         SnackBar(content: Text(lang.translate('report.no_data_to_export'))),
       );
       return;
+    }
+
+    // 确保加载数据包
+    for (var item in exportList) {
+      if (item.packets == null) {
+        try {
+          item.packets =
+              await _database.getRawDataCollectionPacketsById(item.uid);
+        } catch (_) {}
+      }
     }
 
     try {

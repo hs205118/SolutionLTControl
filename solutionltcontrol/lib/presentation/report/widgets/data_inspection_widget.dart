@@ -2,6 +2,10 @@
 import 'package:flutter/material.dart';
 import 'package:excel/excel.dart';
 import 'package:provider/provider.dart';
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
@@ -236,6 +240,149 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
       setState(() {
         _loadingRecordIds.remove(item.uid);
       });
+    }
+  }
+
+  @override
+  Future<void> exportToExcel(DownloadConfigProvider downloadConfigProvider,
+      {List<DataInspectionRecordEntity>? items}) async {
+    final exportList = items ?? dataList;
+    final lang = context.read<DownloadLanguageProvider>();
+    if (exportList.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(lang.translate('report.no_data_to_export'))),
+      );
+      return;
+    }
+
+    // 确保加载数据点
+    for (var item in exportList) {
+      if (item.points == null) {
+        try {
+          item.points = await _database.getDataInspectionPointsById(item.uid);
+        } catch (_) {}
+      }
+    }
+
+    try {
+      var excel = Excel.createExcel();
+      Sheet sheetObject = excel[getExcelSheetName()];
+
+      sheetObject.appendRow(getExcelHeaders());
+
+      for (var item in exportList) {
+        final rows = getExcelRowsForItem(item, downloadConfigProvider);
+        for (var row in rows) {
+          sheetObject.appendRow(row);
+        }
+      }
+
+      final directory = await getApplicationDocumentsDirectory();
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final filePath =
+          '${directory.path}/${getExcelFileName()}_$timestamp.xlsx';
+
+      File(filePath)
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(excel.encode()!);
+
+      await Share.shareXFiles(
+        [XFile(filePath)],
+        subject: getRecordTypeText(),
+        text: lang
+            .translate('report.export_count_message')
+            .replaceFirst('{count}', '${exportList.length}'),
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(lang.translate('report.export_success'))),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${lang.translate('report.export_failed_prefix')}: $e',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Future<void> saveToExcel(DownloadConfigProvider downloadConfigProvider,
+      {List<DataInspectionRecordEntity>? items}) async {
+    final exportList = items ?? dataList;
+    final lang = context.read<DownloadLanguageProvider>();
+    if (exportList.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(lang.translate('report.no_data_to_export'))),
+      );
+      return;
+    }
+
+    // 确保加载数据点
+    for (var item in exportList) {
+      if (item.points == null) {
+        try {
+          item.points = await _database.getDataInspectionPointsById(item.uid);
+        } catch (_) {}
+      }
+    }
+
+    try {
+      String? outputFile = await FilePicker.platform.saveFile(
+        dialogTitle: lang.translate('report.export_data'),
+        fileName:
+            '${getExcelFileName()}_${DateTime.now().millisecondsSinceEpoch}.xlsx',
+        type: FileType.custom,
+        allowedExtensions: ['xlsx'],
+      );
+
+      if (outputFile == null) {
+        // User canceled
+        return;
+      }
+
+      // FilePicker saveFile might return a path without extension on some platforms, ensure it has it
+      if (!outputFile.toLowerCase().endsWith('.xlsx')) {
+        outputFile = '$outputFile.xlsx';
+      }
+
+      var excel = Excel.createExcel();
+      Sheet sheetObject = excel[getExcelSheetName()];
+
+      sheetObject.appendRow(getExcelHeaders());
+
+      for (var item in exportList) {
+        final rows = getExcelRowsForItem(item, downloadConfigProvider);
+        for (var row in rows) {
+          sheetObject.appendRow(row);
+        }
+      }
+
+      File(outputFile)
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(excel.encode()!);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(lang.translate('report.export_success'))),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${lang.translate('report.export_failed_prefix')}: $e',
+            ),
+          ),
+        );
+      }
     }
   }
 
