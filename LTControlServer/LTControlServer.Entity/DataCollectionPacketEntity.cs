@@ -13,6 +13,9 @@ namespace LTControlServer.Entity
     {
         public string DataCollectionRecordUId { get; set; } = string.Empty;
 
+        public int? UniteCode { get; set; }
+        public string UniteName { get; set; }
+
         // 导航属性
         //public virtual DataCollectionRecordEntity DataCollectionRecord { get; set; }
 
