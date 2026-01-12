@@ -2,6 +2,8 @@ import 'data_base_packet_entity.dart';
 
 class DataCollectionPacketEntity extends DataBasePacketEntity {
   String? dataCollectionRecordUId;
+  int? uniteCode;
+  String? uniteName;
 
   DataCollectionPacketEntity({
     super.uid,
@@ -12,6 +14,8 @@ class DataCollectionPacketEntity extends DataBasePacketEntity {
     super.decimalPlaces,
     super.value,
     this.dataCollectionRecordUId,
+    this.uniteCode,
+    this.uniteName,
   });
 
   @override
@@ -19,6 +23,8 @@ class DataCollectionPacketEntity extends DataBasePacketEntity {
     return {
       ...super.toMap(bDb),
       'dataCollectionRecordUId': dataCollectionRecordUId,
+      'uniteCode': uniteCode,
+      'uniteName': uniteName,
     };
   }
 
@@ -26,6 +32,8 @@ class DataCollectionPacketEntity extends DataBasePacketEntity {
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
     dataCollectionRecordUId = getMapValue(map, 'dataCollectionRecordUId');
+    uniteCode = parseIntFromDynamic(getMapValue(map, 'uniteCode'));
+    uniteName = getMapValue(map, 'uniteName');
   }
 
   factory DataCollectionPacketEntity.fromMap(Map<String, dynamic> map) {

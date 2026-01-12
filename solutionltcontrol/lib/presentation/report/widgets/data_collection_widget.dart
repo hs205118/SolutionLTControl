@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/data/entity/data_collection_packet_entity.dart';
 import '../../../../data/entity/data_collection_record_entity.dart';
 import '../../../../services/database/app_database.dart';
 import 'base_data_query_widget.dart';
@@ -122,6 +123,8 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
   @override
   List<List<CellValue>> getExcelRowsForItem(DataCollectionRecordEntity item,
       DownloadConfigProvider downloadConfigProvider) {
+    // Note: This method is kept for compatibility but the main export logic
+    // uses manual row generation to handle packet-level grouping.
     final rows = <List<CellValue>>[];
 
     if (item.packets != null && item.packets!.isNotEmpty) {
@@ -133,9 +136,9 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
           TextCellValue(item.createDateTime?.toString().substring(0, 19) ?? ''),
           TextCellValue(packet.value?.toString() ?? ''),
           TextCellValue(_getMaterialName(
-              downloadConfigProvider, item.mtCode, item.uniteCode)),
+              downloadConfigProvider, item.mtCode, packet.uniteCode)),
           TextCellValue(downloadConfigProvider.getUniteName(
-              item.mtCode, item.uniteCode, item.uniteName)),
+              item.mtCode, packet.uniteCode, packet.uniteName)),
         ]);
       }
     } else {
@@ -145,10 +148,8 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
             downloadConfigProvider.getDeviceName(item.mtCode, item.mtName)),
         TextCellValue(item.createDateTime?.toString().substring(0, 19) ?? ''),
         TextCellValue(''),
-        TextCellValue(_getMaterialName(
-            downloadConfigProvider, item.mtCode, item.uniteCode)),
-        TextCellValue(downloadConfigProvider.getUniteName(
-            item.mtCode, item.uniteCode, item.uniteName)),
+        TextCellValue(''),
+        TextCellValue(''),
       ]);
     }
 
@@ -179,11 +180,19 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
     try {
       var excel = Excel.createExcel();
 
-      // Group by uniteCode
-      final Map<String, List<DataCollectionRecordEntity>> groupedData = {};
+      // Group by uniteCode at PACKET level
+      // Map<uniteCode, List<{record, packet}>>
+      final Map<String, List<Map<String, dynamic>>> groupedData = {};
+
       for (var item in exportList) {
-        final key = "${item.uniteCode}";
-        groupedData.putIfAbsent(key, () => []).add(item);
+        if (item.packets != null && item.packets!.isNotEmpty) {
+          for (var packet in item.packets!) {
+            final key = "${packet.uniteCode}";
+            groupedData
+                .putIfAbsent(key, () => [])
+                .add({'record': item, 'packet': packet});
+          }
+        }
       }
 
       int sheetIndex = 1;
@@ -192,13 +201,19 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
         final groupItems = entry.value;
         if (groupItems.isEmpty) continue;
 
-        final firstItem = groupItems.first;
-        final date = firstItem.createDateTime ?? DateTime.now();
+        // Get info from first item in group
+        final firstPacket =
+            groupItems.first['packet'] as DataCollectionPacketEntity;
+
+        // Find a record creation time for the sheet name (using the first record in the group)
+        final firstRecord =
+            groupItems.first['record'] as DataCollectionRecordEntity;
+        final date = firstRecord.createDateTime ?? DateTime.now();
         final dateStr =
             "${date.year}${date.month.toString().padLeft(2, '0')}${date.day.toString().padLeft(2, '0')}";
 
         // Sheet Name: (SheetIndex) + "_" + UnitCode + "_" + yyyyMMdd
-        final sheetName = "${sheetIndex}_${firstItem.uniteCode}_$dateStr";
+        final sheetName = "${sheetIndex}_${firstPacket.uniteCode}_$dateStr";
 
         Sheet sheetObject = excel[sheetName];
 
@@ -207,13 +222,24 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
 
         // Rows
         int rowIndex = 1;
-        for (var item in groupItems) {
-          final rows = getExcelRowsForItem(item, downloadConfigProvider);
-          for (var row in rows) {
-            // Update Index (First column)
-            row[0] = IntCellValue(rowIndex++);
-            sheetObject.appendRow(row);
-          }
+        for (var pair in groupItems) {
+          final item = pair['record'] as DataCollectionRecordEntity;
+          final packet = pair['packet'] as DataCollectionPacketEntity;
+
+          final row = [
+            IntCellValue(rowIndex++),
+            TextCellValue(
+                downloadConfigProvider.getDeviceName(item.mtCode, item.mtName)),
+            TextCellValue(
+                item.createDateTime?.toString().substring(0, 19) ?? ''),
+            TextCellValue(packet.value?.toString() ?? ''),
+            TextCellValue(_getMaterialName(
+                downloadConfigProvider, item.mtCode, packet.uniteCode)),
+            TextCellValue(downloadConfigProvider.getUniteName(
+                item.mtCode, packet.uniteCode, packet.uniteName)),
+          ];
+
+          sheetObject.appendRow(row);
         }
         sheetIndex++;
       }
@@ -282,11 +308,18 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
     try {
       var excel = Excel.createExcel();
 
-      // Group by uniteCode
-      final Map<String, List<DataCollectionRecordEntity>> groupedData = {};
+      // Group by uniteCode at PACKET level
+      final Map<String, List<Map<String, dynamic>>> groupedData = {};
+
       for (var item in exportList) {
-        final key = "${item.uniteCode}";
-        groupedData.putIfAbsent(key, () => []).add(item);
+        if (item.packets != null && item.packets!.isNotEmpty) {
+          for (var packet in item.packets!) {
+            final key = "${packet.uniteCode}";
+            groupedData
+                .putIfAbsent(key, () => [])
+                .add({'record': item, 'packet': packet});
+          }
+        }
       }
 
       int sheetIndex = 1;
@@ -295,13 +328,17 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
         final groupItems = entry.value;
         if (groupItems.isEmpty) continue;
 
-        final firstItem = groupItems.first;
-        final date = firstItem.createDateTime ?? DateTime.now();
+        final firstPacket =
+            groupItems.first['packet'] as DataCollectionPacketEntity;
+
+        final firstRecord =
+            groupItems.first['record'] as DataCollectionRecordEntity;
+        final date = firstRecord.createDateTime ?? DateTime.now();
         final dateStr =
             "${date.year}${date.month.toString().padLeft(2, '0')}${date.day.toString().padLeft(2, '0')}";
 
         // Sheet Name: (SheetIndex) + "_" + UnitCode + "_" + yyyyMMdd
-        final sheetName = "${sheetIndex}_${firstItem.uniteCode}_$dateStr";
+        final sheetName = "${sheetIndex}_${firstPacket.uniteCode}_$dateStr";
 
         Sheet sheetObject = excel[sheetName];
 
@@ -310,13 +347,24 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
 
         // Rows
         int rowIndex = 1;
-        for (var item in groupItems) {
-          final rows = getExcelRowsForItem(item, downloadConfigProvider);
-          for (var row in rows) {
-            // Update Index (First column)
-            row[0] = IntCellValue(rowIndex++);
-            sheetObject.appendRow(row);
-          }
+        for (var pair in groupItems) {
+          final item = pair['record'] as DataCollectionRecordEntity;
+          final packet = pair['packet'] as DataCollectionPacketEntity;
+
+          final row = [
+            IntCellValue(rowIndex++),
+            TextCellValue(
+                downloadConfigProvider.getDeviceName(item.mtCode, item.mtName)),
+            TextCellValue(
+                item.createDateTime?.toString().substring(0, 19) ?? ''),
+            TextCellValue(packet.value?.toString() ?? ''),
+            TextCellValue(_getMaterialName(
+                downloadConfigProvider, item.mtCode, packet.uniteCode)),
+            TextCellValue(downloadConfigProvider.getUniteName(
+                item.mtCode, packet.uniteCode, packet.uniteName)),
+          ];
+
+          sheetObject.appendRow(row);
         }
         sheetIndex++;
       }
@@ -606,10 +654,18 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                 children: [
                   const Icon(Icons.category, size: 14),
                   const SizedBox(width: 4),
-                  Text(
-                      downloadConfigProvider.getUniteName(
-                          item.mtCode, item.uniteCode, item.uniteName),
-                      style: const TextStyle(fontSize: 12)),
+                  // Try to show unit name from first packet if available
+                  if (item.packets != null && item.packets!.isNotEmpty)
+                    Text(
+                        downloadConfigProvider.getUniteName(
+                            item.mtCode,
+                            item.packets!.first.uniteCode,
+                            item.packets!.first.uniteName),
+                        style: const TextStyle(fontSize: 12))
+                  else
+                    // Fallback or empty if packets not loaded
+                    const Text('', style: TextStyle(fontSize: 12)),
+
                   const SizedBox(width: 16),
                   Chip(
                     label: Text(
