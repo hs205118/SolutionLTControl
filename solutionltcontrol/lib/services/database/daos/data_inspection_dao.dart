@@ -412,21 +412,56 @@ mixin DataInspectionDaoMixin on DatabaseBase
     return Sqflite.firstIntValue(result) ?? 0;
   }
 
-  /// 获取巡检测试点数据
+  /// 获取巡检测试点数据（优化：批量加载及其Packets）
   Future<List<DataInspectionPointEntity>> getDataInspectionPointsById(
       String strId) async {
+    // 1. 获取所有points
     var vPoints = await getDataInspectionPoints(
       where:
           'dataInspectionRecordUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
       whereArgs: [strId],
     );
-    for (var point in vPoints) {
-      point.packets = await getDataInspectionPackets(
-        where:
-            'dataInspectionPointUId = ? AND (isDeleted IS NULL OR isDeleted = 0)',
-        whereArgs: [point.uid],
-      );
+
+    if (vPoints.isEmpty) {
+      return [];
     }
+
+    // 2. 批量获取所有packets
+    // 提取所有 point UIDs
+    final pointUids = vPoints.map((p) => p.uid).toList();
+    if (pointUids.isNotEmpty) {
+      final pointPlaceholders = List.filled(pointUids.length, '?').join(',');
+
+      // 使用 query 直接查询以支持 orderBy
+      final packetMaps = await query(
+        'DataInspectionPacket',
+        where:
+            'dataInspectionPointUId IN ($pointPlaceholders) AND (isDeleted IS NULL OR isDeleted = 0)',
+        whereArgs: pointUids,
+        orderBy: 'createDateTime ASC',
+      );
+
+      final packets =
+          packetMaps.map((m) => DataInspectionPacketEntity.fromMap(m)).toList();
+
+      // 3. 将 packets 分组并分配给 points
+      final packetMap = <String, List<DataInspectionPacketEntity>>{};
+      for (var packet in packets) {
+        final pUid = packet.dataInspectionPointUId;
+        if (pUid != null) {
+          packetMap.putIfAbsent(pUid, () => []).add(packet);
+        }
+      }
+
+      for (var point in vPoints) {
+        point.packets = packetMap[point.uid] ?? [];
+      }
+    } else {
+      for (var point in vPoints) {
+        point.packets = [];
+      }
+    }
+
     return vPoints;
   }
 
