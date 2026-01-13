@@ -10,8 +10,10 @@ import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/data/entity/data_inspection_point_entity.dart';
+import 'package:open_filex/open_filex.dart';
 import '../../../../data/entity/data_inspection_record_entity.dart';
 import '../../../../services/database/app_database.dart';
+import '../../../../services/export/word_export_service.dart';
 import 'base_data_query_widget.dart';
 import 'data_inspection_detail_page.dart';
 
@@ -386,6 +388,181 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
     }
   }
 
+  /// 导出到Word文档
+  Future<void> exportToWord(DownloadConfigProvider downloadConfigProvider,
+      {List<DataInspectionRecordEntity>? items}) async {
+    final exportList = items ?? dataList;
+    final lang = context.read<DownloadLanguageProvider>();
+
+    if (exportList.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(lang.translate('report.no_data_to_export'))),
+      );
+      return;
+    }
+
+    // 确保加载数据点
+    for (var item in exportList) {
+      if (item.points == null) {
+        try {
+          item.points = await _database.getDataInspectionPointsById(item.uid);
+        } catch (_) {}
+      }
+    }
+
+    try {
+      // 显示导出中提示
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(lang.translate('report.exporting_word')),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+
+      final File file;
+      if (exportList.length == 1) {
+        // 单个记录
+        file = await WordExportService.exportInspectionToWord(
+          exportList[0],
+          downloadConfigProvider,
+          lang,
+        );
+      } else {
+        // 多个记录
+        file = await WordExportService.exportMultipleInspectionsToWord(
+          exportList,
+          downloadConfigProvider,
+          lang,
+        );
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(lang.translate('report.export_word_success')),
+            action: SnackBarAction(
+              label: lang.translate('report.open_file'),
+              onPressed: () {
+                OpenFilex.open(file.path);
+              },
+            ),
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${lang.translate('report.export_word_failed')}: $e',
+            ),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    }
+  }
+
+  /// 保存到Word文档（选择保存位置）
+  Future<void> saveToWord(DownloadConfigProvider downloadConfigProvider,
+      {List<DataInspectionRecordEntity>? items}) async {
+    final exportList = items ?? dataList;
+    final lang = context.read<DownloadLanguageProvider>();
+
+    if (exportList.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(lang.translate('report.no_data_to_export'))),
+      );
+      return;
+    }
+
+    // 确保加载数据点
+    for (var item in exportList) {
+      if (item.points == null) {
+        try {
+          item.points = await _database.getDataInspectionPointsById(item.uid);
+        } catch (_) {}
+      }
+    }
+
+    try {
+      String? outputFile = await FilePicker.platform.saveFile(
+        dialogTitle: lang.translate('report.export_word'),
+        fileName: exportList.length == 1
+            ? '${exportList[0].inspectionName ?? 'inspection'}_${DateTime.now().millisecondsSinceEpoch}.doc'
+            : 'inspections_${DateTime.now().millisecondsSinceEpoch}.doc',
+        type: FileType.custom,
+        allowedExtensions: ['doc', 'docx'],
+      );
+
+      if (outputFile == null) {
+        // User canceled
+        return;
+      }
+
+      // Ensure .doc extension
+      if (!outputFile.toLowerCase().endsWith('.doc') &&
+          !outputFile.toLowerCase().endsWith('.docx')) {
+        outputFile = '$outputFile.doc';
+      }
+
+      // 生成临时Word文件
+      final File tempFile;
+      if (exportList.length == 1) {
+        tempFile = await WordExportService.exportInspectionToWord(
+          exportList[0],
+          downloadConfigProvider,
+          lang,
+        );
+      } else {
+        tempFile = await WordExportService.exportMultipleInspectionsToWord(
+          exportList,
+          downloadConfigProvider,
+          lang,
+        );
+      }
+
+      // 复制到用户选择的位置
+      await tempFile.copy(outputFile);
+
+      // 删除临时文件
+      try {
+        await tempFile.delete();
+      } catch (_) {}
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(lang.translate('report.export_word_success')),
+            action: SnackBarAction(
+              label: lang.translate('report.open_file'),
+              onPressed: () {
+                OpenFilex.open(outputFile!);
+              },
+            ),
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${lang.translate('report.export_word_failed')}: $e',
+            ),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    }
+  }
+
   @override
   void navigateToDetailPage(DownloadConfigProvider downloadConfigProvider,
       DataInspectionRecordEntity item) async {
@@ -517,6 +694,9 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                   case 'export':
                     saveToExcel(downloadConfigProvider, items: [item]);
                     break;
+                  case 'export_word':
+                    saveToWord(downloadConfigProvider, items: [item]);
+                    break;
                   case 'delete':
                     deleteSingleRecord(item);
                     break;
@@ -550,6 +730,16 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                       const Icon(Icons.download, size: 18),
                       const SizedBox(width: 8),
                       Text(lang.translate('report.export')),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'export_word',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.article, size: 18),
+                      const SizedBox(width: 8),
+                      Text(lang.translate('report.export_word')),
                     ],
                   ),
                 ),
