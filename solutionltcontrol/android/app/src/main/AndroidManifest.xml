@@ -29,7 +29,7 @@
         android:required="true" />
 
     <application
-        android:label="solutionltcontrol"
+        android:label="Meter Helper"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

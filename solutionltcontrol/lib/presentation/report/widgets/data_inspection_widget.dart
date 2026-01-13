@@ -692,7 +692,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                     exportToExcel(downloadConfigProvider, items: [item]);
                     break;
                   case 'export':
-                    saveToExcel(downloadConfigProvider, items: [item]);
+                    saveToWord(downloadConfigProvider, items: [item]);
                     break;
                   case 'export_word':
                     saveToWord(downloadConfigProvider, items: [item]);
@@ -733,6 +733,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                     ],
                   ),
                 ),
+                /*
                 PopupMenuItem(
                   value: 'export_word',
                   child: Row(
@@ -743,6 +744,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                     ],
                   ),
                 ),
+                */
                 PopupMenuItem(
                   value: 'delete',
                   child: Row(
