@@ -92,7 +92,7 @@ class WordExportService {
     // 标题
     final title = record.inspectionName ??
         langProvider.translate('data_inspection.unnamed_inspection');
-    buffer.write('<div class="title">${_escapeHtml(title)}</div>');
+    //buffer.write('<div class="title">${_escapeHtml(title)}</div>');
 
     // 基本信息表格（照片 + 信息）
     buffer.write(_generateBasicInfoHtml(record, langProvider));
@@ -123,7 +123,8 @@ class WordExportService {
       buffer.write(
           '<img src="data:image/jpeg;base64,$base64Image" width="150" style="width: 150px; height: auto;">');
     } else {
-      buffer.write('无照片');
+      //无照片
+      buffer.write('');
     }
     buffer.write('</td>');
 

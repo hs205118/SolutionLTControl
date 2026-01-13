@@ -24,7 +24,7 @@ th {
 }
 .title {
   text-align: center;
-  font-size: 20pt;
+  font-size: 16pt;
   font-weight: bold;
   margin: 20px 0;
 }
