@@ -677,6 +677,11 @@
 "data_inspection.unnamed_inspection": "Untitled inspection",
 "data_inspection.unnamed_point": "Untitled point",
 
+"report.export_word": "Export Word",
+"report.exporting_word": "Exporting Word document...",
+"report.export_word_success": "Word document exported successfully",
+"report.export_word_failed": "Failed to export Word document",
+"report.open_file": "Open File",
 
 
 "page_report_report_page":"report_page start",

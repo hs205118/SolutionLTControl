@@ -671,6 +671,11 @@
 "data_inspection.unnamed_inspection": "未命名巡检",
 "data_inspection.unnamed_point": "未命名测试点",
 
+"report.export_word": "导出Word",
+"report.exporting_word": "正在导出Word文档...",
+"report.export_word_success": "Word文档导出成功",
+"report.export_word_failed": "Word文档导出失败",
+"report.open_file": "打开文件",
 
 
 "page_report_report_page":"report_page start",
