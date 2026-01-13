@@ -47,7 +47,7 @@
 "logout_message": "Do you want to sign out?",
 "confirm": "OK",
 "cancel": "Cancel",
-"app_name": "SolutionLTControl",
+"app_name": "Meter Helper",
 "features_desc": "Features:User sign-in\nData collection\nInspection\nMulti-language\nTheme switching",
 "limit_inspection_shutdown": "Inspection in progress, unable to close",
 "limit_inspection_logout": "Inspection in progress, unable to exit",
