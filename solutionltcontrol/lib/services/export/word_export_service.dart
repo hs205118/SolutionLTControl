@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:convert';
 import 'package:path_provider/path_provider.dart';
 import 'package:intl/intl.dart';
+import 'word_style_manager.dart';
 import '../../data/entity/data_inspection_record_entity.dart';
 import '../../config/download_config_provider.dart';
 import '../../config/download_language_provider.dart';
@@ -64,60 +65,7 @@ class WordExportService {
     final buffer = StringBuffer();
 
     // HTML文档头部，使用MIME类型让Word识别
-    buffer.write('''
-<html xmlns:o='urn:schemas-microsoft-com:office:office' 
-      xmlns:w='urn:schemas-microsoft-com:office:word' 
-      xmlns='http://www.w3.org/TR/REC-html40'>
-<head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-<title>巡检报告</title>
-<style>
-body {
-  font-family: "Microsoft YaHei", "SimSun", Arial, sans-serif;
-  font-size: 12pt;
-}
-table {
-  border-collapse: collapse;
-  width: 100%;
-  margin: 10px 0;
-}
-td, th {
-  border: 1px solid #000;
-  padding: 8px;
-  vertical-align: middle;
-}
-th {
-  background-color: #D3D3D3;
-  font-weight: bold;
-  text-align: center;
-}
-.title {
-  text-align: center;
-  font-size: 20pt;
-  font-weight: bold;
-  margin: 20px 0;
-}
-.label-cell {
-  background-color: #F0F0F0;
-  font-weight: bold;
-  width: 25%;
-}
-.photo-cell {
-  width: 20%;
-  text-align: center;
-  vertical-align: middle;
-}
-.center {
-  text-align: center;
-}
-.page-break {
-  page-break-after: always;
-}
-</style>
-</head>
-<body>
-''');
+    buffer.write(WordStyleManager.documentHeader);
 
     for (int i = 0; i < records.length; i++) {
       buffer
@@ -125,11 +73,11 @@ th {
 
       // 添加分页符（除了最后一条）
       if (i < records.length - 1) {
-        buffer.write('<div class="page-break"></div>');
+        buffer.write(WordStyleManager.pageBreak);
       }
     }
 
-    buffer.write('</body></html>');
+    buffer.write(WordStyleManager.documentFooter);
     return buffer.toString();
   }
 
@@ -173,7 +121,7 @@ th {
     if (record.photo != null && record.photo!.isNotEmpty) {
       final base64Image = base64Encode(record.photo!);
       buffer.write(
-          '<img src="data:image/jpeg;base64,$base64Image" style="max-width:150px;max-height:200px;">');
+          '<img src="data:image/jpeg;base64,$base64Image" width="150" style="width: 150px; height: auto;">');
     } else {
       buffer.write('无照片');
     }
