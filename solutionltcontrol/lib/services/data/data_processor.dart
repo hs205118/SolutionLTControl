@@ -224,10 +224,17 @@ class SimpleDataProcessor extends ChangeNotifier {
             if (strInspectionTestPointUId !=
                 strInspectionSaveMTCodeTestPointUId) {
               //去存储MTCode相关信息
+              debugPrint(
+                  '[Inspection] Updating TestPoint with mtCode=${parseData.mtypeCode}, '
+                  'deviceName=${parseData.deviceName}, uniteCode=${parseData.dtypeCode}, '
+                  'uniteName=${parseData.unitName}, showName=${parseData.showName}');
               if (await storage.updateTestPoint(
                   strInspectionTestPointUId, parseData)) {
                 runningSectionProvider.setInspectionSaveMTCodeTestPointUId(
                     strInspectionTestPointUId);
+                debugPrint('[Inspection] TestPoint updated successfully');
+              } else {
+                debugPrint('[Inspection] TestPoint update failed');
               }
             }
             //5. 去存储当前数据到巡检的packet
