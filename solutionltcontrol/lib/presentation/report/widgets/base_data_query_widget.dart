@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:excel/excel.dart';
 import 'package:path_provider/path_provider.dart';
@@ -316,28 +318,31 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
         }
       }
 
-      String? outputFile = await FilePicker.platform.saveFile(
-        dialogTitle: lang.translate('report.export'),
-        fileName: '${getExcelFileName()}.xlsx',
-        type: FileType.custom,
-        allowedExtensions: ['xlsx'],
-      );
-
-      if (outputFile == null) {
-        // User canceled the picker
-        return;
-      }
-
-      // Ensure extension if not present (sometimes needed on some platforms, file_picker handles it well usually)
-      if (!outputFile.toLowerCase().endsWith('.xlsx')) {
-        outputFile = '$outputFile.xlsx';
-      }
-
       var fileBytes = excel.encode();
       if (fileBytes != null) {
-        File(outputFile)
-          ..createSync(recursive: true)
-          ..writeAsBytesSync(fileBytes);
+        Uint8List data = Uint8List.fromList(fileBytes);
+        String? outputFile = await FilePicker.platform.saveFile(
+          dialogTitle: lang.translate('report.export'),
+          fileName: '${getExcelFileName()}.xlsx',
+          type: FileType.custom,
+          allowedExtensions: ['xlsx'],
+          bytes: data,
+        );
+
+        if (outputFile == null) {
+          // User canceled the picker
+          return;
+        }
+
+        if (!Platform.isAndroid && !Platform.isIOS) {
+          // Ensure extension if not present (sometimes needed on some platforms, file_picker handles it well usually)
+          if (!outputFile.toLowerCase().endsWith('.xlsx')) {
+            outputFile = '$outputFile.xlsx';
+          }
+          File(outputFile)
+            ..createSync(recursive: true)
+            ..writeAsBytesSync(fileBytes);
+        }
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

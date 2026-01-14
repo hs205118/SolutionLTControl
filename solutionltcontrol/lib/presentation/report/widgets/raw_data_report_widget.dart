@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -267,24 +269,28 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
       // 构建 TXT 内容
       final buffer =
           _generateTxtContent(downloadConfigProvider, exportList, lang);
+      final fileBytes = utf8.encode(buffer.toString());
+      Uint8List data = Uint8List.fromList(fileBytes);
 
       String? outputFile = await FilePicker.platform.saveFile(
         dialogTitle: lang.translate('report.export'),
         fileName: 'raw_data_${DateTime.now().millisecondsSinceEpoch}.txt',
         type: FileType.custom,
         allowedExtensions: ['txt'],
+        bytes: data,
       );
 
       if (outputFile == null) {
         return;
       }
 
-      if (!outputFile.toLowerCase().endsWith('.txt')) {
-        outputFile = '$outputFile.txt';
+      if (!Platform.isAndroid && !Platform.isIOS) {
+        if (!outputFile.toLowerCase().endsWith('.txt')) {
+          outputFile = '$outputFile.txt';
+        }
+        final file = File(outputFile);
+        await file.writeAsBytes(data, flush: true);
       }
-
-      final file = File(outputFile);
-      await file.writeAsString(buffer.toString(), flush: true);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
