@@ -1,4 +1,5 @@
-// ...existing code...
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:excel/excel.dart';
 import 'package:provider/provider.dart';
@@ -336,24 +337,6 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
     }
 
     try {
-      String? outputFile = await FilePicker.platform.saveFile(
-        dialogTitle: lang.translate('report.export_data'),
-        fileName:
-            '${getExcelFileName()}_${DateTime.now().millisecondsSinceEpoch}.xlsx',
-        type: FileType.custom,
-        allowedExtensions: ['xlsx'],
-      );
-
-      if (outputFile == null) {
-        // User canceled
-        return;
-      }
-
-      // FilePicker saveFile might return a path without extension on some platforms, ensure it has it
-      if (!outputFile.toLowerCase().endsWith('.xlsx')) {
-        outputFile = '$outputFile.xlsx';
-      }
-
       var excel = Excel.createExcel();
       Sheet sheetObject = excel[getExcelSheetName()];
 
@@ -366,14 +349,38 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
         }
       }
 
-      File(outputFile)
-        ..createSync(recursive: true)
-        ..writeAsBytesSync(excel.encode()!);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(lang.translate('report.export_success'))),
+      var fileBytes = excel.encode();
+      if (fileBytes != null) {
+        Uint8List data = Uint8List.fromList(fileBytes);
+        String? outputFile = await FilePicker.platform.saveFile(
+          dialogTitle: lang.translate('report.export_data'),
+          fileName:
+              '${getExcelFileName()}_${DateTime.now().millisecondsSinceEpoch}.xlsx',
+          type: FileType.custom,
+          allowedExtensions: ['xlsx'],
+          bytes: data,
         );
+
+        if (outputFile == null) {
+          // User canceled
+          return;
+        }
+
+        if (!Platform.isAndroid && !Platform.isIOS) {
+          // FilePicker saveFile might return a path without extension on some platforms, ensure it has it
+          if (!outputFile.toLowerCase().endsWith('.xlsx')) {
+            outputFile = '$outputFile.xlsx';
+          }
+          File(outputFile)
+            ..createSync(recursive: true)
+            ..writeAsBytesSync(fileBytes);
+        }
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(lang.translate('report.export_success'))),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -491,26 +498,6 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
     }
 
     try {
-      String? outputFile = await FilePicker.platform.saveFile(
-        dialogTitle: lang.translate('report.export_word'),
-        fileName: exportList.length == 1
-            ? '${exportList[0].inspectionName ?? 'inspection'}_${DateTime.now().millisecondsSinceEpoch}.doc'
-            : 'inspections_${DateTime.now().millisecondsSinceEpoch}.doc',
-        type: FileType.custom,
-        allowedExtensions: ['doc', 'docx'],
-      );
-
-      if (outputFile == null) {
-        // User canceled
-        return;
-      }
-
-      // Ensure .doc extension
-      if (!outputFile.toLowerCase().endsWith('.doc') &&
-          !outputFile.toLowerCase().endsWith('.docx')) {
-        outputFile = '$outputFile.doc';
-      }
-
       // 生成临时Word文件
       final File tempFile;
       if (exportList.length == 1) {
@@ -527,8 +514,35 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
         );
       }
 
-      // 复制到用户选择的位置
-      await tempFile.copy(outputFile);
+      Uint8List fileBytes = await tempFile.readAsBytes();
+
+      String? outputFile = await FilePicker.platform.saveFile(
+        dialogTitle: lang.translate('report.export_word'),
+        fileName: exportList.length == 1
+            ? '${exportList[0].inspectionName ?? 'inspection'}_${DateTime.now().millisecondsSinceEpoch}.doc'
+            : 'inspections_${DateTime.now().millisecondsSinceEpoch}.doc',
+        type: FileType.custom,
+        allowedExtensions: ['doc', 'docx'],
+        bytes: fileBytes,
+      );
+
+      if (outputFile == null) {
+        // User canceled, cleanup temp file
+        try {
+          await tempFile.delete();
+        } catch (_) {}
+        return;
+      }
+
+      if (!Platform.isAndroid && !Platform.isIOS) {
+        // Ensure .doc extension
+        if (!outputFile.toLowerCase().endsWith('.doc') &&
+            !outputFile.toLowerCase().endsWith('.docx')) {
+          outputFile = '$outputFile.doc';
+        }
+        // 复制到用户选择的位置
+        await tempFile.copy(outputFile);
+      }
 
       // 删除临时文件
       try {

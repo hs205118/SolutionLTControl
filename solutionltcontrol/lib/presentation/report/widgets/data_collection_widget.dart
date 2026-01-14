@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:excel/excel.dart';
@@ -374,26 +376,29 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
         excel.delete('Sheet1');
       }
 
-      String? outputFile = await FilePicker.platform.saveFile(
-        dialogTitle: lang.translate('report.export'),
-        fileName: '${getExcelFileName()}.xlsx',
-        type: FileType.custom,
-        allowedExtensions: ['xlsx'],
-      );
-
-      if (outputFile == null) {
-        return;
-      }
-
-      if (!outputFile.toLowerCase().endsWith('.xlsx')) {
-        outputFile = '$outputFile.xlsx';
-      }
-
       var fileBytes = excel.encode();
       if (fileBytes != null) {
-        File(outputFile)
-          ..createSync(recursive: true)
-          ..writeAsBytesSync(fileBytes);
+        Uint8List data = Uint8List.fromList(fileBytes);
+        String? outputFile = await FilePicker.platform.saveFile(
+          dialogTitle: lang.translate('report.export'),
+          fileName: '${getExcelFileName()}.xlsx',
+          type: FileType.custom,
+          allowedExtensions: ['xlsx'],
+          bytes: data,
+        );
+
+        if (outputFile == null) {
+          return;
+        }
+
+        if (!Platform.isAndroid && !Platform.isIOS) {
+          if (!outputFile.toLowerCase().endsWith('.xlsx')) {
+            outputFile = '$outputFile.xlsx';
+          }
+          File(outputFile)
+            ..createSync(recursive: true)
+            ..writeAsBytesSync(fileBytes);
+        }
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
