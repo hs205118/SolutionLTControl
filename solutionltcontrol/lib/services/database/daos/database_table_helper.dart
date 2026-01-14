@@ -8,7 +8,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Base class for database initialization and management
 mixin DatabaseTableHelper {
-  String dbName = 'SolutionLTControlDB260112.db';
+  String dbName = 'SolutionLTControlDB260115.db';
   static Database? _database;
 
   Future<Database> get database async {
