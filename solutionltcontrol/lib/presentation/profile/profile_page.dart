@@ -157,7 +157,7 @@ class _ProfilePageState extends State<ProfilePage> {
               // 如果已登录，显示用户名。
               if (userProvider.isLoggedIn && userProvider.username != null)
                 Text(
-                  '${languageProvider.translate('logged_in_as')}: ${userProvider.username}',
+                  '${languageProvider.translate('logged_in_as')}: ${userProvider.userCode}',
                   style: TextStyle(color: Colors.grey[600], fontSize: 14),
                 ),
             ],
