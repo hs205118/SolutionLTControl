@@ -90,8 +90,8 @@ class WordExportService {
     final buffer = StringBuffer();
 
     // 标题
-    final title = record.inspectionName ??
-        langProvider.translate('data_inspection.unnamed_inspection');
+    //final title = record.inspectionName ??
+    //langProvider.translate('data_inspection.unnamed_inspection');
     //buffer.write('<div class="title">${_escapeHtml(title)}</div>');
 
     // 基本信息表格（照片 + 信息）

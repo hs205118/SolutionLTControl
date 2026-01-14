@@ -406,7 +406,6 @@ class DatabaseDataStorage implements BaseDataStorage {
     try {
       final updateData = <String, dynamic>{
         'updateDateTime': DateTime.now().millisecondsSinceEpoch.toString(),
-        'syncStatus': 0, // 标记为未同步
       };
       updateData['mtCode'] = parseData.mtypeCode;
       updateData['mtName'] = parseData.deviceName;

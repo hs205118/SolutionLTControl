@@ -51,6 +51,9 @@ class DataPipeline {
         vCurMgr.setLastConnectionData(cd);
 
         // 精简模式：直接将原始 ConnectionData 交给 processor 的新通道处理
+        // 注意：精简模式下不支持巡检功能，因为没有解析的设备信息
+        debugPrint(
+            '[DataPipeline] Lite mode - skipping parsing, inspection not supported');
         processor.processRawData(cd);
       } else {
         // 1) 协议解析：bytes -> List<RawDataPacket>

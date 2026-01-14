@@ -64,9 +64,8 @@ abstract class UserAwareProvider extends ChangeNotifier {
   /// 通用保存（保存到当前“作用域”：登录用户或游客）
   Future<void> saveValue<T>(String key, T value) async {
     final prefs = await SharedPreferences.getInstance();
-    final fullKey = isLogin()
-        ? _getStorageKeyLogined(key)
-        : _getStorageKeyUnLogin(key);
+    final fullKey =
+        isLogin() ? _getStorageKeyLogined(key) : _getStorageKeyUnLogin(key);
 
     if (value is String) {
       await prefs.setString(fullKey, value);
@@ -86,9 +85,8 @@ abstract class UserAwareProvider extends ChangeNotifier {
   /// 通用保存（保存到当前“作用域”：登录用户或游客）
   Future<void> removeValue<T>(String key) async {
     final prefs = await SharedPreferences.getInstance();
-    final fullKey = isLogin()
-        ? _getStorageKeyLogined(key)
-        : _getStorageKeyUnLogin(key);
+    final fullKey =
+        isLogin() ? _getStorageKeyLogined(key) : _getStorageKeyUnLogin(key);
     await prefs.remove(fullKey);
   }
 
@@ -107,11 +105,12 @@ abstract class UserAwareProvider extends ChangeNotifier {
   /// 更新用户登录状态（由 UserProvider 调用）
   Future<void> updateUserState(String? username, bool isLoggedIn) async {
     final oldUsername = _currentUsername;
+    final oldIsLoggedIn = _isLoggedIn;
     _currentUsername = username;
     _isLoggedIn = isLoggedIn;
 
-    // 如果用户发生变化，重新加载配置
-    if (oldUsername != username) {
+    // 如果用户发生变化，或者登录状态发生变化，重新加载配置
+    if (oldUsername != username || oldIsLoggedIn != isLoggedIn) {
       await onUserChanged();
       notifyListeners();
     }
