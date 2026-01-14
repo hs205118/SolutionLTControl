@@ -445,19 +445,19 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
         );
       }
 
+      // 使用系统分享功能分享到微信等应用
+      await Share.shareXFiles(
+        [XFile(file.path)],
+        subject: getRecordTypeText(),
+        text: lang
+            .translate('report.export_count_message')
+            .replaceFirst('{count}', '${exportList.length}'),
+      );
+
       if (mounted) {
         ScaffoldMessenger.of(context).clearSnackBars();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(lang.translate('report.export_word_success')),
-            action: SnackBarAction(
-              label: lang.translate('report.open_file'),
-              onPressed: () {
-                OpenFilex.open(file.path);
-              },
-            ),
-            duration: const Duration(seconds: 5),
-          ),
+          SnackBar(content: Text(lang.translate('report.export_word_success'))),
         );
       }
     } catch (e) {
@@ -703,12 +703,9 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                     navigateToDetailPage(downloadConfigProvider, item);
                     break;
                   case 'share':
-                    exportToExcel(downloadConfigProvider, items: [item]);
+                    exportToWord(downloadConfigProvider, items: [item]);
                     break;
                   case 'export':
-                    saveToWord(downloadConfigProvider, items: [item]);
-                    break;
-                  case 'export_word':
                     saveToWord(downloadConfigProvider, items: [item]);
                     break;
                   case 'delete':

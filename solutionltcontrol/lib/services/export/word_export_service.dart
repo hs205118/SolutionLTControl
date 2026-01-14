@@ -193,19 +193,26 @@ class WordExportService {
     for (var point in record.points!) {
       final pointName = point.pointName ??
           langProvider.translate('data_inspection.unnamed_point');
-      final deviceName =
-          configProvider.getDeviceName(point.mtCode, point.mtName);
+      // 优先使用配置获取设备名，否则使用 showName 或 mtName
+      var deviceName = configProvider.getDeviceName(point.mtCode, point.mtName);
+      if (deviceName.isEmpty) {
+        deviceName = point.showName ?? point.mtName ?? '';
+      }
 
       if (point.packets != null && point.packets!.isNotEmpty) {
         final packetCount = point.packets!.length;
 
         for (int i = 0; i < packetCount; i++) {
           final packet = point.packets![i];
-          final unitName = configProvider.getUniteName(
+          // 优先使用配置获取单位名，否则使用 uniteName
+          var unitName = configProvider.getUniteName(
             point.mtCode,
             point.uniteCode,
             point.uniteName,
           );
+          if (unitName.isEmpty) {
+            unitName = point.uniteName ?? '';
+          }
 
           buffer.write('<tr>');
 
