@@ -40,14 +40,6 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
     final lang = context.watch<DownloadLanguageProvider>();
     final downloadConfigProvider = context.read<DownloadConfigProvider>();
 
-    // 获取基本信息显示的单位名称（优先取第一个数据包的单位）
-    String strMaterialName = '';
-    if (_record.packets != null && _record.packets!.isNotEmpty) {
-      final firstPacket = _record.packets!.first;
-      strMaterialName = downloadConfigProvider.getMaterialName(
-          _record.mtCode, firstPacket.uniteCode, firstPacket.uniteName);
-    }
-
     return Scaffold(
       appBar: AppBar(
         title: Text(lang.translate('data_collection.detail_title')),
@@ -95,8 +87,7 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildBasicInfoCard(
-                context, lang, downloadConfigProvider, strMaterialName),
+            _buildBasicInfoCard(context, lang, downloadConfigProvider),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
@@ -117,6 +108,9 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
                   final packet = _record.packets![index];
                   final packetUnitName = downloadConfigProvider.getUniteName(
                       _record.mtCode, packet.uniteCode, packet.uniteName);
+                  final packetMaterialName =
+                      downloadConfigProvider.getMaterialName(
+                          _record.mtCode, packet.uniteCode, packet.uniteName);
                   return Card(
                     margin: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
@@ -131,21 +125,31 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
                           ),
                         ),
                       ),
-                      title: Text(
-                        packet.value?.toString() ?? "",
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Row(
+                      title: Row(
                         children: [
-                          Expanded(
-                            child: Text(
-                              packetUnitName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 13),
-                            ),
+                          Text(
+                            packet.value?.toString() ?? "",
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(width: 8),
+                          Text(
+                            packetUnitName,
+                            style: TextStyle(
+                                fontSize: 13, color: Colors.grey[600]),
+                          ),
+                        ],
+                      ),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            packetMaterialName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 12, color: Colors.grey[500]),
+                          ),
+                          const SizedBox(height: 2),
                           Text(
                             packet.createDateTime
                                     ?.toString()
@@ -208,7 +212,6 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
     BuildContext context,
     DownloadLanguageProvider lang,
     DownloadConfigProvider cfg,
-    String strMaterialName,
   ) {
     return Card(
       margin: const EdgeInsets.all(16),
@@ -239,13 +242,6 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
                         lang.translate('data_collection.device_name'),
                         cfg.getDeviceName(_record.mtCode, _record.mtName),
                       ),
-                      const SizedBox(height: 8),
-                      _buildInfoRow(
-                        context,
-                        Icons.category,
-                        lang.translate('data_collection.material_name'),
-                        strMaterialName, // 保持你当前的显示内容
-                      ),
                     ],
                   ),
                 ),
@@ -260,13 +256,6 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
                         lang.translate('data_collection.created_at'),
                         _record.createDateTime?.toString().substring(0, 19) ??
                             lang.translate('common.none'),
-                      ),
-                      const SizedBox(height: 8),
-                      _buildInfoRow(
-                        context,
-                        Icons.data_usage,
-                        lang.translate('data_collection.sub_data_count'),
-                        '${_record.subDataCount} ${lang.translate('common.items_suffix')}',
                       ),
                     ],
                   ),
