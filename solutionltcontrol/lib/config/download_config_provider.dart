@@ -87,6 +87,27 @@ class DownloadConfigProvider extends DownloadBaseProvider<ConfigPack> {
     }
   }
 
+  String getMaterialName(int? mtCode, int? uniteCode, String? strNameDefault) {
+    try {
+      if (mtCode == null || uniteCode == null) {
+        return strNameDefault ?? '';
+      }
+      var device = currentSettingsConfigData.deviceList
+          .firstWhere((element) => element.deviceCode == mtCode);
+      if (device.listUnit.isEmpty) {
+        return strNameDefault ?? '';
+      }
+      var vUnite = device.listUnit
+          .firstWhere((element) => element.unitCode == uniteCode);
+      if (vUnite.material.isEmpty) {
+        return strNameDefault ?? '';
+      }
+      return vUnite.material;
+    } catch (e) {
+      return strNameDefault ?? '';
+    }
+  }
+
   @override
   Future<bool> loadCurrentPackageData(
     UserConfigProvider userConfigProvider,
