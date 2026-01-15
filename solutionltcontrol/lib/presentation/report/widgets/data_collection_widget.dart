@@ -659,18 +659,6 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                 children: [
                   const Icon(Icons.category, size: 14),
                   const SizedBox(width: 4),
-                  // Try to show unit name from first packet if available
-                  if (item.packets != null && item.packets!.isNotEmpty)
-                    Text(
-                        downloadConfigProvider.getUniteName(
-                            item.mtCode,
-                            item.packets!.first.uniteCode,
-                            item.packets!.first.uniteName),
-                        style: const TextStyle(fontSize: 12))
-                  else
-                    // Fallback or empty if packets not loaded
-                    const Text('', style: TextStyle(fontSize: 12)),
-
                   const SizedBox(width: 16),
                   Chip(
                     label: Text(
@@ -729,7 +717,23 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                   (packet) => ListTile(
                     dense: true,
                     leading: const Icon(Icons.data_usage, size: 20),
-                    title: Text('${packet.value ?? ''}'),
+                    title: Row(
+                      children: [
+                        Text('${packet.value ?? ''}'),
+                        const SizedBox(width: 8),
+                        Text(
+                          downloadConfigProvider.getUniteName(
+                              item.mtCode, packet.uniteCode, packet.uniteName),
+                          style:
+                              TextStyle(fontSize: 12, color: Colors.grey[600]),
+                        ),
+                      ],
+                    ),
+                    subtitle: Text(
+                      _getMaterialName(downloadConfigProvider, item.mtCode,
+                          packet.uniteCode),
+                      style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+                    ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
