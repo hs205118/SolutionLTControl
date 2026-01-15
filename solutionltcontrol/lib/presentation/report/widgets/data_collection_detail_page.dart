@@ -41,10 +41,10 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
     final downloadConfigProvider = context.read<DownloadConfigProvider>();
 
     // 获取基本信息显示的单位名称（优先取第一个数据包的单位）
-    String strUnitName = '';
+    String strMaterialName = '';
     if (_record.packets != null && _record.packets!.isNotEmpty) {
       final firstPacket = _record.packets!.first;
-      strUnitName = downloadConfigProvider.getUniteName(
+      strMaterialName = downloadConfigProvider.getMaterialName(
           _record.mtCode, firstPacket.uniteCode, firstPacket.uniteName);
     }
 
@@ -96,7 +96,7 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildBasicInfoCard(
-                context, lang, downloadConfigProvider, strUnitName),
+                context, lang, downloadConfigProvider, strMaterialName),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
@@ -208,7 +208,7 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
     BuildContext context,
     DownloadLanguageProvider lang,
     DownloadConfigProvider cfg,
-    String strUnitName,
+    String strMaterialName,
   ) {
     return Card(
       margin: const EdgeInsets.all(16),
@@ -244,7 +244,7 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
                         context,
                         Icons.category,
                         lang.translate('data_collection.material_name'),
-                        strUnitName, // 保持你当前的显示内容
+                        strMaterialName, // 保持你当前的显示内容
                       ),
                     ],
                   ),
