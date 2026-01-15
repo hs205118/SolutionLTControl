@@ -596,8 +596,8 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
               Navigator.pop(context);
             }
           },
-          onExport: () => saveToExcel(downloadConfigProvider, items: [item]),
-          onShare: () => exportToExcel(downloadConfigProvider, items: [item]),
+          onExport: () => saveToWord(downloadConfigProvider, items: [item]),
+          onShare: () => exportToWord(downloadConfigProvider, items: [item]),
           onPacketDelete: (packetUid) async {
             try {
               await deletePacket(packetUid);
