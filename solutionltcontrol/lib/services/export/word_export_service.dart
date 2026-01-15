@@ -226,7 +226,14 @@ class WordExportService {
           buffer.write('<td class="center">${_escapeHtml(deviceName)}</td>');
           buffer.write(
               '<td class="center">${_escapeHtml(packet.value?.toStringAsFixed(2) ?? '-')}</td>');
-          buffer.write('<td class="center">${_escapeHtml(deviceName)}</td>');
+
+          String strMaterialName = configProvider.getMaterialName(
+            point.mtCode,
+            point.uniteCode,
+            "",
+          );
+          buffer
+              .write('<td class="center">${_escapeHtml(strMaterialName)}</td>');
           buffer.write('<td class="center">${_escapeHtml(unitName)}</td>');
 
           buffer.write('</tr>');
