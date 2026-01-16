@@ -71,7 +71,7 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
                     TextButton(
                       onPressed: () => Navigator.of(dialogCtx).pop(true),
                       style: TextButton.styleFrom(foregroundColor: Colors.red),
-                      child: Text(lang.translate('confirm')),
+                      child: Text(lang.translate('common.confirm')),
                     ),
                   ],
                 ),
@@ -182,7 +182,7 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
                                       Navigator.of(dialogCtx).pop(true),
                                   style: TextButton.styleFrom(
                                       foregroundColor: Colors.red),
-                                  child: Text(lang.translate('confirm')),
+                                  child: Text(lang.translate('common.confirm')),
                                 ),
                               ],
                             ),

@@ -57,7 +57,7 @@ class RawDataRecordDetailPage extends StatelessWidget {
                         onPressed: () => Navigator.of(dialogCtx).pop(true),
                         style:
                             TextButton.styleFrom(foregroundColor: Colors.red),
-                        child: Text(lang.translate('confirm'))),
+                        child: Text(lang.translate('common.confirm'))),
                   ],
                 ),
               );

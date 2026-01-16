@@ -380,7 +380,7 @@ class ErrorHandler {
             ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(lang.translate('confirm')),
+            child: Text(lang.translate('common.confirm')),
           ),
         ],
       ),

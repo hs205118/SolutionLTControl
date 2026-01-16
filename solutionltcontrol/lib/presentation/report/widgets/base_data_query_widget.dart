@@ -392,7 +392,7 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
             TextButton(
               onPressed: () => Navigator.of(context).pop(true),
               style: TextButton.styleFrom(foregroundColor: Colors.red),
-              child: Text(lang.translate('confirm')),
+              child: Text(lang.translate('common.confirm')),
             ),
           ],
         );
@@ -438,7 +438,7 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
             TextButton(
               onPressed: () => Navigator.of(context).pop(true),
               style: TextButton.styleFrom(foregroundColor: Colors.red),
-              child: Text(lang.translate('confirm')),
+              child: Text(lang.translate('common.confirm')),
             ),
           ],
         );

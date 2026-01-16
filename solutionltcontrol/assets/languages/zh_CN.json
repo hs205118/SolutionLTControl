@@ -6,7 +6,11 @@
 
 
 "common.cancel": "取消",
+"common.confirm": "确定",
+"common.ok": "确定",
 
+"common.unknown_device": "未知设备",
+"common.reconnect": "重连",
 
 
 "page_error_app":"page_error_app start",
@@ -50,7 +54,6 @@
 "logout": "退出登录",
 "confirm_logout": "确认退出登录",
 "logout_message": "确定要退出当前账号吗？",
-"confirm": "确定",
 "app_name": "Meter Helper",
 "features_desc": "功能包括：\n• 用户登录注册\n• 数据采集\n• 巡检\n• 多语言支持\n• 主题切换",
 "limit_inspection_shutdown": "巡检进行中，无法关闭",
@@ -119,7 +122,6 @@
 "download": "下载",
 "loading_in_progress": "加载进行中",
 "loading_confirmation": "数据正在加载中，确定要返回吗？",
-"confirm": "确定",
 "refresh": "刷新",
 "download_config_pack": "配置包下载",
 "config_pack_description": "选择要下载的配置包，下载后即可在设置中应用。",
@@ -144,7 +146,7 @@
 "url_connect_failed": "无法连接到该URL，请检查地址是否正确或网络是否正常",
 "url_test_failed_prefix": "连接测试失败",
 "url_set_success": "URL设置成功！",
-"confirm": "确定",
+
 
 "page_profile_login_page":"start",
 "login.title": "登录",
@@ -197,7 +199,7 @@
 "common.operation_failed": "操作失败",
 "common.operation_failed_prefix": "操作失败: ",
 "common.cannot_complete_prefix": "无法完成操作: ",
-"common.ok": "确定",
+
 "scan.page_load_failed": "页面加载失败",
 "scan.ui_load_failed": "扫描界面加载失败",
 "scan.connected_devices": "已连接的设备",
@@ -218,13 +220,13 @@
 "scan.paused_ok": "已暂停连接",
 "scan.device_unavailable_reconnect": "设备不可用，无法重连",
 "scan.reconnect_ok": "重新连接成功",
-"scan.unknown_device": "未知设备",
+
 "status.running": "运行中",
 "status.paused": "已暂停",
 "status.disconnected": "连接已断开",
 "status.unknown": "未知状态",
 "action.pause": "暂停",
-"action.reconnect": "重连",
+
 "action.connect": "连接",
 "op.pausing_with_name": "正在暂停",
 "op.reconnecting_with_name": "正在重连",
@@ -301,10 +303,8 @@
 "ble.connect_error_title": "连接错误",
 "ble.connect_error_prefix": "连接过程中发生错误：",
 
-"common.ok": "确定",
 "common.waiting": "等待中",
 "common.device": "设备",
-"scan.unknown_device": "未知设备",
 
 
 "page_scan_mock_widget":"start scan_mock_widget",
@@ -500,8 +500,6 @@
 "inspection.tp.cancel_confirm.ok": "确认取消",
 "inspection.tp.cancel.success": "已取消巡检并删除相关数据",
 "inspection.tp.cancel.failed": "取消巡检失败",
-"common.ok": "确定",
-"confirm": "确认",
 
 "page_inspection_inspection_page":"inspection_page start",
 "inspection.title": "巡检管理",
@@ -510,7 +508,6 @@
 "inspection.create_failed_content": "创建失败，操作数据库失败！",
 "inspection.tab.base_info": "基本信息",
 "inspection.tab.test_points": "测试点",
-"common.ok": "确定",
 
 
 "page_inspection_inspection_view_model":"inspection_view_model start",
@@ -598,7 +595,6 @@
 "data_collection.detail_title": "数据采集详情",
 "data_collection.basic_info": "基本信息",
 "data_collection.device_name": "设备名称",
-"data_collection.unknown_device": "未知设备",
 "data_collection.material_name": "材料名称",
 "data_collection.created_at": "创建时间",
 "data_collection.sub_data_count": "子数据数量",
@@ -622,7 +618,6 @@
 "data_collection.header.unit": "单位",
 "data_collection.header.value": "值",
 "data_collection.header.measure_time": "测量时间",
-"data_collection.unknown_device": "未知设备",
 "data_collection.sub_data_count_with_unit": "{count} 条子数据",
 "data_collection.confirm_delete_packet": "确定要删除这条子数据吗？",
 "data_collection.records": "条记录",

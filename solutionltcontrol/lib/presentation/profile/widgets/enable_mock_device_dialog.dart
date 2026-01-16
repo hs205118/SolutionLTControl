@@ -89,7 +89,7 @@ class _EnableMockDeviceDialogState extends State<EnableMockDeviceDialog> {
               Navigator.pop(context);
             }
           },
-          child: Text(widget.languageProvider.translate('confirm')),
+          child: Text(widget.languageProvider.translate('common.confirm')),
         ),
       ],
     );

@@ -242,7 +242,7 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Text(widget.languageProvider.translate('confirm')),
+              : Text(widget.languageProvider.translate('common.confirm')),
         ),
       ],
     );

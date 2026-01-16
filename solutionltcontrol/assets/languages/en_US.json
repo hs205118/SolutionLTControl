@@ -5,10 +5,10 @@
 "Version":"1.0.0",
 
 "common.cancel": "Cancel",
-
-
-
-
+"common.confirm": "Confirm",
+"common.ok": "OK",
+"common.unknown_device": "Unknown device",
+"common.reconnect": "Reconnect",
 
 
 "page_error_app":"page_error_app start",
@@ -51,7 +51,6 @@
 "logout": "Sign out",
 "confirm_logout": "Confirm sign out",
 "logout_message": "Do you want to sign out?",
-"confirm": "OK",
 "app_name": "Meter Helper",
 "features_desc": "Features:User sign-in\nData collection\nInspection\nMulti-language\nTheme switching",
 "limit_inspection_shutdown": "Inspection in progress, unable to close",
@@ -120,7 +119,6 @@
 "download": "Download",
 "loading_in_progress": "Loading in progress",
 "loading_confirmation": "Content is loading. Are you sure you want to go back?",
-"confirm": "OK",
 "refresh": "Refresh",
 "download_config_pack": "Config packages",
 "config_pack_description": "Select the config packages to download, then apply them in Settings.",
@@ -145,7 +143,6 @@
 "url_connect_failed": "Unable to connect to the URL. Please check the address or your network",
 "url_test_failed_prefix": "Connection test failed",
 "url_set_success": "URL set successfully!",
-"confirm": "OK",
 
 "page_profile_login_page":"start",
 "login.title": "Sign In",
@@ -199,7 +196,7 @@
 "common.operation_failed_prefix": "Operation failed: ",
 "common.cannot_complete_prefix": "Cannot complete: ",
 
-"common.ok": "OK",
+
 "scan.page_load_failed": "Page failed to load",
 "scan.ui_load_failed": "Scanning UI failed to load",
 "scan.connected_devices": "Connected Devices",
@@ -220,13 +217,12 @@
 "scan.paused_ok": "Connection paused",
 "scan.device_unavailable_reconnect": "Device unavailable, cannot reconnect",
 "scan.reconnect_ok": "Reconnected successfully",
-"scan.unknown_device": "Unknown device",
 "status.running": "Running",
 "status.paused": "Paused",
 "status.disconnected": "Disconnected",
 "status.unknown": "Unknown",
 "action.pause": "Pause",
-"action.reconnect": "Reconnect",
+
 "action.connect": "Connect",
 "op.pausing_with_name": "Pausing",
 "op.reconnecting_with_name": "Reconnecting",
@@ -303,10 +299,9 @@
 "ble.connect_failed_prefix": "Connection failed: ",
 "ble.connect_error_title": "Connection Error",
 "ble.connect_error_prefix": "An error occurred during connection:",
-"common.ok": "OK",
 "common.waiting": "Waiting",
 "common.device": "Device",
-"scan.unknown_device": "Unknown device",
+
 
 
 
@@ -497,8 +492,8 @@
 "inspection.tp.cancel_confirm.ok": "Cancel inspection",
 "inspection.tp.cancel.success": "Inspection canceled and data deleted",
 "inspection.tp.cancel.failed": "Failed to cancel inspection",
-"common.ok": "OK",
-"confirm": "Confirm",
+
+
 
 "page_inspection_inspection_page":"inspection_page start",
 "inspection.title": "Inspection",
@@ -597,7 +592,6 @@
 "data_collection.detail_title": "Data Collection Detail",
 "data_collection.basic_info": "Basic info",
 "data_collection.device_name": "Device name",
-"data_collection.unknown_device": "Unknown device",
 "data_collection.material_name": "Material",
 "data_collection.created_at": "Created at",
 "data_collection.sub_data_count": "Sub data count",
