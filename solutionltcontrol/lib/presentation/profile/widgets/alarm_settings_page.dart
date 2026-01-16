@@ -218,7 +218,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(lang.translate('cancel')),
+            child: Text(lang.translate('common.cancel')),
           ),
           TextButton(
             onPressed: () {

@@ -209,9 +209,9 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
             Text(
               widget.languageProvider.translate('fetch_config_packs_failed'),
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: Colors.red[700],
-                fontWeight: FontWeight.bold,
-              ),
+                    color: Colors.red[700],
+                    fontWeight: FontWeight.bold,
+                  ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -306,9 +306,9 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
             Text(
               widget.languageProvider.translate('config_all_up_to_date'),
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: Colors.green[700],
-                fontWeight: FontWeight.bold,
-              ),
+                    color: Colors.green[700],
+                    fontWeight: FontWeight.bold,
+                  ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -538,7 +538,8 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(false),
-                  child: Text(widget.languageProvider.translate('cancel')),
+                  child:
+                      Text(widget.languageProvider.translate('common.cancel')),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(true),

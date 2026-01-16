@@ -61,8 +61,8 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
 
     try {
       // 通过 Provider 调用接口，拉取可下载/可更新的语言包列表
-      final bool success = await widget.languageProvider
-          .fetchAvailablePackages();
+      final bool success =
+          await widget.languageProvider.fetchAvailablePackages();
 
       if (mounted) {
         setState(() {
@@ -236,9 +236,9 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
             Text(
               widget.languageProvider.translate('fetch_language_packs_failed'),
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: Colors.red[700],
-                fontWeight: FontWeight.bold,
-              ),
+                    color: Colors.red[700],
+                    fontWeight: FontWeight.bold,
+                  ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -335,9 +335,9 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
             Text(
               widget.languageProvider.translate('all_up_to_date'),
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: Colors.green[700],
-                fontWeight: FontWeight.bold,
-              ),
+                    color: Colors.green[700],
+                    fontWeight: FontWeight.bold,
+                  ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -578,7 +578,8 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(false),
-                  child: Text(widget.languageProvider.translate('cancel')),
+                  child:
+                      Text(widget.languageProvider.translate('common.cancel')),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(true),

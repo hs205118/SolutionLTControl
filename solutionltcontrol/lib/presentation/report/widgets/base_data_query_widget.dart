@@ -387,7 +387,7 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: Text(lang.translate('cancel')),
+              child: Text(lang.translate('common.cancel')),
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(true),
@@ -433,7 +433,7 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: Text(lang.translate('cancel')),
+              child: Text(lang.translate('common.cancel')),
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(true),

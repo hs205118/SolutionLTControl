@@ -4,6 +4,11 @@
 "Code": "zh_CN",
 "Version":"1.0.0",
 
+
+"common.cancel": "取消",
+
+
+
 "page_error_app":"page_error_app start",
 "error_title": "错误",
 "init_failed": "初始化失败",
@@ -46,7 +51,6 @@
 "confirm_logout": "确认退出登录",
 "logout_message": "确定要退出当前账号吗？",
 "confirm": "确定",
-"cancel": "取消",
 "app_name": "Meter Helper",
 "features_desc": "功能包括：\n• 用户登录注册\n• 数据采集\n• 巡检\n• 多语言支持\n• 主题切换",
 "limit_inspection_shutdown": "巡检进行中，无法关闭",
@@ -115,7 +119,6 @@
 "download": "下载",
 "loading_in_progress": "加载进行中",
 "loading_confirmation": "数据正在加载中，确定要返回吗？",
-"cancel": "取消",
 "confirm": "确定",
 "refresh": "刷新",
 "download_config_pack": "配置包下载",
@@ -141,7 +144,6 @@
 "url_connect_failed": "无法连接到该URL，请检查地址是否正确或网络是否正常",
 "url_test_failed_prefix": "连接测试失败",
 "url_set_success": "URL设置成功！",
-"cancel": "取消",
 "confirm": "确定",
 
 "page_profile_login_page":"start",
@@ -195,7 +197,6 @@
 "common.operation_failed": "操作失败",
 "common.operation_failed_prefix": "操作失败: ",
 "common.cannot_complete_prefix": "无法完成操作: ",
-"common.cancel": "取消",
 "common.ok": "确定",
 "scan.page_load_failed": "页面加载失败",
 "scan.ui_load_failed": "扫描界面加载失败",
@@ -299,7 +300,7 @@
 "ble.connect_failed_prefix": "连接失败: ",
 "ble.connect_error_title": "连接错误",
 "ble.connect_error_prefix": "连接过程中发生错误：",
-"common.cancel": "取消",
+
 "common.ok": "确定",
 "common.waiting": "等待中",
 "common.device": "设备",
@@ -500,7 +501,6 @@
 "inspection.tp.cancel.success": "已取消巡检并删除相关数据",
 "inspection.tp.cancel.failed": "取消巡检失败",
 "common.ok": "确定",
-"cancel": "取消",
 "confirm": "确认",
 
 "page_inspection_inspection_page":"inspection_page start",
@@ -542,7 +542,6 @@
 "watermark.camera.permission_title": "需要相机权限",
 "watermark.camera.permission_content": "请在系统设置中开启相机权限，以便使用拍照功能",
 "watermark.camera.go_to_settings": "去设置",
-"cancel": "取消",
 "watermark.location.service_disabled_title": "位置服务未开启",
 "watermark.location.service_disabled_content": "需要开启位置服务才能获取当前位置，是否前往设置？",
 "watermark.location.service_disabled_short": "位置服务未开启",

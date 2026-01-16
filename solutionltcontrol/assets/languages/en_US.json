@@ -4,6 +4,13 @@
 "Code": "en_US",
 "Version":"1.0.0",
 
+"common.cancel": "Cancel",
+
+
+
+
+
+
 "page_error_app":"page_error_app start",
 "error_title": "Error",
 "init_failed": "Init Failed",
@@ -45,7 +52,6 @@
 "confirm_logout": "Confirm sign out",
 "logout_message": "Do you want to sign out?",
 "confirm": "OK",
-"cancel": "Cancel",
 "app_name": "Meter Helper",
 "features_desc": "Features:User sign-in\nData collection\nInspection\nMulti-language\nTheme switching",
 "limit_inspection_shutdown": "Inspection in progress, unable to close",
@@ -114,7 +120,6 @@
 "download": "Download",
 "loading_in_progress": "Loading in progress",
 "loading_confirmation": "Content is loading. Are you sure you want to go back?",
-"cancel": "Cancel",
 "confirm": "OK",
 "refresh": "Refresh",
 "download_config_pack": "Config packages",
@@ -140,7 +145,6 @@
 "url_connect_failed": "Unable to connect to the URL. Please check the address or your network",
 "url_test_failed_prefix": "Connection test failed",
 "url_set_success": "URL set successfully!",
-"cancel": "Cancel",
 "confirm": "OK",
 
 "page_profile_login_page":"start",
@@ -194,7 +198,7 @@
 "common.operation_failed": "Operation Failed",
 "common.operation_failed_prefix": "Operation failed: ",
 "common.cannot_complete_prefix": "Cannot complete: ",
-"common.cancel": "Cancel",
+
 "common.ok": "OK",
 "scan.page_load_failed": "Page failed to load",
 "scan.ui_load_failed": "Scanning UI failed to load",
@@ -299,7 +303,6 @@
 "ble.connect_failed_prefix": "Connection failed: ",
 "ble.connect_error_title": "Connection Error",
 "ble.connect_error_prefix": "An error occurred during connection:",
-"common.cancel": "Cancel",
 "common.ok": "OK",
 "common.waiting": "Waiting",
 "common.device": "Device",
@@ -495,7 +498,6 @@
 "inspection.tp.cancel.success": "Inspection canceled and data deleted",
 "inspection.tp.cancel.failed": "Failed to cancel inspection",
 "common.ok": "OK",
-"cancel": "Cancel",
 "confirm": "Confirm",
 
 "page_inspection_inspection_page":"inspection_page start",
@@ -537,7 +539,6 @@
 "watermark.camera.permission_title": "Camera permission required",
 "watermark.camera.permission_content": "Enable camera permission in system settings to use the camera.",
 "watermark.camera.go_to_settings": "Open settings",
-"cancel": "Cancel",
 "watermark.location.service_disabled_title": "Location service not enabled",
 "watermark.location.service_disabled_content": "Location services need to be enabled to obtain the current location. Do you want to go to the settings?",
 "watermark.location.service_disabled_short": "Location service not enabled",

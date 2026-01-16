@@ -52,7 +52,7 @@ class RawDataRecordDetailPage extends StatelessWidget {
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.of(dialogCtx).pop(false),
-                        child: Text(lang.translate('cancel'))),
+                        child: Text(lang.translate('common.cancel'))),
                     TextButton(
                         onPressed: () => Navigator.of(dialogCtx).pop(true),
                         style:

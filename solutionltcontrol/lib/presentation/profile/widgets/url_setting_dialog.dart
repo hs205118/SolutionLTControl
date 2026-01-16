@@ -232,7 +232,7 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
       actions: [
         TextButton(
           onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
-          child: Text(widget.languageProvider.translate('cancel')),
+          child: Text(widget.languageProvider.translate('common.cancel')),
         ),
         ElevatedButton(
           onPressed: _isLoading ? null : _handleUrlValidation,
