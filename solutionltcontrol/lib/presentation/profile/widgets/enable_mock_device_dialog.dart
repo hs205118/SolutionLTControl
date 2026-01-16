@@ -58,7 +58,7 @@ class _EnableMockDeviceDialogState extends State<EnableMockDeviceDialog> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    widget.languageProvider.translate('status'),
+                    widget.languageProvider.translate('common.status'),
                     style: const TextStyle(fontSize: 16),
                   ),
                   Switch(

@@ -226,7 +226,7 @@ class ErrorHandler {
         duration: duration,
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
-          label: lang.translate('close'),
+          label: lang.translate('common.close'),
           textColor: Colors.white,
           onPressed: () {
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -376,7 +376,7 @@ class ErrorHandler {
                 Navigator.of(context).pop();
                 onRetry();
               },
-              child: Text(lang.translate('retry')),
+              child: Text(lang.translate('common.retry')),
             ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
