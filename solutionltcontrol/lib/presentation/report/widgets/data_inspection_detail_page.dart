@@ -48,7 +48,7 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
           IconButton(
             icon: const Icon(Icons.share),
             onPressed: widget.onShare,
-            tooltip: lang.translate('share'),
+            tooltip: lang.translate('common.share'),
           ),
           IconButton(
             icon: const Icon(Icons.download),

@@ -96,7 +96,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     if (_errorMessage != null) {
       return Scaffold(
         appBar: AppBar(
-          title: Text(lang.translate('common.error_title')),
+          title: Text(lang.translate('common.error')),
           backgroundColor: Colors.red,
         ),
         body: Center(

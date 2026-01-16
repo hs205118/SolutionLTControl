@@ -46,7 +46,7 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.share),
-            tooltip: lang.translate('share'),
+            tooltip: lang.translate('common.share'),
             onPressed: widget.onShare,
           ),
           IconButton(

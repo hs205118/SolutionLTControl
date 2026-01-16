@@ -356,7 +356,7 @@ class ErrorHandler {
 
     final lang = context.read<DownloadLanguageProvider>();
     final message = customMessage ?? getUserFriendlyMessage(error, context);
-    final dialogTitle = title ?? lang.translate('error_title');
+    final dialogTitle = title ?? lang.translate('common.error');
 
     return showDialog(
       context: context,

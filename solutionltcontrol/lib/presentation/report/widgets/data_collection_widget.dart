@@ -608,7 +608,7 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                     children: [
                       const Icon(Icons.share, size: 18),
                       const SizedBox(width: 8),
-                      Text(lang.translate('share')),
+                      Text(lang.translate('common.share')),
                     ],
                   ),
                 ),
