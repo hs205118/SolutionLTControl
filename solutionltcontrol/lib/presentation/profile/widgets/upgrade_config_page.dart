@@ -543,7 +543,8 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(true),
-                  child: Text(widget.languageProvider.translate('confirm')),
+                  child:
+                      Text(widget.languageProvider.translate('common.confirm')),
                 ),
               ],
             ),

@@ -1012,7 +1012,8 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                                         style: TextButton.styleFrom(
                                           foregroundColor: Colors.red,
                                         ),
-                                        child: Text(lang.translate('confirm')),
+                                        child: Text(
+                                            lang.translate('common.confirm')),
                                       ),
                                     ],
                                   ),

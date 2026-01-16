@@ -484,7 +484,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog>
                   ElevatedButton.icon(
                     onPressed: _confirm,
                     icon: const Icon(Icons.check, size: 16),
-                    label: Text(_lang.translate('confirm')),
+                    label: Text(_lang.translate('common.confirm')),
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 8),

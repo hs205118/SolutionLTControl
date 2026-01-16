@@ -727,7 +727,7 @@ class _ProfilePageState extends State<ProfilePage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(languageProvider.translate('confirm')),
+            child: Text(languageProvider.translate('common.confirm')),
           ),
         ],
       ),
@@ -763,7 +763,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 setState(() {});
               }
             },
-            child: Text(languageProvider.translate('confirm')),
+            child: Text(languageProvider.translate('common.confirm')),
           ),
         ],
       ),

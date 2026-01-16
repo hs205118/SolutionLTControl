@@ -238,7 +238,7 @@ class _AlarmSettingsPageState extends State<AlarmSettingsPage> {
               _updateAlarmConfig(configStorageProvider, index, updatedConfig);
               Navigator.pop(context);
             },
-            child: Text(lang.translate('confirm')),
+            child: Text(lang.translate('common.confirm')),
           ),
         ],
       ),

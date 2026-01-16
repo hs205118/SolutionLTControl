@@ -501,7 +501,7 @@ class _ScanBluetoothWidgetState
         title: Text(
           device.platformName.isNotEmpty
               ? device.platformName
-              : lang.translate('scan.unknown_device'),
+              : lang.translate('common.unknown_device'),
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         subtitle: Column(
@@ -631,7 +631,7 @@ class _ScanBluetoothWidgetState
 
     String deviceName = device.platformName.isNotEmpty
         ? device.platformName
-        : lang.translate('scan.unknown_device');
+        : lang.translate('common.unknown_device');
 
     // 使用父类的全局锁机制，确保同一时间只有一个连接操作
     if (!acquireOperationLock(

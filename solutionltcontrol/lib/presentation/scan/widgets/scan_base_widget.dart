@@ -597,7 +597,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
         onPressed: hasOtherOperation ? null : () => _reconnectDevice(device),
         backgroundColor: Colors.blue,
         icon: Icons.refresh,
-        label: lang.translate('action.reconnect'),
+        label: lang.translate('common.reconnect'),
         isLoading: isThisDeviceOperating,
       ),
       // 新增：断开（移除）按钮，远程断开后若多次重连失败可手动清理
@@ -1034,10 +1034,10 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
           return vFindConfig.deviceName;
         }
       }
-      return lang.translate('scan.unknown_device');
+      return lang.translate('common.unknown_device');
     } catch (e) {
       debugPrint('[$runtimeType] Error getting device name: $e');
-      return lang.translate('scan.unknown_device');
+      return lang.translate('common.unknown_device');
     }
   }
 
