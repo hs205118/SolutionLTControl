@@ -32,7 +32,7 @@ class RawDataRecordDetailPage extends StatelessWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.share),
-            tooltip: lang.translate('share'),
+            tooltip: lang.translate('common.share'),
             onPressed: onShare,
           ),
           IconButton(
@@ -48,7 +48,7 @@ class RawDataRecordDetailPage extends StatelessWidget {
                 context: context,
                 builder: (dialogCtx) => AlertDialog(
                   title: Text(lang.translate('report.confirm_delete')),
-                  content: Text(lang.translate('report.confirm_delete_item')),
+                  content: Text(lang.translate('report.confirm_delete')),
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.of(dialogCtx).pop(false),

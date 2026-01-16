@@ -16,6 +16,8 @@
 "common.status": "Status",
 "common.unknown_error": "Unknown error occurred",
 "common.network_error": "Network connection failed, please check your network settings",
+"common.no_data":"No data",
+
 
 "common.unknown_device": "Unknown device",
 "common.reconnect": "Reconnect",
@@ -187,7 +189,6 @@
 "simulation":"Simulation",
 
 "page_scan_base_widget":"start scan_base_widget",
-"common.error_title": "Error",
 "common.retry_failed_prefix": "Retry failed: ",
 "common.executing": "Executing",
 "common.please_try_later": ", please try again later",
@@ -685,8 +686,6 @@
     "downloading_collection_records": "Downloading collection records...",
     "downloading_raw_collection_records": "Downloading raw collection records...",
     "downloading_inspection_records": "Downloading inspection records...",
-    "upload_completed": "Upload completed",
-    "download_completed": "Download completed",
     "upload_success": "Successfully uploaded",
     "download_success": "Successfully downloaded",
     "records": "records",

@@ -970,9 +970,9 @@ class _InspectionTestPointWidgetState
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          lang.translate('• '),
-                          style: const TextStyle(fontSize: 16),
+                        const Text(
+                          '• ',
+                          style: TextStyle(fontSize: 16),
                         ),
                         Expanded(child: Text(error)),
                       ],

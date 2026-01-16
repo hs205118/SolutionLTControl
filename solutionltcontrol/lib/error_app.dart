@@ -42,11 +42,10 @@ class _ErrorAppState extends State<ErrorApp> {
         .listSync()
         .where((f) => f is File && p.extension(f.path).toLowerCase() == '.txt')
         .where((f) {
-          // 仅保留修改时间在 cutoff 之后的文件
-          final modified = (f as File).statSync().modified;
-          return modified.isAfter(cutoff);
-        })
-        .toList();
+      // 仅保留修改时间在 cutoff 之后的文件
+      final modified = (f as File).statSync().modified;
+      return modified.isAfter(cutoff);
+    }).toList();
 
     // 按修改时间倒序排列（最近的在前）
     logFiles.sort(
@@ -59,9 +58,9 @@ class _ErrorAppState extends State<ErrorApp> {
     final lang = GetIt.I<DownloadLanguageProvider>(); // 多语言提供者
 
     return MaterialApp(
-      title: lang.translate('error_title'),
+      title: lang.translate('common.error'),
       home: Scaffold(
-        appBar: AppBar(title: Text(lang.translate('error_title'))),
+        appBar: AppBar(title: Text(lang.translate('common.error'))),
         body: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -99,11 +98,11 @@ class _ErrorAppState extends State<ErrorApp> {
                                 itemBuilder: (context) => [
                                   PopupMenuItem(
                                     value: 'open',
-                                    child: Text(lang.translate('open')),
+                                    child: Text(lang.translate('common.open')),
                                   ),
                                   PopupMenuItem(
                                     value: 'share',
-                                    child: Text(lang.translate('share')),
+                                    child: Text(lang.translate('common.share')),
                                   ),
                                 ],
                               ),

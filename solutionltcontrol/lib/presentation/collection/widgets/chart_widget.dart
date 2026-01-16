@@ -683,7 +683,7 @@ class _ChartDetailPageForLineGroupState
         ],
       ),
       body: data.isEmpty
-          ? Center(child: Text(lang.translate('chart.no_data')))
+          ? Center(child: Text(lang.translate('common.no_data')))
           : Column(
               children: [
                 // 统计信息
@@ -694,7 +694,7 @@ class _ChartDetailPageForLineGroupState
                     children: [
                       _buildStatItem(
                         context,
-                        lang.translate('stats.min'),
+                        lang.translate('chart_detail.min'),
                         widget.lineGroup.stats.min.toStringAsFixed(
                           widget.lineGroup.stats.nDecimalPlaces,
                         ),
@@ -702,7 +702,7 @@ class _ChartDetailPageForLineGroupState
                       ),
                       _buildStatItem(
                         context,
-                        lang.translate('stats.max'),
+                        lang.translate('chart_detail.max'),
                         widget.lineGroup.stats.max.toStringAsFixed(
                           widget.lineGroup.stats.nDecimalPlaces,
                         ),
@@ -710,7 +710,7 @@ class _ChartDetailPageForLineGroupState
                       ),
                       _buildStatItem(
                         context,
-                        lang.translate('stats.avg'),
+                        lang.translate('chart_detail.avg'),
                         widget.lineGroup.stats.avg.toStringAsFixed(
                           widget.lineGroup.stats.nDecimalPlaces,
                         ),
@@ -718,7 +718,7 @@ class _ChartDetailPageForLineGroupState
                       ),
                       _buildStatItem(
                         context,
-                        lang.translate('stats.count'),
+                        lang.translate('chart_detail.total'),
                         widget.lineGroup.stats.count.toString(),
                         scheme.secondary,
                       ),

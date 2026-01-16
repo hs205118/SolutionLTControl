@@ -353,7 +353,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
       if (fileBytes != null) {
         Uint8List data = Uint8List.fromList(fileBytes);
         String? outputFile = await FilePicker.platform.saveFile(
-          dialogTitle: lang.translate('report.export_data'),
+          dialogTitle: lang.translate('report.export'),
           fileName:
               '${getExcelFileName()}_${DateTime.now().millisecondsSinceEpoch}.xlsx',
           type: FileType.custom,
@@ -730,7 +730,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                     children: [
                       const Icon(Icons.share, size: 18),
                       const SizedBox(width: 8),
-                      Text(lang.translate('share')),
+                      Text(lang.translate('common.share')),
                     ],
                   ),
                 ),
