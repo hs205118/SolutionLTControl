@@ -221,7 +221,7 @@ class SyncLogDetailPage extends StatelessWidget {
                   ],
                 ),
               );
-            }).toList(),
+            }),
           ],
         ),
       ),
