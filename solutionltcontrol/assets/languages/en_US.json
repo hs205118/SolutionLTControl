@@ -14,7 +14,6 @@
 "share_log_file": "Error log file",
 
 "page_app":"page_app start",
-"app_name": "Data Sync System",
 
 "page_app_initializer":"page_app_initializer start",
 "initializing":"Initializing...",
@@ -97,7 +96,6 @@
 "permission_denied": "Permission denied. Please check app permissions.",
 "server_error": "Server is temporarily unavailable. Please try again later.",
 "unknown_error": "Unknown error",
-"download_success": "Download succeeded",
 "download_failed": "Download failed",
 "download_error": "Download failed",
 "retry": "Retry",
@@ -332,13 +330,10 @@
 "device_monitor.title": "Data collection",
 "device_monitor.expand_all": "Expand All",
 "device_monitor.collapse_all": "Collapse All",
-"device_monitor.no_data": "No device data",
 
 "page_device_monitor_chart_detail_page":"start",
 "chart_detail.realtime": "Live",
 "chart_detail.reset_view": "Reset View",
-"chart_detail.realtime_value": "Realtime Value",
-"chart_detail.updated_at": "Updated At",
 "chart_detail.max": "Max",
 "chart_detail.min": "Min",
 "chart_detail.avg": "Avg",
@@ -399,10 +394,6 @@
 "device_monitor.no_data": "No data",
 "chart_detail.realtime_value": "Realtime Value",
 "chart_detail.updated_at": "Updated At",
-"table.stat.max": "Max",
-"table.stat.min": "Min",
-"table.stat.avg": "Avg",
-"table.stat.total_records": "Count",
 
 
 
@@ -514,7 +505,6 @@
 "inspection.create_failed_content": "Create failed: database error",
 "inspection.tab.base_info": "Basic Info",
 "inspection.tab.test_points": "Test Points",
-"common.ok": "OK",
 
 
 "page_inspection_inspection_view_model":"inspection_view_model start",
@@ -613,7 +603,6 @@
 "data_collection.measurement_data_with_count": "Measurements ({count})",
 "data_collection.unknown_measurement_item": "Unknown measurement",
 "data_collection.no_measurement_data": "No measurement data",
-"data_collection.confirm_delete_packet": "Delete this measurement?",
 "common.none": "None",
 "common.items_suffix": "items",
 
@@ -631,7 +620,6 @@
 "data_collection.header.unit": "Unit",
 "data_collection.header.value": "Value",
 "data_collection.header.measure_time": "Measured at",
-"data_collection.unknown_device": "Unknown device",
 "data_collection.sub_data_count_with_unit": "{count} sub items",
 "data_collection.confirm_delete_packet": "Delete this sub item?",
 "data_collection.records": "records",
@@ -661,7 +649,6 @@
 
 
 "page_report_data_inspection_widget":"data_inspection_widget start",
-"common.view_detail": "View details",
 "data_inspection.sheet_name": "Inspection Records",
 "data_inspection.record_type": "Inspection Records",
 "data_inspection.header.name": "Inspection name",
@@ -674,8 +661,6 @@
 "data_inspection.header.unit": "Unit",
 "data_inspection.header.value": "Value",
 "data_inspection.header.measure_time": "Measured at",
-"data_inspection.unnamed_inspection": "Untitled inspection",
-"data_inspection.unnamed_point": "Untitled point",
 
 "report.export_word": "Export Word",
 "report.exporting_word": "Exporting Word document...",
@@ -689,8 +674,6 @@
 "report.tab.data_collection": "Collection",
 "report.tab.data_inspection": "Inspection",
 
-"data_sync": "Data Sync",
-    "refresh": "Refresh",
     "syncing": "Syncing...",
     "sync_idle": "Ready",
     "sync_in_progress": "Sync in progress",
@@ -747,7 +730,6 @@
     "last_sync_time": "Last Sync Time",
     "sync_error": "Sync Error",
     "upload_error": "Upload Error",
-    "download_error": "Download Error",
 
     "page_error_handler":"Error handler translations",
     "error.unknown": "Unknown error occurred",
@@ -764,7 +746,6 @@
     "error.operation_failed": "Operation failed",
     "error.display_error": "Error displaying content",
     "close": "Close",
-    "retry": "Retry",
 
     "page_sync_service":"Sync service translations",
     "sync.ready": "Ready",
