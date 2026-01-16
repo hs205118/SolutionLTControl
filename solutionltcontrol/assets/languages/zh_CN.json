@@ -782,6 +782,9 @@
     
     "enable_mock_device": "启用模拟设备",
     "enable_mock_device_desc": "启用模拟设备",
-    "status": "状态"
+    "status": "状态",
+    "word_export.signature.tester": "测试",
+    "word_export.signature.reviewer": "审核",
+    "word_export.signature.checker": "复核"
 
 }

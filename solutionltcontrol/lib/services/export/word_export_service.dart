@@ -103,6 +103,9 @@ class WordExportService {
           .write(_generateDataTableHtml(record, configProvider, langProvider));
     }
 
+    // 签名行
+    buffer.write(_generateSignatureHtml(langProvider));
+
     return buffer.toString();
   }
 
@@ -250,6 +253,28 @@ class WordExportService {
       }
     }
 
+    buffer.write('</table>');
+
+    return buffer.toString();
+  }
+
+  /// 生成签名行HTML
+  static String _generateSignatureHtml(DownloadLanguageProvider langProvider) {
+    final buffer = StringBuffer();
+    final tester = langProvider.translate('word_export.signature.tester');
+    final reviewer = langProvider.translate('word_export.signature.reviewer');
+    final checker = langProvider.translate('word_export.signature.checker');
+
+    buffer.write(
+        '<table style="width: 100%; border: none; margin-top: 20px; font-size: 14px;">');
+    buffer.write('<tr>');
+    buffer.write(
+        '<td style="border: none; text-align: left;">$tester: ________</td>');
+    buffer.write(
+        '<td style="border: none; text-align: center;">$reviewer: ____________</td>');
+    buffer.write(
+        '<td style="border: none; text-align: right;">$checker: _________</td>');
+    buffer.write('</tr>');
     buffer.write('</table>');
 
     return buffer.toString();

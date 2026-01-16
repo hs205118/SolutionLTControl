@@ -787,5 +787,8 @@
     
     "enable_mock_device": "Enable Mock Device",
     "enable_mock_device_desc": "Enable mock device",
-    "status": "Status"
+    "status": "Status",
+    "word_export.signature.tester": "Tester",
+    "word_export.signature.reviewer": "Reviewer",
+    "word_export.signature.checker": "Checker"
 }
