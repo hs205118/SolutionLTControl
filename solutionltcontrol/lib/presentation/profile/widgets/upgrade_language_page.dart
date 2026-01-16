@@ -70,7 +70,7 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
           _isInitialized = true;
           if (!success) {
             // 拉取失败时的文案（多语言）
-            _error = widget.languageProvider.translate('network_error');
+            _error = widget.languageProvider.translate('common.network_error');
           }
         });
 
@@ -119,7 +119,7 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
     }
 
     // 默认兜底
-    return widget.languageProvider.translate('unknown_error');
+    return widget.languageProvider.translate('common.unknown_error');
   }
 
   /// 下载或更新单个语言包
@@ -213,7 +213,7 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
       duration: Duration(seconds: success ? 2 : 4),
       action: !success
           ? SnackBarAction(
-              label: widget.languageProvider.translate('retry'),
+              label: widget.languageProvider.translate('common.retry'),
               textColor: Colors.white,
               onPressed: () => _downloadLanguagePack(pack),
             )
@@ -271,7 +271,7 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
               label: Text(
                 _isLoading
                     ? (widget.languageProvider.translate('retrying'))
-                    : (widget.languageProvider.translate('retry')),
+                    : (widget.languageProvider.translate('common.retry')),
               ),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
@@ -370,7 +370,7 @@ class _UpgradeLanguagePageState extends State<UpgradeLanguagePage> {
                 TextButton.icon(
                   onPressed: () => Navigator.of(context).pop(),
                   icon: const Icon(Icons.arrow_back_rounded),
-                  label: Text(widget.languageProvider.translate('back')),
+                  label: Text(widget.languageProvider.translate('common.back')),
                 ),
               ],
             ),

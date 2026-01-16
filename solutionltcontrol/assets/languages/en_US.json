@@ -7,17 +7,24 @@
 "common.cancel": "Cancel",
 "common.confirm": "Confirm",
 "common.ok": "OK",
+"common.error": "Error",
+"common.retry": "Retry",
+"common.back": "Back",
+"common.close": "Close",
+"common.open": "Open",
+"common.share": "Share",
+"common.status": "Status",
+"common.unknown_error": "Unknown error occurred",
+"common.network_error": "Network connection failed, please check your network settings",
+
 "common.unknown_device": "Unknown device",
 "common.reconnect": "Reconnect",
 
 
 "page_error_app":"page_error_app start",
-"error_title": "Error",
 "init_failed": "Init Failed",
 "log_dir_empty": "No log files",
 "modified_time": "Modified",
-"open": "Open",
-"share": "Share",
 "share_log_file": "Error log file",
 
 "page_app":"page_app start",
@@ -96,14 +103,11 @@
 "logger": "Logger",
 
 "page_profile_upgrade_config_page":"page_profile_upgrade_config_page start",
-"network_error": "Network error",
 "network_connection_failed": "Network connection failed. Please check your network.",
 "permission_denied": "Permission denied. Please check app permissions.",
 "server_error": "Server is temporarily unavailable. Please try again later.",
-"unknown_error": "Unknown error",
 "download_failed": "Download failed",
 "download_error": "Download failed",
-"retry": "Retry",
 "retrying": "Retrying...",
 "fetch_config_packs_failed": "Failed to fetch config packages",
 "loading_config_packs": "Loading config packages...",
@@ -111,7 +115,6 @@
 "config_all_up_to_date": "All config packages are up to date",
 "config_no_updates_available": "No config packages to download or update",
 "check_again": "Check again",
-"back": "Back",
 "update_available": "Update available",
 "updating": "Updating...",
 "downloading": "Downloading...",
@@ -763,7 +766,6 @@
     
     "enable_mock_device": "Enable Mock Device",
     "enable_mock_device_desc": "Enable mock device",
-    "status": "Status",
     "word_export.signature.tester": "Tester",
     "word_export.signature.reviewer": "Reviewer",
     "word_export.signature.checker": "Checker"

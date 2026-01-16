@@ -55,7 +55,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
           _isLoading = false;
           _isInitialized = true;
           if (!success) {
-            _error = widget.languageProvider.translate('network_error');
+            _error = widget.languageProvider.translate('common.network_error');
           }
         });
 
@@ -102,7 +102,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
     }
 
     // 默认错误
-    return widget.languageProvider.translate('unknown_error');
+    return widget.languageProvider.translate('common.unknown_error');
   }
 
   Future<void> _downloadLanguagePack(ConfigPack pack) async {
@@ -187,7 +187,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
       duration: Duration(seconds: success ? 2 : 4),
       action: !success
           ? SnackBarAction(
-              label: widget.languageProvider.translate('retry'),
+              label: widget.languageProvider.translate('common.retry'),
               textColor: Colors.white,
               onPressed: () => _downloadLanguagePack(pack),
             )
@@ -244,7 +244,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
               label: Text(
                 _isLoading
                     ? (widget.languageProvider.translate('retrying'))
-                    : (widget.languageProvider.translate('retry')),
+                    : (widget.languageProvider.translate('common.retry')),
               ),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
@@ -340,7 +340,7 @@ class _UpgradeConfigPageState extends State<UpgradeConfigPage> {
                 TextButton.icon(
                   onPressed: () => Navigator.of(context).pop(),
                   icon: const Icon(Icons.arrow_back_rounded),
-                  label: Text(widget.languageProvider.translate('back')),
+                  label: Text(widget.languageProvider.translate('common.back')),
                 ),
               ],
             ),
