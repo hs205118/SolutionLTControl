@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
+
 class UnusedKeysFinder {
   static const String _zhPath = 'assets/languages/zh_CN.json';
   static const String _libPath = 'lib';
@@ -14,11 +16,11 @@ class UnusedKeysFinder {
   };
 
   Future<void> find() async {
-    print('Starting unused keys analysis...');
+    debugPrint('Starting unused keys analysis...');
 
     final zhFile = File(_zhPath);
     if (!zhFile.existsSync()) {
-      print('Error: $_zhPath not found.');
+      debugPrint('Error: $_zhPath not found.');
       return;
     }
 
@@ -29,12 +31,12 @@ class UnusedKeysFinder {
     final List<String> allKeys =
         zhMap.keys.where((k) => !_ignoredKeys.contains(k)).toList();
 
-    print('Total translation keys found: ${allKeys.length}');
+    debugPrint('Total translation keys found: ${allKeys.length}');
 
     // 2. Read all dart files
     final libDir = Directory(_libPath);
     if (!libDir.existsSync()) {
-      print('Error: $_libPath not found.');
+      debugPrint('Error: $_libPath not found.');
       return;
     }
 
@@ -44,7 +46,7 @@ class UnusedKeysFinder {
         .where((f) => f.path.endsWith('.dart'))
         .toList();
 
-    print('Scanning ${dartFiles.length} Dart files...');
+    debugPrint('Scanning ${dartFiles.length} Dart files...');
 
     // 3. Scan files for keys
     final Set<String> foundKeys = {};
@@ -73,24 +75,24 @@ class UnusedKeysFinder {
           return false;
         });
       } catch (e) {
-        print('Error reading file ${file.path}: $e');
+        debugPrint('Error reading file ${file.path}: $e');
       }
     }
 
     // 4. Report
-    print('\n--------------------------------------------------');
-    print('Unused Keys Analysis Report');
-    print('--------------------------------------------------');
+    debugPrint('\n--------------------------------------------------');
+    debugPrint('Unused Keys Analysis Report');
+    debugPrint('--------------------------------------------------');
 
     if (remainingKeys.isEmpty) {
-      print('All keys are used.');
+      debugPrint('All keys are used.');
     } else {
-      print('Found ${remainingKeys.length} potentially unused keys:');
+      debugPrint('Found ${remainingKeys.length} potentially unused keys:');
       for (final key in remainingKeys) {
-        print(key);
+        debugPrint(key);
       }
     }
-    print('--------------------------------------------------');
+    debugPrint('--------------------------------------------------');
   }
 }
 

@@ -172,6 +172,7 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
               'DownloadBaseProvider._addPackageFromAssets: 本地已存在相同或更高版本 ${package.code} v${vFind.version}，跳过添加',
             );
           }
+          // ignore: empty_catches
         } catch (e) {}
       }
 

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/widgets.dart';
 
 /// 一个由旋转和缩放的方块组成的炫酷加载动画。
 class CoolerLoadingAnimation extends StatefulWidget {
