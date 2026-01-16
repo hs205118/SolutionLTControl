@@ -1003,7 +1003,8 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                                       TextButton(
                                         onPressed: () =>
                                             Navigator.of(dialogCtx).pop(false),
-                                        child: Text(lang.translate('cancel')),
+                                        child: Text(
+                                            lang.translate('common.cancel')),
                                       ),
                                       TextButton(
                                         onPressed: () =>

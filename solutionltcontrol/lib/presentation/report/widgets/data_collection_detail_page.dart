@@ -66,7 +66,7 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.of(dialogCtx).pop(false),
-                      child: Text(lang.translate('cancel')),
+                      child: Text(lang.translate('common.cancel')),
                     ),
                     TextButton(
                       onPressed: () => Navigator.of(dialogCtx).pop(true),
@@ -175,7 +175,7 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
                                 TextButton(
                                   onPressed: () =>
                                       Navigator.of(dialogCtx).pop(false),
-                                  child: Text(lang.translate('cancel')),
+                                  child: Text(lang.translate('common.cancel')),
                                 ),
                                 TextButton(
                                   onPressed: () =>

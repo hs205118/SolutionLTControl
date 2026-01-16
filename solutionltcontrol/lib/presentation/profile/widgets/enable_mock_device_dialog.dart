@@ -78,7 +78,7 @@ class _EnableMockDeviceDialogState extends State<EnableMockDeviceDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(widget.languageProvider.translate('cancel')),
+          child: Text(widget.languageProvider.translate('common.cancel')),
         ),
         TextButton(
           onPressed: () async {

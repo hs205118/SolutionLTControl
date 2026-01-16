@@ -174,7 +174,7 @@ class _InspectionTestPointWidgetState
                       },
                       icon: const Icon(Icons.cancel, size: 16),
                       label: Text(
-                        lang.translate('cancel'),
+                        lang.translate('common.cancel'),
                         style: const TextStyle(fontSize: 12),
                       ),
                       style: ElevatedButton.styleFrom(
@@ -515,7 +515,7 @@ class _InspectionTestPointWidgetState
             TextButton(
               onPressed: () =>
                   Navigator.of(dialogContext).pop(), // ✅ 使用 dialogContext
-              child: Text(lang.translate('cancel')),
+              child: Text(lang.translate('common.cancel')),
             ),
             ElevatedButton(
               onPressed: () {
@@ -744,7 +744,7 @@ class _InspectionTestPointWidgetState
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(lang.translate('cancel')),
+            child: Text(lang.translate('common.cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -881,7 +881,7 @@ class _InspectionTestPointWidgetState
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(lang.translate('cancel')),
+            child: Text(lang.translate('common.cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -1003,7 +1003,7 @@ class _InspectionTestPointWidgetState
           actions: [
             TextButton(
               onPressed: () => Navigator.of(confirmDialogContext).pop(false),
-              child: Text(lang.translate('cancel')),
+              child: Text(lang.translate('common.cancel')),
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(confirmDialogContext).pop(true),

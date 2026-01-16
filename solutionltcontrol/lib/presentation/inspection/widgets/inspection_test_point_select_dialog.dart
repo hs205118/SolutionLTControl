@@ -362,7 +362,7 @@ class _InspectionTreeDialogState extends State<InspectionTreeDialog>
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.of(context).pop(),
-          tooltip: _lang.translate('cancel'),
+          tooltip: _lang.translate('common.cancel'),
         ),
         title: Row(
           children: [

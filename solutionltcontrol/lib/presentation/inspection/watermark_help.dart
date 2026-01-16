@@ -659,7 +659,7 @@ class WatermarkHelper {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: Text(lang.translate('cancel')),
+                  child: Text(lang.translate('common.cancel')),
                 ),
                 ElevatedButton(
                   onPressed: () async {
@@ -716,7 +716,7 @@ class WatermarkHelper {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: Text(lang.translate('cancel')),
+                  child: Text(lang.translate('common.cancel')),
                 ),
                 ElevatedButton(
                   onPressed: () async {
@@ -760,7 +760,7 @@ class WatermarkHelper {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: Text(lang.translate('cancel')),
+                child: Text(lang.translate('common.cancel')),
               ),
               ElevatedButton(
                 onPressed: () async {
@@ -821,7 +821,7 @@ class WatermarkHelper {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: Text(lang.translate('cancel')),
+                  child: Text(lang.translate('common.cancel')),
                 ),
                 ElevatedButton(
                   onPressed: () async {
@@ -883,7 +883,7 @@ class WatermarkHelper {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: Text(lang.translate('cancel')),
+                  child: Text(lang.translate('common.cancel')),
                 ),
                 ElevatedButton(
                   onPressed: () async {
@@ -948,7 +948,7 @@ class WatermarkHelper {
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.of(dialogContext).pop(false),
-                    child: Text(lang.translate('cancel')),
+                    child: Text(lang.translate('common.cancel')),
                   ),
                   ElevatedButton(
                     onPressed: () async {
@@ -1009,7 +1009,7 @@ class WatermarkHelper {
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.of(dialogContext).pop(false),
-                    child: Text(lang.translate('cancel')),
+                    child: Text(lang.translate('common.cancel')),
                   ),
                   ElevatedButton(
                     onPressed: () async {

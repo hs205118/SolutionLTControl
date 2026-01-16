@@ -87,7 +87,7 @@ void showThemeSelectionDialog(
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(languageProvider.translate('cancel')),
+            child: Text(languageProvider.translate('common.cancel')),
           ),
         ],
       );

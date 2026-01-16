@@ -748,7 +748,7 @@ class _ProfilePageState extends State<ProfilePage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(languageProvider.translate('cancel')),
+            child: Text(languageProvider.translate('common.cancel')),
           ),
           TextButton(
             onPressed: () async {

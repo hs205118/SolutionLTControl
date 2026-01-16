@@ -66,7 +66,7 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.of(dialogCtx).pop(false),
-                      child: Text(lang.translate('cancel')),
+                      child: Text(lang.translate('common.cancel')),
                     ),
                     TextButton(
                       onPressed: () => Navigator.of(dialogCtx).pop(true),
@@ -268,8 +268,8 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
                                             onPressed: () =>
                                                 Navigator.of(dialogCtx)
                                                     .pop(false),
-                                            child:
-                                                Text(lang.translate('cancel')),
+                                            child: Text(lang
+                                                .translate('common.cancel')),
                                           ),
                                           TextButton(
                                             onPressed: () =>
