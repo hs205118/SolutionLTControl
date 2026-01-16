@@ -59,7 +59,7 @@ class SyncLogDetailPage extends StatelessWidget {
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color: log.getStatusColor().withOpacity(0.1),
+                color: log.getStatusColor()..withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
               child: Icon(

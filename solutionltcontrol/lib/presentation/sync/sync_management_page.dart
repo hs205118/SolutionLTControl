@@ -402,7 +402,8 @@ class _SyncManagementPageState extends State<SyncManagementPage>
       margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+          backgroundColor: Theme.of(context).primaryColor
+            ..withValues(alpha: 0.1),
           child: Icon(
             _getTableIcon(summary.tableName),
             color: Theme.of(context).primaryColor,

@@ -115,8 +115,8 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
                     margin: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
                       leading: CircleAvatar(
-                        backgroundColor:
-                            Theme.of(context).primaryColor.withOpacity(0.1),
+                        backgroundColor: Theme.of(context).primaryColor
+                          ..withValues(alpha: 0.1),
                         child: Text(
                           '${index + 1}',
                           style: TextStyle(
