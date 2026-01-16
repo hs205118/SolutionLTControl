@@ -161,7 +161,7 @@ class _DeviceMonitorScreenState extends State<DeviceMonitorScreen>
                           decoration: BoxDecoration(
                             gradient: RadialGradient(
                               colors: [
-                                scheme.tertiary.withOpacity(0.08),
+                                scheme.tertiary..withValues(alpha: 0.08),
                                 Colors.transparent,
                               ],
                             ),

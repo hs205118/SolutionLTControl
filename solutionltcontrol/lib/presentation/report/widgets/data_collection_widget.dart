@@ -132,7 +132,7 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
     if (item.packets != null && item.packets!.isNotEmpty) {
       for (var packet in item.packets!) {
         rows.add([
-          IntCellValue(0), // Placeholder for index
+          const IntCellValue(0), // Placeholder for index
           TextCellValue(
               downloadConfigProvider.getDeviceName(item.mtCode, item.mtName)),
           TextCellValue(item.createDateTime?.toString().substring(0, 19) ?? ''),
@@ -145,7 +145,7 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
       }
     } else {
       rows.add([
-        IntCellValue(0), // Placeholder
+        const IntCellValue(0), // Placeholder
         TextCellValue(
             downloadConfigProvider.getDeviceName(item.mtCode, item.mtName)),
         TextCellValue(item.createDateTime?.toString().substring(0, 19) ?? ''),

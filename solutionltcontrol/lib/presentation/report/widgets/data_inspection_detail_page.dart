@@ -120,8 +120,8 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
                     child: ExpansionTile(
                       initiallyExpanded: true,
                       leading: CircleAvatar(
-                        backgroundColor:
-                            Theme.of(context).primaryColor.withOpacity(0.1),
+                        backgroundColor: Theme.of(context).primaryColor
+                          ..withValues(alpha: 0.1),
                         child: Icon(
                           Icons.location_on,
                           color: Theme.of(context).primaryColor,
@@ -147,9 +147,8 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context)
-                                      .primaryColor
-                                      .withOpacity(0.1),
+                                  color: Theme.of(context).primaryColor
+                                    ..withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
@@ -200,7 +199,7 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
                                   width: 32,
                                   height: 32,
                                   decoration: BoxDecoration(
-                                    color: Colors.blue.withOpacity(0.1),
+                                    color: Colors.blue..withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Center(
