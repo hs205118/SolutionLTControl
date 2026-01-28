@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
-import 'package:solutionltcontrol/services/database/daos/database_table_helper.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:solutionltcontrol/services/database/app_database.dart';
+import 'package:sqflite/sqflite.dart';
 
 /// 数据库调试页面 - 用于查看和验证数据库内容
 class DatabaseDebugPage extends StatefulWidget {
@@ -12,8 +12,9 @@ class DatabaseDebugPage extends StatefulWidget {
   State<DatabaseDebugPage> createState() => _DatabaseDebugPageState();
 }
 
-class _DatabaseDebugPageState extends State<DatabaseDebugPage>
-    with DatabaseTableHelper {
+class _DatabaseDebugPageState extends State<DatabaseDebugPage> {
+  final AppDatabase _appDb = AppDatabase();
+
   List<String> _tables = [];
   String? _selectedTable;
   List<Map<String, dynamic>> _tableData = [];
@@ -38,7 +39,7 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage>
     });
 
     try {
-      final db = await database;
+      final db = await _appDb.database;
       _dbPath = db.path;
 
       // 首先检查 sqlite_master 表是否存在
@@ -71,7 +72,7 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage>
     });
 
     try {
-      final db = await database;
+      final db = await _appDb.database;
 
       // 获取表结构
       final tableInfo = await db.rawQuery("PRAGMA table_info($tableName)");
@@ -101,7 +102,7 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage>
     });
 
     try {
-      final db = await database;
+      final db = await _appDb.database;
       final result = await db.rawQuery(_customQuery);
 
       setState(() {
@@ -121,7 +122,7 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage>
 
   Future<void> _getTableCount(String tableName) async {
     try {
-      final db = await database;
+      final db = await _appDb.database;
       final result =
           await db.rawQuery("SELECT COUNT(*) as count FROM $tableName");
       final count = result.first['count'];
