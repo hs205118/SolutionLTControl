@@ -48,6 +48,10 @@ dependencies:
   #windows端数据库
   sqflite_common_ffi: ^2.3.0
   shared_preferences: ^2.2.2
+  shared_preferences_ohos:
+    git:
+      url: https://gitee.com/openharmony-sig/flutter_packages.git
+      path: packages/shared_preferences/shared_preferences_ohos
   path: ^1.8.3
   http: ^1.2.2
   # 图表显示
@@ -65,6 +69,10 @@ dependencies:
   
   # 文件操作
   path_provider: ^2.1.1
+  path_provider_ohos:
+    git:
+      url: https://gitee.com/openharmony-sig/flutter_packages.git
+      path: packages/path_provider/path_provider_ohos
   file_picker: ^8.1.4
   
   # 分享功能（可选）
