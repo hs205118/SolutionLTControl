@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
-import 'package:solutionltcontrol/core/utils/platform_utils.dart';
 import 'connection.dart';
 import 'datasource_communication_base.dart';
 
@@ -28,10 +27,9 @@ class DataSourceCommunicationBluetoothClient
     }
 
     try {
-      if (Platform.isAndroid ||
-          Platform.isIOS ||
-          Platform.isMacOS ||
-          PlatformUtils.isOHOS) {
+      // 检测鸿蒙平台: Platform.operatingSystem == 'ohos'
+      final isOHOS = Platform.operatingSystem.toLowerCase() == 'ohos';
+      if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS || isOHOS) {
         // Android/iOS/macOS/OHOS: 使用 BLE
         _bleDevice = fb_plus.BluetoothDevice.fromId(deviceId);
         await _bleDevice!.connect();

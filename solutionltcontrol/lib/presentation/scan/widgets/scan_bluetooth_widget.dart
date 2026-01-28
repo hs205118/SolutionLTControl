@@ -11,7 +11,6 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
-import 'package:solutionltcontrol/core/utils/platform_utils.dart';
 
 import '../../../../data/datasources/communication/i_comm_manager.dart';
 import '../../../../data/models/device_type.dart';
@@ -93,7 +92,9 @@ class _ScanBluetoothWidgetState
         final lang = context.read<DownloadLanguageProvider>();
         String message =
             '${lang.translate('ble.init_failed_prefix')}${e.message}';
-        if (PlatformUtils.isOHOS && e.message?.contains('BLUETOOTH') == true) {
+        // 检测鸿蒙平台: Platform.operatingSystem == 'ohos'
+        final isOHOS = Platform.operatingSystem.toLowerCase() == 'ohos';
+        if (isOHOS && e.message?.contains('BLUETOOTH') == true) {
           message = lang.translate('ble.ohos_simulator_not_supported');
         }
         showMessage(message);
