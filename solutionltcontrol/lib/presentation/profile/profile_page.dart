@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/presentation/common/user_utils.dart';
+import 'package:solutionltcontrol/presentation/debug/database_debug_page.dart';
 import 'package:solutionltcontrol/presentation/sync/data_sync_page.dart';
 import 'widgets/setting_section_current_theme_dialog.dart';
 import 'widgets/upgrade_language_page.dart';
@@ -653,7 +654,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  /// 构建“其他”部分的UI，包含“关于”和“退出登录”。
+  /// 构建"其他"部分的UI，包含"关于"和"退出登录"。
   Widget _buildOtherSection(
       UserProvider userProvider,
       DownloadLanguageProvider languageProvider,
@@ -662,6 +663,14 @@ class _ProfilePageState extends State<ProfilePage> {
     return Card(
       child: Column(
         children: [
+          // 数据库调试入口（开发调试用）
+          ListTile(
+            leading: const Icon(Icons.storage),
+            title: const Text('数据库调试'),
+            trailing: const Icon(Icons.arrow_forward_ios),
+            onTap: () => _navigateToDatabaseDebug(),
+          ),
+          const Divider(),
           ListTile(
             leading: const Icon(Icons.info),
             title: Text(languageProvider.translate('about')),
@@ -692,6 +701,15 @@ class _ProfilePageState extends State<ProfilePage> {
                 }),
           ],
         ],
+      ),
+    );
+  }
+
+  /// 导航到数据库调试页面。
+  void _navigateToDatabaseDebug() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => const DatabaseDebugPage(),
       ),
     );
   }
