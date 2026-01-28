@@ -53,6 +53,53 @@ class _ErrorAppState extends State<ErrorApp> {
     );
   }
 
+  void _showFileContent(
+      BuildContext context, File file, DownloadLanguageProvider lang) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return FutureBuilder<String>(
+          future: file.readAsString(),
+          builder: (context, snapshot) {
+            String content;
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              content = lang.translate('common.loading');
+            } else if (snapshot.hasError) {
+              content = '${lang.translate('common.error')}: ${snapshot.error}';
+            } else {
+              content = snapshot.data ?? '';
+            }
+
+            return AlertDialog(
+              title: Text(p.basename(file.path)),
+              content: SizedBox(
+                width: double.maxFinite,
+                height: MediaQuery.of(context).size.height * 0.6,
+                child: snapshot.connectionState == ConnectionState.waiting
+                    ? const Center(child: CircularProgressIndicator())
+                    : SingleChildScrollView(
+                        child: SelectableText(
+                          content,
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(lang.translate('common.close')),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final lang = GetIt.I<DownloadLanguageProvider>(); // 多语言提供者
@@ -87,7 +134,9 @@ class _ErrorAppState extends State<ErrorApp> {
                               ),
                               trailing: PopupMenuButton<String>(
                                 onSelected: (value) async {
-                                  if (value == 'open') {
+                                  if (value == 'view') {
+                                    _showFileContent(context, file, lang);
+                                  } else if (value == 'open') {
                                     await OpenFilex.open(file.path);
                                   } else if (value == 'share') {
                                     await Share.shareXFiles([
@@ -96,6 +145,10 @@ class _ErrorAppState extends State<ErrorApp> {
                                   }
                                 },
                                 itemBuilder: (context) => [
+                                  PopupMenuItem(
+                                    value: 'view',
+                                    child: Text(lang.translate('common.view')),
+                                  ),
                                   PopupMenuItem(
                                     value: 'open',
                                     child: Text(lang.translate('common.open')),
