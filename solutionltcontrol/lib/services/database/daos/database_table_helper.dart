@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 
 /// Base class for database initialization and management
 mixin DatabaseTableHelper {
@@ -16,26 +17,58 @@ mixin DatabaseTableHelper {
   }
 
   Future<Database> _initDatabase() async {
+    Log.i('[Database] 开始初始化数据库...');
+
     // Initialize database factory for different platforms
+    final platform = Platform.operatingSystem;
+    Log.i('[Database] 当前平台: $platform');
+
     if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
+      Log.i('[Database] 已初始化 FFI 数据库工厂');
     }
 
     Directory documentsDirectory = await getApplicationDocumentsDirectory();
     String path = join(documentsDirectory.path, dbName);
+    Log.i('[Database] 数据库路径: $path');
 
-    return await openDatabase(
-      path,
-      version: 2,
-      onCreate: _createTables,
-      onUpgrade: _onUpgrade,
-    );
+    try {
+      final db = await openDatabase(
+        path,
+        version: 2,
+        onCreate: _createTables,
+        onUpgrade: _onUpgrade,
+      );
+      Log.i('[Database] ✅ 数据库打开成功');
+      return db;
+    } catch (e, stack) {
+      Log.e('[Database] ❌ 数据库打开失败', error: e, stackTrace: stack);
+      rethrow;
+    }
   }
 
   Future<void> _createTables(Database db, int version) async {
+    Log.i('[Database] 开始创建数据库表 (版本: $version)...');
+    int successCount = 0;
+    int failCount = 0;
+    List<String> failedTables = [];
+
+    // 辅助方法：创建表并记录结果
+    Future<void> createTable(String tableName, String sql) async {
+      try {
+        await db.execute(sql);
+        successCount++;
+        Log.d('[Database] ✅ 表 $tableName 创建成功');
+      } catch (e) {
+        failCount++;
+        failedTables.add(tableName);
+        Log.e('[Database] ❌ 表 $tableName 创建失败', error: e);
+      }
+    }
+
     // Create DataCollectionRecord table
-    await db.execute('''
+    await createTable('DataCollectionRecord', '''
       CREATE TABLE DataCollectionRecord(
         uid TEXT PRIMARY KEY,
         createDateTime TEXT,
@@ -52,7 +85,7 @@ mixin DatabaseTableHelper {
     ''');
 
     // Create DataCollectionPacket table
-    await db.execute('''
+    await createTable('DataCollectionPacket', '''
       CREATE TABLE DataCollectionPacket(
         uid TEXT PRIMARY KEY,
         createDateTime TEXT,
@@ -68,7 +101,7 @@ mixin DatabaseTableHelper {
     ''');
 
     // Create RawDataCollectionRecord table
-    await db.execute('''
+    await createTable('RawDataCollectionRecord', '''
       CREATE TABLE RawDataCollectionRecord(
         uid TEXT PRIMARY KEY,
         createDateTime TEXT,
@@ -83,7 +116,7 @@ mixin DatabaseTableHelper {
     ''');
 
     // Create RawDataCollectionPacket table
-    await db.execute('''
+    await createTable('RawDataCollectionPacket', '''
       CREATE TABLE RawDataCollectionPacket(
         uid TEXT PRIMARY KEY,
         createDateTime TEXT,
@@ -96,7 +129,7 @@ mixin DatabaseTableHelper {
     ''');
 
     // Create DataInspectionRecord table
-    await db.execute('''
+    await createTable('DataInspectionRecord', '''
       CREATE TABLE DataInspectionRecord(
         uid TEXT PRIMARY KEY,
         createDateTime TEXT,
@@ -116,7 +149,7 @@ mixin DatabaseTableHelper {
     ''');
 
     // Create DataInspectionPoint table
-    await db.execute('''
+    await createTable('DataInspectionPoint', '''
       CREATE TABLE DataInspectionPoint(
         uid TEXT PRIMARY KEY,
         createDateTime TEXT,
@@ -136,7 +169,7 @@ mixin DatabaseTableHelper {
     ''');
 
     // Create DataInspectionPacket table
-    await db.execute('''
+    await createTable('DataInspectionPacket', '''
       CREATE TABLE DataInspectionPacket(
         uid TEXT PRIMARY KEY,
         createDateTime TEXT,
@@ -150,7 +183,7 @@ mixin DatabaseTableHelper {
     ''');
 
     // Create SyncLog table
-    await db.execute('''
+    await createTable('SyncLog', '''
       CREATE TABLE SyncLog(
         uid TEXT PRIMARY KEY,
         createDateTime TEXT,
@@ -170,7 +203,7 @@ mixin DatabaseTableHelper {
     ''');
 
     // Create SyncVersion table
-    await db.execute('''
+    await createTable('SyncVersion', '''
       CREATE TABLE SyncVersion(
         uid TEXT PRIMARY KEY,
         createDateTime TEXT,
@@ -184,7 +217,7 @@ mixin DatabaseTableHelper {
     ''');
 
     // Create DataDeletedRecord table
-    await db.execute('''
+    await createTable('DataDeletedRecord', '''
       CREATE TABLE DataDeletedRecord(
         uid TEXT PRIMARY KEY,
         createDateTime TEXT,
@@ -199,8 +232,59 @@ mixin DatabaseTableHelper {
       )
     ''');
 
+    // 输出创建结果汇总
+    Log.i('[Database] 表创建完成: 成功 $successCount 个, 失败 $failCount 个');
+    if (failedTables.isNotEmpty) {
+      Log.e('[Database] 创建失败的表: ${failedTables.join(", ")}');
+    }
+
     // Create indexes
-    await _createIndexes(db);
+    Log.i('[Database] 开始创建索引...');
+    try {
+      await _createIndexes(db);
+      Log.i('[Database] ✅ 索引创建完成');
+    } catch (e) {
+      Log.e('[Database] ❌ 索引创建失败', error: e);
+    }
+
+    // 验证表是否创建成功
+    await _verifyTables(db);
+  }
+
+  /// 验证数据库表是否创建成功
+  Future<void> _verifyTables(Database db) async {
+    Log.i('[Database] 验证数据库表...');
+    try {
+      final result = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+      );
+      final tables = result.map((e) => e['name'] as String).toList();
+      Log.i('[Database] 数据库中的表 (${tables.length}个): ${tables.join(", ")}');
+
+      // 预期的表列表
+      const expectedTables = [
+        'DataCollectionRecord',
+        'DataCollectionPacket',
+        'RawDataCollectionRecord',
+        'RawDataCollectionPacket',
+        'DataInspectionRecord',
+        'DataInspectionPoint',
+        'DataInspectionPacket',
+        'SyncLog',
+        'SyncVersion',
+        'DataDeletedRecord',
+      ];
+
+      final missingTables =
+          expectedTables.where((t) => !tables.contains(t)).toList();
+      if (missingTables.isEmpty) {
+        Log.i('[Database] ✅ 所有预期的表都已创建成功');
+      } else {
+        Log.e('[Database] ❌ 缺少的表: ${missingTables.join(", ")}');
+      }
+    } catch (e) {
+      Log.e('[Database] 验证表失败', error: e);
+    }
   }
 
   Future<void> _createIndexes(Database db) async {
@@ -306,12 +390,14 @@ mixin DatabaseTableHelper {
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    debugPrint(
-        '[DatabaseBase] Upgrading database from v$oldVersion to v$newVersion');
+    Log.i('[Database] 升级数据库: v$oldVersion -> v$newVersion');
 
     if (oldVersion < 2) {
       // Add upgrade logic here if needed
+      Log.i('[Database] 执行 v1 -> v2 升级逻辑');
     }
+
+    Log.i('[Database] ✅ 数据库升级完成');
   }
 
   /// Generic insert method
