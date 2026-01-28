@@ -286,6 +286,7 @@
 "ble.scan_error_prefix": "扫描出错: ",
 "ble.scan_failed_prefix": "扫描失败: ",
 "ble.init_failed_prefix": "蓝牙初始化失败: ",
+"ble.ohos_simulator_not_supported": "鸿蒙模拟器不支持蓝牙功能，请使用真机进行测试。",
 "ble.perm_title": "权限需求",
 "ble.perm_content": "应用需要蓝牙相关权限才能正常工作，请在设置中手动开启权限",
 "ble.go_settings": "去设置",
