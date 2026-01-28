@@ -58,10 +58,28 @@ class _ScanBluetoothWidgetState
   }
 
   Future<void> initBluetooth() async {
+    // 检测鸿蒙平台: Platform.operatingSystem == 'ohos'
+    final isOHOS = Platform.operatingSystem.toLowerCase() == 'ohos';
+
     try {
       // Windows 平台不支持蓝牙
       if (Platform.isWindows) {
         debugPrint("initBluetooth windows 未运行");
+        return;
+      }
+
+      // 鸿蒙模拟器不支持蓝牙，显示提示信息
+      if (isOHOS) {
+        debugPrint("initBluetooth OHOS 平台，蓝牙功能可能受限");
+        if (mounted) {
+          final lang = context.read<DownloadLanguageProvider>();
+          // 延迟显示，避免在 build 过程中调用
+          Future.delayed(const Duration(milliseconds: 500), () {
+            if (mounted) {
+              showMessage(lang.translate('ble.ohos_simulator_not_supported'));
+            }
+          });
+        }
         return;
       }
 
@@ -92,8 +110,6 @@ class _ScanBluetoothWidgetState
         final lang = context.read<DownloadLanguageProvider>();
         String message =
             '${lang.translate('ble.init_failed_prefix')}${e.message}';
-        // 检测鸿蒙平台: Platform.operatingSystem == 'ohos'
-        final isOHOS = Platform.operatingSystem.toLowerCase() == 'ohos';
         if (isOHOS && e.message?.contains('BLUETOOTH') == true) {
           message = lang.translate('ble.ohos_simulator_not_supported');
         }
