@@ -24,8 +24,28 @@ class _AppInitializerState extends State<AppInitializer> {
   @override
   void initState() {
     super.initState();
-    // 在 Widget 初始化后，立即开始执行异步的初始化任务。
-    _initializeApp();
+    // 延迟一点执行，确保 context 可用
+    Future.delayed(Duration.zero, () {
+      _initializeApp();
+    });
+  }
+
+  Future<void> _showDebugDialog(String message) async {
+    if (!mounted) return;
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Debug Trace'),
+        content: SingleChildScrollView(child: Text(message)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Next'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> clearAllPrefs() async {
@@ -52,6 +72,7 @@ class _AppInitializerState extends State<AppInitializer> {
         );
       }
     } on Exception catch (e, stackTrace) {
+      await _showDebugDialog("Exception: $e");
       // 捕获具体的异常类型
       Log.e(
         '应用初始化失败: Exception',

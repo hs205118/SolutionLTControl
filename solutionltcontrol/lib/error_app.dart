@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
@@ -59,7 +60,26 @@ class _ErrorAppState extends State<ErrorApp> {
       context: context,
       builder: (context) {
         return FutureBuilder<String>(
-          future: file.readAsString(),
+          future: () async {
+            try {
+              // 使用允许畸形字符的 UTF-8 解码，防止因编码问题崩溃
+              final bytes = await file.readAsBytes();
+              /*
+              // 移除可能存在的 BOM 头 (0xEF, 0xBB, 0xBF)
+              int start = 0;
+              if (bytes.length >= 3 &&
+                  bytes[0] == 0xEF &&
+                  bytes[1] == 0xBB &&
+                  bytes[2] == 0xBF) {
+                start = 3;
+              }
+              // Skip BOM manually if needed, but utf8.decode usually handles it or we ignore it
+              */
+              return const Utf8Decoder(allowMalformed: true).convert(bytes);
+            } catch (e) {
+              return "Error reading file: $e";
+            }
+          }(),
           builder: (context, snapshot) {
             String content;
             if (snapshot.connectionState == ConnectionState.waiting) {
