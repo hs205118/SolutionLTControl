@@ -23,6 +23,7 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage>
   String _customQuery = '';
   List<Map<String, dynamic>> _queryResult = [];
   List<String> _queryColumns = [];
+  String _dbPath = '';
 
   @override
   void initState() {
@@ -38,14 +39,23 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage>
 
     try {
       final db = await database;
+      _dbPath = db.path;
+
+      // 首先检查 sqlite_master 表是否存在
       final result = await db.rawQuery(
         "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'android_%' ORDER BY name",
       );
+
+      debugPrint('[DatabaseDebug] 数据库路径: ${db.path}');
+      debugPrint('[DatabaseDebug] 查询到的表: $result');
+
       setState(() {
         _tables = result.map((e) => e['name'] as String).toList();
         _isLoading = false;
       });
-    } catch (e) {
+    } catch (e, stack) {
+      debugPrint('[DatabaseDebug] 加载表失败: $e');
+      debugPrint('[DatabaseDebug] Stack: $stack');
       setState(() {
         _error = e.toString();
         _isLoading = false;
@@ -163,6 +173,17 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage>
                 )
               : Column(
                   children: [
+                    // 数据库路径信息
+                    if (_dbPath.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(8.0),
+                        child: SelectableText(
+                          '数据库路径: $_dbPath',
+                          style:
+                              const TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
+                      ),
+
                     // 自定义SQL查询区域
                     ExpansionTile(
                       title: const Text('自定义SQL查询'),
