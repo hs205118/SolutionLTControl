@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
+import 'package:solutionltcontrol/core/utils/platform_utils.dart';
 import 'connection.dart';
 import 'datasource_communication_base.dart';
 
@@ -27,8 +28,11 @@ class DataSourceCommunicationBluetoothClient
     }
 
     try {
-      if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
-        // Windows/iOS/macOS: 使用 BLE
+      if (Platform.isAndroid ||
+          Platform.isIOS ||
+          Platform.isMacOS ||
+          PlatformUtils.isOHOS) {
+        // Android/iOS/macOS/OHOS: 使用 BLE
         _bleDevice = fb_plus.BluetoothDevice.fromId(deviceId);
         await _bleDevice!.connect();
         isConnected = true;
@@ -67,8 +71,8 @@ class DataSourceCommunicationBluetoothClient
         );
 
         // 监听服务与特征
-        List<fb_plus.BluetoothService> services = await _bleDevice!
-            .discoverServices();
+        List<fb_plus.BluetoothService> services =
+            await _bleDevice!.discoverServices();
         for (var service in services) {
           for (var c in service.characteristics) {
             if (c.properties.notify) {
@@ -128,8 +132,8 @@ class DataSourceCommunicationBluetoothClient
     } else {
       // BLE (需要找到写特征)
       if (_bleDevice != null) {
-        List<fb_plus.BluetoothService> services = await _bleDevice!
-            .discoverServices();
+        List<fb_plus.BluetoothService> services =
+            await _bleDevice!.discoverServices();
         for (var service in services) {
           for (var c in service.characteristics) {
             if (c.properties.write) {

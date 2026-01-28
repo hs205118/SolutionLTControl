@@ -5,11 +5,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
+import 'package:solutionltcontrol/core/utils/platform_utils.dart';
 
 import '../../../../data/datasources/communication/i_comm_manager.dart';
 import '../../../../data/models/device_type.dart';
@@ -58,10 +60,15 @@ class _ScanBluetoothWidgetState
 
   Future<void> initBluetooth() async {
     try {
+      // Windows 平台不支持蓝牙
       if (Platform.isWindows) {
         debugPrint("initBluetooth windows 未运行");
         return;
       }
+
+      // 请求蓝牙权限（Android 和 OHOS）
+      await requestPermissions();
+
       await checkBluetoothState();
 
       FlutterBluePlus.adapterState.listen((state) {
@@ -78,6 +85,19 @@ class _ScanBluetoothWidgetState
       });
 
       await getConnectedDevices();
+    } on PlatformException catch (e) {
+      // 处理平台特定异常（如鸿蒙模拟器缺少蓝牙权限）
+      debugPrint(
+          '[_ScanBluetoothWidgetState] PlatformException in initBluetooth: $e');
+      if (mounted) {
+        final lang = context.read<DownloadLanguageProvider>();
+        String message =
+            '${lang.translate('ble.init_failed_prefix')}${e.message}';
+        if (PlatformUtils.isOHOS && e.message?.contains('BLUETOOTH') == true) {
+          message = lang.translate('ble.ohos_simulator_not_supported');
+        }
+        showMessage(message);
+      }
     } catch (e) {
       debugPrint('[_ScanBluetoothWidgetState] Error in initBluetooth: $e');
       final lang = context.read<DownloadLanguageProvider>();
