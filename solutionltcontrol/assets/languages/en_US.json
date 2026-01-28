@@ -285,6 +285,7 @@
 "ble.scan_error_prefix": "Scan error: ",
 "ble.scan_failed_prefix": "Scan failed: ",
 "ble.init_failed_prefix": "Bluetooth init failed: ",
+"ble.ohos_simulator_not_supported": "Bluetooth is not supported on HarmonyOS simulator. Please use a real device.",
 "ble.perm_title": "Permission required",
 "ble.perm_content": "Bluetooth permissions are required to work properly. Please enable them in Settings.",
 "ble.go_settings": "Open Settings",
