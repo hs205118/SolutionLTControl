@@ -664,6 +664,7 @@ class _ProfilePageState extends State<ProfilePage> {
       child: Column(
         children: [
           // 数据库调试入口（开发调试用）
+          /*
           ListTile(
             leading: const Icon(Icons.storage),
             title: const Text('数据库调试'),
@@ -671,6 +672,7 @@ class _ProfilePageState extends State<ProfilePage> {
             onTap: () => _navigateToDatabaseDebug(),
           ),
           const Divider(),
+          */
           ListTile(
             leading: const Icon(Icons.info),
             title: Text(languageProvider.translate('about')),
