@@ -28,124 +28,162 @@ import '../utils/log.dart';
 final GetIt sl = GetIt.instance;
 
 Future<void> configureDependencies() async {
-  // -------------------
-  // 1. 核心初始化任务 (按顺序执行)
-  // -------------------
-  await Log.init();
-  Log.d("Service Locator: Initialization started.", tag: "DI");
+  try {
+    // -------------------
+    // 1. 核心初始化任务 (按顺序执行)
+    // -------------------
+    await Log.init();
+    Log.d("Service Locator: Initialization started.", tag: "DI");
 
-  // 仅在桌面平台使用 ffi 实现并设置为默认 factory
-  if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi; // 全局生效，务必在第一次 DB 访问前设置
+    // 仅在桌面平台使用 ffi 实现并设置为默认 factory
+    if (!kIsWeb &&
+        (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+      try {
+        sqfliteFfiInit();
+        databaseFactory = databaseFactoryFfi; // 全局生效，务必在第一次 DB 访问前设置
+      } catch (e, stack) {
+        Log.e("Failed to initialize sqflite ffi", error: e, stackTrace: stack);
+        // 如果数据库初始化失败，后续可能都会失败，是否继续？
+        // 选择继续尝试，或者直接抛出
+        rethrow;
+      }
+    }
+
+    try {
+      await AppConfig.instance.init();
+      sl.registerSingleton<AppConfig>(AppConfig.instance);
+      Log.d("AppConfig initialized and registered.", tag: "DI");
+    } catch (e, stack) {
+      Log.e("Failed to initialize AppConfig", error: e, stackTrace: stack);
+      rethrow;
+    }
+
+    final runningSectionProvider = RunningSectionProvider();
+    sl.registerSingleton<RunningSectionProvider>(runningSectionProvider);
+
+    // -------------------
+    // 2. 注册服务和 Provider (从底层到上层)
+    // -------------------
+    final userProvider = UserProvider();
+    final configStorageProvider = ConfigStorageProvider();
+    final userConfigProvider = UserConfigProvider();
+    final multiCommManager = MultiCommManager([]);
+    final databaseDataStorage = DatabaseDataStorage();
+    final themeProvider = ThemeProvider();
+
+    // 注册监听者（在初始化之前注册，确保用户变更时能通知到）
+    userProvider.registerWatcher(configStorageProvider);
+    userProvider.registerWatcher(userConfigProvider);
+
+    // 先初始化 userProvider 和 userConfigProvider，确保语言配置已加载
+    try {
+      await userProvider.tryAutoLogin();
+      await configStorageProvider.initialize();
+      await userConfigProvider.initialize();
+    } catch (e, stack) {
+      Log.e("Failed to initialize User/Config providers",
+          error: e, stackTrace: stack);
+      rethrow;
+    }
+
+    // 初始化语言提供者 (需要在 SyncService 之前，且需要 userConfigProvider 已初始化)
+    final languageProvider = DownloadLanguageProvider();
+    try {
+      await languageProvider.initialize(userConfigProvider);
+      await languageProvider.changePackage(
+        userConfigProvider.getLanguageCode(),
+        userConfigProvider,
+        false,
+      );
+    } catch (e, stack) {
+      Log.e("Failed to initialize LanguageProvider",
+          error: e, stackTrace: stack);
+    }
+    sl.registerSingleton<DownloadLanguageProvider>(languageProvider);
+
+    // 创建 SyncService (需要 languageProvider)
+    final syncService =
+        SyncService(userProvider, languageProvider, userConfigProvider);
+
+    //注册数据同步的服务
+    sl.registerSingleton<SyncService>(syncService);
+
+    // 注册 syncService 为监听者
+    userProvider.registerWatcher(syncService);
+
+    sl.registerSingleton<UserConfigProvider>(userConfigProvider);
+    // 配置存储 Provider (有异步初始化，所以先创建再注册)
+    sl.registerSingleton<ConfigStorageProvider>(configStorageProvider);
+    sl.registerSingleton<UserProvider>(userProvider);
+
+    // 外部依赖 & 核心服务
+    sl.registerLazySingleton<MultiCommManager>(() => multiCommManager);
+    sl.registerLazySingleton<DatabaseDataStorage>(() => databaseDataStorage);
+    sl.registerLazySingleton<ProtocolParser>(() => SimpleProtocolParser());
+
+    // 数据处理器 (依赖于其他服务)
+    final simpleDataProcessor = SimpleDataProcessor(
+        storage: databaseDataStorage,
+        configStorageProvider: configStorageProvider,
+        userProvider: userProvider,
+        runningSectionProvider: runningSectionProvider,
+        multiCommManager: multiCommManager,
+        userConfigProvider: userConfigProvider);
+    sl.registerLazySingleton<SimpleDataProcessor>(
+      () => simpleDataProcessor,
+    );
+
+    // languageProvider 已在上面初始化并注册
+
+    final configProvider = DownloadConfigProvider();
+    try {
+      await configProvider.initialize(userConfigProvider);
+      //设置当前程序语言
+      await configProvider.changePackage(
+        userConfigProvider.getConfigLanguageCode(),
+        userConfigProvider,
+        false,
+      );
+    } catch (e, stack) {
+      Log.e("Failed to initialize DownloadConfigProvider",
+          error: e, stackTrace: stack);
+    }
+    sl.registerSingleton<DownloadConfigProvider>(configProvider);
+
+    // 无需异步初始化的 Provider
+    sl.registerLazySingleton<ThemeProvider>(() => themeProvider);
+
+    // -------------------
+    // 3. 注册并启动数据管道 (DataPipeline)
+    // -------------------
+    // 由于 DataPipeline 需要在启动时就开始工作，我们在这里直接创建它
+    // 并调用 start() 方法。我们也可以将它注册，以便在需要时访问。
+    try {
+      final pipeline = DataPipeline(
+          multiManager: multiCommManager,
+          protocolParser: sl<ProtocolParser>(),
+          processor: simpleDataProcessor,
+          configProvider: configProvider,
+          userConfigProvider: userConfigProvider);
+      pipeline.start();
+      sl.registerSingleton<DataPipeline>(pipeline); // 注册管道实例
+      Log.d("DataPipeline created and started.", tag: "DI");
+    } catch (e, stack) {
+      Log.e("Failed to start DataPipeline", error: e, stackTrace: stack);
+    }
+
+    Log.d("Service Locator: All services registered.", tag: "DI");
+
+    // —— 这里初始化主题（根据持久化的 AppConfig）——
+    // 假设已在 AppConfig.init() 里加载
+    final savedThemeIndex = userConfigProvider.getThemeIndex();
+    themeProvider.setTheme(savedThemeIndex);
+    Log.d("Theme initialized. index=${themeProvider.themeIndex}", tag: "DI");
+
+    //注册数据同步
+  } catch (e, stack) {
+    Log.e("Fatal error in configureDependencies", error: e, stackTrace: stack);
+    // 这里可以选择 rethrow，让 main.dart 捕获并显示错误页
+    rethrow;
   }
-
-  await AppConfig.instance.init();
-  sl.registerSingleton<AppConfig>(AppConfig.instance);
-  Log.d("AppConfig initialized and registered.", tag: "DI");
-
-  final runningSectionProvider = RunningSectionProvider();
-  sl.registerSingleton<RunningSectionProvider>(runningSectionProvider);
-
-  // -------------------
-  // 2. 注册服务和 Provider (从底层到上层)
-  // -------------------
-  final userProvider = UserProvider();
-  final configStorageProvider = ConfigStorageProvider();
-  final userConfigProvider = UserConfigProvider();
-  final multiCommManager = MultiCommManager([]);
-  final databaseDataStorage = DatabaseDataStorage();
-  final themeProvider = ThemeProvider();
-
-  // 注册监听者（在初始化之前注册，确保用户变更时能通知到）
-  userProvider.registerWatcher(configStorageProvider);
-  userProvider.registerWatcher(userConfigProvider);
-
-  // 先初始化 userProvider 和 userConfigProvider，确保语言配置已加载
-  await userProvider.tryAutoLogin();
-  await configStorageProvider.initialize();
-  await userConfigProvider.initialize();
-
-  // 初始化语言提供者 (需要在 SyncService 之前，且需要 userConfigProvider 已初始化)
-  final languageProvider = DownloadLanguageProvider();
-  await languageProvider.initialize(userConfigProvider);
-  await languageProvider.changePackage(
-    userConfigProvider.getLanguageCode(),
-    userConfigProvider,
-    false,
-  );
-  sl.registerSingleton<DownloadLanguageProvider>(languageProvider);
-
-  // 创建 SyncService (需要 languageProvider)
-  final syncService =
-      SyncService(userProvider, languageProvider, userConfigProvider);
-
-  //注册数据同步的服务
-  sl.registerSingleton<SyncService>(syncService);
-
-  // 注册 syncService 为监听者
-  userProvider.registerWatcher(syncService);
-
-  sl.registerSingleton<UserConfigProvider>(userConfigProvider);
-  // 配置存储 Provider (有异步初始化，所以先创建再注册)
-  sl.registerSingleton<ConfigStorageProvider>(configStorageProvider);
-  sl.registerSingleton<UserProvider>(userProvider);
-
-  // 外部依赖 & 核心服务
-  sl.registerLazySingleton<MultiCommManager>(() => multiCommManager);
-  sl.registerLazySingleton<DatabaseDataStorage>(() => databaseDataStorage);
-  sl.registerLazySingleton<ProtocolParser>(() => SimpleProtocolParser());
-
-  // 数据处理器 (依赖于其他服务)
-  final simpleDataProcessor = SimpleDataProcessor(
-      storage: databaseDataStorage,
-      configStorageProvider: configStorageProvider,
-      userProvider: userProvider,
-      runningSectionProvider: runningSectionProvider,
-      multiCommManager: multiCommManager,
-      userConfigProvider: userConfigProvider);
-  sl.registerLazySingleton<SimpleDataProcessor>(
-    () => simpleDataProcessor,
-  );
-
-  // languageProvider 已在上面初始化并注册
-
-  final configProvider = DownloadConfigProvider();
-  await configProvider.initialize(userConfigProvider);
-  //设置当前程序语言
-  await configProvider.changePackage(
-    userConfigProvider.getConfigLanguageCode(),
-    userConfigProvider,
-    false,
-  );
-  sl.registerSingleton<DownloadConfigProvider>(configProvider);
-
-  // 无需异步初始化的 Provider
-  sl.registerLazySingleton<ThemeProvider>(() => themeProvider);
-
-  // -------------------
-  // 3. 注册并启动数据管道 (DataPipeline)
-  // -------------------
-  // 由于 DataPipeline 需要在启动时就开始工作，我们在这里直接创建它
-  // 并调用 start() 方法。我们也可以将它注册，以便在需要时访问。
-  final pipeline = DataPipeline(
-      multiManager: multiCommManager,
-      protocolParser: sl<ProtocolParser>(),
-      processor: simpleDataProcessor,
-      configProvider: configProvider,
-      userConfigProvider: userConfigProvider);
-  pipeline.start();
-  sl.registerSingleton<DataPipeline>(pipeline); // 注册管道实例
-
-  Log.d("DataPipeline created and started.", tag: "DI");
-
-  Log.d("Service Locator: All services registered.", tag: "DI");
-
-  // —— 这里初始化主题（根据持久化的 AppConfig）——
-  // 假设已在 AppConfig.init() 里加载
-  final savedThemeIndex = userConfigProvider.getThemeIndex();
-  themeProvider.setTheme(savedThemeIndex);
-  Log.d("Theme initialized. index=${themeProvider.themeIndex}", tag: "DI");
-
-  //注册数据同步
 }
