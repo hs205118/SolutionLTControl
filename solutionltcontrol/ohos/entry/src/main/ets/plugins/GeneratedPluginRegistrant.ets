@@ -1,4 +1,8 @@
 import { FlutterEngine, Log } from '@ohos/flutter_ohos';
+import PathProviderPlugin from 'path_provider_ohos';
+import SharedPreferencesPlugin from 'shared_preferences_ohos';
+import SqflitePlugin from 'sqflite';
+import FlutterBluePlusOhosPlugin from 'flutter_blue_plus_ohos';
 
 /**
  * Generated file. Do not edit.
@@ -12,6 +16,10 @@ export class GeneratedPluginRegistrant {
 
   static registerWith(flutterEngine: FlutterEngine) {
     try {
+      flutterEngine.getPlugins()?.add(new PathProviderPlugin());
+      flutterEngine.getPlugins()?.add(new SharedPreferencesPlugin());
+      flutterEngine.getPlugins()?.add(new SqflitePlugin());
+      flutterEngine.getPlugins()?.add(new FlutterBluePlusOhosPlugin());
     } catch (e) {
       Log.e(
         TAG,
