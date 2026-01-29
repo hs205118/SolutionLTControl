@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:get_it/get_it.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/data/datasources/communication/connection.dart';
 import 'package:solutionltcontrol/data/entity/data_collection_packet_entity.dart';
@@ -17,7 +18,8 @@ import 'package:synchronized/synchronized.dart';
 
 class DatabaseDataStorage implements BaseDataStorage {
   final List<ParsedData> _list = [];
-  final _db = AppDatabase();
+  // 使用 GetIt 获取单例
+  AppDatabase get _db => GetIt.I<AppDatabase>();
   final _lock = Lock();
 
   //数据采集

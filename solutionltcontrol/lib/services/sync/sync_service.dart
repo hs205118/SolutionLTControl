@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:get_it/get_it.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/utils/error_handler.dart';
@@ -49,7 +50,8 @@ class SyncService extends UserAwareProvider {
   Timer? _syncTimer;
   bool _isSyncing = false;
   bool _hasPendingSync = false;
-  final AppDatabase _db = AppDatabase();
+  // 使用 GetIt 获取单例
+  AppDatabase get _db => GetIt.I<AppDatabase>();
   late final ApiClientHttp _apiClient;
   final UserProvider _userProvider;
   final DownloadLanguageProvider _languageProvider;
