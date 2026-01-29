@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
+import 'package:solutionltcontrol/services/database/app_database.dart';
 import 'package:solutionltcontrol/services/sync/sync_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -55,6 +56,21 @@ Future<void> configureDependencies() async {
       Log.d("AppConfig initialized and registered.", tag: "DI");
     } catch (e, stack) {
       Log.e("Failed to initialize AppConfig", error: e, stackTrace: stack);
+      rethrow;
+    }
+
+    // -------------------
+    // 1.5 预初始化数据库（确保在任何数据库操作之前）
+    // -------------------
+    try {
+      final appDatabase = AppDatabase();
+      // 预先触发数据库初始化，确保表已创建
+      final db = await appDatabase.database;
+      Log.i('[DI] 数据库预初始化成功，路径: ${db.path}');
+      // 注册为单例，确保所有地方使用同一个实例
+      sl.registerSingleton<AppDatabase>(appDatabase);
+    } catch (e, stack) {
+      Log.e('[DI] 数据库预初始化失败', error: e, stackTrace: stack);
       rethrow;
     }
 

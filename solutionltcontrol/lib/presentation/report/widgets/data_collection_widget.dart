@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:excel/excel.dart';
+import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
@@ -26,7 +27,8 @@ class DataCollectionWidget
 
 class _DataCollectionWidgetState extends BaseDataQueryState<
     DataCollectionRecordEntity, DataCollectionWidget> {
-  final AppDatabase _database = AppDatabase();
+  // 使用 GetIt 获取单例，而不是每次创建新实例
+  AppDatabase get _database => GetIt.I<AppDatabase>();
   // 记录展开时的加载与错误状态
   final Set<String> _loadingRecordIds = {};
   final Set<String> _loadedRecordIds = {};

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:excel/excel.dart';
+import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
@@ -28,7 +29,8 @@ class DataInspectionWidget
 
 class _DataInspectionWidgetState extends BaseDataQueryState<
     DataInspectionRecordEntity, DataInspectionWidget> {
-  final AppDatabase _database = AppDatabase();
+  // 使用 GetIt 获取单例
+  AppDatabase get _database => GetIt.I<AppDatabase>();
   final Set<String> _loadingRecordIds = {};
   final Set<String> _loadedRecordIds = {};
   final Map<String, String> _loadErrors = {};

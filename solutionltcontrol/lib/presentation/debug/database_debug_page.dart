@@ -13,7 +13,8 @@ class DatabaseDebugPage extends StatefulWidget {
 }
 
 class _DatabaseDebugPageState extends State<DatabaseDebugPage> {
-  final AppDatabase _appDb = AppDatabase();
+  // 使用 GetIt 获取单例
+  AppDatabase get _appDb => GetIt.I<AppDatabase>();
 
   List<String> _tables = [];
   String? _selectedTable;
