@@ -29,8 +29,9 @@ mixin DatabaseTableHelper {
       Log.i('[Database] 已初始化 FFI 数据库工厂');
     }
 
-    Directory documentsDirectory = await getApplicationDocumentsDirectory();
-    String path = join(documentsDirectory.path, dbName);
+    //Directory documentsDirectory = await getApplicationDocumentsDirectory();
+    //String path = join(documentsDirectory.path, dbName);
+    String path = join(await getDatabasesPath(), dbName);
     Log.i('[Database] 数据库路径: $path');
 
     try {
