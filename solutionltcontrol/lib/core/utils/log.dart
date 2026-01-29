@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:intl/intl.dart';
@@ -17,8 +18,15 @@ class Log {
       dateTimeFormat: DateTimeFormat.onlyTimeAndSinceStart,
     ),
   );
+
   static Directory? _logDir;
   static File? _currentLogFile;
+
+  // 日志队列和写入控制
+  static final List<String> _logQueue = [];
+  static Timer? _flushTimer;
+  static bool _isWriting = false;
+  static final _writeLock = Completer<void>()..complete();
 
   /// 初始化日志文件（在 app 启动时调用一次）
   static Future<void> init() async {
@@ -34,14 +42,23 @@ class Log {
     _currentLogFile = File("${_logDir!.path}/app_log_$formatted.txt");
 
     if (!await _currentLogFile!.exists()) {
-      //await _currentLogFile!.create(recursive: true);
-      // 写入 UTF-8 BOM，便于 Windows 记事本自动识别编码
-      await _currentLogFile!.writeAsBytes(const [
-        0xEF,
-        0xBB,
-        0xBF,
-      ], mode: FileMode.write);
+      // 写入 UTF-8 BOM
+      await _currentLogFile!.writeAsBytes(
+        const [0xEF, 0xBB, 0xBF],
+        mode: FileMode.write,
+      );
     }
+
+    // 启动定时刷新（每500ms或累积10条日志时写入）
+    _flushTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      _flushLogs();
+    });
+  }
+
+  /// 关闭日志（app退出时调用）
+  static Future<void> dispose() async {
+    _flushTimer?.cancel();
+    await _flushLogs(); // 确保所有日志都写入
   }
 
   /// 获取日志目录
@@ -49,17 +66,50 @@ class Log {
     return _logDir!;
   }
 
-  /// 内部写文件方法
-  static Future<void> _writeToFile(String level, dynamic message) async {
-    if (_currentLogFile == null) await init();
+  /// 内部写文件方法 - 添加到队列
+  static void _writeToFile(String level, dynamic message) {
     final time = DateTime.now().toIso8601String();
-    final logLine = "[$time][$level] $message\n";
+    final logLine = "[$time][$level] $message";
 
-    await _currentLogFile!.writeAsString(
-      logLine,
-      mode: FileMode.append,
-      encoding: utf8,
-    );
+    _logQueue.add(logLine);
+
+    // 如果队列积累了10条以上，立即触发写入
+    if (_logQueue.length >= 10) {
+      _flushLogs();
+    }
+  }
+
+  /// 批量刷新日志到文件
+  static Future<void> _flushLogs() async {
+    if (_logQueue.isEmpty || _isWriting) return;
+
+    // 防止并发写入
+    _isWriting = true;
+
+    try {
+      if (_currentLogFile == null) await init();
+
+      // 一次性取出所有待写入的日志
+      final logsToWrite = List<String>.from(_logQueue);
+      _logQueue.clear();
+
+      // 批量写入
+      final content = logsToWrite.join('\n') + '\n';
+      await _currentLogFile!.writeAsString(
+        content,
+        mode: FileMode.append,
+        encoding: utf8,
+        flush: true, // 立即刷新到磁盘
+      );
+    } catch (e) {
+      if (kDebugMode) {
+        print('日志写入失败: $e');
+      }
+      // 写入失败的日志重新加入队列
+      // _logQueue.insertAll(0, logsToWrite); // 可选：重试机制
+    } finally {
+      _isWriting = false;
+    }
   }
 
   static void d(dynamic message, {String? tag}) {
@@ -104,4 +154,9 @@ class Log {
 
   /// 获取当前日志文件
   static File? getCurrentLogFile() => _currentLogFile;
+
+  /// 手动强制刷新日志（可选，用于关键节点）
+  static Future<void> flush() async {
+    await _flushLogs();
+  }
 }
