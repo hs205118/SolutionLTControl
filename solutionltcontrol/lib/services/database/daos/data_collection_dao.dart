@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/entity/base_sync_entity.dart';
 import 'package:solutionltcontrol/data/entity/data_collection_packet_entity.dart';
 import 'package:solutionltcontrol/data/entity/data_collection_record_entity.dart';
@@ -178,6 +179,10 @@ mixin DataCollectionDaoMixin on DatabaseBase
     int pageSize = 20,
     bool loadPackets = false, // 新增：是否预加载 packets
   }) async {
+    // 【调试日志】记录查询参数
+    Log.d(
+        '[DataCollection] 查询参数: userCode=$userCode, startTime=$startTime, endTime=$endTime, page=$page, pageSize=$pageSize');
+
     final userCondition = buildUserCodeCondition(userCode);
     final timeCondition = buildTimeRangeCondition(
       timeColumn: 'createDateTime',
@@ -195,12 +200,19 @@ mixin DataCollectionDaoMixin on DatabaseBase
       QueryCondition(where: 'dataStatus = 1', args: []),
     ]);
 
+    // 【调试日志】记录组合条件
+    Log.d('[DataCollection] SQL条件: ${combined.where}');
+    Log.d('[DataCollection] SQL参数: ${combined.args}');
+
     final records = await getDataCollectionRecordsPaged(
       where: combined.where,
       whereArgs: combined.args,
       page: page,
       pageSize: pageSize,
     );
+
+    // 【调试日志】记录查询结果
+    Log.d('[DataCollection] 查询结果: ${records.length} 条记录');
 
     // 如果需要预加载 packets
     if (loadPackets && records.isNotEmpty) {
@@ -251,6 +263,9 @@ mixin DataCollectionDaoMixin on DatabaseBase
     final db = await database;
     final offset = page * pageSize;
 
+    // 【调试日志】记录数据库路径
+    Log.d('[DataCollection] 数据库路径: ${db.path}');
+
     final buffer = StringBuffer();
     buffer.write('SELECT r.*, (');
     buffer.write(' SELECT COUNT(*) FROM DataCollectionPacket p ');
@@ -268,7 +283,37 @@ mixin DataCollectionDaoMixin on DatabaseBase
     buffer.write('ORDER BY r.createDateTime DESC ');
     buffer.write('LIMIT $pageSize OFFSET $offset');
 
-    final maps = await db.rawQuery(buffer.toString(), args);
+    final sql = buffer.toString();
+    // 【调试日志】记录完整SQL
+    Log.d('[DataCollection] 执行SQL: $sql');
+    Log.d('[DataCollection] SQL参数: $args');
+
+    final maps = await db.rawQuery(sql, args);
+
+    // 【调试日志】记录原始查询结果
+    Log.d('[DataCollection] rawQuery结果: ${maps.length} 条');
+    if (maps.isNotEmpty) {
+      Log.d('[DataCollection] 第一条数据: ${maps.first}');
+    }
+
+    // 【调试日志】先查询表中所有数据数量（不带条件）
+    try {
+      final totalCount = await db
+          .rawQuery('SELECT COUNT(*) as count FROM DataCollectionRecord');
+      Log.d('[DataCollection] 表中总记录数(无条件): ${totalCount.first['count']}');
+
+      final notDeletedCount = await db.rawQuery(
+          'SELECT COUNT(*) as count FROM DataCollectionRecord WHERE isDeleted IS NULL OR isDeleted = 0');
+      Log.d('[DataCollection] 未删除记录数: ${notDeletedCount.first['count']}');
+
+      final dataStatus1Count = await db.rawQuery(
+          'SELECT COUNT(*) as count FROM DataCollectionRecord WHERE dataStatus = 1');
+      Log.d(
+          '[DataCollection] dataStatus=1记录数: ${dataStatus1Count.first['count']}');
+    } catch (e) {
+      Log.e('[DataCollection] 调试查询失败', error: e);
+    }
+
     return maps.map((e) => DataCollectionRecordEntity.fromMap(e)).toList();
   }
 
@@ -278,6 +323,10 @@ mixin DataCollectionDaoMixin on DatabaseBase
     DateTime? startTime,
     DateTime? endTime,
   }) async {
+    // 【调试日志】记录查询参数
+    Log.d(
+        '[DataCollection] getCount参数: userCode=$userCode, startTime=$startTime, endTime=$endTime');
+
     final userCondition = buildUserCodeCondition(userCode);
     final timeCondition = buildTimeRangeCondition(
       timeColumn: 'createDateTime',
@@ -294,12 +343,21 @@ mixin DataCollectionDaoMixin on DatabaseBase
     ]);
 
     final db = await database;
-    final result = await db.rawQuery(
-      'SELECT COUNT(*) as count FROM DataCollectionRecord WHERE ${combined.where}',
-      combined.args,
-    );
 
-    return Sqflite.firstIntValue(result) ?? 0;
+    // 【调试日志】记录数据库路径
+    Log.d('[DataCollection] getCount数据库路径: ${db.path}');
+
+    final sql =
+        'SELECT COUNT(*) as count FROM DataCollectionRecord WHERE ${combined.where}';
+    Log.d('[DataCollection] getCount SQL: $sql');
+    Log.d('[DataCollection] getCount 参数: ${combined.args}');
+
+    final result = await db.rawQuery(sql, combined.args);
+    final count = Sqflite.firstIntValue(result) ?? 0;
+
+    Log.d('[DataCollection] getCount 结果: $count');
+
+    return count;
   }
 
   /// 获取数据采集包数据
