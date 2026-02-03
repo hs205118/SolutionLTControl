@@ -48,16 +48,20 @@ class WatermarkHelper {
   Future<WatermarkResult?> takePictureWithWatermark(
     BuildContext context, {
     bool showLoading = true,
+    String? currentAddress,
   }) async {
-    if (Platform.isWindows) {
+    // 增加对 macOS 和 Linux 的支持（桌面端通常不支持直接调用相机，使用文件选择器）
+    if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
       return await _pickImageWithWatermarkForDesktop(
         context: context,
         showLoading: showLoading,
+        currentAddress: currentAddress,
       );
     } else {
       return await _takePictureWithWatermarkForMobile(
         context,
         showLoading: showLoading,
+        currentAddress: currentAddress,
       );
     }
   }
@@ -65,6 +69,7 @@ class WatermarkHelper {
   Future<WatermarkResult?> _pickImageWithWatermarkForDesktop({
     BuildContext? context,
     bool showLoading = true,
+    String? currentAddress,
   }) async {
     BuildContext? loadingDialogContext;
     final lang = context?.read<DownloadLanguageProvider>();
@@ -126,11 +131,16 @@ class WatermarkHelper {
       }
 
       // 3. 使用固定的模拟位置信息进行测试
-      String address = context != null && context.mounted
-          ? context.read<DownloadLanguageProvider>().translate(
-                'watermark.desktop.simulated_address',
-              )
-          : "Windows 模拟测试地点";
+      String address = "";
+      if (currentAddress != null && currentAddress.isNotEmpty) {
+        address = currentAddress;
+      } else {
+        address = context != null && context.mounted
+            ? context.read<DownloadLanguageProvider>().translate(
+                  'watermark.desktop.simulated_address',
+                )
+            : "Windows 模拟测试地点";
+      }
 
       // 4. 读取照片数据
       Uint8List imageBytes = await photo.readAsBytes();
@@ -225,12 +235,16 @@ class WatermarkHelper {
   Future<WatermarkResult?> _takePictureWithWatermarkForMobile(
     BuildContext context, {
     bool showLoading = true,
+    String? currentAddress,
   }) async {
     final lang = context.read<DownloadLanguageProvider>();
     BuildContext? loadingDialogContext;
+    
+    debugPrint('[WatermarkHelper] _takePictureWithWatermarkForMobile started');
 
     try {
       // 1. 请求相机权限
+      debugPrint('[WatermarkHelper] Requesting camera permission...');
       bool hasPermission = await _requestCameraPermission(context);
       if (!hasPermission) {
         if (context.mounted) {
@@ -254,12 +268,21 @@ class WatermarkHelper {
         );
       }
 
-      final XFile? photo = await _picker.pickImage(
-        source: ImageSource.camera,
-        imageQuality: 85,
-      );
+      debugPrint('[WatermarkHelper] Opening camera...');
+      XFile? photo;
+      try {
+        photo = await _picker.pickImage(
+          source: ImageSource.camera,
+          imageQuality: 85,
+        );
+      } catch (e, stackTrace) {
+        debugPrint('[WatermarkHelper] Camera error: $e');
+        debugPrint('[WatermarkHelper] Stack trace: $stackTrace');
+      }
+      debugPrint('[WatermarkHelper] Opening camera end...');
 
       if (photo == null) {
+        debugPrint('[WatermarkHelper] Camera cancelled');
         if (context.mounted) {
           _showMessage(
             context,
@@ -303,17 +326,29 @@ class WatermarkHelper {
       }
 
       // 4. 获取真实位置信息
-      LocationResult locationResult = await _getLocationAddress(context);
-      String address = locationResult.data;
+      debugPrint('[WatermarkHelper] Getting location address...');
+      String address;
+      if (currentAddress != null && currentAddress.isNotEmpty) {
+        address = currentAddress;
+        debugPrint('[WatermarkHelper] Using provided address: $address');
+      } else {
+        LocationResult locationResult = await _getLocationAddress(context);
+        debugPrint('[WatermarkHelper] Location result: ${locationResult.success}, ${locationResult.data}');
+        address = locationResult.data;
+      }
 
       // 5. 读取照片数据
+      debugPrint('[WatermarkHelper] Reading image bytes...');
       Uint8List imageBytes = await photo.readAsBytes();
+      debugPrint('[WatermarkHelper] Image bytes read: ${imageBytes.length}');
 
       // 6. 添加水印
+      debugPrint('[WatermarkHelper] Adding watermark...');
       Uint8List? watermarkedImage = await _addWatermark(
         imageBytes,
         address: address,
       );
+      debugPrint('[WatermarkHelper] Watermark added: ${watermarkedImage != null}');
 
       // 7. 关闭加载对话框
       if (loadingDialogContext != null && context.mounted) {
@@ -492,6 +527,7 @@ class WatermarkHelper {
           iconSize + (baseLineHeight * 2) + (lineSpacing * 3) + (padding * 2);
 
       // ✅ 绘制渐变背景（从半透明黑色到透明）
+      debugPrint('[WatermarkHelper] Drawing background...');
       for (int y = image.height - bgHeight; y < image.height; y++) {
         double alpha = ((y - (image.height - bgHeight)) / bgHeight.toDouble());
         int alphaValue = (200 * (1 - alpha * 0.2)).toInt().clamp(120, 200);
@@ -609,8 +645,10 @@ class WatermarkHelper {
         }
       }
 
+      debugPrint('[WatermarkHelper] Encoding to JPEG...');
       // 编码为JPEG
       List<int> jpg = img.encodeJpg(image, quality: 85);
+      debugPrint('[WatermarkHelper] Encoding finished. Size: ${jpg.length}');
       return Uint8List.fromList(jpg);
     } catch (e) {
       debugPrint('[WatermarkHelper] Add watermark error: $e');
@@ -802,6 +840,7 @@ class WatermarkHelper {
 
   /// 获取位置地址
   Future<LocationResult> _getLocationAddress(BuildContext? context) async {
+    debugPrint('[WatermarkHelper] _getLocationAddress started');
     try {
       // 1. 检查位置服务是否开启
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
@@ -1050,6 +1089,7 @@ class WatermarkHelper {
       }
 
       // 3. 获取当前位置（超时5秒）
+      debugPrint('[WatermarkHelper] Geolocator.getCurrentPosition...');
       Position position = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
       ).timeout(
@@ -1060,6 +1100,7 @@ class WatermarkHelper {
       );
 
       // 4. 反向地理编码获取地址
+      debugPrint('[WatermarkHelper] placemarkFromCoordinates...');
       List<Placemark> placemarks = await placemarkFromCoordinates(
         position.latitude,
         position.longitude,
