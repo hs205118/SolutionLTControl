@@ -205,8 +205,23 @@ class InspectionViewModel extends ChangeNotifier {
 
   // 拍照并添加水印 - 优化错误处理
   Future<void> takePictureWithWatermark(BuildContext context) async {
+    debugPrint('[InspectionViewModel] takePictureWithWatermark started');
     try {
-      final result = await _watermarkHelp.takePictureWithWatermark(context);
+      // 检查当前是否有已获取的地址
+      String? currentAddress;
+      if (addressController.text.isNotEmpty) {
+        currentAddress = addressController.text;
+      } else if (_currentInspection?.address != null &&
+          _currentInspection!.address!.isNotEmpty) {
+        currentAddress = _currentInspection!.address;
+      }
+
+      final result = await _watermarkHelp.takePictureWithWatermark(
+        context,
+        currentAddress: currentAddress,
+      );
+      debugPrint(
+          '[InspectionViewModel] watermark help returned. result valid: ${result != null}');
 
       if (result == null) {
         debugPrint("拍照操作被取消或失败。");
@@ -249,8 +264,9 @@ class InspectionViewModel extends ChangeNotifier {
 
   // 刷新位置和水印 - 新增方法
   Future<void> refreshLocationAndWatermark() async {
-    if (_currentInspection == null || _currentInspection!.photo == null) {
-      throw Exception(_t('inspection.take_photo_first'));
+    if (_currentInspection == null) {
+      // 如果没有当前巡检信息，直接返回
+      return;
     }
 
     try {
@@ -268,27 +284,32 @@ class InspectionViewModel extends ChangeNotifier {
       // 保存地址到数据库
       await saveInspectionInfoAddress();
 
-      // 重新给原始照片添加水印（使用新地址）
-      final newWatermarkedImage =
-          await _watermarkHelp.addWatermarkToExistingImage(
-        _currentInspection!.photo!,
-        address: result.data,
-      );
+      // 如果已有照片，则直接更新照片水印
+      if (_currentInspection!.photo != null) {
+        // 重新给原始照片添加水印（使用新地址）
+        final newWatermarkedImage =
+            await _watermarkHelp.addWatermarkToExistingImage(
+          _currentInspection!.photo!,
+          address: result.data,
+        );
 
-      if (newWatermarkedImage != null) {
-        _currentInspection!.photo = newWatermarkedImage;
+        if (newWatermarkedImage != null) {
+          _currentInspection!.photo = newWatermarkedImage;
 
-        // 保存更新后的照片
-        await saveInspectionInfoPhoto();
-
-        // 通知UI更新
-        if (!_disposed) {
-          notifyListeners();
+          // 保存更新后的照片
+          await saveInspectionInfoPhoto();
+          debugPrint("位置和水印已更新");
+        } else {
+          // 如果水印生成失败，但不影响地址更新，这里只打印日志
+          debugPrint("更新水印失败");
         }
-
-        debugPrint("位置和水印已更新");
       } else {
-        throw Exception(_t('inspection.update_watermark_failed'));
+        debugPrint("位置已更新，当前无照片");
+      }
+
+      // 通知UI更新
+      if (!_disposed) {
+        notifyListeners();
       }
     } catch (e) {
       debugPrint("刷新位置和水印失败: $e");
