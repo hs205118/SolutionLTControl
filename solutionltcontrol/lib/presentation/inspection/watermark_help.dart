@@ -840,12 +840,12 @@ class WatermarkHelper {
 
   /// 获取位置地址
   Future<LocationResult> _getLocationAddress(BuildContext? context) async {
-    debugPrint('[WatermarkHelper] _getLocationAddress started');
+    Log.w('[WatermarkHelper] _getLocationAddress started');
     try {
       // 1. 检查位置服务是否开启
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
-        debugPrint('[WatermarkHelper] Location services are disabled');
+        Log.w('[WatermarkHelper] Location services are disabled');
         if (context != null && context.mounted) {
           final lang = context.read<DownloadLanguageProvider>();
           final result = await showDialog<bool>(
@@ -903,7 +903,7 @@ class WatermarkHelper {
 
       // 如果是永久拒绝，引导用户去设置
       if (permission == LocationPermission.deniedForever) {
-        debugPrint(
+        Log.w(
           '[WatermarkHelper] Location permissions are permanently denied',
         );
         if (context != null && context.mounted) {
@@ -969,7 +969,7 @@ class WatermarkHelper {
 
         // 请求后再次检查
         if (permission == LocationPermission.denied) {
-          debugPrint('[WatermarkHelper] Location permissions are denied');
+          Log.w('[WatermarkHelper] Location permissions are denied');
 
           // 临时拒绝后直接引导去设置（不再只是提示）
           if (context != null && context.mounted) {
@@ -1089,7 +1089,7 @@ class WatermarkHelper {
       }
 
       // 3. 获取当前位置（超时5秒）
-      debugPrint('[WatermarkHelper] Geolocator.getCurrentPosition...');
+      Log.w('[WatermarkHelper] Geolocator.getCurrentPosition...');
       Position position = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
       ).timeout(
@@ -1100,7 +1100,7 @@ class WatermarkHelper {
       );
 
       // 4. 反向地理编码获取地址
-      debugPrint('[WatermarkHelper] placemarkFromCoordinates...');
+      Log.w('[WatermarkHelper] placemarkFromCoordinates...');
       List<Placemark> placemarks = await placemarkFromCoordinates(
         position.latitude,
         position.longitude,
@@ -1136,7 +1136,7 @@ class WatermarkHelper {
         );
       }
     } catch (e) {
-      debugPrint('[WatermarkHelper] Get location error: $e');
+      Log.w('[WatermarkHelper] Get location error: $e');
       return LocationResult.failure(
         context != null && context.mounted
             ? context
