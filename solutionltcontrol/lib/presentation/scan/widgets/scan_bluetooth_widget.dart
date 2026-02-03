@@ -67,22 +67,7 @@ class _ScanBluetoothWidgetState
         debugPrint("initBluetooth windows 未运行");
         return;
       }
-
-      // 鸿蒙模拟器不支持蓝牙，显示提示信息
-      if (isOHOS) {
-        debugPrint("initBluetooth OHOS 平台，蓝牙功能可能受限");
-        if (mounted) {
-          final lang = context.read<DownloadLanguageProvider>();
-          // 延迟显示，避免在 build 过程中调用
-          Future.delayed(const Duration(milliseconds: 500), () {
-            if (mounted) {
-              showMessage(lang.translate('ble.ohos_simulator_not_supported'));
-            }
-          });
-        }
-        return;
-      }
-
+      
       // 请求蓝牙权限（Android 和 OHOS）
       await requestPermissions();
 
