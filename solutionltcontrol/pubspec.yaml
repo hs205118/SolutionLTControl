@@ -100,6 +100,11 @@ dependencies:
   image: ^4.1.3
 
   image_picker: ^1.0.4
+  image_picker_ohos:
+    git:
+      url: https://gitcode.com/openharmony-tpc/flutter_packages.git
+      path: packages/image_picker/image_picker_ohos
+
   location: ^5.0.3
   geocoding: ^3.0.0
 
