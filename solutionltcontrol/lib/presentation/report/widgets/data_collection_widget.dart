@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:excel/excel.dart';
 import 'package:get_it/get_it.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
@@ -381,8 +382,18 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
       var fileBytes = excel.encode();
       if (fileBytes != null) {
         Uint8List data = Uint8List.fromList(fileBytes);
+
+        // 获取对话框标题，使用默认值作为备选
+        String dialogTitle = 'Export';
+        try {
+          dialogTitle = lang.translate('report.export');
+        } catch (e) {
+          // 如果翻译失败，使用默认值
+          Log.w('Failed to get export dialog title: $e');
+        }
+
         String? outputFile = await FilePicker.platform.saveFile(
-          dialogTitle: lang.translate('report.export'),
+          dialogTitle: dialogTitle,
           fileName: '${getExcelFileName()}.xlsx',
           type: FileType.custom,
           allowedExtensions: ['xlsx'],
@@ -403,18 +414,28 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
         }
 
         if (mounted) {
+          String successMsg = 'Export successful';
+          try {
+            successMsg = lang.translate('report.export_success');
+          } catch (e) {
+            Log.w('Failed to get export success message: $e');
+          }
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(lang.translate('report.export_success'))),
+            SnackBar(content: Text(successMsg)),
           );
         }
       }
     } catch (e) {
       if (mounted) {
+        String failMsg = 'Export failed: $e';
+        try {
+          failMsg = '${lang.translate('report.export_failed_prefix')}: $e';
+        } catch (langError) {
+          Log.w('Failed to get export failed message: $langError');
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              '${lang.translate('report.export_failed_prefix')}: $e',
-            ),
+            content: Text(failMsg),
           ),
         );
       }
