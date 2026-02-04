@@ -11,6 +11,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/entity/data_inspection_point_entity.dart';
 import 'package:open_filex/open_filex.dart';
 import '../../../../data/entity/data_inspection_record_entity.dart';
@@ -354,8 +355,17 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
       var fileBytes = excel.encode();
       if (fileBytes != null) {
         Uint8List data = Uint8List.fromList(fileBytes);
+
+        // 获取对话框标题，使用默认值作为备选
+        String dialogTitle = 'Export';
+        try {
+          dialogTitle = lang.translate('report.export');
+        } catch (e) {
+          Log.w('Failed to get export dialog title: $e');
+        }
+
         String? outputFile = await FilePicker.platform.saveFile(
-          dialogTitle: lang.translate('report.export'),
+          dialogTitle: dialogTitle,
           fileName:
               '${getExcelFileName()}_${DateTime.now().millisecondsSinceEpoch}.xlsx',
           type: FileType.custom,
@@ -379,18 +389,28 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
         }
 
         if (mounted) {
+          String successMsg = 'Export successful';
+          try {
+            successMsg = lang.translate('report.export_success');
+          } catch (e) {
+            Log.w('Failed to get export success message: $e');
+          }
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(lang.translate('report.export_success'))),
+            SnackBar(content: Text(successMsg)),
           );
         }
       }
     } catch (e) {
       if (mounted) {
+        String failMsg = 'Export failed: $e';
+        try {
+          failMsg = '${lang.translate('report.export_failed_prefix')}: $e';
+        } catch (langError) {
+          Log.w('Failed to get export failed message: $langError');
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              '${lang.translate('report.export_failed_prefix')}: $e',
-            ),
+            content: Text(failMsg),
           ),
         );
       }
@@ -518,8 +538,16 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
 
       Uint8List fileBytes = await tempFile.readAsBytes();
 
+      // 获取对话框标题，使用默认值作为备选
+      String dialogTitle = 'Export to Word';
+      try {
+        dialogTitle = lang.translate('report.export_word');
+      } catch (e) {
+        Log.w('Failed to get export word dialog title: $e');
+      }
+
       String? outputFile = await FilePicker.platform.saveFile(
-        dialogTitle: lang.translate('report.export_word'),
+        dialogTitle: dialogTitle,
         fileName: exportList.length == 1
             ? '${exportList[0].inspectionName ?? 'inspection'}_${DateTime.now().millisecondsSinceEpoch}.doc'
             : 'inspections_${DateTime.now().millisecondsSinceEpoch}.doc',
@@ -552,11 +580,20 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
       } catch (_) {}
 
       if (mounted) {
+        String successMsg = 'Export to Word successful';
+        String openFileLabel = 'Open File';
+        try {
+          successMsg = lang.translate('report.export_word_success');
+          openFileLabel = lang.translate('report.open_file');
+        } catch (e) {
+          Log.w('Failed to get export word success messages: $e');
+        }
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(lang.translate('report.export_word_success')),
+            content: Text(successMsg),
             action: SnackBarAction(
-              label: lang.translate('report.open_file'),
+              label: openFileLabel,
               onPressed: () {
                 OpenFilex.open(outputFile!);
               },
@@ -567,11 +604,15 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
       }
     } catch (e) {
       if (mounted) {
+        String failMsg = 'Export to Word failed: $e';
+        try {
+          failMsg = '${lang.translate('report.export_word_failed')}: $e';
+        } catch (langError) {
+          Log.w('Failed to get export word failed message: $langError');
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              '${lang.translate('report.export_word_failed')}: $e',
-            ),
+            content: Text(failMsg),
             duration: const Duration(seconds: 3),
           ),
         );
