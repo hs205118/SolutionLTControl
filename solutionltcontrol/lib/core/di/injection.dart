@@ -153,7 +153,9 @@ Future<void> configureDependencies() async {
 
     final configProvider = DownloadConfigProvider();
     try {
-      await configProvider.initialize(userConfigProvider);
+      if (!await configProvider.initialize(userConfigProvider)) {
+        throw Exception("DownloadConfigProvider initialize returned false");
+      }
       //设置当前程序语言
       await configProvider.changePackage(
         userConfigProvider.getConfigLanguageCode(),
@@ -163,6 +165,7 @@ Future<void> configureDependencies() async {
     } catch (e, stack) {
       Log.e("Failed to initialize DownloadConfigProvider",
           error: e, stackTrace: stack);
+      rethrow;
     }
     sl.registerSingleton<DownloadConfigProvider>(configProvider);
 
