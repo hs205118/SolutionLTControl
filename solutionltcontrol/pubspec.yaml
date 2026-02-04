@@ -76,7 +76,7 @@ dependencies:
   # 轻量级存储 (鸿蒙): 鸿蒙平台的 Shared Preferences 适配
   shared_preferences_ohos:
     git:
-      url: https://gitee.com/openharmony-sig/flutter_packages.git
+      url: https://gitcode.com/openharmony-sig/flutter_packages.git
       path: packages/shared_preferences/shared_preferences_ohos
   # 路径处理: 跨平台的文件路径拼接和操作工具
   path: ^1.8.3
@@ -102,14 +102,18 @@ dependencies:
   # 常用路径 (鸿蒙): 鸿蒙平台的路径获取适配
   path_provider_ohos:
     git:
-      url: https://gitee.com/openharmony-sig/flutter_packages.git
+      url: https://gitcode.com/openharmony-sig/flutter_packages.git
       path: packages/path_provider/path_provider_ohos
   # 文件选择器: 调用原生文件选择器选择图片、视频或任意文件
   file_picker: ^8.1.4
   
   # 跨应用分享: 调用系统分享面板分享文本、链接或文件
   share_plus: ^7.2.1
-  
+  # share_plus_ohos:
+  #   git:
+  #     url: https://gitcode.com/openharmony-sig/flutter_plus_plugins.git
+  #     path: packages/share_plus/share_plus_ohos
+
   # 网络连接状态: 监测网络连接类型 (WiFi/蜂窝) 及连接变化
   connectivity_plus: ^5.0.1
   
@@ -177,6 +181,18 @@ dependency_overrides:
     git:
       url: https://gitcode.com/openharmony-sig/fluttertpc_geolocator.git
       path: "geolocator_platform_interface"
+  share_plus:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_plus_plugins.git
+      path: packages/share_plus/share_plus
+  path_provider:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_packages.git
+      path: packages/path_provider/path_provider
+  path_provider_ohos:
+    git:
+      url: https://gitcode.com/openharmony-tpc/flutter_packages.git
+      path: packages/path_provider/path_provider_ohos
 
 flutter:
   assets:
