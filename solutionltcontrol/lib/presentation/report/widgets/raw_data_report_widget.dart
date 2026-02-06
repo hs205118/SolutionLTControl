@@ -441,6 +441,7 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
                 ],
               ),
             ),
+            /*
             PopupMenuItem(
               value: 'export',
               child: Row(
@@ -451,6 +452,7 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
                 ],
               ),
             ),
+            */
             PopupMenuItem(
               value: 'delete',
               child: Row(

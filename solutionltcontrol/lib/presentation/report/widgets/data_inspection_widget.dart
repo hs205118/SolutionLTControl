@@ -777,6 +777,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                     ],
                   ),
                 ),
+                /*
                 PopupMenuItem(
                   value: 'export',
                   child: Row(
@@ -787,6 +788,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                     ],
                   ),
                 ),
+                */
                 /*
                 PopupMenuItem(
                   value: 'export_word',
