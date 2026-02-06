@@ -399,30 +399,20 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
           isOhos = Platform.operatingSystem.toLowerCase() == 'ohos';
         } catch (_) {}
 
-        if (isOhos) {
-          try {
-            const XTypeGroup typeGroup = XTypeGroup(
-              label: 'Excel',
-              extensions: <String>['xlsx'],
-            );
-            final FileSaveLocation? saveLocation = await getSaveLocation(
-              suggestedName: '${getExcelFileName()}.xlsx',
-              acceptedTypeGroups: <XTypeGroup>[typeGroup],
-            );
-            outputFile = saveLocation?.path;
-          } catch (e) {
-            Log.e('FileSelector error on OHOS: $e');
-            // Fallback just in case, or show error
-            rethrow;
-          }
-        } else {
-          outputFile = await FilePicker.platform.saveFile(
-            dialogTitle: dialogTitle,
-            fileName: '${getExcelFileName()}.xlsx',
-            type: FileType.custom,
-            allowedExtensions: ['xlsx'],
-            bytes: data,
+        try {
+          const XTypeGroup typeGroup = XTypeGroup(
+            label: 'Excel',
+            extensions: <String>['xlsx'],
           );
+          final FileSaveLocation? saveLocation = await getSaveLocation(
+            suggestedName: '${getExcelFileName()}.xlsx',
+            acceptedTypeGroups: <XTypeGroup>[typeGroup],
+          );
+          outputFile = saveLocation?.path;
+        } catch (e) {
+          Log.e('FileSelector error on OHOS: $e');
+          // Fallback just in case, or show error
+          rethrow;
         }
 
         if (outputFile == null) {
