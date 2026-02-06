@@ -42,6 +42,7 @@
       //{"name" :  "ohos.permission.MANAGE_BLUETOOTH"},
       {"name" :  "ohos.permission.APPROXIMATELY_LOCATION","reason":"$string:app_name","usedScene": {"abilities": ["EntryAbility"],"when": "inuse"}},
       {"name" :  "ohos.permission.LOCATION","reason":"$string:app_name","usedScene": {"abilities": ["EntryAbility"],"when": "inuse"}},
+      {"name" :  "ohos.permission.CAMERA","reason":"$string:app_name","usedScene": {"abilities": ["EntryAbility"],"when": "inuse"}},
 	  //{"name": "ohos.permission.STORAGE_MANAGER","reason":"$string:app_name","usedScene": {"abilities": ["EntryAbility"],"when": "inuse"}}
     ]
   }
