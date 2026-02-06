@@ -26,7 +26,6 @@ class Log {
   static final List<String> _logQueue = [];
   static Timer? _flushTimer;
   static bool _isWriting = false;
-  static final _writeLock = Completer<void>()..complete();
 
   /// 初始化日志文件（在 app 启动时调用一次）
   static Future<void> init() async {

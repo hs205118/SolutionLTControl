@@ -111,6 +111,14 @@ dependencies:
     git:
       url: https://gitcode.com/openharmony-sig/fluttertpc_file_picker.git
       path: ohos
+      
+  # 文件选择器 (File Selector): file_picker 的替代方案，支持更多平台
+  file_selector: ^1.0.3
+  # 文件选择器 (鸿蒙): file_selector 的鸿蒙适配
+  file_selector_ohos:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_packages.git
+      path: packages/file_selector/file_selector_ohos
   
   # 跨应用分享: 调用系统分享面板分享文本、链接或文件
   share_plus: ^7.2.1
