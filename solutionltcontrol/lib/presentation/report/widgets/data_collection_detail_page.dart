@@ -49,11 +49,11 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
             tooltip: lang.translate('common.share'),
             onPressed: widget.onShare,
           ),
-          IconButton(
-            icon: const Icon(Icons.download),
-            onPressed: widget.onExport,
-            tooltip: lang.translate('report.export'),
-          ),
+          //IconButton(
+          //  icon: const Icon(Icons.download),
+          //  onPressed: widget.onExport,
+          //  tooltip: lang.translate('report.export'),
+          //),
           IconButton(
             icon: const Icon(Icons.delete),
             tooltip: lang.translate('report.delete'),

@@ -393,51 +393,61 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
           Log.w('Failed to get export dialog title: $e');
         }
 
-        String? outputFile;
-        bool isOhos = false;
         try {
-          isOhos = Platform.operatingSystem.toLowerCase() == 'ohos';
-        } catch (_) {}
+          // iOS 不支持选择目录 (getDirectoryPath)，因此使用 Share Sheet
+          if (Platform.isIOS) {
+             final directory = await getTemporaryDirectory();
+             final timestamp = DateTime.now().millisecondsSinceEpoch;
+             final filePath = '${directory.path}/${getExcelFileName()}_$timestamp.xlsx';
+             
+             File(filePath)
+               ..createSync(recursive: true)
+               ..writeAsBytesSync(data);
+               
+             await Share.shareXFiles(
+               [XFile(filePath)],
+               subject: getRecordTypeText(),
+               text: lang.translate('report.export_count_message').replaceFirst('{count}', '${exportList.length}'),
+             );
 
-        try {
-          const XTypeGroup typeGroup = XTypeGroup(
-            label: 'Excel',
-            extensions: <String>['xlsx'],
-          );
-          final FileSaveLocation? saveLocation = await getSaveLocation(
-            suggestedName: '${getExcelFileName()}.xlsx',
-            acceptedTypeGroups: <XTypeGroup>[typeGroup],
-          );
-          outputFile = saveLocation?.path;
+             if (mounted) {
+               ScaffoldMessenger.of(context).showSnackBar(
+                 SnackBar(content: Text(lang.translate('report.export_success'))),
+               );
+             }
+          } else {
+             // Android, HarmonyOS, Desktop: 让用户选择存储目录
+             String? outputDirectory = await FilePicker.platform.getDirectoryPath(
+               dialogTitle: dialogTitle,
+             );
+
+             if (outputDirectory != null) {
+                final String fileName = '${getExcelFileName()}.xlsx';
+                String filePath = '$outputDirectory/$fileName';
+
+                // 简单的路径分隔符处理
+                if (Platform.isWindows) {
+                   filePath = '$outputDirectory\\$fileName';
+                }
+
+                File(filePath)
+                  ..createSync(recursive: true)
+                  ..writeAsBytesSync(data);
+
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(lang.translate('report.export_success'))),
+                  );
+                }
+             }
+          }
         } catch (e) {
-          Log.e('FileSelector error on OHOS: $e');
-          // Fallback just in case, or show error
-          rethrow;
-        }
-
-        if (outputFile == null) {
-          return;
-        }
-
-        if (isOhos || (!Platform.isAndroid && !Platform.isIOS)) {
-          if (!outputFile!.toLowerCase().endsWith('.xlsx')) {
-            outputFile = '$outputFile.xlsx';
-          }
-          File(outputFile)
-            ..createSync(recursive: true)
-            ..writeAsBytesSync(fileBytes);
-        }
-
-        if (mounted) {
-          String successMsg = 'Export successful';
-          try {
-            successMsg = lang.translate('report.export_success');
-          } catch (e) {
-            Log.w('Failed to get export success message: $e');
-          }
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(successMsg)),
-          );
+            Log.e('Export failed: $e');
+            if (mounted) {
+               ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('${lang.translate('report.export_failed_prefix')}: $e')),
+              );
+            }
         }
       }
     } catch (e) {
@@ -650,16 +660,16 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                     ],
                   ),
                 ),
-                PopupMenuItem(
-                  value: 'export',
-                  child: Row(
-                    children: [
-                      const Icon(Icons.download, size: 18),
-                      const SizedBox(width: 8),
-                      Text(lang.translate('report.export')),
-                    ],
-                  ),
-                ),
+                //PopupMenuItem(
+                //  value: 'export',
+                //  child: Row(
+                //    children: [
+                //      const Icon(Icons.download, size: 18),
+                //      const SizedBox(width: 8),
+                //      Text(lang.translate('report.export')),
+                //    ],
+                //  ),
+                //),
                 PopupMenuItem(
                   value: 'delete',
                   child: Row(
