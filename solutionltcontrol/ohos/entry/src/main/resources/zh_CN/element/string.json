@@ -11,6 +11,18 @@
     {
       "name": "EntryAbility_label",
       "value": "Meter Helper"
+    },
+    {
+      "name": "reason_bluetooth",
+      "value": "需要访问蓝牙以连接设备。"
+    },
+    {
+      "name": "reason_location",
+      "value": "需要访问位置信息以扫描设备。"
+    },
+    {
+      "name": "reason_camera",
+      "value": "需要访问相机以拍摄照片。"
     }
   ]
 }
