@@ -11,6 +11,18 @@
     {
       "name": "EntryAbility_label",
       "value": "Meter Helper"
+    },
+    {
+      "name": "reason_bluetooth",
+      "value": "Access Bluetooth to connect devices."
+    },
+    {
+      "name": "reason_location",
+      "value": "Access Location to scan devices."
+    },
+    {
+      "name": "reason_camera",
+      "value": "Access Camera to take photos."
     }
   ]
 }
