@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'dart:convert';
 import 'dart:math';
+import 'package:solutionltcontrol/core/utils/log.dart';
 import '../../../config/app_config.dart';
 import '../../config/download_language_provider.dart';
 
@@ -109,16 +110,19 @@ class _RegisterPageState extends State<RegisterPage> {
           );
           Navigator.of(context).pop();
         } else {
+          Log.i('注册失败 (API): ${response.body}');
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(lang.translate('register.fail_default'))),
           );
         }
       } else {
+        Log.i('注册请求错误 (${response.statusCode}): ${response.body}');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(lang.translate('register.fail_retry_later'))),
         );
       }
     } catch (e) {
+      Log.i('注册异常: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${lang.translate('register.network_error')}: $e'),
