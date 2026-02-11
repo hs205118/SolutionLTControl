@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:get_it/get_it.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
@@ -212,7 +211,7 @@ class InspectionViewModel extends ChangeNotifier {
       if (addressController.text.isNotEmpty) {
         currentAddress = addressController.text;
       } else if (_currentInspection?.address != null &&
-          _currentInspection!.address!.isNotEmpty) {
+          _currentInspection!.address.isNotEmpty) {
         currentAddress = _currentInspection!.address;
       }
 
