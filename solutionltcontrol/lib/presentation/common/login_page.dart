@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/presentation/common/user_utils.dart';
 import 'package:solutionltcontrol/services/data/data_processor.dart';
 import '../../../config/app_config.dart';
@@ -67,11 +68,13 @@ class _LoginPageState extends State<LoginPage> {
 
           widget.onLoginSuccess();
         } else {
+          Log.i('登录失败 (API): ${response.body}');
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(SnackBar(content: Text(data['Message'])));
         }
       } else {
+        Log.i('登录请求错误 (${response.statusCode}): ${response.body}');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(lang.translate('login.error.invalid_credentials')),
@@ -79,6 +82,7 @@ class _LoginPageState extends State<LoginPage> {
         );
       }
     } catch (e) {
+      Log.i('登录异常: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${lang.translate('login.error.network')}: $e')),
       );
