@@ -11,6 +11,7 @@ import 'package:solutionltcontrol/presentation/home_page.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 import 'package:solutionltcontrol/services/data/data_processor.dart';
 import 'package:solutionltcontrol/services/sync/sync_service.dart';
+import 'package:solutionltcontrol/core/utils/global_keys.dart';
 
 import 'config/user_config_provider.dart';
 
@@ -41,6 +42,7 @@ class MyApp extends StatelessWidget {
       child: Consumer2<ThemeProvider, DownloadLanguageProvider>(
         builder: (context, themeProvider, langProvider, child) {
           return MaterialApp(
+            navigatorKey: appNavigatorKey,
             debugShowCheckedModeBanner: false,
             title: langProvider.translate('app_name'),
             theme: themeProvider.theme,

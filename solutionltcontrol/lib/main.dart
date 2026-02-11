@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/app_initializer.dart';
+import 'package:solutionltcontrol/core/utils/global_keys.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 
 void main() async {
@@ -19,6 +20,7 @@ void main() async {
           error: details.exception,
           stackTrace: details.stack,
         );
+        _showErrorDialog(details.exception);
       };
 
       // 捕获异步错误
@@ -28,6 +30,7 @@ void main() async {
           error: error,
           stackTrace: stack,
         );
+        _showErrorDialog(error);
         return true; // 返回 true 表示已处理错误
       };
 
@@ -47,6 +50,31 @@ void main() async {
         error: error,
         stackTrace: stack,
       );
+      _showErrorDialog(error);
     },
   );
+}
+
+void _showErrorDialog(Object error) {
+  // 使用 addPostFrameCallback 确保在构建完成后显示对话框，避免在构建过程中调用 setState
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    final context = appNavigatorKey.currentContext;
+    if (context != null) {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('发生错误'),
+          content: SingleChildScrollView(
+            child: Text(error.toString()),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('确定'),
+            ),
+          ],
+        ),
+      );
+    }
+  });
 }
