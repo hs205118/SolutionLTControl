@@ -63,14 +63,14 @@ void _showErrorDialog(Object error) {
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('发生错误'),
+          title: const Text('Error'),
           content: SingleChildScrollView(
             child: Text(error.toString()),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('确定'),
+              child: const Text('OK'),
             ),
           ],
         ),

@@ -40,8 +40,19 @@ class _AppInitializerState extends State<AppInitializer> {
         content: SingleChildScrollView(child: Text(message)),
         actions: [
           TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.of(context).pushReplacement(
+                MaterialPageRoute(
+                  builder: (context) => ErrorApp(error: message),
+                ),
+              );
+            },
+            child: const Text('Go to ErrorApp'),
+          ),
+          TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Next'),
+            child: const Text('OK'),
           ),
         ],
       ),
