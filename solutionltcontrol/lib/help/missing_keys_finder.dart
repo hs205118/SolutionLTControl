@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
+
 class MissingKeysFinder {
   static const String _zhPath = 'assets/languages/zh_CN.json';
   static const String _libPath = 'lib';
@@ -14,12 +16,12 @@ class MissingKeysFinder {
   };
 
   Future<void> find() async {
-    print('Starting missing keys analysis...');
+    debugPrint('Starting missing keys analysis...');
 
     // 1. Get defined keys
     final zhFile = File(_zhPath);
     if (!zhFile.existsSync()) {
-      print('Error: $_zhPath not found.');
+      debugPrint('Error: $_zhPath not found.');
       return;
     }
 
@@ -27,7 +29,7 @@ class MissingKeysFinder {
     final Map<String, dynamic> zhMap = jsonDecode(zhContent);
     final Set<String> definedKeys = zhMap.keys.toSet();
 
-    print('Total defined keys: ${definedKeys.length}');
+    debugPrint('Total defined keys: ${definedKeys.length}');
 
     // 2. Read all dart files
     final libDir = Directory(_libPath);

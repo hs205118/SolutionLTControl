@@ -1,23 +1,25 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
+
 class LanguageAnalysisHelper {
   static const String _enPath = 'assets/languages/en_US.json';
   static const String _zhPath = 'assets/languages/zh_CN.json';
   static const String _outputPath = 'language_analysis_report.txt';
 
   Future<void> analyze() async {
-    print('Starting language analysis...');
+    debugPrint('Starting language analysis...');
 
     final enFile = File(_enPath);
     final zhFile = File(_zhPath);
 
     if (!enFile.existsSync()) {
-      print('Error: $_enPath not found.');
+      debugPrint('Error: $_enPath not found.');
       return;
     }
     if (!zhFile.existsSync()) {
-      print('Error: $_zhPath not found.');
+      debugPrint('Error: $_zhPath not found.');
       return;
     }
 
@@ -45,9 +47,9 @@ class LanguageAnalysisHelper {
       // Save to file
       final file = File(_outputPath);
       await file.writeAsString(buffer.toString());
-      print('Analysis saved to $_outputPath');
+      debugPrint('Analysis saved to $_outputPath');
     } catch (e) {
-      print('Error during analysis: $e');
+      debugPrint('Error during analysis: $e');
     }
   }
 

@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
-import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/services/database/app_database.dart';
-import 'package:sqflite/sqflite.dart';
 
 /// 数据库调试页面 - 用于查看和验证数据库内容
 class DatabaseDebugPage extends StatefulWidget {
@@ -143,8 +141,6 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage> {
 
   @override
   Widget build(BuildContext context) {
-    final lang = GetIt.I<DownloadLanguageProvider>();
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('数据库调试'),
