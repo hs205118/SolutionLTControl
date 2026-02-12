@@ -133,7 +133,9 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
     if (_loadingRecordIds.contains(item.uid)) return;
     if (_loadedRecordIds.contains(item.uid) &&
         item.packets != null &&
-        item.packets!.isNotEmpty) return;
+        item.packets!.isNotEmpty) {
+      return;
+    }
 
     setState(() {
       _loadingRecordIds.add(item.uid);
@@ -153,7 +155,10 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
         _loadErrors[item.uid] = '$e';
       });
     } finally {
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
+      ;
       setState(() {
         _loadingRecordIds.remove(item.uid);
       });
@@ -518,7 +523,7 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
               margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceVariant
+                color: Theme.of(context).colorScheme.surfaceContainerHighest
                   ..withValues(alpha: 0.3),
                 borderRadius: BorderRadius.circular(8),
               ),
