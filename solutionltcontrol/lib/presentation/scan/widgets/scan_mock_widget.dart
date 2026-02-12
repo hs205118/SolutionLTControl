@@ -227,7 +227,7 @@ class _ScanMockWidgetState extends ScanBaseWidgetState<ScanMockWidget> {
     setState(() {
       _isConnecting = true;
     });
-    String strDeviceId = Uuid().v4();
+    String strDeviceId = const Uuid().v4();
     if (selectedDeviceConfig != null) {
       strDeviceId = selectedDeviceConfig!.deviceCode.toString();
     }

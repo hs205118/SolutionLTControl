@@ -209,7 +209,7 @@ class _DataSyncPageState extends State<DataSyncPage> {
             ElevatedButton.icon(
               onPressed: syncService.isSyncing
                   ? null
-                  : () => _performFullSync(context, lang, syncService),
+                  : () => _performFullSync(lang, syncService),
               icon: const Icon(Icons.sync),
               label: Text(
                 lang.translate('full_sync'),
@@ -226,7 +226,6 @@ class _DataSyncPageState extends State<DataSyncPage> {
 
   /// 执行完整同步
   Future<void> _performFullSync(
-    BuildContext context,
     DownloadLanguageProvider lang,
     SyncService syncService,
   ) async {
