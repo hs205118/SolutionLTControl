@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
@@ -39,6 +40,167 @@ class LocationResult {
 
   factory LocationResult.failure(String error) =>
       LocationResult(success: false, data: error);
+}
+
+/// 顶层函数：在后台 isolate 中执行水印处理（compute 要求必须是顶层函数）
+Uint8List? _processWatermarkInIsolate(Map<String, dynamic> params) {
+  final Uint8List imageBytes = params['imageBytes'] as Uint8List;
+  final String address = params['address'] as String;
+
+  // 解码图片
+  img.Image? image = img.decodeImage(imageBytes);
+  if (image == null) {
+    return null;
+  }
+
+  // 获取当前时间
+  DateTime now = DateTime.now();
+  String timeStr = '${now.year}-${now.month.toString().padLeft(2, '0')}-'
+      '${now.day.toString().padLeft(2, '0')} '
+      '${now.hour.toString().padLeft(2, '0')}:'
+      '${now.minute.toString().padLeft(2, '0')}:'
+      '${now.second.toString().padLeft(2, '0')}';
+
+  // 根据图片宽度自适应选择字体大小
+  img.BitmapFont font;
+  int baseLineHeight;
+
+  if (image.width >= 3000) {
+    font = img.arial48;
+    baseLineHeight = 48;
+  } else if (image.width >= 2000) {
+    font = img.arial48;
+    baseLineHeight = 48;
+  } else if (image.width >= 1200) {
+    font = img.arial24;
+    baseLineHeight = 24;
+  } else {
+    font = img.arial14;
+    baseLineHeight = 14;
+  }
+
+  // 根据图片尺寸计算各项参数
+  int padding = (image.width * 0.03).toInt().clamp(20, 80);
+  int iconSize = (baseLineHeight * 1.5).toInt();
+  int lineSpacing = (baseLineHeight * 0.4).toInt();
+
+  // 计算背景高度
+  int bgHeight =
+      iconSize + (baseLineHeight * 2) + (lineSpacing * 3) + (padding * 2);
+
+  // 绘制渐变背景
+  for (int y = image.height - bgHeight; y < image.height; y++) {
+    double alpha = ((y - (image.height - bgHeight)) / bgHeight.toDouble());
+    int alphaValue = (200 * (1 - alpha * 0.2)).toInt().clamp(120, 200);
+
+    for (int x = 0; x < image.width; x++) {
+      img.drawPixel(image, x, y, img.ColorRgba8(0, 0, 0, alphaValue));
+    }
+  }
+
+  // 绘制时钟图标
+  int iconX = padding;
+  int iconY = image.height - bgHeight + padding;
+
+  for (int r = iconSize ~/ 2 - 2; r <= iconSize ~/ 2; r++) {
+    img.drawCircle(
+      image,
+      x: iconX + iconSize ~/ 2,
+      y: iconY + iconSize ~/ 2,
+      radius: r,
+      color: img.ColorRgb8(255, 200, 0),
+    );
+  }
+
+  int pointerThickness = (iconSize / 15).toInt().clamp(1, 3);
+
+  for (int dy = -pointerThickness; dy <= pointerThickness; dy++) {
+    img.drawLine(
+      image,
+      x1: iconX + iconSize ~/ 2 + dy,
+      y1: iconY + iconSize ~/ 3,
+      x2: iconX + iconSize ~/ 2 + dy,
+      y2: iconY + iconSize ~/ 2,
+      color: img.ColorRgb8(255, 255, 255),
+    );
+  }
+
+  for (int dx = -pointerThickness; dx <= pointerThickness; dx++) {
+    img.drawLine(
+      image,
+      x1: iconX + iconSize ~/ 2,
+      y1: iconY + iconSize ~/ 2 + dx,
+      x2: iconX + iconSize - iconSize ~/ 4,
+      y2: iconY + iconSize ~/ 2 + dx,
+      color: img.ColorRgb8(255, 255, 255),
+    );
+  }
+
+  // 绘制时间文字
+  int textY1 = iconY;
+  String timeText = '⏰ $timeStr';
+
+  for (int dx = 0; dx <= 1; dx++) {
+    for (int dy = 0; dy <= 1; dy++) {
+      img.drawString(
+        image,
+        timeText,
+        font: font,
+        x: iconX + iconSize + padding + dx,
+        y: textY1 + dy,
+        color: img.ColorRgb8(255, 220, 100),
+      );
+    }
+  }
+
+  // 绘制位置图标
+  int locIconY = textY1 + baseLineHeight + lineSpacing;
+
+  int markerRadius = (iconSize * 0.35).toInt();
+  img.fillCircle(
+    image,
+    x: iconX + iconSize ~/ 2,
+    y: locIconY + iconSize ~/ 3,
+    radius: markerRadius,
+    color: img.ColorRgb8(255, 100, 100),
+  );
+
+  for (int dy = 0; dy < iconSize ~/ 2; dy++) {
+    int width = markerRadius - (dy * markerRadius ~/ (iconSize ~/ 2));
+    if (width < 1) width = 1;
+
+    for (int t = 0; t < 2; t++) {
+      img.drawLine(
+        image,
+        x1: iconX + iconSize ~/ 2 - width,
+        y1: locIconY + iconSize ~/ 3 + dy + t,
+        x2: iconX + iconSize ~/ 2 + width,
+        y2: locIconY + iconSize ~/ 3 + dy + t,
+        color: img.ColorRgb8(255, 100, 100),
+      );
+    }
+  }
+
+  // 绘制地址文字
+  int textY2 = locIconY;
+  String addressText = '📍 $address';
+
+  for (int dx = 0; dx <= 1; dx++) {
+    for (int dy = 0; dy <= 1; dy++) {
+      img.drawString(
+        image,
+        addressText,
+        font: font,
+        x: iconX + iconSize + padding + dx,
+        y: textY2 + dy,
+        color: img.ColorRgb8(100, 200, 255),
+      );
+    }
+  }
+
+  // 编码为JPEG
+  List<int> jpg = img.encodeJpg(image, quality: 85);
+  return Uint8List.fromList(jpg);
 }
 
 class WatermarkHelper {
@@ -258,37 +420,79 @@ class WatermarkHelper {
         return null;
       }
 
-      // 2. 打开相机拍照
-      if (showLoading && context.mounted) {
-        _showMessage(
-          context,
-          lang.translate(
-            'watermark.camera.opening',
-          ),
-        );
-      }
-
-      debugPrint('[WatermarkHelper] Opening camera...');
-      XFile? photo;
+      // 2. 检查相机是否可用，不可用则回退到相册
+      bool cameraSupported = true;
       try {
-        photo = await _picker.pickImage(
-          source: ImageSource.camera,
-          imageQuality: 85,
-        );
-      } catch (e, stackTrace) {
-        debugPrint('[WatermarkHelper] Camera error: $e');
-        debugPrint('[WatermarkHelper] Stack trace: $stackTrace');
+        cameraSupported = _picker.supportsImageSource(ImageSource.camera);
+        debugPrint('[WatermarkHelper] Camera supported: $cameraSupported');
+      } catch (e) {
+        debugPrint('[WatermarkHelper] supportsImageSource check failed: $e, assuming camera is available');
       }
-      debugPrint('[WatermarkHelper] Opening camera end...');
 
-      if (photo == null) {
-        debugPrint('[WatermarkHelper] Camera cancelled');
+      XFile? photo;
+
+      if (cameraSupported) {
+        // 相机可用，正常拍照
+        if (showLoading && context.mounted) {
+          _showMessage(
+            context,
+            lang.translate('watermark.camera.opening'),
+          );
+        }
+
+        debugPrint('[WatermarkHelper] Opening camera...');
+        try {
+          photo = await _picker.pickImage(
+            source: ImageSource.camera,
+            imageQuality: 85,
+          );
+        } catch (e, stackTrace) {
+          debugPrint('[WatermarkHelper] Camera error: $e');
+          debugPrint('[WatermarkHelper] Stack trace: $stackTrace');
+
+          // 相机打开失败，询问用户是否从相册选择
+          if (context.mounted) {
+            final useGallery = await _showCameraFallbackDialog(context, lang);
+            if (useGallery) {
+              try {
+                photo = await _picker.pickImage(
+                  source: ImageSource.gallery,
+                  imageQuality: 85,
+                );
+              } catch (e2) {
+                debugPrint('[WatermarkHelper] Gallery fallback error: $e2');
+              }
+            }
+          }
+        }
+        debugPrint('[WatermarkHelper] Opening camera end...');
+      } else {
+        // 相机不可用（如模拟器），自动使用相册
+        debugPrint('[WatermarkHelper] Camera not supported, falling back to gallery');
         if (context.mounted) {
           _showMessage(
             context,
-            lang.translate(
-              'watermark.camera.cancelled',
-            ),
+            lang.translate('watermark.camera.not_available_using_gallery'),
+          );
+        }
+
+        try {
+          photo = await _picker.pickImage(
+            source: ImageSource.gallery,
+            imageQuality: 85,
+          );
+        } catch (e, stackTrace) {
+          debugPrint('[WatermarkHelper] Gallery error: $e');
+          debugPrint('[WatermarkHelper] Stack trace: $stackTrace');
+        }
+      }
+
+      if (photo == null) {
+        debugPrint('[WatermarkHelper] Photo selection cancelled');
+        if (context.mounted) {
+          _showMessage(
+            context,
+            lang.translate('watermark.camera.cancelled'),
           );
         }
         return null;
@@ -323,6 +527,9 @@ class WatermarkHelper {
             );
           },
         );
+
+        // 等待一小段时间确保对话框已经显示并且 loadingDialogContext 已赋值
+        await Future.delayed(const Duration(milliseconds: 100));
       }
 
       // 4. 获取真实位置信息
@@ -350,11 +557,7 @@ class WatermarkHelper {
       );
       debugPrint('[WatermarkHelper] Watermark added: ${watermarkedImage != null}');
 
-      // 7. 关闭加载对话框
-      if (loadingDialogContext != null && context.mounted) {
-        Navigator.of(loadingDialogContext!).pop();
-        loadingDialogContext = null;
-      }
+      // 7. 对话框由 finally 块统一关闭
 
       if (watermarkedImage == null) {
         if (context.mounted) {
@@ -382,13 +585,6 @@ class WatermarkHelper {
     } catch (e) {
       debugPrint('[WatermarkHelper] Mobile Error: $e');
 
-      // 确保关闭加载对话框
-      if (loadingDialogContext != null && context.mounted) {
-        try {
-          Navigator.of(loadingDialogContext!).pop();
-        } catch (_) {}
-      }
-
       if (context.mounted) {
         _showMessage(
           context,
@@ -396,6 +592,19 @@ class WatermarkHelper {
         );
       }
       return null;
+    } finally {
+      // 确保关闭加载对话框（无论成功还是失败）
+      if (loadingDialogContext != null) {
+        try {
+          await Future.delayed(const Duration(milliseconds: 50));
+          if (context.mounted) {
+            Navigator.of(loadingDialogContext!).pop();
+          }
+        } catch (e) {
+          debugPrint('[WatermarkHelper] Error closing mobile loading dialog: $e');
+        }
+        loadingDialogContext = null;
+      }
     }
   }
 
@@ -456,7 +665,7 @@ class WatermarkHelper {
     return 'Unknown';
   }
 
-  /// 核心私有方法：添加水印到图片
+  /// 核心私有方法：添加水印到图片（使用 compute 在后台 isolate 执行，避免阻塞 UI）
   Future<Uint8List?> _addWatermark(
     Uint8List imageBytes, {
     required String address,
@@ -465,191 +674,36 @@ class WatermarkHelper {
       debugPrint(
           '[WatermarkHelper] Starting watermark process, image size: ${imageBytes.length} bytes');
 
-      // 检测图片格式
+      // 检测图片格式（快速操作，在主 isolate 执行）
       String format = _detectImageFormat(imageBytes);
       debugPrint('[WatermarkHelper] Detected image format: $format');
 
-      // 解码图片
-      img.Image? image = img.decodeImage(imageBytes);
-      if (image == null) {
-        debugPrint('[WatermarkHelper] Failed to decode image - image is null');
-        debugPrint(
-            '[WatermarkHelper] Image bytes preview: ${imageBytes.take(20).toList()}');
-
-        // 如果是不支持的格式，返回特殊标记
-        if (format == 'AVIF' || format == 'HEIC') {
-          throw UnsupportedImageFormatException(format);
-        }
-
-        return null;
+      // 如果是不支持的格式，直接抛出
+      if (format == 'AVIF' || format == 'HEIC') {
+        throw UnsupportedImageFormatException(format);
       }
 
-      debugPrint(
-          '[WatermarkHelper] Image decoded successfully: ${image.width}x${image.height}');
-
-      // 获取当前时间
-      DateTime now = DateTime.now();
-      String timeStr = '${now.year}-${now.month.toString().padLeft(2, '0')}-'
-          '${now.day.toString().padLeft(2, '0')} '
-          '${now.hour.toString().padLeft(2, '0')}:'
-          '${now.minute.toString().padLeft(2, '0')}:'
-          '${now.second.toString().padLeft(2, '0')}';
-
-      // ✅ 根据图片宽度自适应选择字体大小
-      img.BitmapFont font;
-      int baseLineHeight;
-
-      if (image.width >= 3000) {
-        // 超高清图片 (如 4K 手机)
-        font = img.arial48; // 使用 48px 字体
-        baseLineHeight = 48;
-      } else if (image.width >= 2000) {
-        // 高清图片 (如 1080p 手机)
-        font = img.arial48;
-        baseLineHeight = 48;
-      } else if (image.width >= 1200) {
-        // 中等分辨率
-        font = img.arial24;
-        baseLineHeight = 24;
-      } else {
-        // 低分辨率
-        font = img.arial14;
-        baseLineHeight = 14;
-      }
-
-      // ✅ 根据图片尺寸计算各项参数
-      int padding = (image.width * 0.03).toInt().clamp(20, 80);
-      int iconSize = (baseLineHeight * 1.5).toInt();
-      int lineSpacing = (baseLineHeight * 0.4).toInt();
-
-      // 计算背景高度（包含图标和两行文字）
-      int bgHeight =
-          iconSize + (baseLineHeight * 2) + (lineSpacing * 3) + (padding * 2);
-
-      // ✅ 绘制渐变背景（从半透明黑色到透明）
-      debugPrint('[WatermarkHelper] Drawing background...');
-      for (int y = image.height - bgHeight; y < image.height; y++) {
-        double alpha = ((y - (image.height - bgHeight)) / bgHeight.toDouble());
-        int alphaValue = (200 * (1 - alpha * 0.2)).toInt().clamp(120, 200);
-
-        for (int x = 0; x < image.width; x++) {
-          img.drawPixel(image, x, y, img.ColorRgba8(0, 0, 0, alphaValue));
-        }
-      }
-
-      // ✅ 绘制时钟图标（简化版）
-      int iconX = padding;
-      int iconY = image.height - bgHeight + padding;
-
-      // 绘制时钟圆圈（更粗的边框）
-      for (int r = iconSize ~/ 2 - 2; r <= iconSize ~/ 2; r++) {
-        img.drawCircle(
-          image,
-          x: iconX + iconSize ~/ 2,
-          y: iconY + iconSize ~/ 2,
-          radius: r,
-          color: img.ColorRgb8(255, 200, 0), // 金黄色
-        );
-      }
-
-      // 绘制时钟指针（更粗）
-      int pointerThickness = (iconSize / 15).toInt().clamp(1, 3);
-
-      // 短指针（时针）
-      for (int dy = -pointerThickness; dy <= pointerThickness; dy++) {
-        img.drawLine(
-          image,
-          x1: iconX + iconSize ~/ 2 + dy,
-          y1: iconY + iconSize ~/ 3,
-          x2: iconX + iconSize ~/ 2 + dy,
-          y2: iconY + iconSize ~/ 2,
-          color: img.ColorRgb8(255, 255, 255),
-        );
-      }
-
-      // 长指针（分针）
-      for (int dx = -pointerThickness; dx <= pointerThickness; dx++) {
-        img.drawLine(
-          image,
-          x1: iconX + iconSize ~/ 2,
-          y1: iconY + iconSize ~/ 2 + dx,
-          x2: iconX + iconSize - iconSize ~/ 4,
-          y2: iconY + iconSize ~/ 2 + dx,
-          color: img.ColorRgb8(255, 255, 255),
-        );
-      }
-
-      // ✅ 绘制时间文字（金黄色，加粗效果）
-      int textY1 = iconY;
-      String timeText = '⏰ $timeStr';
-
-      // 绘制 3 次实现加粗效果
-      for (int dx = 0; dx <= 1; dx++) {
-        for (int dy = 0; dy <= 1; dy++) {
-          img.drawString(
-            image,
-            timeText,
-            font: font,
-            x: iconX + iconSize + padding + dx,
-            y: textY1 + dy,
-            color: img.ColorRgb8(255, 220, 100), // 金黄色
-          );
-        }
-      }
-
-      // ✅ 绘制位置图标（简化版标记）
-      int locIconY = textY1 + baseLineHeight + lineSpacing;
-
-      // 绘制位置标记（更大的圆形）
-      int markerRadius = (iconSize * 0.35).toInt();
-      img.fillCircle(
-        image,
-        x: iconX + iconSize ~/ 2,
-        y: locIconY + iconSize ~/ 3,
-        radius: markerRadius,
-        color: img.ColorRgb8(255, 100, 100), // 红色
+      // 使用 compute() 在后台 isolate 中执行耗时的图片处理
+      // 这样不会阻塞 UI 线程，loading 动画可以正常显示
+      debugPrint('[WatermarkHelper] Starting watermark in background isolate...');
+      Uint8List? result = await compute(
+        _processWatermarkInIsolate,
+        {
+          'imageBytes': imageBytes,
+          'address': address,
+        },
+      ).timeout(
+        const Duration(seconds: 30),
+        onTimeout: () {
+          debugPrint('[WatermarkHelper] Watermark processing timed out after 30s');
+          return null;
+        },
       );
 
-      // 绘制位置标记底部（更粗）
-      for (int dy = 0; dy < iconSize ~/ 2; dy++) {
-        int width = markerRadius - (dy * markerRadius ~/ (iconSize ~/ 2));
-        if (width < 1) width = 1;
-
-        for (int t = 0; t < 2; t++) {
-          img.drawLine(
-            image,
-            x1: iconX + iconSize ~/ 2 - width,
-            y1: locIconY + iconSize ~/ 3 + dy + t,
-            x2: iconX + iconSize ~/ 2 + width,
-            y2: locIconY + iconSize ~/ 3 + dy + t,
-            color: img.ColorRgb8(255, 100, 100),
-          );
-        }
-      }
-
-      // ✅ 绘制地址文字（浅蓝色，加粗效果）
-      int textY2 = locIconY;
-      String addressText = '📍 $address';
-
-      // 绘制 3 次实现加粗效果
-      for (int dx = 0; dx <= 1; dx++) {
-        for (int dy = 0; dy <= 1; dy++) {
-          img.drawString(
-            image,
-            addressText,
-            font: font,
-            x: iconX + iconSize + padding + dx,
-            y: textY2 + dy,
-            color: img.ColorRgb8(100, 200, 255), // 浅蓝色
-          );
-        }
-      }
-
-      debugPrint('[WatermarkHelper] Encoding to JPEG...');
-      // 编码为JPEG
-      List<int> jpg = img.encodeJpg(image, quality: 85);
-      debugPrint('[WatermarkHelper] Encoding finished. Size: ${jpg.length}');
-      return Uint8List.fromList(jpg);
+      debugPrint('[WatermarkHelper] Watermark isolate finished. Result: ${result != null ? "${result.length} bytes" : "null"}');
+      return result;
+    } on UnsupportedImageFormatException {
+      rethrow;
     } catch (e) {
       debugPrint('[WatermarkHelper] Add watermark error: $e');
       return null;
@@ -1153,6 +1207,33 @@ class WatermarkHelper {
     return await _getLocationAddress(null);
   }
 // ...existing code...
+
+  /// 显示相机不可用时的回退对话框
+  Future<bool> _showCameraFallbackDialog(
+    BuildContext context,
+    DownloadLanguageProvider lang,
+  ) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(lang.translate('watermark.camera.unavailable_title')),
+        content: Text(lang.translate('watermark.camera.unavailable_content')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(lang.translate('common.cancel')),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(
+              lang.translate('watermark.camera.pick_from_gallery'),
+            ),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
 
   /// 显示提示消息
   void _showMessage(BuildContext context, String message) {
