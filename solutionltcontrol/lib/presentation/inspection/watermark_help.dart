@@ -1154,40 +1154,49 @@ class WatermarkHelper {
       );
 
       // 4. 反向地理编码获取地址
-      Log.w('[WatermarkHelper] placemarkFromCoordinates...');
-      List<Placemark> placemarks = await placemarkFromCoordinates(
-        position.latitude,
-        position.longitude,
-      ).timeout(const Duration(seconds: 5), onTimeout: () => []);
+      // 单独 try-catch，因为 geocoding 包在部分平台（如鸿蒙）可能不支持，
+      // 反向地理编码失败时降级使用经纬度坐标，不影响整体定位流程
+      String coordsFallback =
+          '${position.latitude.toStringAsFixed(6)}, ${position.longitude.toStringAsFixed(6)}';
 
-      if (placemarks.isNotEmpty) {
-        Placemark place = placemarks[0];
-        String address = '';
+      try {
+        Log.w('[WatermarkHelper] placemarkFromCoordinates...');
+        List<Placemark> placemarks = await placemarkFromCoordinates(
+          position.latitude,
+          position.longitude,
+        ).timeout(const Duration(seconds: 5), onTimeout: () => []);
 
-        if (place.administrativeArea != null &&
-            place.administrativeArea!.isNotEmpty) {
-          address += place.administrativeArea!;
-        }
-        if (place.locality != null && place.locality!.isNotEmpty) {
-          address += place.locality!;
-        }
-        if (place.subLocality != null && place.subLocality!.isNotEmpty) {
-          address += place.subLocality!;
-        }
-        if (place.street != null && place.street!.isNotEmpty) {
-          address += place.street!;
-        }
+        if (placemarks.isNotEmpty) {
+          Placemark place = placemarks[0];
+          String address = '';
 
-        if (address.isEmpty) {
-          address =
-              '${position.latitude.toStringAsFixed(6)}, ${position.longitude.toStringAsFixed(6)}';
-        }
+          if (place.administrativeArea != null &&
+              place.administrativeArea!.isNotEmpty) {
+            address += place.administrativeArea!;
+          }
+          if (place.locality != null && place.locality!.isNotEmpty) {
+            address += place.locality!;
+          }
+          if (place.subLocality != null && place.subLocality!.isNotEmpty) {
+            address += place.subLocality!;
+          }
+          if (place.street != null && place.street!.isNotEmpty) {
+            address += place.street!;
+          }
 
-        return LocationResult.success(address);
-      } else {
-        return LocationResult.success(
-          '${position.latitude.toStringAsFixed(6)}, ${position.longitude.toStringAsFixed(6)}',
-        );
+          if (address.isEmpty) {
+            address = coordsFallback;
+          }
+
+          return LocationResult.success(address);
+        } else {
+          return LocationResult.success(coordsFallback);
+        }
+      } catch (e) {
+        // geocoding 在鸿蒙等平台可能抛出 Null check operator 异常，
+        // 降级使用经纬度坐标
+        Log.w('[WatermarkHelper] Reverse geocoding failed (platform may not support it): $e');
+        return LocationResult.success(coordsFallback);
       }
     } catch (e) {
       Log.w('[WatermarkHelper] Get location error: $e');
