@@ -153,6 +153,11 @@ dependencies:
   location: ^5.0.3
   # 地理编码: 地址转坐标 (Geocoding) 和 坐标转地址 (Reverse Geocoding)
   geocoding: ^3.0.0
+  # 地理编码 (鸿蒙): 鸿蒙平台的 Geocoding 适配
+  geocoding_ohos:
+    git:
+      url: https://gitcode.com/openharmony-sig/fluttertpc_geocoding.git
+      path: geocoding_ohos
 
   # 颜色选择器: 提供现成的颜色选择组件
   flutter_colorpicker: ^1.0.3
@@ -207,6 +212,14 @@ dependency_overrides:
     git:
       url: https://gitcode.com/openharmony-tpc/flutter_packages.git
       path: packages/path_provider/path_provider_ohos
+  geocoding:
+    git:
+      url: https://gitcode.com/openharmony-sig/fluttertpc_geocoding.git
+      path: geocoding
+  geocoding_platform_interface:
+    git:
+      url: https://gitcode.com/openharmony-sig/fluttertpc_geocoding.git
+      path: geocoding_platform_interface
 
 flutter:
   assets:
