@@ -108,7 +108,9 @@ class _ScanBluetoothWidgetState
   }
 
   Future<void> requestPermissions() async {
-    if (Platform.isAndroid) {
+    final isOHOS = Platform.operatingSystem.toLowerCase() == 'ohos';
+
+    if (Platform.isAndroid || isOHOS) {
       List<Permission> permissions = [];
 
       if (await Permission.bluetoothScan.isDenied) {
@@ -125,10 +127,12 @@ class _ScanBluetoothWidgetState
       }
 
       if (permissions.isNotEmpty) {
+        debugPrint('[ScanBluetooth] Requesting permissions on ${Platform.operatingSystem}: $permissions');
         Map<Permission, PermissionStatus> results = await permissions.request();
 
         bool hasRequiredPermissions = true;
         results.forEach((permission, status) {
+          debugPrint('[ScanBluetooth] Permission $permission: $status');
           if (status != PermissionStatus.granted &&
               status != PermissionStatus.limited) {
             hasRequiredPermissions = false;
@@ -160,6 +164,8 @@ class _ScanBluetoothWidgetState
             );
           }
         }
+      } else {
+        debugPrint('[ScanBluetooth] All permissions already granted');
       }
     }
   }
@@ -246,10 +252,22 @@ class _ScanBluetoothWidgetState
       scanSubscription = FlutterBluePlus.scanResults.listen(
         (results) {
           if (mounted) {
+            debugPrint('[ScanBluetooth] Raw scan results: ${results.length} devices');
+            for (var r in results) {
+              debugPrint('[ScanBluetooth] Found: ${r.device.platformName} (${r.device.remoteId}), '
+                  'RSSI: ${r.rssi}, connectable: ${r.advertisementData.connectable}, '
+                  'services: ${r.advertisementData.serviceUuids.length}, '
+                  'mfgData: ${r.advertisementData.manufacturerData.length}');
+            }
             setState(() {
               scanResults = results.where((result) {
-                return deviceFilter.matches(result);
+                final pass = deviceFilter.matches(result);
+                if (!pass) {
+                  debugPrint('[ScanBluetooth] Filtered out: ${result.device.platformName} (${result.device.remoteId})');
+                }
+                return pass;
               }).toList();
+              debugPrint('[ScanBluetooth] After filter: ${scanResults.length} devices');
               updateDeviceList();
             });
           }
