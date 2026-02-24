@@ -245,8 +245,9 @@ class _ScanBluetoothWidgetState
 
       await FlutterBluePlus.startScan(
         timeout: const Duration(seconds: 10),
-        androidUsesFineLocation: true,
+        androidUsesFineLocation: !Platform.isAndroid ? false : true,
       );
+      debugPrint('[ScanBluetooth] startScan completed successfully');
       showMessage(lang.translate('ble.start_scanning'));
 
       scanSubscription = FlutterBluePlus.scanResults.listen(
