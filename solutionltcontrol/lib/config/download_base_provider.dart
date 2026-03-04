@@ -288,13 +288,13 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
         // 使用应用私有目录，避免权限问题
         directory = await getApplicationDocumentsDirectory();
         directory = Directory(
-          '${directory.path}\\$_appConfigPathName\\$verifyTag',
+          '${directory.path}/$_appConfigPathName/$verifyTag',
         );
       } else {
         // iOS使用应用文档目录
         directory = await getApplicationDocumentsDirectory();
         directory = Directory(
-          '${directory.path}\\$_appConfigPathName\\$verifyTag',
+          '${directory.path}/$_appConfigPathName/$verifyTag',
         );
       }
 
