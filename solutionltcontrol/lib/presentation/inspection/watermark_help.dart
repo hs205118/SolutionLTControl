@@ -898,6 +898,7 @@ class WatermarkHelper {
     try {
       // 1. 检查位置服务是否开启
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      Log.i('[WatermarkHelper] serviceEnabled=$serviceEnabled');
       if (!serviceEnabled) {
         Log.w('[WatermarkHelper] Location services are disabled');
         if (context != null && context.mounted) {
@@ -954,6 +955,7 @@ class WatermarkHelper {
 
       // 2. 检查位置权限
       LocationPermission permission = await Geolocator.checkPermission();
+      Log.i('[WatermarkHelper] checkPermission=$permission');
 
       // 如果是永久拒绝，引导用户去设置
       if (permission == LocationPermission.deniedForever) {
@@ -1142,16 +1144,33 @@ class WatermarkHelper {
         }
       }
 
-      // 3. 获取当前位置（超时5秒）
+      // 3. 获取当前位置
+      // iOS CoreLocation 建议先用 medium 精度（接受 Wi-Fi 定位），否则
+      // 纯 Wi-Fi 的 iPad 永远无法满足 high 精度而超时。
+      // 同时超时设为 30 秒，GPS 首次冷启动通常需要 15-30 秒。
       Log.w('[WatermarkHelper] Geolocator.getCurrentPosition...');
-      Position position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
-      ).timeout(
-        const Duration(seconds: 5),
-        onTimeout: () {
-          throw Exception('获取位置超时');
-        },
-      );
+      Position? position;
+      try {
+        position = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.medium,
+        ).timeout(
+          const Duration(seconds: 30),
+          onTimeout: () {
+            throw Exception('获取位置超时(30s)');
+          },
+        );
+        Log.i('[WatermarkHelper] position: lat=${position.latitude}, lng=${position.longitude}, acc=${position.accuracy}');
+      } catch (e) {
+        Log.w('[WatermarkHelper] getCurrentPosition failed: $e, trying getLastKnownPosition...');
+        // 降级：使用最近一次已知位置
+        position = await Geolocator.getLastKnownPosition();
+        if (position != null) {
+          Log.i('[WatermarkHelper] lastKnownPosition: lat=${position.latitude}, lng=${position.longitude}');
+        } else {
+          Log.w('[WatermarkHelper] No last known position available');
+          rethrow;
+        }
+      }
 
       // 4. 反向地理编码获取地址
       // 单独 try-catch，因为 geocoding 包在部分平台（如鸿蒙）可能不支持，
