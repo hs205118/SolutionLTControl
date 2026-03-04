@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:solutionltcontrol/core/utils/share_utils.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
@@ -292,7 +293,8 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
         ..createSync(recursive: true)
         ..writeAsBytesSync(excel.encode()!);
 
-      await Share.shareXFiles(
+      await ShareUtils.shareXFiles(
+        context,
         [XFile(filePath)],
         subject: getRecordTypeText(),
         text: lang
@@ -468,7 +470,8 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
       }
 
       // 使用系统分享功能分享到微信等应用
-      await Share.shareXFiles(
+      await ShareUtils.shareXFiles(
+        context,
         [XFile(file.path)],
         subject: getRecordTypeText(),
         text: lang

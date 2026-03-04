@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:solutionltcontrol/core/utils/share_utils.dart';
 import 'package:path/path.dart' as p;
 
 import 'config/download_language_provider.dart';
@@ -159,7 +160,7 @@ class _ErrorAppState extends State<ErrorApp> {
                                   } else if (value == 'open') {
                                     await OpenFilex.open(file.path);
                                   } else if (value == 'share') {
-                                    await Share.shareXFiles([
+                                    await ShareUtils.shareXFiles(context, [
                                       XFile(file.path),
                                     ], text: lang.translate('share_log_file'));
                                   }

@@ -18,6 +18,7 @@ import 'data_collection_detail_page.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:solutionltcontrol/core/utils/share_utils.dart';
 
 class DataCollectionWidget
     extends BaseDataQueryWidget<DataCollectionRecordEntity> {
@@ -264,7 +265,8 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
         ..createSync(recursive: true)
         ..writeAsBytesSync(excel.encode()!);
 
-      await Share.shareXFiles(
+      await ShareUtils.shareXFiles(
+        context,
         [XFile(filePath)],
         subject: getRecordTypeText(),
         text: lang
@@ -404,7 +406,8 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                ..createSync(recursive: true)
                ..writeAsBytesSync(data);
                
-             await Share.shareXFiles(
+             await ShareUtils.shareXFiles(
+               context,
                [XFile(filePath)],
                subject: getRecordTypeText(),
                text: lang.translate('report.export_count_message').replaceFirst('{count}', '${exportList.length}'),
