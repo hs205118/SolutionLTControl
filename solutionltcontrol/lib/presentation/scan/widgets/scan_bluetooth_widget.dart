@@ -15,6 +15,7 @@ import 'package:solutionltcontrol/config/user_config_provider.dart';
 import '../../../../data/datasources/communication/i_comm_manager.dart';
 import '../../../../data/models/device_type.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
+import '../../../../core/utils/log.dart';
 import 'ble_device_filter.dart';
 import 'scan_base_widget.dart';
 
@@ -243,51 +244,93 @@ class _ScanBluetoothWidgetState
         await FlutterBluePlus.stopScan();
       }
 
+      Log.i('═══════════════════════════════════════════════');
+      Log.i('[ScanBluetooth] 平台: ${Platform.operatingSystem}');
+      Log.i('[ScanBluetooth] 开始扫描，无 serviceUuid/namePrefix 限制');
+      Log.i('═══════════════════════════════════════════════');
+
       await FlutterBluePlus.startScan(
-        timeout: const Duration(seconds: 10),
-        androidUsesFineLocation: !Platform.isAndroid ? false : true,
+        timeout: const Duration(seconds: 15),
+        androidUsesFineLocation: Platform.isAndroid,
+        // 注意：iOS 上不传 withServices，否则只返回广播了指定 UUID 的设备
       );
-      debugPrint('[ScanBluetooth] startScan completed successfully');
+      Log.i('[ScanBluetooth] startScan 调用完成');
       showMessage(lang.translate('ble.start_scanning'));
 
       scanSubscription = FlutterBluePlus.scanResults.listen(
         (results) {
-          if (mounted) {
-            debugPrint('[ScanBluetooth] Raw scan results: ${results.length} devices');
-            for (var r in results) {
-              debugPrint('[ScanBluetooth] Found: ${r.device.platformName} (${r.device.remoteId}), '
-                  'RSSI: ${r.rssi}, connectable: ${r.advertisementData.connectable}, '
-                  'services: ${r.advertisementData.serviceUuids.length}, '
-                  'mfgData: ${r.advertisementData.manufacturerData.length}');
-            }
-            setState(() {
-              scanResults = results.where((result) {
-                final pass = deviceFilter.matches(result);
-                if (!pass) {
-                  debugPrint('[ScanBluetooth] Filtered out: ${result.device.platformName} (${result.device.remoteId})');
-                }
-                return pass;
-              }).toList();
-              debugPrint('[ScanBluetooth] After filter: ${scanResults.length} devices');
-              updateDeviceList();
-            });
+          if (!mounted) return;
+
+          // ─── 详细打印每个扫描结果 ───
+          Log.i('┌─────────────────────────────────────────────');
+          Log.i('│ [ScanBluetooth] 累计发现 ${results.length} 个设备');
+          for (var r in results) {
+            final ad = r.advertisementData;
+
+            // manufacturerData: Map<int, List<int>>
+            final mfgStr = ad.manufacturerData.isEmpty
+                ? '(无)'
+                : ad.manufacturerData.entries.map((e) {
+                    final companyId = '0x${e.key.toRadixString(16).padLeft(4, '0').toUpperCase()}';
+                    final bytes = e.value.map((b) => '0x${b.toRadixString(16).padLeft(2, '0')}').join(' ');
+                    final ascii = String.fromCharCodes(
+                        e.value.where((b) => b >= 0x20 && b < 0x7F));
+                    return '$companyId [$bytes] ascii="$ascii"';
+                  }).join('; ');
+
+            // serviceData: Map<Guid, List<int>>
+            final svcDataStr = ad.serviceData.isEmpty
+                ? '(无)'
+                : ad.serviceData.entries.map((e) {
+                    final bytes = e.value.map((b) => '0x${b.toRadixString(16).padLeft(2, '0')}').join(' ');
+                    return '${e.key}: [$bytes]';
+                  }).join('; ');
+
+            Log.i('│ ──────────────────────────────────────────');
+            Log.i('│ 设备名    : "${r.device.platformName}"');
+            Log.i('│ remoteId  : ${r.device.remoteId}');
+            Log.i('│ RSSI      : ${r.rssi} dBm');
+            Log.i('│ advName   : "${ad.advName}"');
+            Log.i('│ connectable: ${ad.connectable}');
+            Log.i('│ txPower   : ${ad.txPowerLevel ?? "(无)"}');
+            Log.i('│ serviceUUIDs(${ad.serviceUuids.length}): ${ad.serviceUuids.isEmpty ? "(无)" : ad.serviceUuids.join(", ")}');
+            Log.i('│ serviceData: $svcDataStr');
+            Log.i('│ mfgData   : $mfgStr');
           }
+          Log.i('└─────────────────────────────────────────────');
+
+          // ─── 过滤 ───
+          final enableFilter =
+              context.read<UserConfigProvider>().getEnableBleFilter();
+          setState(() {
+            scanResults = results.where((result) {
+              if (!enableFilter) return true; // 用户关闭过滤 → 显示全部
+              final pass = deviceFilter.matches(result);
+              if (!pass) {
+                Log.i('[ScanBluetooth] 过滤掉: "${result.device.platformName}" (${result.device.remoteId})');
+              }
+              return pass;
+            }).toList();
+            Log.i('[ScanBluetooth] 过滤后显示 ${scanResults.length} 个 (enableFilter=$enableFilter)');
+            updateDeviceList();
+          });
         },
         onError: (error) {
-          debugPrint('[_ScanBluetoothWidgetState] 扫描错误: $error');
+          Log.e('[ScanBluetooth] 扫描错误', error: error);
           if (mounted) {
             showMessage('${lang.translate('ble.scan_error_prefix')}$error');
           }
         },
       );
 
-      Timer(const Duration(seconds: 10), () {
+      Timer(const Duration(seconds: 15), () {
         if (mounted) {
+          Log.i('[ScanBluetooth] 扫描超时，共发现 ${devices.length} 个设备');
           stopScan();
         }
       });
     } catch (e) {
-      debugPrint('[_ScanBluetoothWidgetState] 扫描异常: $e');
+      Log.e('[ScanBluetooth] 扫描异常', error: e);
       if (mounted) {
         showMessage('${lang.translate('ble.scan_failed_prefix')}$e');
         setState(() {
@@ -394,8 +437,15 @@ class _ScanBluetoothWidgetState
     final enableBleFilter = userConfigProvider.getEnableBleFilter();
 
     // 根据过滤设置筛选设备列表
+    // 名称判断：platformName 或对应 scanResult 的 advName 有一个非空即可
     final displayDevices = enableBleFilter
-        ? devices.where((d) => d.platformName.isNotEmpty).toList()
+        ? devices.where((d) {
+            if (d.platformName.isNotEmpty) return true;
+            final sr = scanResults
+                .where((r) => r.device.remoteId == d.remoteId)
+                .firstOrNull;
+            return sr != null && sr.advertisementData.advName.isNotEmpty;
+          }).toList()
         : devices;
 
     return Column(
@@ -540,14 +590,42 @@ class _ScanBluetoothWidgetState
           size: 28,
         ),
         title: Text(
-          device.platformName.isNotEmpty
-              ? device.platformName
-              : lang.translate('common.unknown_device'),
+          // platformName：iOS 从系统缓存读取（曾经连接过的设备名）
+          // advName：当前广播包里的名字（iOS 不保证每次都有）
+          // 优先显示 platformName，回退到 advName，都没有则显示"未知设备"
+          () {
+            if (device.platformName.isNotEmpty) return device.platformName;
+            final sr = scanResults
+                .where((r) => r.device.remoteId == device.remoteId)
+                .firstOrNull;
+            if (sr != null && sr.advertisementData.advName.isNotEmpty) {
+              return sr.advertisementData.advName;
+            }
+            return lang.translate('common.unknown_device');
+          }(),
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // 如果 advName 和 platformName 不同，额外显示广播名方便调试
+            if (scanResults
+                    .where((r) => r.device.remoteId == device.remoteId)
+                    .firstOrNull
+                    ?.advertisementData
+                    .advName
+                    .isNotEmpty ==
+                true &&
+                scanResults
+                        .where((r) => r.device.remoteId == device.remoteId)
+                        .firstOrNull
+                        ?.advertisementData
+                        .advName !=
+                    device.platformName)
+              Text(
+                '广播名: ${scanResults.firstWhere((r) => r.device.remoteId == device.remoteId).advertisementData.advName}',
+                style: const TextStyle(fontSize: 11, color: Colors.grey),
+              ),
             Text('${lang.translate('ble.mac')}: ${device.remoteId}'),
             Row(
               children: [

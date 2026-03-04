@@ -1,4 +1,5 @@
 // 蓝牙设备过滤配置
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
@@ -309,6 +310,19 @@ class BleDeviceFilter {
   /// 2. 通过 BLE 扫描发现的设备通常都是 BLE 设备
   /// 3. 经典蓝牙设备一般不会出现在 BLE 扫描结果中，但某些双模设备可能会
   bool _isBleDevice(ScanResult result) {
+    // ============ iOS 特殊处理 ============
+    // iOS 的 CoreBluetooth (CBCentralManager) 底层只扫描 BLE/LE 设备，
+    // 经典蓝牙 (BR/EDR) 设备根本不会出现在扫描结果中，无需额外判断。
+    //
+    // 更重要的是：iOS 对广播数据的暴露有严格限制，
+    // 以下字段在 iOS 上经常为空，即使设备本身有广播这些数据：
+    //   - advName：iOS 前台可能有，后台扫描通常没有
+    //   - serviceUuids：除非用 withServices 参数指定，否则 iOS 不暴露
+    //   - connectable：iOS 上通常为 false，即使设备可连接
+    //   - txPowerLevel：iOS 通常不暴露
+    // 如果用下方的多条件检查，合法的 BLE 设备会因广播数据被 iOS 过滤而误判为非 BLE 设备。
+    if (Platform.isIOS) return true;
+
     final advertisementData = result.advertisementData;
 
     // 检查是否有任何 BLE 广播数据特征
