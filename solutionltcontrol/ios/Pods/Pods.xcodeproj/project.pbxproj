@@ -8880,16 +8880,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/geolocator_apple/geolocator_apple-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/geolocator_apple/geolocator_apple-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -8945,16 +8935,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/universal_ble/universal_ble-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/universal_ble/universal_ble-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -9012,16 +8992,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/path_provider_foundation/path_provider_foundation-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/path_provider_foundation/path_provider_foundation-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -9074,16 +9044,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/image_picker_ios/image_picker_ios-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/image_picker_ios/image_picker_ios-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -9129,16 +9089,6 @@
 				ENABLE_MODULE_VERIFIER = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREFIX_HEADER = "Target Support Files/DKPhotoGallery/DKPhotoGallery-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/DKPhotoGallery/DKPhotoGallery-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -9172,16 +9122,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/file_selector_ios";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = file_selector_ios;
 				INFOPLIST_FILE = "Target Support Files/file_selector_ios/ResourceBundle-file_selector_ios_privacy-file_selector_ios-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -9202,16 +9142,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/ReachabilitySwift";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = Reachability;
 				INFOPLIST_FILE = "Target Support Files/ReachabilitySwift/ResourceBundle-ReachabilitySwift-ReachabilitySwift-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -9250,16 +9180,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/connectivity_plus/connectivity_plus-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/connectivity_plus/connectivity_plus-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -9317,16 +9237,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/shared_preferences_foundation/shared_preferences_foundation-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/shared_preferences_foundation/shared_preferences_foundation-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -9378,16 +9288,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/geolocator_apple/geolocator_apple-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/geolocator_apple/geolocator_apple-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -9444,16 +9344,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/connectivity_plus/connectivity_plus-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/connectivity_plus/connectivity_plus-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -9494,16 +9384,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/path_provider_foundation";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = path_provider_foundation;
 				INFOPLIST_FILE = "Target Support Files/path_provider_foundation/ResourceBundle-path_provider_foundation_privacy-path_provider_foundation-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -9525,16 +9405,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/file_picker";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = file_picker;
 				INFOPLIST_FILE = "Target Support Files/file_picker/ResourceBundle-file_picker_ios_privacy-file_picker-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -9574,16 +9444,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/path_provider_foundation/path_provider_foundation-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/path_provider_foundation/path_provider_foundation-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -9635,16 +9495,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/flutter_blue_plus/flutter_blue_plus-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/flutter_blue_plus/flutter_blue_plus-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -9700,16 +9550,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/geocoding_ios/geocoding_ios-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/geocoding_ios/geocoding_ios-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -9766,16 +9606,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/permission_handler_apple/permission_handler_apple-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/permission_handler_apple/permission_handler_apple-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -9833,16 +9663,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/connectivity_plus/connectivity_plus-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/connectivity_plus/connectivity_plus-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -9967,16 +9787,6 @@
 					"\"/Volumes/D/FlutterSDK/flutter_src/flutter_flutter/bin/cache/artifacts/engine/ios-release/Flutter.xcframework/ios-arm64_x86_64-simulator\"",
 					"$(inherited)",
 				);
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				INFOPLIST_FILE = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -10033,16 +9843,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/open_filex/open_filex-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/open_filex/open_filex-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -10100,16 +9900,6 @@
 					"\"/Volumes/D/FlutterSDK/flutter_src/flutter_flutter/bin/cache/artifacts/engine/ios-release/Flutter.xcframework/ios-arm64_x86_64-simulator\"",
 					"$(inherited)",
 				);
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				INFOPLIST_FILE = "Target Support Files/Pods-Runner/Pods-Runner-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -10148,16 +9938,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/FMDB";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = FMDB;
 				INFOPLIST_FILE = "Target Support Files/FMDB/ResourceBundle-FMDB_Privacy-FMDB-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -10184,16 +9964,6 @@
 				ENABLE_MODULE_VERIFIER = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREFIX_HEADER = "Target Support Files/DKImagePickerController/DKImagePickerController-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/DKImagePickerController/DKImagePickerController-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -10244,16 +10014,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/universal_ble/universal_ble-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/universal_ble/universal_ble-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -10310,16 +10070,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/open_filex/open_filex-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/open_filex/open_filex-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -10359,16 +10109,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/DKPhotoGallery";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = DKPhotoGallery;
 				INFOPLIST_FILE = "Target Support Files/DKPhotoGallery/ResourceBundle-DKPhotoGallery-DKPhotoGallery-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
@@ -10390,16 +10130,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/file_picker";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = file_picker;
 				INFOPLIST_FILE = "Target Support Files/file_picker/ResourceBundle-file_picker_ios_privacy-file_picker-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -10440,16 +10170,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/location/location-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/location/location-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -10506,16 +10226,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/shared_preferences_foundation/shared_preferences_foundation-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/shared_preferences_foundation/shared_preferences_foundation-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -10556,16 +10266,6 @@
 				ENABLE_MODULE_VERIFIER = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREFIX_HEADER = "Target Support Files/ReachabilitySwift/ReachabilitySwift-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/ReachabilitySwift/ReachabilitySwift-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -10605,16 +10305,6 @@
 				ENABLE_MODULE_VERIFIER = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREFIX_HEADER = "Target Support Files/DKPhotoGallery/DKPhotoGallery-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/DKPhotoGallery/DKPhotoGallery-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -10667,16 +10357,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/location/location-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/location/location-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -10732,16 +10412,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/flutter_blue_plus/flutter_blue_plus-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/flutter_blue_plus/flutter_blue_plus-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -10798,16 +10468,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/image_picker_ios/image_picker_ios-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/image_picker_ios/image_picker_ios-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -10847,16 +10507,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/geolocator_apple";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = geolocator_apple;
 				INFOPLIST_FILE = "Target Support Files/geolocator_apple/ResourceBundle-geolocator_apple_privacy-geolocator_apple-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 11.0;
@@ -10885,16 +10535,6 @@
 				ENABLE_MODULE_VERIFIER = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREFIX_HEADER = "Target Support Files/FMDB/FMDB-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/FMDB/FMDB-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -10946,16 +10586,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/file_selector_ios/file_selector_ios-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/file_selector_ios/file_selector_ios-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -11008,16 +10638,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/device_info_plus/device_info_plus-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/device_info_plus/device_info_plus-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -11124,16 +10744,6 @@
 				ENABLE_MODULE_VERIFIER = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREFIX_HEADER = "Target Support Files/SDWebImage/SDWebImage-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/SDWebImage/SDWebImage-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -11185,16 +10795,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/permission_handler_apple/permission_handler_apple-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/permission_handler_apple/permission_handler_apple-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -11253,16 +10853,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/file_picker/file_picker-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/file_picker/file_picker-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -11319,16 +10909,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/sqflite/sqflite-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/sqflite/sqflite-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -11447,16 +11027,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/device_info_plus/device_info_plus-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/device_info_plus/device_info_plus-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -11501,16 +11071,6 @@
 				ENABLE_MODULE_VERIFIER = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREFIX_HEADER = "Target Support Files/SwiftyGif/SwiftyGif-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/SwiftyGif/SwiftyGif-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -11544,16 +11104,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/SDWebImage";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = SDWebImage;
 				INFOPLIST_FILE = "Target Support Files/SDWebImage/ResourceBundle-SDWebImage-SDWebImage-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
@@ -11575,16 +11125,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/file_picker";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = file_picker;
 				INFOPLIST_FILE = "Target Support Files/file_picker/ResourceBundle-file_picker_ios_privacy-file_picker-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -11605,16 +11145,6 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -11654,16 +11184,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/location/location-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/location/location-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -11709,16 +11229,6 @@
 				ENABLE_MODULE_VERIFIER = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREFIX_HEADER = "Target Support Files/FMDB/FMDB-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/FMDB/FMDB-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -11751,16 +11261,6 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -11799,16 +11299,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/file_selector_ios/file_selector_ios-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/file_selector_ios/file_selector_ios-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -11849,16 +11339,6 @@
 				ENABLE_MODULE_VERIFIER = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREFIX_HEADER = "Target Support Files/SwiftyGif/SwiftyGif-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/SwiftyGif/SwiftyGif-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -11892,16 +11372,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/SDWebImage";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = SDWebImage;
 				INFOPLIST_FILE = "Target Support Files/SDWebImage/ResourceBundle-SDWebImage-SDWebImage-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
@@ -11942,16 +11412,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/file_picker/file_picker-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/file_picker/file_picker-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -12010,16 +11470,6 @@
 					"\"/Volumes/D/FlutterSDK/flutter_src/flutter_flutter/bin/cache/artifacts/engine/ios/Flutter.xcframework/ios-arm64_x86_64-simulator\"",
 					"$(inherited)",
 				);
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				INFOPLIST_FILE = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -12076,16 +11526,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/share_plus/share_plus-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/share_plus/share_plus-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -12143,16 +11583,6 @@
 					"\"/Volumes/D/FlutterSDK/flutter_src/flutter_flutter/bin/cache/artifacts/engine/ios-release/Flutter.xcframework/ios-arm64_x86_64-simulator\"",
 					"$(inherited)",
 				);
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				INFOPLIST_FILE = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -12192,16 +11622,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/image_picker_ios";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = image_picker_ios;
 				INFOPLIST_FILE = "Target Support Files/image_picker_ios/ResourceBundle-image_picker_ios_privacy-image_picker_ios-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -12241,16 +11661,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/open_filex/open_filex-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/open_filex/open_filex-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -12308,16 +11718,6 @@
 					"\"/Volumes/D/FlutterSDK/flutter_src/flutter_flutter/bin/cache/artifacts/engine/ios/Flutter.xcframework/ios-arm64_x86_64-simulator\"",
 					"$(inherited)",
 				);
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				INFOPLIST_FILE = "Target Support Files/Pods-Runner/Pods-Runner-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -12356,16 +11756,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/geolocator_apple";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = geolocator_apple;
 				INFOPLIST_FILE = "Target Support Files/geolocator_apple/ResourceBundle-geolocator_apple_privacy-geolocator_apple-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 11.0;
@@ -12386,16 +11776,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/SwiftyGif";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = SwiftyGif;
 				INFOPLIST_FILE = "Target Support Files/SwiftyGif/ResourceBundle-SwiftyGif-SwiftyGif-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
@@ -12417,16 +11797,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/FMDB";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = FMDB;
 				INFOPLIST_FILE = "Target Support Files/FMDB/ResourceBundle-FMDB_Privacy-FMDB-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -12466,16 +11836,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/share_plus/share_plus-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/share_plus/share_plus-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -12515,16 +11875,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/geolocator_apple";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = geolocator_apple;
 				INFOPLIST_FILE = "Target Support Files/geolocator_apple/ResourceBundle-geolocator_apple_privacy-geolocator_apple-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 11.0;
@@ -12564,16 +11914,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/share_plus/share_plus-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/share_plus/share_plus-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -12630,16 +11970,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/image_picker_ios/image_picker_ios-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/image_picker_ios/image_picker_ios-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -12680,16 +12010,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/ReachabilitySwift";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = Reachability;
 				INFOPLIST_FILE = "Target Support Files/ReachabilitySwift/ResourceBundle-ReachabilitySwift-ReachabilitySwift-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -12730,16 +12050,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/path_provider_foundation/path_provider_foundation-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/path_provider_foundation/path_provider_foundation-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -12792,16 +12102,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/file_selector_ios/file_selector_ios-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/file_selector_ios/file_selector_ios-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -12853,16 +12153,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/universal_ble/universal_ble-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/universal_ble/universal_ble-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -12918,16 +12208,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/sqflite/sqflite-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/sqflite/sqflite-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -12983,16 +12263,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/sqflite/sqflite-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/sqflite/sqflite-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -13048,16 +12318,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/flutter_blue_plus/flutter_blue_plus-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/flutter_blue_plus/flutter_blue_plus-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -13102,16 +12362,6 @@
 				ENABLE_MODULE_VERIFIER = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREFIX_HEADER = "Target Support Files/SDWebImage/SDWebImage-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/SDWebImage/SDWebImage-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -13163,16 +12413,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/permission_handler_apple/permission_handler_apple-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/permission_handler_apple/permission_handler_apple-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -13230,16 +12470,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/device_info_plus/device_info_plus-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/device_info_plus/device_info_plus-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -13279,16 +12509,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/SDWebImage";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = SDWebImage;
 				INFOPLIST_FILE = "Target Support Files/SDWebImage/ResourceBundle-SDWebImage-SDWebImage-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
@@ -13328,16 +12548,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/geolocator_apple/geolocator_apple-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/geolocator_apple/geolocator_apple-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -13382,16 +12592,6 @@
 				ENABLE_MODULE_VERIFIER = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREFIX_HEADER = "Target Support Files/DKImagePickerController/DKImagePickerController-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/DKImagePickerController/DKImagePickerController-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -13425,16 +12625,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/DKImagePickerController";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = DKImagePickerController;
 				INFOPLIST_FILE = "Target Support Files/DKImagePickerController/ResourceBundle-DKImagePickerController-DKImagePickerController-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
@@ -13475,16 +12665,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/file_picker/file_picker-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/file_picker/file_picker-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -13531,16 +12711,6 @@
 				ENABLE_MODULE_VERIFIER = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREFIX_HEADER = "Target Support Files/ReachabilitySwift/ReachabilitySwift-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/ReachabilitySwift/ReachabilitySwift-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -13574,16 +12744,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/DKPhotoGallery";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = DKPhotoGallery;
 				INFOPLIST_FILE = "Target Support Files/DKPhotoGallery/ResourceBundle-DKPhotoGallery-DKPhotoGallery-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
@@ -13611,16 +12771,6 @@
 				ENABLE_MODULE_VERIFIER = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREFIX_HEADER = "Target Support Files/ReachabilitySwift/ReachabilitySwift-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/ReachabilitySwift/ReachabilitySwift-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -13654,16 +12804,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/FMDB";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = FMDB;
 				INFOPLIST_FILE = "Target Support Files/FMDB/ResourceBundle-FMDB_Privacy-FMDB-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -13685,16 +12825,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/SwiftyGif";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = SwiftyGif;
 				INFOPLIST_FILE = "Target Support Files/SwiftyGif/ResourceBundle-SwiftyGif-SwiftyGif-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
@@ -13716,16 +12846,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/ReachabilitySwift";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = Reachability;
 				INFOPLIST_FILE = "Target Support Files/ReachabilitySwift/ResourceBundle-ReachabilitySwift-ReachabilitySwift-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -13747,16 +12867,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/image_picker_ios";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = image_picker_ios;
 				INFOPLIST_FILE = "Target Support Files/image_picker_ios/ResourceBundle-image_picker_ios_privacy-image_picker_ios-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -13778,16 +12888,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/image_picker_ios";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = image_picker_ios;
 				INFOPLIST_FILE = "Target Support Files/image_picker_ios/ResourceBundle-image_picker_ios_privacy-image_picker_ios-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -13827,16 +12927,6 @@
 					"\"/Volumes/D/FlutterSDK/flutter_src/flutter_flutter/bin/cache/artifacts/engine/ios-release/Flutter.xcframework/ios-arm64_x86_64-simulator\"",
 					"$(inherited)",
 				);
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				INFOPLIST_FILE = "Target Support Files/Pods-Runner/Pods-Runner-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -13875,16 +12965,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/DKPhotoGallery";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = DKPhotoGallery;
 				INFOPLIST_FILE = "Target Support Files/DKPhotoGallery/ResourceBundle-DKPhotoGallery-DKPhotoGallery-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
@@ -13907,16 +12987,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/DKImagePickerController";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = DKImagePickerController;
 				INFOPLIST_FILE = "Target Support Files/DKImagePickerController/ResourceBundle-DKImagePickerController-DKImagePickerController-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
@@ -13944,16 +13014,6 @@
 				ENABLE_MODULE_VERIFIER = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREFIX_HEADER = "Target Support Files/SwiftyGif/SwiftyGif-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/SwiftyGif/SwiftyGif-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -13987,16 +13047,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/path_provider_foundation";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = path_provider_foundation;
 				INFOPLIST_FILE = "Target Support Files/path_provider_foundation/ResourceBundle-path_provider_foundation_privacy-path_provider_foundation-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -14018,16 +13068,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/file_selector_ios";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = file_selector_ios;
 				INFOPLIST_FILE = "Target Support Files/file_selector_ios/ResourceBundle-file_selector_ios_privacy-file_selector_ios-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -14049,16 +13089,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/path_provider_foundation";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = path_provider_foundation;
 				INFOPLIST_FILE = "Target Support Files/path_provider_foundation/ResourceBundle-path_provider_foundation_privacy-path_provider_foundation-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -14085,16 +13115,6 @@
 				ENABLE_MODULE_VERIFIER = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREFIX_HEADER = "Target Support Files/DKPhotoGallery/DKPhotoGallery-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/DKPhotoGallery/DKPhotoGallery-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -14146,16 +13166,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/shared_preferences_foundation/shared_preferences_foundation-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/shared_preferences_foundation/shared_preferences_foundation-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -14190,16 +13200,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/SwiftyGif";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = SwiftyGif;
 				INFOPLIST_FILE = "Target Support Files/SwiftyGif/ResourceBundle-SwiftyGif-SwiftyGif-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
@@ -14228,16 +13228,6 @@
 				ENABLE_MODULE_VERIFIER = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREFIX_HEADER = "Target Support Files/FMDB/FMDB-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/FMDB/FMDB-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -14271,16 +13261,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/DKImagePickerController";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = DKImagePickerController;
 				INFOPLIST_FILE = "Target Support Files/DKImagePickerController/ResourceBundle-DKImagePickerController-DKImagePickerController-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
@@ -14307,16 +13287,6 @@
 				ENABLE_MODULE_VERIFIER = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREFIX_HEADER = "Target Support Files/SDWebImage/SDWebImage-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/SDWebImage/SDWebImage-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -14356,16 +13326,6 @@
 				ENABLE_MODULE_VERIFIER = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREFIX_HEADER = "Target Support Files/DKImagePickerController/DKImagePickerController-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/DKImagePickerController/DKImagePickerController-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -14398,16 +13358,6 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -14445,16 +13395,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/geocoding_ios/geocoding_ios-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/geocoding_ios/geocoding_ios-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -14494,16 +13434,6 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/file_selector_ios";
 				EXPANDED_CODE_SIGN_IDENTITY = "-";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				IBSC_MODULE = file_selector_ios;
 				INFOPLIST_FILE = "Target Support Files/file_selector_ios/ResourceBundle-file_selector_ios_privacy-file_selector_ios-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
@@ -14542,16 +13472,6 @@
 					"$(inherited)",
 				);
 				GCC_PREFIX_HEADER = "Target Support Files/geocoding_ios/geocoding_ios-prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"$(inherited)",
-					"PERMISSION_CAMERA=1",
-					"PERMISSION_MICROPHONE=1",
-					"PERMISSION_PHOTOS=1",
-					"PERMISSION_PHOTOS_ADD_ONLY=1",
-					"PERMISSION_LOCATION=1",
-					"PERMISSION_LOCATION_WHENINUSE=1",
-					"PERMISSION_BLUETOOTH=1",
-				);
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Target Support Files/geocoding_ios/geocoding_ios-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";

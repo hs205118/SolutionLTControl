@@ -46,18 +46,25 @@ end
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
-    if target.name == "permission_handler_apple"
-      target.build_configurations.each do |config|
-        config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] = [
-          '$(inherited)',
-          'PERMISSION_CAMERA=1',
-          'PERMISSION_MICROPHONE=1',
-          'PERMISSION_PHOTOS=1',
-          'PERMISSION_PHOTOS_ADD_ONLY=1',
-          'PERMISSION_LOCATION=1',
-          'PERMISSION_BLUETOOTH=1',
-        ]
-      end
+  end
+
+  # ── permission_handler_apple 权限宏 ──
+  # 必须直接修改 xcconfig 文件，而不是只改 pbxproj 的 build_settings，
+  # 因为 xcconfig 优先级更高，会覆盖 pbxproj 中的 GCC_PREPROCESSOR_DEFINITIONS。
+  permission_flags = 'PERMISSION_CAMERA=1 PERMISSION_MICROPHONE=1 PERMISSION_PHOTOS=1 PERMISSION_PHOTOS_ADD_ONLY=1 PERMISSION_LOCATION=1 PERMISSION_BLUETOOTH=1'
+
+  ['debug', 'release'].each do |config|
+    xcconfig_path = File.join('Pods', 'Target Support Files', 'permission_handler_apple', "permission_handler_apple.#{config}.xcconfig")
+    next unless File.exist?(xcconfig_path)
+
+    content = File.read(xcconfig_path)
+    unless content.include?('PERMISSION_LOCATION')
+      content = content.gsub(
+        'GCC_PREPROCESSOR_DEFINITIONS = $(inherited) COCOAPODS=1',
+        "GCC_PREPROCESSOR_DEFINITIONS = $(inherited) COCOAPODS=1 #{permission_flags}"
+      )
+      File.write(xcconfig_path, content)
+      Pod::UI.puts "✅ 已向 #{config}.xcconfig 注入权限宏"
     end
   end
 end
