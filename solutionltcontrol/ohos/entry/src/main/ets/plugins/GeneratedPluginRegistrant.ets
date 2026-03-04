@@ -8,6 +8,7 @@ import SharePlusOhosPlugin from 'share_plus';
 import SqflitePlugin from 'sqflite';
 import FilePickerPlugin from 'file_picker_ohos';
 import FlutterBluePlusOhosPlugin from 'flutter_blue_plus_ohos';
+import GeocodingOhosPlugin from 'geocoding_ohos';
 import GeolocatorOhosPlugin from 'flutter_geolocator_ohos';
 
 /**
@@ -31,6 +32,7 @@ export class GeneratedPluginRegistrant {
       flutterEngine.getPlugins()?.add(new SqflitePlugin());
       flutterEngine.getPlugins()?.add(new FilePickerPlugin());
       flutterEngine.getPlugins()?.add(new FlutterBluePlusOhosPlugin());
+      flutterEngine.getPlugins()?.add(new GeocodingOhosPlugin());
       flutterEngine.getPlugins()?.add(new GeolocatorOhosPlugin());
     } catch (e) {
       Log.e(
