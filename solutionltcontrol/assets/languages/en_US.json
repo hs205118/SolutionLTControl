@@ -290,6 +290,7 @@
 "ble.perm_content": "Bluetooth permissions are required to work properly. Please enable them in Settings.",
 "ble.go_settings": "Open Settings",
 "ble.mac": "MAC",
+  "ble.adv_name": "Adv Name",
 "ble.rssi": "RSSI",
 "ble.state.connected": "Connected",
 "ble.state.connecting": "Connecting",
