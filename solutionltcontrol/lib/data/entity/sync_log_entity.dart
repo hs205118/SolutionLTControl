@@ -100,42 +100,42 @@ class SyncLogEntity extends BaseEntity {
   }
 
   /// 获取状态文本
-  String getStatusText() {
+  String getStatusText(String Function(String) translate) {
     switch (status) {
       case 'Success':
-        return '成功';
+        return translate('sync_log.status.success');
       case 'Failed':
-        return '失败';
+        return translate('sync_log.status.failed');
       case 'Partial':
-        return '部分成功';
+        return translate('sync_log.status.partial');
       default:
-        return '未知';
+        return translate('sync_log.status.unknown');
     }
   }
 
   /// 获取同步类型文本
-  String getSyncTypeText() {
+  String getSyncTypeText(String Function(String) translate) {
     switch (syncType) {
       case 'Upload':
-        return '上传';
+        return translate('sync_log.type.upload');
       case 'Download':
-        return '下载';
+        return translate('sync_log.type.download');
       default:
         return syncType;
     }
   }
 
   /// 获取表名显示文本
-  String getTableDisplayName() {
+  String getTableDisplayName(String Function(String) translate) {
     switch (tableName) {
       case 'DataCollectionRecord':
-        return '数据采集记录';
+        return translate('sync.table.data_collection');
       case 'RawDataCollectionRecord':
-        return '原始数据采集记录';
+        return translate('sync.table.raw_data_collection');
       case 'DataInspectionRecord':
-        return '巡检记录';
+        return translate('sync.table.inspection_record');
       case 'All':
-        return '全部数据';
+        return translate('sync.table.all');
       default:
         return tableName;
     }
@@ -203,14 +203,14 @@ class SyncSummary {
     };
   }
 
-  String getTableDisplayName() {
+  String getTableDisplayName(String Function(String) translate) {
     switch (tableName) {
       case 'DataCollectionRecord':
-        return '数据采集记录';
+        return translate('sync.table.data_collection');
       case 'RawDataCollectionRecord':
-        return '原始数据采集';
+        return translate('sync.table.raw_data_collection');
       case 'DataInspectionRecord':
-        return '巡检记录';
+        return translate('sync.table.inspection_record');
       default:
         return tableName;
     }

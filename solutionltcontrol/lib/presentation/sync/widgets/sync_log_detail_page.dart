@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/data/entity/sync_log_entity.dart';
 
 /// 同步日志详情页面
@@ -16,13 +18,14 @@ class SyncLogDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final translate = context.read<DownloadLanguageProvider>().translate;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('同步日志详情'),
+        title: Text(translate('sync_log.detail_title')),
         actions: [
           IconButton(
             icon: const Icon(Icons.copy),
-            tooltip: '复制日志信息',
+            tooltip: translate('sync_log.copy_tooltip'),
             onPressed: () => _copyLogInfo(context),
           ),
         ],
@@ -31,25 +34,25 @@ class SyncLogDetailPage extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           // 状态卡片
-          _buildStatusCard(),
+          _buildStatusCard(translate),
           const SizedBox(height: 16),
 
           // 基本信息卡片
-          _buildBasicInfoCard(),
+          _buildBasicInfoCard(context),
           const SizedBox(height: 16),
 
           // 详细信息卡片
-          if (log.details != null) _buildDetailsCard(),
+          if (log.details != null) _buildDetailsCard(translate),
           if (log.details != null) const SizedBox(height: 16),
 
           // 错误信息卡片
-          if (log.errorMessage != null) _buildErrorCard(),
+          if (log.errorMessage != null) _buildErrorCard(translate),
         ],
       ),
     );
   }
 
-  Widget _buildStatusCard() {
+  Widget _buildStatusCard(String Function(String) translate) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -70,7 +73,7 @@ class SyncLogDetailPage extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              log.getStatusText(),
+              log.getStatusText(translate),
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
@@ -79,7 +82,7 @@ class SyncLogDetailPage extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              log.getSyncTypeText(),
+              log.getSyncTypeText(translate),
               style: TextStyle(
                 fontSize: 16,
                 color: Colors.grey[600],
@@ -91,20 +94,21 @@ class SyncLogDetailPage extends StatelessWidget {
     );
   }
 
-  Widget _buildBasicInfoCard() {
+  Widget _buildBasicInfoCard(BuildContext context) {
+    final translate = context.read<DownloadLanguageProvider>().translate;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.info_outline, size: 20),
-                SizedBox(width: 8),
+                const Icon(Icons.info_outline, size: 20),
+                const SizedBox(width: 8),
                 Text(
-                  '基本信息',
-                  style: TextStyle(
+                  translate('sync_log.basic_info'),
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
@@ -112,25 +116,25 @@ class SyncLogDetailPage extends StatelessWidget {
               ],
             ),
             const Divider(height: 24),
-            _buildInfoRow('同步ID', log.uid),
-            _buildInfoRow('数据表', log.getTableDisplayName()),
-            _buildInfoRow('记录数', '${log.recordCount} 条'),
+            _buildInfoRow(translate('sync_log.field.sync_id'), log.uid),
+            _buildInfoRow(translate('sync_log.field.table'), log.getTableDisplayName(translate)),
+            _buildInfoRow(translate('sync_log.field.record_count'), '${log.recordCount} ${translate("sync_log.field.record_count_suffix")}'),
             _buildInfoRow(
-              '同步时间',
+              translate('sync_log.field.sync_time'),
               DateFormat('yyyy-MM-dd HH:mm:ss').format(log.syncTime),
             ),
-            _buildInfoRow('耗时', log.getFormattedDuration()),
+            _buildInfoRow(translate('sync_log.field.duration'), log.getFormattedDuration()),
             if (log.userCode != null && log.userCode!.isNotEmpty)
-              _buildInfoRow('用户', log.userCode!),
+              _buildInfoRow(translate('sync_log.field.user'), log.userCode!),
             if (log.deviceId != null && log.deviceId!.isNotEmpty)
-              _buildInfoRow('设备ID', log.deviceId!),
+              _buildInfoRow(translate('sync_log.field.device_id'), log.deviceId!),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildDetailsCard() {
+  Widget _buildDetailsCard(String Function(String) translate) {
     Map<String, dynamic>? details;
     try {
       details = jsonDecode(log.details!);
@@ -145,13 +149,13 @@ class SyncLogDetailPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.details, size: 20),
-                  SizedBox(width: 8),
+                  const Icon(Icons.details, size: 20),
+                  const SizedBox(width: 8),
                   Text(
-                    '详细信息',
-                    style: TextStyle(
+                    translate('sync_log.details_title'),
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
@@ -179,13 +183,13 @@ class SyncLogDetailPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.details, size: 20),
-                SizedBox(width: 8),
+                const Icon(Icons.details, size: 20),
+                const SizedBox(width: 8),
                 Text(
-                  '详细信息',
-                  style: TextStyle(
+                  translate('sync_log.details_title'),
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
@@ -228,7 +232,7 @@ class SyncLogDetailPage extends StatelessWidget {
     );
   }
 
-  Widget _buildErrorCard() {
+  Widget _buildErrorCard(String Function(String) translate) {
     return Card(
       color: Colors.red[50],
       child: Padding(
@@ -236,13 +240,13 @@ class SyncLogDetailPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.error_outline, size: 20, color: Colors.red),
-                SizedBox(width: 8),
+                const Icon(Icons.error_outline, size: 20, color: Colors.red),
+                const SizedBox(width: 8),
                 Text(
-                  '错误信息',
-                  style: TextStyle(
+                  translate('sync_log.error_title'),
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: Colors.red,
@@ -326,23 +330,24 @@ class SyncLogDetailPage extends StatelessWidget {
   }
 
   void _copyLogInfo(BuildContext context) {
+    final translate = context.read<DownloadLanguageProvider>().translate;
     final buffer = StringBuffer();
-    buffer.writeln('=== 同步日志详情 ===');
-    buffer.writeln('状态: ${log.getStatusText()}');
-    buffer.writeln('类型: ${log.getSyncTypeText()}');
-    buffer.writeln('数据表: ${log.getTableDisplayName()}');
-    buffer.writeln('记录数: ${log.recordCount}');
+    buffer.writeln(translate('sync_log.copy.header'));
+    buffer.writeln('${translate("sync_log.copy.status")}: ${log.getStatusText(translate)}');
+    buffer.writeln('${translate("sync_log.copy.type")}: ${log.getSyncTypeText(translate)}');
+    buffer.writeln('${translate("sync_log.copy.table")}: ${log.getTableDisplayName(translate)}');
+    buffer.writeln('${translate("sync_log.copy.record_count")}: ${log.recordCount}');
     buffer.writeln(
-        '同步时间: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(log.syncTime)}');
-    buffer.writeln('耗时: ${log.getFormattedDuration()}');
-    if (log.userCode != null) buffer.writeln('用户: ${log.userCode}');
-    if (log.deviceId != null) buffer.writeln('设备ID: ${log.deviceId}');
-    if (log.details != null) buffer.writeln('详情: ${log.details}');
-    if (log.errorMessage != null) buffer.writeln('错误: ${log.errorMessage}');
+        '${translate("sync_log.copy.sync_time")}: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(log.syncTime)}');
+    buffer.writeln('${translate("sync_log.copy.duration")}: ${log.getFormattedDuration()}');
+    if (log.userCode != null) buffer.writeln('${translate("sync_log.copy.user")}: ${log.userCode}');
+    if (log.deviceId != null) buffer.writeln('${translate("sync_log.copy.device_id")}: ${log.deviceId}');
+    if (log.details != null) buffer.writeln('${translate("sync_log.copy.details")}: ${log.details}');
+    if (log.errorMessage != null) buffer.writeln('${translate("sync_log.copy.error")}: ${log.errorMessage}');
 
     Clipboard.setData(ClipboardData(text: buffer.toString()));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('日志信息已复制到剪贴板')),
+      SnackBar(content: Text(translate('sync_log.copied_to_clipboard'))),
     );
   }
 }
