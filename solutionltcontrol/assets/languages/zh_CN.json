@@ -291,6 +291,7 @@
 "ble.perm_content": "应用需要蓝牙相关权限才能正常工作，请在设置中手动开启权限",
 "ble.go_settings": "去设置",
 "ble.mac": "MAC",
+  "ble.adv_name": "广播名",
 "ble.rssi": "RSSI",
 "ble.state.connected": "已连接",
 "ble.state.connecting": "连接中",
