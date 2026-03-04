@@ -623,7 +623,7 @@ class _ScanBluetoothWidgetState
                         .advName !=
                     device.platformName)
               Text(
-                '广播名: ${scanResults.firstWhere((r) => r.device.remoteId == device.remoteId).advertisementData.advName}',
+                '${lang.translate('ble.adv_name')}: ${scanResults.firstWhere((r) => r.device.remoteId == device.remoteId).advertisementData.advName}',
                 style: const TextStyle(fontSize: 11, color: Colors.grey),
               ),
             Text('${lang.translate('ble.mac')}: ${device.remoteId}'),
