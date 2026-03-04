@@ -156,13 +156,11 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
         _loadErrors[item.uid] = '$e';
       });
     } finally {
-      if (!mounted) {
-        return;
+      if (mounted) {
+        setState(() {
+          _loadingRecordIds.remove(item.uid);
+        });
       }
-      ;
-      setState(() {
-        _loadingRecordIds.remove(item.uid);
-      });
     }
   }
 
@@ -226,6 +224,7 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
       await file.writeAsString(buffer.toString(), flush: true);
 
       // 分享文件
+      if (!mounted) return;
       await ShareUtils.shareXFiles(
         context,
         [XFile(filePath)],

@@ -110,6 +110,7 @@ class _InspectionPageState extends State<InspectionPage>
     final lang = context.read<DownloadLanguageProvider>();
     UserProvider userProvider = context.read<UserProvider>();
     bool bSuccess = await vm.createNewInspection(userProvider);
+    if (!mounted) return;
     if (!bSuccess) {
       showDialog(
         context: context,

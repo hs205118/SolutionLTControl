@@ -128,7 +128,7 @@ class RealtimeDataWidget extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: scheme.surfaceVariant.withValues(alpha:
+              color: scheme.surfaceContainerHighest.withValues(alpha:
                 theme.brightness == Brightness.dark ? 0.3 : 0.6,
               ),
               borderRadius: BorderRadius.circular(12),

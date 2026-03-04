@@ -265,6 +265,7 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
         ..createSync(recursive: true)
         ..writeAsBytesSync(excel.encode()!);
 
+      if (!mounted) return;
       await ShareUtils.shareXFiles(
         context,
         [XFile(filePath)],
@@ -406,6 +407,7 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                ..createSync(recursive: true)
                ..writeAsBytesSync(data);
                
+             if (!mounted) return;
              await ShareUtils.shareXFiles(
                context,
                [XFile(filePath)],
@@ -498,10 +500,11 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
         _loadErrors[item.uid] = '$e';
       });
     } finally {
-      if (!mounted) return;
-      setState(() {
-        _loadingRecordIds.remove(item.uid);
-      });
+      if (mounted) {
+        setState(() {
+          _loadingRecordIds.remove(item.uid);
+        });
+      }
     }
   }
 
@@ -833,37 +836,38 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                             try {
                               await deletePacket(packetUid);
 
-                              if (!mounted) return;
-                              setState(() {
-                                // 从当前 item 移除对应 packet，保持 ExpansionTile 展开状态
-                                item.packets
-                                    ?.removeWhere((p) => p.uid == packetUid);
+                              if (mounted) {
+                                setState(() {
+                                  // 从当前 item 移除对应 packet，保持 ExpansionTile 展开状态
+                                  item.packets
+                                      ?.removeWhere((p) => p.uid == packetUid);
 
-                                // 同步 subDataCount（若存在）
-                                try {
-                                  if (item.subDataCount > 0) {
-                                    item.subDataCount = item.subDataCount - 1;
+                                  // 同步 subDataCount（若存在）
+                                  try {
+                                    if (item.subDataCount > 0) {
+                                      item.subDataCount = item.subDataCount - 1;
+                                    }
+                                  } catch (_) {}
+
+                                  // 同步已加载标记
+                                  if (item.packets == null ||
+                                      item.packets!.isEmpty) {
+                                    _loadedRecordIds.remove(item.uid);
+                                  } else {
+                                    _loadedRecordIds.add(item.uid);
                                   }
-                                } catch (_) {}
+                                });
 
-                                // 同步已加载标记
-                                if (item.packets == null ||
-                                    item.packets!.isEmpty) {
-                                  _loadedRecordIds.remove(item.uid);
-                                } else {
-                                  _loadedRecordIds.add(item.uid);
-                                }
-                              });
-
-                              ScaffoldMessenger.of(context).clearSnackBars();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                    content: Text(lang
-                                        .translate('report.delete_success')),
-                                    duration: const Duration(seconds: 1)),
-                              );
+                                ScaffoldMessenger.of(context).clearSnackBars();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                      content: Text(lang
+                                          .translate('report.delete_success')),
+                                      duration: const Duration(seconds: 1)),
+                                );
+                              }
                             } catch (e) {
-                              if (!mounted) return;
+                              if (!context.mounted) return;
                               ScaffoldMessenger.of(context).clearSnackBars();
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(

@@ -130,25 +130,26 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
       final isValid = await _testUrlConnection(url);
 
       if (isValid) {
-        // 保存URL
         await _saveUrl(url);
 
         // 显示成功消息
-        if (mounted) {
+        if (context.mounted) {
           // 先关闭对话框
           Navigator.of(context).pop();
 
           // 使用外层的 parentContext 显示 SnackBar
-          ScaffoldMessenger.of(widget.parentContext).clearSnackBars();
-          ScaffoldMessenger.of(widget.parentContext).showSnackBar(
-            SnackBar(
-              content: Text(
-                widget.languageProvider.translate('url_set_success'),
+          if (widget.parentContext.mounted) {
+            ScaffoldMessenger.of(widget.parentContext).clearSnackBars();
+            ScaffoldMessenger.of(widget.parentContext).showSnackBar(
+              SnackBar(
+                content: Text(
+                  widget.languageProvider.translate('url_set_success'),
+                ),
+                backgroundColor: Colors.green,
+                duration: const Duration(seconds: 1),
               ),
-              backgroundColor: Colors.green,
-              duration: const Duration(seconds: 1),
-            ),
-          );
+            );
+          }
         }
       } else {
         setState(() {

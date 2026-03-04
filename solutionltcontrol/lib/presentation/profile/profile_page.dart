@@ -472,6 +472,7 @@ class _ProfilePageState extends State<ProfilePage> {
       UserConfigProvider userConfigProvider) async {
     //如果当前不是启用同步状态则不做处理
     bool bUseSync = await userConfigProvider.getSyncData();
+    if (!mounted) return;
     if (!bUseSync) {
       //没启用同步则这个点击无效
       return;

@@ -243,10 +243,11 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
         _loadErrors[item.uid] = '$e';
       });
     } finally {
-      if (!mounted) return;
-      setState(() {
-        _loadingRecordIds.remove(item.uid);
-      });
+      if (mounted) {
+        setState(() {
+          _loadingRecordIds.remove(item.uid);
+        });
+      }
     }
   }
 
@@ -293,6 +294,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
         ..createSync(recursive: true)
         ..writeAsBytesSync(excel.encode()!);
 
+      if (!mounted) return;
       await ShareUtils.shareXFiles(
         context,
         [XFile(filePath)],
@@ -470,6 +472,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
       }
 
       // 使用系统分享功能分享到微信等应用
+      if (!mounted) return;
       await ShareUtils.shareXFiles(
         context,
         [XFile(file.path)],
@@ -955,7 +958,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                           ),
                           decoration: BoxDecoration(
                             color:
-                                Theme.of(context).primaryColor.withOpacity(0.1),
+                                Theme.of(context).primaryColor.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
@@ -1070,7 +1073,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                                 if (confirmed == true) {
                                   try {
                                     await deletePacket(packet.uid);
-                                    if (mounted) {
+                                    if (context.mounted) {
                                       setState(() {
                                         point.packets?.removeWhere(
                                             (p) => p.uid == packet.uid);
@@ -1094,7 +1097,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                                       );
                                     }
                                   } catch (e) {
-                                    if (mounted) {
+                                    if (context.mounted) {
                                       ScaffoldMessenger.of(context)
                                           .clearSnackBars();
                                       ScaffoldMessenger.of(context)

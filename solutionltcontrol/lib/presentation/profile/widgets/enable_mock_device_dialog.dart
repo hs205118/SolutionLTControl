@@ -85,7 +85,7 @@ class _EnableMockDeviceDialogState extends State<EnableMockDeviceDialog> {
             // 保存配置
             await widget.userConfigProvider
                 .setEnableMockDevice(_enableMockDevice);
-            if (mounted) {
+            if (context.mounted) {
               Navigator.pop(context);
             }
           },

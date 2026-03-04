@@ -71,9 +71,9 @@ class RawDeviceCardWidget extends StatelessWidget {
                   height: 150,
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: scheme.surfaceVariant.withOpacity(0.3),
+                    color: scheme.surfaceContainerHighest.withValues(alpha: 0.3),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: scheme.outline.withOpacity(0.2)),
+                    border: Border.all(color: scheme.outline.withValues(alpha: 0.2)),
                   ),
                   child: SingleChildScrollView(
                     reverse: true, // 自动滚动到底部

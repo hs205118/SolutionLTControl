@@ -18,6 +18,9 @@ class UnitConfig {
           unitName == other.unitName &&
           material == other.material;
 
+  @override
+  int get hashCode => Object.hash(unitCode, unitName, material);
+
   factory UnitConfig.fromJson(Map<String, dynamic> json) => UnitConfig(
         unitCode: json['Code'] as int? ?? 0,
         unitName: json['Name'] as String? ?? "",
@@ -50,6 +53,9 @@ class DeviceConfig {
           deviceCode == other.deviceCode &&
           deviceName == other.deviceName &&
           _listEquals(listUnit, other.listUnit);
+
+  @override
+  int get hashCode => Object.hash(deviceCode, deviceName, Object.hashAll(listUnit));
 
   bool _listEquals(List<UnitConfig> a, List<UnitConfig> b) {
     if (a.length != b.length) return false;
@@ -122,5 +128,5 @@ class SettingsConfig {
   }
 
   @override
-  int get hashCode => deviceList.hashCode;
+  int get hashCode => Object.hash(version, Object.hashAll(deviceList));
 }
