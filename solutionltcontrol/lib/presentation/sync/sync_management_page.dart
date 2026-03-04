@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/presentation/sync/widgets/sync_log_list_view.dart';
 import 'package:solutionltcontrol/services/sync/sync_service.dart';
 import '../../data/entity/sync_log_entity.dart';
@@ -95,7 +96,7 @@ class _SyncManagementPageState extends State<SyncManagementPage>
     } catch (e) {
       if (mounted) {
         setState(() {
-          _syncMessage = '上传失败: $e';
+          _syncMessage = '${context.read<DownloadLanguageProvider>().translate("sync_management.upload_failed_prefix")}: $e';
         });
       }
     } finally {
@@ -144,7 +145,7 @@ class _SyncManagementPageState extends State<SyncManagementPage>
     } catch (e) {
       if (mounted) {
         setState(() {
-          _syncMessage = '下载失败: $e';
+          _syncMessage = '${context.read<DownloadLanguageProvider>().translate("sync_management.download_failed_prefix")}: $e';
         });
       }
     } finally {
@@ -158,15 +159,16 @@ class _SyncManagementPageState extends State<SyncManagementPage>
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.read<DownloadLanguageProvider>();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('数据同步管理'),
+        title: Text(lang.translate('sync_management.title')),
         bottom: TabBar(
           controller: _tabController,
-          tabs: const [
-            Tab(icon: Icon(Icons.dashboard), text: '概览'),
-            Tab(icon: Icon(Icons.cloud_upload), text: '上传'),
-            Tab(icon: Icon(Icons.cloud_download), text: '下载'),
+          tabs: [
+            Tab(icon: const Icon(Icons.dashboard), text: lang.translate('sync_management.tab.overview')),
+            Tab(icon: const Icon(Icons.cloud_upload), text: lang.translate('sync_management.tab.upload')),
+            Tab(icon: const Icon(Icons.cloud_download), text: lang.translate('sync_management.tab.download')),
           ],
         ),
       ),
@@ -209,7 +211,7 @@ class _SyncManagementPageState extends State<SyncManagementPage>
             child: ElevatedButton.icon(
               onPressed: _isSyncing ? null : _handleUpload,
               icon: const Icon(Icons.cloud_upload),
-              label: const Text('上传到服务器'),
+              label: Text(context.read<DownloadLanguageProvider>().translate('sync_management.upload_to_server')),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
@@ -220,7 +222,7 @@ class _SyncManagementPageState extends State<SyncManagementPage>
             child: ElevatedButton.icon(
               onPressed: _isSyncing ? null : _handleDownload,
               icon: const Icon(Icons.cloud_download),
-              label: const Text('从服务器下载'),
+              label: Text(context.read<DownloadLanguageProvider>().translate('sync_management.download_from_server')),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
@@ -297,13 +299,13 @@ class _SyncManagementPageState extends State<SyncManagementPage>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.bar_chart, size: 20),
-                SizedBox(width: 8),
+                const Icon(Icons.bar_chart, size: 20),
+                const SizedBox(width: 8),
                 Text(
-                  '同步统计',
-                  style: TextStyle(
+                  context.read<DownloadLanguageProvider>().translate('sync_management.stats_title'),
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
@@ -315,7 +317,7 @@ class _SyncManagementPageState extends State<SyncManagementPage>
               children: [
                 Expanded(
                   child: _buildStatItem(
-                    '上传次数',
+                    context.read<DownloadLanguageProvider>().translate('sync_management.stat.upload_count'),
                     '${_syncStats['upload_count'] ?? 0}',
                     Icons.cloud_upload,
                     Colors.blue,
@@ -323,7 +325,7 @@ class _SyncManagementPageState extends State<SyncManagementPage>
                 ),
                 Expanded(
                   child: _buildStatItem(
-                    '下载次数',
+                    context.read<DownloadLanguageProvider>().translate('sync_management.stat.download_count'),
                     '${_syncStats['download_count'] ?? 0}',
                     Icons.cloud_download,
                     Colors.green,
@@ -336,7 +338,7 @@ class _SyncManagementPageState extends State<SyncManagementPage>
               children: [
                 Expanded(
                   child: _buildStatItem(
-                    '上传记录',
+                    context.read<DownloadLanguageProvider>().translate('sync_management.stat.upload_records'),
                     '${_syncStats['upload_records'] ?? 0}',
                     Icons.file_upload,
                     Colors.orange,
@@ -344,7 +346,7 @@ class _SyncManagementPageState extends State<SyncManagementPage>
                 ),
                 Expanded(
                   child: _buildStatItem(
-                    '下载记录',
+                    context.read<DownloadLanguageProvider>().translate('sync_management.stat.download_records'),
                     '${_syncStats['download_records'] ?? 0}',
                     Icons.file_download,
                     Colors.purple,
@@ -359,7 +361,7 @@ class _SyncManagementPageState extends State<SyncManagementPage>
                   const Icon(Icons.access_time, size: 16, color: Colors.grey),
                   const SizedBox(width: 8),
                   Text(
-                    '最后同步: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.parse(_syncStats['last_sync_time']))}',
+                    '${context.read<DownloadLanguageProvider>().translate("sync_management.last_sync_prefix")}: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.parse(_syncStats['last_sync_time']))}',
                     style: TextStyle(fontSize: 12, color: Colors.grey[700]),
                   ),
                 ],
@@ -410,17 +412,17 @@ class _SyncManagementPageState extends State<SyncManagementPage>
           ),
         ),
         title: Text(
-          summary.getTableDisplayName(),
+          summary.getTableDisplayName(context.read<DownloadLanguageProvider>().translate),
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 4),
-            Text('总计: ${summary.totalCount} | 未同步: ${summary.newCount}'),
+            Text('${context.read<DownloadLanguageProvider>().translate("sync_management.summary_total")}: ${summary.totalCount} | ${context.read<DownloadLanguageProvider>().translate("sync_management.summary_unsynced")}: ${summary.newCount}'),
             if (summary.lastSyncTime != null)
               Text(
-                '最后同步: ${DateFormat('MM-dd HH:mm').format(summary.lastSyncTime!)}',
+                '${context.read<DownloadLanguageProvider>().translate("sync_management.last_sync_prefix")}: ${DateFormat('MM-dd HH:mm').format(summary.lastSyncTime!)}',
                 style: TextStyle(fontSize: 11, color: Colors.grey[600]),
               ),
           ],

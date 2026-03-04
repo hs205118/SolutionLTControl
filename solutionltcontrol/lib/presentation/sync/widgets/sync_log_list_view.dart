@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/data/entity/sync_log_entity.dart';
 import 'package:solutionltcontrol/presentation/sync/widgets/sync_log_detail_page.dart';
 import 'package:solutionltcontrol/services/sync/sync_service.dart';
@@ -128,7 +129,9 @@ class _SyncLogListViewState extends State<SyncLogListView> {
             Icon(Icons.inbox, size: 64, color: Colors.grey[400]),
             const SizedBox(height: 16),
             Text(
-              '暂无${widget.syncType == 'Upload' ? '上传' : '下载'}记录',
+              widget.syncType == 'Upload'
+                  ? context.read<DownloadLanguageProvider>().translate('sync_log.no_upload_records')
+                  : context.read<DownloadLanguageProvider>().translate('sync_log.no_download_records'),
               style: TextStyle(color: Colors.grey[600]),
             ),
           ],
@@ -160,6 +163,7 @@ class _SyncLogListViewState extends State<SyncLogListView> {
   }
 
   Widget _buildLogCard(SyncLogEntity log) {
+    final translate = context.read<DownloadLanguageProvider>().translate;
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: InkWell(
@@ -186,7 +190,7 @@ class _SyncLogListViewState extends State<SyncLogListView> {
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
-                      log.getStatusText(),
+                      log.getStatusText(translate),
                       style: TextStyle(
                         color: log.getStatusColor(),
                         fontSize: 12,
@@ -197,7 +201,7 @@ class _SyncLogListViewState extends State<SyncLogListView> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      log.getTableDisplayName(),
+                      log.getTableDisplayName(context.read<DownloadLanguageProvider>().translate),
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 14,
@@ -205,7 +209,7 @@ class _SyncLogListViewState extends State<SyncLogListView> {
                     ),
                   ),
                   Text(
-                    '${log.recordCount} 条',
+                    '${log.recordCount} ${translate("sync_log.field.record_count_suffix")}',
                     style: TextStyle(
                       color: Colors.grey[700],
                       fontSize: 12,
