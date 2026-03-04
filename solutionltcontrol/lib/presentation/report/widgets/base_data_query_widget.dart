@@ -270,6 +270,7 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
         ..createSync(recursive: true)
         ..writeAsBytesSync(excel.encode()!);
 
+      if (!mounted) return;
       await ShareUtils.shareXFiles(
         context,
         [XFile(filePath)],

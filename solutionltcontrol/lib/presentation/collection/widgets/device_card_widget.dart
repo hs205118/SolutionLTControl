@@ -36,7 +36,7 @@ class DeviceCardWidget extends StatelessWidget {
           colors: [
             scheme.surface.withValues(alpha: 0.4),
             (theme.brightness == Brightness.dark
-                    ? scheme.surfaceVariant
+                    ? scheme.surfaceContainerHighest
                     : scheme.secondaryContainer)
                 .withValues(alpha: 0.2),
           ],

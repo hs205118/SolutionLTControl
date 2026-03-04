@@ -303,7 +303,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 filled: true,
-                fillColor: scheme.surfaceVariant.withValues(alpha:0.5),
+                fillColor: scheme.surfaceContainerHighest.withValues(alpha:0.5),
               ),
             ),
           ),
@@ -432,7 +432,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             decoration: BoxDecoration(
-              color: scheme.surfaceVariant.withValues(alpha:0.7),
+              color: scheme.surfaceContainerHighest.withValues(alpha:0.7),
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(12),
               ),
@@ -515,7 +515,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                   decoration: BoxDecoration(
                     color: isEven
                         ? Colors.transparent
-                        : scheme.surfaceVariant.withValues(alpha:0.3),
+                        : scheme.surfaceContainerHighest.withValues(alpha:0.3),
                     border: Border(
                       bottom: BorderSide(
                         color: theme.dividerColor.withValues(alpha:0.5),

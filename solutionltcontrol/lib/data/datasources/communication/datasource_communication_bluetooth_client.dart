@@ -38,7 +38,7 @@ class DataSourceCommunicationBluetoothClient
 
         // 订阅底层连接状态变化，若被动断开则发出断开通知
         _stateSub?.cancel();
-        _stateSub = _bleDevice!.state.listen(
+        _stateSub = _bleDevice!.connectionState.listen(
           (fb_plus.BluetoothConnectionState s) {
             debugPrint('📶 BLE state changed: $s for $deviceId');
             if (s == fb_plus.BluetoothConnectionState.disconnected) {
@@ -56,7 +56,7 @@ class DataSourceCommunicationBluetoothClient
                   ),
                 );
               }
-            } else if (s == fb_plus.BluetoothDeviceState.connected) {
+            } else if (s == fb_plus.BluetoothConnectionState.connected) {
               if (!isConnected) {
                 isConnected = true;
                 connectionController.add(ConnectionEvent(true));
@@ -109,7 +109,7 @@ class DataSourceCommunicationBluetoothClient
   @override
   String getDeviceName() {
     try {
-      final name = _bleDevice?.name;
+      final name = _bleDevice?.platformName;
       if (name != null && name.isNotEmpty) return name;
     } catch (_) {}
     return 'Unknown BLE Device';

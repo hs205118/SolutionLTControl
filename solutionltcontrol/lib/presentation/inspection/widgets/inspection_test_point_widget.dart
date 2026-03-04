@@ -284,7 +284,7 @@ class _InspectionTestPointWidgetState
                                 shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.white.withOpacity(0.5),
+                                    color: Colors.white.withValues(alpha: 0.5),
                                     blurRadius: 4,
                                     spreadRadius: 1,
                                   ),
@@ -316,10 +316,10 @@ class _InspectionTestPointWidgetState
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.blue.withOpacity(0.15),
+                        color: Colors.blue.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: Colors.blue.withOpacity(0.3),
+                          color: Colors.blue.withValues(alpha: 0.3),
                           width: 1,
                         ),
                       ),
@@ -552,8 +552,8 @@ class _InspectionTestPointWidgetState
         barrierDismissible: false,
         builder: (dialogContext) {
           loadingDialogContext = dialogContext;
-          return WillPopScope(
-            onWillPop: () async => false, // 防止返回键关闭
+          return PopScope(
+            canPop: false,
             child: Center(
               child: Card(
                 child: Padding(
@@ -1027,8 +1027,8 @@ class _InspectionTestPointWidgetState
       barrierDismissible: false,
       builder: (dialogContext) {
         submittingDialogContext = dialogContext;
-        return WillPopScope(
-          onWillPop: () async => false,
+        return PopScope(
+          canPop: false,
           child: Center(
             child: Card(
               child: Padding(

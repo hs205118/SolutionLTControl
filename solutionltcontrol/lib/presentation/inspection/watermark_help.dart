@@ -262,8 +262,8 @@ class WatermarkHelper {
           barrierDismissible: false,
           builder: (dialogContext) {
             loadingDialogContext = dialogContext;
-            return WillPopScope(
-              onWillPop: () async => false,
+            return PopScope(
+              canPop: false,
               child: Center(
                 child: Card(
                   child: Padding(
@@ -505,8 +505,8 @@ class WatermarkHelper {
           barrierDismissible: false,
           builder: (dialogContext) {
             loadingDialogContext = dialogContext;
-            return WillPopScope(
-              onWillPop: () async => false,
+            return PopScope(
+              canPop: false,
               child: Center(
                 child: Card(
                   child: Padding(
@@ -539,7 +539,11 @@ class WatermarkHelper {
         address = currentAddress;
         debugPrint('[WatermarkHelper] Using provided address: $address');
       } else {
-        LocationResult locationResult = await _getLocationAddress(context);
+        LocationResult locationResult;
+        if (!context.mounted) {
+          return null;
+        }
+        locationResult = await _getLocationAddress(context);
         debugPrint('[WatermarkHelper] Location result: ${locationResult.success}, ${locationResult.data}');
         address = locationResult.data;
       }

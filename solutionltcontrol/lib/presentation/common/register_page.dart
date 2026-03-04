@@ -102,6 +102,7 @@ class _RegisterPageState extends State<RegisterPage> {
         }),
       );
 
+      if (!mounted) return;
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         if (data['Success']) {
@@ -123,6 +124,7 @@ class _RegisterPageState extends State<RegisterPage> {
       }
     } catch (e) {
       Log.i('注册异常: $e');
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${lang.translate('register.network_error')}: $e'),
@@ -130,9 +132,11 @@ class _RegisterPageState extends State<RegisterPage> {
       );
     }
 
-    setState(() {
-      _isLoading = false;
-    });
+    if (mounted) {
+      setState(() {
+        _isLoading = false;
+      });
+    }
   }
 
   @override
