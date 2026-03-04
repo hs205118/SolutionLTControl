@@ -5,6 +5,7 @@ import 'package:excel/excel.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:solutionltcontrol/core/utils/share_utils.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
@@ -269,7 +270,8 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
         ..createSync(recursive: true)
         ..writeAsBytesSync(excel.encode()!);
 
-      await Share.shareXFiles(
+      await ShareUtils.shareXFiles(
+        context,
         [XFile(filePath)],
         subject: getRecordTypeText(),
         text: lang

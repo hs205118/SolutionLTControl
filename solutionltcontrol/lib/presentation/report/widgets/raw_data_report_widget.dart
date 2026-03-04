@@ -9,6 +9,7 @@ import 'package:get_it/get_it.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:solutionltcontrol/core/utils/share_utils.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
@@ -225,7 +226,8 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
       await file.writeAsString(buffer.toString(), flush: true);
 
       // 分享文件
-      await Share.shareXFiles(
+      await ShareUtils.shareXFiles(
+        context,
         [XFile(filePath)],
         subject: getRecordTypeText(),
         text: lang
