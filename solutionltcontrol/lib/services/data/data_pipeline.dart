@@ -1,7 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
-import 'package:solutionltcontrol/core/utils/log.dart';
-import 'package:solutionltcontrol/data/models/parsed_data.dart';
 
 import '../../config/download_config_provider.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
@@ -16,8 +14,6 @@ class DataPipeline {
   final SimpleDataProcessor processor;
   final DownloadConfigProvider configProvider;
   final UserConfigProvider userConfigProvider;
-  final Map<String, String> _lastPacketSignatureByConnectionId = {};
-
   DataPipeline({
     required this.multiManager,
     required this.protocolParser,
@@ -27,46 +23,6 @@ class DataPipeline {
   });
 
   void dispose() {}
-
-  void _trackPacketSwitch(
-    ParsedData packet,
-    DeviceConfig device,
-    UnitConfig unit,
-  ) {
-    final currentSignature = '${packet.mtypeCode}:${packet.dtypeCode}';
-    final previousSignature =
-        _lastPacketSignatureByConnectionId[packet.connectionId];
-
-    if (previousSignature == null) {
-      Log.breadcrumb(
-        '[DataPipeline] 首次识别 connection=${packet.connectionId}, '
-        'deviceId=${packet.deviceId}, showName=${packet.showName}, '
-        'mt=${packet.mtypeCode}, dt=${packet.dtypeCode}, '
-        'device=${device.deviceName}, unit=${unit.unitName}, material=${unit.material}',
-        tag: 'PIPELINE',
-      );
-    } else if (previousSignature != currentSignature) {
-      final previous = previousSignature.split(':');
-      final switchTypes = <String>[];
-      if (previous.isNotEmpty && previous.first != '${packet.mtypeCode}') {
-        switchTypes.add('仪器');
-      }
-      if (previous.length > 1 && previous[1] != '${packet.dtypeCode}') {
-        switchTypes.add('单位');
-      }
-
-      final switchLabel = switchTypes.isEmpty ? '数据路由' : switchTypes.join('+');
-      Log.breadcrumb(
-        '[DataPipeline] 检测到$switchLabel切换 connection=${packet.connectionId}, '
-        'deviceId=${packet.deviceId}, showName=${packet.showName}, '
-        '$previousSignature -> $currentSignature, '
-        'device=${device.deviceName}, unit=${unit.unitName}, material=${unit.material}',
-        tag: 'PIPELINE',
-      );
-    }
-
-    _lastPacketSignatureByConnectionId[packet.connectionId] = currentSignature;
-  }
 
   Future<void> start({Map<String, dynamic> config = const {}}) async {
     await multiManager.initAll(config);
@@ -110,10 +66,7 @@ class DataPipeline {
               .where((device) => device.deviceCode == p.mtypeCode);
 
           if (matchingDevices.isEmpty) {
-            Log.w(
-              '[DataPipeline] 未找到设备配置 connection=${p.connectionId}, '
-              'deviceId=${p.deviceId}, showName=${p.showName}, mt=${p.mtypeCode}, dt=${p.dtypeCode}',
-            );
+            debugPrint("未找到设备: ${p.mtypeCode}");
             // 未找到设备，跳过
             continue;
           }
@@ -127,10 +80,8 @@ class DataPipeline {
           var vUnit = vUnits.isNotEmpty ? vUnits.first : null;
           if (vUnit == null) {
             // 未找到单位，跳过
-            Log.w(
-              '[DataPipeline] 未找到单位配置 connection=${p.connectionId}, '
-              'deviceId=${p.deviceId}, showName=${p.showName}, '
-              'mt=${p.mtypeCode}, dt=${p.dtypeCode}, device=${vDevice.deviceName}',
+            debugPrint(
+              "未找到单位: ${p.mtypeCode} - ${p.dtypeCode} in device ${vDevice.deviceName}",
             );
             continue;
           }
@@ -143,8 +94,6 @@ class DataPipeline {
           p.unitName = vUnit.unitName;
           p.material = vUnit.material;
           p.showName = vCurMgr.getShowName();
-
-          _trackPacketSwitch(p, vDevice, vUnit);
 
           //缓存最后一次数据包方便后面拿到code等信息
           vCurMgr.setLastPacket(p);

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:solutionltcontrol/app_initializer.dart';
 import 'package:solutionltcontrol/core/utils/global_keys.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
@@ -21,7 +20,7 @@ void main() async {
           error: details.exception,
           stackTrace: details.stack,
         );
-        _showErrorDialog(details.exception, details.stack);
+        _showErrorDialog(details.exception);
       };
 
       // 捕获异步错误
@@ -31,7 +30,7 @@ void main() async {
           error: error,
           stackTrace: stack,
         );
-        _showErrorDialog(error, stack);
+        _showErrorDialog(error);
         return true; // 返回 true 表示已处理错误
       };
 
@@ -51,45 +50,24 @@ void main() async {
         error: error,
         stackTrace: stack,
       );
-      _showErrorDialog(error, stack);
+      _showErrorDialog(error);
     },
   );
 }
 
-String _buildErrorDetails(Object error, StackTrace? stackTrace) {
-  final stackSummary = stackTrace == null
-      ? '无'
-      : stackTrace
-          .toString()
-          .split('\n')
-          .where((line) => line.trim().isNotEmpty)
-          .take(12)
-          .join('\n');
-  final logPath = Log.getCurrentLogFilePath() ?? '未初始化';
-
-  return '异常信息:\n$error\n\n最近上下文:\n${Log.dumpBreadcrumbs(maxEntries: 20)}\n\n堆栈摘要:\n$stackSummary\n\n日志文件:\n$logPath';
-}
-
-void _showErrorDialog(Object error, [StackTrace? stackTrace]) {
+void _showErrorDialog(Object error) {
   // 使用 addPostFrameCallback 确保在构建完成后显示对话框，避免在构建过程中调用 setState
   WidgetsBinding.instance.addPostFrameCallback((_) {
     final context = appNavigatorKey.currentContext;
     if (context != null) {
-      final detailsText = _buildErrorDetails(error, stackTrace);
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Error'),
           content: SingleChildScrollView(
-            child: SelectableText(detailsText),
+            child: Text(error.toString()),
           ),
           actions: [
-            TextButton(
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: detailsText));
-              },
-              child: const Text('复制详情'),
-            ),
             TextButton(
               onPressed: () => Navigator.pop(context),
               child: const Text('OK'),
