@@ -547,10 +547,13 @@ class _ChartWidgetForLineGroupState extends State<ChartWidgetForLineGroup> {
               final totalWidth = data.length * 10.0 * newScale;
               final viewWidth = MediaQuery.of(context).size.width - 100;
               double maxOffset = 0;
-              double minOffset = math.max(
-                -(totalWidth - viewWidth),
-                -totalWidth,
-              );
+              // 当 totalWidth < viewWidth 时，minOffset 可能变正，需确保 minOffset <= maxOffset
+              double minOffset = math.min(
+                  0.0,
+                  math.max(
+                    -(totalWidth - viewWidth),
+                    -totalWidth,
+                  ));
 
               newOffset = newOffset.clamp(minOffset, maxOffset);
 
