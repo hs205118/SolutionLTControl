@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import '../../../services/data/data_processor.dart';
 import '../device_monitor_view_model.dart';
 import '../pages/chart_detail_page.dart';
+import '../utils/chart_interaction_utils.dart';
 
 // LineGroupData 从 device_monitor_view_model.dart 导出
 // 用于基于 lineGroupId 的曲线绘制
@@ -121,16 +122,16 @@ class _ChartWidgetState extends State<ChartWidget> {
               // 更新偏移（水平滑动）
               double newOffset = _baseOffset + details.focalPointDelta.dx;
 
-              // 计算最大偏移范围
-              final totalWidth = widget.device.data.length * 10.0 * newScale;
-              final viewWidth = MediaQuery.of(context).size.width - 100;
-              double maxOffset = 0;
-              double minOffset = math.max(
-                -(totalWidth - viewWidth),
-                -totalWidth,
+              final viewWidth = math.max(
+                0.0,
+                MediaQuery.of(context).size.width - 100,
               );
-
-              newOffset = newOffset.clamp(minOffset, maxOffset);
+              newOffset = clampChartOffset(
+                proposedOffset: newOffset,
+                dataLength: widget.device.data.length,
+                scale: newScale,
+                viewWidth: viewWidth,
+              );
 
               widget.viewModel.updateChartViewState(
                 widget.device.deviceGroupId,
@@ -245,6 +246,7 @@ class InteractiveLineChartPainter extends CustomPainter {
 
     final drawWidth = size.width - leftPadding - rightPadding;
     final drawHeight = size.height - topPadding - bottomPadding;
+    if (drawWidth <= 0 || drawHeight <= 0) return;
 
     // 绘制区域
     final drawRect = Rect.fromLTWH(
@@ -277,16 +279,16 @@ class InteractiveLineChartPainter extends CustomPainter {
     canvas.clipRect(drawRect);
 
     // 根据偏移和缩放计算可见数据范围
-    final dataPerPixel = data.length / drawWidth;
     final visibleDataCount =
-        (drawWidth * dataPerPixel / chartState.scale).round();
+        (data.length / chartState.scale).ceil().clamp(1, data.length);
 
     // 计算起始索引
     final offsetRatio =
         (-chartState.offset / (drawWidth * chartState.scale)).clamp(0.0, 1.0);
+    final maxStartIndex = math.max(0, data.length - visibleDataCount);
     final startIndex = ((data.length - visibleDataCount) * offsetRatio)
         .round()
-        .clamp(0, data.length - 1);
+        .clamp(0, maxStartIndex);
     final endIndex = (startIndex + visibleDataCount).clamp(0, data.length);
 
     final visibleData = data.sublist(startIndex, endIndex);
@@ -543,16 +545,16 @@ class _ChartWidgetForLineGroupState extends State<ChartWidgetForLineGroup> {
               // 更新偏移（水平滑动）
               double newOffset = _baseOffset + details.focalPointDelta.dx;
 
-              // 计算最大偏移范围
-              final totalWidth = data.length * 10.0 * newScale;
-              final viewWidth = MediaQuery.of(context).size.width - 100;
-              double maxOffset = 0;
-              double minOffset = math.max(
-                -(totalWidth - viewWidth),
-                -totalWidth,
+              final viewWidth = math.max(
+                0.0,
+                MediaQuery.of(context).size.width - 100,
               );
-
-              newOffset = newOffset.clamp(minOffset, maxOffset);
+              newOffset = clampChartOffset(
+                proposedOffset: newOffset,
+                dataLength: data.length,
+                scale: newScale,
+                viewWidth: viewWidth,
+              );
 
               widget.viewModel.updateChartViewState(
                 widget.lineGroup.lineGroupId,
@@ -739,15 +741,16 @@ class _ChartDetailPageForLineGroupState
                       double newOffset =
                           _baseOffset + details.focalPointDelta.dx;
 
-                      final totalWidth = data.length * 10.0 * newScale;
-                      final viewWidth = MediaQuery.of(context).size.width - 100;
-                      double maxOffset = 0;
-                      double minOffset = math.max(
-                        -(totalWidth - viewWidth),
-                        -totalWidth,
+                      final viewWidth = math.max(
+                        0.0,
+                        MediaQuery.of(context).size.width - 100,
                       );
-
-                      newOffset = newOffset.clamp(minOffset, maxOffset);
+                      newOffset = clampChartOffset(
+                        proposedOffset: newOffset,
+                        dataLength: data.length,
+                        scale: newScale,
+                        viewWidth: viewWidth,
+                      );
 
                       widget.viewModel.updateChartViewState(
                         widget.lineGroup.lineGroupId,

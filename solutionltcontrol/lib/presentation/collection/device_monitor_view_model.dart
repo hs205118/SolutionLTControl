@@ -163,7 +163,7 @@ class MergedDeviceGroupData {
         if (!lineGroups.containsKey(lineGroupId)) {
           lineGroups[lineGroupId] = LineGroupData(
             lineGroupId: lineGroupId,
-            unitName: data.material,
+            unitName: data.unitName,
           );
         }
         lineGroups[lineGroupId]!.addData(data);

@@ -7,6 +7,7 @@ import 'dart:async';
 import '../../../../services/data/data_processor.dart';
 import '../../../config/download_language_provider.dart';
 import '../device_monitor_view_model.dart';
+import '../utils/chart_interaction_utils.dart';
 import '../utils/display_utils.dart';
 
 class ChartDetailPage extends StatefulWidget {
@@ -285,16 +286,16 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                     // 更新偏移
                     double newOffset = _baseOffset + details.focalPointDelta.dx;
 
-                    // 计算最大偏移范围
-                    final totalWidth = device.data.length * 10.0 * newScale;
-                    final viewWidth = MediaQuery.of(context).size.width - 100;
-                    double maxOffset = 0;
-                    double minOffset = math.max(
-                      -(totalWidth - viewWidth),
-                      -totalWidth,
+                    final viewWidth = math.max(
+                      0.0,
+                      MediaQuery.of(context).size.width - 100,
                     );
-
-                    newOffset = newOffset.clamp(minOffset, maxOffset);
+                    newOffset = clampChartOffset(
+                      proposedOffset: newOffset,
+                      dataLength: device.data.length,
+                      scale: newScale,
+                      viewWidth: viewWidth,
+                    );
 
                     _localChartState = _localChartState.copyWith(
                       scale: newScale,
@@ -445,6 +446,7 @@ class DetailChartPainter extends CustomPainter {
 
     final drawWidth = size.width - leftPadding - rightPadding;
     final drawHeight = size.height - topPadding - bottomPadding;
+    if (drawWidth <= 0 || drawHeight <= 0) return;
     final drawRect = Rect.fromLTWH(
       leftPadding,
       topPadding,
@@ -473,14 +475,14 @@ class DetailChartPainter extends CustomPainter {
     canvas.save();
     canvas.clipRect(drawRect);
 
-    final dataPerPixel = data.length / drawWidth;
     final visibleDataCount =
-        (drawWidth * dataPerPixel / chartState.scale).round();
+        (data.length / chartState.scale).ceil().clamp(1, data.length);
     final offsetRatio =
         (-chartState.offset / (drawWidth * chartState.scale)).clamp(0.0, 1.0);
+    final maxStartIndex = math.max(0, data.length - visibleDataCount);
     final startIndex = ((data.length - visibleDataCount) * offsetRatio)
         .round()
-        .clamp(0, data.length - 1);
+        .clamp(0, maxStartIndex);
     final endIndex = (startIndex + visibleDataCount).clamp(0, data.length);
 
     final visibleData = data.sublist(startIndex, endIndex);
