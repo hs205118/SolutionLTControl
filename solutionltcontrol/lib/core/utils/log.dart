@@ -8,7 +8,6 @@ import 'package:path_provider/path_provider.dart';
 
 /// 日志工具类
 class Log {
-  static const int _maxBreadcrumbs = 80;
   static final Logger _logger = Logger(
     printer: PrettyPrinter(
       methodCount: 2,
@@ -22,7 +21,6 @@ class Log {
 
   static Directory? _logDir;
   static File? _currentLogFile;
-  static final List<String> _breadcrumbs = [];
 
   // 日志队列和写入控制
   static final List<String> _logQueue = [];
@@ -147,40 +145,14 @@ class Log {
         stackTrace: stackTrace,
       );
     }
-    final breadcrumbs = dumpBreadcrumbs(maxEntries: 12);
     _writeToFile(
       "ERROR",
-      "[${tag ?? 'ERROR'}] $message | error=$error | stack=$stackTrace | breadcrumbs:\n$breadcrumbs",
+      "[${tag ?? 'ERROR'}] $message | error=$error | stack=$stackTrace",
     );
-  }
-
-  static void breadcrumb(dynamic message, {String tag = 'FLOW'}) {
-    final time = DateFormat('HH:mm:ss.SSS').format(DateTime.now());
-    final content = '[$time][$tag] $message';
-    _breadcrumbs.add(content);
-    if (_breadcrumbs.length > _maxBreadcrumbs) {
-      _breadcrumbs.removeAt(0);
-    }
-
-    if (kDebugMode) {
-      _logger.i('[BREADCRUMB][$tag] $message');
-    }
-    _writeToFile('BREADCRUMB', content);
-  }
-
-  static String dumpBreadcrumbs({int maxEntries = 20}) {
-    if (_breadcrumbs.isEmpty) {
-      return '无';
-    }
-    final start =
-        _breadcrumbs.length > maxEntries ? _breadcrumbs.length - maxEntries : 0;
-    return _breadcrumbs.sublist(start).join('\n');
   }
 
   /// 获取当前日志文件
   static File? getCurrentLogFile() => _currentLogFile;
-
-  static String? getCurrentLogFilePath() => _currentLogFile?.path;
 
   /// 手动强制刷新日志（可选，用于关键节点）
   static Future<void> flush() async {
