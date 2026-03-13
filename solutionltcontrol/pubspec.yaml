@@ -41,9 +41,10 @@ dependencies:
   # 蓝牙 BLE (鸿蒙): OpenHarmony 平台的蓝牙支持
   # 注意: 如需使用本地修复版本(修复scanCallback异常), 请将下面改为 path: flutter_blue_plus_ohos_local
   flutter_blue_plus_ohos:
-    git:
-      url: https://gitcode.com/openharmony-sig/fluttertpc_flutter_blue_plus.git
-      path: ohos
+    path: flutter_blue_plus_ohos_local
+  #  git:
+  #    url: https://gitcode.com/openharmony-sig/fluttertpc_flutter_blue_plus.git
+  #    path: ohos
   # 蓝牙 BLE (Windows): Windows 平台的蓝牙支持
   flutter_blue_plus_windows: ^1.26.1 
   # 跨平台蓝牙库: 旨在统一不同平台的蓝牙 API 差异
