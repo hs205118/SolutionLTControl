@@ -290,6 +290,8 @@ export default class FlutterBluePlusOhosPlugin implements FlutterPlugin, MethodC
               interval: 0
             };
             hilog.info(0, TAG, "Registering BLEDeviceFind callback and starting scan...");
+            // 修改时间：2026-03-14  修改原因：先清除所有旧监听器，避免多次 startScan 导致回调累积触发重复数据
+            ble.off('BLEDeviceFind');
             ble.on("BLEDeviceFind", async (data) => {
               hilog.debug(0, TAG, "BLEDeviceFind callback received " + data.length + " device(s)");
               await this.scanCallback(data);
@@ -320,9 +322,9 @@ export default class FlutterBluePlusOhosPlugin implements FlutterPlugin, MethodC
         }
         case "stopScan": {
           ble.stopBLEScan();
-          ble.off('BLEDeviceFind', (data) => {
-            this.scanCallback(data);
-          })
+          // 修改时间：2026-03-14  修改原因：ble.off 必须传相同函数引用才能注销，传新匿名函数无效导致监听器累积；
+          // 改为不传 callback 参数，直接移除该事件的所有监听器。
+          ble.off('BLEDeviceFind');
           result.success(true);
           break;
         }
@@ -457,6 +459,9 @@ export default class FlutterBluePlusOhosPlugin implements FlutterPlugin, MethodC
             if(characteristic.properties?.indicate === true){
               await gatt.setCharacteristicChangeIndication(characteristic,enable);
             }
+            // 修改时间：2026-03-14  修改原因：每次 setNotifyValue 都会追加新监听器，多个特征订阅后每条数据重复回调。
+            // 先移除旧监听器再重新注册，保证只有一个 BLECharacteristicChange 监听器处于活跃状态。
+            gatt.off('BLECharacteristicChange');
             gatt.on('BLECharacteristicChange', (characteristicChangeReq: ble.BLECharacteristic) => {
               this.onCharacteristicReceived(remoteId, gattServices, characteristicChangeReq);
             });
