@@ -552,13 +552,14 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
         Log.w('Failed to get export word dialog title: $e');
       }
 
+      // 修改时间：2026-03-16  修改原因：改用真正的 .docx 格式，更新默认文件名后缀
       String? outputFile = await FilePicker.platform.saveFile(
         dialogTitle: dialogTitle,
         fileName: exportList.length == 1
-            ? '${exportList[0].inspectionName ?? 'inspection'}_${DateTime.now().millisecondsSinceEpoch}.doc'
-            : 'inspections_${DateTime.now().millisecondsSinceEpoch}.doc',
+            ? '${exportList[0].inspectionName ?? 'inspection'}_${DateTime.now().millisecondsSinceEpoch}.docx'
+            : 'inspections_${DateTime.now().millisecondsSinceEpoch}.docx',
         type: FileType.custom,
-        allowedExtensions: ['doc', 'docx'],
+        allowedExtensions: ['docx'],
         bytes: fileBytes,
       );
 
@@ -571,10 +572,9 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
       }
 
       if (!Platform.isAndroid && !Platform.isIOS) {
-        // Ensure .doc extension
-        if (!outputFile.toLowerCase().endsWith('.doc') &&
-            !outputFile.toLowerCase().endsWith('.docx')) {
-          outputFile = '$outputFile.doc';
+        // 修改时间：2026-03-16  修改原因：兜底后缀改为 .docx
+        if (!outputFile.toLowerCase().endsWith('.docx')) {
+          outputFile = '$outputFile.docx';
         }
         // 复制到用户选择的位置
         await tempFile.copy(outputFile);
