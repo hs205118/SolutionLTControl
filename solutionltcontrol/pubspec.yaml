@@ -165,6 +165,9 @@ dependencies:
   flutter_colorpicker: ^1.0.3
   # Excel 处理: 读写 Excel (.xlsx) 文件
   excel: ^4.0.3
+  # ZIP 归档: 纯 Dart 实现的 ZIP 编解码库，用于构建真正的 .docx（OOXML/ZIP 结构）
+  # 修改时间：2026-03-16  修改原因：生成真正的 docx 文件替代 HTML 伪装的 .doc
+  archive: ^3.4.10
   # 日志工具: 美观且功能强大的控制台日志打印工具
   logger: ^2.0.2
   # 异步锁: 提供 Lock/Mutex 功能，防止异步任务并发冲突 (降级适配 Dart 版本)
