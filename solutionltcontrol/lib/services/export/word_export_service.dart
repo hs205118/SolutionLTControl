@@ -1,4 +1,5 @@
 // 修改时间：2026-03-16  修改原因：改为生成真正的 .docx（Open XML/ZIP）格式，替代原先 HTML 伪装的 .doc，解决微信等 App 无法打开的问题
+// 修改时间：2026-03-17  修改原因：全部单元格段落显式设置 spacing before/after=0，修复手机端 Word 渲染器默认段落间距导致图片和测试点名称超出单元格底部边框的问题
 import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -76,7 +77,8 @@ class WordExportService {
     }
 
     // 生成 document.xml body 内容
-    final bodyXml = _buildBodyXml(records, configProvider, langProvider, images);
+    final bodyXml =
+        _buildBodyXml(records, configProvider, langProvider, images);
 
     // 生成 document.xml relationships（图片关联）
     final docRelsXml = _buildDocumentRelsXml(images);
@@ -230,12 +232,10 @@ class WordExportService {
     DownloadConfigProvider configProvider,
     DownloadLanguageProvider langProvider,
   ) {
-    final hPoint =
-        _esc(langProvider.translate('data_inspection.header.point'));
+    final hPoint = _esc(langProvider.translate('data_inspection.header.point'));
     final hDevice =
         _esc(langProvider.translate('data_inspection.header.device'));
-    final hValue =
-        _esc(langProvider.translate('data_inspection.header.value'));
+    final hValue = _esc(langProvider.translate('data_inspection.header.value'));
     final hMeasure =
         _esc(langProvider.translate('data_inspection.header.measure_item'));
     final hUnit = _esc(langProvider.translate('data_inspection.header.unit'));
@@ -291,8 +291,7 @@ class WordExportService {
             point.uniteCode,
             '',
           ));
-          final valueStr =
-              _esc(packet.value?.toStringAsFixed(2) ?? '-');
+          final valueStr = _esc(packet.value?.toStringAsFixed(2) ?? '-');
           final unitEsc = _esc(unitName);
 
           buf.write('<w:tr>');
@@ -331,8 +330,7 @@ class WordExportService {
   // ────────────────────────────────────────────────────────────────
 
   static String _buildSignatureTable(DownloadLanguageProvider langProvider) {
-    final tester =
-        _esc(langProvider.translate('word_export.signature.tester'));
+    final tester = _esc(langProvider.translate('word_export.signature.tester'));
     final reviewer =
         _esc(langProvider.translate('word_export.signature.reviewer'));
     final checker =
@@ -355,6 +353,7 @@ class WordExportService {
   // 单元格构建助手
   // ────────────────────────────────────────────────────────────────
 
+  // 修改时间：2026-03-17  修改原因：vAlign 改为 top，与测试点列保持一致，避免手机端图片偏下
   /// 照片单元格（纵向 rowspan 4，通过 vMerge restart 实现）
   static String _photoCell(int imageIndex, int w) {
     return '''
@@ -363,10 +362,10 @@ class WordExportService {
     <w:tcW w:w="$w" w:type="dxa"/>
     <w:vMerge w:val="restart"/>
     <w:tcBorders>${_allBorders()}</w:tcBorders>
-    <w:vAlign w:val="center"/>
+    <w:vAlign w:val="top"/>
   </w:tcPr>
   <w:p>
-    <w:pPr><w:jc w:val="center"/></w:pPr>
+    <w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>
     <w:r>
       <w:rPr/>
       <w:drawing>
@@ -444,6 +443,7 @@ class WordExportService {
     <w:shd w:val="clear" w:color="auto" w:fill="F0F0F0"/>
   </w:tcPr>
   <w:p>
+    <w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>
     <w:r>
       <w:rPr><w:b/></w:rPr>
       <w:t xml:space="preserve">$text</w:t>
@@ -461,6 +461,7 @@ class WordExportService {
     <w:tcBorders>${_allBorders()}</w:tcBorders>
   </w:tcPr>
   <w:p>
+    <w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>
     <w:r>
       <w:t xml:space="preserve">$text</w:t>
     </w:r>
@@ -478,7 +479,7 @@ class WordExportService {
     <w:shd w:val="clear" w:color="auto" w:fill="D3D3D3"/>
   </w:tcPr>
   <w:p>
-    <w:pPr><w:jc w:val="center"/></w:pPr>
+    <w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>
     <w:r>
       <w:rPr><w:b/></w:rPr>
       <w:t xml:space="preserve">$text</w:t>
@@ -496,7 +497,7 @@ class WordExportService {
     <w:tcBorders>${_allBorders()}</w:tcBorders>
   </w:tcPr>
   <w:p>
-    <w:pPr><w:jc w:val="center"/></w:pPr>
+    <w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>
     <w:r>
       <w:t xml:space="preserve">$text</w:t>
     </w:r>
@@ -504,6 +505,7 @@ class WordExportService {
 </w:tc>''';
   }
 
+  // 修改时间：2026-03-17  修改原因：vAlign 改为 top，避免手机端将文字定位到合并区域总高度的垂直中心导致视觉上偏下
   /// vMerge restart 单元格（测试点名称，合并 n 行）
   static String _vMergeStartCell(String text, int w, int rowspan) {
     return '''
@@ -512,10 +514,10 @@ class WordExportService {
     <w:tcW w:w="$w" w:type="dxa"/>
     <w:vMerge w:val="restart"/>
     <w:tcBorders>${_allBorders()}</w:tcBorders>
-    <w:vAlign w:val="center"/>
+    <w:vAlign w:val="top"/>
   </w:tcPr>
   <w:p>
-    <w:pPr><w:jc w:val="center"/></w:pPr>
+    <w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>
     <w:r>
       <w:t xml:space="preserve">$text</w:t>
     </w:r>
@@ -537,7 +539,7 @@ class WordExportService {
     </w:tcBorders>
   </w:tcPr>
   <w:p>
-    <w:pPr><w:jc w:val="$align"/></w:pPr>
+    <w:pPr><w:jc w:val="$align"/><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>
     <w:r>
       <w:t xml:space="preserve">$text</w:t>
     </w:r>
@@ -595,7 +597,8 @@ class WordExportService {
   // docx 文件内容生成
   // ────────────────────────────────────────────────────────────────
 
-  static String _wrapDocument(String body) => '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+  static String _wrapDocument(String body) =>
+      '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas"
             xmlns:cx="http://schemas.microsoft.com/office/drawing/2014/chartex"
             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -633,15 +636,13 @@ $body
 
   static String _buildDocumentRelsXml(List<Uint8List> images) {
     final buf = StringBuffer();
-    buf.write(
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+    buf.write('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n'
         '  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>\n');
 
     for (int i = 0; i < images.length; i++) {
       if (images[i].isNotEmpty) {
-        buf.write(
-            '  <Relationship Id="rId${100 + i + 1}" '
+        buf.write('  <Relationship Id="rId${100 + i + 1}" '
             'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
             'Target="media/image${i + 1}.jpeg"/>\n');
       }
@@ -660,8 +661,7 @@ $body
 
     bool hasJpeg = images.any((b) => b.isNotEmpty);
     if (hasJpeg) {
-      buf.write(
-          '  <Default Extension="jpeg" ContentType="image/jpeg"/>\n');
+      buf.write('  <Default Extension="jpeg" ContentType="image/jpeg"/>\n');
     }
 
     buf.write(
@@ -674,7 +674,8 @@ $body
   }
 
   static String _buildCoreXml() {
-    final now = DateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'").format(DateTime.now().toUtc());
+    final now =
+        DateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'").format(DateTime.now().toUtc());
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
         '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"'
         ' xmlns:dc="http://purl.org/dc/elements/1.1/"'
@@ -699,6 +700,7 @@ $body
       '  <Application>SolutionLTControl</Application>\n'
       '</Properties>';
 
+  // 修改时间：2026-03-17  修改原因：添加 pPrDefault 强制段落间距为 0，避免手机端 Word 渲染器默认间距导致内容超出单元格底部
   static const String _stylesXml =
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
       '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">\n'
@@ -710,9 +712,17 @@ $body
       '        <w:szCs w:val="24"/>\n'
       '      </w:rPr>\n'
       '    </w:rPrDefault>\n'
+      '    <w:pPrDefault>\n'
+      '      <w:pPr>\n'
+      '        <w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>\n'
+      '      </w:pPr>\n'
+      '    </w:pPrDefault>\n'
       '  </w:docDefaults>\n'
       '  <w:style w:type="paragraph" w:default="1" w:styleId="Normal">\n'
       '    <w:name w:val="Normal"/>\n'
+      '    <w:pPr>\n'
+      '      <w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>\n'
+      '    </w:pPr>\n'
       '  </w:style>\n'
       '</w:styles>';
 
