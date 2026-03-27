@@ -88,7 +88,7 @@ class SyncService extends UserAwareProvider {
     _uploadFailureCount.clear();
 
     if (_userProvider.isLoggedIn) {
-      debugPrint('[SyncService] 用户已登录，启动同步服务');
+      Log.i('[SyncService] 用户已登录，启动同步服务');
       //异步方式执行数据同步
       performSync();
 
@@ -97,7 +97,7 @@ class SyncService extends UserAwareProvider {
         (_) => performSync(),
       );
     } else {
-      debugPrint('[SyncService] 用户已登出，停止同步服务');
+      Log.i('[SyncService] 用户已登出，停止同步服务');
     }
   }
 
@@ -171,9 +171,9 @@ class SyncService extends UserAwareProvider {
             syncTime: DateTime.now(),
             userCode: _userProvider.userCode!,
           );
-          debugPrint('[SyncService] 已更新最后同步时间记录');
+          Log.i('[SyncService] 已更新最后同步时间记录');
         } catch (e) {
-          debugPrint('[SyncService] 更新最后同步时间失败: $e');
+          Log.i('[SyncService] 更新最后同步时间失败: $e');
         }
 
         final duration = DateTime.now().difference(startTime);
@@ -205,12 +205,8 @@ class SyncService extends UserAwareProvider {
     final startTime = DateTime.now();
 
     // 直接调用 performSync 执行同步
+    // 修改时间：2026-03-27  修改原因：performSync已await完成时_isSyncing已被重置，移除无效的busy-wait轮询
     await performSync();
-
-    // 等待同步完成
-    while (_isSyncing) {
-      await Future.delayed(const Duration(milliseconds: 100));
-    }
 
     // 返回同步结果
     return SyncResult(
@@ -479,18 +475,18 @@ class SyncService extends UserAwareProvider {
       int totalDownloaded = 0;
 
       while (true) {
-        debugPrint(
+        Log.i(
             "[$tableName]  Last Download Time:${(lastSyncTime == null) ? "" : lastSyncTime.toIso8601String()}");
         //下载数据
         final response = await downloadRecords(lastSyncTime?.toIso8601String());
 
         if (response is! PagedResponse<T> || !response.success) {
-          debugPrint('[SyncService] $tableName: 下载失败');
+          Log.i('[SyncService] $tableName: 下载失败');
           break;
         }
 
         if (response.records.isEmpty) {
-          debugPrint('[SyncService] $tableName: 无更多数据');
+          Log.i('[SyncService] $tableName: 无更多数据');
           break;
         }
 
@@ -508,14 +504,22 @@ class SyncService extends UserAwareProvider {
           lastSyncTime = recordTime;
         }
 
+        // 修改时间：2026-03-27  修改原因：修复recordTime为null时若hasMore=true会无限循环请求同一批数据的问题
+        if (recordTime == null) {
+          Log.i('[SyncService] $tableName: 保存记录返回null，终止下载循环避免无限请求');
+          break;
+        }
+
+        totalDownloaded += response.records.length;
+
         if (!response.hasMore) {
           break;
         }
       }
 
-      debugPrint('[SyncService] $tableName: 下载完成，共 $totalDownloaded 条');
+      Log.i('[SyncService] $tableName: 下载完成，共 $totalDownloaded 条');
     } catch (e) {
-      debugPrint('[SyncService] $tableName 下载失败: $e');
+      Log.i('[SyncService] $tableName 下载失败: $e');
     }
   }
 
@@ -524,7 +528,7 @@ class SyncService extends UserAwareProvider {
   /// 上传本地数据到服务器（优化版）
   Future<void> _uploadLocalData() async {
     try {
-      debugPrint('[SyncService] 开始上传本地数据...');
+      Log.i('[SyncService] 开始上传本地数据...');
 
       await _uploadTableOptimized<DataCollectionRecordEntity>(
         tableName: 'DataCollectionRecord',
@@ -569,9 +573,9 @@ class SyncService extends UserAwareProvider {
             _db.batchMarkInspectionRecordsAsSynced(uids),
       );
 
-      debugPrint('[SyncService] 本地数据上传完成');
+      Log.i('[SyncService] 本地数据上传完成');
     } catch (e) {
-      debugPrint('[SyncService] 上传本地数据失败: $e');
+      Log.i('[SyncService] 上传本地数据失败: $e');
     }
   }
 
@@ -600,7 +604,7 @@ class SyncService extends UserAwareProvider {
     // 获取需要排除的 UIDs（失败次数超过限制的）
     List<String> excludeUids = _getExcludedUids(tableName);
 
-    debugPrint('[SyncService] $tableName: 开始上传，排除 ${excludeUids.length} 条失败记录');
+    Log.i('[SyncService] $tableName: 开始上传，排除 ${excludeUids.length} 条失败记录');
 
     try {
       while (iteration < maxIterations) {
@@ -615,11 +619,11 @@ class SyncService extends UserAwareProvider {
 
         if (records.isEmpty) {
           consecutiveEmptyBatches++;
-          debugPrint('[SyncService] $tableName: 第 $iteration 次迭代，无更多待上传数据');
+          Log.i('[SyncService] $tableName: 第 $iteration 次迭代，无更多待上传数据');
 
           // 如果连续多次查询为空，退出
           if (consecutiveEmptyBatches >= 2) {
-            debugPrint('[SyncService] $tableName: 连续查询为空，退出');
+            Log.i('[SyncService] $tableName: 连续查询为空，退出');
             break;
           }
 
@@ -629,7 +633,7 @@ class SyncService extends UserAwareProvider {
 
         consecutiveEmptyBatches = 0; // 重置计数器
 
-        debugPrint(
+        Log.i(
             '[SyncService] $tableName: 第 $iteration 次迭代，开始上传第 ${page + 1} 页，共 ${records.length} 条记录');
 
         try {
@@ -641,7 +645,7 @@ class SyncService extends UserAwareProvider {
             await batchMarkAsSynced(response.successRecordUIds);
             totalUploaded += response.successRecordUIds.length;
 
-            debugPrint(
+            Log.i(
                 '[SyncService] $tableName: 批次上传成功 ${response.successRecordUIds.length} 条');
 
             // 清除成功记录的失败计数
@@ -653,7 +657,7 @@ class SyncService extends UserAwareProvider {
 
           // 处理失败的记录
           if (response.failedRecordUIds.isNotEmpty) {
-            debugPrint(
+            Log.i(
                 '[SyncService] $tableName: 批次上传失败 ${response.failedRecordUIds.length} 条');
 
             for (final failed in response.failedRecordUIds) {
@@ -667,7 +671,7 @@ class SyncService extends UserAwareProvider {
           // 如果本批次全部失败，跳过到下一页
           if (response.successRecordUIds.isEmpty &&
               response.failedRecordUIds.isNotEmpty) {
-            debugPrint('[SyncService] $tableName: 本批次全部失败，跳到下一页');
+            Log.i('[SyncService] $tableName: 本批次全部失败，跳到下一页');
             page++;
             continue;
           }
@@ -678,7 +682,7 @@ class SyncService extends UserAwareProvider {
             page++;
           }
         } catch (e) {
-          debugPrint('[SyncService] $tableName 批次上传异常: $e');
+          Log.i('[SyncService] $tableName 批次上传异常: $e');
 
           // 为本批次所有记录增加失败计数
           for (final record in records) {
@@ -696,14 +700,13 @@ class SyncService extends UserAwareProvider {
       }
 
       if (iteration >= maxIterations) {
-        debugPrint(
-            '[SyncService] $tableName: 达到最大迭代次数 $maxIterations，退出以防止死循环');
+        Log.i('[SyncService] $tableName: 达到最大迭代次数 $maxIterations，退出以防止死循环');
       }
 
-      debugPrint('[SyncService] $tableName: 上传完成，共 $totalUploaded 条');
+      Log.i('[SyncService] $tableName: 上传完成，共 $totalUploaded 条');
       return totalUploaded;
     } catch (e) {
-      debugPrint('[SyncService] $tableName 上传失败: $e');
+      Log.i('[SyncService] $tableName 上传失败: $e');
       return totalUploaded;
     }
   }
@@ -726,7 +729,7 @@ class SyncService extends UserAwareProvider {
   void _incrementFailureCount(String tableName, String uid) {
     final key = '$tableName:$uid';
     _uploadFailureCount[key] = (_uploadFailureCount[key] ?? 0) + 1;
-    debugPrint('[SyncService] $key 失败次数: ${_uploadFailureCount[key]}');
+    Log.i('[SyncService] $key 失败次数: ${_uploadFailureCount[key]}');
   }
 
   /// 获取需要排除的 UIDs（失败次数超过限制的）
@@ -742,8 +745,7 @@ class SyncService extends UserAwareProvider {
     });
 
     if (excludeUids.isNotEmpty) {
-      debugPrint(
-          '[SyncService] $tableName: 排除 ${excludeUids.length} 条已失败多次的记录');
+      Log.i('[SyncService] $tableName: 排除 ${excludeUids.length} 条已失败多次的记录');
     }
 
     return excludeUids;
@@ -760,7 +762,7 @@ class SyncService extends UserAwareProvider {
         return;
       }
 
-      debugPrint('[SyncService] 开始同步删除记录...');
+      Log.i('[SyncService] 开始同步删除记录...');
 
       // 1. 上传本地删除记录到服务器
       await _uploadDeletedRecords();
@@ -768,7 +770,7 @@ class SyncService extends UserAwareProvider {
       // 2. 从服务器下载删除记录并应用
       //await _downloadAndApplyDeletions();
 
-      debugPrint('[SyncService] 删除记录同步完成');
+      Log.i('[SyncService] 删除记录同步完成');
     } catch (e, stackTrace) {
       Log.e('[SyncService] 同步删除记录失败', error: e, stackTrace: stackTrace);
     }
@@ -777,7 +779,7 @@ class SyncService extends UserAwareProvider {
   /// 上传本地删除记录到服务器
   Future<void> _uploadDeletedRecords() async {
     try {
-      debugPrint('[SyncService] 开始上传本地删除记录...');
+      Log.i('[SyncService] 开始上传本地删除记录...');
 
       // 先快速检查是否有未同步的删除记录
       final firstBatch = await _db.getUnsyncedDeletedRecordsPaged(
@@ -788,11 +790,11 @@ class SyncService extends UserAwareProvider {
       );
 
       if (firstBatch.isEmpty) {
-        debugPrint('[SyncService] 没有待上传的删除记录，跳过');
+        Log.i('[SyncService] 没有待上传的删除记录，跳过');
         return;
       }
 
-      debugPrint('[SyncService] 检测到 ${firstBatch.length} 条待上传的删除记录，开始处理...');
+      Log.i('[SyncService] 检测到 ${firstBatch.length} 条待上传的删除记录，开始处理...');
 
       // 添加超时保护，最多30秒
       int totalUploaded = await _uploadTableOptimized<DataDeletedRecordEntity>(
@@ -813,12 +815,12 @@ class SyncService extends UserAwareProvider {
       ).timeout(
         const Duration(seconds: 30),
         onTimeout: () {
-          debugPrint('[SyncService] 删除记录上传超时（30秒），终止操作');
+          Log.i('[SyncService] 删除记录上传超时（30秒），终止操作');
           return 0;
         },
       );
 
-      debugPrint('[SyncService] 本地删除记录上传完成，共 $totalUploaded 条');
+      Log.i('[SyncService] 本地删除记录上传完成，共 $totalUploaded 条');
     } catch (e, stackTrace) {
       Log.e('[SyncService] 上传删除记录失败', error: e, stackTrace: stackTrace);
     }
@@ -827,7 +829,7 @@ class SyncService extends UserAwareProvider {
   /// 从服务器下载删除记录并应用
   Future<void> downloadAndApplyDeletions() async {
     try {
-      debugPrint('[SyncService] 开始下载服务器删除记录...');
+      Log.i('[SyncService] 开始下载服务器删除记录...');
 
       final lastSyncTime = await _db.getLastSyncTime(
           _userProvider.userCode!, 'DataDeletedRecord', 'Download');
@@ -841,7 +843,7 @@ class SyncService extends UserAwareProvider {
         );
 
         if (!response.success || response.records.isEmpty) {
-          debugPrint('[SyncService] 无更多服务器删除记录');
+          Log.i('[SyncService] 无更多服务器删除记录');
           break;
         }
 
@@ -849,7 +851,7 @@ class SyncService extends UserAwareProvider {
         await _db.applyServerDeletions(response.records);
         totalApplied += response.records.length;
 
-        debugPrint('[SyncService] 已应用服务器删除记录: ${response.records.length} 条');
+        Log.i('[SyncService] 已应用服务器删除记录: ${response.records.length} 条');
 
         // 找到最新的同步时间
         DateTime? maxUpdateTime;
@@ -877,7 +879,7 @@ class SyncService extends UserAwareProvider {
         }
       }
 
-      debugPrint('[SyncService] 服务器删除记录下载完成，共应用 $totalApplied 条');
+      Log.i('[SyncService] 服务器删除记录下载完成，共应用 $totalApplied 条');
     } catch (e, stackTrace) {
       Log.e('[SyncService] 下载删除记录失败', error: e, stackTrace: stackTrace);
     }
@@ -885,7 +887,7 @@ class SyncService extends UserAwareProvider {
 
   /// 手动触发同步（供UI调用）
   Future<void> triggerSync() async {
-    debugPrint('[SyncService] 手动触发同步');
+    Log.i('[SyncService] 手动触发同步');
     await performSync();
   }
 
@@ -894,10 +896,10 @@ class SyncService extends UserAwareProvider {
     if (tableName != null) {
       _uploadFailureCount
           .removeWhere((key, _) => key.startsWith('$tableName:'));
-      debugPrint('[SyncService] 已清除 $tableName 的失败计数');
+      Log.i('[SyncService] 已清除 $tableName 的失败计数');
     } else {
       _uploadFailureCount.clear();
-      debugPrint('[SyncService] 已清除所有失败计数');
+      Log.i('[SyncService] 已清除所有失败计数');
     }
   }
 
