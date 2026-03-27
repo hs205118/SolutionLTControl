@@ -461,9 +461,7 @@ public class DataSyncController : ApiController
             var uploadRecordUIds = request.Records.Select(r => r.UId).ToList();
             var ids = uploadRecordUIds?.Where(id => !string.IsNullOrEmpty(id)).ToList() ?? new List<string>();
 
-            var existingRecords222 = _dataInspectionRecordService
-           .Query(p=>!p.IsDeleted,o=>o.Id);
-
+            // 修改时间：2026-03-27  修改原因：移除无用的全量查询（existingRecords222），该查询加载所有巡检记录导致大数据量时严重性能劣化
             // 批量查询现有的 Records
             var existingRecords = _dataInspectionRecordService
             .Query(p => p.UId != null && ids.Contains(p.UId), o => o.Id)
@@ -708,12 +706,17 @@ public class DataSyncController : ApiController
         var vData = service.Query(exp, s => s.ServerUpdateTime)?
                  .Take(nMaxQty)?
                     .ToList();
+        // 修改时间：2026-03-27  修改原因：修复HasMore始终为false导致分页下载不完整的问题，并补充LastRecordTime供客户端推进时间游标
+        bool hasMore = vData != null && vData.Count >= nMaxQty;
+        DateTime? lastRecordTime = (vData != null && vData.Count > 0) ? vData.Last().ServerUpdateTime : (DateTime?)null;
         SyncDownloadResponse<TDto> curResponseRet = new SyncDownloadResponse<TDto>()
         {
             Success = true,
             TotalCount = (vData==null)?0: vData.Count,
             Message = "No records found",
-            Data = vData
+            Data = vData,
+            HasMore = hasMore,
+            LastRecordTime = lastRecordTime,
         };
         return ReturnJson(curResponseRet);
     }
