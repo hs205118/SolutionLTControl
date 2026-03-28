@@ -13,7 +13,9 @@ abstract class BaseDataStorage {
   Future<bool> saveRawData(ConnectionData data, UserProvider userProvider);
 
   Future<bool> submitRawDataCollectionData(String strRawDataCollectionDataUId);
-  Future<bool> deleteRawDataCollectionData(String strRawDataCollectionDataUId);
+  // 修改时间：2026-03-28  修改原因：增加userCode参数以支持删除同步
+  Future<bool> deleteRawDataCollectionData(String strRawDataCollectionDataUId,
+      {String? userCode});
   // 数据采集存储
   Future<bool> saveCollectionData(ParsedData data, UserProvider userProvider);
 
@@ -73,13 +75,15 @@ abstract class BaseDataStorage {
     String id,
   );
 
+  // 修改时间：2026-03-28  修改原因：增加userCode参数以支持删除同步
   // 删除测试数据
-  Future<void> deleteTestData(String dataId);
+  Future<void> deleteTestData(String dataId, {String? userCode});
 
   // 删除巡检
-  Future<void> deleteInspection(String inspectionId);
+  Future<void> deleteInspection(String inspectionId, {String? userCode});
 
-  Future<bool> deleteInspectionTestPoint(String testPointId);
+  Future<bool> deleteInspectionTestPoint(String testPointId,
+      {String? userCode});
 
   //Future<void> createTestPoint(String inspectionId, TestPointModel testPoint);
   //Future<void> saveTestPointData(String testPointId, ParsedData data);

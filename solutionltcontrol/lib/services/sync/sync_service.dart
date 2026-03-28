@@ -668,6 +668,25 @@ class SyncService extends UserAwareProvider {
             excludeUids = _getExcludedUids(tableName);
           }
 
+          // 修改时间：2026-03-28  修改原因：修复API静默失败（返回空成功和失败列表）时循环不推进导致死循环的问题
+          // 如果成功和失败列表都为空，说明API调用可能静默失败，跳到下一页避免死循环
+          if (response.successRecordUIds.isEmpty &&
+              response.failedRecordUIds.isEmpty &&
+              records.isNotEmpty) {
+            Log.i('[SyncService] $tableName: API返回空结果（可能是请求失败），跳到下一页');
+
+            // 为本批次所有记录增加失败计数
+            for (final record in records) {
+              final uid = _getRecordUid(record);
+              if (uid != null) {
+                _incrementFailureCount(tableName, uid);
+              }
+            }
+            excludeUids = _getExcludedUids(tableName);
+            page++;
+            continue;
+          }
+
           // 如果本批次全部失败，跳过到下一页
           if (response.successRecordUIds.isEmpty &&
               response.failedRecordUIds.isNotEmpty) {
@@ -711,6 +730,7 @@ class SyncService extends UserAwareProvider {
     }
   }
 
+  // 修改时间：2026-03-28  修改原因：DataDeletedRecordEntity返回recordUid以匹配服务器返回的ID格式，保持失败追踪一致性
   /// 获取记录的 UID
   String? _getRecordUid<T>(T record) {
     if (record is DataCollectionRecordEntity) {
@@ -720,7 +740,7 @@ class SyncService extends UserAwareProvider {
     } else if (record is DataInspectionRecordEntity) {
       return record.uid;
     } else if (record is DataDeletedRecordEntity) {
-      return record.uid;
+      return record.recordUid;
     }
     return null;
   }

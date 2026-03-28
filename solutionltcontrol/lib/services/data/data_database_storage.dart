@@ -112,10 +112,12 @@ class DatabaseDataStorage implements BaseDataStorage {
         strRawDataCollectionDataUId, 1);
   }
 
+  // 修改时间：2026-03-28  修改原因：传递userCode以确保删除操作能同步到服务器
   @override
-  Future<bool> deleteRawDataCollectionData(
-      String strRawDataCollectionDataUId) async {
-    return await _db.deleteRawDataCollectionData(strRawDataCollectionDataUId);
+  Future<bool> deleteRawDataCollectionData(String strRawDataCollectionDataUId,
+      {String? userCode}) async {
+    return await _db.deleteRawDataCollectionData(strRawDataCollectionDataUId,
+        userCode: userCode);
   }
 
   @override
@@ -476,30 +478,51 @@ class DatabaseDataStorage implements BaseDataStorage {
     }
   }
 
+  // 修改时间：2026-03-28  修改原因：增加DataDeletedRecord记录以支持删除同步
   // 删除测试数据
   @override
-  Future<void> deleteTestData(String dataId) async {
+  Future<void> deleteTestData(String dataId, {String? userCode}) async {
     try {
-      await _db.delete(
-        'DataInspectionPacket',
-        where: 'uid = ?',
-        whereArgs: [dataId],
-      );
+      final db = await _db.database;
+      await db.transaction((txn) async {
+        final now = DateTime.now().toIso8601String();
+        if (userCode != null) {
+          await txn.insert('DataDeletedRecord', {
+            'uid': const Uuid().v4(),
+            'recordUid': dataId,
+            'tableName': 'DataInspectionPacket',
+            'userCode': userCode,
+            'syncStatus': 0,
+            'createDateTime': now,
+            'updateDateTime': now,
+            'isDeleted': 0,
+            'version': 1,
+          });
+        }
+        await txn.delete(
+          'DataInspectionPacket',
+          where: 'uid = ?',
+          whereArgs: [dataId],
+        );
+      });
     } catch (e) {
       debugPrint("删除测试数据失败: $e");
       throw Exception("删除测试数据失败: $e");
     }
   }
 
+  // 修改时间：2026-03-28  修改原因：增加DataDeletedRecord记录以支持巡检删除同步到服务器
   // 删除巡检（包括相关的测试点和测试数据）
   @override
-  Future<void> deleteInspection(String inspectionId) async {
+  Future<void> deleteInspection(String inspectionId, {String? userCode}) async {
     try {
       await _lock.synchronized(() async {
         final db = await _db.database;
 
         // 开始事务
         await db.transaction((txn) async {
+          final now = DateTime.now().toIso8601String();
+
           // 1. 先获取所有测试点
           final testPoints = await txn.query(
             'DataInspectionPoint',
@@ -512,6 +535,47 @@ class DatabaseDataStorage implements BaseDataStorage {
           if (testPoints.isNotEmpty) {
             final pointUids =
                 testPoints.map((p) => p['uid'] as String).toList();
+
+            // 记录 Packet 的删除
+            if (userCode != null) {
+              final packetPlaceholders =
+                  List.filled(pointUids.length, '?').join(',');
+              final packets = await txn.query(
+                'DataInspectionPacket',
+                columns: ['uid'],
+                where: 'dataInspectionPointUId IN ($packetPlaceholders)',
+                whereArgs: pointUids,
+              );
+              for (var packet in packets) {
+                await txn.insert('DataDeletedRecord', {
+                  'uid': const Uuid().v4(),
+                  'recordUid': packet['uid'],
+                  'tableName': 'DataInspectionPacket',
+                  'userCode': userCode,
+                  'syncStatus': 0,
+                  'createDateTime': now,
+                  'updateDateTime': now,
+                  'isDeleted': 0,
+                  'version': 1,
+                });
+              }
+
+              // 记录 Point 的删除
+              for (var point in testPoints) {
+                await txn.insert('DataDeletedRecord', {
+                  'uid': const Uuid().v4(),
+                  'recordUid': point['uid'],
+                  'tableName': 'DataInspectionPoint',
+                  'userCode': userCode,
+                  'syncStatus': 0,
+                  'createDateTime': now,
+                  'updateDateTime': now,
+                  'isDeleted': 0,
+                  'version': 1,
+                });
+              }
+            }
+
             final placeholders = List.filled(pointUids.length, '?').join(',');
             await txn.delete(
               'DataInspectionPacket',
@@ -520,14 +584,29 @@ class DatabaseDataStorage implements BaseDataStorage {
             );
           }
 
-          // 3. 删除所有测试点
+          // 3. 记录巡检记录的删除
+          if (userCode != null) {
+            await txn.insert('DataDeletedRecord', {
+              'uid': const Uuid().v4(),
+              'recordUid': inspectionId,
+              'tableName': 'DataInspectionRecord',
+              'userCode': userCode,
+              'syncStatus': 0,
+              'createDateTime': now,
+              'updateDateTime': now,
+              'isDeleted': 0,
+              'version': 1,
+            });
+          }
+
+          // 4. 删除所有测试点
           await txn.delete(
             'DataInspectionPoint',
             where: 'dataInspectionRecordUId = ?',
             whereArgs: [inspectionId],
           );
 
-          // 4. 删除巡检记录
+          // 5. 删除巡检记录
           await txn.delete(
             'DataInspectionRecord',
             where: 'uid = ?',
@@ -541,14 +620,55 @@ class DatabaseDataStorage implements BaseDataStorage {
     }
   }
 
+  // 修改时间：2026-03-28  修改原因：增加DataDeletedRecord记录以支持测试点删除同步
   @override
-  Future<bool> deleteInspectionTestPoint(String testPointId) async {
+  Future<bool> deleteInspectionTestPoint(String testPointId,
+      {String? userCode}) async {
     try {
       await _lock.synchronized(() async {
         final db = await _db.database;
 
         // 开始事务
         await db.transaction((txn) async {
+          final now = DateTime.now().toIso8601String();
+
+          // 记录删除操作
+          if (userCode != null) {
+            // 记录 Packet 的删除
+            final packets = await txn.query(
+              'DataInspectionPacket',
+              columns: ['uid'],
+              where: 'dataInspectionPointUId = ?',
+              whereArgs: [testPointId],
+            );
+            for (var packet in packets) {
+              await txn.insert('DataDeletedRecord', {
+                'uid': const Uuid().v4(),
+                'recordUid': packet['uid'],
+                'tableName': 'DataInspectionPacket',
+                'userCode': userCode,
+                'syncStatus': 0,
+                'createDateTime': now,
+                'updateDateTime': now,
+                'isDeleted': 0,
+                'version': 1,
+              });
+            }
+
+            // 记录 Point 的删除
+            await txn.insert('DataDeletedRecord', {
+              'uid': const Uuid().v4(),
+              'recordUid': testPointId,
+              'tableName': 'DataInspectionPoint',
+              'userCode': userCode,
+              'syncStatus': 0,
+              'createDateTime': now,
+              'updateDateTime': now,
+              'isDeleted': 0,
+              'version': 1,
+            });
+          }
+
           // 1. 删除所有测试数据
           await txn.delete(
             'DataInspectionPacket',

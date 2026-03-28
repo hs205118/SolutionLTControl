@@ -382,23 +382,27 @@ class SimpleDataProcessor extends ChangeNotifier {
     await storage.createTestData(testPointId, receiveTime, value, id);
   }
 
+  // 修改时间：2026-03-28  修改原因：传递userCode以确保删除操作能同步到服务器
   // 删除测试数据
   Future<void> deleteTestData(String dataId) async {
-    await storage.deleteTestData(dataId);
+    await storage.deleteTestData(dataId, userCode: userProvider.userCode);
   }
 
   Future<void> deleteRawCollectionData(String collectionId) async {
-    await storage.deleteRawDataCollectionData(collectionId);
+    await storage.deleteRawDataCollectionData(collectionId,
+        userCode: userProvider.userCode);
   }
 
   // 删除巡检
   Future<void> deleteInspection(String inspectionId) async {
-    await storage.deleteInspection(inspectionId);
+    await storage.deleteInspection(inspectionId,
+        userCode: userProvider.userCode);
   }
 
   //删除巡检测试点
   Future<bool> deleteInspectionTestPoint(String testPointId) async {
-    return await storage.deleteInspectionTestPoint(testPointId);
+    return await storage.deleteInspectionTestPoint(testPointId,
+        userCode: userProvider.userCode);
   }
 
   @override
