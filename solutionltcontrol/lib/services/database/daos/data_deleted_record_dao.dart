@@ -78,10 +78,11 @@ mixin DataDeletedRecordDaoMixin on DatabaseBase
         'syncStatus = 0 AND (userCode = ? OR userCode IS NULL)';
     List<dynamic> whereArgs = [userCode];
 
+    // 修改时间：2026-03-28  修改原因：排除条件改用recordUid字段，与服务器返回的失败ID（即目标记录UID）保持一致
     // 排除失败多次的记录
     if (excludeUids.isNotEmpty) {
       final placeholders = List.filled(excludeUids.length, '?').join(',');
-      whereClause = '$whereClause AND uid NOT IN ($placeholders)';
+      whereClause = '$whereClause AND recordUid NOT IN ($placeholders)';
       whereArgs.addAll(excludeUids);
     }
 
