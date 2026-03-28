@@ -146,6 +146,7 @@ public class DataSyncController : ApiController
     }
 
     #region 执行一个删除操作
+    // 修改时间：2026-03-28  修改原因：修复已软删除的记录被误报为失败的问题，将已删除记录视为成功
     private void ExecuteDelete<T>(IServiceBaseCommon<T> serviceDelete, SyncUploadResponse curResponse
         ,List<string> curExecuteIds)
         where T: BaseSyncDto
@@ -164,7 +165,16 @@ public class DataSyncController : ApiController
             }
         }
 
-        var curIdsToDelete = existingRecords.Select(r => r.UId).ToList();
+        // 分离已软删除的记录和未删除的记录
+        var alreadyDeletedIds = existingRecords.Where(r => r.IsDeleted).Select(r => r.UId).ToList();
+        var curIdsToDelete = existingRecords.Where(r => !r.IsDeleted).Select(r => r.UId).ToList();
+
+        // 已软删除的记录直接标记为成功
+        foreach (var curId in alreadyDeletedIds)
+        {
+            curResponse.SuccessRecordUIds.Add(new SyncUploadResponseId(curId, 0, ""));
+        }
+
         if(curIdsToDelete.Count == 0)
         {
             //没有需要删除的，直接返回
