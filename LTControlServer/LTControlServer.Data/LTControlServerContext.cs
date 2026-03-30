@@ -73,6 +73,9 @@ namespace LTControlServer.Data
             modelBuilder.Configurations.Add(new DataInspectionPacketConfig());
             modelBuilder.Configurations.Add(new SyncLogConfig());
 
+            // 修改时间：2026-03-30  修改原因：注册错误日志表配置
+            modelBuilder.Configurations.Add(new ErrorLogConfig());
+
 
 
         }

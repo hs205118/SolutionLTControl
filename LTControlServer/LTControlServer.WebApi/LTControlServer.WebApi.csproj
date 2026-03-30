@@ -256,6 +256,7 @@
     <Compile Include="Controllers\AccessBaseController.cs" />
     <Compile Include="Controllers\ApiBaseController.cs" />
     <Compile Include="Controllers\DataController.cs" />
+    <Compile Include="Controllers\ErrorLogController.cs" />
     <Compile Include="Controllers\AuthController.cs" />
     <Compile Include="Controllers\DataSyncController.cs" />
     <Compile Include="Controllers\JwtAuthHandler.cs" />
