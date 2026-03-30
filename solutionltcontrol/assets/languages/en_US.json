@@ -820,5 +820,15 @@
     "enable_mock_device_desc": "Enable mock device",
     "word_export.signature.tester": "Tester",
     "word_export.signature.reviewer": "Reviewer",
-    "word_export.signature.checker": "Checker"
+    "word_export.signature.checker": "Checker",
+
+    "page_error_log_upload":"error log upload translations",
+    "upload_log.upload_to_server": "Upload to Server",
+    "upload_log.title": "Upload Log File",
+    "upload_log.confirm_message": "Are you sure to upload to the server? This upload only sends the log file to help us better analyze the error. No personal data will be involved.",
+    "upload_log.remark_label": "Additional Notes",
+    "upload_log.remark_hint": "Please describe the issue or provide additional information (optional)",
+    "upload_log.uploading": "Uploading...",
+    "upload_log.success": "Log uploaded successfully, thank you for your feedback!",
+    "upload_log.failed": "Upload failed"
 }

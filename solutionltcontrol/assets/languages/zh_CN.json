@@ -812,6 +812,16 @@
     "status": "状态",
     "word_export.signature.tester": "测试",
     "word_export.signature.reviewer": "审核",
-    "word_export.signature.checker": "复核"
+    "word_export.signature.checker": "复核",
+
+    "page_error_log_upload":"error log upload translations",
+    "upload_log.upload_to_server": "上传到服务器",
+    "upload_log.title": "上传日志文件",
+    "upload_log.confirm_message": "确认是否上传到服务器？当前上传只是上传该日志文件帮助我们更好分析错误原因，不会涉及个人数据。",
+    "upload_log.remark_label": "补充说明",
+    "upload_log.remark_hint": "请输入您遇到的问题或其他补充信息（可选）",
+    "upload_log.uploading": "正在上传...",
+    "upload_log.success": "日志上传成功，感谢您的反馈！",
+    "upload_log.failed": "上传失败"
 
 }
