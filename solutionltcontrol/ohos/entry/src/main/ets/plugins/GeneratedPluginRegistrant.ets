@@ -1,4 +1,5 @@
 import { FlutterEngine, Log } from '@ohos/flutter_ohos';
+import FlutterBluePlusOhosPlugin from 'flutter_blue_plus_ohos';
 import FileSelectorOhosPlugin from 'file_selector_ohos';
 import ImagePickerPlugin from 'image_picker_ohos';
 import PathProviderPlugin from 'path_provider_ohos';
@@ -9,7 +10,6 @@ import SqflitePlugin from 'sqflite';
 import FilePickerPlugin from 'file_picker_ohos';
 import GeocodingOhosPlugin from 'geocoding_ohos';
 import GeolocatorOhosPlugin from 'flutter_geolocator_ohos';
-import FlutterBluePlusOhosPlugin from 'flutter_blue_plus_ohos';
 
 /**
  * Generated file. Do not edit.
@@ -23,6 +23,7 @@ export class GeneratedPluginRegistrant {
 
   static registerWith(flutterEngine: FlutterEngine) {
     try {
+      flutterEngine.getPlugins()?.add(new FlutterBluePlusOhosPlugin());
       flutterEngine.getPlugins()?.add(new FileSelectorOhosPlugin());
       flutterEngine.getPlugins()?.add(new ImagePickerPlugin());
       flutterEngine.getPlugins()?.add(new PathProviderPlugin());
@@ -33,7 +34,6 @@ export class GeneratedPluginRegistrant {
       flutterEngine.getPlugins()?.add(new FilePickerPlugin());
       flutterEngine.getPlugins()?.add(new GeocodingOhosPlugin());
       flutterEngine.getPlugins()?.add(new GeolocatorOhosPlugin());
-      flutterEngine.getPlugins()?.add(new FlutterBluePlusOhosPlugin());
     } catch (e) {
       Log.e(
         TAG,
