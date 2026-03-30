@@ -115,6 +115,7 @@
     <Compile Include="Config\RoleMenuConfig.cs" />
     <Compile Include="Config\SettingConfigConfig.cs" />
     <Compile Include="Config\SyncLogConfig.cs" />
+    <Compile Include="Config\ErrorLogConfig.cs" />
     <Compile Include="Config\UserConfig.cs" />
     <Compile Include="Config\UserRoleConfig.cs" />
     <Compile Include="InitData.cs" />

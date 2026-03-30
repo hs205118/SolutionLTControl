@@ -79,6 +79,10 @@ namespace LTControlServer.Service
 
             Mapper.CreateMap<SyncLogEntity, SyncLogDto>();
             Mapper.CreateMap<SyncLogDto, SyncLogEntity>();
+
+            // 修改时间：2026-03-30  修改原因：新增错误日志实体的AutoMapper映射
+            Mapper.CreateMap<ErrorLogEntity, ErrorLogDto>();
+            Mapper.CreateMap<ErrorLogDto, ErrorLogEntity>();
         }
     }
 }

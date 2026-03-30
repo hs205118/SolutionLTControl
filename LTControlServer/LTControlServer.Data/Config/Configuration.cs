@@ -39,6 +39,9 @@ namespace LTControlServer.Data
 
         protected override void Seed(LTControlServerContext context)
         {
+            // 修改时间：2026-03-31  修改原因：增量添加错误日志管理菜单，已部署环境动态补充，幂等安全
+            SeedErrorLogMenu(context);
+
             {
                 DbSet<UserEntity> set = context.Set<UserEntity>();
                 int nCount = set.Count();
@@ -394,6 +397,81 @@ namespace LTControlServer.Data
         }
 
 #region Private
+
+        // 修改时间：2026-03-31  修改原因：新增幂等方法，为已部署环境动态补充错误日志管理菜单
+        /// <summary>
+        /// 增量添加错误日志管理菜单（幂等：仅在菜单不存在时添加，防止重复执行）
+        /// </summary>
+// 修改时间：2026-03-31  修改原因：改为创建独立"日志文件"一级菜单，原"日志查看"父菜单在部分环境下不存在
+        private void SeedErrorLogMenu(LTControlServerContext context)
+        {
+            const string menuUrl = "/Adm/ErrorLog/Index";
+            const string parentMenuName = "日志文件";
+            const string childMenuName = "日志文件";
+
+            // 仅对已有数据的环境运行增量迁移，新环境由完整 Seed 负责，避免 Id 序号冲突
+            if (!context.Set<UserEntity>().Any())
+            {
+                return;
+            }
+
+            // 检查子菜单是否已存在，已存在则跳过，防止重复添加
+            bool exists = context.Set<MenuEntity>().Any(m => m.Url == menuUrl);
+            if (exists)
+            {
+                return;
+            }
+
+            // 查找或创建"日志文件"一级菜单
+            var logParent = context.Set<MenuEntity>()
+                .FirstOrDefault(m => m.Name == parentMenuName && m.Type == 1);
+            if (logParent == null)
+            {
+                // 取现有一级菜单的最大 Order，新菜单排在末尾
+                int maxLevel1Order = context.Set<MenuEntity>()
+                    .Where(m => m.Type == 1)
+                    .Select(m => (int?)m.Order)
+                    .Max() ?? 0;
+
+                logParent = new MenuEntity
+                {
+                    ParentId = 0,
+                    Name = parentMenuName,
+                    Url = "#",
+                    Type = 1,
+                    CreateDateTime = DateTime.Now,
+                    Order = maxLevel1Order + 1
+                };
+                context.Set<MenuEntity>().Add(logParent);
+                context.SaveChanges(); // 保存以获取自动生成的 Id
+
+                // 为管理员角色（RoleId=1）绑定一级菜单权限
+                context.Set<RoleMenuEntity>().Add(new RoleMenuEntity { RoleId = 1, MenuId = logParent.Id });
+                context.SaveChanges();
+            }
+
+            // 在"日志文件"一级菜单下添加"日志文件"子菜单
+            var errorLogMenu = new MenuEntity
+            {
+                ParentId = logParent.Id,
+                Name = childMenuName,
+                Url = menuUrl,
+                Type = 2,
+                CreateDateTime = DateTime.Now,
+                Order = 1
+            };
+            context.Set<MenuEntity>().Add(errorLogMenu);
+            context.SaveChanges(); // 保存以获取自动生成的 Id
+
+            // 为管理员角色（RoleId=1）绑定子菜单权限
+            bool roleMenuExists = context.Set<RoleMenuEntity>()
+                .Any(rm => rm.RoleId == 1 && rm.MenuId == errorLogMenu.Id);
+            if (!roleMenuExists)
+            {
+                context.Set<RoleMenuEntity>().Add(new RoleMenuEntity { RoleId = 1, MenuId = errorLogMenu.Id });
+                context.SaveChanges();
+            }
+        }
 
         /// <summary>
         /// 获取菜单的基础按钮

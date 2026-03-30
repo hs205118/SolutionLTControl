@@ -106,6 +106,7 @@
     <Compile Include="Abstracts\EmailPoolService.cs" />
     <Compile Include="Abstracts\EmailPoolService.Partial.cs" />
     <Compile Include="Abstracts\EmailReceiverService.Partial.cs" />
+    <Compile Include="Abstracts\ErrorLogService.cs" />
     <Compile Include="Abstracts\IAppService.cs" />
     <Compile Include="Abstracts\IDataCollectionPacketService.cs" />
     <Compile Include="Abstracts\IDataCollectionRecordService.cs" />
@@ -114,6 +115,7 @@
     <Compile Include="Abstracts\IDataInspectionRecordService.cs" />
     <Compile Include="Abstracts\IEmailPoolService.Partial.cs" />
     <Compile Include="Abstracts\IEmailReceiverService.Partial.cs" />
+    <Compile Include="Abstracts\IErrorLogService.cs" />
     <Compile Include="Abstracts\ILanguageService.cs" />
     <Compile Include="Abstracts\ILoginLogService.Partial.cs" />
     <Compile Include="Abstracts\IMenuService.Partial.cs" />
@@ -169,6 +171,7 @@
     <Compile Include="Dto\DeletedRecordDto.cs" />
     <Compile Include="Dto\EmailPoolDto.cs" />
     <Compile Include="Dto\EmailReceiverDto.cs" />
+    <Compile Include="Dto\ErrorLogDto.cs" />
     <Compile Include="Dto\LanguageDto.cs" />
     <Compile Include="Dto\LoginLogDto.cs" />
     <Compile Include="Dto\MenuDto.cs" />

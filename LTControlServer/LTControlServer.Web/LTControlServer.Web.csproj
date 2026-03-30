@@ -643,6 +643,7 @@
     <Compile Include="Areas\Adm\Controllers\ControlController.cs" />
     <Compile Include="Areas\Adm\Controllers\DemoController.cs" />
     <Compile Include="Areas\Adm\Controllers\EmailController.cs" />
+    <Compile Include="Areas\Adm\Controllers\ErrorLogController.cs" />
     <Compile Include="Areas\Adm\Controllers\LanguageController.cs" />
     <Compile Include="Areas\Adm\Controllers\LoginlogController.cs" />
     <Compile Include="Areas\Adm\Controllers\MenuController.cs" />
@@ -689,6 +690,7 @@
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
     <Content Include="Areas\Adm\Views\Control\Welcome.cshtml" />
+    <Content Include="Areas\Adm\Views\ErrorLog\Index.cshtml" />
     <Content Include="Areas\Adm\Views\User\Authen.cshtml" />
     <Content Include="Areas\Adm\Views\Role\AuthMenus.cshtml" />
     <Content Include="Config\AliPay.config">

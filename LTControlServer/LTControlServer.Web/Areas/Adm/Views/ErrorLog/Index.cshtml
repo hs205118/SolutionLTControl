@@ -1,0 +1,222 @@
+﻿@*修改时间：2026-03-30  修改原因：新增错误日志管理页面，支持查看、下载、标记处理和过滤功能*@
+@using System.Text
+@using LTControlServer.Service.Dto
+
+@{
+    Layout = "/Areas/Adm/Views/Shared/_Layout_Body.cshtml";
+}
+@section StylesBefore{
+    @Styles.Render("~/Template/Admin/LTControlServer/Css/DataTable")
+    <style>
+        .badge-processed { background-color: #5cb85c; color: white; padding: 3px 8px; border-radius: 3px; font-size: 12px; }
+        .badge-unprocessed { background-color: #f0ad4e; color: white; padding: 3px 8px; border-radius: 3px; font-size: 12px; }
+        .remark-cell { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .remark-cell:hover { white-space: normal; overflow: visible; }
+    </style>
+}
+@section Scripts{
+    @Scripts.Render("~/JS/Admin/LTControlServer/DataTable")
+    <script>
+        var grid = null;
+        function reload() {
+            $("#go_search").trigger("click");
+        }
+
+        $(function () {
+            var cols = [
+                { data: "Id", orderable: false },
+                {
+                    data: function (e) {
+                        return '<a href="/Adm/ErrorLog/Download?id=' + e.Id + '" target="_blank">'
+                            + e.FileName + '</a>';
+                    }, name: "FileName", orderable: true
+                },
+                {
+                    data: function (e) {
+                        if (e.FileSize > 1048576) {
+                            return (e.FileSize / 1048576).toFixed(2) + ' MB';
+                        } else if (e.FileSize > 1024) {
+                            return (e.FileSize / 1024).toFixed(2) + ' KB';
+                        }
+                        return e.FileSize + ' B';
+                    }, name: "FileSize", orderable: true
+                },
+                {
+                    data: function (e) {
+                        return '<div class="remark-cell" title="' + (e.Remark || '') + '">' + (e.Remark || '-') + '</div>';
+                    }, name: "Remark", orderable: false
+                },
+                {
+                    data: function (e) {
+                        return e.UploadTime.toString().getDate();
+                    }, name: "UploadTime", orderable: true
+                },
+                {
+                    data: function (e) {
+                        if (e.IsProcessed) {
+                            return '<span class="badge-processed">已处理</span>';
+                        }
+                        return '<span class="badge-unprocessed">待处理</span>';
+                    }, name: "IsProcessed", orderable: true
+                },
+                {
+                    data: function (e) {
+                        if (e.ProcessedTime) {
+                            return e.ProcessedTime.toString().getDate();
+                        }
+                        return '-';
+                    }, name: "ProcessedTime", orderable: true
+                },
+                {
+                    data: function (e) {
+                        return '<div class="remark-cell" title="' + (e.ProcessedRemark || '') + '">' + (e.ProcessedRemark || '-') + '</div>';
+                    }, name: "ProcessedRemark", orderable: false
+                },
+                {
+                    data: function (e) {
+                        var html = '<a href="/Adm/ErrorLog/Download?id=' + e.Id + '" class="btn btn-xs btn-info" target="_blank"><i class="fa fa-download"></i> 下载</a> ';
+                        if (!e.IsProcessed) {
+                            html += '<button class="btn btn-xs btn-success btn-mark-processed" data-id="' + e.Id + '"><i class="fa fa-check"></i> 标记已处理</button>';
+                        } else {
+                            html += '<button class="btn btn-xs btn-warning btn-mark-unprocessed" data-id="' + e.Id + '"><i class="fa fa-undo"></i> 取消处理</button>';
+                        }
+                        return html;
+                    }, orderable: false
+                }
+            ];
+            var config = {
+                id: "table_server",
+                url: "@Html.Raw(Url.Action("GetList", @ViewContext.RouteData.Values))",
+                columns: cols
+            };
+
+            // 添加过滤参数
+            var originalUrl = config.url;
+            function getFilteredUrl() {
+                var filterStatus = $("#filterStatus").val();
+                var url = originalUrl;
+                if (filterStatus) {
+                    url += (url.indexOf('?') > -1 ? '&' : '?') + 'filterStatus=' + filterStatus;
+                }
+                return url;
+            }
+
+            grid = new LTControlServer.grid(config);
+            grid.load();
+
+            $(".box-refresh").click(function () {
+                config.url = getFilteredUrl();
+                grid.reload();
+            });
+
+            // 过滤按钮
+            $("#go_filter").click(function () {
+                config.url = getFilteredUrl();
+                grid.reload();
+            });
+
+            // 标记已处理
+            $(document).on("click", ".btn-mark-processed", function () {
+                var id = $(this).data("id");
+                var remark = prompt("请输入处理备注（可选）：", "");
+                if (remark === null) return; // 用户取消
+
+                $.ajax({
+                    url: "/Adm/ErrorLog/MarkProcessed",
+                    type: "POST",
+                    data: { id: id, processedRemark: remark },
+                    success: function (res) {
+                        if (res.flag) {
+                            grid.reload();
+                        } else {
+                            alert(res.msg || "操作失败");
+                        }
+                    },
+                    error: function () {
+                        alert("请求失败");
+                    }
+                });
+            });
+
+            // 取消处理标记
+            $(document).on("click", ".btn-mark-unprocessed", function () {
+                var id = $(this).data("id");
+                if (!confirm("确定取消已处理标记？")) return;
+
+                $.ajax({
+                    url: "/Adm/ErrorLog/MarkUnprocessed",
+                    type: "POST",
+                    data: { id: id },
+                    success: function (res) {
+                        if (res.flag) {
+                            grid.reload();
+                        } else {
+                            alert(res.msg || "操作失败");
+                        }
+                    },
+                    error: function () {
+                        alert("请求失败");
+                    }
+                });
+            });
+        });
+    </script>
+}
+<div class="row">
+    <div class="col-lg-12">
+        <div class="hidden" id="hidden_filter">
+            <div class="row" style="margin-right:0;">
+                <form class="form-inline" role="form">
+                    <div class="form-group">
+                        <label class="sr-only" for="keywords">关键字</label>
+                        <input type="text" class="form-control" id="keywords" name="keywords" placeholder="文件名/备注" maxlength="50" />
+                    </div>
+                    <div class="form-group" style="margin-left: 10px;">
+                        <select class="form-control" id="filterStatus" name="filterStatus">
+                            <option value="">全部</option>
+                            <option value="unprocessed">待处理</option>
+                            <option value="processed">已处理</option>
+                        </select>
+                    </div>
+                    <button type="button" class="btn btn-success" name="go_search" id="go_filter" style="margin-left: 10px;">搜索</button>
+                </form>
+            </div>
+        </div>
+        <section class="panel">
+            <header class="panel-heading" style="margin-bottom: 10px;">
+                <strong>错误日志管理</strong>
+                <span class="tools pull-left">
+                    @if (ViewBag.MyButtons != null)
+                    {
+                        List<MenuDto> btns = ViewBag.MyButtons;
+                        StringBuilder sb = new StringBuilder();
+                        foreach (var btn in btns)
+                        {
+                            sb.AppendFormat("<button type=\"button\" class=\"btn btn-success m-b-10\" onclick=\"LTControlServer.goAction(this,  '{0}', '{1}','{2}', '{3}',grid)\">{4}</button>&nbsp;&nbsp;", ViewContext.RouteData.Values["moudleId"], btn.ParentId, btn.Id, btn.Url, btn.Name);
+                        }
+                        @(new MvcHtmlString(sb.ToString()))
+                    }
+                </span>
+                <span class="tools pull-right">
+                    <a class="fa fa-repeat box-refresh" href="javascript:;"></a>
+                    <a class="t-close fa fa-times" href="javascript:;"></a>
+                </span>
+            </header>
+            <table id="table_server" class="table responsive-data-table data-table table-hover">
+                <thead>
+                    <tr>
+                        <th style="width: 40px;">选择</th>
+                        <th>文件名</th>
+                        <th>文件大小</th>
+                        <th>用户备注</th>
+                        <th>上传时间</th>
+                        <th>状态</th>
+                        <th>处理时间</th>
+                        <th>处理备注</th>
+                        <th style="width: 180px;">操作</th>
+                    </tr>
+                </thead>
+            </table>
+        </section>
+    </div>
+</div>
