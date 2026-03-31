@@ -8,8 +8,8 @@ class AppConfig {
   //这个地址是固定的，不管任何用户这个地址都相同，不然没法登录
   static const String _urlServerKey = 'url_server';
   //String _urlServer = 'http://localhost:37297';
-  String _urlServer = 'http://8.148.231.141:6688';
-  //String _urlServer = 'http://meterhelper.cn';
+  //String _urlServer = 'http://8.148.231.141:6688';
+  String _urlServer = 'http://meterhelper.cn';
   String get urlServer => _urlServer;
   Future<void> setUrlServer(String url) async {
     _urlServer = url;

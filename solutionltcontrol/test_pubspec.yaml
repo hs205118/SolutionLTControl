@@ -1,0 +1,13 @@
+name: test_ohos_packages
+environment:
+  sdk: ">=3.6.2 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+    
+  # 测试第一个包
+  permission_handler: ^11.0.1
+  permission_handler_ohos:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_permission_handler.git
