@@ -1,6 +1,6 @@
 {
   "app": {
-    "bundleName": "com.example.solutionltcontrol",
+    "bundleName": "cn.meterhelper.solutionltcontrol",
     "vendor": "meterhelper",
     "versionCode": 1000004,
     "versionName": "1.0.7(7)",
