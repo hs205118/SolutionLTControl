@@ -43,3 +43,9 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# 修改时间：2026-03-31  修改原因：忽略 AGC 签名相关的敏感文件，避免密钥泄漏
+sign-keystore.jks
+sign.zip
+upload_certificate.pem
+upload-keystore.jks
