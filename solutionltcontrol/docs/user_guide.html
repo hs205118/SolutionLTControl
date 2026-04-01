@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meter Helper - 用户使用说明 / User Guide</title>
+  <style>
+    :root { --primary: #1565C0; --accent: #0288D1; --bg: #FAFAFA; --card: #FFFFFF; --text: #212121; --muted: #757575; --border: #E0E0E0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans SC", sans-serif; background: var(--bg); color: var(--text); line-height: 1.7; }
+    .container { max-width: 960px; margin: 0 auto; padding: 24px 20px; }
+    h1 { font-size: 2em; color: var(--primary); border-bottom: 3px solid var(--primary); padding-bottom: 12px; margin: 32px 0 16px; }
+    h2 { font-size: 1.5em; color: var(--primary); margin: 28px 0 12px; border-left: 4px solid var(--accent); padding-left: 12px; }
+    h3 { font-size: 1.2em; color: var(--text); margin: 20px 0 8px; }
+    p { margin: 8px 0; }
+    ul, ol { margin: 8px 0 8px 24px; }
+    li { margin: 4px 0; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+    th, td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; }
+    th { background: var(--primary); color: #fff; }
+    .lang-en { color: var(--muted); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin: 12px 0; }
+    .note { background: #FFF8E1; border-left: 4px solid #FFC107; padding: 12px 16px; margin: 12px 0; border-radius: 4px; }
+    .warn { background: #FBE9E7; border-left: 4px solid #F44336; padding: 12px 16px; margin: 12px 0; border-radius: 4px; }
+    .cover { text-align: center; padding: 48px 20px; background: linear-gradient(135deg, #1565C0, #0288D1); color: #fff; border-radius: 12px; margin-bottom: 32px; }
+    .cover h1 { color: #fff; border: none; margin: 0; font-size: 2.5em; }
+    .cover p { color: rgba(255,255,255,0.85); font-size: 1.1em; margin-top: 8px; }
+    .toc { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 20px 24px; margin: 20px 0; }
+    .toc a { color: var(--accent); text-decoration: none; }
+    .toc a:hover { text-decoration: underline; }
+    .toc ul { list-style: none; margin-left: 0; }
+    .toc li { padding: 4px 0; }
+    .toc li::before { content: "→ "; color: var(--accent); }
+    @media (max-width: 640px) { .container { padding: 12px; } h1 { font-size: 1.5em; } h2 { font-size: 1.2em; } }
+  </style>
+</head>
+<body>
+<div class="container">
+
+<!-- ==================== 封面 ==================== -->
+<div class="cover">
+  <h1>Meter Helper</h1>
+  <p>便携式仪表数据采集与巡检管理系统</p>
+  <p class="lang-en">Portable Meter Data Collection &amp; Inspection Management System</p>
+  <p style="margin-top:16px; font-size:0.9em;">版本 Version 1.0.8 &nbsp;|&nbsp; 2026</p>
+</div>
+
+<!-- 摘要 -->
+<div class="card">
+  <p><strong>【中文】</strong>Meter Helper 是一款多平台仪表数据采集与巡检管理应用。支持通过蓝牙低功耗（BLE）连接各类便携式检测仪器，实时采集转速、温度、湿度等测量数据，提供数据巡检、报告生成、数据同步、多语言及多主题切换等功能。适用于工业设备巡检、现场数据采集等场景。</p>
+  <p class="lang-en"><strong>【English】</strong>Meter Helper is a multi-platform meter data collection and inspection management application. It connects to various portable measurement instruments via Bluetooth Low Energy (BLE) to capture real-time readings such as RPM, temperature, and moisture levels. Features include data inspection workflows, report generation, cloud synchronization, multi-language and theme support. Ideal for industrial equipment inspection and on-site data collection.</p>
+</div>
+
+<!-- 目录 -->
+<div class="toc">
+  <h2 style="border:none; margin:0 0 12px; padding:0;">目录 / Table of Contents</h2>
+  <ul>
+    <li><a href="#sec1">一、运行环境 / System Requirements</a></li>
+    <li><a href="#sec2">二、安装与启动 / Installation &amp; Startup</a></li>
+    <li><a href="#sec3">三、界面总览 / UI Overview</a></li>
+    <li><a href="#sec4">四、核心功能说明 / Core Features</a></li>
+    <li><a href="#sec5">五、常见问题与故障排查 / FAQ &amp; Troubleshooting</a></li>
+    <li><a href="#sec6">六、注意事项与使用建议 / Notes &amp; Best Practices</a></li>
+    <li><a href="#sec7">七、联系方式与技术支持 / Contact &amp; Support</a></li>
+  </ul>
+</div>
+
+<!-- ==================== 一、运行环境 ==================== -->
+<h1 id="sec1">一、运行环境 / System Requirements</h1>
+
+<p><strong>【中文】</strong>Meter Helper 支持以下平台运行：</p>
+<p class="lang-en"><strong>【English】</strong>Meter Helper runs on the following platforms:</p>
+
+<table>
+  <tr><th>平台 / Platform</th><th>最低版本 / Minimum Version</th><th>备注 / Notes</th></tr>
+  <tr><td>Android</td><td>Android 5.0 (API 21)+</td><td>需支持蓝牙 4.0 BLE / BLE 4.0 required</td></tr>
+  <tr><td>iOS</td><td>iOS 12.0+</td><td>需支持蓝牙 4.0 BLE / BLE 4.0 required</td></tr>
+  <tr><td>HarmonyOS (OHOS)</td><td>HarmonyOS 3.0+</td><td>完整 BLE 及定位支持 / Full BLE &amp; location</td></tr>
+  <tr><td>Windows</td><td>Windows 10+</td><td>BLE 支持有限 / Limited BLE support</td></tr>
+  <tr><td>macOS</td><td>macOS 11+</td><td>BLE 支持有限 / Limited BLE support</td></tr>
+  <tr><td>Linux</td><td>Ubuntu 20.04+</td><td>仅数据库功能 / Database only, no BLE</td></tr>
+</table>
+
+<div class="note">
+  <p><strong>硬件要求：</strong>设备需具备蓝牙 4.0（BLE）模块才能连接外部仪表。如需使用巡检拍照功能，设备需有可用的摄像头。</p>
+  <p class="lang-en"><strong>Hardware:</strong> BLE 4.0 module required for meter connection. Camera required for inspection photo capture.</p>
+</div>
+
+<!-- ==================== 二、安装与启动 ==================== -->
+<h1 id="sec2">二、安装与启动 / Installation &amp; Startup</h1>
+
+<h2>2.1 Android 安装</h2>
+<p>【中文】</p>
+<ol>
+  <li>从华为应用市场（AppGallery）搜索 <strong>"Meter Helper"</strong> 下载安装，或从发布渠道获取 APK 文件。</li>
+  <li>若使用 APK 安装，请先在系统设置中开启"允许安装未知来源应用"。</li>
+  <li>安装完成后，点击桌面图标 <strong>"Meter Helper"</strong> 启动应用。</li>
+  <li>首次启动时，系统将请求蓝牙、位置等权限，请点击"允许"以确保功能正常。</li>
+</ol>
+<p class="lang-en">【English】</p>
+<ol>
+  <li>Search <strong>"Meter Helper"</strong> on Huawei AppGallery, or obtain the APK from the distribution channel.</li>
+  <li>If installing via APK, enable "Install from unknown sources" in system settings.</li>
+  <li>After installation, tap the <strong>"Meter Helper"</strong> icon to launch.</li>
+  <li>On first launch, grant Bluetooth and Location permissions when prompted.</li>
+</ol>
+
+<h2>2.2 iOS 安装</h2>
+<p>【中文】从 App Store 搜索 <strong>"Meter Helper"</strong> 下载安装，安装后首次打开会弹出蓝牙和定位权限请求，请允许。</p>
+<p class="lang-en">【English】Search <strong>"Meter Helper"</strong> on the App Store. Grant Bluetooth and Location permissions on first launch.</p>
+
+<h2>2.3 HarmonyOS 安装</h2>
+<p>【中文】从华为应用市场下载 <strong>"Meter Helper"</strong>。首次启动需授权蓝牙、定位和相机权限。</p>
+<p class="lang-en">【English】Download <strong>"Meter Helper"</strong> from Huawei AppGallery. Grant Bluetooth, Location and Camera permissions on first launch.</p>
+
+<h2>2.4 首次启动说明 / First Launch</h2>
+<div class="note">
+  <p>【中文】首次启动后，应用会进行以下初始化操作：加载设备配置文件、初始化本地数据库、检查语言设置。此过程通常只需 1–2 秒。如初始化失败，应用会显示错误提示页面，请尝试重新启动。</p>
+  <p class="lang-en">【English】On first launch, the app initializes device configurations, local database, and language settings. This typically takes 1–2 seconds. If initialization fails, an error page is shown — please restart the app.</p>
+</div>
+
+<!-- ==================== 三、界面总览 ==================== -->
+<h1 id="sec3">三、界面总览 / UI Overview</h1>
+
+<p>【中文】应用采用底部导航栏设计，共5个主要标签页：</p>
+<p class="lang-en">【English】The app uses a bottom navigation bar with 5 main tabs:</p>
+
+<table>
+  <tr><th>图标序号</th><th>标签名 / Tab</th><th>功能概述 / Description</th></tr>
+  <tr><td>1</td><td>扫描连接 / Scan</td><td>扫描蓝牙设备并建立连接 / Scan &amp; connect BLE devices</td></tr>
+  <tr><td>2</td><td>数据采集 / Collection</td><td>查看实时采集的仪表数据 / View real-time meter data</td></tr>
+  <tr><td>3</td><td>数据巡检 / Inspection</td><td>创建和执行巡检任务 / Create &amp; run inspection tasks</td></tr>
+  <tr><td>4</td><td>数据报告 / Report</td><td>查看采集和巡检的历史报告 / View collection &amp; inspection reports</td></tr>
+  <tr><td>5</td><td>个人中心 / Profile</td><td>登录、设置、同步等 / Login, settings, sync, etc.</td></tr>
+</table>
+
+<h2>3.1 首页布局说明</h2>
+<p>【中文】打开应用后默认显示"扫描连接"页面。底部导航栏始终可见，点击即可切换至对应功能模块。顶部通常显示当前页面标题。</p>
+<p class="lang-en">【English】The app defaults to the "Scan" tab on launch. The bottom navigation bar is always visible. The top area shows the current page title.</p>
+
+<!-- ==================== 四、核心功能说明 ==================== -->
+<h1 id="sec4">四、核心功能说明 / Core Features</h1>
+
+<!-- 4.1 蓝牙扫描与连接 -->
+<h2>4.1 蓝牙扫描与连接 / Bluetooth Scan &amp; Connect</h2>
+<div class="card">
+  <h3>功能介绍</h3>
+  <p>【中文】通过蓝牙低功耗（BLE）扫描附近的检测仪表设备，建立无线连接后实时接收测量数据。</p>
+  <p class="lang-en">【English】Scan nearby measurement instruments via BLE, establish wireless connections and receive real-time readings.</p>
+
+  <h3>使用步骤 / Steps</h3>
+  <ol>
+    <li>【中文】确保手机蓝牙和位置服务已开启。<br><span class="lang-en">Ensure Bluetooth and Location services are enabled.</span></li>
+    <li>【中文】进入"扫描连接"页面，系统自动开始扫描附近设备。<br><span class="lang-en">Go to the "Scan" tab; scanning starts automatically.</span></li>
+    <li>【中文】在列表中找到目标设备，点击设备名称即可发起连接。<br><span class="lang-en">Tap a device in the list to connect.</span></li>
+    <li>【中文】连接成功后，设备状态变为"已连接"，将自动开始数据采集。<br><span class="lang-en">Once connected, the status changes to "Connected" and data collection begins automatically.</span></li>
+  </ol>
+
+  <h3>模拟模式 / Simulation Mode</h3>
+  <p>【中文】在"个人中心"快速点击特定区域 3 次可开启模拟设备模式，用于演示和测试。模拟模式下无需真实蓝牙设备。</p>
+  <p class="lang-en">【English】Triple-tap a specific area in "Profile" to enable mock device mode for demo and testing. No real BLE device is required.</p>
+</div>
+
+<!-- 4.2 数据采集 -->
+<h2>4.2 实时数据采集 / Real-time Data Collection</h2>
+<div class="card">
+  <h3>功能介绍</h3>
+  <p>【中文】连接设备后，自动采集转速（RPM）、温度、湿度等数据，以设备卡片形式实时显示，并提供图表可视化。</p>
+  <p class="lang-en">【English】After connecting to a device, readings (RPM, temperature, moisture, etc.) are collected automatically and displayed in real-time device cards with chart visualization.</p>
+
+  <h3>使用步骤 / Steps</h3>
+  <ol>
+    <li>【中文】在"扫描连接"页面成功连接设备后，切换到"数据采集"页面。<br><span class="lang-en">After connecting a device in "Scan", switch to the "Collection" tab.</span></li>
+    <li>【中文】每个已连接设备会显示为一张可展开的卡片，包含当前值、最小值、最大值和平均值。<br><span class="lang-en">Each connected device shows as an expandable card with current, min, max, and average values.</span></li>
+    <li>【中文】点击卡片可展开查看数据趋势图表，支持缩放和滚动。<br><span class="lang-en">Tap the card to expand and view trend charts; supports zoom and scroll.</span></li>
+    <li>【中文】数据按设备 ID 和测量单位自动分组。<br><span class="lang-en">Data is automatically grouped by device ID and measurement unit.</span></li>
+  </ol>
+
+  <h3>精简模式 / Lite Mode</h3>
+  <p>【中文】在"个人中心 → 设置"中可开启精简模式，将以原始数据列表形式显示，减少界面动画和资源占用。</p>
+  <p class="lang-en">【English】Enable "Lite Mode" in "Profile → Settings" for a minimal raw data list view with less animation and lower resource usage.</p>
+</div>
+
+<!-- 4.3 数据巡检 -->
+<h2>4.3 数据巡检 / Data Inspection</h2>
+<div class="card">
+  <h3>功能介绍</h3>
+  <p>【中文】提供完整的巡检工作流：创建巡检任务，配置检测点位，采集现场数据，拍照记录，生成带水印的巡检文档（Word 格式）。</p>
+  <p class="lang-en">【English】Full inspection workflow: create inspection tasks, configure test points, collect on-site data, capture photos, and generate watermarked inspection documents (.docx).</p>
+
+  <h3>使用步骤 / Steps</h3>
+  <ol>
+    <li>【中文】在"个人中心 → 设置"中确保"启用巡检功能"已开启。<br><span class="lang-en">Ensure "Enable Inspection" is turned on in "Profile → Settings".</span></li>
+    <li>【中文】切换到"数据巡检"页面，点击"新建巡检"。<br><span class="lang-en">Go to the "Inspection" tab and tap "New Inspection".</span></li>
+    <li>【中文】填写巡检基本信息：巡检名称、巡检人员、时间、位置。<br><span class="lang-en">Fill in basic info: name, personnel, time, location.</span></li>
+    <li>【中文】配置检测点位：选择需要检测的测量点。<br><span class="lang-en">Configure test points: select measurement points to inspect.</span></li>
+    <li>【中文】开始巡检：系统自动采集数据，可随时拍照记录现场情况。<br><span class="lang-en">Start inspection: data is collected automatically; take photos to document on-site conditions.</span></li>
+    <li>【中文】完成后保存巡检记录，可在"数据报告"中查看和导出。<br><span class="lang-en">Save the inspection record upon completion; view and export from "Report" tab.</span></li>
+  </ol>
+
+  <h3>导出 Word 文档 / Export .docx</h3>
+  <p>【中文】巡检记录支持导出为 Word 文档（.docx 格式），包含巡检数据、照片、签名字段（检测人/审核人/巡检人）等内容。</p>
+  <p class="lang-en">【English】Inspection records can be exported as .docx files with data, photos, and signature fields (tester / reviewer / inspector).</p>
+</div>
+
+<!-- 4.4 数据报告 -->
+<h2>4.4 数据报告 / Data Reports</h2>
+<div class="card">
+  <h3>功能介绍</h3>
+  <p>【中文】汇总查看历史采集数据和巡检记录，提供查询筛选和详情查看功能。</p>
+  <p class="lang-en">【English】View historical collection data and inspection records with query filtering and detail views.</p>
+
+  <h3>报告类型 / Report Types</h3>
+  <ul>
+    <li><strong>数据采集报告 / Collection Reports</strong>：【中文】按时间和设备筛选，查看采集数据的统计信息。<span class="lang-en"> Filter by time/device to view data statistics.</span></li>
+    <li><strong>数据巡检报告 / Inspection Reports</strong>：【中文】查看巡检任务列表及各检测点的详细数据。<span class="lang-en"> View inspection tasks and test point details.</span></li>
+    <li><strong>原始数据报告 / Raw Data Reports</strong>：【中文】精简模式下的原始采集数据列表。<span class="lang-en"> Raw collection data list in Lite mode.</span></li>
+  </ul>
+</div>
+
+<!-- 4.5 个人中心 -->
+<h2>4.5 个人中心与设置 / Profile &amp; Settings</h2>
+<div class="card">
+  <h3>功能介绍</h3>
+  <p>【中文】管理用户账号、应用设置和数据同步。</p>
+  <p class="lang-en">【English】Manage user account, app settings, and data synchronization.</p>
+
+  <h3>主要功能项 / Key Features</h3>
+  <table>
+    <tr><th>功能 / Feature</th><th>说明 / Description</th></tr>
+    <tr><td>登录/注销<br>Login/Logout</td><td>使用账号密码登录服务器，获取同步权限。<br>Log in with credentials to enable data sync.</td></tr>
+    <tr><td>语言切换<br>Language</td><td>支持中文（简体）和英文。<br>Chinese (Simplified) and English.</td></tr>
+    <tr><td>主题切换<br>Theme</td><td>多种 Material Design 主题可选。<br>Multiple themes available.</td></tr>
+    <tr><td>启用巡检<br>Enable Inspection</td><td>开启或关闭巡检功能模块。<br>Toggle inspection module.</td></tr>
+    <tr><td>精简模式<br>Lite Mode</td><td>简化数据采集界面，降低资源占用。<br>Simplified collection UI for lower resource usage.</td></tr>
+    <tr><td>数据同步<br>Data Sync</td><td>上传本地数据至服务器，下载服务器数据。<br>Upload local data to server; download server data.</td></tr>
+    <tr><td>设备数量<br>Device Count</td><td>设置允许同时连接的最大设备数。<br>Set max simultaneous device connections.</td></tr>
+    <tr><td>报警/忽略值<br>Alarm/Ignore</td><td>配置数据报警阈值和忽略值。<br>Configure alarm thresholds and ignore values.</td></tr>
+    <tr><td>配置更新<br>Config Update</td><td>检查并更新设备配置文件版本。<br>Check and update device configuration version.</td></tr>
+  </table>
+</div>
+
+<!-- 4.6 数据同步 -->
+<h2>4.6 数据同步 / Data Synchronization</h2>
+<div class="card">
+  <h3>功能介绍</h3>
+  <p>【中文】将本地采集的数据和巡检记录上传到云端服务器，也可从服务器下载数据，实现多设备间数据同步。</p>
+  <p class="lang-en">【English】Upload local collection data and inspection records to the cloud server, or download server data for multi-device sync.</p>
+
+  <h3>使用步骤 / Steps</h3>
+  <ol>
+    <li>【中文】在"个人中心"中确保已登录账号。<br><span class="lang-en">Ensure you are logged in via "Profile".</span></li>
+    <li>【中文】进入"数据同步"页面，选择"上传"或"下载"操作。<br><span class="lang-en">Go to "Data Sync" and choose "Upload" or "Download".</span></li>
+    <li>【中文】上传时，数据分批发送（每批 50 条），遇到网络问题会自动重试（最多 2 次）。<br><span class="lang-en">Upload sends data in batches of 50 records with up to 2 retries on network failure.</span></li>
+    <li>【中文】同步完成后，页面会显示同步结果及进度信息。<br><span class="lang-en">After sync, the page shows results and progress details.</span></li>
+  </ol>
+</div>
+
+<!-- ==================== 五、FAQ ==================== -->
+<h1 id="sec5">五、常见问题与故障排查 / FAQ &amp; Troubleshooting</h1>
+
+<div class="card">
+  <h3>Q1: 无法扫描到蓝牙设备 / Cannot find BLE devices</h3>
+  <p>【中文】</p>
+  <ul>
+    <li>确认手机蓝牙已打开。</li>
+    <li>确认已授予应用"蓝牙"和"位置"权限（Android 要求位置权限才能扫描 BLE 设备）。</li>
+    <li>确认待连接仪表已开机并处于可被发现状态。</li>
+    <li>尝试关闭并重新开启手机蓝牙后重试。</li>
+  </ul>
+  <p class="lang-en">【English】Check: Bluetooth is on; Bluetooth &amp; Location permissions are granted; the meter is powered on and discoverable; try toggling Bluetooth off/on.</p>
+</div>
+
+<div class="card">
+  <h3>Q2: 无法登录或连接服务器 / Cannot login or connect to server</h3>
+  <p>【中文】</p>
+  <ul>
+    <li>确认手机已连接互联网（Wi-Fi 或移动数据）。</li>
+    <li>确认服务器地址是否正确（默认：meterhelper.cn）。</li>
+    <li>检查账号密码是否正确，区分大小写。</li>
+    <li>如使用自建服务器，确认服务器运行正常且网络可达。</li>
+  </ul>
+  <p class="lang-en">【English】Ensure internet connectivity; verify server address (default: meterhelper.cn); check credentials (case-sensitive); if using a custom server, verify it is running and reachable.</p>
+</div>
+
+<div class="card">
+  <h3>Q3: 数据不同步 / Data not syncing</h3>
+  <p>【中文】</p>
+  <ul>
+    <li>确认已登录账号。</li>
+    <li>手动进入"数据同步"页面执行同步操作。</li>
+    <li>检查网络连接是否稳定。如网络不稳定，系统会自动重试最多 2 次。</li>
+    <li>如果持续失败，请尝试退出登录后重新登录再同步。</li>
+  </ul>
+  <p class="lang-en">【English】Ensure logged in; manually trigger sync from "Data Sync" page; check network stability (auto-retry up to 2 times); try re-login if failure persists.</p>
+</div>
+
+<div class="card">
+  <h3>Q4: 应用启动失败 / App fails to start</h3>
+  <p>【中文】</p>
+  <ul>
+    <li>尝试强制关闭应用后重新打开。</li>
+    <li>确认手机存储空间充足。</li>
+    <li>如问题持续，尝试卸载后重新安装（注意：本地数据可能丢失）。</li>
+  </ul>
+  <p class="lang-en">【English】Force-close and reopen; ensure sufficient storage; reinstall if the problem persists (local data may be lost).</p>
+</div>
+
+<div class="card">
+  <h3>Q5: 界面语言不正确 / Wrong UI language</h3>
+  <p>【中文】在"个人中心 → 语言设置"中切换为中文或英文。切换后界面将自动刷新。</p>
+  <p class="lang-en">【English】Go to "Profile → Language" and select Chinese or English. The UI refreshes immediately.</p>
+</div>
+
+<!-- ==================== 六、注意事项 ==================== -->
+<h1 id="sec6">六、注意事项与使用建议 / Notes &amp; Best Practices</h1>
+
+<div class="card">
+  <h3>数据安全 / Data Safety</h3>
+  <ul>
+    <li>【中文】建议定期同步数据至服务器，避免数据仅存储在本地导致丢失。<br><span class="lang-en">Sync data regularly to prevent local-only data loss.</span></li>
+    <li>【中文】巡检结束后及时保存记录，避免意外退出导致数据丢失。<br><span class="lang-en">Save inspection records promptly after completion.</span></li>
+  </ul>
+
+  <h3>性能建议 / Performance Tips</h3>
+  <ul>
+    <li>【中文】同时连接设备过多可能影响数据采集稳定性，建议根据实际需求在"设置"中调整设备数量。<br><span class="lang-en">Too many simultaneous connections may affect stability; adjust device count in Settings.</span></li>
+    <li>【中文】如设备性能较低，建议开启"精简模式"以减少界面动画和资源占用。<br><span class="lang-en">Enable "Lite Mode" on low-performance devices for reduced animation and resource usage.</span></li>
+  </ul>
+
+  <h3>蓝牙连接 / Bluetooth Connection</h3>
+  <ul>
+    <li>【中文】确保仪表设备与手机距离不超过 10 米（视具体设备而定）。<br><span class="lang-en">Keep the meter within ~10 meters of your phone (varies by device).</span></li>
+    <li>【中文】不要在蓝牙设置中手动配对，直接在应用中扫描连接即可。<br><span class="lang-en">Do not pair manually in system Bluetooth settings; connect through the app instead.</span></li>
+  </ul>
+
+  <h3>巡检操作 / Inspection Best Practices</h3>
+  <ul>
+    <li>【中文】拍照时确保光线充足、照片清晰，照片会嵌入导出的 Word 文档中。<br><span class="lang-en">Ensure good lighting and clear photos — they will be embedded in the exported .docx file.</span></li>
+    <li>【中文】巡检导出的 Word 文档包含签名栏，可打印后手动签名。<br><span class="lang-en">Exported .docx includes signature fields for printing and manual signing.</span></li>
+  </ul>
+</div>
+
+<!-- ==================== 七、联系方式 ==================== -->
+<h1 id="sec7">七、联系方式与技术支持 / Contact &amp; Support</h1>
+
+<div class="card">
+  <p>【中文】如在使用过程中遇到问题或有功能建议，请通过以下方式联系我们：</p>
+  <p class="lang-en">【English】For issues or feature suggestions, please contact us through:</p>
+  <table>
+    <tr><th>渠道 / Channel</th><th>信息 / Information</th></tr>
+    <tr><td>电子邮箱 / Email</td><td>[请开发者替换为真实邮箱 / Please replace with actual email]</td></tr>
+    <tr><td>官方网站 / Website</td><td><a href="http://meterhelper.cn">meterhelper.cn</a></td></tr>
+    <tr><td>技术支持 / Support</td><td>[请开发者替换为工单系统或客服链接 / Please replace with support URL]</td></tr>
+  </table>
+  <div class="note">
+    <p>【中文】上述联系方式中的占位内容，请开发者在正式发布前替换为真实的联系方式。</p>
+    <p class="lang-en">【English】Placeholder contact information above should be replaced with actual details before release.</p>
+  </div>
+</div>
+
+<p style="text-align:center; color:var(--muted); margin-top:32px; font-size:0.85em;">
+  © 2026 Meter Helper. All rights reserved. | 版本 Version 1.0.8
+</p>
+
+</div>
+</body>
+</html>
