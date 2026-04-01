@@ -30,11 +30,12 @@
 
         <button class="mh-menu-toggle" id="menuToggle" aria-label="Toggle menu">&#9776;</button>
 
+        @* 修改时间：2026-04-02  修改原因：功能介绍和隐私政策改为独立子页面链接 *@
         <ul class="mh-nav-links" id="navLinks">
-            <li><a href="#features" data-zh="功能" data-en="Features">功能</a></li>
+            <li><a href="@Url.Action("Guide", "Welcome")" data-zh="功能介绍" data-en="Features">功能介绍</a></li>
             <li><a href="#screenshots" data-zh="截图" data-en="Screenshots">截图</a></li>
             <li><a href="#highlights" data-zh="亮点" data-en="Highlights">亮点</a></li>
-            <li><a href="#privacy" data-zh="隐私政策" data-en="Privacy">隐私政策</a></li>
+            <li><a href="@Url.Action("Privacy", "Welcome")" data-zh="隐私政策" data-en="Privacy">隐私政策</a></li>
         </ul>
 
         <div class="mh-nav-actions">
@@ -61,7 +62,8 @@
                 Meter Helper 通过蓝牙连接各类传感设备，实时采集转速、温度、湿度等数据，支持数据巡检、报告生成与云端同步，让现场数据管理更高效。
             </p>
             <div class="mh-hero-actions">
-                <a class="mh-btn-primary" href="#features">
+                @* 修改时间：2026-04-02  修改原因：了解功能按钮链接到独立功能介绍页 *@
+                <a class="mh-btn-primary" href="@Url.Action("Guide", "Welcome")">
                     <span data-zh="了解功能" data-en="Explore Features">了解功能</span>
                     <span>&rarr;</span>
                 </a>
@@ -90,7 +92,8 @@
         </div>
     </section>
 
-    <!-- ==================== Features ==================== -->
+    <!-- ==================== Features (Summary + Link) ==================== -->
+    @* 修改时间：2026-04-02  修改原因：功能介绍改为摘要卡片，详情移至独立子页面 *@
     <section class="mh-section" id="features">
         <div class="mh-section-header mh-fade-up">
             <span class="mh-section-tag" data-zh="核心功能" data-en="CORE FEATURES">核心功能</span>
@@ -98,7 +101,6 @@
             <p data-zh="从蓝牙扫描连接到数据报告生成，一站式满足现场数据采集需求" data-en="From BLE scanning and connection to report generation — all-in-one field data collection solution">从蓝牙扫描连接到数据报告生成，一站式满足现场数据采集需求</p>
         </div>
         <div class="mh-features-grid">
-            <!-- Feature 1: BLE Scan -->
             <div class="mh-feature-card mh-fade-up">
                 <div class="mh-feature-img">
                     <img src="/Template/front/web/images/meterhelper/1.jpg" alt="BLE Scan" loading="lazy" />
@@ -108,7 +110,6 @@
                     <p data-zh="自动扫描附近蓝牙设备，快速建立稳定连接，支持多种传感设备。" data-en="Automatically scan nearby Bluetooth devices, establish stable connections quickly, supports various sensor devices.">自动扫描附近蓝牙设备，快速建立稳定连接，支持多种传感设备。</p>
                 </div>
             </div>
-            <!-- Feature 2: Data Collection -->
             <div class="mh-feature-card mh-fade-up">
                 <div class="mh-feature-img">
                     <img src="/Template/front/web/images/meterhelper/2.jpg" alt="Data Collection" loading="lazy" />
@@ -118,17 +119,6 @@
                     <p data-zh="实时接收设备数据，以数值、表格、曲线图多种方式直观呈现。" data-en="Receive device data in real-time, displayed intuitively via values, tables, and charts.">实时接收设备数据，以数值、表格、曲线图多种方式直观呈现。</p>
                 </div>
             </div>
-            <!-- Feature 3: Inspection -->
-            <div class="mh-feature-card mh-fade-up">
-                <div class="mh-feature-img">
-                    <img src="/Template/front/web/images/meterhelper/5.jpg" alt="Inspection" loading="lazy" />
-                </div>
-                <div class="mh-feature-info">
-                    <h3 data-zh="数据巡检" data-en="Data Inspection">数据巡检</h3>
-                    <p data-zh="输入巡检信息，添加测试点，支持导入历史记录快速复用。" data-en="Enter inspection info, add test points, import historical records for quick reuse.">输入巡检信息，添加测试点，支持导入历史记录快速复用。</p>
-                </div>
-            </div>
-            <!-- Feature 4: Reports -->
             <div class="mh-feature-card mh-fade-up">
                 <div class="mh-feature-img">
                     <img src="/Template/front/web/images/meterhelper/7.jpg" alt="Reports" loading="lazy" />
@@ -138,26 +128,12 @@
                     <p data-zh="通过报告查看和分享采集及巡检数据，支持导出 Word 文档。" data-en="View and share collection & inspection data via reports, export to Word documents.">通过报告查看和分享采集及巡检数据，支持导出 Word 文档。</p>
                 </div>
             </div>
-            <!-- Feature 5: Charts -->
-            <div class="mh-feature-card mh-fade-up">
-                <div class="mh-feature-img">
-                    <img src="/Template/front/web/images/meterhelper/4.jpg" alt="Charts" loading="lazy" />
-                </div>
-                <div class="mh-feature-info">
-                    <h3 data-zh="曲线图分析" data-en="Chart Analysis">曲线图分析</h3>
-                    <p data-zh="以曲线图呈现实时数据趋势，让数据阅读更轻松直观。" data-en="Visualize real-time data trends with charts for easier and more intuitive reading.">以曲线图呈现实时数据趋势，让数据阅读更轻松直观。</p>
-                </div>
-            </div>
-            <!-- Feature 6: Settings -->
-            <div class="mh-feature-card mh-fade-up">
-                <div class="mh-feature-img">
-                    <img src="/Template/front/web/images/meterhelper/8.jpg" alt="Settings" loading="lazy" />
-                </div>
-                <div class="mh-feature-info">
-                    <h3 data-zh="个人中心" data-en="Profile & Settings">个人中心</h3>
-                    <p data-zh="语言切换、设备配置、预警设置、数据同步，个性化您的使用体验。" data-en="Language switching, device config, alert settings, data sync — personalize your experience.">语言切换、设备配置、预警设置、数据同步，个性化您的使用体验。</p>
-                </div>
-            </div>
+        </div>
+        <div style="text-align:center; margin-top:2rem;" class="mh-fade-up">
+            <a class="mh-btn-primary" href="@Url.Action("Guide", "Welcome")" style="display:inline-flex;">
+                <span data-zh="查看详细功能介绍" data-en="View Full Feature Guide">查看详细功能介绍</span>
+                <span>&rarr;</span>
+            </a>
         </div>
     </section>
 
@@ -299,91 +275,24 @@
         </div>
     </section>
 
-    <!-- ==================== Privacy Policy ==================== -->
+    <!-- ==================== Privacy (Summary + Link) ==================== -->
+    @* 修改时间：2026-04-02  修改原因：隐私政策改为摘要卡片，详情移至独立子页面 *@
     <section class="mh-section mh-privacy" id="privacy">
         <div class="mh-section-header mh-fade-up">
             <span class="mh-section-tag" data-zh="隐私政策" data-en="PRIVACY POLICY">隐私政策</span>
             <h2 data-zh="隐私政策" data-en="Privacy Policy">隐私政策</h2>
             <p data-zh="我们非常重视您的隐私保护" data-en="We take your privacy very seriously">我们非常重视您的隐私保护</p>
         </div>
-        <div class="mh-privacy-content mh-fade-up">
-            <!-- Chinese Privacy -->
-            <div id="privacyZh">
-                <h3>信息收集</h3>
-                <p>Meter Helper 在您使用过程中可能收集以下信息：</p>
-                <ul>
-                    <li>设备信息：设备型号、操作系统版本、唯一设备标识符</li>
-                    <li>蓝牙数据：连接的蓝牙设备名称和采集的传感器数据</li>
-                    <li>账户信息：注册时提供的用户名和联系方式（如使用云端同步功能）</li>
-                    <li>位置信息：蓝牙扫描所需的粗略位置权限（仅Android系统要求）</li>
-                </ul>
-
-                <h3>信息使用</h3>
-                <p>收集的信息仅用于：</p>
-                <ul>
-                    <li>提供蓝牙设备扫描和数据采集功能</li>
-                    <li>数据云端同步与备份</li>
-                    <li>改进应用功能和用户体验</li>
-                    <li>生成数据采集和巡检报告</li>
-                </ul>
-
-                <h3>信息存储与保护</h3>
-                <p>采集数据默认存储在本地设备中。启用云端同步后，数据将加密传输至服务器，存储在安全的数据库中。我们采取合理的技术措施保护您的数据安全。</p>
-
-                <h3>第三方服务</h3>
-                <p>应用可能集成以下第三方 SDK：</p>
-                <ul>
-                    <li>Flutter Blue Plus — 蓝牙连接</li>
-                    <li>Geolocator / Geocoding — 位置服务</li>
-                    <li>SQLite — 本地数据库</li>
-                    <li>Dio — 网络通信</li>
-                </ul>
-
-                <h3>用户权利</h3>
-                <p>您有权查看、修改和删除您的个人数据。如需行使上述权利或有任何隐私相关问题，请通过下方联系方式与我们联系。</p>
-
-                <h3>政策更新</h3>
-                <p>本隐私政策可能会不时更新。更新后的政策将在本页面发布，继续使用本应用即表示您接受更新后的隐私政策。</p>
-            </div>
-
-            <!-- English Privacy -->
-            <div id="privacyEn" style="display:none;">
-                <h3>Information Collection</h3>
-                <p>Meter Helper may collect the following information during use:</p>
-                <ul>
-                    <li>Device info: device model, OS version, unique device identifier</li>
-                    <li>Bluetooth data: connected BLE device names and collected sensor data</li>
-                    <li>Account info: username and contact info provided during registration (if using cloud sync)</li>
-                    <li>Location info: coarse location permission required for BLE scanning (Android only)</li>
-                </ul>
-
-                <h3>Use of Information</h3>
-                <p>Collected information is used only for:</p>
-                <ul>
-                    <li>Providing BLE device scanning and data collection functionality</li>
-                    <li>Cloud data synchronization and backup</li>
-                    <li>Improving app functionality and user experience</li>
-                    <li>Generating data collection and inspection reports</li>
-                </ul>
-
-                <h3>Data Storage & Protection</h3>
-                <p>Collected data is stored locally on your device by default. When cloud sync is enabled, data is encrypted during transmission and stored in a secure database. We implement reasonable technical measures to protect your data security.</p>
-
-                <h3>Third-party Services</h3>
-                <p>The app may integrate the following third-party SDKs:</p>
-                <ul>
-                    <li>Flutter Blue Plus — Bluetooth connectivity</li>
-                    <li>Geolocator / Geocoding — Location services</li>
-                    <li>SQLite — Local database</li>
-                    <li>Dio — Network communication</li>
-                </ul>
-
-                <h3>User Rights</h3>
-                <p>You have the right to view, modify, and delete your personal data. To exercise these rights or if you have any privacy-related questions, please contact us using the information below.</p>
-
-                <h3>Policy Updates</h3>
-                <p>This privacy policy may be updated from time to time. Updated policies will be posted on this page. Continued use of the app constitutes acceptance of the updated privacy policy.</p>
-            </div>
+        <div class="mh-privacy-content mh-fade-up" style="text-align:center;">
+            <p style="max-width:640px; margin:0 auto 1.5rem; line-height:1.8; color:var(--text-secondary);"
+               data-zh="Meter Helper 仅收集提供服务所必需的最少信息，采集数据默认存储在本地设备，云端传输加密保护。我们承诺不会向第三方出售或共享您的个人数据。"
+               data-en="Meter Helper collects only the minimum information necessary to provide our services. Collected data is stored locally by default, with encrypted cloud transmission. We commit to never selling or sharing your personal data with third parties.">
+                Meter Helper 仅收集提供服务所必需的最少信息，采集数据默认存储在本地设备，云端传输加密保护。我们承诺不会向第三方出售或共享您的个人数据。
+            </p>
+            <a class="mh-btn-primary" href="@Url.Action("Privacy", "Welcome")" style="display:inline-flex;">
+                <span data-zh="查看完整隐私政策" data-en="View Full Privacy Policy">查看完整隐私政策</span>
+                <span>&rarr;</span>
+            </a>
         </div>
     </section>
 
@@ -400,10 +309,11 @@
                 <p data-zh="邮箱: support@meterhelper.cn" data-en="Email: support@meterhelper.cn">邮箱: support@meterhelper.cn</p>
                 <p data-zh="网站: meterhelper.cn" data-en="Website: meterhelper.cn">网站: meterhelper.cn</p>
             </div>
+            @* 修改时间：2026-04-02  修改原因：快速链接指向独立子页面 *@
             <div class="mh-footer-col">
                 <h4 data-zh="快速链接" data-en="Quick Links">快速链接</h4>
-                <a href="#features" data-zh="功能介绍" data-en="Features">功能介绍</a>
-                <a href="#privacy" data-zh="隐私政策" data-en="Privacy Policy">隐私政策</a>
+                <a href="@Url.Action("Guide", "Welcome")" data-zh="功能介绍" data-en="Features">功能介绍</a>
+                <a href="@Url.Action("Privacy", "Welcome")" data-zh="隐私政策" data-en="Privacy Policy">隐私政策</a>
                 <a href="@Url.Action("Login", "User", new { Area = "Adm" })" data-zh="登录" data-en="Sign In">登录</a>
             </div>
         </div>
@@ -446,10 +356,6 @@
                 document.querySelectorAll('[data-zh][data-en]').forEach(function (el) {
                     el.textContent = el.getAttribute('data-' + lang);
                 });
-
-                // Toggle privacy content
-                document.getElementById('privacyZh').style.display = lang === 'zh' ? '' : 'none';
-                document.getElementById('privacyEn').style.display = lang === 'en' ? '' : 'none';
 
                 // Update html lang
                 document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
