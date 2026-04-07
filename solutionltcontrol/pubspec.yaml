@@ -200,7 +200,7 @@ dependency_overrides:
   rxdart: ^0.27.7
   xml: ^6.3.0
   uuid: ^4.5.2
-  win32: ^5.9.0
+  win32: 5.9.0
   geolocator_platform_interface:
     git:
       url: https://gitcode.com/openharmony-sig/fluttertpc_geolocator.git
