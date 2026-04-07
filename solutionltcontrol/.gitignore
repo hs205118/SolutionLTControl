@@ -49,3 +49,21 @@ sign-keystore.jks
 sign.zip
 upload_certificate.pem
 upload-keystore.jks
+
+# 修改时间：2026-04-07  修改原因：忽略本地构建产生的缓存文件，这些文件由 flutter pub get / flutter build 自动生成，不应提交到版本库，否则会在不同机器上产生冲突
+# Android Gradle 构建缓存（每次构建自动生成）
+android/.gradle/
+
+# iOS CocoaPods 安装产物（运行 pod install 自动生成，体积大、包含第三方源码）
+ios/Pods/
+
+# iOS Flutter 自动生成的配置（由 flutter build 写入，包含本机 SDK 路径）
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+
+# Android 自动生成的插件注册表（由 flutter pub get 生成）
+android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+
+# key.properties 包含签名密码，不应进入版本库（已在签名文档中说明如何配置）
+android/key.properties
+android/local.properties
