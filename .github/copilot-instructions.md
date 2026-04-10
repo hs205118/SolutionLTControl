@@ -64,10 +64,9 @@ git clone https://gitee.com/hs205118/solution-ltcontrol.git /Volumes/E/Project/S
 
 #### Android 签名（`android/key.properties`）
 ```
-keyAlias=sign
-keyPassword=cn.meterhelper
-storeFile=/Volumes/E/Project/SolutionLTControl/solutionltcontrol/tools/sign-keystore.jks
-storePassword=cn.meterhelper
+cn.meterhelper.p12=cn.meterhelper.p12
+keyPassword=p12.cn.meterhelper
+alias=alias.cn.meterhelper
 ```
 
 #### Android local.properties（macOS路径）
