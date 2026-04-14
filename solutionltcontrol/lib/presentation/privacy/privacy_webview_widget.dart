@@ -11,8 +11,9 @@ import '../../core/utils/log.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 /// 隐私政策内容展示组件
-/// Android/iOS: 使用 WebView 内嵌显示
-/// HarmonyOS/Windows/其他: 使用 url_launcher 在外部浏览器打开
+/// Android/iOS/HarmonyOS: 使用 WebView 内嵌显示
+/// Windows/其他: 使用 url_launcher 在外部浏览器打开
+// 修改时间：2026-04-14  修改原因：引入 webview_flutter_ohos 适配，鸿蒙平台改为 WebView 内嵌显示
 class PrivacyWebViewWidget extends StatefulWidget {
   final String url;
 
@@ -35,7 +36,8 @@ class _PrivacyWebViewWidgetState extends State<PrivacyWebViewWidget> {
   void initState() {
     super.initState();
     final isOHOS = Platform.operatingSystem.toLowerCase() == 'ohos';
-    _isWebViewSupported = !isOHOS && (Platform.isAndroid || Platform.isIOS);
+    // 修改时间：2026-04-14  修改原因：webview_flutter_ohos 已适配鸿蒙，加入 ohos 支持
+    _isWebViewSupported = Platform.isAndroid || Platform.isIOS || isOHOS;
 
     if (_isWebViewSupported) {
       _initWebView();
@@ -105,7 +107,7 @@ class _PrivacyWebViewWidgetState extends State<PrivacyWebViewWidget> {
     }
   }
 
-  /// WebView 模式 (Android/iOS)
+  /// WebView 模式 (Android/iOS/HarmonyOS)
   Widget _buildWebView(DownloadLanguageProvider lang) {
     return Stack(
       children: [
@@ -172,7 +174,7 @@ class _PrivacyWebViewWidgetState extends State<PrivacyWebViewWidget> {
     );
   }
 
-  /// 回退模式 (HarmonyOS/Windows/其他不支持WebView的平台)
+  /// 回退模式 (Windows/其他不支持WebView的平台)
   Widget _buildFallback(DownloadLanguageProvider lang) {
     return SingleChildScrollView(
       child: Column(

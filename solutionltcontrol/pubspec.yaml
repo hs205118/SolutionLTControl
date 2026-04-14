@@ -229,6 +229,27 @@ dependency_overrides:
     git:
       url: https://gitcode.com/openharmony-sig/fluttertpc_geocoding.git
       path: geocoding_platform_interface
+  # 修改时间：2026-04-14  修改原因：引入鸿蒙 WebView 适配，替换 pub.dev 版本（4.10.0）为含 ohos 支持的 git 版本（4.6.0）
+  webview_flutter:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_packages.git
+      path: packages/webview_flutter/webview_flutter
+  webview_flutter_platform_interface:
+    git:
+      url: https://gitcode.com/openharmony-tpc/flutter_packages.git
+      path: packages/webview_flutter/webview_flutter_platform_interface
+  webview_flutter_ohos:
+    git:
+      url: https://gitcode.com/openharmony-tpc/flutter_packages.git
+      path: packages/webview_flutter/webview_flutter_ohos
+  webview_flutter_android:
+    git:
+      url: https://gitcode.com/openharmony-tpc/flutter_packages.git
+      path: packages/webview_flutter/webview_flutter_android
+  webview_flutter_wkwebview:
+    git:
+      url: https://gitcode.com/openharmony-tpc/flutter_packages.git
+      path: packages/webview_flutter/webview_flutter_wkwebview
 
 flutter:
   assets:
