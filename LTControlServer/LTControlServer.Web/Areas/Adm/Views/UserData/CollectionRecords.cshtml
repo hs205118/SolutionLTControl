@@ -1,4 +1,4 @@
-@{
+﻿@{
     Layout = "/Areas/Adm/Views/Shared/_Layout_Body.cshtml";
     ViewBag.Title = "采集记录";
 }
@@ -40,6 +40,13 @@
         <!-- 搜索栏 -->
         <div class="search-bar">
             <form class="form-inline" role="form" id="searchForm">
+                @if (ViewBag.IsAdmin == true)
+                {
+                <div class="form-group">
+                    <label for="userSelect">用户</label>
+                    <select class="form-control" id="userSelect" name="userCode" style="min-width:160px;"></select>
+                </div>
+                }
                 <div class="form-group">
                     <label for="startTime">开始日期</label>
                     <input type="date" class="form-control" id="startTime" name="startTime" />
@@ -94,8 +101,15 @@
     var totalCount = 0;
     var totalPages = 0;
 
+    var isAdmin = @((ViewBag.IsAdmin == true).ToString().ToLower());
+
     $(function () {
-        loadData();
+        if (isAdmin) {
+            loadUserList(function () { loadData(); });
+            $("#userSelect").change(function () { currentPage = 1; loadData(); });
+        } else {
+            loadData();
+        }
 
         $("#btnSearch").click(function () {
             currentPage = 1;
@@ -114,6 +128,9 @@
             var params = "startTime=" + encodeURIComponent($("#startTime").val())
                        + "&endTime=" + encodeURIComponent($("#endTime").val())
                        + "&keyword=" + encodeURIComponent($("#keyword").val());
+            if (isAdmin) {
+                params += "&userCode=" + encodeURIComponent($("#userSelect").val());
+            }
             window.location.href = "@Url.Action("ExportCollectionExcel", "UserData")?" + params;
         });
 
@@ -123,6 +140,27 @@
         $("#btnLast").click(function () { currentPage = totalPages; loadData(); });
     });
 
+    function loadUserList(callback) {
+        $.ajax({
+            url: "@Url.Action("GetUserList", "UserData")",
+            type: "GET",
+            dataType: "json",
+            success: function (res) {
+                if (res.code === 0 && res.data) {
+                    var $sel = $("#userSelect");
+                    $sel.empty();
+                    for (var i = 0; i < res.data.length; i++) {
+                        $sel.append('<option value="' + escapeHtml(res.data[i].LoginName) + '">' + escapeHtml(res.data[i].DisplayName) + '</option>');
+                    }
+                }
+                if (callback) callback();
+            },
+            error: function () {
+                if (callback) callback();
+            }
+        });
+    }
+
     function loadData() {
         var params = {
             startTime: $("#startTime").val(),
@@ -131,6 +169,9 @@
             page: currentPage,
             limit: pageSize
         };
+        if (isAdmin) {
+            params.userCode = $("#userSelect").val();
+        }
 
         $.ajax({
             url: "@Url.Action("GetCollectionRecords", "UserData")",
