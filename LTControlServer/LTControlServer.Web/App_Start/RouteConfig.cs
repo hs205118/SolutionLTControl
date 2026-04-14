@@ -30,13 +30,8 @@ namespace LTControlServer.Web
                 new[] { "LTControlServer.Web.Controllers" }
             );
 
-            // Adm 区域路由保持不变
-            routes.MapRoute(
-                "AreaDefault",
-               "{controller}/{action}/{id}",
-               new { controller = "User", action = "Login", id = UrlParameter.Optional },
-               new[] { "LTControlServer.Web.Areas.Adm.Controllers" }
-           ).DataTokens.Add("area", "Adm");
+            // 修改时间：2026-04-15  修改原因：删除无 Adm 前缀的 AreaDefault 路由，避免 Home/Index 等非 Adm 路由被错误匹配到 Adm 区域
+            // Adm 区域路由已在 AdmAreaRegistration 中注册，无需在此重复
         }
         
     }

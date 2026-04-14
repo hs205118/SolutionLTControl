@@ -41,11 +41,20 @@ namespace LTControlServer.Web
             AutoMapperConfiguration.ConfigExt();
         }
 
+        // 修改时间：2026-04-15  修改原因：修复全局错误处理重定向到不存在的 Home/Index，改为 Welcome/Index 并记录日志
         void Application_Error(object sender, EventArgs e)
         {
-            Exception ex = Server.GetLastError().GetBaseException();
+            Exception ex = Server.GetLastError()?.GetBaseException();
+            if (ex != null)
+            {
+                try
+                {
+                    LTControlServer.Core.Log.Logger.LogException("Application_Error: " + Request?.Url, ex);
+                }
+                catch { }
+            }
             Server.ClearError();
-            Response.Redirect("~/Home/Index");
+            Response.Redirect("~/Welcome/Index");
         }
     }
 }

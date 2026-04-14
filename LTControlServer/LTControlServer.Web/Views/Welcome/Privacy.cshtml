@@ -487,10 +487,20 @@
     <button class="mh-scroll-top" id="scrollTop" aria-label="Scroll to top">&#8593;</button>
 
     <script>
-        // 修改时间：2026-04-02  修改原因：隐私政策页中英文切换逻辑
+        // 修改时间：2026-04-15  修改原因：支持通过 ?lang=zh|en 参数自动设置页面语言，配合APP端根据系统语言传递
         (function () {
             'use strict';
-            var currentLang = 'en';
+            // 读取 URL 中的 lang 参数，默认跟随浏览器语言
+            var urlParams = new URLSearchParams(window.location.search);
+            var paramLang = urlParams.get('lang');
+            var currentLang;
+            if (paramLang === 'zh' || paramLang === 'en') {
+                currentLang = paramLang;
+            } else {
+                // 无参数时根据浏览器语言自动判断
+                var browserLang = (navigator.language || navigator.userLanguage || 'en').toLowerCase();
+                currentLang = browserLang.indexOf('zh') === 0 ? 'zh' : 'en';
+            }
 
             var langToggle = document.getElementById('langToggle');
             var langSpans = langToggle.querySelectorAll('span');
@@ -525,6 +535,13 @@
             var scrollTopBtn = document.getElementById('scrollTop');
             window.addEventListener('scroll', function () { scrollTopBtn.classList.toggle('visible', window.scrollY > 400); });
             scrollTopBtn.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+            // 修改时间：2026-04-15  修改原因：页面加载时根据 currentLang 自动应用正确的语言
+            langSpans.forEach(function (s) { s.classList.toggle('active', s.getAttribute('data-lang') === currentLang); });
+            document.querySelectorAll('[data-zh][data-en]').forEach(function (el) { el.textContent = el.getAttribute('data-' + currentLang); });
+            document.getElementById('privacyZh').style.display = currentLang === 'zh' ? '' : 'none';
+            document.getElementById('privacyEn').style.display = currentLang === 'en' ? '' : 'none';
+            document.documentElement.lang = currentLang === 'zh' ? 'zh-CN' : 'en';
         })();
     </script>
 </body>

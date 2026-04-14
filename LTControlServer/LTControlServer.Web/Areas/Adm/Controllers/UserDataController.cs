@@ -1,19 +1,18 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Linq.Expressions;
-using System.Text;
 using System.Web.Mvc;
 using LTControlServer.Core.Extentions;
 using LTControlServer.Service.Abstracts;
 using LTControlServer.Service.Dto;
+using LTControlServer.Service.Enum;
 using LTControlServer.Service.Utils;
 
 namespace LTControlServer.Web.Areas.Adm.Controllers
 {
     /// <summary>
-    /// 普通用户数据查看
+    /// 用户数据查看（管理员可选择用户，普通用户只能查看自己的数据）
     /// </summary>
     public class UserDataController : AdmBaseController
     {
@@ -22,22 +21,41 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
         public IDataInspectionRecordService dataInspectionRecordService { get; set; }
         public IDataInspectionPointService dataInspectionPointService { get; set; }
         public IDataInspectionPacketService dataInspectionPacketService { get; set; }
-
-        #region Page
+        public IUserRoleService userRoleService { get; set; }
 
         /// <summary>
-        /// 采集记录页面
+        /// 判断当前用户是否为管理员
         /// </summary>
-        public ActionResult CollectionRecords(int moudleId, int menuId, int btnId)
+        private bool CheckIsAdmin()
         {
-            return View();
+            if (!IsLogined) return false;
+            var roles = userRoleService.Query(
+                item => !item.IsDeleted && item.UserId == CurrentUser.Id,
+                item => item.Id, false);
+            return roles.Any(r => r.RoleId == 1);
         }
 
         /// <summary>
-        /// 巡检记录页面
+        /// 获取有效的用户LoginName（管理员可查看指定用户，普通用户只能查看自己）
         /// </summary>
-        public ActionResult InspectionRecords(int moudleId, int menuId, int btnId)
+        private string GetEffectiveUserCode(string userCode, bool isAdmin)
         {
+            if (isAdmin && !string.IsNullOrWhiteSpace(userCode))
+                return userCode;
+            return CurrentUser.LoginName;
+        }
+
+        #region Page
+
+        public ActionResult CollectionRecords(int moudleId = 0, int menuId = 0, int btnId = 0)
+        {
+            ViewBag.IsAdmin = CheckIsAdmin();
+            return View();
+        }
+
+        public ActionResult InspectionRecords(int moudleId = 0, int menuId = 0, int btnId = 0)
+        {
+            ViewBag.IsAdmin = CheckIsAdmin();
             return View();
         }
 
@@ -46,15 +64,46 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
         #region Ajax
 
         /// <summary>
-        /// 获取采集记录列表（layui table 格式）
+        /// 管理员获取用户列表（用于下拉选择）
         /// </summary>
         [HttpGet]
-        public JsonResult GetCollectionRecords(string startTime, string endTime, string keyword, int page = 1, int limit = 20)
+        public JsonResult GetUserList()
         {
             try
             {
-                string loginName = CurrentUser.LoginName;
-                Expression<Func<DataCollectionRecordDto, bool>> exp = item => item.UserCode == loginName && !item.IsDeleted;
+                if (!CheckIsAdmin())
+                    return Json(new { code = -1, data = new List<object>(), msg = "无权限" }, JsonRequestBehavior.AllowGet);
+
+                var users = userService.Query(
+                    item => !item.IsDeleted && item.Status == UserStatus.已激活,
+                    item => item.LoginName, false);
+
+                var list = users.Select(u => new
+                {
+                    u.LoginName,
+                    DisplayName = string.IsNullOrEmpty(u.RealName) ? u.LoginName : u.RealName + " (" + u.LoginName + ")"
+                }).ToList();
+
+                return Json(new { code = 0, data = list }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {
+                return Json(new { code = -1, data = new List<object>(), msg = ex.Message }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        /// <summary>
+        /// 获取采集记录列表
+        /// </summary>
+        [HttpGet]
+        public JsonResult GetCollectionRecords(string startTime, string endTime, string keyword, string userCode = "", int page = 1, int limit = 20)
+        {
+            try
+            {
+                bool isAdmin = CheckIsAdmin();
+                string effectiveUser = GetEffectiveUserCode(userCode, isAdmin);
+
+                Expression<Func<DataCollectionRecordDto, bool>> exp = item => item.UserCode == effectiveUser && !item.IsDeleted;
 
                 if (!string.IsNullOrWhiteSpace(startTime))
                 {
@@ -87,7 +136,6 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                 {
                     foreach (var record in records.data)
                     {
-                        // 获取该记录下的packets
                         string recordUId = record.UId;
                         var packets = dataCollectionPacketService.Query(
                             item => item.DataCollectionRecordUId == recordUId && !item.IsDeleted,
@@ -124,15 +172,17 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
         }
 
         /// <summary>
-        /// 获取巡检记录列表（layui table 格式）
+        /// 获取巡检记录列表
         /// </summary>
         [HttpGet]
-        public JsonResult GetInspectionRecords(string startTime, string endTime, string keyword, int page = 1, int limit = 20)
+        public JsonResult GetInspectionRecords(string startTime, string endTime, string keyword, string userCode = "", int page = 1, int limit = 20)
         {
             try
             {
-                string loginName = CurrentUser.LoginName;
-                Expression<Func<DataInspectionRecordDto, bool>> exp = item => item.UserCode == loginName && !item.IsDeleted;
+                bool isAdmin = CheckIsAdmin();
+                string effectiveUser = GetEffectiveUserCode(userCode, isAdmin);
+
+                Expression<Func<DataInspectionRecordDto, bool>> exp = item => item.UserCode == effectiveUser && !item.IsDeleted;
 
                 if (!string.IsNullOrWhiteSpace(startTime))
                 {
@@ -227,12 +277,14 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
         /// 导出采集记录Excel（CSV格式）
         /// </summary>
         [HttpGet]
-        public ActionResult ExportCollectionExcel(string startTime, string endTime, string keyword)
+        public ActionResult ExportCollectionExcel(string startTime, string endTime, string keyword, string userCode = "")
         {
             try
             {
-                string loginName = CurrentUser.LoginName;
-                Expression<Func<DataCollectionRecordDto, bool>> exp = item => item.UserCode == loginName && !item.IsDeleted;
+                bool isAdmin = CheckIsAdmin();
+                string effectiveUser = GetEffectiveUserCode(userCode, isAdmin);
+
+                Expression<Func<DataCollectionRecordDto, bool>> exp = item => item.UserCode == effectiveUser && !item.IsDeleted;
 
                 if (!string.IsNullOrWhiteSpace(startTime))
                 {
@@ -307,12 +359,14 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
         /// 导出巡检记录Excel（CSV格式）
         /// </summary>
         [HttpGet]
-        public ActionResult ExportInspectionExcel(string startTime, string endTime, string keyword)
+        public ActionResult ExportInspectionExcel(string startTime, string endTime, string keyword, string userCode = "")
         {
             try
             {
-                string loginName = CurrentUser.LoginName;
-                Expression<Func<DataInspectionRecordDto, bool>> exp = item => item.UserCode == loginName && !item.IsDeleted;
+                bool isAdmin = CheckIsAdmin();
+                string effectiveUser = GetEffectiveUserCode(userCode, isAdmin);
+
+                Expression<Func<DataInspectionRecordDto, bool>> exp = item => item.UserCode == effectiveUser && !item.IsDeleted;
 
                 if (!string.IsNullOrWhiteSpace(startTime))
                 {
@@ -348,13 +402,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                             record.InspectionPerson ?? "",
                             record.Location ?? "",
                             record.InspectionMark ?? "",
-                            "",
-                            "",
-                            "",
-                            "",
-                            "",
-                            "",
-                            ""
+                            "", "", "", "", "", "", ""
                         });
                     }
                     else
@@ -379,9 +427,7 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
                                     string.IsNullOrEmpty(point.ShowName) ? point.MtName : point.ShowName,
                                     point.PointMark ?? "",
                                     point.UniteName ?? "",
-                                    "",
-                                    "",
-                                    ""
+                                    "", "", ""
                                 });
                             }
                             else

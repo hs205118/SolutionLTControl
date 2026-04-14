@@ -45,7 +45,8 @@ namespace LTControlServer.Web
                 }
                 else
                 {
-                    FormsAuthentication.RedirectToLoginPage();
+                    string loginUrl = FormsAuthentication.LoginUrl;
+                    filterContext.Result = new RedirectResult(loginUrl);
                 }
             }
         }
