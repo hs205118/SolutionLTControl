@@ -726,47 +726,15 @@
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
     <Content Include="Areas\Adm\Views\Shared\BaiduTongji.cshtml" />
-    <Content Include="Areas\Adm\Views\Cate\Index.cshtml" />
-    <Content Include="Areas\Adm\Views\Cate\Add.cshtml" />
-    <Content Include="Areas\Adm\Views\Cate\Edit.cshtml" />
     <Content Include="Areas\Adm\Views\Language\Index.cshtml" />
     <Content Include="Areas\Adm\Views\Language\Add.cshtml" />
-    <Content Include="Areas\Adm\Views\WebchatConfig\Account.cshtml" />
-    <Content Include="Areas\Adm\Views\GoodsPrice\Index.cshtml" />
-    <Content Include="Areas\Adm\Views\GoodsType\Index.cshtml" />
-    <Content Include="Areas\Adm\Views\GoodsType\Add.cshtml" />
-    <Content Include="Areas\Adm\Views\GoodsType\Edit.cshtml" />
-    <Content Include="Areas\Adm\Views\GoodsPrice\Edit.cshtml" />
-    <Content Include="Areas\Adm\Views\Order\Index.cshtml" />
-    <Content Include="Areas\Adm\Views\WebchatConfig\Default.cshtml" />
-    <Content Include="Areas\Adm\Views\WebchatConfig\Normal.cshtml" />
-    <Content Include="Areas\Adm\Views\WebchatConfig\NormalIndex.cshtml" />
-    <Content Include="Areas\Adm\Views\WebchatConfig\Add.cshtml" />
-    <Content Include="Areas\Adm\Views\WebchatConfig\Edit.cshtml" />
     <Content Include="Areas\Adm\Views\User\ChangePwd.cshtml" />
     <Content Include="Areas\Adm\Views\WebUpload\Index.cshtml" />
     <Content Include="Areas\Adm\Views\_ViewStart.cshtml" />
-    <Content Include="Areas\Adm\Views\OrderStatistics\Index.cshtml" />
-    <Content Include="Areas\Adm\Views\StatisticsType\Add.cshtml" />
-    <Content Include="Areas\Adm\Views\StatisticsType\Edit.cshtml" />
-    <Content Include="Areas\Adm\Views\StatisticsType\Index.cshtml" />
-    <Content Include="Areas\Adm\Views\StatisticsRecord\Index.cshtml" />
-    <Content Include="Areas\Adm\Views\NoticeConfig\Add.cshtml" />
-    <Content Include="Areas\Adm\Views\NoticeConfig\Default.cshtml" />
-    <Content Include="Areas\Adm\Views\NoticeConfig\Edit.cshtml" />
-    <Content Include="Areas\Adm\Views\NoticeConfig\Normal.cshtml" />
-    <Content Include="Areas\Adm\Views\NoticeConfig\NormalIndex.cshtml" />
     <Content Include="Areas\Adm\Views\BulletinBoard\Index.cshtml" />
-    <Content Include="Areas\Adm\Views\Client\Index.cshtml" />
-    <Content Include="Areas\Adm\Views\Client\Edit.cshtml" />
-    <Content Include="Areas\Adm\Views\Client\WechatConfig.cshtml" />
-    <Content Include="Areas\Adm\Views\ClientOrderType\Add.cshtml" />
-    <Content Include="Areas\Adm\Views\ClientOrderType\Edit.cshtml" />
-    <Content Include="Areas\Adm\Views\ClientOrderType\Index.cshtml" />
-    <Content Include="Areas\Adm\Views\ClientOrder\Index.cshtml" />
-    <Content Include="Areas\Adm\Views\PrintRecord\Index.cshtml" />
     <Content Include="Areas\Adm\Views\SettingConfig\Add.cshtml" />
     <Content Include="Areas\Adm\Views\SettingConfig\Index.cshtml" />
+    <Content Include="Areas\Adm\Views\PrivacyConfig\Index.cshtml" />
     <None Include="job_scheduling_data_2_0.xsd">
       <SubType>Designer</SubType>
     </None>
@@ -848,7 +816,6 @@
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Areas\Adm\Models\" />
-    <Folder Include="Areas\Adm\Views\AccessBase\" />
     <Folder Include="LogFile\" />
   </ItemGroup>
   <ItemGroup>
