@@ -41,6 +41,10 @@ namespace LTControlServer.Data
         {
             // 修改时间：2026-03-31  修改原因：增量添加错误日志管理菜单，已部署环境动态补充，幂等安全
             SeedErrorLogMenu(context);
+            // 修改时间：2026-04-14  修改原因：增量添加隐私政策管理、用户数据菜单及权限
+            SeedPrivacyConfigMenu(context);
+            SeedUserDataMenu(context);
+            SeedPrivacyPolicyVersion(context);
 
             {
                 DbSet<UserEntity> set = context.Set<UserEntity>();
@@ -328,6 +332,90 @@ namespace LTControlServer.Data
                 }
                 #endregion
 
+                #region 隐私政策管理
+                {
+                    nTempParentId = nMenuCount + 1;
+                    var privacyModule = new MenuEntity
+                    {
+                        Name = "隐私政策管理",
+                        Url = "#",
+                        Type = 1,
+                        CreateDateTime = now,
+                        Order = ++nLevel1Order
+                    };
+                    menus.Add(privacyModule);
+                    nMenuCount++;
+                    //一般管理员
+                    rolesMenus.Add(new RoleMenuEntity { RoleId = 1, MenuId = nMenuCount });
+
+                    var privacyConfig = new MenuEntity
+                    {
+                        ParentId = nTempParentId,
+                        Name = "版本配置",
+                        Url = "/Adm/PrivacyConfig/Index",
+                        Type = 2,
+                        CreateDateTime = now,
+                        Order = nLevel1Order * 100 + 1
+                    };
+                    menus.Add(privacyConfig);
+                    nMenuCount++;
+                    //一般管理员
+                    rolesMenus.Add(new RoleMenuEntity { RoleId = 1, MenuId = nMenuCount });
+                }
+                #endregion
+
+                #region 用户数据
+                {
+                    nTempParentId = nMenuCount + 1;
+                    var userDataModule = new MenuEntity
+                    {
+                        Name = "用户数据",
+                        Url = "#",
+                        Type = 1,
+                        CreateDateTime = now,
+                        Order = ++nLevel1Order
+                    };
+                    menus.Add(userDataModule);
+                    nMenuCount++;
+                    //一般管理员
+                    rolesMenus.Add(new RoleMenuEntity { RoleId = 1, MenuId = nMenuCount });
+                    //普通用户
+                    rolesMenus.Add(new RoleMenuEntity { RoleId = 2, MenuId = nMenuCount });
+
+                    var collectionRecords = new MenuEntity
+                    {
+                        ParentId = nTempParentId,
+                        Name = "采集记录",
+                        Url = "/Adm/UserData/CollectionRecords",
+                        Type = 2,
+                        CreateDateTime = now,
+                        Order = nLevel1Order * 100 + 1
+                    };
+                    menus.Add(collectionRecords);
+                    nMenuCount++;
+                    //一般管理员
+                    rolesMenus.Add(new RoleMenuEntity { RoleId = 1, MenuId = nMenuCount });
+                    //普通用户
+                    rolesMenus.Add(new RoleMenuEntity { RoleId = 2, MenuId = nMenuCount });
+
+                    var inspectionRecords = new MenuEntity
+                    {
+                        ParentId = nTempParentId,
+                        Name = "巡检记录",
+                        Url = "/Adm/UserData/InspectionRecords",
+                        Type = 2,
+                        CreateDateTime = now,
+                        Order = nLevel1Order * 100 + 2
+                    };
+                    menus.Add(inspectionRecords);
+                    nMenuCount++;
+                    //一般管理员
+                    rolesMenus.Add(new RoleMenuEntity { RoleId = 1, MenuId = nMenuCount });
+                    //普通用户
+                    rolesMenus.Add(new RoleMenuEntity { RoleId = 2, MenuId = nMenuCount });
+                }
+                #endregion
+
             }
             #endregion
 
@@ -526,6 +614,167 @@ namespace LTControlServer.Data
             #endregion
 
             return liRet;
+        }
+
+        // 修改时间：2026-04-14  修改原因：增量添加隐私政策管理菜单
+        private void SeedPrivacyConfigMenu(LTControlServerContext context)
+        {
+            const string menuUrl = "/Adm/PrivacyConfig/Index";
+            const string parentMenuName = "隐私政策管理";
+            const string childMenuName = "版本配置";
+
+            if (!context.Set<UserEntity>().Any())
+                return;
+
+            if (context.Set<MenuEntity>().Any(m => m.Url == menuUrl))
+                return;
+
+            var parent = context.Set<MenuEntity>()
+                .FirstOrDefault(m => m.Name == parentMenuName && m.Type == 1);
+            if (parent == null)
+            {
+                int maxOrder = context.Set<MenuEntity>()
+                    .Where(m => m.Type == 1)
+                    .Select(m => (int?)m.Order)
+                    .Max() ?? 0;
+
+                parent = new MenuEntity
+                {
+                    ParentId = 0,
+                    Name = parentMenuName,
+                    Url = "#",
+                    Type = 1,
+                    CreateDateTime = DateTime.Now,
+                    Order = maxOrder + 1
+                };
+                context.Set<MenuEntity>().Add(parent);
+                context.SaveChanges();
+
+                if (!context.Set<RoleMenuEntity>().Any(rm => rm.RoleId == 1 && rm.MenuId == parent.Id))
+                {
+                    context.Set<RoleMenuEntity>().Add(new RoleMenuEntity { RoleId = 1, MenuId = parent.Id });
+                    context.SaveChanges();
+                }
+            }
+
+            var child = new MenuEntity
+            {
+                ParentId = parent.Id,
+                Name = childMenuName,
+                Url = menuUrl,
+                Type = 2,
+                CreateDateTime = DateTime.Now,
+                Order = 1
+            };
+            context.Set<MenuEntity>().Add(child);
+            context.SaveChanges();
+
+            if (!context.Set<RoleMenuEntity>().Any(rm => rm.RoleId == 1 && rm.MenuId == child.Id))
+            {
+                context.Set<RoleMenuEntity>().Add(new RoleMenuEntity { RoleId = 1, MenuId = child.Id });
+                context.SaveChanges();
+            }
+        }
+
+        // 修改时间：2026-04-14  修改原因：增量添加用户数据查看菜单及角色权限
+        private void SeedUserDataMenu(LTControlServerContext context)
+        {
+            const string collectionUrl = "/Adm/UserData/CollectionRecords";
+            const string inspectionUrl = "/Adm/UserData/InspectionRecords";
+            const string parentMenuName = "用户数据";
+
+            if (!context.Set<UserEntity>().Any())
+                return;
+
+            if (context.Set<MenuEntity>().Any(m => m.Url == collectionUrl))
+                return;
+
+            var parent = context.Set<MenuEntity>()
+                .FirstOrDefault(m => m.Name == parentMenuName && m.Type == 1);
+            if (parent == null)
+            {
+                int maxOrder = context.Set<MenuEntity>()
+                    .Where(m => m.Type == 1)
+                    .Select(m => (int?)m.Order)
+                    .Max() ?? 0;
+
+                parent = new MenuEntity
+                {
+                    ParentId = 0,
+                    Name = parentMenuName,
+                    Url = "#",
+                    Type = 1,
+                    CreateDateTime = DateTime.Now,
+                    Order = maxOrder + 1
+                };
+                context.Set<MenuEntity>().Add(parent);
+                context.SaveChanges();
+
+                // 管理员
+                context.Set<RoleMenuEntity>().Add(new RoleMenuEntity { RoleId = 1, MenuId = parent.Id });
+                // 普通用户
+                context.Set<RoleMenuEntity>().Add(new RoleMenuEntity { RoleId = 2, MenuId = parent.Id });
+                context.SaveChanges();
+            }
+
+            // 采集记录
+            var collection = new MenuEntity
+            {
+                ParentId = parent.Id,
+                Name = "采集记录",
+                Url = collectionUrl,
+                Type = 2,
+                CreateDateTime = DateTime.Now,
+                Order = 1
+            };
+            context.Set<MenuEntity>().Add(collection);
+            context.SaveChanges();
+
+            context.Set<RoleMenuEntity>().Add(new RoleMenuEntity { RoleId = 1, MenuId = collection.Id });
+            context.Set<RoleMenuEntity>().Add(new RoleMenuEntity { RoleId = 2, MenuId = collection.Id });
+            context.SaveChanges();
+
+            // 巡检记录
+            if (!context.Set<MenuEntity>().Any(m => m.Url == inspectionUrl))
+            {
+                var inspection = new MenuEntity
+                {
+                    ParentId = parent.Id,
+                    Name = "巡检记录",
+                    Url = inspectionUrl,
+                    Type = 2,
+                    CreateDateTime = DateTime.Now,
+                    Order = 2
+                };
+                context.Set<MenuEntity>().Add(inspection);
+                context.SaveChanges();
+
+                context.Set<RoleMenuEntity>().Add(new RoleMenuEntity { RoleId = 1, MenuId = inspection.Id });
+                context.Set<RoleMenuEntity>().Add(new RoleMenuEntity { RoleId = 2, MenuId = inspection.Id });
+                context.SaveChanges();
+            }
+        }
+
+        // 修改时间：2026-04-14  修改原因：增量添加隐私政策版本配置项
+        private void SeedPrivacyPolicyVersion(LTControlServerContext context)
+        {
+            if (!context.Set<UserEntity>().Any())
+                return;
+
+            if (context.Set<SettingConfigEntity>().Any(s => s.Code == "PrivacyPolicyVersion" && !s.IsDeleted))
+                return;
+
+            var config = new SettingConfigEntity
+            {
+                Code = "PrivacyPolicyVersion",
+                Name = "隐私政策版本",
+                Version = "1.0",
+                FileMD5 = "",
+                FileName = "",
+                FilePath = ""
+            };
+            context.Set<SettingConfigEntity>().Add(config);
+            context.SaveChanges();
         }
 
         /// <summary>

@@ -176,6 +176,8 @@ dependencies:
   uuid: ^4.5.2
   # URL 启动器: 在外部浏览器中打开 URL 链接
   url_launcher: ^6.2.1
+  # WebView: 在应用内嵌入显示网页内容（隐私政策等）
+  webview_flutter: ^4.10.0
 dev_dependencies:
   # Flutter 测试框架
   flutter_test:
