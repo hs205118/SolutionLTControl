@@ -648,6 +648,7 @@
     <Compile Include="Areas\Adm\Controllers\LoginlogController.cs" />
     <Compile Include="Areas\Adm\Controllers\MenuController.cs" />
     <Compile Include="Areas\Adm\Controllers\PageViewController.cs" />
+    <Compile Include="Areas\Adm\Controllers\PrivacyConfigController.cs" />
     <Compile Include="Areas\Adm\Controllers\RoleController.cs" />
     <Compile Include="Areas\Adm\Controllers\SettingConfigController.cs" />
     <Compile Include="Areas\Adm\Controllers\UserController.cs" />

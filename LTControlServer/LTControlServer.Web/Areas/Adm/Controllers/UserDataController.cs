@@ -25,14 +25,25 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
 
         /// <summary>
         /// 判断当前用户是否为管理员
+        /// 修改时间：2026-04-15  修改原因：增加 try-catch 防止 userRoleService 查询异常导致页面崩溃
         /// </summary>
         private bool CheckIsAdmin()
         {
-            if (!IsLogined) return false;
-            var roles = userRoleService.Query(
-                item => !item.IsDeleted && item.UserId == CurrentUser.Id,
-                item => item.Id, false);
-            return roles.Any(r => r.RoleId == 1);
+            try
+            {
+                if (!IsLogined || CurrentUser == null) return false;
+                // 修改时间：2026-04-15  修改原因：将 CurrentUser.Id 提取到局部变量，修复 EF 表达式树 "值不能为 null。参数名: member" 异常
+                var currentUserId = CurrentUser.Id;
+                var roles = userRoleService.Query(
+                    item => !item.IsDeleted && item.UserId == currentUserId,
+                    item => item.Id, false);
+                return roles != null && roles.Any(r => r.RoleId == 1);
+            }
+            catch (Exception ex)
+            {
+                LTControlServer.Core.Log.Logger.LogException("UserDataController.CheckIsAdmin", ex);
+                return false;
+            }
         }
 
         /// <summary>
@@ -49,12 +60,14 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
 
         public ActionResult CollectionRecords(int moudleId = 0, int menuId = 0, int btnId = 0)
         {
+            //GetButtons(menuId);
             ViewBag.IsAdmin = CheckIsAdmin();
             return View();
         }
 
         public ActionResult InspectionRecords(int moudleId = 0, int menuId = 0, int btnId = 0)
         {
+            //GetButtons(menuId);
             ViewBag.IsAdmin = CheckIsAdmin();
             return View();
         }
