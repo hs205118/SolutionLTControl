@@ -245,6 +245,25 @@ namespace LTControlServer.Data
                         rolesMenus.Add(new RoleMenuEntity { RoleId = 1, MenuId = nMenuCount });//删除
                     }
                     #endregion
+
+                    // 修改时间：2026-04-15  修改原因：将"隐私升级"放入配置管理模块下
+                    #region 隐私升级
+                    {
+                        var privacyUpgrade = new MenuEntity
+                        {
+                            ParentId = nTempParentId,
+                            Name = "隐私升级",
+                            Url = "/Adm/PrivacyConfig/Index",
+                            Type = 2,
+                            CreateDateTime = now,
+                            Order = nLevel1Order * 100 + 2
+                        };
+                        nMenuCount++;
+                        menus.Add(privacyUpgrade);
+                        //一般管理员
+                        rolesMenus.Add(new RoleMenuEntity { RoleId = 1, MenuId = nMenuCount });
+                    }
+                    #endregion
                 }
                 #endregion
 
@@ -332,37 +351,7 @@ namespace LTControlServer.Data
                 }
                 #endregion
 
-                #region 隐私政策管理
-                {
-                    nTempParentId = nMenuCount + 1;
-                    var privacyModule = new MenuEntity
-                    {
-                        Name = "隐私政策管理",
-                        Url = "#",
-                        Type = 1,
-                        CreateDateTime = now,
-                        Order = ++nLevel1Order
-                    };
-                    menus.Add(privacyModule);
-                    nMenuCount++;
-                    //一般管理员
-                    rolesMenus.Add(new RoleMenuEntity { RoleId = 1, MenuId = nMenuCount });
-
-                    var privacyConfig = new MenuEntity
-                    {
-                        ParentId = nTempParentId,
-                        Name = "版本配置",
-                        Url = "/Adm/PrivacyConfig/Index",
-                        Type = 2,
-                        CreateDateTime = now,
-                        Order = nLevel1Order * 100 + 1
-                    };
-                    menus.Add(privacyConfig);
-                    nMenuCount++;
-                    //一般管理员
-                    rolesMenus.Add(new RoleMenuEntity { RoleId = 1, MenuId = nMenuCount });
-                }
-                #endregion
+                // 修改时间：2026-04-15  修改原因：移除独立的"隐私政策管理"模块，将"隐私升级"放入上方"配置管理"模块下
 
                 #region 用户数据
                 {
@@ -616,46 +605,65 @@ namespace LTControlServer.Data
             return liRet;
         }
 
-        // 修改时间：2026-04-14  修改原因：增量添加隐私政策管理菜单
+        // 修改时间：2026-04-15  修改原因：将"隐私升级"移入"配置管理"模块，移除独立的"隐私政策管理"模块
         private void SeedPrivacyConfigMenu(LTControlServerContext context)
         {
             const string menuUrl = "/Adm/PrivacyConfig/Index";
-            const string parentMenuName = "隐私政策管理";
-            const string childMenuName = "版本配置";
+            const string configModuleName = "配置管理";
+            const string childMenuName = "隐私升级";
+            const string oldModuleName = "隐私政策管理";
 
             if (!context.Set<UserEntity>().Any())
                 return;
 
-            if (context.Set<MenuEntity>().Any(m => m.Url == menuUrl))
-                return;
-
-            var parent = context.Set<MenuEntity>()
-                .FirstOrDefault(m => m.Name == parentMenuName && m.Type == 1);
-            if (parent == null)
+            // 如果菜单URL已存在，检查是否在正确的父节点（配置管理）下
+            var existingMenu = context.Set<MenuEntity>()
+                .FirstOrDefault(m => m.Url == menuUrl && !m.IsDeleted);
+            if (existingMenu != null)
             {
-                int maxOrder = context.Set<MenuEntity>()
-                    .Where(m => m.Type == 1)
-                    .Select(m => (int?)m.Order)
-                    .Max() ?? 0;
-
-                parent = new MenuEntity
+                // 检查是否已在"配置管理"下
+                var configModule = context.Set<MenuEntity>()
+                    .FirstOrDefault(m => m.Name == configModuleName && m.Type == 1 && !m.IsDeleted);
+                if (configModule != null && existingMenu.ParentId == configModule.Id)
                 {
-                    ParentId = 0,
-                    Name = parentMenuName,
-                    Url = "#",
-                    Type = 1,
-                    CreateDateTime = DateTime.Now,
-                    Order = maxOrder + 1
-                };
-                context.Set<MenuEntity>().Add(parent);
+                    // 确保名字是"隐私升级"
+                    if (existingMenu.Name != childMenuName)
+                    {
+                        existingMenu.Name = childMenuName;
+                        context.SaveChanges();
+                    }
+                    // 已在正确位置，清理旧模块后返回
+                    CleanupOldPrivacyModule(context, oldModuleName);
+                    return;
+                }
+
+                // 菜单在旧的"隐私政策管理"下，需要迁移
+                if (configModule == null)
+                {
+                    // "配置管理"模块不存在（不太可能），跳过
+                    return;
+                }
+
+                // 把已有菜单移到"配置管理"下并改名
+                existingMenu.ParentId = configModule.Id;
+                existingMenu.Name = childMenuName;
+                existingMenu.UpdateDateTime = DateTime.Now;
                 context.SaveChanges();
 
-                if (!context.Set<RoleMenuEntity>().Any(rm => rm.RoleId == 1 && rm.MenuId == parent.Id))
-                {
-                    context.Set<RoleMenuEntity>().Add(new RoleMenuEntity { RoleId = 1, MenuId = parent.Id });
-                    context.SaveChanges();
-                }
+                CleanupOldPrivacyModule(context, oldModuleName);
+                return;
             }
+
+            // 菜单不存在，在"配置管理"下新建
+            var parent = context.Set<MenuEntity>()
+                .FirstOrDefault(m => m.Name == configModuleName && m.Type == 1 && !m.IsDeleted);
+            if (parent == null)
+                return; // 配置管理模块不存在则跳过
+
+            int maxOrder = context.Set<MenuEntity>()
+                .Where(m => m.ParentId == parent.Id && m.Type == 2 && !m.IsDeleted)
+                .Select(m => (int?)m.Order)
+                .Max() ?? 0;
 
             var child = new MenuEntity
             {
@@ -664,7 +672,7 @@ namespace LTControlServer.Data
                 Url = menuUrl,
                 Type = 2,
                 CreateDateTime = DateTime.Now,
-                Order = 1
+                Order = maxOrder + 1
             };
             context.Set<MenuEntity>().Add(child);
             context.SaveChanges();
@@ -674,6 +682,35 @@ namespace LTControlServer.Data
                 context.Set<RoleMenuEntity>().Add(new RoleMenuEntity { RoleId = 1, MenuId = child.Id });
                 context.SaveChanges();
             }
+
+            CleanupOldPrivacyModule(context, oldModuleName);
+        }
+
+        /// <summary>
+        /// 清理旧的"隐私政策管理"独立模块（软删除）
+        /// 修改时间：2026-04-15
+        /// </summary>
+        private void CleanupOldPrivacyModule(LTControlServerContext context, string oldModuleName)
+        {
+            var oldModule = context.Set<MenuEntity>()
+                .FirstOrDefault(m => m.Name == oldModuleName && m.Type == 1 && !m.IsDeleted);
+            if (oldModule == null)
+                return;
+
+            // 软删除旧模块下的所有子菜单
+            var oldChildren = context.Set<MenuEntity>()
+                .Where(m => m.ParentId == oldModule.Id && !m.IsDeleted)
+                .ToList();
+            foreach (var c in oldChildren)
+            {
+                c.IsDeleted = true;
+                c.UpdateDateTime = DateTime.Now;
+            }
+
+            // 软删除旧模块本身
+            oldModule.IsDeleted = true;
+            oldModule.UpdateDateTime = DateTime.Now;
+            context.SaveChanges();
         }
 
         // 修改时间：2026-04-14  修改原因：增量添加用户数据查看菜单及角色权限

@@ -1,43 +1,45 @@
-@{
+﻿@{
     Layout = "/Areas/Adm/Views/Shared/_Layout_Body.cshtml";
-    ViewBag.Title = "隐私政策版本管理";
+    // 修改时间：2026-04-15  修改原因：简化为一键升级按钮，无需手动输入版本号
+    ViewBag.Title = "隐私升级";
 }
 @section Scripts{
     <script>
         $(function () {
-            $('#btnUpdateVersion').click(function () {
-                var newVersion = $.trim($('#txtNewVersion').val());
-                if (!newVersion) {
-                    layer.msg('请输入版本号');
-                    return;
-                }
+            $('#btnUpgradePrivacy').click(function () {
                 var btn = $(this);
-                btn.prop('disabled', true);
-                $.ajax({
-                    url: '@Url.Action("UpdateVersion", "PrivacyConfig", new { Area = "Adm" })',
-                    type: 'POST',
-                    data: { newVersion: newVersion },
-                    dataType: 'json',
-                    success: function (res) {
-                        if (res.flag) {
-                            layer.msg('更新成功');
-                            $('#lblCurrentVersion').text(newVersion);
-                            var now = new Date();
-                            var pad = function (n) { return n < 10 ? '0' + n : n; };
-                            var dateStr = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate())
-                                + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
-                            $('#lblUpdatedDate').text(dateStr);
-                            $('#txtNewVersion').val('');
-                        } else {
-                            layer.msg(res.msg || '更新失败');
+                parent.layer.confirm('确认执行隐私升级？<br/><br/>升级后，所有客户端用户将在下次打开APP时重新查看并确认隐私政策。', {
+                    icon: 3,
+                    title: '提示',
+                    btn: ['确认升级', '取消']
+                }, function (index) {
+                    parent.layer.close(index);
+                    btn.prop('disabled', true);
+                    $.ajax({
+                        url: '@Url.Action("UpgradePrivacy", "PrivacyConfig", new { Area = "Adm" })',
+                        type: 'POST',
+                        dataType: 'json',
+                        success: function (res) {
+                            if (res.flag) {
+                                parent.layer.msg('升级成功！客户端将在下次启动时重新弹出隐私政策', {icon: 1});
+                                $('#lblCurrentVersion').text(res.data);
+                                var now = new Date();
+                                var pad = function (n) { return n < 10 ? '0' + n : n; };
+                                var dateStr = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate())
+                                    + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+                                $('#lblUpdatedDate').text(dateStr);
+                                $('#lblUpgradeCount').text(parseInt($('#lblUpgradeCount').text() || '0') + 1);
+                            } else {
+                                parent.layer.msg(res.msg || '升级失败', {icon: 2});
+                            }
+                        },
+                        error: function () {
+                            parent.layer.msg('请求失败，请稍后再试', {icon: 2});
+                        },
+                        complete: function () {
+                            btn.prop('disabled', false);
                         }
-                    },
-                    error: function () {
-                        layer.msg('请求失败，请稍后再试');
-                    },
-                    complete: function () {
-                        btn.prop('disabled', false);
-                    }
+                    });
                 });
             });
         });
@@ -47,9 +49,15 @@
     <div class="col-lg-12">
         <section class="panel">
             <header class="panel-heading">
-                隐私政策版本管理
+                隐私升级
             </header>
             <div class="panel-body">
+                <div class="alert alert-info" style="margin-bottom:20px;">
+                    <i class="fa fa-info-circle"></i>
+                    点击下方“执行隐私升级”按钮后，系统会自动更新隐私政策版本号。<br/>
+                    所有客户端用户将在<strong>下次打开APP</strong>时重新弹出隐私政策页面，用户需要再次阅读并同意才能继续使用。<br/>
+                    <small class="text-muted">注：隐私政策内容的实际编辑需要您自行修改服务端的隐私政策页面。</small>
+                </div>
                 <div class="form-horizontal">
                     <div class="form-group">
                         <label class="col-sm-3 control-label">当前版本号：</label>
@@ -60,23 +68,27 @@
                         </div>
                     </div>
                     <div class="form-group">
-                        <label class="col-sm-3 control-label">最后更新时间：</label>
+                        <label class="col-sm-3 control-label">最后升级时间：</label>
                         <div class="col-sm-6">
                             <p class="form-control-static">
                                 <span id="lblUpdatedDate">@ViewBag.UpdatedDate</span>
                             </p>
                         </div>
                     </div>
-                    <hr />
                     <div class="form-group">
-                        <label class="col-sm-3 control-label" for="txtNewVersion">新版本号：</label>
-                        <div class="col-sm-4">
-                            <input type="text" class="form-control" id="txtNewVersion" placeholder="例如：1.1" maxlength="20" />
+                        <label class="col-sm-3 control-label">历史升级次数：</label>
+                        <div class="col-sm-6">
+                            <p class="form-control-static">
+                                <span id="lblUpgradeCount" class="badge" style="font-size:14px;">@ViewBag.UpgradeCount</span> 次
+                            </p>
                         </div>
                     </div>
+                    <hr />
                     <div class="form-group">
                         <div class="col-sm-offset-3 col-sm-6">
-                            <button type="button" class="btn btn-success" id="btnUpdateVersion">更新版本</button>
+                            <button type="button" class="btn btn-danger btn-lg" id="btnUpgradePrivacy">
+                                <i class="fa fa-arrow-circle-up"></i> 执行隐私升级
+                            </button>
                         </div>
                     </div>
                 </div>
