@@ -1,4 +1,5 @@
 import { FlutterEngine, Log } from '@ohos/flutter_ohos';
+import WebViewFlutterPlugin from 'webview_flutter_ohos';
 import FileSelectorOhosPlugin from 'file_selector_ohos';
 import ImagePickerPlugin from 'image_picker_ohos';
 import PathProviderPlugin from 'path_provider_ohos';
@@ -23,6 +24,7 @@ export class GeneratedPluginRegistrant {
 
   static registerWith(flutterEngine: FlutterEngine) {
     try {
+      flutterEngine.getPlugins()?.add(new WebViewFlutterPlugin());
       flutterEngine.getPlugins()?.add(new FileSelectorOhosPlugin());
       flutterEngine.getPlugins()?.add(new ImagePickerPlugin());
       flutterEngine.getPlugins()?.add(new PathProviderPlugin());
