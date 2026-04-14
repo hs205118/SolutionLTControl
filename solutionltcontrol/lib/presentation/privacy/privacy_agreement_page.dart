@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app.dart';
 import '../../config/app_config.dart';
 import '../../config/download_language_provider.dart';
+import '../../config/user_config_provider.dart';
 import '../../core/utils/log.dart';
 import 'privacy_webview_widget.dart';
 
@@ -51,7 +53,11 @@ class _PrivacyAgreementPageState extends State<PrivacyAgreementPage> {
   @override
   Widget build(BuildContext context) {
     final lang = context.watch<DownloadLanguageProvider>();
-    final privacyUrl = '${AppConfig.instance.urlServer}/Welcome/Privacy';
+    // 修改时间：2026-04-15  修改原因：根据当前语言传递 lang 参数给隐私政策页面，实现根据手机语言自动显示中文或英文
+    final langCode = GetIt.I<UserConfigProvider>().getLanguageCode();
+    final webLang = langCode.startsWith('zh') ? 'zh' : 'en';
+    final privacyUrl =
+        '${AppConfig.instance.urlServer}/Welcome/Privacy?lang=$webLang';
 
     return Scaffold(
       appBar: AppBar(
