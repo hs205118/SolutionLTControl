@@ -35,7 +35,8 @@
     <application
         android:label="Meter Helper"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher2">
+        android:icon="@mipmap/ic_launcher2"
+        android:usesCleartextTraffic="true">
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
