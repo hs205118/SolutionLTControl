@@ -4,7 +4,7 @@
     Layout = null;
 }
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -55,8 +55,8 @@
         </ul>
         <div class="mh-nav-actions">
             <div class="mh-lang-toggle" id="langToggle">
-                <span class="active" data-lang="zh">中文</span>
-                <span data-lang="en">EN</span>
+                <span data-lang="zh">中文</span>
+                <span class="active" data-lang="en">EN</span>
             </div>
             <a class="mh-btn-login" href="@Url.Action("Login", "User", new { Area = "Adm" })" data-zh="登录" data-en="Sign In">登录</a>
         </div>
@@ -73,7 +73,7 @@
         <div class="mh-policy-card">
 
             <!-- ===== Chinese Privacy Policy ===== -->
-            <div id="privacyZh">
+            <div id="privacyZh" style="display:none;">
 
                 <div class="mh-policy-section">
                     <h2>一、引言</h2>
@@ -269,7 +269,7 @@
             </div>
 
             <!-- ===== English Privacy Policy ===== -->
-            <div id="privacyEn" style="display:none;">
+            <div id="privacyEn">
 
                 <div class="mh-policy-section">
                     <h2>1. Introduction</h2>
@@ -490,7 +490,7 @@
         // 修改时间：2026-04-02  修改原因：隐私政策页中英文切换逻辑
         (function () {
             'use strict';
-            var currentLang = 'zh';
+            var currentLang = 'en';
 
             var langToggle = document.getElementById('langToggle');
             var langSpans = langToggle.querySelectorAll('span');

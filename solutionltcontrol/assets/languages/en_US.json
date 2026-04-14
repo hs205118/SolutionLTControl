@@ -533,6 +533,7 @@
 "watermark.take_photo_failed_prefix": "Failed to take photo",
 "watermark.camera.permission_title": "Camera permission required",
 "watermark.camera.permission_content": "Enable camera permission in system settings to use the camera.",
+"watermark.camera.permission_permanently_denied_content": "Camera permission has been permanently denied, please manually enable it in settings",
 "watermark.camera.go_to_settings": "Open settings",
 "watermark.camera.not_available_using_gallery": "Camera not available, switched to gallery",
 "watermark.camera.unavailable_title": "Camera Unavailable",
@@ -830,5 +831,33 @@
     "upload_log.remark_hint": "Please describe the issue or provide additional information (optional)",
     "upload_log.uploading": "Uploading...",
     "upload_log.success": "Log uploaded successfully, thank you for your feedback!",
-    "upload_log.failed": "Upload failed"
+    "upload_log.failed": "Upload failed",
+
+    "page_privacy_agreement":"privacy agreement translations",
+    "privacy.title": "Privacy Policy",
+    "privacy.agree_checkbox": "I have read and agree to the Privacy Policy",
+    "privacy.continue": "Continue",
+    "privacy.loading": "Loading Privacy Policy...",
+    "privacy.load_failed": "Failed to load. Please check your network connection.",
+    "privacy.must_agree": "Please agree to the Privacy Policy before using the app.",
+    "privacy.read_policy": "Read Privacy Policy",
+    "privacy.read_policy_hint": "Please read the following privacy policy to understand how we collect and use your personal information.",
+
+    "page_permission_purpose_dialog":"permission purpose dialog translations",
+    "permission.purpose.title": "Permission Information",
+    "permission.purpose.continue": "I Understand, Continue",
+    "permission.purpose.bluetooth.title": "Bluetooth Permission",
+    "permission.purpose.bluetooth.desc": "Used to scan and connect to Bluetooth measurement instruments. Bluetooth is not used in the background.",
+    "permission.purpose.location_ble.title": "Location Permission (BLE Scan)",
+    "permission.purpose.location_ble.desc": "Android requires location permission for Bluetooth scanning. This app does not record or upload your location.",
+    "permission.purpose.camera.title": "Camera Permission",
+    "permission.purpose.camera.desc": "Used to take on-site photos during inspection with watermark information.",
+    "permission.purpose.location_watermark.title": "Location Permission (Inspection)",
+    "permission.purpose.location_watermark.desc": "Used to get current location for inspection photo watermarks to record the inspection site.",
+    "permission.purpose.nearby_devices.title": "Nearby Devices Permission",
+    "permission.purpose.nearby_devices.desc": "Used to discover and connect nearby Bluetooth devices.",
+    "permission.denied.title": "Permission Required",
+    "permission.denied.open_settings": "Open Settings",
+    "permission.denied.try_again": "Try Again"
+
 }

@@ -324,6 +324,18 @@ namespace LTControlServer.Web.Areas.Adm.Controllers
             var result = userService.Login(model);
             if (result.flag)
             {
+                // 检查用户角色，决定跳转目标
+                var user = userService.GetOne(item => item.LoginName == model.LoginName && !item.IsDeleted);
+                if (user != null)
+                {
+                    var userRoles = userRoleService.Query(item => !item.IsDeleted && item.UserId == user.Id, item => item.Id, false);
+                    bool isAdmin = userRoles.Any(r => r.RoleId == 1);
+                    if (!isAdmin)
+                    {
+                        // 普通用户跳转到数据查看页面
+                        return RedirectToAction("CollectionRecords", "UserData", new { moudleId = 0, menuId = 0, btnId = 0 });
+                    }
+                }
                 return RedirectToAction("Index", "Control");
             }
             ModelState.AddModelError("Error", result.msg);

@@ -651,6 +651,7 @@
     <Compile Include="Areas\Adm\Controllers\RoleController.cs" />
     <Compile Include="Areas\Adm\Controllers\SettingConfigController.cs" />
     <Compile Include="Areas\Adm\Controllers\UserController.cs" />
+    <Compile Include="Areas\Adm\Controllers\UserDataController.cs" />
     <Compile Include="Areas\Adm\Controllers\WebUploadController.cs" />
     <Compile Include="Controllers\ErrorController.cs" />
     <Compile Include="Controllers\HomeController.cs" />
@@ -677,6 +678,8 @@
     <Content Include="Areas\Adm\Views\Shared\_Layout_Body.cshtml" />
     <Content Include="Areas\Adm\Views\Menu\Index.cshtml" />
     <Content Include="Areas\Adm\Views\User\Login.cshtml" />
+    <Content Include="Areas\Adm\Views\UserData\CollectionRecords.cshtml" />
+    <Content Include="Areas\Adm\Views\UserData\InspectionRecords.cshtml" />
     <Content Include="Areas\Adm\Views\User\Add.cshtml" />
     <Content Include="Areas\Adm\Views\User\Edit.cshtml" />
     <Content Include="Areas\Adm\Views\Menu\Add.cshtml" />
