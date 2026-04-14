@@ -174,6 +174,8 @@ dependencies:
   synchronized: 3.2.0
   # UUID 生成: 生成唯一标识符 (v1, v4, v5)
   uuid: ^4.5.2
+  # URL 启动器: 在外部浏览器中打开 URL 链接
+  url_launcher: ^6.2.1
 dev_dependencies:
   # Flutter 测试框架
   flutter_test:

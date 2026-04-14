@@ -1,11 +1,18 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solutionltcontrol/app.dart';
+import 'package:solutionltcontrol/config/app_config.dart';
 import 'package:solutionltcontrol/core/di/injection.dart' as di;
 import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/custom_loading_animation.dart';
 import 'package:solutionltcontrol/error_app.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/theme_provider.dart';
+import 'package:solutionltcontrol/presentation/privacy/privacy_agreement_page.dart';
 
 import 'config/download_language_provider.dart' show DownloadLanguageProvider;
 
@@ -64,6 +71,54 @@ class _AppInitializerState extends State<AppInitializer> {
     await prefs.clear();
   }
 
+  /// 检查隐私政策版本。
+  /// 返回需要同意的版本号字符串（需要显示隐私页面），
+  /// 或 null（无需显示，可以直接进入应用）。
+  Future<String?> _checkPrivacyPolicy() async {
+    final prefs = await SharedPreferences.getInstance();
+    final localVersion = prefs.getString('privacy_policy_accepted_version');
+
+    String? serverVersion;
+    try {
+      final url = '${AppConfig.instance.urlServer}/api/privacy/version';
+      Log.i('[PrivacyCheck] Fetching privacy version from: $url');
+      final response =
+          await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
+
+      if (response.statusCode == 200) {
+        final json = jsonDecode(response.body);
+        if (json['Success'] == true && json['Version'] != null) {
+          serverVersion = json['Version'].toString();
+          Log.i(
+              '[PrivacyCheck] Server privacy version: $serverVersion, local: $localVersion');
+        }
+      }
+    } catch (e) {
+      Log.w('[PrivacyCheck] Failed to fetch privacy version: $e');
+    }
+
+    // If we got a server version, compare with local
+    if (serverVersion != null) {
+      if (localVersion == null || localVersion != serverVersion) {
+        return serverVersion;
+      }
+      // Versions match, no need to show privacy page
+      return null;
+    }
+
+    // Network failed: if user previously agreed, let them through
+    if (localVersion != null) {
+      Log.i(
+          '[PrivacyCheck] Network failed but user previously agreed (version: $localVersion), proceeding');
+      return null;
+    }
+
+    // Network failed and user never agreed: show privacy page with "unknown" version
+    Log.w(
+        '[PrivacyCheck] Network failed and no prior agreement, showing privacy page');
+    return 'unknown';
+  }
+
   /// 执行所有应用启动前的异步任务。
   Future<void> _initializeApp() async {
     try {
@@ -74,7 +129,40 @@ class _AppInitializerState extends State<AppInitializer> {
 
       Log.i('应用初始化: 依赖注入完成');
 
-      // 2. 初始化成功后，跳转到主应用页面 (MyApp)。
+      // 2. 检查隐私政策版本
+      if (mounted) {
+        final shouldShowPrivacy = await _checkPrivacyPolicy();
+        if (shouldShowPrivacy != null) {
+          Log.i('应用初始化: 需要用户同意隐私政策，版本: $shouldShowPrivacy');
+          final langProvider = GetIt.I<DownloadLanguageProvider>();
+          final themeProvider = GetIt.I<ThemeProvider>();
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(
+              builder: (context) => MultiProvider(
+                providers: [
+                  ChangeNotifierProvider.value(value: langProvider),
+                  ChangeNotifierProvider.value(value: themeProvider),
+                ],
+                child: Consumer2<ThemeProvider, DownloadLanguageProvider>(
+                  builder: (context, themeProv, langProv, child) {
+                    return MaterialApp(
+                      debugShowCheckedModeBanner: false,
+                      title: langProv.translate('app_name'),
+                      theme: themeProv.theme,
+                      home: PrivacyAgreementPage(
+                        serverPrivacyVersion: shouldShowPrivacy,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          );
+          return;
+        }
+      }
+
+      // 3. 初始化成功后，跳转到主应用页面 (MyApp)。
       // 使用 pushReplacement 是为了防止用户可以按返回键回到这个加载页面。
       if (mounted) {
         Log.i('应用初始化: 跳转到主应用');

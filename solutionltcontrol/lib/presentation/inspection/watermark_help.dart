@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:image/image.dart' as img;
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/help/permission_purpose_dialog.dart';
 
 import '../../core/utils/log.dart';
 
@@ -401,7 +402,7 @@ class WatermarkHelper {
   }) async {
     final lang = context.read<DownloadLanguageProvider>();
     BuildContext? loadingDialogContext;
-    
+
     debugPrint('[WatermarkHelper] _takePictureWithWatermarkForMobile started');
 
     try {
@@ -426,7 +427,8 @@ class WatermarkHelper {
         cameraSupported = _picker.supportsImageSource(ImageSource.camera);
         debugPrint('[WatermarkHelper] Camera supported: $cameraSupported');
       } catch (e) {
-        debugPrint('[WatermarkHelper] supportsImageSource check failed: $e, assuming camera is available');
+        debugPrint(
+            '[WatermarkHelper] supportsImageSource check failed: $e, assuming camera is available');
       }
 
       XFile? photo;
@@ -468,7 +470,8 @@ class WatermarkHelper {
         debugPrint('[WatermarkHelper] Opening camera end...');
       } else {
         // 相机不可用（如模拟器），自动使用相册
-        debugPrint('[WatermarkHelper] Camera not supported, falling back to gallery');
+        debugPrint(
+            '[WatermarkHelper] Camera not supported, falling back to gallery');
         if (context.mounted) {
           _showMessage(
             context,
@@ -544,7 +547,8 @@ class WatermarkHelper {
           return null;
         }
         locationResult = await _getLocationAddress(context);
-        debugPrint('[WatermarkHelper] Location result: ${locationResult.success}, ${locationResult.data}');
+        debugPrint(
+            '[WatermarkHelper] Location result: ${locationResult.success}, ${locationResult.data}');
         address = locationResult.data;
       }
 
@@ -559,7 +563,8 @@ class WatermarkHelper {
         imageBytes,
         address: address,
       );
-      debugPrint('[WatermarkHelper] Watermark added: ${watermarkedImage != null}');
+      debugPrint(
+          '[WatermarkHelper] Watermark added: ${watermarkedImage != null}');
 
       // 7. 对话框由 finally 块统一关闭
 
@@ -605,7 +610,8 @@ class WatermarkHelper {
             Navigator.of(loadingDialogContext!).pop();
           }
         } catch (e) {
-          debugPrint('[WatermarkHelper] Error closing mobile loading dialog: $e');
+          debugPrint(
+              '[WatermarkHelper] Error closing mobile loading dialog: $e');
         }
         loadingDialogContext = null;
       }
@@ -689,7 +695,8 @@ class WatermarkHelper {
 
       // 使用 compute() 在后台 isolate 中执行耗时的图片处理
       // 这样不会阻塞 UI 线程，loading 动画可以正常显示
-      debugPrint('[WatermarkHelper] Starting watermark in background isolate...');
+      debugPrint(
+          '[WatermarkHelper] Starting watermark in background isolate...');
       Uint8List? result = await compute(
         _processWatermarkInIsolate,
         {
@@ -699,12 +706,14 @@ class WatermarkHelper {
       ).timeout(
         const Duration(seconds: 30),
         onTimeout: () {
-          debugPrint('[WatermarkHelper] Watermark processing timed out after 30s');
+          debugPrint(
+              '[WatermarkHelper] Watermark processing timed out after 30s');
           return null;
         },
       );
 
-      debugPrint('[WatermarkHelper] Watermark isolate finished. Result: ${result != null ? "${result.length} bytes" : "null"}');
+      debugPrint(
+          '[WatermarkHelper] Watermark isolate finished. Result: ${result != null ? "${result.length} bytes" : "null"}');
       return result;
     } on UnsupportedImageFormatException {
       rethrow;
@@ -722,11 +731,6 @@ class WatermarkHelper {
     return await _addWatermark(imageBytes, address: address);
   }
 
-  /// 请求相机权限
-  // ...existing code...
-  /// 请求相机权限
-  // ...existing code...
-  // ...existing code...
   /// 请求相机权限
   Future<bool> _requestCameraPermission(BuildContext? context) async {
     try {
@@ -786,7 +790,23 @@ class WatermarkHelper {
         return false;
       }
 
-      // 如果是拒绝状态（第一次或临时拒绝），尝试请求权限
+      // 如果是拒绝状态（第一次或临时拒绝），先向用户说明权限用途再请求
+      if (context != null && context.mounted) {
+        final userAccepted = await showPermissionPurposeDialog(
+          context,
+          const [
+            PermissionPurpose(
+              icon: Icons.camera_alt,
+              titleKey: 'permission.purpose.camera.title',
+              descriptionKey: 'permission.purpose.camera.desc',
+            ),
+          ],
+        );
+        if (!userAccepted) {
+          return false;
+        }
+      }
+
       cameraStatus = await Permission.camera.request();
 
       // 请求后再次检查状态
@@ -1023,8 +1043,27 @@ class WatermarkHelper {
         }
       }
 
-      // 如果是临时拒绝或首次，请求权限
+      // 如果是临时拒绝或首次，先向用户说明权限用途再请求
       if (permission == LocationPermission.denied) {
+        if (context != null && context.mounted) {
+          final userAccepted = await showPermissionPurposeDialog(
+            context,
+            const [
+              PermissionPurpose(
+                icon: Icons.location_on,
+                titleKey: 'permission.purpose.location_watermark.title',
+                descriptionKey: 'permission.purpose.location_watermark.desc',
+              ),
+            ],
+          );
+          if (!userAccepted) {
+            final lang = context.read<DownloadLanguageProvider>();
+            return LocationResult.failure(
+              lang.translate('watermark.location.permission_denied_short'),
+            );
+          }
+        }
+
         permission = await Geolocator.requestPermission();
 
         // 请求后再次检查
@@ -1163,13 +1202,16 @@ class WatermarkHelper {
             throw Exception('获取位置超时(30s)');
           },
         );
-        Log.i('[WatermarkHelper] position: lat=${position.latitude}, lng=${position.longitude}, acc=${position.accuracy}');
+        Log.i(
+            '[WatermarkHelper] position: lat=${position.latitude}, lng=${position.longitude}, acc=${position.accuracy}');
       } catch (e) {
-        Log.w('[WatermarkHelper] getCurrentPosition failed: $e, trying getLastKnownPosition...');
+        Log.w(
+            '[WatermarkHelper] getCurrentPosition failed: $e, trying getLastKnownPosition...');
         // 降级：使用最近一次已知位置
         position = await Geolocator.getLastKnownPosition();
         if (position != null) {
-          Log.i('[WatermarkHelper] lastKnownPosition: lat=${position.latitude}, lng=${position.longitude}');
+          Log.i(
+              '[WatermarkHelper] lastKnownPosition: lat=${position.latitude}, lng=${position.longitude}');
         } else {
           Log.w('[WatermarkHelper] No last known position available');
           rethrow;
@@ -1218,7 +1260,8 @@ class WatermarkHelper {
       } catch (e) {
         // geocoding 在鸿蒙等平台可能抛出 Null check operator 异常，
         // 降级使用经纬度坐标
-        Log.w('[WatermarkHelper] Reverse geocoding failed (platform may not support it): $e');
+        Log.w(
+            '[WatermarkHelper] Reverse geocoding failed (platform may not support it): $e');
         return LocationResult.success(coordsFallback);
       }
     } catch (e) {

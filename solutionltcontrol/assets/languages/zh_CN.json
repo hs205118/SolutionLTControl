@@ -529,6 +529,7 @@
 "watermark.take_photo_failed_prefix": "拍照失败",
 "watermark.camera.permission_title": "需要相机权限",
 "watermark.camera.permission_content": "请在系统设置中开启相机权限，以便使用拍照功能",
+"watermark.camera.permission_permanently_denied_content": "相机权限已被永久拒绝，请前往设置中手动开启",
 "watermark.camera.go_to_settings": "去设置",
 "watermark.camera.not_available_using_gallery": "相机不可用，已自动切换到相册选择",
 "watermark.camera.unavailable_title": "相机不可用",
@@ -822,6 +823,33 @@
     "upload_log.remark_hint": "请输入您遇到的问题或其他补充信息（可选）",
     "upload_log.uploading": "正在上传...",
     "upload_log.success": "日志上传成功，感谢您的反馈！",
-    "upload_log.failed": "上传失败"
+    "upload_log.failed": "上传失败",
+
+    "page_privacy_agreement":"privacy agreement translations",
+    "privacy.title": "隐私政策",
+    "privacy.agree_checkbox": "我已阅读并同意《隐私政策》",
+    "privacy.continue": "继续使用",
+    "privacy.loading": "加载隐私政策中...",
+    "privacy.load_failed": "加载失败，请检查网络连接",
+    "privacy.must_agree": "请先同意隐私政策后才能使用应用",
+    "privacy.read_policy": "阅读隐私政策",
+    "privacy.read_policy_hint": "请先阅读以下隐私政策，了解我们如何收集和使用您的个人信息。",
+
+    "page_permission_purpose_dialog":"permission purpose dialog translations",
+    "permission.purpose.title": "权限说明",
+    "permission.purpose.continue": "我已了解，继续",
+    "permission.purpose.bluetooth.title": "蓝牙权限",
+    "permission.purpose.bluetooth.desc": "用于扫描和连接蓝牙检测仪表设备，不会在后台使用蓝牙。",
+    "permission.purpose.location_ble.title": "位置权限（蓝牙扫描）",
+    "permission.purpose.location_ble.desc": "Android系统要求位置权限才能扫描蓝牙设备。本应用不会记录或上传您的位置信息。",
+    "permission.purpose.camera.title": "相机权限",
+    "permission.purpose.camera.desc": "用于在巡检时拍摄现场照片并添加水印信息。",
+    "permission.purpose.location_watermark.title": "位置权限（巡检定位）",
+    "permission.purpose.location_watermark.desc": "用于获取当前位置并添加到巡检照片的水印中，方便记录巡检地点。",
+    "permission.purpose.nearby_devices.title": "附近设备权限",
+    "permission.purpose.nearby_devices.desc": "用于发现和连接附近的蓝牙设备。",
+    "permission.denied.title": "需要权限",
+    "permission.denied.open_settings": "打开设置",
+    "permission.denied.try_again": "重新请求"
 
 }

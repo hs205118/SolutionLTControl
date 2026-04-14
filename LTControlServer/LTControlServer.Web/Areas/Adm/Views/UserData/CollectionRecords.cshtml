@@ -1,0 +1,222 @@
+@{
+    Layout = "/Areas/Adm/Views/Shared/_Layout_Body.cshtml";
+    ViewBag.Title = "采集记录";
+}
+
+@section StylesAfter{
+<style>
+    .search-bar { padding: 15px; background: #fff; margin-bottom: 10px; border-radius: 4px; }
+    .search-bar .form-group { margin-right: 15px; margin-bottom: 5px; }
+    .search-bar label { margin-right: 5px; font-weight: normal; }
+    .data-table-wrap { background: #fff; padding: 15px; border-radius: 4px; }
+    .data-table-wrap table { width: 100%; }
+    .data-table-wrap table th,
+    .data-table-wrap table td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #eee; font-size: 13px; }
+    .data-table-wrap table th { background: #f5f5f5; font-weight: 600; }
+    .data-table-wrap table tr:hover { background: #f9f9f9; }
+    .btn-expand { cursor: pointer; color: #337ab7; text-decoration: underline; }
+    .sub-table { margin: 5px 0 10px 30px; }
+    .sub-table table { background: #fafafa; }
+    .sub-table table th { background: #eef2f7; font-size: 12px; }
+    .sub-table table td { font-size: 12px; }
+    .pagination-wrap { padding: 10px 0; text-align: right; }
+    .pagination-wrap .page-info { display: inline-block; margin-right: 15px; color: #666; }
+    .pagination-wrap .btn { margin: 0 2px; }
+    .tab-nav { margin-bottom: 15px; }
+    .tab-nav a { display: inline-block; padding: 8px 20px; background: #e0e0e0; color: #333; text-decoration: none; border-radius: 4px 4px 0 0; margin-right: 3px; }
+    .tab-nav a.active { background: #5cb85c; color: #fff; }
+    .no-data { text-align: center; padding: 40px; color: #999; }
+</style>
+}
+
+<div class="row">
+    <div class="col-lg-12">
+        <!-- 页面导航 -->
+        <div class="tab-nav">
+            <a href="javascript:;" class="active">采集记录</a>
+            <a href="@Url.Action("InspectionRecords", "UserData", new { moudleId = 0, menuId = 0, btnId = 0 })">巡检记录</a>
+        </div>
+
+        <!-- 搜索栏 -->
+        <div class="search-bar">
+            <form class="form-inline" role="form" id="searchForm">
+                <div class="form-group">
+                    <label for="startTime">开始日期</label>
+                    <input type="date" class="form-control" id="startTime" name="startTime" />
+                </div>
+                <div class="form-group">
+                    <label for="endTime">结束日期</label>
+                    <input type="date" class="form-control" id="endTime" name="endTime" />
+                </div>
+                <div class="form-group">
+                    <label for="keyword">关键字</label>
+                    <input type="text" class="form-control" id="keyword" name="keyword" placeholder="设备名称/物料名称" maxlength="50" />
+                </div>
+                <button type="button" class="btn btn-success" id="btnSearch">搜索</button>
+                <button type="button" class="btn btn-default" id="btnReset">重置</button>
+                <button type="button" class="btn btn-info" id="btnExport">导出Excel</button>
+            </form>
+        </div>
+
+        <!-- 数据表格 -->
+        <div class="data-table-wrap">
+            <table id="dataTable">
+                <thead>
+                    <tr>
+                        <th style="width:50px;">#</th>
+                        <th>设备名称</th>
+                        <th>创建时间</th>
+                        <th style="width:100px;">数据条数</th>
+                        <th style="width:80px;">详情</th>
+                    </tr>
+                </thead>
+                <tbody id="dataBody">
+                </tbody>
+            </table>
+            <div id="noData" class="no-data" style="display:none;">暂无数据</div>
+
+            <!-- 分页 -->
+            <div class="pagination-wrap" id="paginationWrap" style="display:none;">
+                <span class="page-info" id="pageInfo"></span>
+                <button class="btn btn-sm btn-default" id="btnFirst">首页</button>
+                <button class="btn btn-sm btn-default" id="btnPrev">上一页</button>
+                <button class="btn btn-sm btn-default" id="btnNext">下一页</button>
+                <button class="btn btn-sm btn-default" id="btnLast">末页</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts{
+<script>
+    var currentPage = 1;
+    var pageSize = 20;
+    var totalCount = 0;
+    var totalPages = 0;
+
+    $(function () {
+        loadData();
+
+        $("#btnSearch").click(function () {
+            currentPage = 1;
+            loadData();
+        });
+
+        $("#btnReset").click(function () {
+            $("#startTime").val("");
+            $("#endTime").val("");
+            $("#keyword").val("");
+            currentPage = 1;
+            loadData();
+        });
+
+        $("#btnExport").click(function () {
+            var params = "startTime=" + encodeURIComponent($("#startTime").val())
+                       + "&endTime=" + encodeURIComponent($("#endTime").val())
+                       + "&keyword=" + encodeURIComponent($("#keyword").val());
+            window.location.href = "@Url.Action("ExportCollectionExcel", "UserData")?" + params;
+        });
+
+        $("#btnFirst").click(function () { currentPage = 1; loadData(); });
+        $("#btnPrev").click(function () { if (currentPage > 1) { currentPage--; loadData(); } });
+        $("#btnNext").click(function () { if (currentPage < totalPages) { currentPage++; loadData(); } });
+        $("#btnLast").click(function () { currentPage = totalPages; loadData(); });
+    });
+
+    function loadData() {
+        var params = {
+            startTime: $("#startTime").val(),
+            endTime: $("#endTime").val(),
+            keyword: $("#keyword").val(),
+            page: currentPage,
+            limit: pageSize
+        };
+
+        $.ajax({
+            url: "@Url.Action("GetCollectionRecords", "UserData")",
+            type: "GET",
+            data: params,
+            dataType: "json",
+            success: function (res) {
+                if (res.code === 0) {
+                    totalCount = res.count;
+                    totalPages = Math.ceil(totalCount / pageSize);
+                    if (totalPages < 1) totalPages = 1;
+                    renderTable(res.data);
+                    updatePagination();
+                } else {
+                    alert(res.msg || "查询失败");
+                }
+            },
+            error: function () {
+                alert("请求失败，请稍后重试");
+            }
+        });
+    }
+
+    function renderTable(data) {
+        var $body = $("#dataBody");
+        $body.empty();
+
+        if (!data || data.length === 0) {
+            $("#noData").show();
+            $("#paginationWrap").hide();
+            return;
+        }
+
+        $("#noData").hide();
+        $("#paginationWrap").show();
+
+        var startIndex = (currentPage - 1) * pageSize;
+        for (var i = 0; i < data.length; i++) {
+            var item = data[i];
+            var rowIndex = startIndex + i + 1;
+            var $row = $('<tr data-uid="' + item.UId + '" data-index="' + i + '">' +
+                '<td>' + rowIndex + '</td>' +
+                '<td>' + escapeHtml(item.ShowName) + '</td>' +
+                '<td>' + escapeHtml(item.CreateTime) + '</td>' +
+                '<td>' + item.PacketCount + '</td>' +
+                '<td><span class="btn-expand" onclick="toggleDetail(this,' + i + ')">展开</span></td>' +
+                '</tr>');
+            $body.append($row);
+
+            // 子表行（默认隐藏）
+            var subHtml = '<tr class="sub-row sub-row-' + i + '" style="display:none;"><td colspan="5"><div class="sub-table">';
+            if (item.Packets && item.Packets.length > 0) {
+                subHtml += '<table class="table"><thead><tr><th>单位</th><th>值</th><th>小数位数</th><th>时间</th></tr></thead><tbody>';
+                for (var j = 0; j < item.Packets.length; j++) {
+                    var p = item.Packets[j];
+                    subHtml += '<tr><td>' + escapeHtml(p.UniteName || "") + '</td><td>' + p.Value + '</td><td>' + p.DecimalPlaces + '</td><td>' + escapeHtml(p.CreateTime) + '</td></tr>';
+                }
+                subHtml += '</tbody></table>';
+            } else {
+                subHtml += '<span style="color:#999;">无子数据</span>';
+            }
+            subHtml += '</div></td></tr>';
+            $body.append(subHtml);
+        }
+    }
+
+    function toggleDetail(el, index) {
+        var $subRow = $(".sub-row-" + index);
+        if ($subRow.is(":visible")) {
+            $subRow.hide();
+            $(el).text("展开");
+        } else {
+            $subRow.show();
+            $(el).text("收起");
+        }
+    }
+
+    function updatePagination() {
+        $("#pageInfo").text("共 " + totalCount + " 条，第 " + currentPage + "/" + totalPages + " 页");
+        $("#btnFirst, #btnPrev").prop("disabled", currentPage <= 1);
+        $("#btnNext, #btnLast").prop("disabled", currentPage >= totalPages);
+    }
+
+    function escapeHtml(str) {
+        if (!str) return "";
+        return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+</script>
+}

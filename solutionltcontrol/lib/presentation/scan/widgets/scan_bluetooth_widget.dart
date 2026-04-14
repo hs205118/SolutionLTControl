@@ -11,6 +11,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
+import 'package:solutionltcontrol/help/permission_purpose_dialog.dart';
 
 import '../../../../data/datasources/communication/i_comm_manager.dart';
 import '../../../../data/models/device_type.dart';
@@ -37,6 +38,7 @@ class _ScanBluetoothWidgetState
   bool isScanning = false;
   bool bluetoothEnabled = false;
   StreamSubscription<List<ScanResult>>? scanSubscription;
+  StreamSubscription<BluetoothAdapterState>? _adapterStateSubscription;
   List<StreamSubscription<BluetoothConnectionState>>? connectionSubscriptions =
       [];
 
@@ -52,6 +54,7 @@ class _ScanBluetoothWidgetState
   @override
   void dispose() {
     scanSubscription?.cancel();
+    _adapterStateSubscription?.cancel();
     for (var subscription in connectionSubscriptions ?? []) {
       subscription.cancel();
     }
@@ -68,13 +71,24 @@ class _ScanBluetoothWidgetState
         debugPrint("initBluetooth windows 未运行");
         return;
       }
-      
-      // 请求蓝牙权限（Android 和 OHOS）
-      await requestPermissions();
+
+      // 检查蓝牙权限状态（Android 和 OHOS），不主动请求
+      // 权限将在用户点击扫描按钮时通过 requestPermissions() 请求
+      if (Platform.isAndroid || isOHOS) {
+        final btScan = await Permission.bluetoothScan.status;
+        final btConnect = await Permission.bluetoothConnect.status;
+        final location = await Permission.location.status;
+        if (!btScan.isGranted || !btConnect.isGranted || !location.isGranted) {
+          // 权限未授予，将在用户点击扫描时请求
+          debugPrint(
+              '[ScanBluetooth] Permissions not yet granted, will request when user taps Scan');
+          return;
+        }
+      }
 
       await checkBluetoothState();
 
-      FlutterBluePlus.adapterState.listen((state) {
+      _adapterStateSubscription ??= FlutterBluePlus.adapterState.listen((state) {
         if (mounted) {
           setState(() {
             bluetoothEnabled = state == BluetoothAdapterState.on;
@@ -128,7 +142,38 @@ class _ScanBluetoothWidgetState
       }
 
       if (permissions.isNotEmpty) {
-        debugPrint('[ScanBluetooth] Requesting permissions on ${Platform.operatingSystem}: $permissions');
+        // 在请求权限前，先向用户说明权限用途
+        if (mounted) {
+          final purposes = <PermissionPurpose>[
+            if (permissions.contains(Permission.bluetoothScan) ||
+                permissions.contains(Permission.bluetoothConnect) ||
+                permissions.contains(Permission.bluetoothAdvertise))
+              const PermissionPurpose(
+                icon: Icons.bluetooth,
+                titleKey: 'permission.purpose.bluetooth.title',
+                descriptionKey: 'permission.purpose.bluetooth.desc',
+              ),
+            if (permissions.contains(Permission.location))
+              const PermissionPurpose(
+                icon: Icons.location_on,
+                titleKey: 'permission.purpose.location_ble.title',
+                descriptionKey: 'permission.purpose.location_ble.desc',
+              ),
+          ];
+
+          if (purposes.isNotEmpty) {
+            final userAccepted =
+                await showPermissionPurposeDialog(context, purposes);
+            if (!userAccepted) {
+              debugPrint(
+                  '[ScanBluetooth] User dismissed permission purpose dialog');
+              return;
+            }
+          }
+        }
+
+        debugPrint(
+            '[ScanBluetooth] Requesting permissions on ${Platform.operatingSystem}: $permissions');
         Map<Permission, PermissionStatus> results = await permissions.request();
 
         bool hasRequiredPermissions = true;
@@ -221,6 +266,25 @@ class _ScanBluetoothWidgetState
 
   Future<void> startScan() async {
     await requestPermissions();
+
+    // 如果权限刚授予但蓝牙状态未初始化，重新初始化
+    if (!bluetoothEnabled) {
+      await checkBluetoothState();
+      // 设置蓝牙状态监听（仅在尚未监听时）
+      _adapterStateSubscription ??= FlutterBluePlus.adapterState.listen((state) {
+        if (mounted) {
+          setState(() {
+            bluetoothEnabled = state == BluetoothAdapterState.on;
+          });
+          if (!bluetoothEnabled) {
+            stopScan();
+            final lang = context.read<DownloadLanguageProvider>();
+            showMessage(lang.translate('ble.turned_off'));
+          }
+        }
+      });
+    }
+
     final lang = context.read<DownloadLanguageProvider>();
     if (!bluetoothEnabled) {
       showMessage(lang.translate('ble.please_enable'));
@@ -271,8 +335,11 @@ class _ScanBluetoothWidgetState
             final mfgStr = ad.manufacturerData.isEmpty
                 ? '(无)'
                 : ad.manufacturerData.entries.map((e) {
-                    final companyId = '0x${e.key.toRadixString(16).padLeft(4, '0').toUpperCase()}';
-                    final bytes = e.value.map((b) => '0x${b.toRadixString(16).padLeft(2, '0')}').join(' ');
+                    final companyId =
+                        '0x${e.key.toRadixString(16).padLeft(4, '0').toUpperCase()}';
+                    final bytes = e.value
+                        .map((b) => '0x${b.toRadixString(16).padLeft(2, '0')}')
+                        .join(' ');
                     final ascii = String.fromCharCodes(
                         e.value.where((b) => b >= 0x20 && b < 0x7F));
                     return '$companyId [$bytes] ascii="$ascii"';
@@ -282,7 +349,9 @@ class _ScanBluetoothWidgetState
             final svcDataStr = ad.serviceData.isEmpty
                 ? '(无)'
                 : ad.serviceData.entries.map((e) {
-                    final bytes = e.value.map((b) => '0x${b.toRadixString(16).padLeft(2, '0')}').join(' ');
+                    final bytes = e.value
+                        .map((b) => '0x${b.toRadixString(16).padLeft(2, '0')}')
+                        .join(' ');
                     return '${e.key}: [$bytes]';
                   }).join('; ');
 
@@ -293,7 +362,8 @@ class _ScanBluetoothWidgetState
             Log.i('│ advName   : "${ad.advName}"');
             Log.i('│ connectable: ${ad.connectable}');
             Log.i('│ txPower   : ${ad.txPowerLevel ?? "(无)"}');
-            Log.i('│ serviceUUIDs(${ad.serviceUuids.length}): ${ad.serviceUuids.isEmpty ? "(无)" : ad.serviceUuids.join(", ")}');
+            Log.i(
+                '│ serviceUUIDs(${ad.serviceUuids.length}): ${ad.serviceUuids.isEmpty ? "(无)" : ad.serviceUuids.join(", ")}');
             Log.i('│ serviceData: $svcDataStr');
             Log.i('│ mfgData   : $mfgStr');
           }
@@ -307,11 +377,13 @@ class _ScanBluetoothWidgetState
               if (!enableFilter) return true; // 用户关闭过滤 → 显示全部
               final pass = deviceFilter.matches(result);
               if (!pass) {
-                Log.i('[ScanBluetooth] 过滤掉: "${result.device.platformName}" (${result.device.remoteId})');
+                Log.i(
+                    '[ScanBluetooth] 过滤掉: "${result.device.platformName}" (${result.device.remoteId})');
               }
               return pass;
             }).toList();
-            Log.i('[ScanBluetooth] 过滤后显示 ${scanResults.length} 个 (enableFilter=$enableFilter)');
+            Log.i(
+                '[ScanBluetooth] 过滤后显示 ${scanResults.length} 个 (enableFilter=$enableFilter)');
             updateDeviceList();
           });
         },
@@ -610,12 +682,12 @@ class _ScanBluetoothWidgetState
           children: [
             // 如果 advName 和 platformName 不同，额外显示广播名方便调试
             if (scanResults
-                    .where((r) => r.device.remoteId == device.remoteId)
-                    .firstOrNull
-                    ?.advertisementData
-                    .advName
-                    .isNotEmpty ==
-                true &&
+                        .where((r) => r.device.remoteId == device.remoteId)
+                        .firstOrNull
+                        ?.advertisementData
+                        .advName
+                        .isNotEmpty ==
+                    true &&
                 scanResults
                         .where((r) => r.device.remoteId == device.remoteId)
                         .firstOrNull
