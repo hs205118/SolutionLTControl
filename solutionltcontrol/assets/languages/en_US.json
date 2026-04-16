@@ -153,7 +153,8 @@
 
 "page_profile_login_page":"start",
 "login.title": "Sign In",
-"login.username": "Username",
+"login.username": "Account / Email",
+"login.username_hint": "Enter account or email",
 "login.password": "Password",
 "login.submit": "Sign In",
 "login.no_account_register": "No account? Register",

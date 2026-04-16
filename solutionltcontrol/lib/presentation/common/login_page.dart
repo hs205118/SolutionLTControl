@@ -125,6 +125,7 @@ class _LoginPageState extends State<LoginPage> {
                       controller: _usernameController,
                       decoration: InputDecoration(
                         labelText: lang.translate('login.username'),
+                        hintText: lang.translate('login.username_hint'),
                         prefixIcon: const Icon(Icons.person),
                         border: const OutlineInputBorder(),
                       ),
