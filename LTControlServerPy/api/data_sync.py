@@ -220,33 +220,36 @@ def upload_inspection():
             rec_uid = rec.get('UId', '')
             logger.debug(f'  Record [{i}] uid={rec_uid} version={rec.get("Version")} keys={list(rec.keys())}')
 
-            obj, status = _upsert_record(DataInspectionRecord, rec, user_code)
-            if status == 'new':
-                new_count += 1
-            elif status == 'updated':
-                updated_count += 1
-            else:
-                skipped_count += 1
-            logger.debug(f'  Record [{i}] uid={rec_uid} -> {status}')
+            # 2026-04-16: Use no_autoflush to prevent premature flush when inserting record
+            # then querying for points/packets. Fixes "Data too long" autoflush crash.
+            with db.session.no_autoflush:
+                obj, status = _upsert_record(DataInspectionRecord, rec, user_code)
+                if status == 'new':
+                    new_count += 1
+                elif status == 'updated':
+                    updated_count += 1
+                else:
+                    skipped_count += 1
+                logger.debug(f'  Record [{i}] uid={rec_uid} -> {status}')
 
-            # Points
-            points = rec.get('Points', [])
-            logger.debug(f'  Record [{i}] has {len(points)} points')
-            for j, pt_data in enumerate(points):
-                pt_data = _normalize_key(pt_data)
-                pt_data['DataInspectionRecordUId'] = rec.get('UId')
-                pt_uid = pt_data.get('UId', '')
-                pt_obj, pt_status = _upsert_record(DataInspectionPoint, pt_data, user_code)
-                total_points += 1
-                logger.debug(f'    Point [{j}] uid={pt_uid} -> {pt_status}')
+                # Points
+                points = rec.get('Points', [])
+                logger.debug(f'  Record [{i}] has {len(points)} points')
+                for j, pt_data in enumerate(points):
+                    pt_data = _normalize_key(pt_data)
+                    pt_data['DataInspectionRecordUId'] = rec.get('UId')
+                    pt_uid = pt_data.get('UId', '')
+                    pt_obj, pt_status = _upsert_record(DataInspectionPoint, pt_data, user_code)
+                    total_points += 1
+                    logger.debug(f'    Point [{j}] uid={pt_uid} -> {pt_status}')
 
-                # Packets under points
-                packets = pt_data.get('Packets', [])
-                for k, pkt_data in enumerate(packets):
-                    pkt_data = _normalize_key(pkt_data)
-                    pkt_data['DataInspectionPointUId'] = pt_data.get('UId')
-                    _upsert_record(DataInspectionPacket, pkt_data, user_code)
-                    total_packets += 1
+                    # Packets under points
+                    packets = pt_data.get('Packets', [])
+                    for k, pkt_data in enumerate(packets):
+                        pkt_data = _normalize_key(pkt_data)
+                        pkt_data['DataInspectionPointUId'] = pt_data.get('UId')
+                        _upsert_record(DataInspectionPacket, pkt_data, user_code)
+                        total_packets += 1
 
             db.session.commit()
             success_uids.append({'UId': rec.get('UId'), 'Version': rec.get('Version', 0), 'Message': ''})
@@ -410,14 +413,20 @@ def notify_deletions():
     uids = data.get('Uids', [])
     user_code = data.get('userCode') or g.jwt_user_code
 
-    for uid in uids:
-        for model in TABLE_MODEL_MAP.values():
-            obj = model.query.filter_by(uid=uid).first()
-            if obj:
-                obj.is_deleted = True
-    db.session.commit()
+    try:
+        for uid in uids:
+            for model in TABLE_MODEL_MAP.values():
+                obj = model.query.filter_by(uid=uid).first()
+                if obj:
+                    obj.is_deleted = True
+        db.session.commit()
+        logger.info(f'notifyDeletions: user=[{user_code}] deleted {len(uids)} uids')
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f'notifyDeletions error: {e}')
+        return jsonify(Success=False, Message=str(e)), 500
 
-    return jsonify(success=True, message='OK')
+    return jsonify(Success=True, Message='OK')
 
 
 # ─── Helpers ───────────────────────────────────────────────────
@@ -437,18 +446,20 @@ def _handle_upload(record_model, packet_model, child_key, child_fk_field, table_
     for rec in records:
         try:
             rec = _normalize_key(rec)
-            obj, status = _upsert_record(record_model, rec, user_code)
-            if status == 'new':
-                new_count += 1
-            elif status == 'updated':
-                updated_count += 1
-            else:
-                skipped_count += 1
+            # 2026-04-16: Use no_autoflush to prevent premature flush with LargeBinary fields
+            with db.session.no_autoflush:
+                obj, status = _upsert_record(record_model, rec, user_code)
+                if status == 'new':
+                    new_count += 1
+                elif status == 'updated':
+                    updated_count += 1
+                else:
+                    skipped_count += 1
 
-            for pkt in rec.get(child_key, []):
-                pkt = _normalize_key(pkt)
-                pkt[REVERSE_MAP.get(child_fk_field, child_fk_field)] = rec.get('UId')
-                _upsert_record(packet_model, pkt, user_code)
+                for pkt in rec.get(child_key, []):
+                    pkt = _normalize_key(pkt)
+                    pkt[REVERSE_MAP.get(child_fk_field, child_fk_field)] = rec.get('UId')
+                    _upsert_record(packet_model, pkt, user_code)
 
             db.session.commit()
             success_uids.append({'UId': rec.get('UId'), 'Version': rec.get('Version', 0), 'Message': ''})
@@ -479,7 +490,8 @@ def _handle_download(model_cls, table_name):
     data = request.get_json(silent=True) or {}
     last_sync_time = _parse_datetime(data.get('LastSyncTime'))
     user_code = data.get('UserName') or data.get('userCode') or g.jwt_user_code
-    page_size = data.get('PageSize', 100)
+    # 2026-04-16: Cap PageSize to prevent huge responses (especially with base64 photos)
+    page_size = min(data.get('PageSize', 100), 500)
 
     query = model_cls.query.filter_by(is_deleted=False, user_code=user_code)
     if last_sync_time:

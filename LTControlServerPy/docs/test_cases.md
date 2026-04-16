@@ -55,16 +55,35 @@
 
 | # | 测试项 | 请求 | 期望 |
 |---|--------|------|------|
-| 6.1 | 采集数据上传 | `POST /api/dataSync/collection/upload` (JWT) | Success=true, NewCount≥0 |
-| 6.2 | 巡检数据上传 | `POST /api/dataSync/inspection/upload` (JWT) | Success=true, NewCount≥0 |
-| 6.3 | 无Token上传 | 同上无Authorization | 401 |
+| 6.1 | 采集数据上传(新增) | `POST /api/dataSync/collection/upload` {Records:[{UId,Version:1,...,Packets:[...]}]} | Success=true, NewCount=1 |
+| 6.2 | 采集数据上传(更新) | 同UId, Version:2 | UpdatedCount=1 |
+| 6.3 | 采集数据上传(跳过) | 同UId, Version:1 (≤服务端) | SkippedCount=1 |
+| 6.4 | 原始数据上传 | `POST /api/dataSync/rawCollection/upload` 含RawData(base64) | Success=true |
+| 6.5 | 巡检数据上传 | `POST /api/dataSync/inspection/upload` 含Points→Packets三级 | Success=true, NewCount≥1 |
+| 6.6 | 巡检大照片上传 (2026-04-16) | inspection/upload含1.5MB Photo(base64) | Success=true, ErrorCount=0 |
+| 6.7 | 空Records上传 | upload {Records:[]} | Success=true, TotalCount=0 |
+| 6.8 | 缺少UId | upload {Records:[{Version:1}]} (无UId) | ErrorCount=1 |
+| 6.9 | 无Token上传 | 同上无Authorization | 401 |
+| 6.10 | 删除记录上传 | `POST /api/dataSync/deletedRecords/upload` {Records:[{TableName,RecordUid}]} | Success=true |
+| 6.11 | 删除不存在记录 | deletedRecords/upload 不存在的UId | Success=true (幂等) |
+| 6.12 | 通知删除 | `POST /api/dataSync/notifyDeletions` {Uids:["uid1"]} | Success=true |
 
 ## 7. 数据同步 - 下载
 
 | # | 测试项 | 请求 | 期望 |
 |---|--------|------|------|
-| 7.1 | 采集记录下载 | `POST /api/dataSync/collectionRecords/download` (JWT) | Success=true, Data=[] |
-| 7.2 | 巡检记录下载 | `POST /api/dataSync/inspectionRecords/download` (JWT) | Success=true, Data=[] |
+| 7.1 | 采集记录下载 | `POST /api/dataSync/collectionRecords/download` {} | Success=true, Data=array |
+| 7.2 | 采集包下载 | `POST /api/dataSync/collectionPackets/download` {} | Success=true |
+| 7.3 | 原始采集记录下载 | `POST /api/dataSync/rawCollectionRecords/download` {} | Success=true |
+| 7.4 | 原始采集包下载 | `POST /api/dataSync/rawCollectionPackets/download` {} | Success=true |
+| 7.5 | 巡检记录下载 | `POST /api/dataSync/inspectionRecords/download` {} | Success=true |
+| 7.6 | 巡检测点下载 | `POST /api/dataSync/inspectionPoints/download` {} | Success=true |
+| 7.7 | 巡检包下载 | `POST /api/dataSync/inspectionPackets/download` {} | Success=true |
+| 7.8 | 增量下载 | download {LastSyncTime:"2026-04-16T00:00:00"} | 只返回此时间后的数据 |
+| 7.9 | PageSize限制 (2026-04-16) | download {PageSize:1000} | 实际最多返回500条 |
+| 7.10 | HasMore分页 | 数据>PageSize时 | HasMore=true, LastRecordTime非空 |
+| 7.11 | 删除记录下载 | `POST /api/dataSync/deletedRecords/download` | Success=true, Data=[] |
+| 7.12 | 获取已删除ID | `POST /api/dataSync/getDeletedIds` | success=true, data.uids=array |
 
 ## 8. 配置包下载
 
@@ -138,6 +157,33 @@ check "Register" "Success" "$(curl -s -X POST $SERVER/api/auth/register -H 'Cont
 # 8. Config - no privacy in getConfigs
 CONFIGS=$(curl -s $SERVER/api/settingConfig/getConfigs)
 echo "$CONFIGS" | python3 -c "import sys,json; d=json.load(sys.stdin); items=[x for x in d.get('data',[]) if x.get('Code')=='PrivacyPolicyVersion']; print('  ✓ getConfigs excludes privacy' if len(items)==0 else '  ✗ getConfigs includes privacy')"
+
+# 6. Data Sync (upload + download)
+TOKEN=$(echo "$LOGIN" | python3 -c "import sys,json; print(json.load(sys.stdin).get('Token',''))")
+AUTH="Authorization: Bearer $TOKEN"
+
+# Upload collection
+check "Collection upload" "Success" "$(curl -s -X POST $SERVER/api/dataSync/collection/upload -H 'Content-Type: application/json' -H "$AUTH" -d '{"Records":[],"DeviceId":"test"}')"
+
+# Upload inspection (empty)
+check "Inspection upload" "Success" "$(curl -s -X POST $SERVER/api/dataSync/inspection/upload -H 'Content-Type: application/json' -H "$AUTH" -d '{"Records":[],"DeviceId":"test"}')"
+
+# Upload raw collection
+check "RawCollection upload" "Success" "$(curl -s -X POST $SERVER/api/dataSync/rawCollection/upload -H 'Content-Type: application/json' -H "$AUTH" -d '{"Records":[],"DeviceId":"test"}')"
+
+# Download endpoints
+for EP in collectionRecords collectionPackets rawCollectionRecords rawCollectionPackets inspectionRecords inspectionPoints inspectionPackets deletedRecords; do
+  check "Download $EP" "Success" "$(curl -s -X POST $SERVER/api/dataSync/$EP/download -H 'Content-Type: application/json' -H "$AUTH" -d '{}')"
+done
+
+# getDeletedIds
+check "getDeletedIds" "success" "$(curl -s -X POST $SERVER/api/dataSync/getDeletedIds -H 'Content-Type: application/json' -H "$AUTH" -d '{}')"
+
+# notifyDeletions
+check "notifyDeletions" "Success" "$(curl -s -X POST $SERVER/api/dataSync/notifyDeletions -H 'Content-Type: application/json' -H "$AUTH" -d '{"Uids":[]}')"
+
+# deletedRecords upload
+check "DeletedRecords upload" "Success" "$(curl -s -X POST $SERVER/api/dataSync/deletedRecords/upload -H 'Content-Type: application/json' -H "$AUTH" -d '{"Records":[],"DeviceId":"test"}')"
 
 # 9. Branding
 check "Login branding" "Meter Helper" "$(curl -s $SERVER/login)"
