@@ -27,14 +27,17 @@ class RawDataCollectionRecord(RootSyncModel):
 class RawDataCollectionPacket(DataBasePacketModel):
     __tablename__ = 'raw_data_collection_packets'
 
-    raw_data = db.Column(db.LargeBinary, nullable=True)
+    # 2026-04-16: Use LargeBinary(length) to force LONGBLOB in MySQL, default BLOB only supports 64KB
+    raw_data = db.Column(db.LargeBinary(length=16*1024*1024), nullable=True)
     raw_data_collection_record_uid = db.Column(db.String(64), nullable=True, index=True)
 
 
 class DataInspectionRecord(DataBaseRecordModel):
     __tablename__ = 'data_inspection_records'
 
-    photo = db.Column(db.LargeBinary, nullable=True)
+    # 2026-04-16: Use LargeBinary(length) to force LONGBLOB in MySQL for photos up to 16MB
+    # Root cause of sync failure: BLOB(64KB) cannot store JPEG photos (~1-5MB)
+    photo = db.Column(db.LargeBinary(length=16*1024*1024), nullable=True)
     inspection_time = db.Column(db.DateTime, nullable=True)
     location = db.Column(db.String(500), nullable=True)
     inspection_person = db.Column(db.String(100), nullable=True)
