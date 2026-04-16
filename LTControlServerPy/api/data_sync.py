@@ -199,19 +199,27 @@ def upload_raw_collection():
 @data_sync_bp.route('/inspection/upload', methods=['POST'])
 @jwt_required
 def upload_inspection():
+    """2026-04-16: Added detailed logging for inspection sync debugging"""
     data = request.get_json(silent=True) or {}
     records = data.get('Records', [])
     device_id = data.get('DeviceId', '')
     user_code = g.jwt_user_code
 
+    logger.info(f'Upload DataInspectionRecord: user=[{user_code}] device=[{device_id}] records={len(records)}')
+
     start = time.time()
     success_uids = []
     failed_uids = []
     new_count = updated_count = skipped_count = error_count = 0
+    total_points = 0
+    total_packets = 0
 
-    for rec in records:
+    for i, rec in enumerate(records):
         try:
             rec = _normalize_key(rec)
+            rec_uid = rec.get('UId', '')
+            logger.debug(f'  Record [{i}] uid={rec_uid} version={rec.get("Version")} keys={list(rec.keys())}')
+
             obj, status = _upsert_record(DataInspectionRecord, rec, user_code)
             if status == 'new':
                 new_count += 1
@@ -219,27 +227,37 @@ def upload_inspection():
                 updated_count += 1
             else:
                 skipped_count += 1
+            logger.debug(f'  Record [{i}] uid={rec_uid} -> {status}')
 
             # Points
-            for pt_data in rec.get('Points', []):
+            points = rec.get('Points', [])
+            logger.debug(f'  Record [{i}] has {len(points)} points')
+            for j, pt_data in enumerate(points):
                 pt_data = _normalize_key(pt_data)
                 pt_data['DataInspectionRecordUId'] = rec.get('UId')
+                pt_uid = pt_data.get('UId', '')
                 pt_obj, pt_status = _upsert_record(DataInspectionPoint, pt_data, user_code)
+                total_points += 1
+                logger.debug(f'    Point [{j}] uid={pt_uid} -> {pt_status}')
 
                 # Packets under points
-                for pkt_data in pt_data.get('Packets', []):
+                packets = pt_data.get('Packets', [])
+                for k, pkt_data in enumerate(packets):
                     pkt_data = _normalize_key(pkt_data)
                     pkt_data['DataInspectionPointUId'] = pt_data.get('UId')
                     _upsert_record(DataInspectionPacket, pkt_data, user_code)
+                    total_packets += 1
 
             db.session.commit()
             success_uids.append({'UId': rec.get('UId'), 'Version': rec.get('Version', 0), 'Message': ''})
         except Exception as e:
             db.session.rollback()
             error_count += 1
+            logger.error(f'Upload DataInspectionRecord error: uid={rec.get("UId", "")} err={e}', exc_info=True)
             failed_uids.append({'UId': rec.get('UId', ''), 'Version': rec.get('Version', 0), 'Message': str(e)})
 
     duration = int((time.time() - start) * 1000)
+    logger.info(f'Upload DataInspectionRecord done: new={new_count} updated={updated_count} skipped={skipped_count} errors={error_count} points={total_points} packets={total_packets} duration={duration}ms')
     _log_sync('Upload', 'DataInspectionRecord', user_code, device_id, len(records),
               'Success' if error_count == 0 else 'Partial', duration)
 

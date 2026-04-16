@@ -29,8 +29,15 @@ def setup_logging(app):
     app.logger.addHandler(file_handler)
     app.logger.addHandler(console_handler)
 
+    # 2026-04-16: Configure root logger so module-level loggers (api.data_sync, api.auth, etc.)
+    # also write to the same log file. Without this, logger.info() in blueprints was silently lost.
+    root_logger = logging.getLogger()
+    root_logger.setLevel(logging.DEBUG)
+    root_logger.addHandler(file_handler)
+    root_logger.addHandler(console_handler)
+
     # Also capture werkzeug / sqlalchemy if needed
-    logging.getLogger('werkzeug').addHandler(file_handler)
+    logging.getLogger('werkzeug').setLevel(logging.INFO)
 
     app.logger.info('=== Meter Helper Server starting ===')
     app.logger.info(f'Log file: {log_file}')
