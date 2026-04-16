@@ -1,6 +1,8 @@
 from flask import Blueprint, request, jsonify
+from datetime import datetime, timezone, timedelta
 from extensions import db
 from models.user import User, UserRole
+from models.log import VerificationCode
 from utils import md5_hash, generate_jwt, decode_jwt, jwt_required
 
 auth_bp = Blueprint('auth', __name__)
@@ -37,7 +39,6 @@ def login():
 
 @auth_bp.route('/authToken', methods=['GET'])
 def auth_token():
-    from flask import g
     auth = request.headers.get('Authorization', '')
     if not auth.startswith('Bearer '):
         return jsonify(Success=False, Message='Missing token')
@@ -63,16 +64,17 @@ def register():
     email = data.get('Email', '').strip()
     user_pwd = data.get('UserPwd', '').strip()
 
-    if not all([user_code, user_name, email, user_pwd]):
-        return jsonify(Success=False, Message='所有字段都必须填写')
+    if not all([user_code, user_name, user_pwd]):
+        return jsonify(Success=False, Message='用户名、姓名和密码都必须填写')
 
     existing = User.query.filter_by(login_name=user_code).first()
     if existing:
         return jsonify(Success=False, Message='用户名已存在')
 
-    existing_email = User.query.filter_by(email=email, is_deleted=False).first()
-    if existing_email:
-        return jsonify(Success=False, Message='该邮箱已被注册')
+    if email:
+        existing_email = User.query.filter_by(email=email, is_deleted=False).first()
+        if existing_email:
+            return jsonify(Success=False, Message='该邮箱已被注册')
 
     user = User(
         login_name=user_code,
@@ -89,3 +91,74 @@ def register():
     db.session.commit()
 
     return jsonify(Success=True, Message='注册成功')
+
+
+@auth_bp.route('/forgot_password/send_code', methods=['POST'])
+def api_forgot_password_send_code():
+    """Send verification code for mobile app forgot password."""
+    from email_utils import generate_verification_code, send_verification_email
+
+    data = request.get_json(silent=True) or {}
+    email = data.get('Email', '').strip()
+    if not email:
+        return jsonify(Success=False, Message='请输入邮箱地址')
+
+    user = User.query.filter_by(email=email, is_deleted=False).first()
+    if not user:
+        return jsonify(Success=False, Message='该邮箱未注册')
+
+    # Rate limit: 60 seconds
+    recent = VerificationCode.query.filter_by(email=email, used=False).order_by(
+        VerificationCode.created_at.desc()).first()
+    if recent and not recent.is_expired:
+        elapsed = (datetime.now(timezone.utc) - recent.created_at.replace(tzinfo=timezone.utc)).total_seconds()
+        if elapsed < 60:
+            return jsonify(Success=False, Message=f'请{int(60 - elapsed)}秒后再试')
+
+    code = generate_verification_code()
+    vc = VerificationCode(
+        email=email,
+        code=code,
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+    )
+    db.session.add(vc)
+    db.session.commit()
+
+    try:
+        send_verification_email(email, code)
+    except Exception as e:
+        return jsonify(Success=False, Message=f'发送邮件失败: {str(e)}')
+
+    return jsonify(Success=True, Message='验证码已发送到您的邮箱')
+
+
+@auth_bp.route('/forgot_password/reset', methods=['POST'])
+def api_forgot_password_reset():
+    """Reset password with verification code for mobile app."""
+    data = request.get_json(silent=True) or {}
+    email = data.get('Email', '').strip()
+    code = data.get('Code', '').strip()
+    new_pwd = data.get('NewPassword', '').strip()
+
+    if not all([email, code, new_pwd]):
+        return jsonify(Success=False, Message='所有字段都必须填写')
+    if len(new_pwd) < 6:
+        return jsonify(Success=False, Message='密码长度不能少于6位')
+
+    vc = VerificationCode.query.filter_by(email=email, code=code, used=False).order_by(
+        VerificationCode.created_at.desc()).first()
+    if not vc:
+        return jsonify(Success=False, Message='验证码无效')
+    if vc.is_expired:
+        return jsonify(Success=False, Message='验证码已过期，请重新获取')
+
+    user = User.query.filter_by(email=email, is_deleted=False).first()
+    if not user:
+        return jsonify(Success=False, Message='用户不存在')
+
+    user.password = md5_hash(new_pwd)
+    user.update_date_time = datetime.now(timezone.utc)
+    vc.used = True
+    db.session.commit()
+
+    return jsonify(Success=True, Message='密码重置成功，请使用新密码登录')

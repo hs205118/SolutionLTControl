@@ -208,6 +208,8 @@ class _RegisterPageState extends State<RegisterPage> {
                         controller: _emailController,
                         decoration: InputDecoration(
                           labelText: lang.translate('register.email_optional'),
+                          helperText: lang.translate('register.email_hint'),
+                          helperMaxLines: 2,
                           prefixIcon: const Icon(Icons.email),
                           border: const OutlineInputBorder(),
                         ),

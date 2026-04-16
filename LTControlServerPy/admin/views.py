@@ -12,7 +12,7 @@ from flask import (
 from flask_login import login_user, logout_user, login_required, current_user
 from extensions import db
 from models.user import User, Role, UserRole, Menu, RoleMenu
-from models.config import Language, SettingConfig
+from models.config import Language, SettingConfig, SystemConfig
 from models.log import ErrorLog
 from models.data import (
     DataCollectionRecord, DataCollectionPacket,
@@ -720,6 +720,80 @@ def api_inspection_export():
     ts = datetime.now().strftime('%Y%m%d_%H%M%S')
     return send_file(buf, mimetype='text/csv', as_attachment=True,
                      download_name=f'巡检记录_{ts}.csv')
+
+
+# ─── System Settings ─────────────────────────────────────────
+
+@admin_bp.route('/system_settings')
+@login_required
+def system_settings_page():
+    if not current_user.is_admin:
+        flash('权限不足', 'danger')
+        return redirect(url_for('admin.dashboard'))
+    return render_template('system_settings.html')
+
+
+@admin_bp.route('/api/admin/system_settings/smtp', methods=['GET'])
+@login_required
+def api_get_smtp_settings():
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足')
+    rows = SystemConfig.query.filter_by(category='email_settings').all()
+    settings = {r.key: r.value for r in rows}
+    # Mask password
+    if settings.get('smtp_password'):
+        settings['smtp_password'] = '******'
+    return jsonify(flag=True, data=settings)
+
+
+@admin_bp.route('/api/admin/system_settings/smtp', methods=['POST'])
+@login_required
+def api_save_smtp_settings():
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足')
+    data = request.get_json(silent=True) or {}
+
+    fields = {
+        'smtp_host': ('SMTP服务器', '如 smtp.qq.com'),
+        'smtp_port': ('SMTP端口', '465(SSL) 或 587(STARTTLS)'),
+        'smtp_user': ('SMTP账号', '发件人邮箱地址'),
+        'smtp_password': ('SMTP密码/授权码', '邮箱授权码'),
+        'sender_name': ('发件人名称', '显示在收件人邮箱中的名称'),
+        'use_ssl': ('使用SSL', 'true 或 false'),
+        'enabled': ('启用邮件服务', 'true 或 false'),
+    }
+
+    for key, (desc, hint) in fields.items():
+        val = data.get(key, '')
+        if key == 'smtp_password' and val == '******':
+            continue  # Don't update if masked
+        existing = SystemConfig.query.filter_by(category='email_settings', key=key).first()
+        if existing:
+            existing.value = str(val)
+        else:
+            db.session.add(SystemConfig(
+                category='email_settings', key=key,
+                value=str(val), description=desc,
+            ))
+    db.session.commit()
+    return jsonify(flag=True, msg='SMTP配置已保存')
+
+
+@admin_bp.route('/api/admin/system_settings/smtp/test', methods=['POST'])
+@login_required
+def api_test_smtp():
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足')
+    data = request.get_json(silent=True) or {}
+    to_email = data.get('to_email', '').strip()
+    if not to_email:
+        return jsonify(flag=False, msg='请输入测试邮箱地址')
+    try:
+        from email_utils import send_test_email
+        send_test_email(to_email)
+        return jsonify(flag=True, msg=f'测试邮件已发送至 {to_email}')
+    except Exception as e:
+        return jsonify(flag=False, msg=f'发送失败: {str(e)}')
 
 
 # ─── Helper Functions ─────────────────────────────────────────
