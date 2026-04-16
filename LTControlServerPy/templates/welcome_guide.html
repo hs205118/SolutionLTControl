@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="keywords" content="Meter Helper, 功能介绍, User Guide, BLE, 蓝牙数据采集" />
+    <meta name="description" content="Meter Helper 功能介绍与使用指南 | Feature Guide & User Manual" />
+    <title>Meter Helper - 功能介绍</title>
+    <link href="{{ url_for('static', filename='css/meterhelper.css') }}" rel="stylesheet" type="text/css" />
+    <style>
+        .mh-guide-container { max-width: 960px; margin: 0 auto; padding: 0 2rem; }
+        .mh-guide-toc { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 2rem; margin-bottom: 3rem; }
+        .mh-guide-toc h3 { font-size: 1.2rem; margin-bottom: 1rem; color: var(--text-primary); }
+        .mh-guide-toc ul { list-style: none; padding: 0; }
+        .mh-guide-toc li { padding: 6px 0; }
+        .mh-guide-toc li::before { content: "→ "; color: var(--primary-light); }
+        .mh-guide-toc a { color: var(--primary-light); text-decoration: none; font-size: 0.95rem; }
+        .mh-guide-toc a:hover { text-decoration: underline; }
+        .mh-guide-section { margin-bottom: 3rem; }
+        .mh-guide-section h2 { font-size: 1.6rem; font-weight: 700; color: var(--text-primary); border-left: 4px solid var(--primary); padding-left: 16px; margin-bottom: 1.5rem; }
+        .mh-guide-section h3 { font-size: 1.2rem; font-weight: 600; color: var(--text-primary); margin: 1.5rem 0 0.8rem; }
+        .mh-guide-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 2rem; margin: 1.5rem 0; }
+        .mh-guide-card p, .mh-guide-card li { color: var(--text-secondary); font-size: 0.95rem; line-height: 1.8; }
+        .mh-guide-card ul, .mh-guide-card ol { padding-left: 1.5rem; margin: 0.5rem 0; }
+        .mh-guide-card li { margin-bottom: 0.3rem; }
+        .mh-guide-table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+        .mh-guide-table th, .mh-guide-table td { border: 1px solid var(--border); padding: 10px 14px; text-align: left; font-size: 0.9rem; color: var(--text-secondary); }
+        .mh-guide-table th { background: var(--primary); color: #fff; font-weight: 600; }
+        .mh-guide-note { background: rgba(255, 193, 7, 0.08); border-left: 4px solid #FFC107; padding: 1rem 1.2rem; margin: 1rem 0; border-radius: 0 8px 8px 0; }
+        .mh-guide-note p { color: var(--text-secondary); font-size: 0.9rem; margin: 4px 0; }
+        .mh-guide-warn { background: rgba(244, 67, 54, 0.08); border-left: 4px solid #F44336; padding: 1rem 1.2rem; margin: 1rem 0; border-radius: 0 8px 8px 0; }
+        .mh-guide-warn p { color: var(--text-secondary); font-size: 0.9rem; margin: 4px 0; }
+        .mh-guide-img-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem; margin: 1.5rem 0; }
+        .mh-guide-img-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+        .mh-guide-img-card img { width: 100%; height: 400px; object-fit: contain; background: #0a0f1c; }
+        .mh-guide-img-card .caption { padding: 0.8rem 1rem; font-size: 0.85rem; color: var(--text-secondary); text-align: center; }
+        .mh-back-link { display: inline-flex; align-items: center; gap: 8px; color: var(--primary-light); text-decoration: none; font-size: 0.95rem; font-weight: 500; margin-bottom: 2rem; transition: var(--transition); }
+        .mh-back-link:hover { color: #fff; text-decoration: none; }
+        .mh-page-hero { padding: 120px 2rem 60px; text-align: center; position: relative; }
+        .mh-page-hero h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 800; margin-bottom: 1rem; }
+        .mh-page-hero p { font-size: 1.1rem; color: var(--text-secondary); max-width: 600px; margin: 0 auto; }
+    </style>
+</head>
+<body class="mh-page">
+
+    <!-- Navbar -->
+    <nav class="mh-navbar" id="navbar">
+        <a class="mh-nav-brand" href="{{ url_for('welcome.index') }}">
+            <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect width="36" height="36" rx="8" fill="#4F46E5"/>
+                <path d="M10 18L16 12L22 18L16 24L10 18Z" fill="white" opacity="0.9"/>
+                <path d="M16 18L22 12L28 18L22 24L16 18Z" fill="white" opacity="0.6"/>
+            </svg>
+            <span>Meter Helper</span>
+        </a>
+        <button class="mh-menu-toggle" id="menuToggle" aria-label="Toggle menu">&#9776;</button>
+        <ul class="mh-nav-links" id="navLinks">
+            <li><a href="{{ url_for('welcome.index') }}" data-zh="首页" data-en="Home">首页</a></li>
+            <li><a href="#sec-requirements" data-zh="运行环境" data-en="Requirements">运行环境</a></li>
+            <li><a href="#sec-features" data-zh="核心功能" data-en="Features">核心功能</a></li>
+            <li><a href="#sec-faq" data-zh="常见问题" data-en="FAQ">常见问题</a></li>
+        </ul>
+        <div class="mh-nav-actions">
+            <div class="mh-lang-toggle" id="langToggle">
+                <span class="active" data-lang="zh">中文</span>
+                <span data-lang="en">EN</span>
+            </div>
+            <a class="mh-btn-login" href="{{ url_for('admin.login') }}" data-zh="登录" data-en="Sign In">登录</a>
+        </div>
+    </nav>
+
+    <!-- Page Hero -->
+    <section class="mh-page-hero">
+        <a class="mh-back-link" href="{{ url_for('welcome.index') }}">&#8592; <span data-zh="返回首页" data-en="Back to Home">返回首页</span></a>
+        <h1><span data-zh="功能介绍与使用指南" data-en="Feature Guide & User Manual">功能介绍与使用指南</span></h1>
+        <p data-zh="全面了解 Meter Helper 的功能与使用方法" data-en="Comprehensive guide to Meter Helper features and usage">全面了解 Meter Helper 的功能与使用方法</p>
+    </section>
+
+    <div class="mh-guide-container">
+
+        <!-- ===== TOC (Chinese) ===== -->
+        <div class="mh-guide-toc" id="tocZh">
+            <h3>目录</h3>
+            <ul>
+                <li><a href="#sec-requirements">一、运行环境</a></li>
+                <li><a href="#sec-install">二、安装与启动</a></li>
+                <li><a href="#sec-overview">三、界面总览</a></li>
+                <li><a href="#sec-features">四、核心功能说明</a></li>
+                <li><a href="#sec-faq">五、常见问题与故障排查</a></li>
+                <li><a href="#sec-tips">六、注意事项与使用建议</a></li>
+                <li><a href="#sec-contact">七、联系方式与技术支持</a></li>
+            </ul>
+        </div>
+        <!-- TOC (English) -->
+        <div class="mh-guide-toc" id="tocEn" style="display:none;">
+            <h3>Table of Contents</h3>
+            <ul>
+                <li><a href="#sec-requirements">1. System Requirements</a></li>
+                <li><a href="#sec-install">2. Installation & Startup</a></li>
+                <li><a href="#sec-overview">3. UI Overview</a></li>
+                <li><a href="#sec-features">4. Core Features</a></li>
+                <li><a href="#sec-faq">5. FAQ & Troubleshooting</a></li>
+                <li><a href="#sec-tips">6. Notes & Best Practices</a></li>
+                <li><a href="#sec-contact">7. Contact & Support</a></li>
+            </ul>
+        </div>
+
+        <!-- ===== 一、运行环境 ===== -->
+        <div class="mh-guide-section" id="sec-requirements">
+            <h2><span data-zh="一、运行环境" data-en="1. System Requirements">一、运行环境</span></h2>
+            <div class="mh-guide-card">
+                <div id="reqZh">
+                    <p>Meter Helper 支持以下平台运行：</p>
+                    <table class="mh-guide-table">
+                        <tr><th>平台</th><th>最低版本</th><th>备注</th></tr>
+                        <tr><td>Android</td><td>Android 5.0 (API 21)+</td><td>需支持蓝牙 4.0 BLE</td></tr>
+                        <tr><td>iOS</td><td>iOS 12.0+</td><td>需支持蓝牙 4.0 BLE</td></tr>
+                        <tr><td>HarmonyOS</td><td>HarmonyOS 3.0+</td><td>完整 BLE 及定位支持</td></tr>
+                    </table>
+                    <div class="mh-guide-note"><p><strong>硬件要求：</strong>设备需具备蓝牙 4.0（BLE）模块才能连接外部仪表。如需使用巡检拍照功能，设备需有可用的摄像头。</p></div>
+                </div>
+                <div id="reqEn" style="display:none;">
+                    <p>Meter Helper runs on the following platforms:</p>
+                    <table class="mh-guide-table">
+                        <tr><th>Platform</th><th>Minimum Version</th><th>Notes</th></tr>
+                        <tr><td>Android</td><td>Android 5.0 (API 21)+</td><td>BLE 4.0 required</td></tr>
+                        <tr><td>iOS</td><td>iOS 12.0+</td><td>BLE 4.0 required</td></tr>
+                        <tr><td>HarmonyOS</td><td>HarmonyOS 3.0+</td><td>Full BLE & location</td></tr>
+                    </table>
+                    <div class="mh-guide-note"><p><strong>Hardware:</strong> BLE 4.0 module required for meter connection. Camera required for inspection photo capture.</p></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== 二、安装与启动 ===== -->
+        <div class="mh-guide-section" id="sec-install">
+            <h2><span data-zh="二、安装与启动" data-en="2. Installation & Startup">二、安装与启动</span></h2>
+            <div class="mh-guide-card">
+                <div id="installZh">
+                    <h3>Android 安装</h3>
+                    <ol>
+                        <li>从华为应用市场（AppGallery）搜索 <strong>"Meter Helper"</strong> 下载安装，或从发布渠道获取 APK 文件。</li>
+                        <li>若使用 APK 安装，请先在系统设置中开启"允许安装未知来源应用"。</li>
+                        <li>安装完成后，点击桌面图标 <strong>"Meter Helper"</strong> 启动应用。</li>
+                        <li>首次启动时，系统将请求蓝牙、位置等权限，请点击"允许"。</li>
+                    </ol>
+                    <h3>iOS 安装</h3>
+                    <p>从 App Store 搜索 <strong>"Meter Helper"</strong> 下载安装，安装后首次打开会弹出蓝牙和定位权限请求，请允许。</p>
+                    <h3>HarmonyOS 安装</h3>
+                    <p>从华为应用市场下载 <strong>"Meter Helper"</strong>。首次启动需授权蓝牙、定位和相机权限。</p>
+                    <h3>首次启动说明</h3>
+                    <div class="mh-guide-note"><p>首次启动后，应用会进行以下初始化操作：加载设备配置文件、初始化本地数据库、检查语言设置。此过程通常只需 1–2 秒。如初始化失败，应用会显示错误提示页面，请尝试重新启动。</p></div>
+                </div>
+                <div id="installEn" style="display:none;">
+                    <h3>Android Installation</h3>
+                    <ol>
+                        <li>Search <strong>"Meter Helper"</strong> on Huawei AppGallery, or obtain the APK from the distribution channel.</li>
+                        <li>If installing via APK, enable "Install from unknown sources" in system settings.</li>
+                        <li>After installation, tap the <strong>"Meter Helper"</strong> icon to launch.</li>
+                        <li>On first launch, grant Bluetooth and Location permissions when prompted.</li>
+                    </ol>
+                    <h3>iOS Installation</h3>
+                    <p>Search <strong>"Meter Helper"</strong> on the App Store. Grant Bluetooth and Location permissions on first launch.</p>
+                    <h3>HarmonyOS Installation</h3>
+                    <p>Download <strong>"Meter Helper"</strong> from Huawei AppGallery. Grant Bluetooth, Location and Camera permissions on first launch.</p>
+                    <h3>First Launch</h3>
+                    <div class="mh-guide-note"><p>On first launch, the app initializes device configurations, local database, and language settings. This typically takes 1–2 seconds. If initialization fails, an error page is shown — please restart the app.</p></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== 三、界面总览 ===== -->
+        <div class="mh-guide-section" id="sec-overview">
+            <h2><span data-zh="三、界面总览" data-en="3. UI Overview">三、界面总览</span></h2>
+            <div class="mh-guide-card">
+                <div id="overviewZh">
+                    <p>应用采用底部导航栏设计，共 5 个主要标签页：</p>
+                    <table class="mh-guide-table">
+                        <tr><th>标签名</th><th>功能概述</th></tr>
+                        <tr><td>扫描连接</td><td>扫描蓝牙设备并建立连接</td></tr>
+                        <tr><td>数据采集</td><td>查看实时采集的仪表数据</td></tr>
+                        <tr><td>数据巡检</td><td>创建和执行巡检任务</td></tr>
+                        <tr><td>数据报告</td><td>查看采集和巡检的历史报告</td></tr>
+                        <tr><td>个人中心</td><td>登录、设置、同步等</td></tr>
+                    </table>
+                    <p>打开应用后默认显示"扫描连接"页面。底部导航栏始终可见，点击即可切换至对应功能模块。</p>
+                </div>
+                <div id="overviewEn" style="display:none;">
+                    <p>The app uses a bottom navigation bar with 5 main tabs:</p>
+                    <table class="mh-guide-table">
+                        <tr><th>Tab</th><th>Description</th></tr>
+                        <tr><td>Scan</td><td>Scan & connect BLE devices</td></tr>
+                        <tr><td>Collection</td><td>View real-time meter data</td></tr>
+                        <tr><td>Inspection</td><td>Create & run inspection tasks</td></tr>
+                        <tr><td>Report</td><td>View collection & inspection reports</td></tr>
+                        <tr><td>Profile</td><td>Login, settings, sync, etc.</td></tr>
+                    </table>
+                    <p>The app defaults to the "Scan" tab on launch. The bottom navigation bar is always visible for quick switching.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== 四、核心功能说明 ===== -->
+        <div class="mh-guide-section" id="sec-features">
+            <h2><span data-zh="四、核心功能说明" data-en="4. Core Features">四、核心功能说明</span></h2>
+
+            <!-- 4.1 蓝牙扫描 -->
+            <div class="mh-guide-card">
+                <h3><span data-zh="4.1 蓝牙扫描与连接" data-en="4.1 Bluetooth Scan & Connect">4.1 蓝牙扫描与连接</span></h3>
+                <div class="mh-guide-img-row">
+                    <div class="mh-guide-img-card">
+                        <img src="{{ url_for('static', filename='images/meterhelper/1.jpg') }}" alt="BLE Scan" loading="lazy" />
+                        <div class="caption" data-zh="扫描附近蓝牙设备并建立连接" data-en="Scan nearby BLE devices and connect">扫描附近蓝牙设备并建立连接</div>
+                    </div>
+                </div>
+                <div id="feat41Zh">
+                    <p>通过蓝牙低功耗（BLE）扫描附近的检测仪表设备，建立无线连接后实时接收测量数据。</p>
+                    <h3>使用步骤</h3>
+                    <ol>
+                        <li>确保手机蓝牙和位置服务已开启。</li>
+                        <li>进入"扫描连接"页面，系统自动开始扫描附近设备。</li>
+                        <li>在列表中找到目标设备，点击设备名称即可发起连接。</li>
+                        <li>连接成功后，设备状态变为"已连接"，将自动开始数据采集。</li>
+                    </ol>
+                </div>
+                <div id="feat41En" style="display:none;">
+                    <p>Scan nearby measurement instruments via BLE, establish wireless connections and receive real-time readings.</p>
+                    <h3>Steps</h3>
+                    <ol>
+                        <li>Ensure Bluetooth and Location services are enabled.</li>
+                        <li>Go to the "Scan" tab; scanning starts automatically.</li>
+                        <li>Tap a device in the list to connect.</li>
+                        <li>Once connected, the status changes to "Connected" and data collection begins automatically.</li>
+                    </ol>
+                </div>
+            </div>
+
+            <!-- 4.2 数据采集 -->
+            <div class="mh-guide-card">
+                <h3><span data-zh="4.2 实时数据采集" data-en="4.2 Real-time Data Collection">4.2 实时数据采集</span></h3>
+                <div class="mh-guide-img-row">
+                    <div class="mh-guide-img-card">
+                        <img src="{{ url_for('static', filename='images/meterhelper/2.jpg') }}" alt="Data Collection" loading="lazy" />
+                        <div class="caption" data-zh="实时接收并显示设备数据" data-en="Receive and display device data in real-time">实时接收并显示设备数据</div>
+                    </div>
+                    <div class="mh-guide-img-card">
+                        <img src="{{ url_for('static', filename='images/meterhelper/3.jpg') }}" alt="Table View" loading="lazy" />
+                        <div class="caption" data-zh="表格方式呈现采集数据" data-en="Present collected data in table format">表格方式呈现采集数据</div>
+                    </div>
+                    <div class="mh-guide-img-card">
+                        <img src="{{ url_for('static', filename='images/meterhelper/4.jpg') }}" alt="Chart View" loading="lazy" />
+                        <div class="caption" data-zh="曲线图呈现数据趋势" data-en="Visualize data trends with charts">曲线图呈现数据趋势</div>
+                    </div>
+                </div>
+                <div id="feat42Zh">
+                    <p>连接设备后，自动采集转速（RPM）、温度、湿度等数据，以设备卡片形式实时显示，并提供图表可视化。</p>
+                    <h3>使用步骤</h3>
+                    <ol>
+                        <li>在"扫描连接"页面成功连接设备后，切换到"数据采集"页面。</li>
+                        <li>每个已连接设备会显示为一张可展开的卡片，包含当前值、最小值、最大值和平均值。</li>
+                        <li>点击卡片可展开查看数据趋势图表，支持缩放和滚动。</li>
+                        <li>数据按设备 ID 和测量单位自动分组。</li>
+                    </ol>
+                    <h3>精简模式</h3>
+                    <p>在"个人中心 → 设置"中可开启精简模式，将以原始数据列表形式显示。</p>
+                </div>
+                <div id="feat42En" style="display:none;">
+                    <p>After connecting to a device, readings (RPM, temperature, moisture, etc.) are collected automatically and displayed in real-time device cards with chart visualization.</p>
+                    <h3>Steps</h3>
+                    <ol>
+                        <li>After connecting a device in "Scan", switch to the "Collection" tab.</li>
+                        <li>Each connected device shows as an expandable card with current, min, max, and average values.</li>
+                        <li>Tap the card to expand and view trend charts; supports zoom and scroll.</li>
+                        <li>Data is automatically grouped by device ID and measurement unit.</li>
+                    </ol>
+                    <h3>Lite Mode</h3>
+                    <p>Enable "Lite Mode" in "Profile → Settings" for a minimal raw data list view.</p>
+                </div>
+            </div>
+
+            <!-- 4.3 数据巡检 -->
+            <div class="mh-guide-card">
+                <h3><span data-zh="4.3 数据巡检" data-en="4.3 Data Inspection">4.3 数据巡检</span></h3>
+                <div class="mh-guide-img-row">
+                    <div class="mh-guide-img-card">
+                        <img src="{{ url_for('static', filename='images/meterhelper/5.jpg') }}" alt="Inspection Info" loading="lazy" />
+                        <div class="caption" data-zh="填写巡检基本信息" data-en="Enter basic inspection information">填写巡检基本信息</div>
+                    </div>
+                    <div class="mh-guide-img-card">
+                        <img src="{{ url_for('static', filename='images/meterhelper/6.jpg') }}" alt="Test Points" loading="lazy" />
+                        <div class="caption" data-zh="添加测试点或导入历史记录" data-en="Add test points or import history">添加测试点或导入历史记录</div>
+                    </div>
+                </div>
+                <div id="feat43Zh">
+                    <p>提供完整的巡检工作流：创建巡检任务，配置检测点位，采集现场数据，拍照记录，生成巡检文档（Word 格式）。</p>
+                    <h3>使用步骤</h3>
+                    <ol>
+                        <li>在"个人中心 → 设置"中确保"启用巡检功能"已开启。</li>
+                        <li>切换到"数据巡检"页面，点击"新建巡检"。</li>
+                        <li>填写巡检基本信息：巡检名称、巡检人员、时间、位置。</li>
+                        <li>配置检测点位：选择需要检测的测量点。</li>
+                        <li>开始巡检：系统自动采集数据，可随时拍照记录现场情况。</li>
+                        <li>完成后保存巡检记录，可在"数据报告"中查看和导出。</li>
+                    </ol>
+                    <h3>导出 Word 文档</h3>
+                    <p>巡检记录支持导出为 Word 文档（.docx 格式），包含巡检数据、照片、签名字段（检测人/审核人/巡检人）等内容。</p>
+                </div>
+                <div id="feat43En" style="display:none;">
+                    <p>Full inspection workflow: create inspection tasks, configure test points, collect on-site data, capture photos, and generate inspection documents (.docx).</p>
+                    <h3>Steps</h3>
+                    <ol>
+                        <li>Ensure "Enable Inspection" is turned on in "Profile → Settings".</li>
+                        <li>Go to the "Inspection" tab and tap "New Inspection".</li>
+                        <li>Fill in basic info: name, personnel, time, location.</li>
+                        <li>Configure test points: select measurement points to inspect.</li>
+                        <li>Start inspection: data is collected automatically; take photos to document on-site conditions.</li>
+                        <li>Save the inspection record upon completion; view and export from "Report" tab.</li>
+                    </ol>
+                    <h3>Export .docx</h3>
+                    <p>Inspection records can be exported as .docx files with data, photos, and signature fields (tester / reviewer / inspector).</p>
+                </div>
+            </div>
+
+            <!-- 4.4 数据报告 -->
+            <div class="mh-guide-card">
+                <h3><span data-zh="4.4 数据报告" data-en="4.4 Data Reports">4.4 数据报告</span></h3>
+                <div class="mh-guide-img-row">
+                    <div class="mh-guide-img-card">
+                        <img src="{{ url_for('static', filename='images/meterhelper/7.jpg') }}" alt="Reports" loading="lazy" />
+                        <div class="caption" data-zh="查看和分享数据报告" data-en="View and share data reports">查看和分享数据报告</div>
+                    </div>
+                </div>
+                <div id="feat44Zh">
+                    <p>汇总查看历史采集数据和巡检记录，提供查询筛选和详情查看功能。</p>
+                    <h3>报告类型</h3>
+                    <ul>
+                        <li><strong>数据采集报告</strong>：按时间和设备筛选，查看采集数据的统计信息。</li>
+                        <li><strong>数据巡检报告</strong>：查看巡检任务列表及各检测点的详细数据。</li>
+                        <li><strong>原始数据报告</strong>：精简模式下的原始采集数据列表。</li>
+                    </ul>
+                </div>
+                <div id="feat44En" style="display:none;">
+                    <p>View historical collection data and inspection records with query filtering and detail views.</p>
+                    <h3>Report Types</h3>
+                    <ul>
+                        <li><strong>Collection Reports</strong>: Filter by time/device to view data statistics.</li>
+                        <li><strong>Inspection Reports</strong>: View inspection tasks and test point details.</li>
+                        <li><strong>Raw Data Reports</strong>: Raw collection data list in Lite mode.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- 4.5 个人中心 -->
+            <div class="mh-guide-card">
+                <h3><span data-zh="4.5 个人中心与设置" data-en="4.5 Profile & Settings">4.5 个人中心与设置</span></h3>
+                <div class="mh-guide-img-row">
+                    <div class="mh-guide-img-card">
+                        <img src="{{ url_for('static', filename='images/meterhelper/8.jpg') }}" alt="Profile" loading="lazy" />
+                        <div class="caption" data-zh="个人中心主界面" data-en="Profile main screen">个人中心主界面</div>
+                    </div>
+                    <div class="mh-guide-img-card">
+                        <img src="{{ url_for('static', filename='images/meterhelper/9.jpg') }}" alt="Settings" loading="lazy" />
+                        <div class="caption" data-zh="配置与高级设置" data-en="Configuration & advanced settings">配置与高级设置</div>
+                    </div>
+                    <div class="mh-guide-img-card">
+                        <img src="{{ url_for('static', filename='images/meterhelper/10.jpg') }}" alt="Theme & Sync" loading="lazy" />
+                        <div class="caption" data-zh="主题切换与数据同步" data-en="Theme switching & data sync">主题切换与数据同步</div>
+                    </div>
+                </div>
+                <div id="feat45Zh">
+                    <p>管理用户账号、应用设置和数据同步。</p>
+                    <table class="mh-guide-table">
+                        <tr><th>功能</th><th>说明</th></tr>
+                        <tr><td>登录/注销</td><td>使用账号密码登录服务器，获取同步权限。</td></tr>
+                        <tr><td>语言切换</td><td>支持中文（简体）和英文。</td></tr>
+                        <tr><td>主题切换</td><td>多种 Material Design 主题可选。</td></tr>
+                        <tr><td>启用巡检</td><td>开启或关闭巡检功能模块。</td></tr>
+                        <tr><td>精简模式</td><td>简化数据采集界面，降低资源占用。</td></tr>
+                        <tr><td>数据同步</td><td>上传本地数据至服务器，下载服务器数据。</td></tr>
+                        <tr><td>设备数量</td><td>设置允许同时连接的最大设备数。</td></tr>
+                        <tr><td>报警/忽略值</td><td>配置数据报警阈值和忽略值。</td></tr>
+                        <tr><td>配置更新</td><td>检查并更新设备配置文件版本。</td></tr>
+                    </table>
+                </div>
+                <div id="feat45En" style="display:none;">
+                    <p>Manage user account, app settings, and data synchronization.</p>
+                    <table class="mh-guide-table">
+                        <tr><th>Feature</th><th>Description</th></tr>
+                        <tr><td>Login/Logout</td><td>Log in with credentials to enable data sync.</td></tr>
+                        <tr><td>Language</td><td>Chinese (Simplified) and English.</td></tr>
+                        <tr><td>Theme</td><td>Multiple Material Design themes available.</td></tr>
+                        <tr><td>Enable Inspection</td><td>Toggle inspection module.</td></tr>
+                        <tr><td>Lite Mode</td><td>Simplified collection UI for lower resource usage.</td></tr>
+                        <tr><td>Data Sync</td><td>Upload local data to server; download server data.</td></tr>
+                        <tr><td>Device Count</td><td>Set max simultaneous device connections.</td></tr>
+                        <tr><td>Alarm/Ignore</td><td>Configure alarm thresholds and ignore values.</td></tr>
+                        <tr><td>Config Update</td><td>Check and update device configuration version.</td></tr>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 4.6 数据同步 -->
+            <div class="mh-guide-card">
+                <h3><span data-zh="4.6 数据同步" data-en="4.6 Data Synchronization">4.6 数据同步</span></h3>
+                <div id="feat46Zh">
+                    <p>将本地采集的数据和巡检记录上传到云端服务器，也可从服务器下载数据，实现多设备间数据同步。</p>
+                    <h3>使用步骤</h3>
+                    <ol>
+                        <li>在"个人中心"中确保已登录账号。</li>
+                        <li>进入"数据同步"页面，选择"上传"或"下载"操作。</li>
+                        <li>上传时，数据分批发送（每批 50 条），遇到网络问题会自动重试（最多 2 次）。</li>
+                        <li>同步完成后，页面会显示同步结果及进度信息。</li>
+                    </ol>
+                </div>
+                <div id="feat46En" style="display:none;">
+                    <p>Upload local collection data and inspection records to the cloud server, or download server data for multi-device sync.</p>
+                    <h3>Steps</h3>
+                    <ol>
+                        <li>Ensure you are logged in via "Profile".</li>
+                        <li>Go to "Data Sync" and choose "Upload" or "Download".</li>
+                        <li>Upload sends data in batches of 50 records with up to 2 retries on network failure.</li>
+                        <li>After sync, the page shows results and progress details.</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== 五、FAQ ===== -->
+        <div class="mh-guide-section" id="sec-faq">
+            <h2><span data-zh="五、常见问题与故障排查" data-en="5. FAQ & Troubleshooting">五、常见问题与故障排查</span></h2>
+
+            <div class="mh-guide-card">
+                <h3><span data-zh="Q1: 无法扫描到蓝牙设备" data-en="Q1: Cannot find BLE devices">Q1: 无法扫描到蓝牙设备</span></h3>
+                <div id="faq1Zh"><ul><li>确认手机蓝牙已打开。</li><li>确认已授予应用"蓝牙"和"位置"权限（Android 要求位置权限才能扫描 BLE 设备）。</li><li>确认待连接仪表已开机并处于可被发现状态。</li><li>尝试关闭并重新开启手机蓝牙后重试。</li></ul></div>
+                <div id="faq1En" style="display:none;"><ul><li>Check that Bluetooth is on.</li><li>Bluetooth & Location permissions are granted (Android requires Location for BLE scanning).</li><li>Ensure the meter is powered on and discoverable.</li><li>Try toggling Bluetooth off/on and retry.</li></ul></div>
+            </div>
+
+            <div class="mh-guide-card">
+                <h3><span data-zh="Q2: 无法登录或连接服务器" data-en="Q2: Cannot login or connect to server">Q2: 无法登录或连接服务器</span></h3>
+                <div id="faq2Zh"><ul><li>确认手机已连接互联网（Wi-Fi 或移动数据）。</li><li>确认服务器地址是否正确（默认：meterhelper.cn）。</li><li>检查账号密码是否正确，区分大小写。</li><li>如使用自建服务器，确认服务器运行正常且网络可达。</li></ul></div>
+                <div id="faq2En" style="display:none;"><ul><li>Ensure internet connectivity (Wi-Fi or mobile data).</li><li>Verify server address (default: meterhelper.cn).</li><li>Check credentials (case-sensitive).</li><li>If using a custom server, verify it is running and reachable.</li></ul></div>
+            </div>
+
+            <div class="mh-guide-card">
+                <h3><span data-zh="Q3: 数据不同步" data-en="Q3: Data not syncing">Q3: 数据不同步</span></h3>
+                <div id="faq3Zh"><ul><li>确认已登录账号。</li><li>手动进入"数据同步"页面执行同步操作。</li><li>检查网络连接是否稳定。如网络不稳定，系统会自动重试最多 2 次。</li><li>如果持续失败，请尝试退出登录后重新登录再同步。</li></ul></div>
+                <div id="faq3En" style="display:none;"><ul><li>Ensure you are logged in.</li><li>Manually trigger sync from "Data Sync" page.</li><li>Check network stability (auto-retry up to 2 times).</li><li>Try re-login if failure persists.</li></ul></div>
+            </div>
+
+            <div class="mh-guide-card">
+                <h3><span data-zh="Q4: 应用启动失败" data-en="Q4: App fails to start">Q4: 应用启动失败</span></h3>
+                <div id="faq4Zh"><ul><li>尝试强制关闭应用后重新打开。</li><li>确认手机存储空间充足。</li><li>如问题持续，尝试卸载后重新安装（注意：本地数据可能丢失）。</li></ul></div>
+                <div id="faq4En" style="display:none;"><ul><li>Force-close and reopen the app.</li><li>Ensure sufficient storage space.</li><li>Reinstall if the problem persists (local data may be lost).</li></ul></div>
+            </div>
+
+            <div class="mh-guide-card">
+                <h3><span data-zh="Q5: 界面语言不正确" data-en="Q5: Wrong UI language">Q5: 界面语言不正确</span></h3>
+                <div id="faq5Zh"><p>在"个人中心 → 语言设置"中切换为中文或英文。切换后界面将自动刷新。</p></div>
+                <div id="faq5En" style="display:none;"><p>Go to "Profile → Language" and select Chinese or English. The UI refreshes immediately.</p></div>
+            </div>
+        </div>
+
+        <!-- ===== 六、注意事项 ===== -->
+        <div class="mh-guide-section" id="sec-tips">
+            <h2><span data-zh="六、注意事项与使用建议" data-en="6. Notes & Best Practices">六、注意事项与使用建议</span></h2>
+            <div class="mh-guide-card">
+                <div id="tipsZh">
+                    <h3>数据安全</h3>
+                    <ul><li>建议定期同步数据至服务器，避免数据仅存储在本地导致丢失。</li><li>巡检结束后及时保存记录，避免意外退出导致数据丢失。</li></ul>
+                    <h3>性能建议</h3>
+                    <ul><li>同时连接设备过多可能影响数据采集稳定性，建议根据实际需求在"设置"中调整设备数量。</li><li>如设备性能较低，建议开启"精简模式"以减少界面动画和资源占用。</li></ul>
+                    <h3>蓝牙连接</h3>
+                    <ul><li>确保仪表设备与手机距离不超过 10 米（视具体设备而定）。</li><li>不要在蓝牙设置中手动配对，直接在应用中扫描连接即可。</li></ul>
+                    <h3>巡检操作</h3>
+                    <ul><li>拍照时确保光线充足、照片清晰，照片会嵌入导出的 Word 文档中。</li><li>巡检导出的 Word 文档包含签名栏，可打印后手动签名。</li></ul>
+                </div>
+                <div id="tipsEn" style="display:none;">
+                    <h3>Data Safety</h3>
+                    <ul><li>Sync data regularly to prevent local-only data loss.</li><li>Save inspection records promptly after completion.</li></ul>
+                    <h3>Performance Tips</h3>
+                    <ul><li>Too many simultaneous connections may affect stability; adjust device count in Settings.</li><li>Enable "Lite Mode" on low-performance devices for reduced animation and resource usage.</li></ul>
+                    <h3>Bluetooth Connection</h3>
+                    <ul><li>Keep the meter within ~10 meters of your phone (varies by device).</li><li>Do not pair manually in system Bluetooth settings; connect through the app instead.</li></ul>
+                    <h3>Inspection Best Practices</h3>
+                    <ul><li>Ensure good lighting and clear photos — they will be embedded in the exported .docx file.</li><li>Exported .docx includes signature fields for printing and manual signing.</li></ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== 七、联系方式 ===== -->
+        <div class="mh-guide-section" id="sec-contact">
+            <h2><span data-zh="七、联系方式与技术支持" data-en="7. Contact & Support">七、联系方式与技术支持</span></h2>
+            <div class="mh-guide-card">
+                <div id="contactZh">
+                    <p>如在使用过程中遇到问题或有功能建议，请通过以下方式联系我们：</p>
+                    <table class="mh-guide-table">
+                        <tr><th>渠道</th><th>信息</th></tr>
+                        <tr><td>邮箱</td><td>1715348327@qq.com</td></tr>
+                        <tr><td>官方网站</td><td><a href="http://meterhelper.cn" style="color:var(--primary-light);">meterhelper.cn</a></td></tr>
+                    </table>
+                </div>
+                <div id="contactEn" style="display:none;">
+                    <p>For issues or feature suggestions, please contact us through:</p>
+                    <table class="mh-guide-table">
+                        <tr><th>Channel</th><th>Information</th></tr>
+                        <tr><td>Email</td><td>1715348327@qq.com</td></tr>
+                        <tr><td>Website</td><td><a href="http://meterhelper.cn" style="color:var(--primary-light);">meterhelper.cn</a></td></tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Back to Home -->
+        <div style="text-align:center; padding: 2rem 0 4rem;">
+            <a class="mh-btn-primary" href="{{ url_for('welcome.index') }}">
+                <span>&#8592;</span>
+                <span data-zh="返回首页" data-en="Back to Home">返回首页</span>
+            </a>
+        </div>
+
+    </div>
+
+    <!-- Footer -->
+    <footer class="mh-footer">
+        <div class="mh-footer-bottom">
+            <p>&copy; 2019 - {{ current_year }} Meter Helper &nbsp;|&nbsp; Version 1.0.8</p>
+        </div>
+    </footer>
+
+    <button class="mh-scroll-top" id="scrollTop" aria-label="Scroll to top">&#8593;</button>
+
+    <script>
+        (function () {
+            'use strict';
+            var currentLang = 'zh';
+
+            var pairs = [
+                ['tocZh', 'tocEn'], ['reqZh', 'reqEn'], ['installZh', 'installEn'],
+                ['overviewZh', 'overviewEn'], ['feat41Zh', 'feat41En'], ['feat42Zh', 'feat42En'],
+                ['feat43Zh', 'feat43En'], ['feat44Zh', 'feat44En'], ['feat45Zh', 'feat45En'],
+                ['feat46Zh', 'feat46En'], ['faq1Zh', 'faq1En'], ['faq2Zh', 'faq2En'],
+                ['faq3Zh', 'faq3En'], ['faq4Zh', 'faq4En'], ['faq5Zh', 'faq5En'],
+                ['tipsZh', 'tipsEn'], ['contactZh', 'contactEn']
+            ];
+
+            var langToggle = document.getElementById('langToggle');
+            var langSpans = langToggle.querySelectorAll('span');
+
+            langToggle.addEventListener('click', function (e) {
+                var target = e.target;
+                if (target.tagName !== 'SPAN') return;
+                var lang = target.getAttribute('data-lang');
+                if (lang === currentLang) return;
+                currentLang = lang;
+
+                langSpans.forEach(function (s) { s.classList.toggle('active', s.getAttribute('data-lang') === lang); });
+                document.querySelectorAll('[data-zh][data-en]').forEach(function (el) { el.textContent = el.getAttribute('data-' + lang); });
+
+                pairs.forEach(function (p) {
+                    var zh = document.getElementById(p[0]);
+                    var en = document.getElementById(p[1]);
+                    if (zh) zh.style.display = lang === 'zh' ? '' : 'none';
+                    if (en) en.style.display = lang === 'en' ? '' : 'none';
+                });
+
+                document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+            });
+
+            // Navbar scroll
+            var navbar = document.getElementById('navbar');
+            window.addEventListener('scroll', function () { navbar.classList.toggle('scrolled', window.scrollY > 50); });
+
+            // Mobile menu
+            var menuToggle = document.getElementById('menuToggle');
+            var navLinks = document.getElementById('navLinks');
+            menuToggle.addEventListener('click', function () { navLinks.classList.toggle('open'); });
+            navLinks.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', function () { navLinks.classList.remove('open'); }); });
+
+            // Scroll top
+            var scrollTopBtn = document.getElementById('scrollTop');
+            window.addEventListener('scroll', function () { scrollTopBtn.classList.toggle('visible', window.scrollY > 400); });
+            scrollTopBtn.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+            // Smooth scroll
+            document.querySelectorAll('a[href^="#"]').forEach(function (a) {
+                a.addEventListener('click', function (e) {
+                    var tid = this.getAttribute('href');
+                    if (tid === '#') return;
+                    var tel = document.querySelector(tid);
+                    if (tel) { e.preventDefault(); tel.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+                });
+            });
+
+            // Fade-up
+            var fadeEls = document.querySelectorAll('.mh-fade-up');
+            if (fadeEls.length) {
+                var observer = new IntersectionObserver(function (entries) {
+                    entries.forEach(function (entry) { if (entry.isIntersecting) { entry.target.classList.add('visible'); observer.unobserve(entry.target); } });
+                }, { threshold: 0.1 });
+                fadeEls.forEach(function (el) { observer.observe(el); });
+            }
+        })();
+    </script>
+</body>
+</html>

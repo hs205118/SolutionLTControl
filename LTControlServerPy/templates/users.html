@@ -1,0 +1,193 @@
+{% extends "dashboard.html" %}
+{% block page_title %}<span data-zh="用户管理" data-en="User Management">用户管理</span>{% endblock %}
+{% block content %}
+<div class="card">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="input-group" style="max-width:300px;">
+                <input type="text" id="searchKeyword" class="form-control form-control-sm" data-zh-placeholder="搜索用户名/姓名" data-en-placeholder="Search username/name" placeholder="搜索用户名/姓名">
+                <button class="btn btn-outline-secondary btn-sm" onclick="loadUsers()"><i class="bi bi-search"></i></button>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="showAddModal()"><i class="bi bi-plus"></i> <span data-zh="添加用户" data-en="Add User">添加用户</span></button>
+        </div>
+        <table class="table table-hover table-sm">
+            <thead><tr>
+                <th>ID</th>
+                <th data-zh="用户名" data-en="Username">用户名</th>
+                <th data-zh="姓名" data-en="Name">姓名</th>
+                <th data-zh="邮箱" data-en="Email">邮箱</th>
+                <th data-zh="状态" data-en="Status">状态</th>
+                <th data-zh="创建时间" data-en="Created">创建时间</th>
+                <th data-zh="操作" data-en="Actions">操作</th>
+            </tr></thead>
+            <tbody id="userTableBody"></tbody>
+        </table>
+        <div id="pagination" class="d-flex justify-content-between align-items-center">
+            <span id="totalInfo" class="text-muted small"></span>
+            <nav><ul class="pagination pagination-sm mb-0" id="pageNav"></ul></nav>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal fade" id="userModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title" id="userModalTitle" data-zh="添加用户" data-en="Add User">添加用户</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <input type="hidden" id="editUserId">
+                <div class="mb-3">
+                    <label class="form-label" data-zh="用户名" data-en="Username">用户名</label>
+                    <input type="text" id="loginName" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" data-zh="姓名" data-en="Name">姓名</label>
+                    <input type="text" id="realName" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" data-zh="邮箱" data-en="Email">邮箱</label>
+                    <input type="email" id="email" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label"><span data-zh="密码" data-en="Password">密码</span> <small class="text-muted" data-zh="(编辑时留空不修改)" data-en="(leave empty when editing)">(编辑时留空不修改)</small></label>
+                    <input type="password" id="password" class="form-control">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" data-zh="角色" data-en="Role">角色</label>
+                    <select id="roleId" class="form-select">
+                        <option value="2" data-zh="普通用户" data-en="Normal User">普通用户</option>
+                        <option value="1" data-zh="管理员" data-en="Admin">管理员</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" data-zh="状态" data-en="Status">状态</label>
+                    <select id="status" class="form-select">
+                        <option value="2" data-zh="已激活" data-en="Active">已激活</option>
+                        <option value="1" data-zh="未激活" data-en="Inactive">未激活</option>
+                        <option value="3" data-zh="已禁用" data-en="Disabled">已禁用</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal" data-zh="取消" data-en="Cancel">取消</button>
+                <button class="btn btn-primary btn-sm" onclick="saveUser()" data-zh="保存" data-en="Save">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+let currentPage = 1;
+function getLang() { return localStorage.getItem('adminLang') || 'zh'; }
+function loadUsers(page) {
+    currentPage = page || 1;
+    const kw = document.getElementById('searchKeyword').value;
+    const lang = getLang();
+    fetch(`/api/admin/users?page=${currentPage}&per_page=20&keyword=${encodeURIComponent(kw)}`)
+    .then(r=>r.json()).then(d=>{
+        const tbody = document.getElementById('userTableBody');
+        tbody.innerHTML = '';
+        d.data.forEach(u=>{
+            const statusMap = {
+                2: {zh:'已激活', en:'Active', cls:'badge-active'},
+                3: {zh:'已禁用', en:'Disabled', cls:'badge-disabled'},
+                1: {zh:'未激活', en:'Inactive', cls:'badge-inactive'}
+            };
+            const s = statusMap[u.status] || statusMap[1];
+            const statusBadge = `<span class="badge ${s.cls}" data-zh="${s.zh}" data-en="${s.en}">${s[lang]}</span>`;
+            const disableLabel = lang==='en' ? 'Disable' : '禁用';
+            const enableLabel = lang==='en' ? 'Enable' : '启用';
+            tbody.innerHTML += `<tr>
+                <td>${u.id}</td><td>${u.login_name}</td><td>${u.real_name}</td><td>${u.email}</td>
+                <td>${statusBadge}</td><td>${u.create_date_time}</td>
+                <td>
+                    <button class="btn btn-outline-primary btn-sm" onclick="showEditModal(${u.id})"><i class="bi bi-pencil"></i></button>
+                    ${u.status!==3 ?
+                        `<button class="btn btn-outline-danger btn-sm" onclick="toggleUser(${u.id},'disable')"><i class="bi bi-x-circle"></i> <span data-zh="禁用" data-en="Disable">${disableLabel}</span></button>` :
+                        `<button class="btn btn-outline-success btn-sm" onclick="toggleUser(${u.id},'enable')"><i class="bi bi-check-circle"></i> <span data-zh="启用" data-en="Enable">${enableLabel}</span></button>`
+                    }
+                </td></tr>`;
+        });
+        const totalLabel = lang==='en' ? `Total ${d.total} records` : `共 ${d.total} 条记录`;
+        document.getElementById('totalInfo').textContent = totalLabel;
+        renderPagination(d.pages, currentPage);
+        if (typeof applyLang === 'function') applyLang(lang);
+    });
+}
+function renderPagination(pages, current) {
+    const nav = document.getElementById('pageNav');
+    nav.innerHTML = '';
+    for (let i=1; i<=pages; i++) {
+        nav.innerHTML += `<li class="page-item ${i===current?'active':''}">
+            <a class="page-link" href="#" onclick="loadUsers(${i});return false;">${i}</a></li>`;
+    }
+}
+function showAddModal() {
+    const lang = getLang();
+    const title = document.getElementById('userModalTitle');
+    title.setAttribute('data-zh', '添加用户');
+    title.setAttribute('data-en', 'Add User');
+    title.textContent = lang==='en' ? 'Add User' : '添加用户';
+    document.getElementById('editUserId').value = '';
+    document.getElementById('loginName').value = '';
+    document.getElementById('loginName').disabled = false;
+    document.getElementById('realName').value = '';
+    document.getElementById('email').value = '';
+    document.getElementById('password').value = '';
+    document.getElementById('status').value = '2';
+    document.getElementById('roleId').value = '2';
+    new bootstrap.Modal(document.getElementById('userModal')).show();
+}
+function showEditModal(id) {
+    fetch(`/api/admin/users?page=1&per_page=999`).then(r=>r.json()).then(d=>{
+        const u = d.data.find(x=>x.id===id);
+        if (!u) return;
+        const lang = getLang();
+        const title = document.getElementById('userModalTitle');
+        title.setAttribute('data-zh', '编辑用户');
+        title.setAttribute('data-en', 'Edit User');
+        title.textContent = lang==='en' ? 'Edit User' : '编辑用户';
+        document.getElementById('editUserId').value = id;
+        document.getElementById('loginName').value = u.login_name;
+        document.getElementById('loginName').disabled = true;
+        document.getElementById('realName').value = u.real_name;
+        document.getElementById('email').value = u.email;
+        document.getElementById('password').value = '';
+        document.getElementById('status').value = u.status;
+        document.getElementById('roleId').value = u.is_admin ? '1' : '2';
+        new bootstrap.Modal(document.getElementById('userModal')).show();
+    });
+}
+function saveUser() {
+    const id = document.getElementById('editUserId').value;
+    const body = {
+        login_name: document.getElementById('loginName').value,
+        real_name: document.getElementById('realName').value,
+        email: document.getElementById('email').value,
+        password: document.getElementById('password').value,
+        status: parseInt(document.getElementById('status').value),
+        role_id: parseInt(document.getElementById('roleId').value),
+    };
+    const url = id ? `/api/admin/users/${id}` : '/api/admin/users';
+    const method = id ? 'PUT' : 'POST';
+    fetch(url, {method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})
+    .then(r=>r.json()).then(d=>{
+        alert(d.msg);
+        if (d.flag) { bootstrap.Modal.getInstance(document.getElementById('userModal')).hide(); loadUsers(currentPage); }
+    });
+}
+function toggleUser(id, action) {
+    const lang = getLang();
+    const msg = action==='disable'
+        ? (lang==='en' ? 'Confirm disable this user?' : '确认禁用此用户？')
+        : (lang==='en' ? 'Confirm enable this user?' : '确认启用此用户？');
+    if (!confirm(msg)) return;
+    fetch(`/api/admin/users/${id}/${action}`, {method:'POST'})
+    .then(r=>r.json()).then(d=>{ alert(d.msg); loadUsers(currentPage); });
+}
+document.getElementById('searchKeyword').addEventListener('keydown', e=>{ if(e.key==='Enter') loadUsers(); });
+loadUsers();
+</script>
+{% endblock %}

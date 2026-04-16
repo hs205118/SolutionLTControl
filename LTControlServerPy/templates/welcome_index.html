@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="keywords" content="Meter Helper, BLE, 蓝牙数据采集, Bluetooth data collection, 巡检, inspection" />
+    <meta name="description" content="Meter Helper - 专业蓝牙数据采集与巡检工具 | Professional BLE Data Collection & Inspection Tool" />
+    <meta name="author" content="SolutionLT" />
+    <title>Meter Helper</title>
+    <link href="{{ url_for('static', filename='css/meterhelper.css') }}" rel="stylesheet" type="text/css" />
+</head>
+<body class="mh-page">
+
+    <!-- ==================== Navbar ==================== -->
+    <nav class="mh-navbar" id="navbar">
+        <a class="mh-nav-brand" href="#">
+            <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect width="36" height="36" rx="8" fill="#4F46E5"/>
+                <path d="M10 18L16 12L22 18L16 24L10 18Z" fill="white" opacity="0.9"/>
+                <path d="M16 18L22 12L28 18L22 24L16 18Z" fill="white" opacity="0.6"/>
+            </svg>
+            <span>Meter Helper</span>
+        </a>
+
+        <button class="mh-menu-toggle" id="menuToggle" aria-label="Toggle menu">&#9776;</button>
+
+        <ul class="mh-nav-links" id="navLinks">
+            <li><a href="{{ url_for('welcome.guide') }}" data-zh="功能介绍" data-en="Features">功能介绍</a></li>
+            <li><a href="#screenshots" data-zh="截图" data-en="Screenshots">截图</a></li>
+            <li><a href="#highlights" data-zh="亮点" data-en="Highlights">亮点</a></li>
+            <li><a href="{{ url_for('welcome.privacy') }}" data-zh="隐私政策" data-en="Privacy">隐私政策</a></li>
+        </ul>
+
+        <div class="mh-nav-actions">
+            <div class="mh-lang-toggle" id="langToggle">
+                <span class="active" data-lang="zh">中文</span>
+                <span data-lang="en">EN</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ==================== Hero ==================== -->
+    <section class="mh-hero" id="hero">
+        <div class="mh-hero-content mh-fade-up">
+            <div class="mh-hero-badge">
+                <span>&#9889;</span>
+                <span data-zh="专业蓝牙数据采集工具" data-en="Professional BLE Data Collection Tool">专业蓝牙数据采集工具</span>
+            </div>
+            <h1>
+                <span data-zh="智能连接，" data-en="Smart Connect, ">智能连接，</span><br/>
+                <span class="gradient-text" data-zh="精准采集" data-en="Precise Collection">精准采集</span>
+            </h1>
+            <p class="mh-hero-desc" data-zh="Meter Helper 通过蓝牙连接各类传感设备，实时采集转速、温度、湿度等数据，支持数据巡检、报告生成与云端同步，让现场数据管理更高效。" data-en="Meter Helper connects to various sensor devices via Bluetooth, collecting real-time RPM, temperature, and moisture data. With data inspection, report generation, and cloud sync, field data management has never been easier.">
+                Meter Helper 通过蓝牙连接各类传感设备，实时采集转速、温度、湿度等数据，支持数据巡检、报告生成与云端同步，让现场数据管理更高效。
+            </p>
+            <div class="mh-hero-actions">
+                <a class="mh-btn-primary" href="{{ url_for('welcome.guide') }}">
+                    <span data-zh="了解功能" data-en="Explore Features">了解功能</span>
+                    <span>&rarr;</span>
+                </a>
+            </div>
+            <div class="mh-platforms">
+                <div class="mh-platform-badge">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.523 15.341a4.083 4.083 0 01-2.047 1.726c-.322.14-.664.236-1.015.287-.587.085-1.189.032-1.759-.155a3.735 3.735 0 01-.647-.32c-.407-.255-.816-.508-1.273-.632a2.26 2.26 0 00-.69-.086c-.41.019-.8.135-1.167.318l-.101.054c-.488.274-.956.61-1.489.748a2.79 2.79 0 01-.871.086 3.114 3.114 0 01-1.64-.646 4.198 4.198 0 01-1.427-2.012 6.514 6.514 0 01-.403-2.16c-.01-.653.079-1.303.268-1.929a4.59 4.59 0 011.165-1.877A3.164 3.164 0 016.39 8.35c.41-.02.825.05 1.215.204.272.107.537.234.79.381.265.151.534.315.834.386a1.58 1.58 0 00.9-.07c.218-.085.423-.2.64-.29.424-.18.868-.306 1.32-.374a3.558 3.558 0 012.39.396l.053.032c-.38.307-.704.676-.96 1.093a3.542 3.542 0 00-.476 2.463c.104.677.385 1.314.812 1.849.2.25.434.468.697.647l-.082.074zM14.3 4.516a3.6 3.6 0 01-.822 2.27 2.825 2.825 0 01-1.233.9 2.94 2.94 0 01-.543.142c-.032-.285-.007-.601.068-.932.108-.48.32-.928.62-1.316A3.545 3.545 0 0114.059 4.3c.081-.026.16-.044.241-.054V4.516z"/></svg>
+                    iOS
+                </div>
+                <div class="mh-platform-badge">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.523 2l-1.59 2.747-1.59-2.747h-1.178l2.268 3.917V8.5h1V5.917L18.7 2h-1.177zM6 7C3.79 7 2 8.79 2 11v6c0 2.21 1.79 4 4 4h12c2.21 0 4-1.79 4-4v-6c0-2.21-1.79-4-4-4H6zm0 2h12c1.1 0 2 .9 2 2v6c0 1.1-.9 2-2 2H6c-1.1 0-2-.9-2-2v-6c0-1.1.9-2 2-2z"/></svg>
+                    Android
+                </div>
+                <div class="mh-platform-badge">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.486 2 2 6.486 2 12s4.486 10 10 10 10-4.486 10-10S17.514 2 12 2zm0 18c-4.411 0-8-3.589-8-8s3.589-8 8-8 8 3.589 8 8-3.589 8-8 8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    HarmonyOS
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== Features (Summary + Link) ==================== -->
+    <section class="mh-section" id="features">
+        <div class="mh-section-header mh-fade-up">
+            <span class="mh-section-tag" data-zh="核心功能" data-en="CORE FEATURES">核心功能</span>
+            <h2 data-zh="强大功能，简洁体验" data-en="Powerful Features, Simple Experience">强大功能，简洁体验</h2>
+            <p data-zh="从蓝牙扫描连接到数据报告生成，一站式满足现场数据采集需求" data-en="From BLE scanning and connection to report generation — all-in-one field data collection solution">从蓝牙扫描连接到数据报告生成，一站式满足现场数据采集需求</p>
+        </div>
+        <div class="mh-features-grid">
+            <div class="mh-feature-card mh-fade-up">
+                <div class="mh-feature-img">
+                    <img src="{{ url_for('static', filename='images/meterhelper/1.jpg') }}" alt="BLE Scan" loading="lazy" />
+                </div>
+                <div class="mh-feature-info">
+                    <h3 data-zh="蓝牙扫描连接" data-en="BLE Scan & Connect">蓝牙扫描连接</h3>
+                    <p data-zh="自动扫描附近蓝牙设备，快速建立稳定连接，支持多种传感设备。" data-en="Automatically scan nearby Bluetooth devices, establish stable connections quickly, supports various sensor devices.">自动扫描附近蓝牙设备，快速建立稳定连接，支持多种传感设备。</p>
+                </div>
+            </div>
+            <div class="mh-feature-card mh-fade-up">
+                <div class="mh-feature-img">
+                    <img src="{{ url_for('static', filename='images/meterhelper/2.jpg') }}" alt="Data Collection" loading="lazy" />
+                </div>
+                <div class="mh-feature-info">
+                    <h3 data-zh="实时数据采集" data-en="Real-time Data Collection">实时数据采集</h3>
+                    <p data-zh="实时接收设备数据，以数值、表格、曲线图多种方式直观呈现。" data-en="Receive device data in real-time, displayed intuitively via values, tables, and charts.">实时接收设备数据，以数值、表格、曲线图多种方式直观呈现。</p>
+                </div>
+            </div>
+            <div class="mh-feature-card mh-fade-up">
+                <div class="mh-feature-img">
+                    <img src="{{ url_for('static', filename='images/meterhelper/7.jpg') }}" alt="Reports" loading="lazy" />
+                </div>
+                <div class="mh-feature-info">
+                    <h3 data-zh="数据报告" data-en="Data Reports">数据报告</h3>
+                    <p data-zh="通过报告查看和分享采集及巡检数据，支持导出 Word 文档。" data-en="View and share collection & inspection data via reports, export to Word documents.">通过报告查看和分享采集及巡检数据，支持导出 Word 文档。</p>
+                </div>
+            </div>
+        </div>
+        <div style="text-align:center; margin-top:2rem;" class="mh-fade-up">
+            <a class="mh-btn-primary" href="{{ url_for('welcome.guide') }}" style="display:inline-flex;">
+                <span data-zh="查看详细功能介绍" data-en="View Full Feature Guide">查看详细功能介绍</span>
+                <span>&rarr;</span>
+            </a>
+        </div>
+    </section>
+
+    <!-- ==================== Screenshots Carousel ==================== -->
+    <section class="mh-section" id="screenshots" style="background: var(--bg-card);">
+        <div class="mh-section-header mh-fade-up">
+            <span class="mh-section-tag" data-zh="应用截图" data-en="APP SCREENSHOTS">应用截图</span>
+            <h2 data-zh="精心打磨的界面设计" data-en="Carefully Crafted UI Design">精心打磨的界面设计</h2>
+            <p data-zh="清晰简洁的界面，让数据采集工作更加高效愉悦" data-en="Clean and intuitive interface makes data collection more efficient and enjoyable">清晰简洁的界面，让数据采集工作更加高效愉悦</p>
+        </div>
+        <div class="mh-carousel-container mh-fade-up">
+            <div class="mh-carousel" id="screenshotCarousel">
+                {% for i in range(1, 11) %}
+                <div class="mh-carousel-item">
+                    <div class="mh-carousel-img"><img src="{{ url_for('static', filename='images/meterhelper/' ~ i ~ '.jpg') }}" alt="Screenshot {{ i }}" loading="lazy" /></div>
+                    <div class="mh-carousel-caption">
+                        {% if i == 1 %}
+                        <h4 data-zh="蓝牙扫描" data-en="BLE Scan">蓝牙扫描</h4>
+                        <p data-zh="扫描附近蓝牙设备并建立连接" data-en="Scan nearby BLE devices and connect">扫描附近蓝牙设备并建立连接</p>
+                        {% elif i == 2 %}
+                        <h4 data-zh="数据采集" data-en="Data Collection">数据采集</h4>
+                        <p data-zh="实时接收并显示设备数据" data-en="Receive and display device data in real-time">实时接收并显示设备数据</p>
+                        {% elif i == 3 %}
+                        <h4 data-zh="表格视图" data-en="Table View">表格视图</h4>
+                        <p data-zh="表格方式呈现采集数据" data-en="Present collected data in table format">表格方式呈现采集数据</p>
+                        {% elif i == 4 %}
+                        <h4 data-zh="曲线图" data-en="Charts">曲线图</h4>
+                        <p data-zh="以曲线图直观呈现数据趋势" data-en="Visualize data trends with charts">以曲线图直观呈现数据趋势</p>
+                        {% elif i == 5 %}
+                        <h4 data-zh="巡检信息" data-en="Inspection Info">巡检信息</h4>
+                        <p data-zh="填写巡检基本信息" data-en="Enter basic inspection information">填写巡检基本信息</p>
+                        {% elif i == 6 %}
+                        <h4 data-zh="测试点管理" data-en="Test Points">测试点管理</h4>
+                        <p data-zh="添加测试点或导入历史记录" data-en="Add test points or import history">添加测试点或导入历史记录</p>
+                        {% elif i == 7 %}
+                        <h4 data-zh="数据报告" data-en="Reports">数据报告</h4>
+                        <p data-zh="查看和分享数据报告" data-en="View and share data reports">查看和分享数据报告</p>
+                        {% elif i == 8 %}
+                        <h4 data-zh="个人中心" data-en="Profile">个人中心</h4>
+                        <p data-zh="语言切换与设备配置" data-en="Language switch & device config">语言切换与设备配置</p>
+                        {% elif i == 9 %}
+                        <h4 data-zh="配置设置" data-en="Config Settings">配置设置</h4>
+                        <p data-zh="预警、精简模式等高级设置" data-en="Alerts, compact mode & advanced settings">预警、精简模式等高级设置</p>
+                        {% elif i == 10 %}
+                        <h4 data-zh="主题与同步" data-en="Theme & Sync">主题与同步</h4>
+                        <p data-zh="主题切换与云端数据同步" data-en="Theme switching & cloud data sync">主题切换与云端数据同步</p>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="mh-carousel-nav">
+                <button class="mh-carousel-btn" id="carouselPrev" aria-label="Previous">&#8592;</button>
+                <button class="mh-carousel-btn" id="carouselNext" aria-label="Next">&#8594;</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== Highlights ==================== -->
+    <section class="mh-section" id="highlights">
+        <div class="mh-section-header mh-fade-up">
+            <span class="mh-section-tag" data-zh="产品亮点" data-en="HIGHLIGHTS">产品亮点</span>
+            <h2 data-zh="为什么选择 Meter Helper" data-en="Why Choose Meter Helper">为什么选择 Meter Helper</h2>
+            <p data-zh="专为现场数据采集与巡检场景打造的专业工具" data-en="A professional tool built for field data collection and inspection scenarios">专为现场数据采集与巡检场景打造的专业工具</p>
+        </div>
+        <div class="mh-highlights mh-fade-up">
+            <div class="mh-highlight-card">
+                <div class="mh-highlight-icon">&#128225;</div>
+                <h3 data-zh="多设备兼容" data-en="Multi-device Compatible">多设备兼容</h3>
+                <p data-zh="支持多种蓝牙传感设备，通过配置文件灵活适配不同设备协议。" data-en="Supports various BLE sensor devices with flexible protocol adaptation via config files.">支持多种蓝牙传感设备，通过配置文件灵活适配不同设备协议。</p>
+            </div>
+            <div class="mh-highlight-card">
+                <div class="mh-highlight-icon">&#127760;</div>
+                <h3 data-zh="跨平台支持" data-en="Cross-platform">跨平台支持</h3>
+                <p data-zh="Android、iOS、HarmonyOS 多平台运行，一套代码全覆盖。" data-en="Runs on Android, iOS and HarmonyOS — one codebase, full coverage.">Android、iOS、HarmonyOS 多平台运行，一套代码全覆盖。</p>
+            </div>
+            <div class="mh-highlight-card">
+                <div class="mh-highlight-icon">&#9729;&#65039;</div>
+                <h3 data-zh="云端同步" data-en="Cloud Sync">云端同步</h3>
+                <p data-zh="登录后可将采集数据同步至云端服务器，防止数据丢失，多端访问。" data-en="Sync collected data to cloud after login, preventing data loss with multi-device access.">登录后可将采集数据同步至云端服务器，防止数据丢失，多端访问。</p>
+            </div>
+            <div class="mh-highlight-card">
+                <div class="mh-highlight-icon">&#128196;</div>
+                <h3 data-zh="报告导出" data-en="Report Export">报告导出</h3>
+                <p data-zh="一键生成并导出 Word 格式数据报告，方便归档与分享。" data-en="Generate and export Word format data reports with one click for archiving and sharing.">一键生成并导出 Word 格式数据报告，方便归档与分享。</p>
+            </div>
+            <div class="mh-highlight-card">
+                <div class="mh-highlight-icon">&#127463;&#127462;</div>
+                <h3 data-zh="多语言支持" data-en="Multi-language">多语言支持</h3>
+                <p data-zh="内置中英文界面切换，设备参数也支持多语言配置。" data-en="Built-in Chinese and English UI switching; device parameters also support multi-language config.">内置中英文界面切换，设备参数也支持多语言配置。</p>
+            </div>
+            <div class="mh-highlight-card">
+                <div class="mh-highlight-icon">&#128274;</div>
+                <h3 data-zh="数据安全" data-en="Data Security">数据安全</h3>
+                <p data-zh="本地加密存储，云端传输加密，严格保护用户隐私与数据安全。" data-en="Local encrypted storage, encrypted cloud transmission, strict protection of user privacy and data security.">本地加密存储，云端传输加密，严格保护用户隐私与数据安全。</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== Privacy (Summary + Link) ==================== -->
+    <section class="mh-section mh-privacy" id="privacy">
+        <div class="mh-section-header mh-fade-up">
+            <span class="mh-section-tag" data-zh="隐私政策" data-en="PRIVACY POLICY">隐私政策</span>
+            <h2 data-zh="隐私政策" data-en="Privacy Policy">隐私政策</h2>
+            <p data-zh="我们非常重视您的隐私保护" data-en="We take your privacy very seriously">我们非常重视您的隐私保护</p>
+        </div>
+        <div class="mh-privacy-content mh-fade-up" style="text-align:center;">
+            <p style="max-width:640px; margin:0 auto 1.5rem; line-height:1.8; color:var(--text-secondary);"
+               data-zh="Meter Helper 仅收集提供服务所必需的最少信息，采集数据默认存储在本地设备，云端传输加密保护。我们承诺不会向第三方出售或共享您的个人数据。"
+               data-en="Meter Helper collects only the minimum information necessary to provide our services. Collected data is stored locally by default, with encrypted cloud transmission. We commit to never selling or sharing your personal data with third parties.">
+                Meter Helper 仅收集提供服务所必需的最少信息，采集数据默认存储在本地设备，云端传输加密保护。我们承诺不会向第三方出售或共享您的个人数据。
+            </p>
+            <a class="mh-btn-primary" href="{{ url_for('welcome.privacy') }}" style="display:inline-flex;">
+                <span data-zh="查看完整隐私政策" data-en="View Full Privacy Policy">查看完整隐私政策</span>
+                <span>&rarr;</span>
+            </a>
+        </div>
+    </section>
+
+    <!-- ==================== Footer ==================== -->
+    <footer class="mh-footer">
+        <div class="mh-footer-inner">
+            <div class="mh-footer-col">
+                <h4 data-zh="关于我们" data-en="About Us">关于我们</h4>
+                <p data-zh="广州兰泰仪器有限公司。" data-en="Guangzhou Lantai Instrument Co., Ltd.">广州兰泰仪器有限公司。</p>
+            </div>
+            <div class="mh-footer-col">
+                <h4 data-zh="联系我们" data-en="Contact Us">联系我们</h4>
+                <p data-zh="邮箱: 1715348327@qq.com" data-en="Email: 1715348327@qq.com">邮箱: 1715348327@qq.com</p>
+                <p data-zh="网站: meterhelper.cn" data-en="Website: meterhelper.cn">网站: meterhelper.cn</p>
+            </div>
+            <div class="mh-footer-col">
+                <h4 data-zh="快速链接" data-en="Quick Links">快速链接</h4>
+                <a href="{{ url_for('welcome.guide') }}" data-zh="功能介绍" data-en="Features">功能介绍</a>
+                <a href="{{ url_for('welcome.privacy') }}" data-zh="隐私政策" data-en="Privacy Policy">隐私政策</a>
+            </div>
+        </div>
+        <div class="mh-footer-bottom">
+            <p>&copy; 2019 - {{ current_year }} Meter Helper &nbsp;|&nbsp;
+                <span data-zh="网站备案号: " data-en="ICP License: ">网站备案号: </span>
+                <a href="https://beian.miit.gov.cn" target="_blank" rel="noopener">粤ICP备08026791号</a>
+            </p>
+        </div>
+    </footer>
+
+    <!-- ==================== Scroll to Top ==================== -->
+    <button class="mh-scroll-top" id="scrollTop" aria-label="Scroll to top">&#8593;</button>
+
+    <!-- ==================== JavaScript ==================== -->
+    <script>
+        (function () {
+            'use strict';
+
+            var currentLang = 'zh';
+
+            // ===== Language Toggle =====
+            var langToggle = document.getElementById('langToggle');
+            var langSpans = langToggle.querySelectorAll('span');
+
+            langToggle.addEventListener('click', function (e) {
+                var target = e.target;
+                if (target.tagName !== 'SPAN') return;
+                var lang = target.getAttribute('data-lang');
+                if (lang === currentLang) return;
+                currentLang = lang;
+
+                langSpans.forEach(function (s) {
+                    s.classList.toggle('active', s.getAttribute('data-lang') === lang);
+                });
+
+                document.querySelectorAll('[data-zh][data-en]').forEach(function (el) {
+                    el.textContent = el.getAttribute('data-' + lang);
+                });
+
+                document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+            });
+
+            // ===== Navbar Scroll Effect =====
+            var navbar = document.getElementById('navbar');
+            window.addEventListener('scroll', function () {
+                navbar.classList.toggle('scrolled', window.scrollY > 50);
+            });
+
+            // ===== Mobile Menu Toggle =====
+            var menuToggle = document.getElementById('menuToggle');
+            var navLinks = document.getElementById('navLinks');
+            menuToggle.addEventListener('click', function () {
+                navLinks.classList.toggle('open');
+            });
+
+            navLinks.querySelectorAll('a').forEach(function (a) {
+                a.addEventListener('click', function () {
+                    navLinks.classList.remove('open');
+                });
+            });
+
+            // ===== Screenshot Carousel =====
+            var carousel = document.getElementById('screenshotCarousel');
+            var prevBtn = document.getElementById('carouselPrev');
+            var nextBtn = document.getElementById('carouselNext');
+            var scrollAmount = 300;
+
+            prevBtn.addEventListener('click', function () {
+                carousel.scrollBy({ left: -scrollAmount, behavior: 'smooth' });
+            });
+            nextBtn.addEventListener('click', function () {
+                carousel.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+            });
+
+            // ===== Scroll to Top =====
+            var scrollTopBtn = document.getElementById('scrollTop');
+            window.addEventListener('scroll', function () {
+                scrollTopBtn.classList.toggle('visible', window.scrollY > 400);
+            });
+            scrollTopBtn.addEventListener('click', function () {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+
+            // ===== Fade-up Animation on Scroll =====
+            var fadeEls = document.querySelectorAll('.mh-fade-up');
+            var observer = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+
+            fadeEls.forEach(function (el) { observer.observe(el); });
+
+            // ===== Smooth Scroll for anchor links =====
+            document.querySelectorAll('a[href^="#"]').forEach(function (a) {
+                a.addEventListener('click', function (e) {
+                    var targetId = this.getAttribute('href');
+                    if (targetId === '#') return;
+                    var targetEl = document.querySelector(targetId);
+                    if (targetEl) {
+                        e.preventDefault();
+                        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                });
+            });
+
+        })();
+    </script>
+</body>
+</html>

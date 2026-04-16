@@ -1,0 +1,100 @@
+{% extends "dashboard.html" %}
+{% block page_title %}<span data-zh="采集记录" data-en="Collection Records">采集记录</span>{% endblock %}
+{% block content %}
+<div class="card">
+    <div class="card-body">
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            {% if current_user.is_admin %}
+            <select id="userCode" class="form-select form-select-sm" style="width:150px;">
+                <option value="" data-zh="全部用户" data-en="All Users">全部用户</option>
+            </select>
+            {% endif %}
+            <input type="date" id="startTime" class="form-control form-control-sm" style="width:150px;">
+            <input type="date" id="endTime" class="form-control form-control-sm" style="width:150px;">
+            <input type="text" id="keyword" class="form-control form-control-sm" data-zh-placeholder="关键字" data-en-placeholder="Keyword" placeholder="关键字" style="width:150px;">
+            <button class="btn btn-outline-primary btn-sm" onclick="loadData()"><i class="bi bi-search"></i> <span data-zh="搜索" data-en="Search">搜索</span></button>
+            <button class="btn btn-outline-success btn-sm" onclick="exportData()"><i class="bi bi-file-earmark-excel"></i> <span data-zh="导出" data-en="Export">导出</span></button>
+        </div>
+        <table class="table table-hover table-sm">
+            <thead><tr>
+                <th style="width:30px;"></th>
+                <th data-zh="用户" data-en="User">用户</th>
+                <th data-zh="设备名称" data-en="Device Name">设备名称</th>
+                <th data-zh="材料名称" data-en="Material Name">材料名称</th>
+                <th data-zh="采集时间" data-en="Collection Time">采集时间</th>
+            </tr></thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+        <div class="d-flex justify-content-between align-items-center">
+            <span id="totalInfo" class="text-muted small"></span>
+            <nav><ul class="pagination pagination-sm mb-0" id="pageNav"></ul></nav>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+let currentPage = 1;
+function getLang() { return localStorage.getItem('adminLang') || 'zh'; }
+{% if current_user.is_admin %}
+fetch('/api/admin/users/all').then(r=>r.json()).then(d=>{
+    const sel = document.getElementById('userCode');
+    d.data.forEach(u=>{ sel.innerHTML += `<option value="${u.login_name}">${u.real_name} (${u.login_name})</option>`; });
+});
+{% endif %}
+function loadData(page) {
+    currentPage = page || 1;
+    const lang = getLang();
+    const params = new URLSearchParams({page:currentPage, per_page:20,
+        keyword: document.getElementById('keyword').value,
+        start_time: document.getElementById('startTime').value,
+        end_time: document.getElementById('endTime').value,
+    });
+    {% if current_user.is_admin %}
+    params.set('user_code', document.getElementById('userCode').value);
+    {% endif %}
+    const valLabel = lang==='en' ? 'Value' : '值';
+    const precLabel = lang==='en' ? 'Precision' : '精度';
+    const unitLabel = lang==='en' ? 'Unit' : '单位';
+    const timeLabel = lang==='en' ? 'Time' : '时间';
+    fetch(`/api/admin/collection_records?${params}`).then(r=>r.json()).then(d=>{
+        const tbody = document.getElementById('tableBody');
+        tbody.innerHTML = '';
+        d.data.forEach((r,i)=>{
+            const rowId = `row_${i}`;
+            tbody.innerHTML += `<tr style="cursor:pointer;" onclick="toggleExpand('${rowId}')">
+                <td><i class="bi bi-chevron-right" id="icon_${rowId}"></i></td>
+                <td>${r.user_code||''}</td><td>${r.show_name||''}</td><td>${r.mt_name||''}</td><td>${r.create_date_time}</td>
+            </tr>
+            <tr class="expand-row" id="${rowId}"><td colspan="5"><div class="expand-content">
+                <table class="table table-sm table-bordered mb-0">
+                    <thead><tr><th>${valLabel}</th><th>${precLabel}</th><th>${unitLabel}</th><th>${timeLabel}</th></tr></thead>
+                    <tbody>${r.packets.map(p=>`<tr><td>${p.value}</td><td>${p.decimal_places}</td><td>${p.unite_name||''}</td><td>${p.create_date_time}</td></tr>`).join('')}</tbody>
+                </table>
+            </div></td></tr>`;
+        });
+        document.getElementById('totalInfo').textContent = lang==='en' ? `Total ${d.total} records` : `共 ${d.total} 条`;
+        const nav = document.getElementById('pageNav'); nav.innerHTML = '';
+        for(let i=1;i<=d.pages;i++) nav.innerHTML += `<li class="page-item ${i===currentPage?'active':''}"><a class="page-link" href="#" onclick="loadData(${i});return false;">${i}</a></li>`;
+    });
+}
+function toggleExpand(id) {
+    const row = document.getElementById(id);
+    const icon = document.getElementById('icon_'+id);
+    row.classList.toggle('show');
+    icon.className = row.classList.contains('show') ? 'bi bi-chevron-down' : 'bi bi-chevron-right';
+}
+function exportData() {
+    const params = new URLSearchParams({
+        keyword: document.getElementById('keyword').value,
+        start_time: document.getElementById('startTime').value,
+        end_time: document.getElementById('endTime').value,
+    });
+    {% if current_user.is_admin %}
+    params.set('user_code', document.getElementById('userCode').value);
+    {% endif %}
+    window.location.href = `/api/admin/collection_records/export?${params}`;
+}
+loadData();
+</script>
+{% endblock %}

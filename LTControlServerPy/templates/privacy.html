@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% if lang == 'zh' %}隐私政策{% else %}Privacy Policy{% endif %}</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; padding: 20px; line-height: 1.8; color: #333; }
+        h1 { font-size: 1.5em; color: #2c3e50; }
+        h2 { font-size: 1.2em; color: #34495e; margin-top: 20px; }
+        p { margin: 10px 0; }
+    </style>
+</head>
+<body>
+{% if lang == 'zh' %}
+<h1>隐私政策</h1>
+<p>更新日期：2025年1月1日</p>
+<h2>1. 信息收集</h2>
+<p>我们收集您在使用本应用时提供的信息，包括但不限于账户信息、设备信息和使用数据。</p>
+<h2>2. 信息使用</h2>
+<p>收集的信息将用于提供和改善服务，确保数据同步的安全性与可靠性。</p>
+<h2>3. 信息保护</h2>
+<p>我们采取合理的技术和管理措施保护您的个人信息安全。</p>
+<h2>4. 信息共享</h2>
+<p>我们不会将您的个人信息出售或出租给任何第三方。</p>
+<h2>5. 联系我们</h2>
+<p>如有任何问题，请通过应用内的反馈功能联系我们。</p>
+{% else %}
+<h1>Privacy Policy</h1>
+<p>Last updated: January 1, 2025</p>
+<h2>1. Information Collection</h2>
+<p>We collect information you provide when using this application, including account information, device information, and usage data.</p>
+<h2>2. Use of Information</h2>
+<p>Collected information is used to provide and improve services, ensuring data synchronization security and reliability.</p>
+<h2>3. Information Protection</h2>
+<p>We take reasonable technical and administrative measures to protect your personal information.</p>
+<h2>4. Information Sharing</h2>
+<p>We do not sell or rent your personal information to any third party.</p>
+<h2>5. Contact Us</h2>
+<p>If you have any questions, please contact us through the in-app feedback feature.</p>
+{% endif %}
+</body>
+</html>

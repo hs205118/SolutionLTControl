@@ -1,0 +1,98 @@
+{% extends "dashboard.html" %}
+{% block page_title %}<span data-zh="配置管理" data-en="Config Management">配置管理</span>{% endblock %}
+{% block content %}
+<div class="card">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="input-group" style="max-width:300px;">
+                <input type="text" id="searchKeyword" class="form-control form-control-sm" data-zh-placeholder="搜索名称/代码" data-en-placeholder="Search name/code" placeholder="搜索名称/代码">
+                <button class="btn btn-outline-secondary btn-sm" onclick="loadList()"><i class="bi bi-search"></i></button>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="new bootstrap.Modal(document.getElementById('uploadModal')).show()">
+                <i class="bi bi-upload"></i> <span data-zh="上传配置文件" data-en="Upload Config File">上传配置文件</span>
+            </button>
+        </div>
+        <table class="table table-hover table-sm">
+            <thead><tr>
+                <th>ID</th>
+                <th data-zh="代码" data-en="Code">代码</th>
+                <th data-zh="名称" data-en="Name">名称</th>
+                <th data-zh="版本" data-en="Version">版本</th>
+                <th data-zh="文件名" data-en="File Name">文件名</th>
+                <th data-zh="创建时间" data-en="Created">创建时间</th>
+                <th data-zh="操作" data-en="Actions">操作</th>
+            </tr></thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+        <div class="d-flex justify-content-between align-items-center">
+            <span id="totalInfo" class="text-muted small"></span>
+            <nav><ul class="pagination pagination-sm mb-0" id="pageNav"></ul></nav>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="uploadModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title" data-zh="上传配置文件" data-en="Upload Config File">上传配置文件</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+            <div class="mb-3">
+                <label class="form-label" data-zh="选择JSON文件（支持多个）" data-en="Select JSON files (multiple supported)">选择JSON文件（支持多个）</label>
+                <input type="file" id="fileInput" class="form-control" multiple accept=".json">
+            </div>
+            <div class="alert alert-info small" data-zh='文件格式要求: JSON文件必须包含 VerifyTag="LTConfig", Code, Name, Version 字段' data-en='File format: JSON must contain VerifyTag="LTConfig", Code, Name, Version fields'>
+                文件格式要求: JSON文件必须包含 VerifyTag="LTConfig", Code, Name, Version 字段
+            </div>
+            <div id="uploadResults"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal" data-zh="关闭" data-en="Close">关闭</button>
+            <button class="btn btn-primary btn-sm" onclick="uploadFiles()" data-zh="上传" data-en="Upload">上传</button>
+        </div>
+    </div></div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+let currentPage = 1;
+function getLang() { return localStorage.getItem('adminLang') || 'zh'; }
+function loadList(page) {
+    currentPage = page || 1;
+    const kw = document.getElementById('searchKeyword').value;
+    const lang = getLang();
+    fetch(`/api/admin/configs?page=${currentPage}&per_page=20&keyword=${encodeURIComponent(kw)}`)
+    .then(r=>r.json()).then(d=>{
+        const tbody = document.getElementById('tableBody');
+        tbody.innerHTML = '';
+        d.data.forEach(c=>{
+            tbody.innerHTML += `<tr>
+                <td>${c.id}</td><td>${c.code}</td><td>${c.name}</td><td>${c.version}</td>
+                <td>${c.file_name||''}</td><td>${c.create_date_time}</td>
+                <td><a href="/api/admin/configs/download/${c.uid}" class="btn btn-outline-primary btn-sm"><i class="bi bi-download"></i></a></td>
+            </tr>`;
+        });
+        document.getElementById('totalInfo').textContent = lang==='en' ? `Total ${d.total} records` : `共 ${d.total} 条`;
+        const nav = document.getElementById('pageNav'); nav.innerHTML = '';
+        for(let i=1;i<=d.pages;i++) nav.innerHTML += `<li class="page-item ${i===currentPage?'active':''}"><a class="page-link" href="#" onclick="loadList(${i});return false;">${i}</a></li>`;
+    });
+}
+function uploadFiles() {
+    const files = document.getElementById('fileInput').files;
+    const lang = getLang();
+    if (!files.length) { alert(lang==='en' ? 'Please select files' : '请选择文件'); return; }
+    const fd = new FormData();
+    for (let f of files) fd.append('files', f);
+    fetch('/api/admin/configs/upload', {method:'POST', body:fd})
+    .then(r=>r.json()).then(d=>{
+        let html = '';
+        (d.results||[]).forEach(r=>{
+            html += `<div class="alert alert-${r.success?'success':'danger'} py-1 small">${r.file}: ${r.msg}</div>`;
+        });
+        document.getElementById('uploadResults').innerHTML = html;
+        if (d.flag) loadList(currentPage);
+    });
+}
+document.getElementById('searchKeyword').addEventListener('keydown', e=>{ if(e.key==='Enter') loadList(); });
+loadList();
+</script>
+{% endblock %}
