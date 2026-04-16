@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="keywords" content="Meter Helper, 隐私政策, Privacy Policy" />
+    <meta name="description" content="Meter Helper 隐私政策 | Privacy Policy" />
+    <title>Meter Helper - 隐私政策</title>
+    <link href="{{ url_for('static', filename='css/meterhelper.css') }}" rel="stylesheet" type="text/css" />
+    <style>
+        .mh-policy-container { max-width: 860px; margin: 0 auto; padding: 0 2rem; }
+        .mh-policy-section { margin-bottom: 2.5rem; }
+        .mh-policy-section h2 { font-size: 1.4rem; font-weight: 700; color: var(--text-primary); padding-bottom: 8px; border-bottom: 2px solid var(--border); margin-bottom: 1rem; }
+        .mh-policy-section h3 { font-size: 1.1rem; font-weight: 600; color: var(--text-primary); margin: 1.2rem 0 0.6rem; }
+        .mh-policy-section p { color: var(--text-secondary); font-size: 0.95rem; line-height: 1.8; margin: 0.5rem 0; text-align: justify; }
+        .mh-policy-section ul, .mh-policy-section ol { padding-left: 1.5rem; margin: 0.5rem 0; }
+        .mh-policy-section li { color: var(--text-secondary); font-size: 0.95rem; line-height: 1.8; margin-bottom: 0.3rem; }
+        .mh-policy-highlight { background: rgba(255, 193, 7, 0.08); border-left: 4px solid #FFC107; padding: 1rem 1.2rem; margin: 1rem 0; border-radius: 0 8px 8px 0; }
+        .mh-policy-highlight p, .mh-policy-highlight li { font-size: 0.9rem; }
+        .mh-policy-table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+        .mh-policy-table th, .mh-policy-table td { border: 1px solid var(--border); padding: 10px 14px; text-align: left; font-size: 0.9rem; color: var(--text-secondary); }
+        .mh-policy-table th { background: var(--primary); color: #fff; font-weight: 600; }
+        .mh-policy-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 2.5rem; margin-bottom: 2rem; }
+        .mh-back-link { display: inline-flex; align-items: center; gap: 8px; color: var(--primary-light); text-decoration: none; font-size: 0.95rem; font-weight: 500; margin-bottom: 2rem; transition: var(--transition); }
+        .mh-back-link:hover { color: #fff; text-decoration: none; }
+        .mh-page-hero { padding: 120px 2rem 60px; text-align: center; position: relative; }
+        .mh-page-hero h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 800; margin-bottom: 1rem; }
+        .mh-page-hero p { font-size: 1.1rem; color: var(--text-secondary); max-width: 600px; margin: 0 auto; }
+        .mh-policy-subtitle { text-align: center; color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 2rem; }
+    </style>
+</head>
+<body class="mh-page">
+
+    <!-- Navbar -->
+    <nav class="mh-navbar" id="navbar">
+        <a class="mh-nav-brand" href="{{ url_for('welcome.index') }}">
+            <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect width="36" height="36" rx="8" fill="#4F46E5"/>
+                <path d="M10 18L16 12L22 18L16 24L10 18Z" fill="white" opacity="0.9"/>
+                <path d="M16 18L22 12L28 18L22 24L16 18Z" fill="white" opacity="0.6"/>
+            </svg>
+            <span>Meter Helper</span>
+        </a>
+        <button class="mh-menu-toggle" id="menuToggle" aria-label="Toggle menu">&#9776;</button>
+        <ul class="mh-nav-links" id="navLinks">
+            <li><a href="{{ url_for('welcome.index') }}" data-zh="首页" data-en="Home">首页</a></li>
+            <li><a href="{{ url_for('welcome.guide') }}" data-zh="功能介绍" data-en="Features">功能介绍</a></li>
+        </ul>
+        <div class="mh-nav-actions">
+            <div class="mh-lang-toggle" id="langToggle">
+                <span data-lang="zh">中文</span>
+                <span class="active" data-lang="en">EN</span>
+            </div>
+            <a class="mh-btn-login" href="{{ url_for('admin.login') }}" data-zh="登录" data-en="Sign In">登录</a>
+        </div>
+    </nav>
+
+    <!-- Page Hero -->
+    <section class="mh-page-hero">
+        <a class="mh-back-link" href="{{ url_for('welcome.index') }}">&#8592; <span data-zh="返回首页" data-en="Back to Home">返回首页</span></a>
+        <h1><span data-zh="隐私政策" data-en="Privacy Policy">隐私政策</span></h1>
+        <p class="mh-policy-subtitle" data-zh="更新日期：2026年4月1日 | 生效日期：2026年4月1日 | 版本：1.0" data-en="Updated: April 1, 2026 | Effective: April 1, 2026 | Version: 1.0">更新日期：2026年4月1日 | 生效日期：2026年4月1日 | 版本：1.0</p>
+    </section>
+
+    <div class="mh-policy-container">
+        <div class="mh-policy-card">
+
+            <!-- ===== Chinese Privacy Policy ===== -->
+            <div id="privacyZh" style="display:none;">
+
+                <div class="mh-policy-section">
+                    <h2>一、引言</h2>
+                    <p>欢迎使用 <strong>Meter Helper</strong>（以下简称"本应用"或"我们"）。我们深知个人信息对您的重要性，并会尽全力保护您的个人信息安全。本隐私政策旨在帮助您了解我们如何收集、使用、存储、共享和保护您的个人信息，以及您享有的相关权利。</p>
+                    <p>本隐私政策适用于您通过以下方式使用本应用提供的产品和服务：</p>
+                    <ul>
+                        <li>在 Android、iOS、HarmonyOS、Windows、macOS 等平台上安装并运行 Meter Helper 应用；</li>
+                        <li>通过本应用连接蓝牙检测仪表进行数据采集、巡检和报告管理。</li>
+                    </ul>
+                    <p><strong>请您在使用本应用前，仔细阅读并充分理解本隐私政策的全部内容。</strong>如您不同意本隐私政策的任何内容，您应立即停止使用本应用。当您开始使用本应用时，即表示您已充分理解并同意本隐私政策。</p>
+                </div>
+
+                <div class="mh-policy-section">
+                    <h2>二、我们如何收集您的信息</h2>
+                    <p>为了向您提供服务，我们可能需要收集以下信息。若您不提供相关信息，可能无法使用对应功能，但不影响您使用其他功能。</p>
+                    <h3>2.1 账号信息</h3>
+                    <p>当您注册和登录本应用时，我们会收集：</p>
+                    <ul><li><strong>用户名</strong>：用于标识您的账号身份。</li><li><strong>密码</strong>：经加密处理后存储，用于验证登录。</li><li><strong>用户代码</strong>：系统分配的内部标识，用于数据关联。</li></ul>
+                    <h3>2.2 设备信息</h3>
+                    <p>为了保障服务安全和数据同步功能，我们可能会收集：</p>
+                    <ul><li><strong>设备唯一标识符</strong>：Android 平台的 UDID、iOS 平台的 IdentifierForVendor、Windows 平台的设备 ID，用于设备身份识别和数据同步冲突解决。</li><li><strong>设备型号和操作系统版本</strong>：用于兼容性适配和问题排查。</li></ul>
+                    <h3>2.3 蓝牙设备信息</h3>
+                    <p>当您使用蓝牙扫描和连接功能时，我们会获取：</p>
+                    <ul><li><strong>附近蓝牙设备名称和 MAC 地址</strong>：仅用于在应用内展示可连接的仪表设备列表，不会上传至服务器。</li><li><strong>已连接设备的测量数据</strong>：如转速（RPM）、温度、湿度等传感器读数，存储在本地数据库中。</li></ul>
+                    <h3>2.4 位置信息</h3>
+                    <ul><li><strong>精确位置</strong>：在巡检功能中，经您授权后，用于记录巡检任务的现场位置。</li><li><strong>粗略位置</strong>：在 Android 12 以下版本中，系统要求位置权限才能进行蓝牙 BLE 扫描，此场景下我们仅用于启用蓝牙扫描功能，不会记录或上传您的位置数据。</li><li>您可以在系统设置中随时关闭位置权限。关闭后，巡检位置记录功能将不可用，但不影响其他功能。</li></ul>
+                    <h3>2.5 相机与相册</h3>
+                    <ul><li><strong>相机</strong>：在巡检功能中，经您授权后，用于拍摄现场照片并嵌入巡检记录。</li><li><strong>相册</strong>：经您授权后，用于将导出的文档或图片保存到本地相册。</li><li>我们<strong>不会</strong>在未经您操作的情况下自动访问相机或相册。</li></ul>
+                    <h3>2.6 存储权限</h3>
+                    <p>本应用需要读写设备存储权限，用于：</p>
+                    <ul><li>本地数据库文件的读写操作。</li><li>巡检报告（Word 文档）的导出和保存。</li><li>设备配置文件和语言包的本地缓存。</li></ul>
+                    <h3>2.7 网络信息</h3>
+                    <p>本应用需要网络访问权限，用于：</p>
+                    <ul><li>用户登录和身份验证。</li><li>采集数据和巡检记录的云端同步。</li><li>设备配置的在线更新。</li></ul>
+                    <h3>2.8 我们不会收集的信息</h3>
+                    <div class="mh-policy-highlight">
+                        <p>本应用当前版本<strong>不会</strong>主动收集以下信息：</p>
+                        <ul><li>通讯录、通话记录、短信内容。</li><li>麦克风录音数据（虽声明了权限，但当前版本未使用）。</li><li>浏览器历史记录、应用使用习惯等行为数据。</li><li>生物识别信息（指纹、面容等）。</li><li>任何广告追踪标识符。</li></ul>
+                    </div>
+                </div>
+
+                <div class="mh-policy-section">
+                    <h2>三、我们如何使用您的信息</h2>
+                    <p>我们收集的信息将用于以下目的：</p>
+                    <ol><li><strong>提供核心功能</strong>：蓝牙设备连接、数据采集、巡检任务管理、报告生成和数据同步。</li><li><strong>身份验证</strong>：验证您的登录状态，确保数据同步的安全性和准确性。</li><li><strong>数据同步与备份</strong>：将您的采集数据和巡检记录同步至服务器，便于多设备访问和数据备份。</li><li><strong>设备识别</strong>：通过设备标识符进行数据同步冲突解决，防止数据重复或丢失。</li><li><strong>产品改进</strong>：分析应用运行状况，排查崩溃问题，优化用户体验。</li><li><strong>法律合规</strong>：在法律法规要求或监管机关依法要求时，提供必要的信息。</li></ol>
+                    <p><strong>我们不会将您的个人信息用于任何未经您同意的目的。</strong></p>
+                </div>
+
+                <div class="mh-policy-section">
+                    <h2>四、我们如何共享、转让和公开披露信息</h2>
+                    <h3>4.1 共享</h3>
+                    <p>我们不会向任何无关第三方出售、出租或交换您的个人信息。在以下情况下，我们可能会共享您的部分信息：</p>
+                    <ul><li><strong>关联服务</strong>：您的账号信息和采集数据会通过加密通道传输至我们运营的服务器（meterhelper.cn），用于数据同步和备份。</li><li><strong>法律要求</strong>：在法律法规要求、司法机关或行政机关依法提出要求的情况下，我们可能需要披露您的信息。</li><li><strong>安全防护</strong>：为防止欺诈、安全威胁等必要情形。</li></ul>
+                    <h3>4.2 转让</h3>
+                    <p>我们不会将您的个人信息转让给任何公司、组织或个人，除非发生合并、收购或资产出售，届时我们会在转让前通知您，并确保接收方继续遵守本隐私政策。</p>
+                    <h3>4.3 公开披露</h3>
+                    <p>我们不会公开披露您的个人信息，除非获得您的明确同意或法律法规要求。</p>
+                </div>
+
+                <div class="mh-policy-section">
+                    <h2>五、第三方服务及 SDK</h2>
+                    <p>本应用集成了以下第三方技术组件，这些组件可能在其功能范围内处理部分信息：</p>
+                    <table class="mh-policy-table">
+                        <tr><th>SDK / 服务名称</th><th>用途</th><th>可能涉及的数据</th></tr>
+                        <tr><td>flutter_blue_plus</td><td>蓝牙低功耗（BLE）设备通讯</td><td>附近蓝牙设备名称、MAC 地址（仅本地使用）</td></tr>
+                        <tr><td>geolocator / geocoding</td><td>地理定位及地址解析</td><td>设备 GPS 坐标（经用户授权后）</td></tr>
+                        <tr><td>device_info_plus</td><td>获取设备信息</td><td>设备型号、系统版本、设备标识符</td></tr>
+                        <tr><td>sqflite</td><td>本地 SQLite 数据库</td><td>所有数据仅存储在本地设备上</td></tr>
+                        <tr><td>shared_preferences</td><td>本地键值存储</td><td>用户偏好设置（仅本地）</td></tr>
+                        <tr><td>permission_handler</td><td>动态权限管理</td><td>不收集数据，仅管理权限授予状态</td></tr>
+                        <tr><td>connectivity_plus</td><td>网络连接状态检测</td><td>网络类型（Wi-Fi / 移动数据）</td></tr>
+                        <tr><td>image_picker</td><td>调用系统相机/相册</td><td>用户主动拍摄的照片（经授权后）</td></tr>
+                    </table>
+                    <div class="mh-policy-highlight"><p><strong>说明</strong>：上述第三方 SDK 列表基于当前版本。如后续版本引入新的第三方 SDK，我们将在更新隐私政策时同步补充。</p></div>
+                </div>
+
+                <div class="mh-policy-section">
+                    <h2>六、数据存储与安全措施</h2>
+                    <h3>6.1 存储位置</h3>
+                    <ul><li><strong>本地存储</strong>：采集数据、巡检记录、用户偏好等存储在您设备本地的 SQLite 数据库和 SharedPreferences 中。</li><li><strong>服务器存储</strong>：通过数据同步功能上传的数据存储在位于<strong>中华人民共和国境内</strong>的服务器上。</li></ul>
+                    <h3>6.2 存储期限</h3>
+                    <p>我们仅在实现服务目的所必需的最短期限内保存您的个人信息。当您注销账号或主动要求删除数据后，我们将在合理时间内删除或匿名化处理您的个人信息，除非法律法规另有规定。</p>
+                    <h3>6.3 安全措施</h3>
+                    <ul><li><strong>传输加密</strong>：数据在网络传输过程中通过 HTTP/HTTPS 协议传输，服务端使用 Bearer Token 进行身份鉴权。</li><li><strong>访问控制</strong>：服务器端实施严格的访问权限控制，仅授权人员可访问用户数据。</li><li><strong>本地安全</strong>：本地数据库文件存储在应用沙箱目录内，其他应用无法直接访问。</li><li><strong>密码安全</strong>：用户密码经加密处理后存储，不以明文形式保存。</li></ul>
+                </div>
+
+                <div class="mh-policy-section">
+                    <h2>七、您的权利</h2>
+                    <p>根据适用的法律法规，您对您的个人信息享有以下权利：</p>
+                    <h3>7.1 查询与更正</h3>
+                    <p>您可以在应用"个人中心"页面查看您的账号信息。如需更正，可通过联系我们进行处理。</p>
+                    <h3>7.2 删除</h3>
+                    <p>您可以通过以下方式删除个人信息：</p>
+                    <ul><li>在应用内删除采集记录和巡检记录。</li><li>联系我们要求删除服务器端存储的数据。</li><li>卸载应用将清除所有本地存储的数据。</li></ul>
+                    <h3>7.3 撤回同意</h3>
+                    <p>您可以在设备的系统设置中随时撤回对蓝牙、位置、相机、存储等权限的授权。撤回授权后，对应功能将不可用，但已收集的信息不受撤回的影响。</p>
+                    <h3>7.4 注销账号</h3>
+                    <p>您可以联系我们申请注销账号，我们将在验证您的身份后，删除与该账号关联的个人信息。</p>
+                    <h3>7.5 获取副本</h3>
+                    <p>如您需要获取我们所持有的您的个人信息副本，可通过第十条提供的联系方式向我们提出请求。</p>
+                </div>
+
+                <div class="mh-policy-section">
+                    <h2>八、儿童隐私保护</h2>
+                    <p>本应用主要面向具有专业需求的成年用户，不以 14 周岁以下的未成年人为目标用户群体。</p>
+                    <p>我们不会故意收集 14 周岁以下未成年人的个人信息。如我们发现在未经监护人同意的情况下收集了未成年人的个人信息，将尽快采取措施删除相关信息。如果您认为我们可能持有未成年人的个人信息，请通过第十条提供的联系方式与我们联系。</p>
+                </div>
+
+                <div class="mh-policy-section">
+                    <h2>九、隐私政策的变更</h2>
+                    <p>我们可能会不时更新本隐私政策。更新后的政策将在以下渠道发布：</p>
+                    <ul><li>应用内弹窗通知（重大变更时）。</li><li>官方网站公告。</li><li>应用商店更新说明。</li></ul>
+                    <p>对于重大变更（如收集信息类型、共享方式发生实质变化），我们将在变更生效前通过醒目方式通知您，并重新征得您的同意。建议您定期查阅本隐私政策以了解最新信息。</p>
+                </div>
+
+                <div class="mh-policy-section">
+                    <h2>十、联系我们</h2>
+                    <p>如您对本隐私政策有任何疑问、意见或建议，或希望行使上述任何权利，请通过以下方式联系我们：</p>
+                    <table class="mh-policy-table">
+                        <tr><td><strong>应用名称</strong></td><td>Meter Helper</td></tr>
+                        <tr><td><strong>联系邮箱</strong></td><td>1715348327@qq.com</td></tr>
+                        <tr><td><strong>官方网站</strong></td><td><a href="http://meterhelper.cn" style="color:var(--primary-light);">http://meterhelper.cn</a></td></tr>
+                    </table>
+                    <p>我们将在收到您的请求后 <strong>15 个工作日</strong>内进行回复。</p>
+                </div>
+            </div>
+
+            <!-- ===== English Privacy Policy ===== -->
+            <div id="privacyEn">
+
+                <div class="mh-policy-section">
+                    <h2>1. Introduction</h2>
+                    <p>Welcome to <strong>Meter Helper</strong> ("the App" or "we"). We understand the importance of your personal information and are committed to protecting it. This Privacy Policy is designed to help you understand how we collect, use, store, share, and protect your personal information, as well as your related rights.</p>
+                    <p>This Privacy Policy applies to your use of the App's products and services through:</p>
+                    <ul><li>Installing and running Meter Helper on Android, iOS, HarmonyOS, Windows, macOS, and other platforms;</li><li>Connecting to Bluetooth measurement instruments for data collection, inspection, and report management.</li></ul>
+                    <p><strong>Please read and fully understand this Privacy Policy before using the App.</strong> If you do not agree with any part of this policy, you should stop using the App immediately. By using the App, you acknowledge that you have fully understood and agreed to this Privacy Policy.</p>
+                </div>
+
+                <div class="mh-policy-section">
+                    <h2>2. Information We Collect</h2>
+                    <p>To provide our services, we may need to collect the following information. If you choose not to provide certain information, some features may be unavailable, but other features will not be affected.</p>
+                    <h3>2.1 Account Information</h3>
+                    <p>When you register and log in, we collect:</p>
+                    <ul><li><strong>Username</strong>: To identify your account.</li><li><strong>Password</strong>: Stored in encrypted form for login verification.</li><li><strong>User Code</strong>: A system-assigned internal identifier for data association.</li></ul>
+                    <h3>2.2 Device Information</h3>
+                    <p>To ensure service security and data synchronization, we may collect:</p>
+                    <ul><li><strong>Device Unique Identifier</strong>: Android UDID, iOS IdentifierForVendor, or Windows Device ID for device identification and sync conflict resolution.</li><li><strong>Device Model and OS Version</strong>: For compatibility and troubleshooting.</li></ul>
+                    <h3>2.3 Bluetooth Device Information</h3>
+                    <p>When you use Bluetooth scanning and connection features, we obtain:</p>
+                    <ul><li><strong>Nearby BLE Device Names and MAC Addresses</strong>: Used only to display the list of connectable devices within the App; not uploaded to servers.</li><li><strong>Connected Device Measurement Data</strong>: Such as RPM, temperature, moisture sensor readings, stored in the local database.</li></ul>
+                    <h3>2.4 Location Information</h3>
+                    <ul><li><strong>Precise Location</strong>: With your authorization, used in the inspection feature to record on-site locations.</li><li><strong>Approximate Location</strong>: On Android 12 and below, the system requires location permission for BLE scanning. In this case, we only use it to enable Bluetooth scanning and do not record or upload your location data.</li><li>You can disable location permissions at any time in system settings. After disabling, the inspection location recording feature will be unavailable, but other features are not affected.</li></ul>
+                    <h3>2.5 Camera & Photo Library</h3>
+                    <ul><li><strong>Camera</strong>: With your authorization, used in the inspection feature to capture on-site photos.</li><li><strong>Photo Library</strong>: With your authorization, used to save exported documents or images.</li><li>We will <strong>not</strong> automatically access your camera or photo library without your explicit action.</li></ul>
+                    <h3>2.6 Storage Permission</h3>
+                    <p>The App requires read/write storage permission for:</p>
+                    <ul><li>Local database file operations.</li><li>Exporting and saving inspection reports (Word documents).</li><li>Local caching of device configuration files and language packs.</li></ul>
+                    <h3>2.7 Network Information</h3>
+                    <p>The App requires network access for:</p>
+                    <ul><li>User login and authentication.</li><li>Cloud synchronization of collected data and inspection records.</li><li>Online device configuration updates.</li></ul>
+                    <h3>2.8 Information We Do NOT Collect</h3>
+                    <div class="mh-policy-highlight">
+                        <p>The current version of the App does <strong>not</strong> actively collect:</p>
+                        <ul><li>Contacts, call logs, or SMS content.</li><li>Microphone recording data (permission declared but not used in current version).</li><li>Browser history, app usage habits, or behavioral data.</li><li>Biometric information (fingerprint, facial recognition, etc.).</li><li>Any advertising tracking identifiers.</li></ul>
+                    </div>
+                </div>
+
+                <div class="mh-policy-section">
+                    <h2>3. How We Use Your Information</h2>
+                    <p>The information we collect is used for the following purposes:</p>
+                    <ol><li><strong>Core Functionality</strong>: BLE device connection, data collection, inspection task management, report generation, and data synchronization.</li><li><strong>Authentication</strong>: Verifying your login status to ensure secure and accurate data synchronization.</li><li><strong>Data Sync & Backup</strong>: Synchronizing your collected data and inspection records to the server for multi-device access and backup.</li><li><strong>Device Identification</strong>: Using device identifiers for sync conflict resolution to prevent data duplication or loss.</li><li><strong>Product Improvement</strong>: Analyzing app performance, diagnosing crashes, and optimizing user experience.</li><li><strong>Legal Compliance</strong>: Providing necessary information when required by laws, regulations, or regulatory authorities.</li></ol>
+                    <p><strong>We will not use your personal information for any purpose without your consent.</strong></p>
+                </div>
+
+                <div class="mh-policy-section">
+                    <h2>4. Information Sharing, Transfer & Disclosure</h2>
+                    <h3>4.1 Sharing</h3>
+                    <p>We do not sell, rent, or trade your personal information to any unrelated third parties. We may share some information in the following circumstances:</p>
+                    <ul><li><strong>Associated Services</strong>: Your account information and collected data are transmitted via encrypted channels to our server (meterhelper.cn) for data sync and backup.</li><li><strong>Legal Requirements</strong>: When required by law, judicial authorities, or administrative agencies.</li><li><strong>Security Protection</strong>: To prevent fraud, security threats, or other necessary circumstances.</li></ul>
+                    <h3>4.2 Transfer</h3>
+                    <p>We will not transfer your personal information to any company, organization, or individual, except in the event of a merger, acquisition, or asset sale, in which case we will notify you before the transfer and ensure the recipient continues to comply with this Privacy Policy.</p>
+                    <h3>4.3 Public Disclosure</h3>
+                    <p>We will not publicly disclose your personal information unless we have obtained your explicit consent or are required by law.</p>
+                </div>
+
+                <div class="mh-policy-section">
+                    <h2>5. Third-party Services & SDKs</h2>
+                    <p>The App integrates the following third-party components that may process certain information within the scope of their functionality:</p>
+                    <table class="mh-policy-table">
+                        <tr><th>SDK / Service</th><th>Purpose</th><th>Data Involved</th></tr>
+                        <tr><td>flutter_blue_plus</td><td>BLE device communication</td><td>Nearby BLE device names, MAC addresses (local only)</td></tr>
+                        <tr><td>geolocator / geocoding</td><td>Geolocation & address resolution</td><td>Device GPS coordinates (with user authorization)</td></tr>
+                        <tr><td>device_info_plus</td><td>Device information retrieval</td><td>Device model, OS version, device identifier</td></tr>
+                        <tr><td>sqflite</td><td>Local SQLite database</td><td>All data stored locally on device only</td></tr>
+                        <tr><td>shared_preferences</td><td>Local key-value storage</td><td>User preferences (local only)</td></tr>
+                        <tr><td>permission_handler</td><td>Dynamic permission management</td><td>No data collected, only manages permission states</td></tr>
+                        <tr><td>connectivity_plus</td><td>Network connection detection</td><td>Network type (Wi-Fi / mobile data)</td></tr>
+                        <tr><td>image_picker</td><td>System camera/photo library</td><td>Photos actively taken by user (with authorization)</td></tr>
+                    </table>
+                    <div class="mh-policy-highlight"><p><strong>Note</strong>: The third-party SDK list above is based on the current version. If new third-party SDKs are introduced in future versions, this Privacy Policy will be updated accordingly.</p></div>
+                </div>
+
+                <div class="mh-policy-section">
+                    <h2>6. Data Storage & Security</h2>
+                    <h3>6.1 Storage Location</h3>
+                    <ul><li><strong>Local Storage</strong>: Collected data, inspection records, and user preferences are stored in the device's local SQLite database and SharedPreferences.</li><li><strong>Server Storage</strong>: Data uploaded via the sync feature is stored on servers located within the <strong>People's Republic of China</strong>.</li></ul>
+                    <h3>6.2 Retention Period</h3>
+                    <p>We retain your personal information only for the minimum period necessary to fulfill the service purposes. After you cancel your account or request data deletion, we will delete or anonymize your personal information within a reasonable timeframe, unless otherwise required by law.</p>
+                    <h3>6.3 Security Measures</h3>
+                    <ul><li><strong>Transmission Encryption</strong>: Data is transmitted via HTTP/HTTPS with Bearer Token authentication on the server side.</li><li><strong>Access Control</strong>: Strict access control is implemented on the server; only authorized personnel can access user data.</li><li><strong>Local Security</strong>: Local database files are stored in the app's sandbox directory, inaccessible to other apps.</li><li><strong>Password Security</strong>: User passwords are encrypted before storage and never saved in plaintext.</li></ul>
+                </div>
+
+                <div class="mh-policy-section">
+                    <h2>7. Your Rights</h2>
+                    <p>Under applicable laws and regulations, you have the following rights regarding your personal information:</p>
+                    <h3>7.1 Access & Correction</h3>
+                    <p>You can view your account information in the app's "Profile" page. For corrections, please contact us.</p>
+                    <h3>7.2 Deletion</h3>
+                    <p>You can delete your personal information by:</p>
+                    <ul><li>Deleting collection and inspection records within the app.</li><li>Contacting us to request deletion of server-side data.</li><li>Uninstalling the app, which clears all locally stored data.</li></ul>
+                    <h3>7.3 Withdrawal of Consent</h3>
+                    <p>You can withdraw authorization for Bluetooth, Location, Camera, and Storage permissions at any time in your device's system settings. After withdrawal, corresponding features will be unavailable, but previously collected information is not affected.</p>
+                    <h3>7.4 Account Cancellation</h3>
+                    <p>You can contact us to request account cancellation. After verifying your identity, we will delete the personal information associated with your account.</p>
+                    <h3>7.5 Data Portability</h3>
+                    <p>If you need a copy of your personal information held by us, please contact us using the information provided in Section 10.</p>
+                </div>
+
+                <div class="mh-policy-section">
+                    <h2>8. Children's Privacy</h2>
+                    <p>This App is primarily intended for adult users with professional needs and does not target users under 14 years of age.</p>
+                    <p>We do not knowingly collect personal information from minors under 14. If we discover that we have collected a minor's personal information without parental consent, we will take steps to delete it promptly. If you believe we may hold a minor's personal information, please contact us using the information in Section 10.</p>
+                </div>
+
+                <div class="mh-policy-section">
+                    <h2>9. Changes to This Policy</h2>
+                    <p>We may update this Privacy Policy from time to time. Updated policies will be published through:</p>
+                    <ul><li>In-app notification (for significant changes).</li><li>Official website announcements.</li><li>App store update notes.</li></ul>
+                    <p>For significant changes (such as changes in the types of information collected or sharing practices), we will notify you prominently before the changes take effect and seek your consent again. We recommend reviewing this Privacy Policy periodically.</p>
+                </div>
+
+                <div class="mh-policy-section">
+                    <h2>10. Contact Us</h2>
+                    <p>If you have any questions, comments, or suggestions about this Privacy Policy, or wish to exercise any of the above rights, please contact us through:</p>
+                    <table class="mh-policy-table">
+                        <tr><td><strong>App Name</strong></td><td>Meter Helper</td></tr>
+                        <tr><td><strong>Email</strong></td><td>1715348327@qq.com</td></tr>
+                        <tr><td><strong>Website</strong></td><td><a href="http://meterhelper.cn" style="color:var(--primary-light);">http://meterhelper.cn</a></td></tr>
+                    </table>
+                    <p>We will respond to your request within <strong>15 business days</strong>.</p>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Back to Home -->
+        <div style="text-align:center; padding: 2rem 0 4rem;">
+            <a class="mh-btn-primary" href="{{ url_for('welcome.index') }}">
+                <span>&#8592;</span>
+                <span data-zh="返回首页" data-en="Back to Home">返回首页</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="mh-footer">
+        <div class="mh-footer-bottom">
+            <p>&copy; 2019 - {{ current_year }} Meter Helper &nbsp;|&nbsp;
+                <span data-zh="保留所有权利" data-en="All rights reserved">保留所有权利</span>
+            </p>
+        </div>
+    </footer>
+
+    <button class="mh-scroll-top" id="scrollTop" aria-label="Scroll to top">&#8593;</button>
+
+    <script>
+        (function () {
+            'use strict';
+            var urlParams = new URLSearchParams(window.location.search);
+            var paramLang = urlParams.get('lang');
+            var currentLang;
+            if (paramLang === 'zh' || paramLang === 'en') {
+                currentLang = paramLang;
+            } else {
+                var browserLang = (navigator.language || navigator.userLanguage || 'en').toLowerCase();
+                currentLang = browserLang.indexOf('zh') === 0 ? 'zh' : 'en';
+            }
+
+            var langToggle = document.getElementById('langToggle');
+            var langSpans = langToggle.querySelectorAll('span');
+
+            langToggle.addEventListener('click', function (e) {
+                var target = e.target;
+                if (target.tagName !== 'SPAN') return;
+                var lang = target.getAttribute('data-lang');
+                if (lang === currentLang) return;
+                currentLang = lang;
+
+                langSpans.forEach(function (s) { s.classList.toggle('active', s.getAttribute('data-lang') === lang); });
+                document.querySelectorAll('[data-zh][data-en]').forEach(function (el) { el.textContent = el.getAttribute('data-' + lang); });
+
+                document.getElementById('privacyZh').style.display = lang === 'zh' ? '' : 'none';
+                document.getElementById('privacyEn').style.display = lang === 'en' ? '' : 'none';
+
+                document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+            });
+
+            // Navbar scroll
+            var navbar = document.getElementById('navbar');
+            window.addEventListener('scroll', function () { navbar.classList.toggle('scrolled', window.scrollY > 50); });
+
+            // Mobile menu
+            var menuToggle = document.getElementById('menuToggle');
+            var navLinks = document.getElementById('navLinks');
+            menuToggle.addEventListener('click', function () { navLinks.classList.toggle('open'); });
+            navLinks.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', function () { navLinks.classList.remove('open'); }); });
+
+            // Scroll top
+            var scrollTopBtn = document.getElementById('scrollTop');
+            window.addEventListener('scroll', function () { scrollTopBtn.classList.toggle('visible', window.scrollY > 400); });
+            scrollTopBtn.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+            // Apply initial language
+            langSpans.forEach(function (s) { s.classList.toggle('active', s.getAttribute('data-lang') === currentLang); });
+            document.querySelectorAll('[data-zh][data-en]').forEach(function (el) { el.textContent = el.getAttribute('data-' + currentLang); });
+            document.getElementById('privacyZh').style.display = currentLang === 'zh' ? '' : 'none';
+            document.getElementById('privacyEn').style.display = currentLang === 'en' ? '' : 'none';
+            document.documentElement.lang = currentLang === 'zh' ? 'zh-CN' : 'en';
+        })();
+    </script>
+</body>
+</html>

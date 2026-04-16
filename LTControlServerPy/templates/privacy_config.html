@@ -1,0 +1,35 @@
+{% extends "dashboard.html" %}
+{% block page_title %}<span data-zh="隐私升级" data-en="Privacy Upgrade">隐私升级</span>{% endblock %}
+{% block content %}
+<div class="card" style="max-width:600px;">
+    <div class="card-body">
+        <div class="mb-4">
+            <h6 data-zh="当前隐私政策版本" data-en="Current Privacy Policy Version">当前隐私政策版本</h6>
+            <p class="display-6 text-primary" id="versionDisplay">{{ version }}</p>
+            {% if update_time %}
+            <p class="text-muted small"><span data-zh="上次升级时间:" data-en="Last upgrade time:">上次升级时间:</span> {{ update_time.strftime('%Y-%m-%d %H:%M:%S') if update_time else '无' }}</p>
+            {% endif %}
+        </div>
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i> <span data-zh="点击下方按钮后，所有手机端用户在下次启动时将需要重新阅读并同意隐私政策。" data-en="After clicking the button below, all mobile users will need to re-read and agree to the privacy policy on next launch.">点击下方按钮后，所有手机端用户在下次启动时将需要重新阅读并同意隐私政策。</span>
+        </div>
+        <button class="btn btn-warning" onclick="upgradePrivacy()">
+            <i class="bi bi-arrow-up-circle"></i> <span data-zh="执行隐私升级" data-en="Execute Privacy Upgrade">执行隐私升级</span>
+        </button>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function upgradePrivacy() {
+    var lang = localStorage.getItem('adminLang') || 'zh';
+    var msg = lang==='en' ? 'Confirm privacy upgrade? All users will need to re-agree to the privacy policy.' : '确认执行隐私升级？所有用户将需要重新同意隐私政策。';
+    if (!confirm(msg)) return;
+    fetch('/api/admin/privacy/upgrade', {method:'POST'})
+    .then(r=>r.json()).then(d=>{
+        alert(d.msg);
+        if (d.flag) document.getElementById('versionDisplay').textContent = d.version;
+    });
+}
+</script>
+{% endblock %}
