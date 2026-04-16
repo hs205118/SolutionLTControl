@@ -1,0 +1,357 @@
+[2026-04-16 08:47:43] INFO in logging_config (setup_logging:42): === Meter Helper Server starting ===
+[2026-04-16 08:47:43] INFO in logging_config (setup_logging:42): === Meter Helper Server starting ===
+[2026-04-16 08:47:43] INFO in logging_config (setup_logging:43): Log file: /Volumes/E/Project/SolutionLTControl/LTControlServerPy/logs/server.log
+[2026-04-16 08:47:43] INFO in logging_config (setup_logging:43): Log file: /Volumes/E/Project/SolutionLTControl/LTControlServerPy/logs/server.log
+[2026-04-16 08:47:43] INFO in app (create_app:69): === Meter Helper Server ready ===
+[2026-04-16 08:47:43] INFO in app (create_app:69): === Meter Helper Server ready ===
+[2026-04-16 08:47:43] INFO in _internal (_log:97): [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:6688
+ * Running on http://192.168.1.15:6688
+[2026-04-16 08:47:43] INFO in _internal (_log:97): [33mPress CTRL+C to quit[0m
+[2026-04-16 08:47:43] INFO in _internal (_log:97):  * Restarting with stat
+[2026-04-16 08:47:43] INFO in logging_config (setup_logging:42): === Meter Helper Server starting ===
+[2026-04-16 08:47:43] INFO in logging_config (setup_logging:42): === Meter Helper Server starting ===
+[2026-04-16 08:47:43] INFO in logging_config (setup_logging:43): Log file: /Volumes/E/Project/SolutionLTControl/LTControlServerPy/logs/server.log
+[2026-04-16 08:47:43] INFO in logging_config (setup_logging:43): Log file: /Volumes/E/Project/SolutionLTControl/LTControlServerPy/logs/server.log
+[2026-04-16 08:47:43] INFO in app (create_app:69): === Meter Helper Server ready ===
+[2026-04-16 08:47:43] INFO in app (create_app:69): === Meter Helper Server ready ===
+[2026-04-16 08:47:43] WARNING in _internal (_log:97):  * Debugger is active!
+[2026-04-16 08:47:43] INFO in _internal (_log:97):  * Debugger PIN: 874-327-931
+[2026-04-16 08:47:46] DEBUG in app (log_request:44): >>> POST /api/auth/login from 127.0.0.1 (body=41B)
+[2026-04-16 08:47:46] DEBUG in app (log_request:44): >>> POST /api/auth/login from 127.0.0.1 (body=41B)
+[2026-04-16 08:47:46] INFO in auth (login:43): Login success: [admin] (id=1) from 127.0.0.1
+[2026-04-16 08:47:46] DEBUG in app (log_response:50): <<< POST /api/auth/login -> 200
+[2026-04-16 08:47:46] DEBUG in app (log_response:50): <<< POST /api/auth/login -> 200
+[2026-04-16 08:47:46] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 08:47:46] "POST /api/auth/login HTTP/1.1" 200 -
+[2026-04-16 08:47:46] DEBUG in app (log_request:44): >>> POST /api/dataSync/inspection/upload from 127.0.0.1 (body=1215B)
+[2026-04-16 08:47:46] DEBUG in app (log_request:44): >>> POST /api/dataSync/inspection/upload from 127.0.0.1 (body=1215B)
+[2026-04-16 08:47:46] INFO in data_sync (upload_inspection:208): Upload DataInspectionRecord: user=[admin] device=[test] records=1
+[2026-04-16 08:47:46] DEBUG in data_sync (upload_inspection:221):   Record [0] uid=insp-1776354466 version=1 keys=['UId', 'CreateDateTime', 'UpdateDateTime', 'IsDeleted', 'Version', 'UserCode', 'DataStatus', 'SyncStatus', 'Photo', 'InspectionTime', 'Location', 'InspectionPerson', 'InspectionName', 'InspectionMark', 'Points']
+[2026-04-16 08:47:46] DEBUG in data_sync (upload_inspection:230):   Record [0] uid=insp-1776354466 -> new
+[2026-04-16 08:47:46] DEBUG in data_sync (upload_inspection:234):   Record [0] has 1 points
+[2026-04-16 08:47:46] DEBUG in data_sync (upload_inspection:241):     Point [0] uid=pt-1776354466 -> new
+[2026-04-16 08:47:46] INFO in data_sync (upload_inspection:260): Upload DataInspectionRecord done: new=1 updated=0 skipped=0 errors=0 points=1 packets=1 duration=8ms
+[2026-04-16 08:47:46] DEBUG in app (log_response:50): <<< POST /api/dataSync/inspection/upload -> 200
+[2026-04-16 08:47:46] DEBUG in app (log_response:50): <<< POST /api/dataSync/inspection/upload -> 200
+[2026-04-16 08:47:46] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 08:47:46] "POST /api/dataSync/inspection/upload HTTP/1.1" 200 -
+[2026-04-16 08:47:56] DEBUG in app (log_request:44): >>> POST /api/auth/login from 127.0.0.1 (body=41B)
+[2026-04-16 08:47:56] DEBUG in app (log_request:44): >>> POST /api/auth/login from 127.0.0.1 (body=41B)
+[2026-04-16 08:47:56] INFO in auth (login:43): Login success: [admin] (id=1) from 127.0.0.1
+[2026-04-16 08:47:56] DEBUG in app (log_response:50): <<< POST /api/auth/login -> 200
+[2026-04-16 08:47:56] DEBUG in app (log_response:50): <<< POST /api/auth/login -> 200
+[2026-04-16 08:47:56] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 08:47:56] "POST /api/auth/login HTTP/1.1" 200 -
+[2026-04-16 08:47:56] DEBUG in app (log_request:44): >>> POST /api/dataSync/inspectionRecords/download from 127.0.0.1 (body=34B)
+[2026-04-16 08:47:56] DEBUG in app (log_request:44): >>> POST /api/dataSync/inspectionRecords/download from 127.0.0.1 (body=34B)
+[2026-04-16 08:47:56] INFO in data_sync (_handle_download:501): Download DataInspectionRecord: user=[admin] returned=2 total=2 has_more=False
+[2026-04-16 08:47:56] DEBUG in app (log_response:50): <<< POST /api/dataSync/inspectionRecords/download -> 200
+[2026-04-16 08:47:56] DEBUG in app (log_response:50): <<< POST /api/dataSync/inspectionRecords/download -> 200
+[2026-04-16 08:47:56] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 08:47:56] "POST /api/dataSync/inspectionRecords/download HTTP/1.1" 200 -
+[2026-04-16 08:47:56] DEBUG in app (log_request:44): >>> POST /api/dataSync/inspectionPoints/download from 127.0.0.1 (body=34B)
+[2026-04-16 08:47:56] DEBUG in app (log_request:44): >>> POST /api/dataSync/inspectionPoints/download from 127.0.0.1 (body=34B)
+[2026-04-16 08:47:56] INFO in data_sync (_handle_download:501): Download DataInspectionPoint: user=[admin] returned=3 total=3 has_more=False
+[2026-04-16 08:47:56] DEBUG in app (log_response:50): <<< POST /api/dataSync/inspectionPoints/download -> 200
+[2026-04-16 08:47:56] DEBUG in app (log_response:50): <<< POST /api/dataSync/inspectionPoints/download -> 200
+[2026-04-16 08:47:56] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 08:47:56] "POST /api/dataSync/inspectionPoints/download HTTP/1.1" 200 -
+[2026-04-16 08:47:56] DEBUG in app (log_request:44): >>> POST /api/dataSync/inspectionPackets/download from 127.0.0.1 (body=34B)
+[2026-04-16 08:47:56] DEBUG in app (log_request:44): >>> POST /api/dataSync/inspectionPackets/download from 127.0.0.1 (body=34B)
+[2026-04-16 08:47:56] INFO in data_sync (_handle_download:501): Download DataInspectionPacket: user=[admin] returned=3 total=3 has_more=False
+[2026-04-16 08:47:56] DEBUG in app (log_response:50): <<< POST /api/dataSync/inspectionPackets/download -> 200
+[2026-04-16 08:47:56] DEBUG in app (log_response:50): <<< POST /api/dataSync/inspectionPackets/download -> 200
+[2026-04-16 08:47:56] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 08:47:56] "POST /api/dataSync/inspectionPackets/download HTTP/1.1" 200 -
+[2026-04-16 08:58:41] INFO in _internal (_log:97):  * Detected change in '/Volumes/E/Project/SolutionLTControl/LTControlServerPy/models/data.py', reloading
+[2026-04-16 08:58:41] INFO in _internal (_log:97):  * Restarting with stat
+[2026-04-16 08:58:41] INFO in logging_config (setup_logging:42): === Meter Helper Server starting ===
+[2026-04-16 08:58:41] INFO in logging_config (setup_logging:42): === Meter Helper Server starting ===
+[2026-04-16 08:58:41] INFO in logging_config (setup_logging:43): Log file: /Volumes/E/Project/SolutionLTControl/LTControlServerPy/logs/server.log
+[2026-04-16 08:58:41] INFO in logging_config (setup_logging:43): Log file: /Volumes/E/Project/SolutionLTControl/LTControlServerPy/logs/server.log
+[2026-04-16 08:58:41] INFO in app (create_app:69): === Meter Helper Server ready ===
+[2026-04-16 08:58:41] INFO in app (create_app:69): === Meter Helper Server ready ===
+[2026-04-16 08:58:41] WARNING in _internal (_log:97):  * Debugger is active!
+[2026-04-16 08:58:41] INFO in _internal (_log:97):  * Debugger PIN: 874-327-931
+[2026-04-16 08:59:00] INFO in _internal (_log:97):  * Detected change in '/Volumes/E/Project/SolutionLTControl/LTControlServerPy/api/data_sync.py', reloading
+[2026-04-16 08:59:00] INFO in _internal (_log:97):  * Restarting with stat
+[2026-04-16 08:59:00] INFO in logging_config (setup_logging:42): === Meter Helper Server starting ===
+[2026-04-16 08:59:00] INFO in logging_config (setup_logging:42): === Meter Helper Server starting ===
+[2026-04-16 08:59:00] INFO in logging_config (setup_logging:43): Log file: /Volumes/E/Project/SolutionLTControl/LTControlServerPy/logs/server.log
+[2026-04-16 08:59:00] INFO in logging_config (setup_logging:43): Log file: /Volumes/E/Project/SolutionLTControl/LTControlServerPy/logs/server.log
+[2026-04-16 08:59:00] INFO in app (create_app:69): === Meter Helper Server ready ===
+[2026-04-16 08:59:00] INFO in app (create_app:69): === Meter Helper Server ready ===
+[2026-04-16 08:59:00] WARNING in _internal (_log:97):  * Debugger is active!
+[2026-04-16 08:59:00] INFO in _internal (_log:97):  * Debugger PIN: 874-327-931
+[2026-04-16 08:59:14] INFO in _internal (_log:97):  * Detected change in '/Volumes/E/Project/SolutionLTControl/LTControlServerPy/api/data_sync.py', reloading
+[2026-04-16 08:59:14] INFO in _internal (_log:97):  * Restarting with stat
+[2026-04-16 08:59:15] INFO in logging_config (setup_logging:42): === Meter Helper Server starting ===
+[2026-04-16 08:59:15] INFO in logging_config (setup_logging:42): === Meter Helper Server starting ===
+[2026-04-16 08:59:15] INFO in logging_config (setup_logging:43): Log file: /Volumes/E/Project/SolutionLTControl/LTControlServerPy/logs/server.log
+[2026-04-16 08:59:15] INFO in logging_config (setup_logging:43): Log file: /Volumes/E/Project/SolutionLTControl/LTControlServerPy/logs/server.log
+[2026-04-16 08:59:15] INFO in app (create_app:69): === Meter Helper Server ready ===
+[2026-04-16 08:59:15] INFO in app (create_app:69): === Meter Helper Server ready ===
+[2026-04-16 08:59:15] WARNING in _internal (_log:97):  * Debugger is active!
+[2026-04-16 08:59:15] INFO in _internal (_log:97):  * Debugger PIN: 874-327-931
+[2026-04-16 08:59:27] INFO in _internal (_log:97):  * Detected change in '/Volumes/E/Project/SolutionLTControl/LTControlServerPy/api/data_sync.py', reloading
+[2026-04-16 08:59:27] INFO in _internal (_log:97):  * Restarting with stat
+[2026-04-16 08:59:27] INFO in logging_config (setup_logging:42): === Meter Helper Server starting ===
+[2026-04-16 08:59:27] INFO in logging_config (setup_logging:42): === Meter Helper Server starting ===
+[2026-04-16 08:59:27] INFO in logging_config (setup_logging:43): Log file: /Volumes/E/Project/SolutionLTControl/LTControlServerPy/logs/server.log
+[2026-04-16 08:59:27] INFO in logging_config (setup_logging:43): Log file: /Volumes/E/Project/SolutionLTControl/LTControlServerPy/logs/server.log
+[2026-04-16 08:59:27] INFO in app (create_app:69): === Meter Helper Server ready ===
+[2026-04-16 08:59:27] INFO in app (create_app:69): === Meter Helper Server ready ===
+[2026-04-16 08:59:27] WARNING in _internal (_log:97):  * Debugger is active!
+[2026-04-16 08:59:27] INFO in _internal (_log:97):  * Debugger PIN: 874-327-931
+[2026-04-16 08:59:41] INFO in _internal (_log:97):  * Detected change in '/Volumes/E/Project/SolutionLTControl/LTControlServerPy/api/data_sync.py', reloading
+[2026-04-16 08:59:41] INFO in _internal (_log:97):  * Restarting with stat
+[2026-04-16 08:59:41] INFO in logging_config (setup_logging:42): === Meter Helper Server starting ===
+[2026-04-16 08:59:41] INFO in logging_config (setup_logging:42): === Meter Helper Server starting ===
+[2026-04-16 08:59:41] INFO in logging_config (setup_logging:43): Log file: /Volumes/E/Project/SolutionLTControl/LTControlServerPy/logs/server.log
+[2026-04-16 08:59:41] INFO in logging_config (setup_logging:43): Log file: /Volumes/E/Project/SolutionLTControl/LTControlServerPy/logs/server.log
+[2026-04-16 08:59:42] INFO in app (create_app:69): === Meter Helper Server ready ===
+[2026-04-16 08:59:42] INFO in app (create_app:69): === Meter Helper Server ready ===
+[2026-04-16 08:59:42] WARNING in _internal (_log:97):  * Debugger is active!
+[2026-04-16 08:59:42] INFO in _internal (_log:97):  * Debugger PIN: 874-327-931
+[2026-04-16 09:01:59] INFO in logging_config (setup_logging:42): === Meter Helper Server starting ===
+[2026-04-16 09:01:59] INFO in logging_config (setup_logging:42): === Meter Helper Server starting ===
+[2026-04-16 09:01:59] INFO in logging_config (setup_logging:43): Log file: /Volumes/E/Project/SolutionLTControl/LTControlServerPy/logs/server.log
+[2026-04-16 09:01:59] INFO in logging_config (setup_logging:43): Log file: /Volumes/E/Project/SolutionLTControl/LTControlServerPy/logs/server.log
+[2026-04-16 09:01:59] INFO in app (create_app:69): === Meter Helper Server ready ===
+[2026-04-16 09:01:59] INFO in app (create_app:69): === Meter Helper Server ready ===
+[2026-04-16 09:01:59] INFO in _internal (_log:97): [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:6688
+ * Running on http://192.168.1.15:6688
+[2026-04-16 09:01:59] INFO in _internal (_log:97): [33mPress CTRL+C to quit[0m
+[2026-04-16 09:01:59] INFO in _internal (_log:97):  * Restarting with stat
+[2026-04-16 09:01:59] INFO in logging_config (setup_logging:42): === Meter Helper Server starting ===
+[2026-04-16 09:01:59] INFO in logging_config (setup_logging:42): === Meter Helper Server starting ===
+[2026-04-16 09:01:59] INFO in logging_config (setup_logging:43): Log file: /Volumes/E/Project/SolutionLTControl/LTControlServerPy/logs/server.log
+[2026-04-16 09:01:59] INFO in logging_config (setup_logging:43): Log file: /Volumes/E/Project/SolutionLTControl/LTControlServerPy/logs/server.log
+[2026-04-16 09:01:59] INFO in app (create_app:69): === Meter Helper Server ready ===
+[2026-04-16 09:01:59] INFO in app (create_app:69): === Meter Helper Server ready ===
+[2026-04-16 09:01:59] WARNING in _internal (_log:97):  * Debugger is active!
+[2026-04-16 09:01:59] INFO in _internal (_log:97):  * Debugger PIN: 874-327-931
+[2026-04-16 09:02:10] DEBUG in app (log_request:44): >>> GET /api/verifyServer/verify from 127.0.0.1
+[2026-04-16 09:02:10] DEBUG in app (log_request:44): >>> GET /api/verifyServer/verify from 127.0.0.1
+[2026-04-16 09:02:10] DEBUG in app (log_response:50): <<< GET /api/verifyServer/verify -> 200
+[2026-04-16 09:02:10] DEBUG in app (log_response:50): <<< GET /api/verifyServer/verify -> 200
+[2026-04-16 09:02:10] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:02:10] "GET /api/verifyServer/verify HTTP/1.1" 200 -
+[2026-04-16 09:02:34] DEBUG in app (log_request:44): >>> POST /api/auth/login from 127.0.0.1 (body=41B)
+[2026-04-16 09:02:34] DEBUG in app (log_request:44): >>> POST /api/auth/login from 127.0.0.1 (body=41B)
+[2026-04-16 09:02:34] INFO in auth (login:43): Login success: [admin] (id=1) from 127.0.0.1
+[2026-04-16 09:02:34] DEBUG in app (log_response:50): <<< POST /api/auth/login -> 200
+[2026-04-16 09:02:34] DEBUG in app (log_response:50): <<< POST /api/auth/login -> 200
+[2026-04-16 09:02:34] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:02:34] "POST /api/auth/login HTTP/1.1" 200 -
+[2026-04-16 09:02:52] DEBUG in app (log_request:44): >>> POST /api/auth/login from 127.0.0.1 (body=44B)
+[2026-04-16 09:02:52] DEBUG in app (log_request:44): >>> POST /api/auth/login from 127.0.0.1 (body=44B)
+[2026-04-16 09:02:52] INFO in auth (login:43): Login success: [admin] (id=1) from 127.0.0.1
+[2026-04-16 09:02:52] DEBUG in app (log_response:50): <<< POST /api/auth/login -> 200
+[2026-04-16 09:02:52] DEBUG in app (log_response:50): <<< POST /api/auth/login -> 200
+[2026-04-16 09:02:52] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:02:52] "POST /api/auth/login HTTP/1.1" 200 -
+[2026-04-16 09:02:52] DEBUG in app (log_request:44): >>> POST /api/dataSync/inspection/upload from 127.0.0.1 (body=2000826B)
+[2026-04-16 09:02:52] DEBUG in app (log_request:44): >>> POST /api/dataSync/inspection/upload from 127.0.0.1 (body=2000826B)
+[2026-04-16 09:02:52] INFO in data_sync (upload_inspection:208): Upload DataInspectionRecord: user=[admin] device=[test-device] records=1
+[2026-04-16 09:02:52] DEBUG in data_sync (upload_inspection:221):   Record [0] uid=test-insp-1776355372 version=1 keys=['UId', 'Version', 'CreateDateTime', 'UpdateDateTime', 'IsDeleted', 'DataStatus', 'SyncStatus', 'DecimalPlaces', 'Photo', 'InspectionTime', 'Location', 'InspectionPerson', 'InspectionName', 'Points']
+[2026-04-16 09:02:52] DEBUG in data_sync (upload_inspection:233):   Record [0] uid=test-insp-1776355372 -> new
+[2026-04-16 09:02:52] DEBUG in data_sync (upload_inspection:237):   Record [0] has 1 points
+[2026-04-16 09:02:52] DEBUG in data_sync (upload_inspection:244):     Point [0] uid=test-point-1776355372 -> new
+[2026-04-16 09:02:52] ERROR in data_sync (upload_inspection:259): Upload DataInspectionRecord error: uid=test-insp-1776355372 err=(pymysql.err.DataError) (1406, "Data too long for column 'photo' at row 1")
+[SQL: INSERT INTO data_inspection_records (photo, inspection_time, location, inspection_person, inspection_name, inspection_mark, data_status, sync_status, server_update_time, user_code, version, uid, create_date_time, update_date_time, is_deleted) VALUES (%(photo)s, %(inspection_time)s, %(location)s, %(inspection_person)s, %(inspection_name)s, %(inspection_mark)s, %(data_status)s, %(sync_status)s, %(server_update_time)s, %(user_code)s, %(version)s, %(uid)s, %(create_date_time)s, %(update_date_time)s, %(is_deleted)s)]
+[parameters: {'photo': b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx ... (1499703 characters truncated) ... xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', 'inspection_time': datetime.datetime(2026, 4, 16, 10, 0), 'location': 'Test Location', 'inspection_person': 'Tester', 'inspection_name': 'Test Inspection', 'inspection_mark': None, 'data_status': 1, 'sync_status': 0, 'server_update_time': datetime.datetime(2026, 4, 16, 16, 2, 52, 948474, tzinfo=datetime.timezone.utc), 'user_code': 'admin', 'version': 1, 'uid': 'test-insp-1776355372', 'create_date_time': datetime.datetime(2026, 4, 16, 10, 0), 'update_date_time': datetime.datetime(2026, 4, 16, 10, 0), 'is_deleted': 0}]
+(Background on this error at: https://sqlalche.me/e/20/9h9h)
+Traceback (most recent call last):
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/engine/base.py", line 1967, in _exec_single_context
+    self.dialect.do_execute(
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/engine/default.py", line 952, in do_execute
+    cursor.execute(statement, parameters)
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/pymysql/cursors.py", line 153, in execute
+    result = self._query(query)
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/pymysql/cursors.py", line 322, in _query
+    conn.query(q)
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/pymysql/connections.py", line 563, in query
+    self._affected_rows = self._read_query_result(unbuffered=unbuffered)
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/pymysql/connections.py", line 825, in _read_query_result
+    result.read()
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/pymysql/connections.py", line 1199, in read
+    first_packet = self.connection._read_packet()
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/pymysql/connections.py", line 775, in _read_packet
+    packet.raise_for_error()
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/pymysql/protocol.py", line 219, in raise_for_error
+    err.raise_mysql_exception(self._data)
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/pymysql/err.py", line 150, in raise_mysql_exception
+    raise errorclass(errno, errval)
+pymysql.err.DataError: (1406, "Data too long for column 'photo' at row 1")
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/api/data_sync.py", line 254, in upload_inspection
+    db.session.commit()
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/orm/scoping.py", line 597, in commit
+    return self._proxied.commit()
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/orm/session.py", line 2030, in commit
+    trans.commit(_to_root=True)
+  File "<string>", line 2, in commit
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/orm/session.py", line 1311, in commit
+    self._prepare_impl()
+  File "<string>", line 2, in _prepare_impl
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/orm/session.py", line 1286, in _prepare_impl
+    self.session.flush()
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/orm/session.py", line 4331, in flush
+    self._flush(objects)
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/orm/session.py", line 4467, in _flush
+    transaction.rollback(_capture_exception=True)
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/util/langhelpers.py", line 121, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/orm/session.py", line 4427, in _flush
+    flush_context.execute()
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/orm/unitofwork.py", line 466, in execute
+    rec.execute(self)
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/orm/unitofwork.py", line 642, in execute
+    util.preloaded.orm_persistence.save_obj(
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/orm/persistence.py", line 93, in save_obj
+    _emit_insert_statements(
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/orm/persistence.py", line 1233, in _emit_insert_statements
+    result = connection.execute(
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/engine/base.py", line 1419, in execute
+    return meth(
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/sql/elements.py", line 527, in _execute_on_connection
+    return connection._execute_clauseelement(
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/engine/base.py", line 1641, in _execute_clauseelement
+    ret = self._execute_context(
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/engine/base.py", line 1846, in _execute_context
+    return self._exec_single_context(
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/engine/base.py", line 1986, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/engine/base.py", line 2363, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/engine/base.py", line 1967, in _exec_single_context
+    self.dialect.do_execute(
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/sqlalchemy/engine/default.py", line 952, in do_execute
+    cursor.execute(statement, parameters)
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/pymysql/cursors.py", line 153, in execute
+    result = self._query(query)
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/pymysql/cursors.py", line 322, in _query
+    conn.query(q)
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/pymysql/connections.py", line 563, in query
+    self._affected_rows = self._read_query_result(unbuffered=unbuffered)
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/pymysql/connections.py", line 825, in _read_query_result
+    result.read()
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/pymysql/connections.py", line 1199, in read
+    first_packet = self.connection._read_packet()
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/pymysql/connections.py", line 775, in _read_packet
+    packet.raise_for_error()
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/pymysql/protocol.py", line 219, in raise_for_error
+    err.raise_mysql_exception(self._data)
+  File "/Volumes/E/Project/SolutionLTControl/LTControlServerPy/venv/lib/python3.9/site-packages/pymysql/err.py", line 150, in raise_mysql_exception
+    raise errorclass(errno, errval)
+sqlalchemy.exc.DataError: (pymysql.err.DataError) (1406, "Data too long for column 'photo' at row 1")
+[SQL: INSERT INTO data_inspection_records (photo, inspection_time, location, inspection_person, inspection_name, inspection_mark, data_status, sync_status, server_update_time, user_code, version, uid, create_date_time, update_date_time, is_deleted) VALUES (%(photo)s, %(inspection_time)s, %(location)s, %(inspection_person)s, %(inspection_name)s, %(inspection_mark)s, %(data_status)s, %(sync_status)s, %(server_update_time)s, %(user_code)s, %(version)s, %(uid)s, %(create_date_time)s, %(update_date_time)s, %(is_deleted)s)]
+[parameters: {'photo': b'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx ... (1499703 characters truncated) ... xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', 'inspection_time': datetime.datetime(2026, 4, 16, 10, 0), 'location': 'Test Location', 'inspection_person': 'Tester', 'inspection_name': 'Test Inspection', 'inspection_mark': None, 'data_status': 1, 'sync_status': 0, 'server_update_time': datetime.datetime(2026, 4, 16, 16, 2, 52, 948474, tzinfo=datetime.timezone.utc), 'user_code': 'admin', 'version': 1, 'uid': 'test-insp-1776355372', 'create_date_time': datetime.datetime(2026, 4, 16, 10, 0), 'update_date_time': datetime.datetime(2026, 4, 16, 10, 0), 'is_deleted': 0}]
+(Background on this error at: https://sqlalche.me/e/20/9h9h)
+[2026-04-16 09:02:52] INFO in data_sync (upload_inspection:263): Upload DataInspectionRecord done: new=1 updated=0 skipped=0 errors=1 points=1 packets=1 duration=41ms
+[2026-04-16 09:02:52] DEBUG in app (log_response:50): <<< POST /api/dataSync/inspection/upload -> 200
+[2026-04-16 09:02:52] DEBUG in app (log_response:50): <<< POST /api/dataSync/inspection/upload -> 200
+[2026-04-16 09:02:52] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:02:52] "POST /api/dataSync/inspection/upload HTTP/1.1" 200 -
+[2026-04-16 09:03:08] DEBUG in app (log_request:44): >>> POST /api/auth/login from 127.0.0.1 (body=44B)
+[2026-04-16 09:03:08] DEBUG in app (log_request:44): >>> POST /api/auth/login from 127.0.0.1 (body=44B)
+[2026-04-16 09:03:08] INFO in auth (login:43): Login success: [admin] (id=1) from 127.0.0.1
+[2026-04-16 09:03:08] DEBUG in app (log_response:50): <<< POST /api/auth/login -> 200
+[2026-04-16 09:03:08] DEBUG in app (log_response:50): <<< POST /api/auth/login -> 200
+[2026-04-16 09:03:08] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:03:08] "POST /api/auth/login HTTP/1.1" 200 -
+[2026-04-16 09:03:08] DEBUG in app (log_request:44): >>> POST /api/dataSync/inspection/upload from 127.0.0.1 (body=2000826B)
+[2026-04-16 09:03:08] DEBUG in app (log_request:44): >>> POST /api/dataSync/inspection/upload from 127.0.0.1 (body=2000826B)
+[2026-04-16 09:03:08] INFO in data_sync (upload_inspection:208): Upload DataInspectionRecord: user=[admin] device=[test-device] records=1
+[2026-04-16 09:03:08] DEBUG in data_sync (upload_inspection:221):   Record [0] uid=test-insp-1776355388 version=1 keys=['UId', 'Version', 'CreateDateTime', 'UpdateDateTime', 'IsDeleted', 'DataStatus', 'SyncStatus', 'DecimalPlaces', 'Photo', 'InspectionTime', 'Location', 'InspectionPerson', 'InspectionName', 'Points']
+[2026-04-16 09:03:08] DEBUG in data_sync (upload_inspection:233):   Record [0] uid=test-insp-1776355388 -> new
+[2026-04-16 09:03:08] DEBUG in data_sync (upload_inspection:237):   Record [0] has 1 points
+[2026-04-16 09:03:08] DEBUG in data_sync (upload_inspection:244):     Point [0] uid=test-point-1776355388 -> new
+[2026-04-16 09:03:08] INFO in data_sync (upload_inspection:263): Upload DataInspectionRecord done: new=1 updated=0 skipped=0 errors=0 points=1 packets=1 duration=57ms
+[2026-04-16 09:03:08] DEBUG in app (log_response:50): <<< POST /api/dataSync/inspection/upload -> 200
+[2026-04-16 09:03:08] DEBUG in app (log_response:50): <<< POST /api/dataSync/inspection/upload -> 200
+[2026-04-16 09:03:08] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:03:08] "POST /api/dataSync/inspection/upload HTTP/1.1" 200 -
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/auth/login from 127.0.0.1 (body=44B)
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/auth/login from 127.0.0.1 (body=44B)
+[2026-04-16 09:03:19] INFO in auth (login:43): Login success: [admin] (id=1) from 127.0.0.1
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/auth/login -> 200
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/auth/login -> 200
+[2026-04-16 09:03:19] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:03:19] "POST /api/auth/login HTTP/1.1" 200 -
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/collectionRecords/download from 127.0.0.1 (body=2B)
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/collectionRecords/download from 127.0.0.1 (body=2B)
+[2026-04-16 09:03:19] INFO in data_sync (_handle_download:513): Download DataCollectionRecord: user=[admin] returned=0 total=0 has_more=False
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/collectionRecords/download -> 200
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/collectionRecords/download -> 200
+[2026-04-16 09:03:19] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:03:19] "POST /api/dataSync/collectionRecords/download HTTP/1.1" 200 -
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/collectionPackets/download from 127.0.0.1 (body=2B)
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/collectionPackets/download from 127.0.0.1 (body=2B)
+[2026-04-16 09:03:19] INFO in data_sync (_handle_download:513): Download DataCollectionPacket: user=[admin] returned=0 total=0 has_more=False
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/collectionPackets/download -> 200
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/collectionPackets/download -> 200
+[2026-04-16 09:03:19] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:03:19] "POST /api/dataSync/collectionPackets/download HTTP/1.1" 200 -
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/rawCollectionRecords/download from 127.0.0.1 (body=2B)
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/rawCollectionRecords/download from 127.0.0.1 (body=2B)
+[2026-04-16 09:03:19] INFO in data_sync (_handle_download:513): Download RawDataCollectionRecord: user=[admin] returned=0 total=0 has_more=False
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/rawCollectionRecords/download -> 200
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/rawCollectionRecords/download -> 200
+[2026-04-16 09:03:19] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:03:19] "POST /api/dataSync/rawCollectionRecords/download HTTP/1.1" 200 -
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/rawCollectionPackets/download from 127.0.0.1 (body=2B)
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/rawCollectionPackets/download from 127.0.0.1 (body=2B)
+[2026-04-16 09:03:19] INFO in data_sync (_handle_download:513): Download RawDataCollectionPacket: user=[admin] returned=0 total=0 has_more=False
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/rawCollectionPackets/download -> 200
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/rawCollectionPackets/download -> 200
+[2026-04-16 09:03:19] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:03:19] "POST /api/dataSync/rawCollectionPackets/download HTTP/1.1" 200 -
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/inspectionRecords/download from 127.0.0.1 (body=2B)
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/inspectionRecords/download from 127.0.0.1 (body=2B)
+[2026-04-16 09:03:19] INFO in data_sync (_handle_download:513): Download DataInspectionRecord: user=[admin] returned=3 total=3 has_more=False
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/inspectionRecords/download -> 200
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/inspectionRecords/download -> 200
+[2026-04-16 09:03:19] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:03:19] "POST /api/dataSync/inspectionRecords/download HTTP/1.1" 200 -
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/inspectionPoints/download from 127.0.0.1 (body=2B)
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/inspectionPoints/download from 127.0.0.1 (body=2B)
+[2026-04-16 09:03:19] INFO in data_sync (_handle_download:513): Download DataInspectionPoint: user=[admin] returned=4 total=4 has_more=False
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/inspectionPoints/download -> 200
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/inspectionPoints/download -> 200
+[2026-04-16 09:03:19] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:03:19] "POST /api/dataSync/inspectionPoints/download HTTP/1.1" 200 -
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/inspectionPackets/download from 127.0.0.1 (body=2B)
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/inspectionPackets/download from 127.0.0.1 (body=2B)
+[2026-04-16 09:03:19] INFO in data_sync (_handle_download:513): Download DataInspectionPacket: user=[admin] returned=4 total=4 has_more=False
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/inspectionPackets/download -> 200
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/inspectionPackets/download -> 200
+[2026-04-16 09:03:19] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:03:19] "POST /api/dataSync/inspectionPackets/download HTTP/1.1" 200 -
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/deletedRecords/download from 127.0.0.1 (body=2B)
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/deletedRecords/download from 127.0.0.1 (body=2B)
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/deletedRecords/download -> 200
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/deletedRecords/download -> 200
+[2026-04-16 09:03:19] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:03:19] "POST /api/dataSync/deletedRecords/download HTTP/1.1" 200 -
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/getDeletedIds from 127.0.0.1 (body=2B)
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/getDeletedIds from 127.0.0.1 (body=2B)
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/getDeletedIds -> 200
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/getDeletedIds -> 200
+[2026-04-16 09:03:19] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:03:19] "POST /api/dataSync/getDeletedIds HTTP/1.1" 200 -
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/collection/upload from 127.0.0.1 (body=35B)
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/collection/upload from 127.0.0.1 (body=35B)
+[2026-04-16 09:03:19] INFO in data_sync (_handle_upload:440): Upload DataCollectionRecord: user=[admin] device=[test] records=0
+[2026-04-16 09:03:19] INFO in data_sync (_handle_upload:473): Upload DataCollectionRecord done: new=0 updated=0 skipped=0 errors=0 duration=0ms
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/collection/upload -> 200
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/collection/upload -> 200
+[2026-04-16 09:03:19] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:03:19] "POST /api/dataSync/collection/upload HTTP/1.1" 200 -
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/rawCollection/upload from 127.0.0.1 (body=35B)
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/rawCollection/upload from 127.0.0.1 (body=35B)
+[2026-04-16 09:03:19] INFO in data_sync (_handle_upload:440): Upload RawDataCollectionRecord: user=[admin] device=[test] records=0
+[2026-04-16 09:03:19] INFO in data_sync (_handle_upload:473): Upload RawDataCollectionRecord done: new=0 updated=0 skipped=0 errors=0 duration=0ms
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/rawCollection/upload -> 200
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/rawCollection/upload -> 200
+[2026-04-16 09:03:19] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:03:19] "POST /api/dataSync/rawCollection/upload HTTP/1.1" 200 -
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/deletedRecords/upload from 127.0.0.1 (body=35B)
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/deletedRecords/upload from 127.0.0.1 (body=35B)
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/deletedRecords/upload -> 200
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/deletedRecords/upload -> 200
+[2026-04-16 09:03:19] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:03:19] "POST /api/dataSync/deletedRecords/upload HTTP/1.1" 200 -
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/notifyDeletions from 127.0.0.1 (body=12B)
+[2026-04-16 09:03:19] DEBUG in app (log_request:44): >>> POST /api/dataSync/notifyDeletions from 127.0.0.1 (body=12B)
+[2026-04-16 09:03:19] INFO in data_sync (notify_deletions:423): notifyDeletions: user=[admin] deleted 0 uids
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/notifyDeletions -> 200
+[2026-04-16 09:03:19] DEBUG in app (log_response:50): <<< POST /api/dataSync/notifyDeletions -> 200
+[2026-04-16 09:03:19] INFO in _internal (_log:97): 127.0.0.1 - - [16/Apr/2026 09:03:19] "POST /api/dataSync/notifyDeletions HTTP/1.1" 200 -
