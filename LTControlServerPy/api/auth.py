@@ -4,6 +4,9 @@ from extensions import db
 from models.user import User, UserRole
 from models.log import VerificationCode
 from utils import md5_hash, generate_jwt, decode_jwt, jwt_required
+import logging
+
+logger = logging.getLogger(__name__)
 
 auth_bp = Blueprint('auth', __name__)
 
@@ -14,6 +17,7 @@ def login():
     user_code = data.get('UserCode', '').strip()
     user_pwd = data.get('UserPwd', '').strip()
     if not user_code or not user_pwd:
+        logger.warning(f'Login attempt with empty credentials from {request.remote_addr}')
         return jsonify(Success=False, Message='用户名和密码不能为空')
 
     # Support login by account or email
@@ -21,17 +25,22 @@ def login():
     if not user and '@' in user_code:
         user = User.query.filter_by(email=user_code, is_deleted=False).first()
     if not user:
+        logger.warning(f'Login failed: user not found [{user_code}] from {request.remote_addr}')
         return jsonify(Success=False, Message='用户不存在')
     if user.status == 3:
+        logger.warning(f'Login failed: user disabled [{user_code}]')
         return jsonify(Success=False, Message='用户已被禁用')
     if user.status == 1:
+        logger.warning(f'Login failed: user not activated [{user_code}]')
         return jsonify(Success=False, Message='用户未激活')
 
     pwd_hash = md5_hash(user_pwd)
     if user.password != pwd_hash:
+        logger.warning(f'Login failed: wrong password [{user_code}] from {request.remote_addr}')
         return jsonify(Success=False, Message='密码错误')
 
     token = generate_jwt(user.id, user.real_name, user.login_name)
+    logger.info(f'Login success: [{user.login_name}] (id={user.id}) from {request.remote_addr}')
     return jsonify(
         Success=True,
         Message='登录成功',
@@ -72,11 +81,13 @@ def register():
 
     existing = User.query.filter_by(login_name=user_code).first()
     if existing:
+        logger.warning(f'Register failed: username exists [{user_code}]')
         return jsonify(Success=False, Message='用户名已存在')
 
     if email:
         existing_email = User.query.filter_by(email=email, is_deleted=False).first()
         if existing_email:
+            logger.warning(f'Register failed: email exists [{email}]')
             return jsonify(Success=False, Message='该邮箱已被注册')
 
     user = User(
@@ -93,6 +104,7 @@ def register():
     db.session.add(user_role)
     db.session.commit()
 
+    logger.info(f'Register success: [{user_code}] email=[{email}] from {request.remote_addr}')
     return jsonify(Success=True, Message='注册成功')
 
 
@@ -130,8 +142,10 @@ def api_forgot_password_send_code():
     try:
         send_verification_email(email, code)
     except Exception as e:
+        logger.error(f'Forgot password: send email failed to [{email}]: {e}')
         return jsonify(Success=False, Message=f'发送邮件失败: {str(e)}')
 
+    logger.info(f'Forgot password: code sent to [{email}]')
     return jsonify(Success=True, Message='验证码已发送到您的邮箱')
 
 
@@ -164,4 +178,5 @@ def api_forgot_password_reset():
     vc.used = True
     db.session.commit()
 
+    logger.info(f'Password reset success for [{email}] user=[{user.login_name}]')
     return jsonify(Success=True, Message='密码重置成功，请使用新密码登录')
