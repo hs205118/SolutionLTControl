@@ -30,3 +30,16 @@ class App(BaseModel):
     client_app_id = db.Column(db.String(100), nullable=True)
     name = db.Column(db.String(100), nullable=True)
     app_min_version = db.Column(db.Integer, default=0)
+
+
+class SystemConfig(db.Model):
+    """Key-value system configuration stored in DB (e.g. SMTP settings)."""
+    __tablename__ = 'system_configs'
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    category = db.Column(db.String(50), nullable=False, index=True)
+    key = db.Column(db.String(100), nullable=False)
+    value = db.Column(db.Text, nullable=True)
+    description = db.Column(db.String(500), nullable=True)
+
+    __table_args__ = (db.UniqueConstraint('category', 'key', name='uq_category_key'),)

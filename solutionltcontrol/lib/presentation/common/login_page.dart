@@ -11,6 +11,7 @@ import 'package:solutionltcontrol/services/data/data_processor.dart';
 import '../../../config/app_config.dart';
 import '../../config/download_language_provider.dart';
 import 'register_page.dart';
+import 'forgot_password_page.dart';
 
 class LoginPage extends StatefulWidget {
   final VoidCallback onLoginSuccess;
@@ -155,9 +156,25 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    TextButton(
-                      onPressed: _navigateToRegister,
-                      child: Text(lang.translate('login.no_account_register')),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        TextButton(
+                          onPressed: _navigateToRegister,
+                          child: Text(lang.translate('login.no_account_register')),
+                        ),
+                        const SizedBox(width: 8),
+                        TextButton(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => const ForgotPasswordPage(),
+                              ),
+                            );
+                          },
+                          child: Text(lang.translate('login.forgot_password')),
+                        ),
+                      ],
                     ),
                   ],
                 ),

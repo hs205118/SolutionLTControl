@@ -43,7 +43,23 @@ TABLE_MODEL_MAP = {
 }
 
 
+def _normalize_key(d):
+    """Normalize incoming record dict: map both 'Uid' and 'UId' variants to the canonical FIELD_MAP keys."""
+    result = {}
+    for k, v in d.items():
+        if k in FIELD_MAP:
+            result[k] = v
+        elif k == 'Uid':
+            result['UId'] = v
+        elif k.endswith('Uid') and k[:-3] + 'UId' in FIELD_MAP:
+            result[k[:-3] + 'UId'] = v
+        else:
+            result[k] = v
+    return result
+
+
 def _pascal_to_snake(d):
+    d = _normalize_key(d)
     result = {}
     for k, v in d.items():
         snake = FIELD_MAP.get(k, k)
@@ -93,6 +109,7 @@ def _parse_datetime(val):
 
 def _set_model_fields(obj, data, model_cls, exclude=None):
     exclude = exclude or {'id'}
+    data = _normalize_key(data)
     import base64
     for col in model_cls.__table__.columns:
         if col.name in exclude:
@@ -126,6 +143,7 @@ def _set_model_fields(obj, data, model_cls, exclude=None):
 
 
 def _upsert_record(model_cls, record_data, user_code):
+    record_data = _normalize_key(record_data)
     uid = record_data.get('UId')
     if not uid:
         return None, 'Missing UId'
@@ -191,6 +209,7 @@ def upload_inspection():
 
     for rec in records:
         try:
+            rec = _normalize_key(rec)
             obj, status = _upsert_record(DataInspectionRecord, rec, user_code)
             if status == 'new':
                 new_count += 1
@@ -201,11 +220,13 @@ def upload_inspection():
 
             # Points
             for pt_data in rec.get('Points', []):
+                pt_data = _normalize_key(pt_data)
                 pt_data['DataInspectionRecordUId'] = rec.get('UId')
                 pt_obj, pt_status = _upsert_record(DataInspectionPoint, pt_data, user_code)
 
                 # Packets under points
                 for pkt_data in pt_data.get('Packets', []):
+                    pkt_data = _normalize_key(pkt_data)
                     pkt_data['DataInspectionPointUId'] = pt_data.get('UId')
                     _upsert_record(DataInspectionPacket, pkt_data, user_code)
 
@@ -394,6 +415,7 @@ def _handle_upload(record_model, packet_model, child_key, child_fk_field, table_
 
     for rec in records:
         try:
+            rec = _normalize_key(rec)
             obj, status = _upsert_record(record_model, rec, user_code)
             if status == 'new':
                 new_count += 1
@@ -403,6 +425,7 @@ def _handle_upload(record_model, packet_model, child_key, child_fk_field, table_
                 skipped_count += 1
 
             for pkt in rec.get(child_key, []):
+                pkt = _normalize_key(pkt)
                 pkt[REVERSE_MAP.get(child_fk_field, child_fk_field)] = rec.get('UId')
                 _upsert_record(packet_model, pkt, user_code)
 

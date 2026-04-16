@@ -1,0 +1,130 @@
+{% extends "dashboard.html" %}
+{% block page_title %}<span data-zh="邮箱设置" data-en="Email Settings">邮箱设置</span>{% endblock %}
+{% block content %}
+<div class="card" style="max-width:700px;">
+    <div class="card-body">
+        <h6 data-zh="SMTP邮箱服务器配置" data-en="SMTP Email Server Configuration">SMTP邮箱服务器配置</h6>
+        <p class="text-muted small" data-zh="配置SMTP邮箱服务器，用于发送密码找回验证码等邮件。" data-en="Configure SMTP email server for sending password recovery verification codes.">配置SMTP邮箱服务器，用于发送密码找回验证码等邮件。</p>
+        <hr>
+        <div class="mb-3">
+            <label class="form-label" data-zh="SMTP服务器地址" data-en="SMTP Server">SMTP服务器地址</label>
+            <input type="text" id="smtpHost" class="form-control" data-zh-placeholder="如 smtp.qq.com" data-en-placeholder="e.g. smtp.qq.com" placeholder="如 smtp.qq.com">
+        </div>
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <label class="form-label" data-zh="SMTP端口" data-en="SMTP Port">SMTP端口</label>
+                <input type="number" id="smtpPort" class="form-control" value="465">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" data-zh="使用SSL" data-en="Use SSL">使用SSL</label>
+                <select id="useSsl" class="form-select">
+                    <option value="true" data-zh="是 (端口465)" data-en="Yes (Port 465)">是 (端口465)</option>
+                    <option value="false" data-zh="否 (STARTTLS, 端口587)" data-en="No (STARTTLS, Port 587)">否 (STARTTLS, 端口587)</option>
+                </select>
+            </div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label" data-zh="SMTP账号（发件人邮箱）" data-en="SMTP Account (Sender Email)">SMTP账号（发件人邮箱）</label>
+            <input type="email" id="smtpUser" class="form-control" data-zh-placeholder="发件人邮箱地址" data-en-placeholder="Sender email address" placeholder="发件人邮箱地址">
+        </div>
+        <div class="mb-3">
+            <label class="form-label" data-zh="SMTP密码/授权码" data-en="SMTP Password/Auth Code">SMTP密码/授权码</label>
+            <input type="password" id="smtpPassword" class="form-control" data-zh-placeholder="QQ邮箱请使用授权码" data-en-placeholder="Use auth code for QQ Mail" placeholder="QQ邮箱请使用授权码">
+        </div>
+        <div class="mb-3">
+            <label class="form-label" data-zh="发件人名称" data-en="Sender Name">发件人名称</label>
+            <input type="text" id="senderName" class="form-control" value="LTControl">
+        </div>
+        <div class="mb-3">
+            <label class="form-label" data-zh="启用邮件服务" data-en="Enable Email Service">启用邮件服务</label>
+            <select id="enabled" class="form-select">
+                <option value="true" data-zh="启用" data-en="Enabled">启用</option>
+                <option value="false" data-zh="禁用" data-en="Disabled">禁用</option>
+            </select>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-primary" onclick="saveSmtp()" data-zh="保存配置" data-en="Save">保存配置</button>
+            <button class="btn btn-outline-secondary" onclick="testSmtp()" data-zh="发送测试邮件" data-en="Send Test Email">发送测试邮件</button>
+        </div>
+    </div>
+</div>
+
+<!-- Test Email Modal -->
+<div class="modal fade" id="testModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title" data-zh="发送测试邮件" data-en="Send Test Email">发送测试邮件</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+            <div class="mb-3">
+                <label class="form-label" data-zh="收件人邮箱" data-en="Recipient Email">收件人邮箱</label>
+                <input type="email" id="testEmail" class="form-control" data-zh-placeholder="输入接收测试邮件的邮箱" data-en-placeholder="Enter test recipient email" placeholder="输入接收测试邮件的邮箱">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal" data-zh="取消" data-en="Cancel">取消</button>
+            <button class="btn btn-primary btn-sm" onclick="doTestSmtp()" id="btnSendTest" data-zh="发送" data-en="Send">发送</button>
+        </div>
+    </div></div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function getLang() { return localStorage.getItem('adminLang') || 'zh'; }
+
+// Load current settings
+fetch('/api/admin/system_settings/smtp').then(r=>r.json()).then(d=>{
+    if (d.flag && d.data) {
+        var s = d.data;
+        if (s.smtp_host) document.getElementById('smtpHost').value = s.smtp_host;
+        if (s.smtp_port) document.getElementById('smtpPort').value = s.smtp_port;
+        if (s.use_ssl) document.getElementById('useSsl').value = s.use_ssl;
+        if (s.smtp_user) document.getElementById('smtpUser').value = s.smtp_user;
+        if (s.smtp_password) document.getElementById('smtpPassword').value = s.smtp_password;
+        if (s.sender_name) document.getElementById('senderName').value = s.sender_name;
+        if (s.enabled) document.getElementById('enabled').value = s.enabled;
+    }
+});
+
+function saveSmtp() {
+    var body = {
+        smtp_host: document.getElementById('smtpHost').value,
+        smtp_port: document.getElementById('smtpPort').value,
+        smtp_user: document.getElementById('smtpUser').value,
+        smtp_password: document.getElementById('smtpPassword').value,
+        sender_name: document.getElementById('senderName').value,
+        use_ssl: document.getElementById('useSsl').value,
+        enabled: document.getElementById('enabled').value,
+    };
+    fetch('/api/admin/system_settings/smtp', {
+        method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
+    }).then(r=>r.json()).then(d=>{
+        alert(d.msg);
+    });
+}
+
+function testSmtp() {
+    new bootstrap.Modal(document.getElementById('testModal')).show();
+    if (typeof applyLang === 'function') applyLang(getLang());
+}
+
+function doTestSmtp() {
+    var email = document.getElementById('testEmail').value;
+    if (!email) { alert(getLang()==='en'?'Please enter email':'请输入邮箱'); return; }
+    var btn = document.getElementById('btnSendTest');
+    btn.disabled = true;
+    btn.textContent = getLang()==='en' ? 'Sending...' : '发送中...';
+    fetch('/api/admin/system_settings/smtp/test', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({to_email: email})
+    }).then(r=>r.json()).then(d=>{
+        alert(d.msg);
+        btn.disabled = false;
+        btn.textContent = getLang()==='en' ? 'Send' : '发送';
+        if (d.flag) bootstrap.Modal.getInstance(document.getElementById('testModal')).hide();
+    }).catch(()=>{
+        btn.disabled = false;
+        btn.textContent = getLang()==='en' ? 'Send' : '发送';
+    });
+}
+</script>
+{% endblock %}
