@@ -32,6 +32,6 @@ def setup_logging(app):
     # Also capture werkzeug / sqlalchemy if needed
     logging.getLogger('werkzeug').addHandler(file_handler)
 
-    app.logger.info('=== LTControl Server starting ===')
+    app.logger.info('=== Meter Helper Server starting ===')
     app.logger.info(f'Log file: {log_file}')
     return log_file

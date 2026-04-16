@@ -6,6 +6,11 @@ load_dotenv()
 
 
 class Config:
+    # 2026-04-16: Add software version info for admin dashboard display
+    APP_NAME = 'Meter Helper'
+    APP_VERSION = '1.0.0'
+    APP_BUILD_DATE = '2026-04-16'
+
     SECRET_KEY = os.getenv('SECRET_KEY', 'change-me')
     JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY', 'change-me')
     JWT_ISSUER = os.getenv('JWT_ISSUER', 'LTControlServer')
@@ -37,4 +42,4 @@ class Config:
     SMTP_USE_SSL = os.getenv('SMTP_USE_SSL', 'true').lower() == 'true'
     SMTP_USERNAME = os.getenv('SMTP_USERNAME', '')
     SMTP_PASSWORD = os.getenv('SMTP_PASSWORD', '')
-    SMTP_FROM_NAME = os.getenv('SMTP_FROM_NAME', 'LTControl')
+    SMTP_FROM_NAME = os.getenv('SMTP_FROM_NAME', 'Meter Helper')

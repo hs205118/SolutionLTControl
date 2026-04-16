@@ -16,7 +16,11 @@ def get_version():
 
 @setting_config_bp.route('/getConfigs', methods=['GET'])
 def get_configs():
-    configs = SettingConfig.query.filter_by(is_deleted=False).all()
+    # 2026-04-16: Exclude PrivacyPolicyVersion from config list to fix APP showing privacy policy in config downloads
+    configs = SettingConfig.query.filter(
+        SettingConfig.is_deleted == False,
+        SettingConfig.code != 'PrivacyPolicyVersion'
+    ).all()
     data = []
     for c in configs:
         data.append({
