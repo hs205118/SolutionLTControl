@@ -37,7 +37,11 @@ def create_app():
     @app.before_request
     def log_request():
         from flask import request
-        app.logger.debug(f'>>> {request.method} {request.path} from {request.remote_addr}')
+        # 2026-04-16: Enhanced logging - include content length for upload debugging
+        extra = ''
+        if request.content_length and request.content_length > 0:
+            extra = f' (body={request.content_length}B)'
+        app.logger.debug(f'>>> {request.method} {request.path} from {request.remote_addr}{extra}')
 
     @app.after_request
     def log_response(response):
@@ -50,7 +54,9 @@ def create_app():
 
     @app.errorhandler(Exception)
     def handle_exception(e):
-        app.logger.exception(f'Unhandled exception: {e}')
+        from flask import request as req
+        # 2026-04-16: Include request path in error log for better debugging
+        app.logger.exception(f'Unhandled exception on {req.method} {req.path}: {e}')
         from flask import jsonify
         return jsonify(Success=False, Message=f'Internal Server Error: {str(e)}'), 500
 
