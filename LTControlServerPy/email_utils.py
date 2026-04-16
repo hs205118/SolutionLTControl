@@ -1,11 +1,14 @@
 import smtplib
 import random
 import string
+import logging
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from email.header import Header
 from email.utils import formataddr
 from flask import current_app
+
+logger = logging.getLogger(__name__)
 
 
 def generate_verification_code(length=6):
@@ -70,6 +73,7 @@ def send_verification_email(to_email, code):
     server.login(s['smtp_user'], s['smtp_password'])
     server.sendmail(s['smtp_user'], [to_email], msg.as_string())
     server.quit()
+    logger.info(f'Verification email sent to [{to_email}]')
 
 
 def send_test_email(to_email):

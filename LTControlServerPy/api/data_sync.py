@@ -1,5 +1,6 @@
 import time
 import json
+import logging
 from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify, g
 from extensions import db
@@ -12,6 +13,7 @@ from models.log import SyncLog
 from utils import jwt_required, get_monotonic_timestamp
 
 data_sync_bp = Blueprint('data_sync', __name__)
+logger = logging.getLogger(__name__)
 
 FIELD_MAP = {
     'UId': 'uid', 'CreateDateTime': 'create_date_time', 'UpdateDateTime': 'update_date_time',
@@ -408,6 +410,7 @@ def _handle_upload(record_model, packet_model, child_key, child_fk_field, table_
     device_id = data.get('DeviceId', '')
     user_code = g.jwt_user_code
 
+    logger.info(f'Upload {table_name}: user=[{user_code}] device=[{device_id}] records={len(records)}')
     start = time.time()
     success_uids = []
     failed_uids = []
@@ -434,9 +437,11 @@ def _handle_upload(record_model, packet_model, child_key, child_fk_field, table_
         except Exception as e:
             db.session.rollback()
             error_count += 1
+            logger.error(f'Upload {table_name} record error: uid={rec.get("UId", "")} err={e}')
             failed_uids.append({'UId': rec.get('UId', ''), 'Version': rec.get('Version', 0), 'Message': str(e)})
 
     duration = int((time.time() - start) * 1000)
+    logger.info(f'Upload {table_name} done: new={new_count} updated={updated_count} skipped={skipped_count} errors={error_count} duration={duration}ms')
     _log_sync('Upload', table_name, user_code, device_id, len(records),
               'Success' if error_count == 0 else 'Partial', duration)
 
@@ -475,6 +480,7 @@ def _handle_download(model_cls, table_name):
     total = model_cls.query.filter_by(is_deleted=False, user_code=user_code).count()
     has_more = len(rows) >= page_size
 
+    logger.info(f'Download {table_name}: user=[{user_code}] returned={len(rows)} total={total} has_more={has_more}')
     return jsonify(
         Success=True, TotalCount=total, Data=result,
         ServerTime=datetime.now(timezone.utc).isoformat(),

@@ -2,11 +2,15 @@ import os
 from flask import Flask
 from config import Config
 from extensions import db, login_manager
+from logging_config import setup_logging
 
 
 def create_app():
     app = Flask(__name__, template_folder='templates', static_folder='static')
     app.config.from_object(Config)
+
+    # Setup logging
+    setup_logging(app)
 
     # Ensure dirs exist
     os.makedirs(app.config['UPLOAD_DIR'], exist_ok=True)
@@ -29,16 +33,38 @@ def create_app():
     register_admin_blueprint(app)
     app.register_blueprint(welcome_bp)
 
+    # Request logging middleware
+    @app.before_request
+    def log_request():
+        from flask import request
+        app.logger.debug(f'>>> {request.method} {request.path} from {request.remote_addr}')
+
+    @app.after_request
+    def log_response(response):
+        from flask import request
+        level = 'WARNING' if response.status_code >= 400 else 'DEBUG'
+        getattr(app.logger, level.lower())(
+            f'<<< {request.method} {request.path} -> {response.status_code}'
+        )
+        return response
+
+    @app.errorhandler(Exception)
+    def handle_exception(e):
+        app.logger.exception(f'Unhandled exception: {e}')
+        from flask import jsonify
+        return jsonify(Success=False, Message=f'Internal Server Error: {str(e)}'), 500
+
     # Create tables
     with app.app_context():
         import models  # noqa - ensure all models loaded
         db.create_all()
-        _seed_data()
+        _seed_data(app)
 
+    app.logger.info('=== LTControl Server ready ===')
     return app
 
 
-def _seed_data():
+def _seed_data(app):
     from models.user import User, Role, UserRole
     from utils import md5_hash
 
@@ -48,13 +74,17 @@ def _seed_data():
         db.session.add(admin_role)
         db.session.add(user_role)
         db.session.commit()
+        app.logger.info('Seeded roles: 管理员, 普通用户')
 
     if User.query.count() == 0:
+        admin_login = os.environ.get('ADMIN_LOGIN', 'admin')
+        admin_pwd = os.environ.get('ADMIN_PASSWORD', 'admin123')
+        admin_email = os.environ.get('ADMIN_EMAIL', 'admin@ltcontrol.com')
         admin = User(
-            login_name='admin',
+            login_name=admin_login,
             real_name='管理员',
-            email='admin@ltcontrol.com',
-            password=md5_hash('admin123'),
+            email=admin_email,
+            password=md5_hash(admin_pwd),
             status=2,
         )
         db.session.add(admin)
@@ -62,3 +92,4 @@ def _seed_data():
 
         db.session.add(UserRole(user_id=admin.id, role_id=1))
         db.session.commit()
+        app.logger.info(f'Seeded admin user: {admin_login}')
