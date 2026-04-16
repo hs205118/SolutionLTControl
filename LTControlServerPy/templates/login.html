@@ -4,7 +4,7 @@
 <div class="d-flex justify-content-center align-items-center" style="min-height:100vh;background:#2c3e50;">
     <div class="card" style="width:380px;">
         <div class="card-body p-4">
-            <h4 class="text-center mb-4"><i class="bi bi-shield-lock"></i> LTControl 管理后台</h4>
+            <h4 class="text-center mb-4"><i class="bi bi-shield-lock"></i> <span data-zh="LTControl 管理后台" data-en="LTControl Admin">LTControl 管理后台</span></h4>
             {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
             {% for cat, msg in messages %}
@@ -16,19 +16,49 @@
             {% endwith %}
             <form method="POST" action="{{ url_for('admin.login') }}">
                 <div class="mb-3">
-                    <label class="form-label">用户名</label>
+                    <label class="form-label" data-zh="账号或邮箱" data-en="Account or Email">账号或邮箱</label>
                     <input type="text" name="login_name" class="form-control" required autofocus>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">密码</label>
+                    <label class="form-label" data-zh="密码" data-en="Password">密码</label>
                     <input type="password" name="password" class="form-control" required>
                 </div>
-                <button type="submit" class="btn btn-primary w-100">登 录</button>
+                <button type="submit" class="btn btn-primary w-100" data-zh="登 录" data-en="Sign In">登 录</button>
                 <div class="text-center mt-3">
-                    <a href="{{ url_for('admin.forgot_password_page') }}" class="text-decoration-none small">忘记密码？</a>
+                    <a href="{{ url_for('admin.forgot_password_page') }}" class="text-decoration-none small" data-zh="忘记密码？" data-en="Forgot Password?">忘记密码？</a>
                 </div>
             </form>
+            <div class="text-center mt-3">
+                <div class="btn-group btn-group-sm" id="loginLangToggle">
+                    <button class="btn btn-outline-secondary active" data-lang="zh">中文</button>
+                    <button class="btn btn-outline-secondary" data-lang="en">EN</button>
+                </div>
+            </div>
         </div>
     </div>
 </div>
+<script>
+function getLang(){return localStorage.getItem('adminLang')||'zh'}
+function applyLang(){
+    var lang=getLang();
+    document.querySelectorAll('[data-zh]').forEach(function(el){
+        var t=el.getAttribute('data-'+lang);
+        if(t){
+            if(el.tagName==='INPUT'||el.tagName==='TEXTAREA')el.placeholder=t;
+            else el.textContent=t;
+        }
+    });
+    var btns=document.querySelectorAll('#loginLangToggle .btn');
+    btns.forEach(function(b){b.classList.toggle('active',b.getAttribute('data-lang')===lang)});
+}
+document.addEventListener('DOMContentLoaded',function(){
+    applyLang();
+    document.querySelectorAll('#loginLangToggle .btn').forEach(function(b){
+        b.addEventListener('click',function(){
+            localStorage.setItem('adminLang',this.getAttribute('data-lang'));
+            applyLang();
+        });
+    });
+});
+</script>
 {% endblock %}

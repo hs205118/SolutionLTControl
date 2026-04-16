@@ -16,7 +16,10 @@ def login():
     if not user_code or not user_pwd:
         return jsonify(Success=False, Message='用户名和密码不能为空')
 
+    # Support login by account or email
     user = User.query.filter_by(login_name=user_code, is_deleted=False).first()
+    if not user and '@' in user_code:
+        user = User.query.filter_by(email=user_code, is_deleted=False).first()
     if not user:
         return jsonify(Success=False, Message='用户不存在')
     if user.status == 3:

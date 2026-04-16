@@ -155,7 +155,8 @@
 
 "page_profile_login_page":"start",
 "login.title": "登录",
-"login.username": "用户名",
+"login.username": "账号/邮箱",
+"login.username_hint": "请输入账号或邮箱",
 "login.password": "密码",
 "login.submit": "登录",
 "login.no_account_register": "没有账号？点击注册",

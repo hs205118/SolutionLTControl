@@ -45,7 +45,10 @@ def login():
         flash('请输入用户名和密码', 'danger')
         return render_template('login.html')
 
+    # Support login by account or email
     user = User.query.filter_by(login_name=login_name, is_deleted=False).first()
+    if not user and '@' in login_name:
+        user = User.query.filter_by(email=login_name, is_deleted=False).first()
     if not user:
         flash('用户不存在', 'danger')
         return render_template('login.html')
