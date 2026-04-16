@@ -53,15 +53,20 @@ class _LoginPageState extends State<LoginPage> {
             context,
             listen: false,
           );
+          // 2026-04-16: Use server-returned UserCode (login_name) instead of user input,
+          // so email login still uses account name for data sync
+          final String loginUserCode = (data['UserCode'] as String?)?.isNotEmpty == true
+              ? data['UserCode']
+              : strUserCode;
           // 设置用户信息
           await userProvider.login(
-              strUserCode, data['UserName'], data['Token']);
+              loginUserCode, data['UserName'], data['Token']);
 
           // 切换到“当前用户”的配置作用域
           await applyUserScope();
 
           //把匿名的数据全部同步到当前用户
-          await databaseDataStorage.transferAnonymousDataToUser(strUserCode);
+          await databaseDataStorage.transferAnonymousDataToUser(loginUserCode);
 
           ScaffoldMessenger.of(
             context,

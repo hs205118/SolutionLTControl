@@ -60,7 +60,7 @@ def create_app():
         db.create_all()
         _seed_data(app)
 
-    app.logger.info('=== LTControl Server ready ===')
+    app.logger.info('=== Meter Helper Server ready ===')
     return app
 
 

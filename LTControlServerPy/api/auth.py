@@ -41,10 +41,13 @@ def login():
 
     token = generate_jwt(user.id, user.real_name, user.login_name)
     logger.info(f'Login success: [{user.login_name}] (id={user.id}) from {request.remote_addr}')
+    # 2026-04-16: Return UserCode (login_name) so APP always uses account name for sync,
+    # even when user logs in with email
     return jsonify(
         Success=True,
         Message='登录成功',
         UserName=user.real_name,
+        UserCode=user.login_name,
         Token=token,
     )
 
