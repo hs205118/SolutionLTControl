@@ -10,7 +10,7 @@ class AppConfig {
   //String _urlServer = 'http://localhost:6688';
   //String _urlServer = 'http://192.168.1.15:6688';
   //String _urlServer = 'http://8.148.231.141:6688';
-  String _urlServer = 'http://meterhelper.cn';
+  String _urlServer = 'https://meterhelper.cn';
   String get urlServer => _urlServer;
   Future<void> setUrlServer(String url) async {
     _urlServer = url;
