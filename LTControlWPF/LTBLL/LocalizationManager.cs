@@ -30,10 +30,16 @@ namespace LTBLL
         public void LoadLanguageList(ObservableCollection<LanguageItem> LanguageItems)
         {
             var strDir = Config.LanguageDir();
+            if (!Directory.Exists(strDir))
+                Directory.CreateDirectory(strDir);
+
             var vFiles = Directory.GetFiles(strDir, "*.json");
             if (vFiles.Length <= 0)
             {
-                throw new Exception("请确保有语言对应文件");
+                // Create a default Chinese language file
+                string defaultFile = Path.Combine(strDir, "lang_zh_中文.json");
+                File.WriteAllText(defaultFile, "{}", System.Text.Encoding.UTF8);
+                vFiles = new[] { defaultFile };
             }
             foreach (var vFile in vFiles)
             {
