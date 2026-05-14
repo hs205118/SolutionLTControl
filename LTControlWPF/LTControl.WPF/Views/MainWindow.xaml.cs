@@ -8,6 +8,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -124,8 +125,26 @@ public partial class MainWindow : Window
 
     private void Panel_MouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ChangedButton == MouseButton.Left && e.ButtonState == MouseButtonState.Pressed)
-            DragMove();
+        if (e.ChangedButton != MouseButton.Left || e.ButtonState != MouseButtonState.Pressed)
+            return;
+
+        if (e.GetPosition(this).Y > 30 || HasInteractiveAncestor(e.OriginalSource as DependencyObject))
+            return;
+
+        DragMove();
+    }
+
+    private static bool HasInteractiveAncestor(DependencyObject? source)
+    {
+        while (source != null)
+        {
+            if (source is ButtonBase || source is MenuItem || source is TextBoxBase || source is Selector)
+                return true;
+
+            source = VisualTreeHelper.GetParent(source);
+        }
+
+        return false;
     }
 
     private void btnMinimize_Click(object sender, RoutedEventArgs e)

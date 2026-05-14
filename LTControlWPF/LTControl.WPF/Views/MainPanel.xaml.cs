@@ -3,6 +3,7 @@ using LTBLL.Utils;
 using LTCore;
 using System;
 using System.Linq;
+using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -32,6 +33,8 @@ public partial class MainPanel : UserControl
         Data.LogInvoke += _wlog.Log;
         Data.LogInvoke += Log;
         Data.ShowMsgHandler = ShowMsg;
+        Data.PanelItem.CollectionChanged += PanelItem_CollectionChanged;
+        Data.ChartGroups.CollectionChanged += ChartGroups_CollectionChanged;
     }
 
     #region Log
@@ -80,6 +83,24 @@ public partial class MainPanel : UserControl
     private void UserControl_Loaded(object sender, RoutedEventArgs e)
     {
         Data.StartMonitoring(() => _StopScan);
+    }
+
+    private void PanelItem_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (tap.Items.Count > 0 && tap.SelectedIndex < 0)
+                tap.SelectedIndex = 0;
+        });
+    }
+
+    private void ChartGroups_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (tapChart.Items.Count > 0 && tapChart.SelectedIndex < 0)
+                tapChart.SelectedIndex = 0;
+        });
     }
 
     #region Panel max/min toggle

@@ -24,7 +24,6 @@ public partial class MainView : UserControl
         SetScanWaiting(true);
         mainPanel.Data.scanComplete = Scancomplete;
 
-        // Set icon
         if (!string.IsNullOrEmpty(Config.IconImage) && System.IO.File.Exists(Config.IconImage))
         {
             imgIcon.Source = new BitmapImage(new Uri(Config.IconImage, UriKind.Absolute));
@@ -75,16 +74,30 @@ public partial class MainView : UserControl
 
     private void btnSetting_Click(object sender, RoutedEventArgs e)
     {
-        var ws = new WinSetting { Owner = MainWindow.Instance, MainPanel = mainPanel };
-        ws.ShowDialog();
+        try
+        {
+            var ws = new WinSetting { Owner = MainWindow.Instance, MainPanel = mainPanel };
+            ws.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            Message.Show(ex.Message);
+        }
     }
 
     private void btnMain_Click(object sender, RoutedEventArgs e)
     {
-        dataPanel.Visibility = Visibility.Collapsed;
-        mainPanel.Visibility = Visibility.Visible;
-        btnData.Background = Brushes.Transparent;
-        btnMain.Background = new SolidColorBrush(Color.FromArgb(0x66, 0xFA, 0xF0, 0xE6));
+        try
+        {
+            dataPanel.Visibility = Visibility.Collapsed;
+            mainPanel.Visibility = Visibility.Visible;
+            btnData.Background = Brushes.Transparent;
+            btnMain.Background = new SolidColorBrush(Color.FromArgb(0x66, 0xFA, 0xF0, 0xE6));
+        }
+        catch (Exception ex)
+        {
+            Message.Show(ex.Message);
+        }
     }
 
     private void btnData_Click(object sender, RoutedEventArgs e)
@@ -99,8 +112,9 @@ public partial class MainView : UserControl
             dataPanel.panel_mask.Visibility = Visibility.Visible;
             dataPanel.Data.IniteDataUI();
         }
-        catch
+        catch (Exception ex)
         {
+            Message.Show(ex.Message);
         }
         finally
         {
@@ -110,19 +124,26 @@ public partial class MainView : UserControl
 
     private void imgIcon_PointerPressed(object sender, MouseButtonEventArgs e)
     {
-        var now = DateTime.Now;
-        if ((now - _lastIconClick).TotalSeconds > 2)
+        try
+        {
+            var now = DateTime.Now;
+            if ((now - _lastIconClick).TotalSeconds > 2)
+                _iconClickCount = 0;
+            _lastIconClick = now;
+            _iconClickCount++;
+
+            if (_iconClickCount < 5) return;
             _iconClickCount = 0;
-        _lastIconClick = now;
-        _iconClickCount++;
 
-        if (_iconClickCount < 5) return;
-        _iconClickCount = 0;
-
-        var comdLst = mainPanel.Data.GetPorts();
-        InputMessage.Show(
-            msg: LocalizationManager.Instance.Translate("请输入设备信息"),
-            comdLst, mainPanel: mainPanel,
-            host: MainWindow.Instance);
+            var comdLst = mainPanel.Data.GetPorts();
+            InputMessage.Show(
+                msg: LocalizationManager.Instance.Translate("请输入设备信息"),
+                comdLst, mainPanel: mainPanel,
+                host: MainWindow.Instance);
+        }
+        catch (Exception ex)
+        {
+            Message.Show(ex.Message);
+        }
     }
 }
