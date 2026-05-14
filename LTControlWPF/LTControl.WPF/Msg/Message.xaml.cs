@@ -29,7 +29,7 @@ public partial class Message : Window
         message.DoCancel = doCancel;
 
         var owner = host ?? MainWindow.Instance;
-        if (owner != null)
+        if (owner != null && owner.IsLoaded && owner.IsVisible)
             message.Owner = owner;
 
         message.ShowDialog();

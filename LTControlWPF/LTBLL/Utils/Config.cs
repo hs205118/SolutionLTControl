@@ -52,7 +52,9 @@ namespace LTBLL.Utils
 
         public static string LanguageDir()
         {
-            var strDir = Path.Combine("languages\\");
+            var strDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "languages");
+            if (!Directory.Exists(strDir))
+                Directory.CreateDirectory(strDir);
             return strDir;
         }
 
