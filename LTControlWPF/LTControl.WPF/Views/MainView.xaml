@@ -12,18 +12,18 @@
 
         <!-- Nav sidebar -->
         <StackPanel Grid.Column="0" Background="#88EAEDE9" Margin="0,-30,0,-5">
-            <Image Name="imgIcon" Margin="25,60,25,40" Cursor="Hand"
+            <Image Name="imgIcon" Source="{Binding Icon}" Margin="25,60,25,40" Cursor="Hand"
                    MouseLeftButtonDown="imgIcon_PointerPressed"/>
 
             <Button Margin="20,0,20,0" Style="{StaticResource NavButton}"
                     Name="btnMain" Click="btnMain_Click">
-                <Image Source="/Assets/Images/home_g.png"/>
+                <Image Source="/Assets/home_g.png"/>
             </Button>
 
             <Button Margin="20,0,20,0" Style="{StaticResource NavButton}"
                     Name="btnScan" Click="btnScan_Click">
                 <Grid>
-                    <Image Name="btnScan_icon" Source="/Assets/Images/caputre_g.png"/>
+                    <Image Name="btnScan_icon" Source="/Assets/caputre_g.png"/>
                     <ProgressBar Name="btnScan_progs"
                                  IsIndeterminate="True"
                                  Width="20" Height="20"
@@ -33,12 +33,12 @@
 
             <Button Margin="20,0,20,0" Style="{StaticResource NavButton}"
                     Name="btnData" Click="btnData_Click">
-                <Image Source="/Assets/Images/history_g.png"/>
+                <Image Source="/Assets/history_g.png"/>
             </Button>
 
             <Button Margin="20,0,20,0" Style="{StaticResource NavButton}"
                     Name="btnSetting" Click="btnSetting_Click">
-                <Image Source="/Assets/Images/setting_g.png"/>
+                <Image Source="/Assets/setting_g.png"/>
             </Button>
         </StackPanel>
 
