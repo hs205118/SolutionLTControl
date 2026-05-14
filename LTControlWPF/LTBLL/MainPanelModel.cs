@@ -48,6 +48,31 @@ namespace LTBLL
         LTCore.Manage mgr;
         public LogHandler? LogInvoke;
         public Action scanComplete;
+
+        private static void RunOnUiThread(Action action)
+        {
+            void SafeAction()
+            {
+                try
+                {
+                    action();
+                }
+                catch (Exception ex)
+                {
+                    LogWriter.W(ex.ToString());
+                }
+            }
+
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher == null || dispatcher.CheckAccess())
+            {
+                SafeAction();
+                return;
+            }
+
+            dispatcher.BeginInvoke(SafeAction);
+        }
+
         public void StartMonitoring(Func<bool> funcStop)
         {
             SqlMgr = new DataSaveManagerSqlite();
@@ -63,16 +88,19 @@ namespace LTBLL
                 {
                     if (!curInsertRemove.IsInsert)
                     {
-                        //code变化也移除设备
-                        RemoveDev(curInsertRemove);
-
-                        //如果是code变化，则线条不移除
-                        if (!curInsertRemove.IsCodeChange)
+                        RunOnUiThread(() =>
                         {
-                            RemoveChartSeries(curInsertRemove.DeviceId);
-                        }
+                            //code变化也移除设备
+                            RemoveDev(curInsertRemove);
 
-                        RemoveDevGridList(curInsertRemove);
+                            //如果是code变化，则线条不移除
+                            if (!curInsertRemove.IsCodeChange)
+                            {
+                                RemoveChartSeries(curInsertRemove.DeviceId);
+                            }
+
+                            RemoveDevGridList(curInsertRemove);
+                        });
                         lock (_lockObj)
                         {
                             if (CurrDeviceIdList.Contains(curInsertRemove.DeviceId))
@@ -122,8 +150,11 @@ namespace LTBLL
 
 
                     //Console.WriteLine("新的数据：" + curNewData.DeviceName);
-                    NewData(curNewData); //界面显示
-                    AddChartSeries(curNewData); //图表显示
+                    RunOnUiThread(() =>
+                    {
+                        NewData(curNewData); //界面显示
+                        AddChartSeries(curNewData); //图表显示
+                    });
                     SqlMgr.Add(curNewData); //入库
                     lock (_lockObj)
                     {

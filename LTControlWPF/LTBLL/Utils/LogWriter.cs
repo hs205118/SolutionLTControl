@@ -49,6 +49,7 @@ namespace LTBLL.Utils
 
         public static void StartRecoder()
         {
+            IsRunning = true;
 
             td = new Thread(new ThreadStart(() =>
             {
@@ -91,7 +92,6 @@ namespace LTBLL.Utils
             }));
             td.IsBackground = true;
             td.Start();
-            IsRunning = true;
         }
         public static void StopRecoder()
         {
