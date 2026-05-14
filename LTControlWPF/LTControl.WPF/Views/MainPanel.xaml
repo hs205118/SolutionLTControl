@@ -41,7 +41,7 @@
                     <Button Name="btnMax_1" Padding="2" MinHeight="18" Margin="10,4,4,20"
                             Style="{StaticResource MaxPanelButton}"
                             Click="btnPanelMax1_Click">
-                        <Image Source="/Assets/Images/maxpanel.png" Width="16" Height="16"/>
+                        <Image Source="/Assets/maxpanel.png" Width="16" Height="16"/>
                     </Button>
                 </WrapPanel>
 
@@ -143,7 +143,7 @@
                     <Button Name="btnMax_2" Padding="2" MinHeight="18" Margin="10,4,4,20"
                             Style="{StaticResource MaxPanelButton}"
                             Click="btnPanelMax2_Click">
-                        <Image Source="/Assets/Images/maxpanel.png" Width="16" Height="16"/>
+                        <Image Source="/Assets/maxpanel.png" Width="16" Height="16"/>
                     </Button>
                 </WrapPanel>
                 <TabControl Grid.Row="1" Name="tapChart"
@@ -178,7 +178,7 @@
                 <Button Name="btnMax_3" Padding="2" MinHeight="18" Margin="10,4,4,20"
                         Style="{StaticResource MaxPanelButton}"
                         Click="btnPanelMax3_Click">
-                    <Image Source="/Assets/Images/maxpanel.png" Width="16" Height="16"/>
+                    <Image Source="/Assets/maxpanel.png" Width="16" Height="16"/>
                 </Button>
             </WrapPanel>
             <Grid Grid.Row="1">
@@ -285,8 +285,8 @@
                         Width="24" Height="24" Tag="0"
                         Background="Transparent" BorderThickness="0">
                     <Grid>
-                        <Image Name="imgPause" Source="/Assets/Images/pause.png" Width="20" Height="20"/>
-                        <Image Name="imgRestart" Source="/Assets/Images/restart.png" Width="20" Height="20" Visibility="Collapsed"/>
+                        <Image Name="imgPause" Source="/Assets/pause.png" Width="20" Height="20"/>
+                        <Image Name="imgRestart" Source="/Assets/restart.png" Width="20" Height="20" Visibility="Collapsed"/>
                     </Grid>
                 </Button>
 

@@ -90,9 +90,22 @@ public partial class MainView : UserControl
     private void btnData_Click(object sender, RoutedEventArgs e)
     {
         mainPanel.Visibility = Visibility.Collapsed;
-        dataPanel.Visibility = Visibility.Visible;
         btnData.Background = new SolidColorBrush(Color.FromArgb(0x66, 0xFA, 0xF0, 0xE6));
         btnMain.Background = Brushes.Transparent;
+
+        try
+        {
+            dataPanel.Visibility = Visibility.Visible;
+            dataPanel.panel_mask.Visibility = Visibility.Visible;
+            dataPanel.Data.IniteDataUI();
+        }
+        catch
+        {
+        }
+        finally
+        {
+            dataPanel.panel_mask.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void imgIcon_PointerPressed(object sender, MouseButtonEventArgs e)
