@@ -861,6 +861,7 @@
     "privacy.read_policy": "阅读隐私政策",
     "privacy.read_policy_hint": "请先阅读以下隐私政策，了解我们如何收集和使用您的个人信息。",
     "privacy.open_in_browser": "在浏览器中打开",
+    "privacy.exit": "退出",
 
     "page_permission_purpose_dialog":"permission purpose dialog translations",
     "permission.purpose.title": "权限说明",

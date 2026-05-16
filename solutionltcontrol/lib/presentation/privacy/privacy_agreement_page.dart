@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
@@ -26,6 +28,11 @@ class PrivacyAgreementPage extends StatefulWidget {
 
 class _PrivacyAgreementPageState extends State<PrivacyAgreementPage> {
   bool _agreed = false;
+
+  void _onExit() {
+    // 修改时间：2026-05-15  修改原因：修改退出按钮功能为直接关闭程序
+    exit(0);
+  }
 
   Future<void> _onContinue() async {
     if (!_agreed) return;
@@ -93,6 +100,7 @@ class _PrivacyAgreementPageState extends State<PrivacyAgreementPage> {
                     contentPadding: EdgeInsets.zero,
                   ),
                   const SizedBox(height: 8),
+                  // 修改时间：2026-05-15  修改原因：添加隐私政策页面的退出按钮，支持多语言
                   SizedBox(
                     width: double.infinity,
                     height: 48,
@@ -102,6 +110,18 @@ class _PrivacyAgreementPageState extends State<PrivacyAgreementPage> {
                         textStyle: const TextStyle(fontSize: 16),
                       ),
                       child: Text(lang.translate('privacy.continue')),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton(
+                      onPressed: _onExit,
+                      style: OutlinedButton.styleFrom(
+                        textStyle: const TextStyle(fontSize: 16),
+                      ),
+                      child: Text(lang.translate('privacy.exit')),
                     ),
                   ),
                 ],
