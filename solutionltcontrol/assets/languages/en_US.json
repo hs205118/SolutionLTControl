@@ -876,7 +876,7 @@
     "permission.purpose.bluetooth.title": "Bluetooth Permission",
     "permission.purpose.bluetooth.desc": "Used to scan and connect to Bluetooth measurement instruments. Bluetooth is not used in the background.",
     "permission.purpose.location_ble.title": "Location Permission (BLE Scan)",
-    "permission.purpose.location_ble.desc": "Android requires location permission for Bluetooth scanning. This app does not record or upload your location.",
+    "permission.purpose.location_ble.desc": "Bluetooth scanning requires location permission. This app does not record or upload your location.",
     "permission.purpose.camera.title": "Camera Permission",
     "permission.purpose.camera.desc": "Used to take on-site photos during inspection with watermark information.",
     "permission.purpose.location_watermark.title": "Location Permission (Inspection)",

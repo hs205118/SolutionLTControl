@@ -868,7 +868,7 @@
     "permission.purpose.bluetooth.title": "蓝牙权限",
     "permission.purpose.bluetooth.desc": "用于扫描和连接蓝牙检测仪表设备，不会在后台使用蓝牙。",
     "permission.purpose.location_ble.title": "位置权限（蓝牙扫描）",
-    "permission.purpose.location_ble.desc": "Android系统要求位置权限才能扫描蓝牙设备。本应用不会记录或上传您的位置信息。",
+    "permission.purpose.location_ble.desc": "系统要求位置权限才能扫描蓝牙设备。本应用不会记录或上传您的位置信息。",
     "permission.purpose.camera.title": "相机权限",
     "permission.purpose.camera.desc": "用于在巡检时拍摄现场照片并添加水印信息。",
     "permission.purpose.location_watermark.title": "位置权限（巡检定位）",
