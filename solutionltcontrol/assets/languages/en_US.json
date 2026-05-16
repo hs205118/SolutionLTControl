@@ -869,6 +869,7 @@
     "privacy.read_policy": "Read Privacy Policy",
     "privacy.read_policy_hint": "Please read the following privacy policy to understand how we collect and use your personal information.",
     "privacy.open_in_browser": "Open in Browser",
+    "privacy.exit": "Exit",
 
     "page_permission_purpose_dialog":"permission purpose dialog translations",
     "permission.purpose.title": "Permission Information",
