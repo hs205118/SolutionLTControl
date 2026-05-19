@@ -34,11 +34,11 @@
             <!-- Real-time values panel -->
             <Grid Grid.Row="0">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="24"/>
+                    <RowDefinition Height="30"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
-                <WrapPanel Grid.Row="0" HorizontalAlignment="Right">
-                    <Button Name="btnMax_1" Padding="2" MinHeight="18" Margin="10,4,4,20"
+                <WrapPanel Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Name="btnMax_1" Padding="2" MinHeight="22" Margin="10,4,4,4"
                             Style="{StaticResource MaxPanelButton}"
                             Click="btnPanelMax1_Click">
                         <Image Source="/Assets/maxpanel.png" Width="16" Height="16"/>
@@ -136,11 +136,11 @@
             <!-- Charts panel -->
             <Grid Grid.Row="2">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="24"/>
+                    <RowDefinition Height="30"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
-                <WrapPanel Grid.Row="0" HorizontalAlignment="Right">
-                    <Button Name="btnMax_2" Padding="2" MinHeight="18" Margin="10,4,4,20"
+                <WrapPanel Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Name="btnMax_2" Padding="2" MinHeight="22" Margin="10,4,4,4"
                             Style="{StaticResource MaxPanelButton}"
                             Click="btnPanelMax2_Click">
                         <Image Source="/Assets/maxpanel.png" Width="16" Height="16"/>
@@ -171,11 +171,11 @@
         <!-- Right data log panel -->
         <Grid Name="MainGrid" Grid.Column="2" Grid.Row="0">
             <Grid.RowDefinitions>
-                <RowDefinition Height="24"/>
+                <RowDefinition Height="30"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
-            <WrapPanel Grid.Row="0" HorizontalAlignment="Right">
-                <Button Name="btnMax_3" Padding="2" MinHeight="18" Margin="10,4,4,20"
+            <WrapPanel Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button Name="btnMax_3" Padding="2" MinHeight="22" Margin="10,4,4,4"
                         Style="{StaticResource MaxPanelButton}"
                         Click="btnPanelMax3_Click">
                     <Image Source="/Assets/maxpanel.png" Width="16" Height="16"/>
