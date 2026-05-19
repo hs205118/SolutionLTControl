@@ -8,6 +8,7 @@
         WindowStyle="None"
         AllowsTransparency="True"
         Background="White"
+        ResizeMode="NoResize"
         Title="单位编辑器">
     <Window.DataContext>
         <vm:BaseModel/>

@@ -208,8 +208,15 @@ public partial class MainPanel : UserControl
         Config.Cfg.OnePacketTimeHour = hour;
         Data.UpdateOnePacketTimeSecond();
 
-        MessageBox.Show(LocalizationManager.Instance.Translate("设置成功"), "",
-            MessageBoxButton.OK, MessageBoxImage.Information);
+        // Brief status message instead of blocking dialog
+        var prev = txtStatus.Text;
+        txtStatus.Text = LocalizationManager.Instance.Translate("设置成功");
+        var timer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(2)
+        };
+        timer.Tick += (s, _) => { timer.Stop(); txtStatus.Text = prev; };
+        timer.Start();
     }
 
     private void DevLabel_PointerPressed(object sender, MouseButtonEventArgs e)

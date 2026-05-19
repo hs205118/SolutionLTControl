@@ -4,6 +4,9 @@
              xmlns:vm="clr-namespace:LTControl.ViewModels"
              xmlns:vmb="clr-namespace:LTBLL;assembly=LTBLL"
              xmlns:views="clr-namespace:LTControl.Views">
+    <UserControl.Resources>
+        <vmb:BaseModel x:Key="vmb"/>
+    </UserControl.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="90"/>
@@ -50,12 +53,21 @@
             </Grid.RowDefinitions>
 
             <WrapPanel Grid.Row="0" Orientation="Vertical" VerticalAlignment="Bottom" Margin="20,0,0,0">
-                <TextBlock Text="{Binding Loc[主标题]}" FontSize="20"/>
-                <TextBlock Text="{Binding Loc[子标题]}" FontWeight="Bold" Foreground="LightGray"/>
+                <TextBlock Text="{Binding Loc[主标题], Source={StaticResource vmb}}" FontSize="20"/>
+                <TextBlock Text="{Binding Loc[子标题], Source={StaticResource vmb}}" FontWeight="Bold" Foreground="LightGray"/>
             </WrapPanel>
 
             <views:MainPanel Grid.Row="1" x:Name="mainPanel"/>
             <views:DataViewPanel Grid.Row="1" x:Name="dataPanel" Visibility="Collapsed"/>
+
+            <!-- Toast notification overlay -->
+            <Border Name="toastBorder" Grid.Row="0" Grid.RowSpan="2"
+                    Background="#CC2C2C2C" CornerRadius="6" Padding="16,8"
+                    HorizontalAlignment="Center" VerticalAlignment="Top"
+                    Margin="0,50,0,0" Panel.ZIndex="100"
+                    Visibility="Collapsed">
+                <TextBlock Name="toastText" Foreground="White" FontSize="14"/>
+            </Border>
         </Grid>
     </Grid>
 </UserControl>

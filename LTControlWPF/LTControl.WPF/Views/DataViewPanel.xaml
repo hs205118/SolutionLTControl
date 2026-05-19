@@ -7,6 +7,9 @@
     <UserControl.DataContext>
         <vm:DataViewPanelModel/>
     </UserControl.DataContext>
+    <UserControl.Resources>
+        <vm:BaseModel x:Key="vmb"/>
+    </UserControl.Resources>
     <Grid Margin="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="40"/>
@@ -49,22 +52,22 @@
                 <DataGrid.Columns>
                     <DataGridTextColumn Width="1.5*" Binding="{Binding CreateTime}">
                         <DataGridTextColumn.Header>
-                            <TextBlock Text="生成时间"/>
+                            <TextBlock Text="{Binding Loc[生成时间], Source={StaticResource vmb}}"/>
                         </DataGridTextColumn.Header>
                     </DataGridTextColumn>
                     <DataGridTextColumn Width="*" Binding="{Binding Value}">
                         <DataGridTextColumn.Header>
-                            <TextBlock Text="值"/>
+                            <TextBlock Text="{Binding Loc[值], Source={StaticResource vmb}}"/>
                         </DataGridTextColumn.Header>
                     </DataGridTextColumn>
                     <DataGridTextColumn Width="*" Binding="{Binding Material}">
                         <DataGridTextColumn.Header>
-                            <TextBlock Text="材料"/>
+                            <TextBlock Text="{Binding Loc[材料], Source={StaticResource vmb}}"/>
                         </DataGridTextColumn.Header>
                     </DataGridTextColumn>
                     <DataGridTextColumn Width="*" Binding="{Binding UnitName}">
                         <DataGridTextColumn.Header>
-                            <TextBlock Text="单位"/>
+                            <TextBlock Text="{Binding Loc[单位], Source={StaticResource vmb}}"/>
                         </DataGridTextColumn.Header>
                     </DataGridTextColumn>
                 </DataGrid.Columns>
@@ -75,5 +78,14 @@
                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
         </Grid>
+
+        <!-- Toast notification overlay -->
+        <Border Name="toastBorder" Grid.Row="0" Grid.RowSpan="2"
+                Background="#CC2C2C2C" CornerRadius="6" Padding="16,8"
+                HorizontalAlignment="Center" VerticalAlignment="Top"
+                Margin="0,50,0,0" Panel.ZIndex="100"
+                Visibility="Collapsed">
+            <TextBlock Name="toastText" Foreground="White" FontSize="14"/>
+        </Border>
     </Grid>
 </UserControl>

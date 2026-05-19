@@ -1,0 +1,18 @@
+{
+  "主标题": "Data Acquisition Control System",
+  "子标题": "Real-time Monitoring & Data Management",
+  "提示": "Notice",
+  "确定": "OK",
+  "取消": "Cancel",
+  "设置": "Settings",
+  "序号": "No.",
+  "设备": "Device",
+  "生成时间": "Generated Time",
+  "值": "Value",
+  "材料": "Material",
+  "单位": "Unit",
+  "目录不存在": "Directory does not exist",
+  "查询成功": "Query successful",
+  "请确保有语言对应文件": "Please ensure language files exist",
+  "没有可导出的数据": "No data to export"
+}
