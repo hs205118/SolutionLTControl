@@ -6,11 +6,14 @@ using System.IO;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 
 namespace LTControl.Views;
 
 public partial class DataViewPanel : UserControl
 {
+    private DispatcherTimer? _toastTimer;
+
     public DataViewPanel()
     {
         InitializeComponent();
@@ -32,7 +35,10 @@ public partial class DataViewPanel : UserControl
     private void UserControl_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if ((bool)e.NewValue)
-            Reset();
+        {
+            // Only reset inputs (not query data) — IniteDataUI() is called from the caller before making visible
+            ResetInputs();
+        }
     }
 
     private void btnQuery_Click(object sender, RoutedEventArgs e)
@@ -41,7 +47,6 @@ public partial class DataViewPanel : UserControl
         {
             panel_mask.Visibility = Visibility.Visible;
             Data.Query(dt_From.SelectedDate, dt_To.SelectedDate, txtMain.Text);
-            NotificationShow("查询成功");
         }
         catch (Exception ex)
         {
@@ -57,10 +62,19 @@ public partial class DataViewPanel : UserControl
 
     private void Reset()
     {
+        ResetInputs();
+        try
+        {
+            Data.Query(null, null, "");
+        }
+        catch { /* dsWD may not be initialized yet */ }
+    }
+
+    private void ResetInputs()
+    {
         dt_From.SelectedDate = null;
         dt_To.SelectedDate = null;
         txtMain.Text = "";
-        Data.Query(null, null, "");
     }
 
     private void btnManage_Click(object sender, RoutedEventArgs e)
@@ -85,8 +99,16 @@ public partial class DataViewPanel : UserControl
 
     private void NotificationShow(string strMsg)
     {
-        MessageBox.Show(LocalizationManager.Instance.Translate(strMsg), "",
-            MessageBoxButton.OK, MessageBoxImage.Information);
+        toastText.Text = LocalizationManager.Instance.Translate(strMsg);
+        toastBorder.Visibility = Visibility.Visible;
+        _toastTimer?.Stop();
+        _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2500) };
+        _toastTimer.Tick += (s, e) =>
+        {
+            _toastTimer!.Stop();
+            toastBorder.Visibility = Visibility.Collapsed;
+        };
+        _toastTimer.Start();
     }
 
     private readonly DataExportManager _DataExportManager = new DataExportManager();

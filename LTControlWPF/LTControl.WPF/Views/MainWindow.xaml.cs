@@ -151,8 +151,36 @@ public partial class MainWindow : Window
         => WindowState = WindowState.Minimized;
 
     private void btnMaximize_Click(object sender, RoutedEventArgs e)
-        => WindowState = WindowState == WindowState.Maximized
-            ? WindowState.Normal : WindowState.Maximized;
+    {
+        if (WindowState == WindowState.Maximized)
+        {
+            WindowState = WindowState.Normal;
+        }
+        else
+        {
+            // Constrain to work area so the window doesn't cover the taskbar.
+            // This is required for WindowStyle=None + AllowsTransparency=True windows.
+            var workArea = SystemParameters.WorkArea;
+            MaxWidth = workArea.Width;
+            MaxHeight = workArea.Height;
+            WindowState = WindowState.Maximized;
+        }
+    }
+
+    private void Window_StateChanged(object sender, EventArgs e)
+    {
+        // Remove MaxWidth/MaxHeight constraints whenever we leave Maximized state
+        // so the user can freely resize the window afterwards.
+        if (WindowState != WindowState.Maximized)
+        {
+            MaxWidth = double.PositiveInfinity;
+            MaxHeight = double.PositiveInfinity;
+        }
+
+        // Keep the maximize button icon in sync
+        if (btnMaximize != null)
+            btnMaximize.Content = WindowState == WindowState.Maximized ? "❐" : "□";
+    }
 
     private void btnClose_Click(object sender, RoutedEventArgs e)
         => Close();

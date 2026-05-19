@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 namespace LTControl.Views;
 
@@ -15,6 +16,7 @@ public partial class MainView : UserControl
     protected bool _IsScaning { get; set; } = false;
     private int _iconClickCount = 0;
     private DateTime _lastIconClick = DateTime.MinValue;
+    private DispatcherTimer? _toastTimer;
 
     public MainView()
     {
@@ -57,10 +59,15 @@ public partial class MainView : UserControl
         if (Dispatcher.CheckAccess())
         {
             SetScanWaiting(false);
+            ShowToast(LocalizationManager.Instance.Translate("扫描完成"));
         }
         else
         {
-            Dispatcher.BeginInvoke(() => SetScanWaiting(false));
+            Dispatcher.BeginInvoke(() =>
+            {
+                SetScanWaiting(false);
+                ShowToast(LocalizationManager.Instance.Translate("扫描完成"));
+            });
         }
     }
 
@@ -70,6 +77,20 @@ public partial class MainView : UserControl
         btnScan_icon.Visibility = scanWaiting ? Visibility.Collapsed : Visibility.Visible;
         btnScan_progs.Visibility = scanWaiting ? Visibility.Visible : Visibility.Collapsed;
         btnScan.IsEnabled = true;
+    }
+
+    private void ShowToast(string msg, int durationMs = 2500)
+    {
+        toastText.Text = msg;
+        toastBorder.Visibility = Visibility.Visible;
+        _toastTimer?.Stop();
+        _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(durationMs) };
+        _toastTimer.Tick += (s, e) =>
+        {
+            _toastTimer.Stop();
+            toastBorder.Visibility = Visibility.Collapsed;
+        };
+        _toastTimer.Start();
     }
 
     private void btnSetting_Click(object sender, RoutedEventArgs e)
@@ -108,17 +129,13 @@ public partial class MainView : UserControl
 
         try
         {
-            dataPanel.Visibility = Visibility.Visible;
-            dataPanel.panel_mask.Visibility = Visibility.Visible;
+            // Must initialize DB BEFORE making panel visible to prevent crash in IsVisibleChanged
             dataPanel.Data.IniteDataUI();
+            dataPanel.Visibility = Visibility.Visible;
         }
         catch (Exception ex)
         {
             Message.Show(ex.Message);
-        }
-        finally
-        {
-            dataPanel.panel_mask.Visibility = Visibility.Collapsed;
         }
     }
 

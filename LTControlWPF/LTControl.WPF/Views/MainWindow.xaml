@@ -10,12 +10,15 @@
         Title="LTControl"
         Icon="/Assets/icon.ico"
         Loaded="Window_Loaded"
-        Closing="Window_Closing">
+        Closing="Window_Closing"
+        StateChanged="Window_StateChanged"
+        MinWidth="800" MinHeight="500">
     <Window.Style>
         <Style TargetType="Window">
             <Setter Property="WindowChrome.WindowChrome">
                 <Setter.Value>
-                    <WindowChrome ResizeBorderThickness="4"
+                    <!-- ResizeBorderThickness=6 makes the drag edge wide enough to grab -->
+                    <WindowChrome ResizeBorderThickness="6"
                                   CaptionHeight="0"
                                   CornerRadius="0"
                                   GlassFrameThickness="0"/>
@@ -53,7 +56,7 @@
                 <Button Content="─" Click="btnMinimize_Click"
                         Background="Transparent" BorderThickness="0"
                         Foreground="Gray" Width="30"/>
-                <Button Content="□" Click="btnMaximize_Click"
+                <Button x:Name="btnMaximize" Content="□" Click="btnMaximize_Click"
                         Background="Transparent" BorderThickness="0"
                         Foreground="Gray" Width="30"/>
                 <Button Content="×" Click="btnClose_Click"

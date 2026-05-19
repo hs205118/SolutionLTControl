@@ -8,6 +8,7 @@
         WindowStyle="None"
         AllowsTransparency="True"
         Background="White"
+        ResizeMode="NoResize"
         Title="设置"
         Icon="/Assets/icon.ico"
         Closing="Window_Closing">
