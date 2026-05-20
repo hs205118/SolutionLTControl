@@ -52,7 +52,7 @@
                         <TabItem.Header>
                             <TextBlock Text="{Binding Loc[路径配置], Source={StaticResource vmb}}" FontSize="16"/>
                         </TabItem.Header>
-                        <GroupBox Style="{StaticResource CardGroupBox}" Margin="10">
+                        <GroupBox Style="{StaticResource CardGroupBox}" Margin="10" VerticalAlignment="Top">
                             <GroupBox.Header>
                                 <TextBlock Text="{Binding Loc[报表路径], Source={StaticResource vmb}}"/>
                             </GroupBox.Header>
@@ -89,7 +89,13 @@
                                       CellEditEnding="grdDevInfo_CellEditEnded"
                                       SelectionMode="Single"
                                       HeadersVisibility="All"
-                                      VerticalScrollBarVisibility="Auto">
+                                      VerticalScrollBarVisibility="Auto"
+                                      RowHeight="36" ColumnHeaderHeight="36">
+                                <DataGrid.CellStyle>
+                                    <Style TargetType="DataGridCell">
+                                        <Setter Property="Padding" Value="8,4"/>
+                                    </Style>
+                                </DataGrid.CellStyle>
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Width="200" IsReadOnly="True" Binding="{Binding DevName}">
                                         <DataGridTextColumn.Header>
@@ -170,7 +176,13 @@
                                       CanUserResizeColumns="True"
                                       CellEditEnding="grdDevInfo_CellEditEnded"
                                       SelectionMode="Single"
-                                      HeadersVisibility="All">
+                                      HeadersVisibility="All"
+                                      RowHeight="36" ColumnHeaderHeight="36">
+                                <DataGrid.CellStyle>
+                                    <Style TargetType="DataGridCell">
+                                        <Setter Property="Padding" Value="8,4"/>
+                                    </Style>
+                                </DataGrid.CellStyle>
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Width="200" IsReadOnly="True" Binding="{Binding DevName}">
                                         <DataGridTextColumn.Header>
@@ -247,7 +259,13 @@
                                           CellEditEnding="grdDevInfo_CellEditEnded"
                                           SelectionMode="Single"
                                           HeadersVisibility="All"
+                                          RowHeight="36" ColumnHeaderHeight="36"
                                           Margin="4">
+                                    <DataGrid.CellStyle>
+                                        <Style TargetType="DataGridCell">
+                                            <Setter Property="Padding" Value="8,4"/>
+                                        </Style>
+                                    </DataGrid.CellStyle>
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Width="3*" Binding="{Binding DevName}">
                                             <DataGridTextColumn.Header>
