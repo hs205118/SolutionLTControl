@@ -28,13 +28,13 @@
 
             <TextBlock Name="txtTitle"
                        Text="{Binding Loc[连接]}"
-                       FontSize="13" FontWeight="SemiBold"
+                       FontSize="15" FontWeight="SemiBold"
                        VerticalAlignment="Center"
                        HorizontalAlignment="Left"
                        Grid.Row="0" Margin="10,0,50,0"/>
 
             <StackPanel Grid.Row="1" Margin="20,10">
-                <TextBlock Name="txtMsg" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                <TextBlock Name="txtMsg" TextWrapping="Wrap" FontSize="13" Margin="0,0,0,10"/>
 
                 <Grid Margin="0,0,0,6">
                     <Grid.ColumnDefinitions>

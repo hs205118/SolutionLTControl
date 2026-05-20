@@ -12,30 +12,41 @@
     </UserControl.Resources>
     <Grid Margin="10">
         <Grid.RowDefinitions>
-            <RowDefinition Height="40"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <WrapPanel Grid.Row="0" Margin="10" VerticalAlignment="Center">
-            <DatePicker Name="dt_From" Margin="0,0,20,0" Width="130"
-                        SelectedDateFormat="Short"/>
-            <DatePicker Name="dt_To" Margin="0,0,20,0" Width="130"
-                        SelectedDateFormat="Short"/>
-            <TextBox Name="txtMain" Margin="0,0,20,0" Width="300"
-                     VerticalContentAlignment="Center"/>
-            <Button Name="btnQuery" Margin="0,0,10,0"
+        <WrapPanel Grid.Row="0" Margin="6,6,6,8" VerticalAlignment="Center">
+            <DatePicker Name="dt_From" Margin="0,0,10,0" Width="130" Height="28"
+                        VerticalAlignment="Center"
+                        SelectedDateFormat="Short" FontSize="13"/>
+            <DatePicker Name="dt_To" Margin="0,0,10,0" Width="130" Height="28"
+                        VerticalAlignment="Center"
+                        SelectedDateFormat="Short" FontSize="13"/>
+            <TextBox Name="txtMain" Margin="0,0,10,0" Width="280" Height="28"
+                     VerticalAlignment="Center" VerticalContentAlignment="Center"
+                     FontSize="13" Padding="6,0"/>
+            <Button Name="btnQuery" Margin="0,0,8,0" Height="28"
+                    VerticalAlignment="Center"
                     Style="{StaticResource SolidButtonSuccess}"
+                    Padding="14,0" FontSize="13"
                     Content="{Binding Loc[查询]}"
                     Click="btnQuery_Click"/>
-            <Button Name="btnReset" Margin="0,0,10,0"
+            <Button Name="btnReset" Margin="0,0,8,0" Height="28"
+                    VerticalAlignment="Center"
                     Style="{StaticResource SolidButtonSecondary}"
+                    Padding="14,0" FontSize="13"
                     Content="{Binding Loc[重置]}"
                     Click="btnReset_Click"/>
-            <Button Name="btnExport" Margin="0,0,10,0"
+            <Button Name="btnExport" Margin="0,0,8,0" Height="28"
+                    VerticalAlignment="Center"
                     Style="{StaticResource SolidButtonSecondary}"
+                    Padding="14,0" FontSize="13"
                     Content="{Binding Loc[导出]}"
                     Click="btnExport_Click"/>
-            <Button Name="btnManage" Margin="0,0,10,0"
+            <Button Name="btnManage" Margin="0,0,8,0" Height="28"
+                    VerticalAlignment="Center"
+                    Padding="14,0" FontSize="13"
                     Content="{Binding Loc[管理]}"
                     Click="btnManage_Click"/>
         </WrapPanel>

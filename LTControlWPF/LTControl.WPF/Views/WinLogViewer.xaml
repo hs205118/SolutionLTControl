@@ -19,5 +19,6 @@
              IsReadOnly="True"
              FontFamily="Consolas"
              FontSize="12"
+             Padding="8"
              VerticalScrollBarVisibility="Auto"/>
 </Window>
