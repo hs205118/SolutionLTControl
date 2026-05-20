@@ -37,7 +37,7 @@
                 </Grid.RowDefinitions>
 
                 <TextBlock Grid.Row="0" Text="{Binding Loc[单位编辑器]}"
-                           FontSize="18" VerticalAlignment="Center" Margin="6,0"/>
+                           FontSize="20" VerticalAlignment="Center" Margin="6,0"/>
 
                 <WrapPanel Grid.Row="1" VerticalAlignment="Center">
                     <Button Content="+" Name="btnAddUnit"
@@ -90,7 +90,7 @@
                         HorizontalAlignment="Right"
                         Name="btnClose" Click="btnClose_Click"
                         Style="{StaticResource SolidButtonSecondary}"
-                        Width="80"/>
+                        Padding="16,6" FontSize="14" Width="80"/>
             </Grid>
         </Grid>
     </Border>

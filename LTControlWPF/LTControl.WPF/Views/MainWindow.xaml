@@ -36,6 +36,8 @@
                     Background="Transparent"
                     BorderThickness="0"
                     Margin="0,0,170,0"
+                    Height="30"
+                    Padding="8,0"
                     Content="Language"
                     Click="LangButton_Click"
                     Panel.ZIndex="100"/>
@@ -47,6 +49,8 @@
                     BorderThickness="0"
                     Foreground="Gray"
                     Margin="0,0,130,0"
+                    Height="30"
+                    Width="40"
                     Click="btnHelp_Click"
                     Content="？"
                     Panel.ZIndex="100"/>
@@ -55,12 +59,12 @@
                         Orientation="Horizontal" Panel.ZIndex="100">
                 <Button Content="─" Click="btnMinimize_Click"
                         Background="Transparent" BorderThickness="0"
-                        Foreground="Gray" Width="30"/>
+                        Foreground="Gray" Width="40" Height="30"/>
                 <Button x:Name="btnMaximize" Content="□" Click="btnMaximize_Click"
                         Background="Transparent" BorderThickness="0"
-                        Foreground="Gray" Width="30"/>
+                        Foreground="Gray" Width="40" Height="30"/>
                 <Button Content="×" Click="btnClose_Click"
-                        Style="{StaticResource CloseButton}" Width="30"/>
+                        Style="{StaticResource CloseButton}" Width="40" Height="30"/>
             </StackPanel>
 
             <views:MainView Margin="0,30,0,0" x:Name="mainView"/>

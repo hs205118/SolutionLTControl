@@ -221,6 +221,12 @@
         </Setter>
     </Style>
 
+    <!-- Default TextBox style -->
+    <Style TargetType="TextBox">
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Padding" Value="6,0"/>
+    </Style>
+
     <!-- DataGrid base style -->
     <Style TargetType="DataGrid">
         <Setter Property="BorderBrush" Value="#CCCCCC"/>
@@ -231,6 +237,7 @@
         <Setter Property="AlternatingRowBackground" Value="#F9F9F9"/>
         <Setter Property="ColumnHeaderHeight" Value="32"/>
         <Setter Property="RowHeight" Value="28"/>
+        <Setter Property="FontSize" Value="13"/>
     </Style>
 
     <!-- Status indicator small badge -->
