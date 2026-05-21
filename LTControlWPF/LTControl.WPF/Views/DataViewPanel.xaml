@@ -46,6 +46,7 @@
                     Click="btnExport_Click"/>
             <Button Name="btnManage" Margin="0,0,8,0" Height="28"
                     VerticalAlignment="Center"
+                    Style="{StaticResource SolidButtonSecondary}"
                     Padding="14,0" FontSize="13"
                     Content="{Binding Loc[管理]}"
                     Click="btnManage_Click"/>
