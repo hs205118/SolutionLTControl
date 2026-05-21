@@ -17,7 +17,6 @@
         <Style TargetType="Window">
             <Setter Property="WindowChrome.WindowChrome">
                 <Setter.Value>
-                    <!-- ResizeBorderThickness=6 makes the drag edge wide enough to grab -->
                     <WindowChrome ResizeBorderThickness="6"
                                   CaptionHeight="0"
                                   CornerRadius="0"
@@ -26,13 +25,24 @@
             </Setter>
         </Style>
     </Window.Style>
-    <Border Name="panelBack" Background="#CCFFFFFF" MouseLeftButtonDown="Panel_MouseDown">
-        <Grid Margin="0,0,0,4">
+    <Border Name="panelBack" Background="{StaticResource WindowBgBrush}"
+            MouseLeftButtonDown="Panel_MouseDown"
+            CornerRadius="0">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="12" Opacity="0.15" ShadowDepth="3" Color="#000000"/>
+        </Border.Effect>
+        <Grid Margin="0,0,0,0">
+            <!-- Title bar background -->
+            <Border Height="30" VerticalAlignment="Top"
+                    Background="{StaticResource CardBgBrush}"
+                    BorderBrush="{StaticResource Gray200}"
+                    BorderThickness="0,0,0,1"/>
+
             <!-- Language button -->
             <Button x:Name="LangButton"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Top"
-                    Foreground="Gray"
+                    Foreground="{StaticResource Gray500}"
                     Background="Transparent"
                     BorderThickness="0"
                     Margin="0,0,170,0"
@@ -40,31 +50,33 @@
                     Padding="8,0"
                     Content="Language"
                     Click="LangButton_Click"
-                    Panel.ZIndex="100"/>
+                    Panel.ZIndex="100"
+                    FontSize="12" Cursor="Hand"/>
+
             <!-- Help button -->
             <Button x:Name="btnHelp"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Top"
                     Background="Transparent"
                     BorderThickness="0"
-                    Foreground="Gray"
+                    Foreground="{StaticResource Gray500}"
                     Margin="0,0,130,0"
                     Height="30"
                     Width="40"
                     Click="btnHelp_Click"
                     Content="？"
-                    Panel.ZIndex="100"/>
-            <!-- Minimize/Maximize/Close standard buttons -->
+                    Panel.ZIndex="100"
+                    FontSize="14" Cursor="Hand"/>
+
+            <!-- Minimize / Maximize / Close -->
             <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top"
                         Orientation="Horizontal" Panel.ZIndex="100">
                 <Button Content="─" Click="btnMinimize_Click"
-                        Background="Transparent" BorderThickness="0"
-                        Foreground="Gray" Width="40" Height="30"/>
+                        Style="{StaticResource TitleBarButton}"/>
                 <Button x:Name="btnMaximize" Content="□" Click="btnMaximize_Click"
-                        Background="Transparent" BorderThickness="0"
-                        Foreground="Gray" Width="40" Height="30"/>
+                        Style="{StaticResource TitleBarButton}"/>
                 <Button Content="×" Click="btnClose_Click"
-                        Style="{StaticResource CloseButton}" Width="40" Height="30"/>
+                        Style="{StaticResource CloseButton}"/>
             </StackPanel>
 
             <views:MainView Margin="0,30,0,0" x:Name="mainView"/>
