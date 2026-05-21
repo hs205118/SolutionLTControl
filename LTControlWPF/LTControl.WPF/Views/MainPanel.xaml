@@ -62,7 +62,7 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type vm:ShowValueModel}">
-                                        <Border Margin="4" BorderBrush="Gray" BorderThickness="1" Padding="4">
+                                        <Border Margin="4" BorderBrush="#CCCCCC" BorderThickness="1" Padding="6">
                                             <Viewbox Stretch="Uniform">
                                                 <Grid Width="400" Height="300">
                                                     <Grid.RowDefinitions>
@@ -188,7 +188,7 @@
                 </Grid.RowDefinitions>
                 <!-- Header columns -->
                 <DataGrid Grid.Row="0" Name="xx"
-                          BorderBrush="Gray" BorderThickness="1"
+                          BorderBrush="#CCCCCC" BorderThickness="1"
                           AutoGenerateColumns="False"
                           HeadersVisibility="Column"
                           CanUserReorderColumns="True"
@@ -225,7 +225,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Margin="2" BorderBrush="Gray" BorderThickness="1">
+                            <Border Margin="4" BorderBrush="#CCCCCC" BorderThickness="1">
                                 <ScrollViewer>
                                     <Grid>
                                         <Grid.RowDefinitions>
@@ -234,14 +234,14 @@
                                         </Grid.RowDefinitions>
                                         <TextBlock Grid.Row="0" Text="{Binding GroupName}" FontWeight="Bold" FontSize="14" Margin="2,5"/>
                                         <DataGrid Grid.Row="1" Name="gridData"
-                                                  BorderBrush="Gray" BorderThickness="1"
+                                                  BorderBrush="#CCCCCC" BorderThickness="1"
                                                   AutoGenerateColumns="False"
                                                   ItemsSource="{Binding Items}"
                                                   IsReadOnly="True"
                                                   CanUserReorderColumns="True"
                                                   CanUserResizeColumns="True"
                                                   HeadersVisibility="None"
-                                                  GridLinesVisibility="All"
+                                                  GridLinesVisibility="Horizontal"
                                                   Margin="0,5">
                                             <DataGrid.Columns>
                                                 <DataGridTextColumn Width="*" Binding="{Binding Stime, StringFormat=HH:mm:ss}"/>
@@ -304,7 +304,8 @@
 
                 <Button Name="btnUpdateScend" Click="btnUpdateScend_Click"
                         Content="{Binding Loc[更新], Source={StaticResource vmb}}"
-                        Margin="4,0" Padding="6,2"/>
+                        Style="{StaticResource SolidButtonSecondary}"
+                        Margin="4,0" Padding="8,2"/>
             </WrapPanel>
         </Grid>
     </Grid>
