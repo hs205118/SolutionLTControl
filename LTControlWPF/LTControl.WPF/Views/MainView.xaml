@@ -6,6 +6,7 @@
              xmlns:views="clr-namespace:LTControl.Views">
     <UserControl.Resources>
         <vmb:BaseModel x:Key="vmb"/>
+        <DropShadowEffect x:Key="SidebarShadow" BlurRadius="6" Opacity="0.1" ShadowDepth="2" Color="#000000"/>
     </UserControl.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
@@ -14,36 +15,44 @@
         </Grid.ColumnDefinitions>
 
         <!-- Nav sidebar -->
-        <StackPanel Grid.Column="0" Background="#88EAEDE9" Margin="0,-30,0,-5">
-            <Image Name="imgIcon" Source="{Binding Icon}" Margin="25,60,25,40" Cursor="Hand"
-                   MouseLeftButtonDown="imgIcon_PointerPressed"/>
+        <Border Grid.Column="0" Background="{StaticResource NavBackgroundBrush}"
+                Margin="0,-30,0,-5"
+                BorderBrush="{StaticResource Gray200}"
+                BorderThickness="0,0,1,0"
+                Effect="{StaticResource SidebarShadow}">
+            <StackPanel>
+                <Image Name="imgIcon" Source="{Binding Icon}"
+                       Margin="25,60,25,40"
+                       Cursor="Hand"
+                       MouseLeftButtonDown="imgIcon_PointerPressed"/>
 
-            <Button Margin="20,0,20,0" Style="{StaticResource NavButton}"
-                    Name="btnMain" Click="btnMain_Click">
-                <Image Source="/Assets/home_g.png"/>
-            </Button>
+                <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
+                        Name="btnMain" Click="btnMain_Click">
+                    <Image Source="/Assets/home_g.png"/>
+                </Button>
 
-            <Button Margin="20,0,20,0" Style="{StaticResource NavButton}"
-                    Name="btnScan" Click="btnScan_Click">
-                <Grid>
-                    <Image Name="btnScan_icon" Source="/Assets/caputre_g.png"/>
-                    <ProgressBar Name="btnScan_progs"
-                                 IsIndeterminate="True"
-                                 Width="20" Height="20"
-                                 Visibility="Collapsed"/>
-                </Grid>
-            </Button>
+                <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
+                        Name="btnScan" Click="btnScan_Click">
+                    <Grid>
+                        <Image Name="btnScan_icon" Source="/Assets/caputre_g.png"/>
+                        <ProgressBar Name="btnScan_progs"
+                                     IsIndeterminate="True"
+                                     Width="20" Height="20"
+                                     Visibility="Collapsed"/>
+                    </Grid>
+                </Button>
 
-            <Button Margin="20,0,20,0" Style="{StaticResource NavButton}"
-                    Name="btnData" Click="btnData_Click">
-                <Image Source="/Assets/history_g.png"/>
-            </Button>
+                <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
+                        Name="btnData" Click="btnData_Click">
+                    <Image Source="/Assets/history_g.png"/>
+                </Button>
 
-            <Button Margin="20,0,20,0" Style="{StaticResource NavButton}"
-                    Name="btnSetting" Click="btnSetting_Click">
-                <Image Source="/Assets/setting_g.png"/>
-            </Button>
-        </StackPanel>
+                <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
+                        Name="btnSetting" Click="btnSetting_Click">
+                    <Image Source="/Assets/setting_g.png"/>
+                </Button>
+            </StackPanel>
+        </Border>
 
         <!-- Main content area -->
         <Grid Name="grdMain" Grid.Column="1">
@@ -52,19 +61,29 @@
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <WrapPanel Grid.Row="0" Orientation="Vertical" VerticalAlignment="Bottom" Margin="20,0,0,0">
-                <TextBlock Text="{Binding Loc[主标题], Source={StaticResource vmb}}" FontSize="20"/>
-                <TextBlock Text="{Binding Loc[子标题], Source={StaticResource vmb}}" FontWeight="Bold" Foreground="LightGray"/>
-            </WrapPanel>
+            <!-- Header area -->
+            <Border Grid.Row="0"
+                    Background="{StaticResource CardBgBrush}"
+                    BorderBrush="{StaticResource Gray200}"
+                    BorderThickness="0,0,0,1">
+                <WrapPanel Orientation="Vertical" VerticalAlignment="Bottom" Margin="24,0,0,12">
+                    <TextBlock Text="{Binding Loc[主标题], Source={StaticResource vmb}}"
+                               FontSize="22" FontWeight="SemiBold"
+                               Foreground="{StaticResource Gray800}"/>
+                    <TextBlock Text="{Binding Loc[子标题], Source={StaticResource vmb}}"
+                               FontSize="13"
+                               Foreground="{StaticResource Gray400}"/>
+                </WrapPanel>
+            </Border>
 
             <views:MainPanel Grid.Row="1" x:Name="mainPanel"/>
             <views:DataViewPanel Grid.Row="1" x:Name="dataPanel" Visibility="Collapsed"/>
 
             <!-- Toast notification overlay -->
             <Border Name="toastBorder" Grid.Row="0" Grid.RowSpan="2"
-                    Background="#CC2C2C2C" CornerRadius="6" Padding="16,8"
+                    Background="#D91F2937" CornerRadius="8" Padding="18,10"
                     HorizontalAlignment="Center" VerticalAlignment="Top"
-                    Margin="0,50,0,0" Panel.ZIndex="100"
+                    Margin="0,56,0,0" Panel.ZIndex="100"
                     Visibility="Collapsed">
                 <TextBlock Name="toastText" Foreground="White" FontSize="14"/>
             </Border>

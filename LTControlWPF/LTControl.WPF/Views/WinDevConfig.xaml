@@ -7,7 +7,7 @@
         WindowStartupLocation="CenterOwner"
         WindowStyle="None"
         AllowsTransparency="True"
-        Background="White"
+        Background="Transparent"
         ResizeMode="NoResize"
         Title="单位编辑器">
     <Window.DataContext>
@@ -16,12 +16,17 @@
     <Window.Resources>
         <cvrt:DemHexCvrt x:Key="d2hCtr"/>
     </Window.Resources>
-    <Border BorderBrush="#CCCCCC" BorderThickness="1" CornerRadius="4">
+    <Border BorderBrush="{StaticResource Gray200}" BorderThickness="1" CornerRadius="8" Background="{StaticResource CardBgBrush}">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="12" Opacity="0.15" ShadowDepth="3" Color="#000000"/>
+        </Border.Effect>
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="30"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
+
+            <Border Height="30" VerticalAlignment="Top" Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource Gray200}" BorderThickness="0,0,0,1"/>
 
             <Button HorizontalAlignment="Right"
                     Click="btnClose_Click"
@@ -37,7 +42,7 @@
                 </Grid.RowDefinitions>
 
                 <TextBlock Grid.Row="0" Text="{Binding Loc[单位编辑器]}"
-                           FontSize="20" VerticalAlignment="Center" Margin="6,0"/>
+                           FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource Gray800}" VerticalAlignment="Center" Margin="6,0"/>
 
                 <WrapPanel Grid.Row="1" VerticalAlignment="Center">
                     <Button Content="+" Name="btnAddUnit"
@@ -45,13 +50,13 @@
                             Padding="8,4" Margin="20,0,0,0"
                             Click="btnAddUnit_Click"/>
                     <Button Content="x" Name="btnDelUnit"
-                            Background="#F44336" Foreground="White" BorderThickness="0"
+                            Style="{StaticResource SolidButtonDanger}"
                             Padding="8,4" Margin="8,0,0,0"
                             Click="btnDelUnit_Click"/>
                 </WrapPanel>
 
                 <DataGrid Name="grdUnitInfo" Grid.Row="2"
-                          BorderThickness="1" BorderBrush="Gray"
+                          BorderThickness="1" BorderBrush="{StaticResource Gray200}"
                           AutoGenerateColumns="False"
                           CanUserAddRows="False"
                           SelectionMode="Single"

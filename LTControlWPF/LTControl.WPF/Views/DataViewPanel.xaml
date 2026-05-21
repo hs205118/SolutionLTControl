@@ -10,94 +10,98 @@
     <UserControl.Resources>
         <vm:BaseModel x:Key="vmb"/>
     </UserControl.Resources>
-    <Grid Margin="10">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
+    <Border Background="{StaticResource CardBgBrush}"
+            BorderBrush="{StaticResource Gray200}" BorderThickness="1" CornerRadius="8"
+            Padding="4">
+        <Grid Margin="10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
 
-        <WrapPanel Grid.Row="0" Margin="6,6,6,8" VerticalAlignment="Center">
-            <DatePicker Name="dt_From" Margin="0,0,10,0" Width="130" Height="28"
+            <WrapPanel Grid.Row="0" Margin="6,6,6,8" VerticalAlignment="Center">
+                <DatePicker Name="dt_From" Margin="0,0,10,0" Width="130" Height="30"
+                            VerticalAlignment="Center"
+                            SelectedDateFormat="Short" FontSize="13"/>
+                <DatePicker Name="dt_To" Margin="0,0,10,0" Width="130" Height="30"
+                            VerticalAlignment="Center"
+                            SelectedDateFormat="Short" FontSize="13"/>
+                <TextBox Name="txtMain" Margin="0,0,10,0" Width="280" Height="30"
+                         VerticalAlignment="Center" VerticalContentAlignment="Center"
+                         FontSize="13" Padding="6,0"/>
+                <Button Name="btnQuery" Margin="0,0,8,0" Height="30"
                         VerticalAlignment="Center"
-                        SelectedDateFormat="Short" FontSize="13"/>
-            <DatePicker Name="dt_To" Margin="0,0,10,0" Width="130" Height="28"
+                        Style="{StaticResource SolidButtonSuccess}"
+                        Padding="14,0" FontSize="13"
+                        Content="{Binding Loc[查询]}"
+                        Click="btnQuery_Click"/>
+                <Button Name="btnReset" Margin="0,0,8,0" Height="30"
                         VerticalAlignment="Center"
-                        SelectedDateFormat="Short" FontSize="13"/>
-            <TextBox Name="txtMain" Margin="0,0,10,0" Width="280" Height="28"
-                     VerticalAlignment="Center" VerticalContentAlignment="Center"
-                     FontSize="13" Padding="6,0"/>
-            <Button Name="btnQuery" Margin="0,0,8,0" Height="28"
-                    VerticalAlignment="Center"
-                    Style="{StaticResource SolidButtonSuccess}"
-                    Padding="14,0" FontSize="13"
-                    Content="{Binding Loc[查询]}"
-                    Click="btnQuery_Click"/>
-            <Button Name="btnReset" Margin="0,0,8,0" Height="28"
-                    VerticalAlignment="Center"
-                    Style="{StaticResource SolidButtonSecondary}"
-                    Padding="14,0" FontSize="13"
-                    Content="{Binding Loc[重置]}"
-                    Click="btnReset_Click"/>
-            <Button Name="btnExport" Margin="0,0,8,0" Height="28"
-                    VerticalAlignment="Center"
-                    Style="{StaticResource SolidButtonSecondary}"
-                    Padding="14,0" FontSize="13"
-                    Content="{Binding Loc[导出]}"
-                    Click="btnExport_Click"/>
-            <Button Name="btnManage" Margin="0,0,8,0" Height="28"
-                    VerticalAlignment="Center"
-                    Style="{StaticResource SolidButtonSecondary}"
-                    Padding="14,0" FontSize="13"
-                    Content="{Binding Loc[管理]}"
-                    Click="btnManage_Click"/>
-        </WrapPanel>
+                        Style="{StaticResource SolidButtonSecondary}"
+                        Padding="14,0" FontSize="13"
+                        Content="{Binding Loc[重置]}"
+                        Click="btnReset_Click"/>
+                <Button Name="btnExport" Margin="0,0,8,0" Height="30"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource SolidButtonSecondary}"
+                        Padding="14,0" FontSize="13"
+                        Content="{Binding Loc[导出]}"
+                        Click="btnExport_Click"/>
+                <Button Name="btnManage" Margin="0,0,8,0" Height="30"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource SolidButtonSecondary}"
+                        Padding="14,0" FontSize="13"
+                        Content="{Binding Loc[管理]}"
+                        Click="btnManage_Click"/>
+            </WrapPanel>
 
-        <Grid Grid.Row="1">
-            <DataGrid IsReadOnly="True"
-                      CanUserReorderColumns="True"
-                      CanUserResizeColumns="True"
-                      CanUserSortColumns="False"
-                      HeadersVisibility="All"
-                      AutoGenerateColumns="False"
-                      ItemsSource="{Binding GridData}"
-                      BorderThickness="0">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Width="1.5*" Binding="{Binding CreateTime}">
-                        <DataGridTextColumn.Header>
-                            <TextBlock Text="{Binding Loc[生成时间], Source={StaticResource vmb}}"/>
-                        </DataGridTextColumn.Header>
-                    </DataGridTextColumn>
-                    <DataGridTextColumn Width="*" Binding="{Binding Value}">
-                        <DataGridTextColumn.Header>
-                            <TextBlock Text="{Binding Loc[值], Source={StaticResource vmb}}"/>
-                        </DataGridTextColumn.Header>
-                    </DataGridTextColumn>
-                    <DataGridTextColumn Width="*" Binding="{Binding Material}">
-                        <DataGridTextColumn.Header>
-                            <TextBlock Text="{Binding Loc[材料], Source={StaticResource vmb}}"/>
-                        </DataGridTextColumn.Header>
-                    </DataGridTextColumn>
-                    <DataGridTextColumn Width="*" Binding="{Binding UnitName}">
-                        <DataGridTextColumn.Header>
-                            <TextBlock Text="{Binding Loc[单位], Source={StaticResource vmb}}"/>
-                        </DataGridTextColumn.Header>
-                    </DataGridTextColumn>
-                </DataGrid.Columns>
-            </DataGrid>
+            <Grid Grid.Row="1">
+                <DataGrid IsReadOnly="True"
+                          CanUserReorderColumns="True"
+                          CanUserResizeColumns="True"
+                          CanUserSortColumns="False"
+                          HeadersVisibility="All"
+                          AutoGenerateColumns="False"
+                          ItemsSource="{Binding GridData}"
+                          BorderThickness="0">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Width="1.5*" Binding="{Binding CreateTime}">
+                            <DataGridTextColumn.Header>
+                                <TextBlock Text="{Binding Loc[生成时间], Source={StaticResource vmb}}"/>
+                            </DataGridTextColumn.Header>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Width="*" Binding="{Binding Value}">
+                            <DataGridTextColumn.Header>
+                                <TextBlock Text="{Binding Loc[值], Source={StaticResource vmb}}"/>
+                            </DataGridTextColumn.Header>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Width="*" Binding="{Binding Material}">
+                            <DataGridTextColumn.Header>
+                                <TextBlock Text="{Binding Loc[材料], Source={StaticResource vmb}}"/>
+                            </DataGridTextColumn.Header>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Width="*" Binding="{Binding UnitName}">
+                            <DataGridTextColumn.Header>
+                                <TextBlock Text="{Binding Loc[单位], Source={StaticResource vmb}}"/>
+                            </DataGridTextColumn.Header>
+                        </DataGridTextColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
 
-            <Border Name="panel_mask" Background="#99AAAAAA" Visibility="Collapsed">
-                <ProgressBar Width="100" IsIndeterminate="True"
-                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Border Name="panel_mask" Background="#CCF3F4F6" Visibility="Collapsed">
+                    <ProgressBar Width="100" IsIndeterminate="True"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+            </Grid>
+
+            <!-- Toast notification overlay -->
+            <Border Name="toastBorder" Grid.Row="0" Grid.RowSpan="2"
+                    Background="#D91F2937" CornerRadius="8" Padding="16,8"
+                    HorizontalAlignment="Center" VerticalAlignment="Top"
+                    Margin="0,50,0,0" Panel.ZIndex="100"
+                    Visibility="Collapsed">
+                <TextBlock Name="toastText" Foreground="White" FontSize="14"/>
             </Border>
         </Grid>
-
-        <!-- Toast notification overlay -->
-        <Border Name="toastBorder" Grid.Row="0" Grid.RowSpan="2"
-                Background="#CC2C2C2C" CornerRadius="6" Padding="16,8"
-                HorizontalAlignment="Center" VerticalAlignment="Top"
-                Margin="0,50,0,0" Panel.ZIndex="100"
-                Visibility="Collapsed">
-            <TextBlock Name="toastText" Foreground="White" FontSize="14"/>
-        </Border>
-    </Grid>
+    </Border>
 </UserControl>
