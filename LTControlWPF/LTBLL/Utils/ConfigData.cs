@@ -24,7 +24,7 @@ namespace LTBLL.Utils
         public LanguageItem CurrLanguage = new LanguageItem()
         {
             Code = "",
-            DisplayName = "中文"
+            DisplayName = "简体中文"
         };
         #endregion
 

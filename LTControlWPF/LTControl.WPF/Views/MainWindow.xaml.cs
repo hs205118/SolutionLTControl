@@ -20,6 +20,8 @@ public partial class MainWindow : Window
 {
     public static MainWindow? Instance { get; private set; }
 
+    private bool _syncingLanguage;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -29,19 +31,17 @@ public partial class MainWindow : Window
         {
             var vDataModel = new MainModel((LanguageItem curLanguageItem) =>
             {
-                LangButton.Content = curLanguageItem.DisplayName;
                 Config.Cfg.CurrLanguage = curLanguageItem;
                 Config.ConfigAll();
                 App.ApplyLanguageToOpenWindows();
+                SyncLanguageComboSelection();
             });
             vDataModel.LanguageItems = new ObservableCollection<LanguageItem>();
             LocalizationManager.Instance.LoadLanguageList(vDataModel.LanguageItems);
             EnsureCurrentLanguage(vDataModel.LanguageItems);
             DataContext = vDataModel;
 
-            // Load default language
             LocalizationManager.Instance.LoadLanguageAsync(Config.Cfg.CurrLanguage);
-            LangButton.Content = Config.Cfg.CurrLanguage.DisplayName;
         }
         catch (Exception ex)
         {
@@ -73,27 +73,43 @@ public partial class MainWindow : Window
         }
     }
 
-    private void LangButton_Click(object sender, RoutedEventArgs e)
+    private void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        var vm = DataContext as MainModel;
-        if (vm == null) return;
+        if (DataContext is not MainModel vm)
+            return;
 
-        var menu = new ContextMenu();
         var culture = CultureInfo.InstalledUICulture;
-        foreach (var item in vm.LanguageItems)
-        {
-            if ("zh" != culture.TwoLetterISOLanguageName && item.Code == "zh")
-                continue;
-            var menuItem = new MenuItem
-            {
-                Header = item.DisplayName,
-                Command = vm.SelectLanguageCommand,
-                CommandParameter = item
-            };
-            menu.Items.Add(menuItem);
-        }
-        menu.PlacementTarget = LangButton;
-        menu.IsOpen = true;
+        LangCombo.ItemsSource = vm.LanguageItems
+            .Where(item => culture.TwoLetterISOLanguageName == "zh" || item.Code != "zh")
+            .ToList();
+        SyncLanguageComboSelection();
+    }
+
+    private void SyncLanguageComboSelection()
+    {
+        if (LangCombo.ItemsSource == null)
+            return;
+
+        _syncingLanguage = true;
+        var items = LangCombo.ItemsSource.Cast<LanguageItem>();
+        var selected = items.FirstOrDefault(s => s.Code == Config.Cfg.CurrLanguage.Code)
+                       ?? items.FirstOrDefault();
+        LangCombo.SelectedItem = selected;
+        _syncingLanguage = false;
+    }
+
+    private void LangCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingLanguage || LangCombo.SelectedItem is not LanguageItem item)
+            return;
+
+        if (DataContext is not MainModel vm)
+            return;
+
+        if (Config.Cfg.CurrLanguage.Code == item.Code)
+            return;
+
+        vm.SelectLanguageCommand.Execute(item);
     }
 
     private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
@@ -102,8 +118,6 @@ public partial class MainWindow : Window
         LogWriter.StopRecoder();
         Config.ConfigAll();
     }
-
-    private void Window_Loaded(object sender, RoutedEventArgs e) { }
 
     public void SetBackGround()
     {
@@ -138,7 +152,8 @@ public partial class MainWindow : Window
             }
             else
             {
-                Message.Show(Config.HelpPdfFile + " no file found");
+                Message.Show(
+                    LocalizationManager.Instance.Translate("帮助文件不存在") + ": " + Config.HelpPdfFile);
             }
         }
         catch (Exception ex)
@@ -182,8 +197,6 @@ public partial class MainWindow : Window
         }
         else
         {
-            // Constrain to work area so the window doesn't cover the taskbar.
-            // This is required for WindowStyle=None + AllowsTransparency=True windows.
             var workArea = SystemParameters.WorkArea;
             MaxWidth = workArea.Width;
             MaxHeight = workArea.Height;
@@ -193,15 +206,12 @@ public partial class MainWindow : Window
 
     private void Window_StateChanged(object sender, EventArgs e)
     {
-        // Remove MaxWidth/MaxHeight constraints whenever we leave Maximized state
-        // so the user can freely resize the window afterwards.
         if (WindowState != WindowState.Maximized)
         {
             MaxWidth = double.PositiveInfinity;
             MaxHeight = double.PositiveInfinity;
         }
 
-        // Keep the maximize button icon in sync
         if (btnMaximize != null)
             btnMaximize.Content = WindowState == WindowState.Maximized ? "❐" : "□";
     }

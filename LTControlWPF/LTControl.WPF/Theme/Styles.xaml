@@ -290,6 +290,23 @@
     </Style>
 
     <!-- ================================================================
+         Title bar language ComboBox (dropdown arrow visible)
+         ================================================================ -->
+    <Style x:Key="TitleBarComboBox" TargetType="ComboBox">
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="MinWidth" Value="130"/>
+        <Setter Property="MaxWidth" Value="200"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{StaticResource Gray600}"/>
+        <Setter Property="Background" Value="{StaticResource CardBgBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Gray300}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="8,2,4,2"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+
+    <!-- ================================================================
          Window title bar button (min/max)
          ================================================================ -->
     <Style x:Key="TitleBarButton" TargetType="Button">

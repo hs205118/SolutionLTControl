@@ -35,9 +35,15 @@
             </Grid.RowDefinitions>
 
             <WrapPanel Grid.Row="0" Margin="6,6,6,8" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Loc[开始时间], Source={StaticResource vmb}}"
+                           VerticalAlignment="Center" Margin="0,0,6,0" FontSize="13"
+                           Foreground="{StaticResource Gray600}"/>
                 <DatePicker Name="dt_From" Margin="0,0,10,0" Width="130" Height="30"
                             VerticalAlignment="Center"
                             SelectedDateFormat="Short" FontSize="13"/>
+                <TextBlock Text="{Binding Loc[结束时间], Source={StaticResource vmb}}"
+                           VerticalAlignment="Center" Margin="0,0,6,0" FontSize="13"
+                           Foreground="{StaticResource Gray600}"/>
                 <DatePicker Name="dt_To" Margin="0,0,10,0" Width="130" Height="30"
                             VerticalAlignment="Center"
                             SelectedDateFormat="Short" FontSize="13"/>

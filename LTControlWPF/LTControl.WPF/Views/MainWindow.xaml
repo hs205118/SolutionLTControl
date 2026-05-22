@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:LTControl.ViewModels"
         xmlns:views="clr-namespace:LTControl.Views"
+        xmlns:loc="clr-namespace:LTControl.Localization"
         Width="1200" Height="700"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
@@ -38,20 +39,15 @@
                     BorderBrush="{StaticResource Gray200}"
                     BorderThickness="0,0,0,1"/>
 
-            <!-- Language button -->
-            <Button x:Name="LangButton"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Top"
-                    Foreground="{StaticResource Gray500}"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    Margin="0,0,170,0"
-                    Height="30"
-                    Padding="8,0"
-                    Content="Language"
-                    Click="LangButton_Click"
-                    Panel.ZIndex="100"
-                    FontSize="12" Cursor="Hand"/>
+            <!-- Language selector -->
+            <ComboBox x:Name="LangCombo"
+                      HorizontalAlignment="Right"
+                      VerticalAlignment="Top"
+                      Margin="0,3,170,0"
+                      Panel.ZIndex="100"
+                      Style="{StaticResource TitleBarComboBox}"
+                      DisplayMemberPath="DisplayName"
+                      SelectionChanged="LangCombo_SelectionChanged"/>
 
             <!-- Help button -->
             <Button x:Name="btnHelp"
@@ -64,6 +60,7 @@
                     Height="30"
                     Width="40"
                     Click="btnHelp_Click"
+                    loc:LocToolTip.Key="提示_打开帮助"
                     Content="？"
                     Panel.ZIndex="100"
                     FontSize="14" Cursor="Hand"/>
@@ -72,10 +69,13 @@
             <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top"
                         Orientation="Horizontal" Panel.ZIndex="100">
                 <Button Content="─" Click="btnMinimize_Click"
+                        loc:LocToolTip.Key="提示_最小化"
                         Style="{StaticResource TitleBarButton}"/>
                 <Button x:Name="btnMaximize" Content="□" Click="btnMaximize_Click"
+                        loc:LocToolTip.Key="提示_最大化"
                         Style="{StaticResource TitleBarButton}"/>
                 <Button Content="×" Click="btnClose_Click"
+                        loc:LocToolTip.Key="提示_关闭窗口"
                         Style="{StaticResource CloseButton}"/>
             </StackPanel>
 

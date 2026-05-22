@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:LTBLL;assembly=LTBLL"
         xmlns:cvrt="clr-namespace:LTControl.Cvrt"
+        xmlns:loc="clr-namespace:LTControl.Localization"
         Width="600" Height="450"
         WindowStartupLocation="CenterOwner"
         WindowStyle="None"
@@ -15,6 +16,7 @@
     </Window.DataContext>
     <Window.Resources>
         <cvrt:DemHexCvrt x:Key="d2hCtr"/>
+        <vm:BaseModel x:Key="vmb"/>
     </Window.Resources>
     <Border BorderBrush="{StaticResource Gray200}" BorderThickness="1" CornerRadius="8" Background="{StaticResource CardBgBrush}">
         <Border.Effect>
@@ -31,6 +33,7 @@
             <Button HorizontalAlignment="Right"
                     Click="btnClose_Click"
                     Style="{StaticResource CloseButton}"
+                    loc:LocToolTip.Key="提示_关闭对话框"
                     Content="×"/>
 
             <Grid Grid.Row="1" Margin="10">
@@ -48,10 +51,12 @@
                     <Button Content="+" Name="btnAddUnit"
                             Style="{StaticResource SolidButtonSuccess}"
                             Padding="8,4" Margin="20,0,0,0"
+                            loc:LocToolTip.Key="提示_添加单位"
                             Click="btnAddUnit_Click"/>
                     <Button Content="x" Name="btnDelUnit"
                             Style="{StaticResource SolidButtonDanger}"
                             Padding="8,4" Margin="8,0,0,0"
+                            loc:LocToolTip.Key="提示_删除单位"
                             Click="btnDelUnit_Click"/>
                 </WrapPanel>
 

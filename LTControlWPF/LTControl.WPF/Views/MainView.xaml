@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:LTControl.ViewModels"
              xmlns:vmb="clr-namespace:LTBLL;assembly=LTBLL"
-             xmlns:views="clr-namespace:LTControl.Views">
+             xmlns:views="clr-namespace:LTControl.Views"
+             xmlns:loc="clr-namespace:LTControl.Localization">
     <UserControl.Resources>
         <vmb:BaseModel x:Key="vmb"/>
         <DropShadowEffect x:Key="SidebarShadow" BlurRadius="6" Opacity="0.1" ShadowDepth="2" Color="#000000"/>
@@ -24,15 +25,18 @@
                 <Image Name="imgIcon" Source="{Binding Icon}"
                        Margin="25,60,25,40"
                        Cursor="Hand"
+                       loc:LocToolTip.Key="提示_应用徽标"
                        MouseLeftButtonDown="imgIcon_PointerPressed"/>
 
                 <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
-                        Name="btnMain" Click="btnMain_Click">
+                        Name="btnMain" Click="btnMain_Click"
+                        loc:LocToolTip.Key="提示_主页">
                     <Image Source="/Assets/home_g.png"/>
                 </Button>
 
                 <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
-                        Name="btnScan" Click="btnScan_Click">
+                        Name="btnScan" Click="btnScan_Click"
+                        loc:LocToolTip.Key="提示_扫描设备">
                     <Grid>
                         <Image Name="btnScan_icon" Source="/Assets/caputre_g.png"/>
                         <ProgressBar Name="btnScan_progs"
@@ -43,12 +47,14 @@
                 </Button>
 
                 <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
-                        Name="btnData" Click="btnData_Click">
+                        Name="btnData" Click="btnData_Click"
+                        loc:LocToolTip.Key="提示_历史数据">
                     <Image Source="/Assets/history_g.png"/>
                 </Button>
 
                 <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
-                        Name="btnSetting" Click="btnSetting_Click">
+                        Name="btnSetting" Click="btnSetting_Click"
+                        loc:LocToolTip.Key="提示_系统设置">
                     <Image Source="/Assets/setting_g.png"/>
                 </Button>
             </StackPanel>

@@ -1,7 +1,9 @@
 using LTBLL;
 using LTBLL.Utils;
+using LTControl.Localization;
 using LTCore;
 using System;
+using System.ComponentModel;
 using System.Linq;
 using System.Collections.Specialized;
 using System.Windows;
@@ -14,6 +16,8 @@ namespace LTControl.Views;
 public partial class MainPanel : UserControl
 {
     public bool _StopScan { get; set; } = false;
+
+    private PropertyChangedEventHandler? _localizationHandler;
 
     public MainPanel()
     {
@@ -83,6 +87,22 @@ public partial class MainPanel : UserControl
     private void UserControl_Loaded(object sender, RoutedEventArgs e)
     {
         Data.StartMonitoring(() => _StopScan);
+        UpdatePauseToolTip();
+        _localizationHandler ??= (_, _) => UpdatePauseToolTip();
+        LocalizationManager.Instance.PropertyChanged += _localizationHandler;
+        Unloaded += MainPanel_Unloaded;
+    }
+
+    private void MainPanel_Unloaded(object sender, RoutedEventArgs e)
+    {
+        if (_localizationHandler != null)
+            LocalizationManager.Instance.PropertyChanged -= _localizationHandler;
+    }
+
+    private void UpdatePauseToolTip()
+    {
+        var key = btnPause.Tag?.ToString() == "1" ? "提示_继续采集" : "提示_暂停采集";
+        LocToolTip.SetKey(btnPause, key);
     }
 
     private void PanelItem_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -194,6 +214,7 @@ public partial class MainPanel : UserControl
             imgRestart.Visibility = Visibility.Collapsed;
             btn.Tag = "0";
         }
+        UpdatePauseToolTip();
     }
     #endregion
 
