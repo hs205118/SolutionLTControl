@@ -110,10 +110,7 @@ public partial class MainView : UserControl
     {
         try
         {
-            dataPanel.Visibility = Visibility.Collapsed;
-            mainPanel.Visibility = Visibility.Visible;
-            btnData.Background = Brushes.Transparent;
-            btnMain.Background = new SolidColorBrush(Color.FromArgb(0x66, 0xFA, 0xF0, 0xE6));
+            ShowPanel("main");
         }
         catch (Exception ex)
         {
@@ -123,20 +120,40 @@ public partial class MainView : UserControl
 
     private void btnData_Click(object sender, RoutedEventArgs e)
     {
-        mainPanel.Visibility = Visibility.Collapsed;
-        btnData.Background = new SolidColorBrush(Color.FromArgb(0x66, 0xFA, 0xF0, 0xE6));
-        btnMain.Background = Brushes.Transparent;
-
         try
         {
             // Must initialize DB BEFORE making panel visible to prevent crash in IsVisibleChanged
             dataPanel.Data.IniteDataUI();
-            dataPanel.Visibility = Visibility.Visible;
+            ShowPanel("data");
         }
         catch (Exception ex)
         {
             Message.Show(ex.Message);
         }
+    }
+
+    private void btnUser_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            ShowPanel("user");
+        }
+        catch (Exception ex)
+        {
+            Message.Show(ex.Message);
+        }
+    }
+
+    private void ShowPanel(string panel)
+    {
+        mainPanel.Visibility = panel == "main" ? Visibility.Visible : Visibility.Collapsed;
+        dataPanel.Visibility = panel == "data" ? Visibility.Visible : Visibility.Collapsed;
+        userPanel.Visibility = panel == "user" ? Visibility.Visible : Visibility.Collapsed;
+
+        var active = new SolidColorBrush(Color.FromArgb(0x66, 0xFA, 0xF0, 0xE6));
+        btnMain.Background = panel == "main" ? active : Brushes.Transparent;
+        btnData.Background = panel == "data" ? active : Brushes.Transparent;
+        btnUser.Background = panel == "user" ? active : Brushes.Transparent;
     }
 
     private void imgIcon_PointerPressed(object sender, MouseButtonEventArgs e)

@@ -19,6 +19,7 @@ import '../../services/communication/parsers/protocol_parser.dart';
 import '../../services/data/data_database_storage.dart';
 import '../../services/data/data_pipeline.dart';
 import '../../services/data/data_processor.dart';
+import '../../services/api/device_registry_api.dart';
 import '../utils/log.dart';
 //import '../../services/communication/communication_manager.dart';
 //import '../../services/data/data_processor.dart';
@@ -131,6 +132,9 @@ Future<void> configureDependencies() async {
     // 配置存储 Provider (有异步初始化，所以先创建再注册)
     sl.registerSingleton<ConfigStorageProvider>(configStorageProvider);
     sl.registerSingleton<UserProvider>(userProvider);
+    sl.registerLazySingleton<DeviceRegistryApi>(
+      () => DeviceRegistryApi(userProvider),
+    );
 
     // 外部依赖 & 核心服务
     sl.registerLazySingleton<MultiCommManager>(() => multiCommManager);
