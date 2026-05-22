@@ -380,7 +380,7 @@ namespace LTBLL
                 int nGroupCount = nAllTotal / 6 + 1;
                 PanelItem.Add(new ShowValueGroupModel()
                 {
-                    GroupName = LocalizationManager.Instance.Translate("组" + nGroupCount),
+                    GroupName = LocalizationManager.Instance.Translate("组{0}", nGroupCount),
                 });
             }
 

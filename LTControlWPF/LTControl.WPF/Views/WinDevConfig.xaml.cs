@@ -32,7 +32,7 @@ public partial class WinDevConfig : Window
         if (tmpUnit == null) return;
 
         Message.Show(
-            LocalizationManager.Instance.Translate("是否删除") + $" '{tmpUnit.Name}' ?",
+            LocalizationManager.Instance.Translate("确认删除单位", tmpUnit.Name),
             LocalizationManager.Instance.Translate("删除"),
             this, MessageType.Question,
             () => tmpList.Remove(tmpUnit));
