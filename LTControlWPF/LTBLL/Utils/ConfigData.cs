@@ -63,5 +63,13 @@ namespace LTBLL.Utils
         public string SubTitle { get; set; } = "测试副标题<在Config/setting.xml文件中进行配置>";
 
         #endregion
+
+        #region 用户与服务器
+        public string ServerUrl { get; set; } = "http://meterhelper.cn";
+        public string DashboardUrl { get; set; } = "http://meterhelper.cn/api/dashboard/board";
+        public string UserToken { get; set; } = string.Empty;
+        public string UserCode { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
+        #endregion
     }
 }

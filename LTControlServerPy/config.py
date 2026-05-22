@@ -16,6 +16,8 @@ class Config:
     JWT_ISSUER = os.getenv('JWT_ISSUER', 'LTControlServer')
     JWT_AUDIENCE = os.getenv('JWT_AUDIENCE', 'LTControlServerUsers')
     JWT_EXPIRY_MINUTES = int(os.getenv('JWT_EXPIRY_MINUTES', '60'))
+    RELAY_SHARED_SECRET = os.getenv('RELAY_SHARED_SECRET', 'replace-this-relay-secret')
+    DASHBOARD_BASE_URL = os.getenv('DASHBOARD_BASE_URL', '/api/dashboard/board')
 
     DB_HOST = os.getenv('DB_HOST', '127.0.0.1')
     DB_PORT = int(os.getenv('DB_PORT', '3306'))

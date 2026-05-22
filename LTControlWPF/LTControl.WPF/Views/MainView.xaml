@@ -53,6 +53,12 @@
                 </Button>
 
                 <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
+                        Name="btnUser" Click="btnUser_Click"
+                        ToolTip="用户信息">
+                    <TextBlock Text="U" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Button>
+
+                <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
                         Name="btnSetting" Click="btnSetting_Click"
                         loc:LocToolTip.Key="提示_系统设置">
                     <Image Source="/Assets/setting_g.png"/>
@@ -84,6 +90,7 @@
 
             <views:MainPanel Grid.Row="1" x:Name="mainPanel"/>
             <views:DataViewPanel Grid.Row="1" x:Name="dataPanel" Visibility="Collapsed"/>
+            <views:UserInfoPanel Grid.Row="1" x:Name="userPanel" Visibility="Collapsed"/>
 
             <!-- Toast notification overlay -->
             <Border Name="toastBorder" Grid.Row="0" Grid.RowSpan="2"

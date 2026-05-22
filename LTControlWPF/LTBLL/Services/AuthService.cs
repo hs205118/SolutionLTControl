@@ -1,0 +1,87 @@
+using Newtonsoft.Json;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+
+namespace LTBLL.Services
+{
+    public class AuthService
+    {
+        private readonly HttpClient _httpClient = new HttpClient();
+
+        public async Task<AuthLoginResult> LoginAsync(string serverUrl, string userCode, string userPwd)
+        {
+            var url = BuildUrl(serverUrl, "/api/auth/login");
+            var payload = new
+            {
+                UserCode = userCode,
+                UserPwd = userPwd
+            };
+            var body = new StringContent(JsonConvert.SerializeObject(payload), Encoding.UTF8, "application/json");
+            var response = await _httpClient.PostAsync(url, body);
+            var text = await response.Content.ReadAsStringAsync();
+            var data = JsonConvert.DeserializeObject<AuthLoginResponse>(text) ?? new AuthLoginResponse();
+
+            return new AuthLoginResult
+            {
+                Success = data.Success,
+                Message = data.Message ?? string.Empty,
+                Token = data.Token ?? string.Empty,
+                UserCode = data.UserCode ?? userCode,
+                UserName = data.UserName ?? userCode
+            };
+        }
+
+        public async Task<bool> ValidateTokenAsync(string serverUrl, string token)
+        {
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                return false;
+            }
+            var req = new HttpRequestMessage(HttpMethod.Get, BuildUrl(serverUrl, "/api/auth/authToken"));
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var response = await _httpClient.SendAsync(req);
+            var text = await response.Content.ReadAsStringAsync();
+            var data = JsonConvert.DeserializeObject<AuthTokenResponse>(text);
+            return data?.Success == true;
+        }
+
+        private static string BuildUrl(string baseUrl, string path)
+        {
+            return $"{baseUrl.TrimEnd('/')}{path}";
+        }
+    }
+
+    public class AuthLoginResult
+    {
+        public bool Success { get; set; }
+        public string Message { get; set; } = string.Empty;
+        public string Token { get; set; } = string.Empty;
+        public string UserCode { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
+    }
+
+    internal class AuthLoginResponse
+    {
+        [JsonProperty("Success")]
+        public bool Success { get; set; }
+
+        [JsonProperty("Message")]
+        public string? Message { get; set; }
+
+        [JsonProperty("Token")]
+        public string? Token { get; set; }
+
+        [JsonProperty("UserCode")]
+        public string? UserCode { get; set; }
+
+        [JsonProperty("UserName")]
+        public string? UserName { get; set; }
+    }
+
+    internal class AuthTokenResponse
+    {
+        [JsonProperty("Success")]
+        public bool Success { get; set; }
+    }
+}

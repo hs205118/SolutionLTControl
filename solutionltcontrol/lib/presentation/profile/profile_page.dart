@@ -17,6 +17,9 @@ import '../../config/theme_provider.dart';
 import '../../config/download_base_pack.dart';
 import '../../config/download_config_provider.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
+import '../device/device_registry_page.dart';
+import '../payment/activation_payment_page.dart';
+import '../dashboard/dashboard_webview_page.dart';
 
 /// “我的”页面 - 应用程序的主要设置和用户信息中心。
 /// 这是一个 StatefulWidget，因为它需要管理一些内部状态，例如连续点击次数。
@@ -678,6 +681,39 @@ class _ProfilePageState extends State<ProfilePage> {
             title: Text(languageProvider.translate('about')),
             trailing: const Icon(Icons.arrow_forward_ios),
             onTap: () => _showAboutDialog(languageProvider),
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.devices_other),
+            title: const Text('设备台账'),
+            trailing: const Icon(Icons.arrow_forward_ios),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const DeviceRegistryPage()),
+              );
+            },
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.credit_score),
+            title: const Text('激活与支付'),
+            trailing: const Icon(Icons.arrow_forward_ios),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ActivationPaymentPage()),
+              );
+            },
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.dashboard_customize),
+            title: const Text('数据看板'),
+            trailing: const Icon(Icons.arrow_forward_ios),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const DashboardWebviewPage()),
+              );
+            },
           ),
           // 仅在用户登录后才显示“退出登录”选项。
           if (userProvider.isLoggedIn) ...[

@@ -6,6 +6,11 @@ from .privacy import privacy_bp
 from .verify_server import verify_bp
 from .error_log import error_log_bp
 from .user_api import user_api_bp
+from .device_registry import device_registry_bp
+from .entitlement import entitlement_bp
+from .billing import billing_bp
+from .dashboard import dashboard_bp
+from .relay_ingest import relay_ingest_bp
 
 
 def register_api_blueprints(app):
@@ -17,3 +22,8 @@ def register_api_blueprints(app):
     app.register_blueprint(verify_bp, url_prefix='/api/verifyServer')
     app.register_blueprint(error_log_bp, url_prefix='/api/errorLog')
     app.register_blueprint(user_api_bp, url_prefix='/api/user')
+    app.register_blueprint(device_registry_bp, url_prefix='/api/deviceRegistry')
+    app.register_blueprint(entitlement_bp, url_prefix='/api/entitlement')
+    app.register_blueprint(billing_bp, url_prefix='/api/billing')
+    app.register_blueprint(dashboard_bp, url_prefix='/api/dashboard')
+    app.register_blueprint(relay_ingest_bp, url_prefix='/api/relayIngest')
