@@ -14,11 +14,15 @@ public partial class ComInputMessage : Window
 {
     private bool _IsConnecting = false;
     private bool bStop = true;
+    private string? _statusKey = "就绪";
+    private string? _statusRawText;
 
     public ComInputMessage()
     {
         InitializeComponent();
         DataContext = new BaseModel();
+        LocalizationManager.Instance.PropertyChanged += LocalizationChanged;
+        Closed += (_, _) => LocalizationManager.Instance.PropertyChanged -= LocalizationChanged;
 
         var tmpList = Config.Cfg.BaudrateArry
             .Split(';', StringSplitOptions.RemoveEmptyEntries)
@@ -43,13 +47,27 @@ public partial class ComInputMessage : Window
         message.MainPanel = mainPanel;
         message.DoOK = doOk;
         message.DoCancel = doCancel;
-        message.txtStatus.Text = LocalizationManager.Instance.Translate("就绪");
+        message.ShowStatusKey("就绪");
         var owner = host ?? MainWindow.Instance;
         if (owner != null) message.Owner = owner;
         message.ShowDialog();
     }
 
-    private void ShowStatus(string text)
+    private void ShowStatusKey(string key)
+    {
+        _statusKey = key;
+        _statusRawText = null;
+        SetStatusText(LocalizationManager.Instance.Translate(key));
+    }
+
+    private void ShowStatusText(string text)
+    {
+        _statusRawText = text;
+        _statusKey = null;
+        SetStatusText(text);
+    }
+
+    private void SetStatusText(string text)
     {
         if (Dispatcher.CheckAccess())
             txtStatus.Text = text;
@@ -57,36 +75,46 @@ public partial class ComInputMessage : Window
             Dispatcher.BeginInvoke(() => txtStatus.Text = text);
     }
 
+    private void LocalizationChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        btnOK.Content = LocalizationManager.Instance.Translate(_IsConnecting ? "取消" : "连接");
+
+        if (_statusKey != null)
+            SetStatusText(LocalizationManager.Instance.Translate(_statusKey));
+        else if (_statusRawText != null)
+            SetStatusText(_statusRawText);
+    }
+
     private void btnOK_Click(object sender, RoutedEventArgs e)
     {
         if (_IsConnecting)
         {
             bStop = true;
-            ShowStatus(LocalizationManager.Instance.Translate("取消中"));
+            ShowStatusKey("取消中");
             btnOK.IsEnabled = false;
             return;
         }
 
         if (MainPanel?.Data == null)
         {
-            ShowStatus(LocalizationManager.Instance.Translate("主面板尚未初始化"));
+            ShowStatusKey("主面板尚未初始化");
             return;
         }
 
         if (cbxCom.SelectedItem == null || string.IsNullOrEmpty(cbxCom.SelectedItem.ToString()))
         {
-            ShowStatus(LocalizationManager.Instance.Translate("请选择端口"));
+            ShowStatusKey("请选择端口");
             return;
         }
         if (!int.TryParse(txtBaudRate.Text, out int baud))
         {
-            ShowStatus(LocalizationManager.Instance.Translate("请输入正确的参数"));
+            ShowStatusKey("请输入正确的参数");
             return;
         }
 
         DoConntUIConfig(true);
         bStop = false;
-        ShowStatus(LocalizationManager.Instance.Translate("连接中..."));
+        ShowStatusKey("当前 |正在连接|……");
 
         MainPanel.Data.ManualConnect(
             cbxCom.SelectedItem.ToString()!, baud,
@@ -99,13 +127,12 @@ public partial class ComInputMessage : Window
                     if (success)
                     {
                         DoOK?.Invoke(cbxCom.SelectedItem.ToString()!, baud, string.Empty);
-                        ShowStatus(LocalizationManager.Instance.Translate("连接成功"));
+                        ShowStatusKey("连接成功");
                         Close();
                     }
                     else
                     {
-                        ShowStatus(LocalizationManager.Instance.Translate(
-                            bStop ? "已取消" : "连接失败"));
+                        ShowStatusKey(bStop ? "已取消" : "连接失败");
                     }
                 });
             });
@@ -116,7 +143,7 @@ public partial class ComInputMessage : Window
         if (_IsConnecting)
         {
             bStop = true;
-            ShowStatus(LocalizationManager.Instance.Translate("请先取消连接"));
+            ShowStatusKey("请先取消连接");
             btnOK.IsEnabled = false;
             return;
         }
@@ -135,7 +162,7 @@ public partial class ComInputMessage : Window
         if (_IsConnecting)
         {
             bStop = true;
-            ShowStatus(LocalizationManager.Instance.Translate("请先取消连接"));
+            ShowStatusKey("请先取消连接");
             e.Cancel = true;
             return;
         }
