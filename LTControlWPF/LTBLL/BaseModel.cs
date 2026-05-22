@@ -12,6 +12,12 @@ namespace LTBLL
     {
         public LocalizationManager Loc => LocalizationManager.Instance;
 
+        public BaseModel()
+        {
+            LocalizationManager.Instance.PropertyChanged += (_, _) =>
+                OnPropertyChanged(nameof(Loc));
+        }
+
         public event PropertyChangedEventHandler? PropertyChanged;
 
         protected void OnPropertyChanged(string? name)

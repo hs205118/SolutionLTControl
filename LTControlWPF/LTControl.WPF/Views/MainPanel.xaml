@@ -4,6 +4,7 @@
              xmlns:vm="clr-namespace:LTBLL;assembly=LTBLL"
              xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
              xmlns:cvrt="clr-namespace:LTControl.Cvrt"
+             xmlns:loc="clr-namespace:LTControl.Localization"
              Loaded="UserControl_Loaded">
     <UserControl.Resources>
         <cvrt:ValueToColor x:Key="ValueToColor"/>
@@ -43,6 +44,7 @@
                     <WrapPanel Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0">
                         <Button Name="btnMax_1" Padding="2" MinHeight="22" Margin="6,4,4,4"
                                 Style="{StaticResource MaxPanelButton}"
+                                loc:LocToolTip.Key="提示_切换数值面板"
                                 Click="btnPanelMax1_Click">
                             <Image Source="/Assets/maxpanel.png" Width="14" Height="14"/>
                         </Button>
@@ -159,6 +161,7 @@
                     <WrapPanel Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0">
                         <Button Name="btnMax_2" Padding="2" MinHeight="22" Margin="6,4,4,4"
                                 Style="{StaticResource MaxPanelButton}"
+                                loc:LocToolTip.Key="提示_切换图表面板"
                                 Click="btnPanelMax2_Click">
                             <Image Source="/Assets/maxpanel.png" Width="14" Height="14"/>
                         </Button>
@@ -202,6 +205,7 @@
                 <WrapPanel Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0">
                     <Button Name="btnMax_3" Padding="2" MinHeight="22" Margin="6,4,4,4"
                             Style="{StaticResource MaxPanelButton}"
+                            loc:LocToolTip.Key="提示_切换数据面板"
                             Click="btnPanelMax3_Click">
                         <Image Source="/Assets/maxpanel.png" Width="14" Height="14"/>
                     </Button>
@@ -302,6 +306,7 @@
             <WrapPanel HorizontalAlignment="Left">
                 <Border Name="labStatusFlag" Style="{StaticResource StatusBadge}"
                         Cursor="Hand" Margin="6,2,0,2"
+                        loc:LocToolTip.Key="提示_查看运行日志"
                         MouseLeftButtonDown="labStatusFlag_Click">
                     <TextBlock Name="labStatusFlagTxt" Text="I" Foreground="White" FontSize="10"
                                VerticalAlignment="Center" HorizontalAlignment="Center"/>
@@ -309,7 +314,9 @@
                 <TextBlock Name="txtStatus" Text="" VerticalAlignment="Center" Margin="6,0,0,0"
                            FontSize="12" Foreground="{StaticResource Gray600}"/>
                 <Border Style="{StaticResource TagLabel}" Cursor="Hand"
-                        Margin="6,3,0,2" MouseLeftButtonDown="labRecontent_Click">
+                        Margin="6,3,0,2"
+                        loc:LocToolTip.Key="提示_手动连接"
+                        MouseLeftButtonDown="labRecontent_Click">
                     <TextBlock Text="…" Foreground="White"/>
                 </Border>
             </WrapPanel>
@@ -332,17 +339,17 @@
                 <WrapPanel Orientation="Horizontal">
                     <TextBox Name="numHour" Text="0" Width="42" TextAlignment="Center"
                              Height="22" FontSize="12"/>
-                    <TextBlock Text="时" VerticalAlignment="Center" FontSize="12"
+                    <TextBlock Text="{Binding Loc[时], Source={StaticResource vmb}}" VerticalAlignment="Center" FontSize="12"
                                Foreground="{StaticResource Gray500}" Margin="1,0"/>
                     <TextBlock Text=":" VerticalAlignment="Center" Foreground="{StaticResource Gray400}"/>
                     <TextBox Name="numMinute" Text="0" Width="42" TextAlignment="Center"
                              Height="22" FontSize="12"/>
-                    <TextBlock Text="分" VerticalAlignment="Center" FontSize="12"
+                    <TextBlock Text="{Binding Loc[分], Source={StaticResource vmb}}" VerticalAlignment="Center" FontSize="12"
                                Foreground="{StaticResource Gray500}" Margin="1,0"/>
                     <TextBlock Text=":" VerticalAlignment="Center" Foreground="{StaticResource Gray400}"/>
                     <TextBox Name="numSec" Text="0" Width="42" TextAlignment="Center"
                              Height="22" FontSize="12"/>
-                    <TextBlock Text="秒" VerticalAlignment="Center" FontSize="12"
+                    <TextBlock Text="{Binding Loc[秒], Source={StaticResource vmb}}" VerticalAlignment="Center" FontSize="12"
                                Foreground="{StaticResource Gray500}" Margin="1,0"/>
                 </WrapPanel>
 

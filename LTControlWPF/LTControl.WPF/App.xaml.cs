@@ -83,11 +83,11 @@ public partial class App : Application
         {
             try
             {
-                Message.Show(message, "错误", Current?.MainWindow);
+                Message.Show(message, LocalizationManager.Instance.Translate("错误"), Current?.MainWindow);
             }
             catch
             {
-                MessageBox.Show(message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(message, LocalizationManager.Instance.Translate("错误"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 

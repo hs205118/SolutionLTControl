@@ -22,6 +22,8 @@ public partial class WinLogViewer : Window
         });
     }
 
+    private void btnClose_Click(object sender, RoutedEventArgs e) => Hide();
+
     private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
     {
         e.Cancel = true;

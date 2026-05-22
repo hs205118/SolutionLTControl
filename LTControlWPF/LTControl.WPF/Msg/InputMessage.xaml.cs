@@ -52,7 +52,7 @@ public partial class InputMessage : Window
     {
         if (isSending)
         {
-            Message.Show("正在发送中，请稍后", host: this);
+            Message.Show(LocalizationManager.Instance.Translate("正在发送中，请稍后"), host: this);
             return;
         }
         try
