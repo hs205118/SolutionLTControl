@@ -29,7 +29,7 @@ namespace LTBLL
         public string GroupName { get => _groupName; set => SetProperty(ref _groupName, value); }
         public void RefreshLocalization(int nGroupNumber)
         {
-            GroupName = LocalizationManager.Instance.Translate("组" + nGroupNumber);
+            GroupName = LocalizationManager.Instance.Translate("组{0}", nGroupNumber);
         }
         /// <summary>
         /// 最多6个设备，2行3列

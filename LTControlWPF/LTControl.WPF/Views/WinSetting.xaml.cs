@@ -67,7 +67,7 @@ public partial class WinSetting : Window
         if (dev == null) return;
 
         Message.Show(
-            LocalizationManager.Instance.Translate("是否删除") + $" '{dev.DevName}'？",
+            LocalizationManager.Instance.Translate("确认删除设备", dev.DevName),
             LocalizationManager.Instance.Translate("删除"),
             this, MessageType.Question,
             () =>

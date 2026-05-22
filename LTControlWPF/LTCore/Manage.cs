@@ -388,7 +388,7 @@ namespace LTCore
                                     return;
                                 }
                             }
-                            ActionInfo("|扫描完成|");
+                            ActionInfo("扫描完成");
 
                             //所有状态是连接成功或者连接失败的
                             actionScanFinish();

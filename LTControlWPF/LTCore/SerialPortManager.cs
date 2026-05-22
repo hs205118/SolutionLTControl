@@ -141,13 +141,13 @@ namespace LTCore
                 if (_ConnectStatue == EnumSerialPortStatue.E_CONNECTING)
                 {
                     ExecuteActionConnectFinish(false);
-                    ActionInfo(_PortName + "：|正在连接，不进行再次连接|");
+                    ActionInfo(LogFormat.Of("端口正在连接不重复", _PortName));
                     return;
                 }
                 if (_ConnectStatue == EnumSerialPortStatue.E_CONNECTED)
                 {
                     ExecuteActionConnectFinish(true);
-                    ActionInfo(_PortName + "：|已经连接，不进行连接操作|");
+                    ActionInfo(LogFormat.Of("端口已连接跳过", _PortName));
                     return;
                 }
                 #endregion
@@ -279,8 +279,7 @@ namespace LTCore
                 foreach (var cur波特率 in li波特率)
                 {
                     #region 尝试连接这个波特率
-                    ActionInfo(_PortName + "(" + cur波特率 + ")" 
-                        + ":|正在连接|……");
+                    ActionInfo(LogFormat.Of("端口波特率连接中", _PortName, cur波特率));
                     try
                     {
                         #region 连接每个波特率之前清空目前的缓存数据
@@ -296,7 +295,7 @@ namespace LTCore
                         if(_CurConnectSerialPort.IsOpen)
                         {
                             //如果已经打开了，则处理下一个
-                            ActionInfo(_PortName + "("+ cur波特率 + ")" + ":|被别的设备打开状态，不连接|");
+                            ActionInfo(LogFormat.Of("端口被占用不连接", _PortName, cur波特率));
                             continue;
                         }
 
@@ -310,7 +309,7 @@ namespace LTCore
                         catch(Exception)
                         {
                             _CurConnectSerialPort.Close();
-                            ActionInfo(_PortName + "(" + cur波特率 + ")" + ":|打开失败，不连接|");
+                            ActionInfo(LogFormat.Of("端口打开失败", _PortName, cur波特率));
                             continue;
                         }
                         #endregion
@@ -318,7 +317,7 @@ namespace LTCore
                     }
                     catch (Exception ex)
                     {
-                        ActionInfo(_PortName + "(" + cur波特率 + ")" + ":|尝试连接异常|：" + ex.Message);
+                        ActionInfo(LogFormat.Of("端口连接尝试异常", _PortName, cur波特率, ex.Message));
                         continue;
                     }
                     #endregion
@@ -365,7 +364,7 @@ namespace LTCore
                         if (!bSuccess)
                         {
                             _CurConnectSerialPort.Close();
-                            ActionInfo(_PortName + "(" + cur波特率 + ")" + ":|超过时间没有收到有效数据|");
+                            ActionInfo(LogFormat.Of("端口超时无数据", _PortName, cur波特率));
                             continue;
                         }
                     }
@@ -380,7 +379,7 @@ namespace LTCore
             }
             catch (Exception ex)
             {
-                ActionInfo(_PortName + ":|连接异常|：" + ex.Message);
+                ActionInfo(LogFormat.Of("端口连接异常", _PortName, ex.Message));
                 Disconnect(false);
             }
             #endregion
@@ -389,12 +388,12 @@ namespace LTCore
             if(EnumSerialPortStatue.E_CONNECTING== _ConnectStatue)
             {
                 _ConnectStatue = EnumSerialPortStatue.E_FREE;
-                ActionInfo(_PortName + ":|连接失败|");
+                ActionInfo(LogFormat.Of("端口连接失败", _PortName));
                 ExecuteActionConnectFinish(false);
             }
             else
             {
-                ActionInfo(_PortName + ":|连接成功|");
+                ActionInfo(LogFormat.Of("端口连接成功", _PortName));
                 ExecuteActionConnectFinish(true);
             }
             

@@ -114,7 +114,7 @@ public partial class ComInputMessage : Window
 
         DoConntUIConfig(true);
         bStop = false;
-        ShowStatusKey("当前 |正在连接|……");
+        ShowStatusKey("当前正在连接");
 
         MainPanel.Data.ManualConnect(
             cbxCom.SelectedItem.ToString()!, baud,

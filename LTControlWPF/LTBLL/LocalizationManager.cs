@@ -1,5 +1,6 @@
 ﻿using Dm.util;
 using LTBLL.Utils;
+using LTCore;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -7,8 +8,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.Threading;
 
 namespace LTBLL
 {
@@ -23,7 +23,7 @@ namespace LTBLL
 
         private static Dictionary<string, string> _translations = new();
 
-        public event PropertyChangedEventHandler PropertyChanged;
+        public event PropertyChangedEventHandler? PropertyChanged;
 
         private LocalizationManager() { }
 
@@ -36,7 +36,6 @@ namespace LTBLL
             var vFiles = Directory.GetFiles(strDir, "*.json");
             if (vFiles.Length <= 0)
             {
-                // Create a default Chinese language file
                 string defaultFile = Path.Combine(strDir, "lang_zh_中文.json");
                 File.WriteAllText(defaultFile, "{}", System.Text.Encoding.UTF8);
                 vFiles = new[] { defaultFile };
@@ -68,11 +67,11 @@ namespace LTBLL
 
         public void LoadLanguageAsync(LanguageItem langItem)
         {
+            ApplyCulture(langItem);
+
             var strDir = Config.LanguageDir();
-            var path = strDir;
             var langCode = langItem.Code;
 
-            //先获取对应的文件
             var vFiles = Directory.GetFiles(strDir, "*.json");
             if (vFiles.Length <= 0)
             {
@@ -89,9 +88,8 @@ namespace LTBLL
                 }
             }
 
-            if(strJsonPath == "")
+            if (strJsonPath == "")
             {
-                //默认选择第一个
                 strJsonPath = vFiles[0];
             }
 
@@ -99,44 +97,87 @@ namespace LTBLL
             _translations = Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string, string>>(json)
                             ?? new Dictionary<string, string>();
 
-            // 通知所有绑定刷新
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
         }
+
+        private static void ApplyCulture(LanguageItem langItem)
+        {
+            try
+            {
+                var cultureName = langItem.Code switch
+                {
+                    "zh" => "zh-CN",
+                    "en" => "en-US",
+                    _ when !string.IsNullOrWhiteSpace(langItem.Code) => langItem.Code,
+                    _ => CultureInfo.CurrentCulture.Name
+                };
+                var culture = CultureInfo.GetCultureInfo(cultureName);
+                CultureInfo.DefaultThreadCurrentCulture = culture;
+                CultureInfo.DefaultThreadCurrentUICulture = culture;
+                Thread.CurrentThread.CurrentCulture = culture;
+                Thread.CurrentThread.CurrentUICulture = culture;
+            }
+            catch
+            {
+            }
+        }
+
         public string Translate(string key)
         {
-            if(_translations.Count <= 0)
-            {
+            if (_translations.Count <= 0)
                 return key;
+
+            var sepIndex = key.IndexOf(LogFormat.ArgSeparator);
+            if (sepIndex >= 0)
+            {
+                var templateKey = key[..sepIndex];
+                var args = ParseFormatArgs(key, sepIndex);
+                return Translate(templateKey, args);
             }
 
-            if(_translations.TryGetValue(key, out var value))
-            {
+            if (_translations.TryGetValue(key, out var value))
                 return value;
-            }
-            //return key;
-            //规定有些文本可以进行替换 就是 ||
-            int nStartPos = key.IndexOf('|');
-            if (nStartPos < 0)
-            {
-                AppendTempLog(key);
-                return key;
-            }
-            int nEndPos = key.IndexOf("|",nStartPos + 1);
-            if (nEndPos < 0)
-            {
-                AppendTempLog(key);
-                return key;
-            }
-            string strSub = key.Substring(nStartPos, nEndPos - nStartPos + 1);
-            if (_translations.TryGetValue(strSub, out var valueSub))
-            {
-                return key.Replace(strSub,valueSub);
-            }
+
             AppendTempLog(key);
             return key;
         }
+
+        public string Translate(string key, params object?[] args)
+        {
+            if (_translations.Count <= 0)
+                return key;
+
+            if (!_translations.TryGetValue(key, out var template) || string.IsNullOrEmpty(template))
+            {
+                AppendTempLog(key);
+                template = key;
+            }
+
+            if (args == null || args.Length == 0)
+                return template;
+
+            try
+            {
+                return string.Format(CultureInfo.CurrentUICulture, template, args);
+            }
+            catch (FormatException)
+            {
+                return template;
+            }
+        }
+
+        public string Format(string key, params object?[] args) => Translate(key, args);
+
         public string this[string key] => Translate(key);
 
+        private static object?[] ParseFormatArgs(string encoded, int keyLength)
+        {
+            if (keyLength >= encoded.Length - 1)
+                return Array.Empty<object?>();
+
+            var parts = encoded[(keyLength + 1)..].Split(LogFormat.ArgSeparator);
+            return parts.Select(p => (object?)p).ToArray();
+        }
 
         private void AppendTempLog(string message)
         {
@@ -146,7 +187,7 @@ namespace LTBLL
                 string logPath = Path.Combine(AppContext.BaseDirectory, "未翻译.txt");
                 File.AppendAllText(logPath, $"  \"{message}\": \"{message}\",{Environment.NewLine}");
             }
-            catch (Exception ex)
+            catch
             {
             }
 #endif
