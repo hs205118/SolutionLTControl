@@ -7,8 +7,6 @@ namespace LTControl;
 
 public partial class InputPassword : Window
 {
-    private bool _result = false;
-
     public InputPassword()
     {
         InitializeComponent();
@@ -45,7 +43,6 @@ public partial class InputPassword : Window
 #endif
             )
         {
-            _result = true;
             DialogResult = true;
             Close();
         }

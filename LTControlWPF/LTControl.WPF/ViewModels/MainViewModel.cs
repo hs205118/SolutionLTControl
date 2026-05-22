@@ -39,4 +39,9 @@ public partial class MainViewModel : ViewModelBase
         }
         catch { }
     }
+
+    /// <summary>
+    /// 饼图内径，保留与 Avalonia 版本一致的全局配置点。
+    /// </summary>
+    public static int PieInnerRadius = 35;
 }

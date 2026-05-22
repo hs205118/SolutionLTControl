@@ -6,6 +6,7 @@ using System;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -34,6 +35,7 @@ public partial class MainWindow : Window
             });
             vDataModel.LanguageItems = new ObservableCollection<LanguageItem>();
             LocalizationManager.Instance.LoadLanguageList(vDataModel.LanguageItems);
+            EnsureCurrentLanguage(vDataModel.LanguageItems);
             DataContext = vDataModel;
 
             // Load default language
@@ -47,6 +49,27 @@ public partial class MainWindow : Window
         }
 
         SetBackGround();
+    }
+
+    private static void EnsureCurrentLanguage(ObservableCollection<LanguageItem> languageItems)
+    {
+        if (languageItems.Count == 0)
+            return;
+
+        if (string.IsNullOrWhiteSpace(Config.Cfg.CurrLanguage.Code))
+        {
+            Config.Cfg.CurrLanguage = languageItems.FirstOrDefault(s => s.Code == "en")
+                                      ?? languageItems.First();
+            Config.ConfigAll();
+            return;
+        }
+
+        var matched = languageItems.FirstOrDefault(s => s.Code == Config.Cfg.CurrLanguage.Code);
+        if (matched != null && string.IsNullOrWhiteSpace(Config.Cfg.CurrLanguage.DisplayName))
+        {
+            Config.Cfg.CurrLanguage.DisplayName = matched.DisplayName;
+            Config.ConfigAll();
+        }
     }
 
     private void LangButton_Click(object sender, RoutedEventArgs e)

@@ -70,10 +70,16 @@ public partial class InputMessage : Window
             string errorStr = "";
             if (LTCore.Manage.VerifyData(txtInput.Text, ref errorStr))
             {
+                if (MainPanel?.Data == null)
+                {
+                    ShowErr("主面板尚未初始化");
+                    return;
+                }
+
                 txtErr.Visibility = Visibility.Collapsed;
                 isSending = true;
                 btnOK.IsEnabled = false;
-                MainPanel?.Data.SendMessage(cbxCom.SelectedItem.ToString()!, baud, txtInput.Text, (r, m) =>
+                MainPanel.Data.SendMessage(cbxCom.SelectedItem.ToString()!, baud, txtInput.Text, (r, m) =>
                 {
                     Dispatcher.BeginInvoke(() =>
                     {

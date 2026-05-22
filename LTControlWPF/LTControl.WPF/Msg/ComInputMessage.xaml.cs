@@ -3,6 +3,7 @@ using LTBLL.Utils;
 using LTControl.Views;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Windows;
 using System.Windows.Threading;
@@ -30,21 +31,31 @@ public partial class ComInputMessage : Window
     }
 
     public MainPanel? MainPanel { get; set; }
+    public Action<string, int, string>? DoOK;
+    public Action? DoCancel;
 
     public static void Show(string msg, List<string>? comList, MainPanel? mainPanel,
-        Window? host = null)
+        Window? host = null, Action<string, int, string>? doOk = null, Action? doCancel = null)
     {
         var message = new ComInputMessage();
         message.cbxCom.ItemsSource = comList;
         message.txtMsg.Text = msg;
         message.MainPanel = mainPanel;
+        message.DoOK = doOk;
+        message.DoCancel = doCancel;
         message.txtStatus.Text = LocalizationManager.Instance.Translate("就绪");
         var owner = host ?? MainWindow.Instance;
         if (owner != null) message.Owner = owner;
         message.ShowDialog();
     }
 
-    private void ShowStatus(string text) => txtStatus.Text = text;
+    private void ShowStatus(string text)
+    {
+        if (Dispatcher.CheckAccess())
+            txtStatus.Text = text;
+        else
+            Dispatcher.BeginInvoke(() => txtStatus.Text = text);
+    }
 
     private void btnOK_Click(object sender, RoutedEventArgs e)
     {
@@ -53,6 +64,12 @@ public partial class ComInputMessage : Window
             bStop = true;
             ShowStatus(LocalizationManager.Instance.Translate("取消中"));
             btnOK.IsEnabled = false;
+            return;
+        }
+
+        if (MainPanel?.Data == null)
+        {
+            ShowStatus(LocalizationManager.Instance.Translate("主面板尚未初始化"));
             return;
         }
 
@@ -67,29 +84,28 @@ public partial class ComInputMessage : Window
             return;
         }
 
-        _IsConnecting = true;
+        DoConntUIConfig(true);
         bStop = false;
-        btnOK.Content = LocalizationManager.Instance.Translate("取消");
         ShowStatus(LocalizationManager.Instance.Translate("连接中..."));
 
-        MainPanel?.Data.ManualConnect(
+        MainPanel.Data.ManualConnect(
             cbxCom.SelectedItem.ToString()!, baud,
             () => bStop,
             (success) =>
             {
                 Dispatcher.BeginInvoke(() =>
                 {
-                    _IsConnecting = false;
-                    btnOK.IsEnabled = true;
-                    btnOK.Content = LocalizationManager.Instance.Translate("连接");
+                    DoConntUIConfig(false);
                     if (success)
                     {
+                        DoOK?.Invoke(cbxCom.SelectedItem.ToString()!, baud, string.Empty);
                         ShowStatus(LocalizationManager.Instance.Translate("连接成功"));
                         Close();
                     }
                     else
                     {
-                        ShowStatus(LocalizationManager.Instance.Translate("连接失败"));
+                        ShowStatus(LocalizationManager.Instance.Translate(
+                            bStop ? "已取消" : "连接失败"));
                     }
                 });
             });
@@ -97,12 +113,43 @@ public partial class ComInputMessage : Window
 
     private void btnClose_Click(object sender, RoutedEventArgs e)
     {
-        bStop = true;
+        if (_IsConnecting)
+        {
+            bStop = true;
+            ShowStatus(LocalizationManager.Instance.Translate("请先取消连接"));
+            btnOK.IsEnabled = false;
+            return;
+        }
+
+        DoCancel?.Invoke();
         Close();
     }
 
     private void ddl_Rate_Click(object sender, RoutedEventArgs e)
     {
         txtBaudRate.IsDropDownOpen = true;
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        if (_IsConnecting)
+        {
+            bStop = true;
+            ShowStatus(LocalizationManager.Instance.Translate("请先取消连接"));
+            e.Cancel = true;
+            return;
+        }
+
+        base.OnClosing(e);
+    }
+
+    private void DoConntUIConfig(bool isConnecting)
+    {
+        _IsConnecting = isConnecting;
+        cbxCom.IsEnabled = !isConnecting;
+        txtBaudRate.IsEnabled = !isConnecting;
+        ddl_Rate.IsEnabled = !isConnecting;
+        btnOK.Content = LocalizationManager.Instance.Translate(isConnecting ? "取消" : "连接");
+        btnOK.IsEnabled = true;
     }
 }
