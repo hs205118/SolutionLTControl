@@ -32,6 +32,7 @@ public partial class MainWindow : Window
                 LangButton.Content = curLanguageItem.DisplayName;
                 Config.Cfg.CurrLanguage = curLanguageItem;
                 Config.ConfigAll();
+                App.ApplyLanguageToOpenWindows();
             });
             vDataModel.LanguageItems = new ObservableCollection<LanguageItem>();
             LocalizationManager.Instance.LoadLanguageList(vDataModel.LanguageItems);

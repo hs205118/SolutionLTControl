@@ -7,6 +7,8 @@ using SkiaSharp;
 using System;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Markup;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace LTControl;
@@ -94,5 +96,37 @@ public partial class App : Application
             Show();
         else
             dispatcher.BeginInvoke(Show);
+    }
+
+    public static void ApplyLanguageToOpenWindows()
+    {
+        try
+        {
+            var culture = System.Globalization.CultureInfo.CurrentUICulture;
+            var language = XmlLanguage.GetLanguage(culture.IetfLanguageTag);
+            foreach (Window window in Current.Windows)
+            {
+                ApplyLanguage(window, language);
+            }
+        }
+        catch (Exception ex)
+        {
+            LogWriter.W("刷新界面语言失败：" + ex);
+        }
+    }
+
+    private static void ApplyLanguage(DependencyObject element, XmlLanguage language)
+    {
+        if (element is FrameworkElement frameworkElement)
+            frameworkElement.Language = language;
+
+        if (element is FrameworkContentElement contentElement)
+            contentElement.Language = language;
+
+        var count = VisualTreeHelper.GetChildrenCount(element);
+        for (var i = 0; i < count; i++)
+        {
+            ApplyLanguage(VisualTreeHelper.GetChild(element, i), language);
+        }
     }
 }
