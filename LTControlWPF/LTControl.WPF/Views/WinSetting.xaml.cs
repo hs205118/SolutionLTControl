@@ -140,7 +140,7 @@ public partial class WinSetting : Window
 
     private void TextBlock_PointerPressed(object sender, MouseButtonEventArgs e) { }
 
-    private async void btnSelectSaveDirClick(object sender, RoutedEventArgs e)
+    private void btnSelectSaveDirClick(object sender, RoutedEventArgs e)
     {
         using var dialog = new System.Windows.Forms.FolderBrowserDialog
         {

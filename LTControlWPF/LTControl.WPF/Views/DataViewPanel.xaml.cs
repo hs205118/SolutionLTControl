@@ -47,6 +47,7 @@ public partial class DataViewPanel : UserControl
         {
             panel_mask.Visibility = Visibility.Visible;
             Data.Query(dt_From.SelectedDate, dt_To.SelectedDate, txtMain.Text);
+            NotificationShow("查询成功");
         }
         catch (Exception ex)
         {
@@ -135,7 +136,10 @@ public partial class DataViewPanel : UserControl
                 var ws = new WinSetting { Owner = MainWindow.Instance };
                 ws.ShowDialog();
                 if (string.IsNullOrEmpty(Config.Cfg.ExportDir))
+                {
+                    panel_mask.Visibility = Visibility.Collapsed;
                     return;
+                }
             }
 
             DateTime? dtFrom = dt_From.SelectedDate;
