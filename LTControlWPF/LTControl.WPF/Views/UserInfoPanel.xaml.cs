@@ -10,12 +10,14 @@ namespace LTControl.Views
     {
         private readonly AuthService _authService = new AuthService();
         private readonly SessionService _sessionService = new SessionService();
+        private readonly DeviceRegistryService _deviceRegistryService = new DeviceRegistryService();
 
         public UserInfoPanel()
         {
             InitializeComponent();
             txtServerUrl.Text = Config.Cfg.ServerUrl;
             txtUserCode.Text = Config.Cfg.UserCode;
+            txtManualDeviceName.Text = $"WPF-{DateTime.Now:yyyyMMdd}";
             RefreshStatus();
         }
 
@@ -54,6 +56,61 @@ namespace LTControl.Views
             _sessionService.Logout();
             txtStatus.Text = "已退出登录。";
             RefreshStatus();
+        }
+
+        private void btnPopupLogin_Click(object sender, RoutedEventArgs e)
+        {
+            var login = new LoginWindow
+            {
+                Owner = MainWindow.Instance
+            };
+            login.ShowDialog();
+            txtServerUrl.Text = Config.Cfg.ServerUrl;
+            txtUserCode.Text = Config.Cfg.UserCode;
+            RefreshStatus();
+        }
+
+        private async void btnCreateManualDevice_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_sessionService.IsLoggedIn)
+            {
+                txtStatus.Text = "请先登录后再创建设备。";
+                return;
+            }
+            var serverUrl = txtServerUrl.Text.Trim();
+            if (string.IsNullOrWhiteSpace(serverUrl))
+            {
+                serverUrl = Config.Cfg.ServerUrl;
+            }
+            var name = txtManualDeviceName.Text.Trim();
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                name = $"WPF-{DateTime.Now:yyyyMMddHHmmss}";
+            }
+            var result = await _deviceRegistryService.CreateManualDeviceAsync(serverUrl, Config.Cfg.UserToken, name, "Created by WPF");
+            txtStatus.Text = result == "ok" ? $"手动设备创建成功: {name}" : $"手动设备创建失败: {result}";
+        }
+
+        private async void btnBindRelay_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_sessionService.IsLoggedIn)
+            {
+                txtStatus.Text = "请先登录后再绑定中转设备。";
+                return;
+            }
+            var hardwareId = txtRelayHardwareId.Text.Trim();
+            if (string.IsNullOrWhiteSpace(hardwareId))
+            {
+                txtStatus.Text = "请输入中转硬件ID。";
+                return;
+            }
+            var serverUrl = txtServerUrl.Text.Trim();
+            if (string.IsNullOrWhiteSpace(serverUrl))
+            {
+                serverUrl = Config.Cfg.ServerUrl;
+            }
+            var result = await _deviceRegistryService.BindRelayAsync(serverUrl, Config.Cfg.UserToken, hardwareId.Trim(), "RelayFromWPF");
+            txtStatus.Text = result == "ok" ? $"中转设备绑定成功: {hardwareId}" : $"中转设备绑定失败: {result}";
         }
 
         private void btnOpenDashboard_Click(object sender, RoutedEventArgs e)

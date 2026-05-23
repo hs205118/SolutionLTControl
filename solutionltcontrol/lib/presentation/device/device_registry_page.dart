@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:solutionltcontrol/services/api/device_registry_api.dart';
+import 'package:solutionltcontrol/services/device/device_registry_cache_service.dart';
 
 class DeviceRegistryPage extends StatefulWidget {
   const DeviceRegistryPage({super.key});
@@ -11,6 +12,7 @@ class DeviceRegistryPage extends StatefulWidget {
 
 class _DeviceRegistryPageState extends State<DeviceRegistryPage> {
   final DeviceRegistryApi _api = GetIt.I<DeviceRegistryApi>();
+  final DeviceRegistryCacheService _cache = GetIt.I<DeviceRegistryCacheService>();
   final TextEditingController _manualNameCtrl = TextEditingController();
   final TextEditingController _relayHardwareCtrl = TextEditingController();
 
@@ -30,10 +32,20 @@ class _DeviceRegistryPageState extends State<DeviceRegistryPage> {
       _error = null;
     });
     try {
-      final devices = await _api.getMyDevices();
+      final devices = await _cache.refreshFromServer();
       if (!mounted) return;
       setState(() => _devices = devices);
     } catch (e) {
+      try {
+        final cached = await _cache.loadCached();
+        if (mounted && cached.isNotEmpty) {
+          setState(() {
+            _devices = cached;
+            _error = '服务器拉取失败，显示本地缓存: $e';
+          });
+          return;
+        }
+      } catch (_) {}
       if (!mounted) return;
       setState(() => _error = e.toString());
     } finally {

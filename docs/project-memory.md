@@ -88,3 +88,13 @@
 4. Mobile device management + activation/payment + dashboard entry.
 5. Relay protocol and security specification.
 6. End-to-end validation checklist.
+
+## Implementation Progress Snapshot
+- Completed baseline modules:
+  - Server: `models/device.py`, `api/device_registry.py`, `api/entitlement.py`, `api/billing.py`, `api/dashboard.py`, `api/relay_ingest.py`
+  - WPF: user panel and dashboard window under `LTControlWPF/LTControl.WPF/Views`
+  - Mobile: device registry, activation/payment, dashboard pages under `solutionltcontrol/lib/presentation`
+- In-progress hardening:
+  - Realtime dashboard streaming (SSE/Web) and board auto refresh
+  - WPF login window flow and device binding operations
+  - Mobile bootstrap sync of bound devices for reinstall scenarios

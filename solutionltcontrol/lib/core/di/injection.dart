@@ -20,6 +20,7 @@ import '../../services/data/data_database_storage.dart';
 import '../../services/data/data_pipeline.dart';
 import '../../services/data/data_processor.dart';
 import '../../services/api/device_registry_api.dart';
+import '../../services/device/device_registry_cache_service.dart';
 import '../utils/log.dart';
 //import '../../services/communication/communication_manager.dart';
 //import '../../services/data/data_processor.dart';
@@ -134,6 +135,9 @@ Future<void> configureDependencies() async {
     sl.registerSingleton<UserProvider>(userProvider);
     sl.registerLazySingleton<DeviceRegistryApi>(
       () => DeviceRegistryApi(userProvider),
+    );
+    sl.registerLazySingleton<DeviceRegistryCacheService>(
+      () => DeviceRegistryCacheService(sl<DeviceRegistryApi>()),
     );
 
     // 外部依赖 & 核心服务
