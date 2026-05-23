@@ -1,8 +1,12 @@
 from datetime import datetime, timezone
+import threading
 from extensions import db
 from models.device import Device, DeviceStreamMeta, RelayIngressRecord
 from .parser import parse_payload_hex
 from .security import verify_signature
+
+_replay_lock = threading.Lock()
+_recent_signatures = {}
 
 
 class RelayIngestService:
@@ -11,6 +15,10 @@ class RelayIngestService:
 
     def ingest(self, hardware_id: str, payload_hex: str, timestamp: str, signature: str):
         payload_bytes = bytes.fromhex(payload_hex) if payload_hex else b''
+        if not _validate_timestamp(timestamp):
+            return False, 'timestamp out of tolerance', None
+        if _is_replay(hardware_id, signature):
+            return False, 'replay detected', None
         if not verify_signature(payload_bytes, timestamp, signature, self._shared_secret):
             return False, 'signature verify failed', None
 
@@ -36,4 +44,30 @@ class RelayIngestService:
 
         db.session.commit()
         return True, 'ingested', record
+
+
+def _validate_timestamp(timestamp: str, tolerance_sec: int = 120):
+    try:
+        # accept "Z" format
+        ts = timestamp.replace('Z', '+00:00')
+        dt = datetime.fromisoformat(ts)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        delta = abs((datetime.now(timezone.utc) - dt.astimezone(timezone.utc)).total_seconds())
+        return delta <= tolerance_sec
+    except Exception:
+        return False
+
+
+def _is_replay(hardware_id: str, signature: str, ttl_sec: int = 300):
+    now = datetime.now(timezone.utc).timestamp()
+    key = f'{hardware_id}:{signature}'
+    with _replay_lock:
+        expired = [k for k, t in _recent_signatures.items() if now - t > ttl_sec]
+        for k in expired:
+            _recent_signatures.pop(k, None)
+        if key in _recent_signatures:
+            return True
+        _recent_signatures[key] = now
+    return False
 
