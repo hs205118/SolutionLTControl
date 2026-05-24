@@ -99,13 +99,14 @@ namespace LTBLL.Dashboard
 
     public bool IsBound => Status == LocalDirectConnectionStatus.Connected;
 
-    /// <summary>是否显示为「解绑设备」（已连接或连接中且已选串口）</summary>
-    public bool IsPortActionUnbind =>
-        Status == LocalDirectConnectionStatus.Connected
-        || (Status == LocalDirectConnectionStatus.Connecting
-            && !string.IsNullOrWhiteSpace(Config.PortName));
+    /// <summary>连接成功后显示解除绑定</summary>
+    public bool IsPortActionUnbind => IsBound;
 
-    public string PortActionText => IsPortActionUnbind ? "解绑设备" : "绑定设备";
+    public string PortActionText => IsBound ? "解除绑定" : "绑定设备";
+
+    public bool CanCancelConnect =>
+        Status == LocalDirectConnectionStatus.Connecting
+        && !string.IsNullOrWhiteSpace(Config.PortName);
 
     public string RecordActionText => IsRecording ? "停止记录" : "开始记录";
 
@@ -136,6 +137,7 @@ namespace LTBLL.Dashboard
         {
           OnPropertyChanged(nameof(CanStartRecording));
           OnPropertyChanged(nameof(CanStopRecording));
+          OnPropertyChanged(nameof(CanUseRecordButton));
           OnPropertyChanged(nameof(RecordActionText));
         }
       }
@@ -153,9 +155,12 @@ namespace LTBLL.Dashboard
       }
     }
 
-    public bool CanStartRecording => IsBound && HasLiveData && !IsRecording;
+    public bool CanStartRecording => IsBound && !IsRecording;
 
     public bool CanStopRecording => IsRecording;
+
+    /// <summary>开始记录可点（已连接）；停止记录可点（记录中）</summary>
+    public bool CanUseRecordButton => IsRecording || CanStartRecording;
 
     public bool ShowRecordChart => IsRecording;
 
@@ -175,9 +180,12 @@ namespace LTBLL.Dashboard
           OnPropertyChanged(nameof(IsBound));
           OnPropertyChanged(nameof(IsPortActionUnbind));
           OnPropertyChanged(nameof(PortActionText));
+          OnPropertyChanged(nameof(CanCancelConnect));
           OnPropertyChanged(nameof(PortName));
           OnPropertyChanged(nameof(CanStartRecording));
           OnPropertyChanged(nameof(CanStopRecording));
+          OnPropertyChanged(nameof(CanUseRecordButton));
+          OnPropertyChanged(nameof(ShowRecordChart));
         }
       }
     }
@@ -261,8 +269,6 @@ namespace LTBLL.Dashboard
 
     public void BeginRecordingSession()
     {
-      RecordedItems.Clear();
-      RecordedChartPoints.Clear();
       IsRecording = true;
       OnPropertyChanged(nameof(ShowRecordChart));
     }
@@ -297,6 +303,7 @@ namespace LTBLL.Dashboard
       OnPropertyChanged(nameof(EnableDataSync));
       OnPropertyChanged(nameof(IsPortActionUnbind));
       OnPropertyChanged(nameof(PortActionText));
+      OnPropertyChanged(nameof(CanCancelConnect));
     }
 
     private void EnsureLiveChannel(LocalDirectDataUpdate update)

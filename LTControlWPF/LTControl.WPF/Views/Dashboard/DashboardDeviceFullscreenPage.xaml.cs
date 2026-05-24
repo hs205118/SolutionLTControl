@@ -53,14 +53,7 @@ public partial class DashboardDeviceFullscreenPage : UserControl
 
     private void Device_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(LocalDirectDeviceItemModel.LiveChannel)
-            or nameof(LocalDirectDeviceItemModel.RecentLiveItems)
-            or nameof(LocalDirectDeviceItemModel.StatusText)
-            or nameof(LocalDirectDeviceItemModel.HasLiveData))
-        {
-            DataContext = null;
-            DataContext = _expandedDevice;
-        }
+        // 不重置 DataContext，避免全屏页实时值/曲线绑定被清空
     }
 
     private void Collapse_Click(object sender, RoutedEventArgs e)
