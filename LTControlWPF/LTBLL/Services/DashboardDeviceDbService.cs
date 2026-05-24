@@ -70,6 +70,12 @@ namespace LTBLL.Services
           ON DashboardDeviceData(DeviceConfigId, CreateTime DESC);");
 
         EnsureDeviceColumn(conn, "LastConnectedAt", "TEXT");
+
+        conn.Execute(@"
+          CREATE TABLE IF NOT EXISTS DashboardMeta (
+            Key TEXT PRIMARY KEY,
+            Value TEXT NOT NULL
+          );");
       }
     }
 
@@ -93,38 +99,53 @@ namespace LTBLL.Services
 
     private void MigrateFromJsonIfNeeded()
     {
-      var jsonPath = Path.Combine(
-          Path.GetDirectoryName(_dbPath)!,
-          "local_direct_devices.json");
-      if (!File.Exists(jsonPath))
-      {
-        return;
-      }
-
       lock (_lock)
       {
         using var conn = OpenConnection();
-        var count = conn.ExecuteScalar<int>("SELECT COUNT(*) FROM DashboardDevice");
-        if (count > 0)
+        if (IsMetaSet(conn, "JsonMigrated"))
         {
           return;
         }
 
-        try
+        var jsonPath = Path.Combine(
+            Path.GetDirectoryName(_dbPath)!,
+            "local_direct_devices.json");
+        if (File.Exists(jsonPath))
         {
-          var json = File.ReadAllText(jsonPath);
-          var data = JsonConvert.DeserializeObject<LocalDirectDeviceStoreFile>(json)
-                     ?? new LocalDirectDeviceStoreFile();
-          foreach (var device in data.Devices)
+          try
           {
-            UpsertDeviceInternal(conn, device);
+            var json = File.ReadAllText(jsonPath);
+            var data = JsonConvert.DeserializeObject<LocalDirectDeviceStoreFile>(json)
+                       ?? new LocalDirectDeviceStoreFile();
+            foreach (var device in data.Devices)
+            {
+              UpsertDeviceInternal(conn, device);
+            }
+          }
+          catch
+          {
+            // ignore broken legacy file
           }
         }
-        catch
-        {
-          // ignore broken legacy file
-        }
+
+        SetMeta(conn, "JsonMigrated", "1");
       }
+    }
+
+    private static bool IsMetaSet(SQLiteConnection conn, string key)
+    {
+      var value = conn.ExecuteScalar<string>(
+          "SELECT Value FROM DashboardMeta WHERE Key=@Key",
+          new { Key = key });
+      return !string.IsNullOrEmpty(value);
+    }
+
+    private static void SetMeta(SQLiteConnection conn, string key, string value)
+    {
+      conn.Execute(@"
+        INSERT INTO DashboardMeta (Key, Value) VALUES (@Key, @Value)
+        ON CONFLICT(Key) DO UPDATE SET Value=excluded.Value",
+          new { Key = key, Value = value });
     }
 
     public List<LocalDirectDeviceConfig> LoadAllDevices()

@@ -15,14 +15,16 @@ namespace LTBLL
         public BaseModel()
         {
             LocalizationManager.Instance.PropertyChanged += (_, _) =>
-                OnPropertyChanged(nameof(Loc));
+                RaisePropertyChanged(nameof(Loc));
         }
 
-        public event PropertyChangedEventHandler? PropertyChanged;
-
+        // NOTE: BaseModel must NOT shadow BindableBase.PropertyChanged.
+        // All notifications must go through RaisePropertyChanged so that
+        // WPF bindings (subscribed via INotifyPropertyChanged interface →
+        // BindableBase.PropertyChanged) and code subscribers both receive them.
         protected void OnPropertyChanged(string? name)
         {
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+            RaisePropertyChanged(name);
         }
     }
 }

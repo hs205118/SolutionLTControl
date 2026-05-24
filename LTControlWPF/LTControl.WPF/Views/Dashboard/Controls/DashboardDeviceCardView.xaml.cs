@@ -34,7 +34,7 @@ public partial class DashboardDeviceCardView : UserControl
             return;
         }
 
-        if (Device.IsBound)
+        if (Device.IsBound || Device.CanCancelConnect)
         {
             HostPage?.UnbindDevice(Device);
         }
@@ -69,6 +69,17 @@ public partial class DashboardDeviceCardView : UserControl
         {
             HostPage?.ExpandDevice(Device);
         }
+    }
+
+    private void Remove_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (Device == null)
+        {
+            return;
+        }
+
+        HostPage?.RemoveDevice(Device);
     }
 
     private void Sync_Changed(object sender, RoutedEventArgs e)

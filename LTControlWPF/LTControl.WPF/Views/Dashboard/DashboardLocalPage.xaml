@@ -23,7 +23,7 @@
                 </Button>
                 <TextBlock VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap"
                            Foreground="{StaticResource Gray600}"
-                           Text="绑定并连接串口后显示实时数据；最近连接的设备排在列表最前。"/>
+                           Text="绑定连接后可在卡片上看实时值；点击「开始记录」后右侧才计入有效数据。最近连接的设备排在最前。"/>
             </DockPanel>
         </Border>
 
@@ -93,7 +93,7 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE9D2;" FontSize="16"
                                        Foreground="{StaticResource PrimaryBrush}" Margin="0,0,6,0"/>
-                            <TextBlock Text="全部设备 · 最近 10 条" FontWeight="SemiBold" FontSize="15"
+                            <TextBlock Text="有效记录 · 最近 10 条" FontWeight="SemiBold" FontSize="15"
                                        Foreground="{StaticResource Gray800}"/>
                         </StackPanel>
                     </DockPanel>

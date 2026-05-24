@@ -10,6 +10,15 @@
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Margin" Value="0,0,6,0"/>
         </Style>
+        <Style x:Key="CardIconButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="MinWidth" Value="22"/>
+            <Setter Property="MinHeight" Value="22"/>
+            <Setter Property="MaxWidth" Value="22"/>
+            <Setter Property="MaxHeight" Value="22"/>
+            <Setter Property="Padding" Value="2"/>
+        </Style>
     </UserControl.Resources>
     <Border Background="{StaticResource CardBgBrush}"
             BorderBrush="{StaticResource Gray200}" BorderThickness="1"
@@ -29,10 +38,19 @@
             </Style>
         </Border.Style>
         <StackPanel>
-            <DockPanel Margin="0,0,0,8">
-                <ctrl:DashboardPaneToolButton DockPanel.Dock="Right" ToolTipText="全屏查看此设备"
-                                            Click="Expand_Click"/>
-                <StackPanel>
+            <DockPanel Margin="0,0,0,8" LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource CardIconButton}" ToolTip="全屏查看"
+                            Click="Expand_Click" Margin="0,0,4,0">
+                        <Image Source="/Assets/maxpanel.png" Width="12" Height="12"/>
+                    </Button>
+                    <Button Style="{StaticResource CardIconButton}" ToolTip="移除设备"
+                            Click="Remove_Click">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE711;" FontSize="11"
+                                   Foreground="{StaticResource Gray500}"/>
+                    </Button>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="{Binding DisplayName}" FontSize="16" FontWeight="SemiBold"
                                Foreground="{StaticResource Gray800}"/>
                     <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
@@ -75,9 +93,9 @@
             </Border>
 
             <Border Background="{StaticResource Gray50}" CornerRadius="8" Padding="8,12" Margin="0,0,0,10">
-                <Grid>
+                <Grid MinHeight="72">
                     <ctrl:DashboardLiveValueView LiveChannel="{Binding LiveChannel}" ValueFontSize="40"/>
-                    <TextBlock Text="请绑定并连接串口" FontSize="13" HorizontalAlignment="Center"
+                    <TextBlock Text="请绑定并连接串口" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
                                Foreground="{StaticResource Gray400}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
@@ -98,7 +116,7 @@
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource DashActionButton}">
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsPortActionUnbind}" Value="True">
+                                <DataTrigger Binding="{Binding IsBound}" Value="True">
                                     <Setter Property="Background" Value="{StaticResource Gray500}"/>
                                 </DataTrigger>
                             </Style.Triggers>
@@ -111,7 +129,7 @@
                                     <Setter Property="Text" Value="&#xE703;"/>
                                     <Setter Property="Foreground" Value="White"/>
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsPortActionUnbind}" Value="True">
+                                        <DataTrigger Binding="{Binding IsBound}" Value="True">
                                             <Setter Property="Text" Value="&#xE107;"/>
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -121,24 +139,14 @@
                         <TextBlock Text="{Binding PortActionText}" VerticalAlignment="Center" Foreground="White"/>
                     </StackPanel>
                 </Button>
-                <Button Click="ToggleRecord_Click">
+                <Button Click="ToggleRecord_Click" IsEnabled="{Binding CanUseRecordButton}">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource DashActionButton}">
                             <Setter Property="Margin" Value="0"/>
-                            <Setter Property="IsEnabled" Value="False"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsRecording}" Value="True">
                                     <Setter Property="Background" Value="{StaticResource Gray500}"/>
-                                    <Setter Property="IsEnabled" Value="True"/>
                                 </DataTrigger>
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding IsBound}" Value="True"/>
-                                        <Condition Binding="{Binding HasLiveData}" Value="True"/>
-                                        <Condition Binding="{Binding IsRecording}" Value="False"/>
-                                    </MultiDataTrigger.Conditions>
-                                    <Setter Property="IsEnabled" Value="True"/>
-                                </MultiDataTrigger>
                             </Style.Triggers>
                         </Style>
                     </Button.Style>

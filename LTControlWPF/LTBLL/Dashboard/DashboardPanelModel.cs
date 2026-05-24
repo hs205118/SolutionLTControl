@@ -45,11 +45,15 @@ namespace LTBLL.Dashboard
       get => _expandedDevice;
       set
       {
-        if (SetProperty(ref _expandedDevice, value))
-        {
-          OnPropertyChanged(nameof(IsDeviceExpanded));
-          OnPropertyChanged(nameof(IsKanbanVisible));
-        }
+      if (SetProperty(ref _expandedDevice, value))
+      {
+        // "ExpandedDevice" is already fired by SetProperty; explicitly re-fire
+        // via OnPropertyChanged so code subscribers (fullscreen page) reliably
+        // receive it regardless of any future refactoring.
+        OnPropertyChanged(nameof(ExpandedDevice));
+        OnPropertyChanged(nameof(IsDeviceExpanded));
+        OnPropertyChanged(nameof(IsKanbanVisible));
+      }
       }
     }
 
@@ -212,6 +216,7 @@ namespace LTBLL.Dashboard
         ExpandedDevice = null;
       }
 
+      RebuildGlobalRecent();
       return string.Empty;
     }
 
@@ -287,6 +292,7 @@ namespace LTBLL.Dashboard
             item.Config.UpdatedAt = DateTime.Now;
             _deviceDb.SaveDevice(item.Config);
             MoveDeviceToFront(item);
+            item.RefreshConfigDisplay();
             onFinished(true, null);
             return;
           }
@@ -330,11 +336,7 @@ namespace LTBLL.Dashboard
       }
       if (!item.IsBound)
       {
-        return "请先绑定串口";
-      }
-      if (!item.HasLiveData)
-      {
-        return "尚未收到实时数据，请稍候";
+        return "请先绑定并连接串口";
       }
       if (item.IsRecording)
       {
@@ -342,17 +344,26 @@ namespace LTBLL.Dashboard
       }
 
       item.BeginRecordingSession();
+      RebuildGlobalRecent();
       return string.Empty;
     }
 
     public void StopRecording(string id)
     {
       FindItem(id)?.StopRecordingSession();
+      RebuildGlobalRecent();
     }
 
     public void ExpandDevice(string id)
     {
-      ExpandedDevice = FindItem(id);
+      var item = FindItem(id);
+      if (item == null)
+      {
+        ExpandedDevice = null;
+        return;
+      }
+
+      ExpandedDevice = item;
     }
 
     public void CollapseExpanded()
@@ -418,15 +429,17 @@ namespace LTBLL.Dashboard
     {
       var update = ToUpdate(item.Id, data);
       item.ApplyLiveData(update);
-      PushGlobalRecent(item, update);
 
-      if (item.IsRecording)
+      if (!item.IsRecording)
       {
-        _deviceDb.AddDeviceData(item.Id, update);
-        if (item.EnableDataSync)
-        {
-          _syncService.Enqueue(item.Config, update);
-        }
+        return;
+      }
+
+      PushGlobalRecent(item, update);
+      _deviceDb.AddDeviceData(item.Id, update);
+      if (item.EnableDataSync)
+      {
+        _syncService.Enqueue(item.Config, update);
       }
     }
 
@@ -477,8 +490,7 @@ namespace LTBLL.Dashboard
     {
       GlobalRecentItems.Clear();
       var merged = Devices
-          .Where(d => d.IsBound)
-          .SelectMany(d => d.RecentLiveItems)
+          .SelectMany(d => d.RecordedItems)
           .OrderByDescending(r => r.Time)
           .Take(10)
           .ToList();

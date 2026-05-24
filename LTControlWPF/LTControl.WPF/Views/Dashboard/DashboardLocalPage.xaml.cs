@@ -162,6 +162,28 @@ public partial class DashboardLocalPage : UserControl
         Dispatcher.BeginInvoke(UpdateDeviceListScroll);
     }
 
+    public void RemoveDevice(LocalDirectDeviceItemModel device)
+    {
+        if (_model == null)
+        {
+            return;
+        }
+
+        var result = MessageBox.Show(
+            Window.GetWindow(this)!,
+            $"确定要移除设备「{device.DisplayName}」吗？\n移除后该设备的看板配置与记录将一并删除。",
+            "确认移除",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (result != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        _model.RemoveDevice(device.Id);
+        Dispatcher.BeginInvoke(UpdateDeviceListScroll);
+    }
+
     public void StartRecording(LocalDirectDeviceItemModel device)
     {
         var err = _model?.StartRecording(device.Id);
