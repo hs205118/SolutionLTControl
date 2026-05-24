@@ -123,7 +123,7 @@ namespace ComTest
                             {
                                 this.Invoke(new Action(() =>
                                 {
-
+                                    
                                 }));
 
                                 try

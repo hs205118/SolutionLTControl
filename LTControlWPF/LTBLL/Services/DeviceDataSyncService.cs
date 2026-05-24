@@ -75,24 +75,25 @@ namespace LTBLL.Services
         return;
       }
 
-      var url = $"{serverUrl.TrimEnd('/')}/api/deviceData/uploadRealtime";
+      var url = $"{serverUrl.TrimEnd('/')}/api/measurement/upload";
       var req = new HttpRequestMessage(HttpMethod.Post, url);
       req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Config.Cfg.UserToken);
       req.Content = new StringContent(JsonConvert.SerializeObject(new
       {
-        UserCode = payload.UserCode,
-        LocalDeviceConfigId = payload.LocalDeviceConfigId,
-        ConfigDeviceName = payload.LocalDeviceName,
-        payload.Update.DeviceId,
-        payload.Update.PortName,
-        payload.Update.DeviceCode,
-        InstrumentName = payload.Update.DeviceName,
-        payload.Update.UnitCode,
-        payload.Update.UnitName,
-        payload.Update.Material,
-        payload.Update.Value,
-        payload.Update.ShowValue,
-        CreateTime = payload.Update.CreateTime
+        BusinessDeviceId = payload.LocalDeviceConfigId,
+        Measurements = new[]
+        {
+          new
+          {
+            Value = payload.Update.Value,
+            ShowValue = payload.Update.ShowValue,
+            DeviceCode = (int)payload.Update.DeviceCode,
+            UnitCode = (int)payload.Update.UnitCode,
+            DecimalPlaces = 0,
+            MeasuredAt = payload.Update.CreateTime.ToString("o"),
+            RawPacketHex = payload.Update.RawPacketHex ?? ""
+          }
+        }
       }), Encoding.UTF8, "application/json");
 
       try

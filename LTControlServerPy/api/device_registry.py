@@ -25,6 +25,9 @@ def my_devices():
     for binding in bindings:
         if not binding.device or binding.device.is_deleted:
             continue
+        stream_meta = DeviceStreamMeta.query.filter_by(
+            device_id=binding.device.id, is_deleted=False
+        ).first()
         rows.append(
             {
                 'DeviceUid': binding.device.uid,
@@ -38,6 +41,8 @@ def my_devices():
                 'CanDelete': binding.can_delete,
                 'CanDownload': binding.can_download,
                 'BindingSource': binding.binding_source,
+                'LastDataTime': stream_meta.last_data_time.isoformat() if stream_meta and stream_meta.last_data_time else None,
+                'TotalPackets': stream_meta.total_packets if stream_meta else 0,
             }
         )
     return jsonify(Success=True, Message='ok', Data=rows)

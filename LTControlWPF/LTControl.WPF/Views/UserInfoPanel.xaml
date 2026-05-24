@@ -4,56 +4,108 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
-             d:DesignHeight="450" d:DesignWidth="800">
-    <Grid Margin="24">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
+             d:DesignHeight="700" d:DesignWidth="800">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24">
+            <!-- Header -->
+            <TextBlock Text="用户信息" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,16"/>
 
-        <TextBlock Grid.Row="0" Text="用户信息" FontSize="24" FontWeight="SemiBold"/>
+            <!-- Login Status Card -->
+            <Border Name="statusCard" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16">
+                <StackPanel>
+                    <StackPanel Name="pnlLoggedIn" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="40" Height="40" CornerRadius="20" Background="#4CAF50" Margin="0,0,12,0">
+                                <TextBlock Name="txtAvatar" Text="U" FontSize="20" FontWeight="Bold" Foreground="White"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Name="txtUserNameDisplay" FontSize="16" FontWeight="SemiBold"/>
+                                <TextBlock Name="txtUserCodeDisplay" FontSize="12" Foreground="Gray"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <Button Name="btnLogout" Content="退出登录" Width="100" Height="30" Margin="0,12,0,0"
+                                HorizontalAlignment="Left" Click="btnLogout_Click"/>
+                    </StackPanel>
+                    <TextBlock Name="txtNotLoggedIn" Text="未登录 - 请先登录或注册账号" Visibility="Visible"
+                               FontSize="14" Foreground="Gray"/>
+                </StackPanel>
+            </Border>
 
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,18,0,0" VerticalAlignment="Center">
-            <TextBlock Text="服务器:" Width="90" VerticalAlignment="Center"/>
-            <TextBox Name="txtServerUrl" Width="420" Height="30"/>
+            <!-- Server Config -->
+            <TextBlock Text="服务器配置" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                <TextBlock Text="服务器地址:" Width="90" VerticalAlignment="Center"/>
+                <TextBox Name="txtServerUrl" Width="420" Height="30"/>
+            </StackPanel>
+
+            <!-- Login / Register Tab -->
+            <TabControl Name="tabAuth" Margin="0,0,0,16">
+                <TabItem Header="登录">
+                    <StackPanel Margin="12">
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="账号:" Width="70" VerticalAlignment="Center"/>
+                            <TextBox Name="txtUserCode" Width="260" Height="30"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="密码:" Width="70" VerticalAlignment="Center"/>
+                            <PasswordBox Name="txtPassword" Width="260" Height="30"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <Button Name="btnLogin" Content="登录" Width="110" Height="34" Click="btnLogin_Click"/>
+                            <Button Name="btnPopupLogin" Content="弹窗登录" Width="110" Height="34" Margin="12,0,0,0" Click="btnPopupLogin_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                </TabItem>
+                <TabItem Header="注册">
+                    <StackPanel Margin="12">
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="账号:" Width="70" VerticalAlignment="Center"/>
+                            <TextBox Name="txtRegUserCode" Width="260" Height="30"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="用户名:" Width="70" VerticalAlignment="Center"/>
+                            <TextBox Name="txtRegUserName" Width="260" Height="30"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="邮箱:" Width="70" VerticalAlignment="Center"/>
+                            <TextBox Name="txtRegEmail" Width="260" Height="30"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="密码:" Width="70" VerticalAlignment="Center"/>
+                            <PasswordBox Name="txtRegPassword" Width="260" Height="30"/>
+                        </StackPanel>
+                        <Button Name="btnRegister" Content="注册" Width="110" Height="34" Margin="0,12,0,0"
+                                HorizontalAlignment="Left" Click="btnRegister_Click"/>
+                    </StackPanel>
+                </TabItem>
+            </TabControl>
+
+            <!-- Device Management -->
+            <TextBlock Text="设备管理" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+            <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <TextBlock Text="手动设备名:" Width="90" VerticalAlignment="Center"/>
+                        <TextBox Name="txtManualDeviceName" Width="200" Height="30"/>
+                        <Button Name="btnCreateManualDevice" Content="创建设备" Width="100" Height="30" Margin="12,0,0,0"
+                                Click="btnCreateManualDevice_Click"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="中转硬件ID:" Width="90" VerticalAlignment="Center"/>
+                        <TextBox Name="txtRelayHardwareId" Width="200" Height="30"/>
+                        <Button Name="btnBindRelay" Content="绑定中转" Width="100" Height="30" Margin="12,0,0,0"
+                                Click="btnBindRelay_Click"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Dashboard -->
+            <Button Name="btnOpenDashboard" Content="打开数据看板" Width="160" Height="38" FontSize="14"
+                    HorizontalAlignment="Left" Click="btnOpenDashboard_Click"/>
+
+            <!-- Status -->
+            <TextBlock Name="txtStatus" Margin="0,16,0,0" TextWrapping="Wrap" Foreground="Gray"/>
         </StackPanel>
-
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,12,0,0" VerticalAlignment="Center">
-            <TextBlock Text="账号:" Width="90" VerticalAlignment="Center"/>
-            <TextBox Name="txtUserCode" Width="260" Height="30"/>
-        </StackPanel>
-
-        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,12,0,0" VerticalAlignment="Center">
-            <TextBlock Text="密码:" Width="90" VerticalAlignment="Center"/>
-            <PasswordBox Name="txtPassword" Width="260" Height="30"/>
-        </StackPanel>
-
-        <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,12,0,0" VerticalAlignment="Center">
-            <TextBlock Text="手动设备名:" Width="90" VerticalAlignment="Center"/>
-            <TextBox Name="txtManualDeviceName" Width="180" Height="30"/>
-            <TextBlock Text="中转硬件ID:" Margin="16,0,0,0" Width="90" VerticalAlignment="Center"/>
-            <TextBox Name="txtRelayHardwareId" Width="220" Height="30"/>
-        </StackPanel>
-
-        <StackPanel Grid.Row="5" Orientation="Horizontal" Margin="0,16,0,0">
-            <Button Name="btnPopupLogin" Content="弹窗登录" Width="110" Height="34" Click="btnPopupLogin_Click"/>
-            <Button Name="btnCreateManualDevice" Content="创建手动设备" Width="130" Height="34" Margin="12,0,0,0" Click="btnCreateManualDevice_Click"/>
-            <Button Name="btnBindRelay" Content="绑定中转设备" Width="130" Height="34" Margin="12,0,0,0" Click="btnBindRelay_Click"/>
-        </StackPanel>
-
-        <StackPanel Grid.Row="6" Orientation="Horizontal" Margin="0,8,0,0">
-            <Button Name="btnLogin" Content="登录" Width="110" Height="34" Click="btnLogin_Click"/>
-            <Button Name="btnLogout" Content="退出登录" Width="110" Height="34" Margin="12,0,0,0" Click="btnLogout_Click"/>
-            <Button Name="btnOpenDashboard" Content="打开数据看板" Width="160" Height="34" Margin="12,0,0,0" Click="btnOpenDashboard_Click"/>
-        </StackPanel>
-
-        <TextBlock Grid.Row="7" Text="登录状态" Margin="0,18,0,0" FontWeight="SemiBold"/>
-        <TextBlock Grid.Row="7" Name="txtStatus" Margin="0,42,0,0" TextWrapping="Wrap"/>
-    </Grid>
+    </ScrollViewer>
 </UserControl>

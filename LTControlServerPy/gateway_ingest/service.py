@@ -2,7 +2,8 @@ from datetime import datetime, timezone
 import threading
 from extensions import db
 from models.device import Device, DeviceStreamMeta, RelayIngressRecord
-from .parser import parse_payload_hex
+from models.measurement import MeasurementData
+from .parser import parse_payload_hex, parse_measurement
 from .security import verify_signature
 
 _replay_lock = threading.Lock()
@@ -41,6 +42,23 @@ class RelayIngestService:
                 if not stream_meta.first_data_time:
                     stream_meta.first_data_time = now
                 stream_meta.total_packets = (stream_meta.total_packets or 0) + 1
+
+            if parsed.parse_ok:
+                measurement, _err = parse_measurement(payload_hex)
+                if measurement is not None:
+                    md = MeasurementData(
+                        device_id=device.id,
+                        business_device_id=device.business_device_id,
+                        device_code=measurement.device_code,
+                        unit_code=measurement.unit_code,
+                        value=measurement.value,
+                        show_value=measurement.show_value,
+                        decimal_places=measurement.decimal_places,
+                        measured_at=datetime.now(timezone.utc),
+                        source='relay',
+                        raw_packet_hex=measurement.raw_hex,
+                    )
+                    db.session.add(md)
 
         db.session.commit()
         return True, 'ingested', record

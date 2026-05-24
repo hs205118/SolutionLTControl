@@ -46,10 +46,46 @@ namespace LTBLL.Services
             return data?.Success == true;
         }
 
+        public async Task<AuthRegisterResult> RegisterAsync(string serverUrl, string userCode, string userName, string email, string userPwd)
+        {
+            var url = BuildUrl(serverUrl, "/api/auth/register");
+            var payload = new
+            {
+                UserCode = userCode,
+                UserName = userName,
+                Email = email,
+                UserPwd = userPwd
+            };
+            var body = new StringContent(JsonConvert.SerializeObject(payload), Encoding.UTF8, "application/json");
+            var response = await _httpClient.PostAsync(url, body);
+            var text = await response.Content.ReadAsStringAsync();
+            var data = JsonConvert.DeserializeObject<AuthRegisterResponse>(text) ?? new AuthRegisterResponse();
+            return new AuthRegisterResult
+            {
+                Success = data.Success,
+                Message = data.Message ?? string.Empty
+            };
+        }
+
         private static string BuildUrl(string baseUrl, string path)
         {
             return $"{baseUrl.TrimEnd('/')}{path}";
         }
+    }
+
+    public class AuthRegisterResult
+    {
+        public bool Success { get; set; }
+        public string Message { get; set; } = string.Empty;
+    }
+
+    internal class AuthRegisterResponse
+    {
+        [JsonProperty("Success")]
+        public bool Success { get; set; }
+
+        [JsonProperty("Message")]
+        public string? Message { get; set; }
     }
 
     public class AuthLoginResult

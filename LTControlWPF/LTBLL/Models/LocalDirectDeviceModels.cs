@@ -45,6 +45,7 @@ namespace LTBLL.Models
     public byte DeviceCode { get; set; }
     public byte UnitCode { get; set; }
     public byte[]? RawData { get; set; }
+    public string? RawPacketHex => RawData != null ? BitConverter.ToString(RawData).Replace("-", "").ToLower() : null;
     public DateTime CreateTime { get; set; }
   }
 }

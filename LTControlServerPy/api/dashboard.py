@@ -1,7 +1,7 @@
 import json
 import time
 from datetime import datetime, timezone
-from flask import Blueprint, jsonify, g, request, render_template_string, Response, stream_with_context
+from flask import Blueprint, jsonify, g, request, render_template, render_template_string, Response, stream_with_context
 from models.device import DeviceBinding, DeviceStreamMeta, Device, RelayIngressRecord
 from utils import jwt_required
 
@@ -182,4 +182,24 @@ def _get_latest_rows(limit: int):
             }
         )
     return out
+
+
+@dashboard_bp.route('/devices', methods=['GET'])
+def dashboard_devices_page():
+    return render_template('dashboard_devices.html')
+
+
+@dashboard_bp.route('/device/<business_device_id>', methods=['GET'])
+def dashboard_device_detail_page(business_device_id):
+    return render_template('dashboard_device_detail.html', business_device_id=business_device_id)
+
+
+@dashboard_bp.route('/activate', methods=['GET'])
+def dashboard_activate_page():
+    return render_template('dashboard_activate.html')
+
+
+@dashboard_bp.route('/payment', methods=['GET'])
+def dashboard_payment_page():
+    return render_template('dashboard_payment.html')
 

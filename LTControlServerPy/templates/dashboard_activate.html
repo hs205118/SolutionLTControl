@@ -1,0 +1,54 @@
+{% extends "dashboard_layout.html" %}
+
+{% block title %}Activate - MeterHelper{% endblock %}
+
+{% block content %}
+<h2 style="margin-bottom:16px;">Activate Code</h2>
+
+<div id="alert-area"></div>
+
+<div class="card" style="max-width:480px;">
+  <h3>Enter Activation Code</h3>
+  <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
+    Input the activation code provided with your purchase to unlock features.
+  </p>
+  <div class="form-group">
+    <label for="act-code">Activation Code</label>
+    <input id="act-code" placeholder="e.g. ABCD-1234-EFGH-5678" maxlength="64" />
+  </div>
+  <button class="btn btn-primary" onclick="activate()">Activate</button>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function showAlert(msg, isError) {
+    var area = document.getElementById('alert-area');
+    area.innerHTML = '<div class="alert ' + (isError ? 'alert-error' : 'alert-success') + '">' +
+      msg.replace(/</g, '&lt;') + '</div>';
+  }
+
+  function activate() {
+    var code = document.getElementById('act-code').value.trim();
+    if (!code) { showAlert('Please enter a code', true); return; }
+    apiFetch('/api/entitlement/activateCode', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ Code: code })
+    }).then(function(r) { return r.json(); }).then(function(data) {
+      if (data.Success) {
+        showAlert('Activation successful! Plan: ' + (data.Plan || '-') + ', Valid for: ' + (data.DurationDays || '-') + ' days');
+        document.getElementById('act-code').value = '';
+      } else {
+        showAlert(data.Message || 'Activation failed', true);
+      }
+    }).catch(function(err) { showAlert('Network error: ' + err.message, true); });
+  }
+
+  document.getElementById('act-code').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') activate();
+  });
+
+  document.getElementById('nav-activate').classList.add('active');
+</script>
+{% endblock %}
