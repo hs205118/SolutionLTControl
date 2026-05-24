@@ -9,6 +9,8 @@
 * Date         Author               Description
 *
 *********************************************************************************/
+using System;
+using System.IO;
 using LTControlServer.Data;
 
 namespace LTControlServer.Service.Data
@@ -24,6 +26,30 @@ namespace LTControlServer.Service.Data
         public static void Init()
         {
             InitData.Init();
+        }
+
+        /// <summary>
+        /// 启动时执行迁移并写入错误日志（部署排障用）
+        /// </summary>
+        public static void WarmUp(string appDataPath)
+        {
+            try
+            {
+                using (var ctx = new LTControlServerContext())
+                {
+                    ctx.Database.Initialize(false);
+                }
+            }
+            catch (Exception ex)
+            {
+                if (string.IsNullOrEmpty(appDataPath))
+                {
+                    return;
+                }
+
+                Directory.CreateDirectory(appDataPath);
+                File.WriteAllText(Path.Combine(appDataPath, "startup-error.txt"), ex.ToString());
+            }
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿/*******************************************************************************
+/*******************************************************************************
 * Copyright (C) LTControlServer.Com
 * 
 * Author: dj.wong
@@ -18,7 +18,7 @@ namespace LTControlServer.Data
     /// <summary>
     /// LTControlServerContext
     /// </summary>
-    //[DbConfigurationType(typeof(MySql.Data.Entity.MySqlEFConfiguration))]
+    [DbConfigurationType(typeof(MySql.Data.EntityFramework.MySqlEFConfiguration))]
     public class LTControlServerContext : DbContext
     {
         /// <summary>
