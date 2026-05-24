@@ -1,0 +1,9 @@
+<UserControl x:Class="LTControl.Views.Dashboard.Controls.DashboardPaneToolButton"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:LTControl.Localization">
+    <Button Style="{StaticResource MaxPanelButton}" Click="Button_Click"
+            ToolTip="{Binding ToolTipText, RelativeSource={RelativeSource AncestorType=UserControl}}">
+        <Image Source="/Assets/maxpanel.png" Width="14" Height="14"/>
+    </Button>
+</UserControl>

@@ -49,6 +49,11 @@ namespace LTBLL
         public LogHandler? LogInvoke;
         public Action scanComplete;
 
+        /// <summary>
+        /// 主页解析后的数据同步事件（供看板绑定串口设备使用，不影响主页逻辑）
+        /// </summary>
+        public event Action<ModelNewDataParam>? DashboardDataSync;
+
         private static void RunOnUiThread(Action action)
         {
             void SafeAction()
@@ -154,6 +159,7 @@ namespace LTBLL
                     {
                         NewData(curNewData); //界面显示
                         AddChartSeries(curNewData); //图表显示
+                        DashboardDataSync?.Invoke(curNewData);
                     });
                     SqlMgr.Add(curNewData); //入库
                     lock (_lockObj)
@@ -307,6 +313,67 @@ namespace LTBLL
             }
         }
 
+        public void ReleasePort(string portName)
+        {
+            try
+            {
+                mgr?.ReleasePort(portName);
+            }
+            catch (Exception ex)
+            {
+                LogWriter.W("ReleasePort：" + ex.Message);
+                ShowMsgHandler?.Invoke(ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// 获取指定串口在主页数据列表中的最近记录（供看板同步）
+        /// </summary>
+        public List<ListItemModel> GetRecentRowsByPort(string portName, int maxCount = 10)
+        {
+            if (string.IsNullOrWhiteSpace(portName))
+            {
+                return new List<ListItemModel>();
+            }
+
+            lock (_LockDataGroups)
+            {
+                var group = DataGroups.FirstOrDefault(g =>
+                    g.PortName != null
+                    && g.PortName.Equals(portName, StringComparison.OrdinalIgnoreCase));
+                if (group == null)
+                {
+                    return new List<ListItemModel>();
+                }
+
+                return group.Items.Take(maxCount).ToList();
+            }
+        }
+
+        /// <summary>
+        /// 获取指定串口在主页实时面板中的当前值（供看板同步）
+        /// </summary>
+        public ShowValueModel? GetLiveValueByPort(string portName)
+        {
+            if (string.IsNullOrWhiteSpace(portName))
+            {
+                return null;
+            }
+
+            foreach (var group in PanelItem)
+            {
+                var found = group.AllValuesInOneFlatList.FirstOrDefault(v =>
+                    v.ComName != null
+                    && v.ComName.Equals(portName, StringComparison.OrdinalIgnoreCase));
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+
+            return null;
+        }
+
         #endregion
 
         #region 数据处理
@@ -349,11 +416,15 @@ namespace LTBLL
         public void NewData(ModelNewDataParam curNewData)
         {
             #region 刷新右边DataGrid
-            //DataGrid必须用线程更新
-            Application.Current?.Dispatcher?.BeginInvoke(() =>
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher == null || dispatcher.CheckAccess())
             {
                 AddNewRow(curNewData);
-            });
+            }
+            else
+            {
+                dispatcher.BeginInvoke(() => AddNewRow(curNewData));
+            }
             #endregion
 
             #region 显示左上角的实时数据
@@ -362,7 +433,10 @@ namespace LTBLL
                 for (int nRowIndex = 0; nRowIndex < curGroup.AllValuesInOneFlatList.Count; nRowIndex++)
                 {
                     var vCurRow = curGroup.AllValuesInOneFlatList;
-                    var vFind = vCurRow.FirstOrDefault(s => s.ComName == curNewData.PortName);
+                    var vFind = vCurRow.FirstOrDefault(s => s.DevId == curNewData.DeviceId)
+                        ?? vCurRow.FirstOrDefault(s =>
+                            s.ComName == curNewData.PortName
+                            && string.IsNullOrEmpty(s.DevId));
                     if (vFind != null)
                     {
                         //更新模型

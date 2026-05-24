@@ -1,0 +1,105 @@
+<UserControl x:Class="LTControl.Views.Dashboard.DashboardLocalPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="clr-namespace:LTControl.Views.Dashboard.Controls">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    </UserControl.Resources>
+    <Grid Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="{StaticResource Gray50}" CornerRadius="8" Padding="10,8" Margin="0,0,0,10">
+            <DockPanel>
+                <Button DockPanel.Dock="Left" Height="34" Padding="12,0" Margin="0,0,12,0"
+                        Style="{StaticResource SolidButtonSuccess}" Click="AddDevice_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE710;" FontSize="14"
+                                   Foreground="White" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBlock Text="添加设备" FontSize="13" Foreground="White" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <TextBlock VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap"
+                           Foreground="{StaticResource Gray600}"
+                           Text="绑定并连接串口后显示实时数据；最近连接的设备排在列表最前。"/>
+            </DockPanel>
+        </Border>
+
+        <Grid x:Name="paneGrid" Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="colLeft" Width="340"/>
+                <ColumnDefinition x:Name="colSplitter" Width="8"/>
+                <ColumnDefinition x:Name="colRight" Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border x:Name="leftPane" Grid.Column="0"
+                    Background="{StaticResource CardBgBrush}"
+                    BorderBrush="{StaticResource Gray200}" BorderThickness="1"
+                    CornerRadius="10" Padding="10,10,6,10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                        <ctrl:DashboardPaneToolButton DockPanel.Dock="Right"
+                                                    ToolTipText="放大设备区域"
+                                                    Click="MaxLeft_Click"/>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE772;" FontSize="16"
+                                       Foreground="{StaticResource PrimaryBrush}" Margin="0,0,6,0"/>
+                            <TextBlock Text="我的设备" FontWeight="SemiBold" FontSize="15"
+                                       Foreground="{StaticResource Gray800}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <ScrollViewer x:Name="deviceScroll" Grid.Row="1"
+                                  VerticalScrollBarVisibility="Hidden"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Padding="0,0,2,0">
+                        <ItemsControl x:Name="deviceItems" ItemsSource="{Binding Devices}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <ctrl:DashboardDeviceCardView/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <GridSplitter x:Name="paneSplitter" Grid.Column="1" Width="8"
+                          Background="Transparent" ShowsPreview="True"/>
+
+            <Border x:Name="rightPane" Grid.Column="2"
+                    Background="{StaticResource CardBgBrush}"
+                    BorderBrush="{StaticResource Gray200}" BorderThickness="1"
+                    CornerRadius="10" Padding="10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                        <ctrl:DashboardPaneToolButton DockPanel.Dock="Right"
+                                                    ToolTipText="放大数据列表"
+                                                    Click="MaxRight_Click"/>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE9D2;" FontSize="16"
+                                       Foreground="{StaticResource PrimaryBrush}" Margin="0,0,6,0"/>
+                            <TextBlock Text="全部设备 · 最近 10 条" FontWeight="SemiBold" FontSize="15"
+                                       Foreground="{StaticResource Gray800}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <ctrl:DashboardRecentDataView Grid.Row="1" ItemsSource="{Binding GlobalRecentItems}"/>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

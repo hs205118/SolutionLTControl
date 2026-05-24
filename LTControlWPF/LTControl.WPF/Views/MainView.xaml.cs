@@ -25,6 +25,7 @@ public partial class MainView : UserControl
 
         SetScanWaiting(true);
         mainPanel.Data.scanComplete = Scancomplete;
+        dashboardPanel.SetMainPanel(mainPanel.Data);
 
         if (!string.IsNullOrEmpty(Config.IconImage) && System.IO.File.Exists(Config.IconImage))
         {
@@ -144,15 +145,30 @@ public partial class MainView : UserControl
         }
     }
 
+    private void btnDashboard_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            dashboardPanel.SetMainPanel(mainPanel.Data);
+            ShowPanel("dashboard");
+        }
+        catch (Exception ex)
+        {
+            Message.Show(ex.Message);
+        }
+    }
+
     private void ShowPanel(string panel)
     {
         mainPanel.Visibility = panel == "main" ? Visibility.Visible : Visibility.Collapsed;
         dataPanel.Visibility = panel == "data" ? Visibility.Visible : Visibility.Collapsed;
+        dashboardPanel.Visibility = panel == "dashboard" ? Visibility.Visible : Visibility.Collapsed;
         userPanel.Visibility = panel == "user" ? Visibility.Visible : Visibility.Collapsed;
 
         var active = new SolidColorBrush(Color.FromArgb(0x66, 0xFA, 0xF0, 0xE6));
         btnMain.Background = panel == "main" ? active : Brushes.Transparent;
         btnData.Background = panel == "data" ? active : Brushes.Transparent;
+        btnDashboard.Background = panel == "dashboard" ? active : Brushes.Transparent;
         btnUser.Background = panel == "user" ? active : Brushes.Transparent;
     }
 

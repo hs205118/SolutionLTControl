@@ -690,7 +690,7 @@ namespace LTCore
             {
                 return "设备未连接";
             }
-            if (_CurConnectSerialPort.IsOpen) 
+            if (_CurConnectSerialPort == null || !_CurConnectSerialPort.IsOpen)
             {
                 return "设备未连接";
             }
