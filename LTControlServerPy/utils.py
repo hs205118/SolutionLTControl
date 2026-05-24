@@ -38,10 +38,14 @@ def decode_jwt(token):
 def jwt_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
+        token = None
         auth = request.headers.get('Authorization', '')
-        if not auth.startswith('Bearer '):
+        if auth.startswith('Bearer '):
+            token = auth[7:]
+        if not token:
+            token = request.args.get('token')
+        if not token:
             return jsonify(Success=False, Message='Missing or invalid token'), 401
-        token = auth[7:]
         try:
             payload = decode_jwt(token)
             g.jwt_user_id = int(payload['sub'])

@@ -1,6 +1,7 @@
 using LTBLL.Dashboard;
 using LTBLL.Utils;
 using LTControl.Views.Dashboard;
+using System;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -56,13 +57,34 @@ public partial class DashboardPanel : UserControl
 
     private void btnOpenServerDashboard_Click(object sender, RoutedEventArgs e)
     {
-        var url = Config.Cfg.DashboardUrl;
-        if (string.IsNullOrWhiteSpace(url))
+        var serverUrl = Config.Cfg.ServerUrl;
+        if (string.IsNullOrWhiteSpace(serverUrl))
         {
-            Message.Show("请先在用户信息中配置看板地址");
+            Message.Show("请先在用户信息中配置服务器地址");
             return;
         }
 
+        var token = Config.Cfg.UserToken;
+        var dashboardUrl = $"{serverUrl.TrimEnd('/')}/api/dashboard/devices";
+        if (!string.IsNullOrWhiteSpace(token))
+        {
+            dashboardUrl += $"?token={Uri.EscapeDataString(token)}";
+        }
+
+        var win = new DashboardWebViewWindow(dashboardUrl)
+        {
+            Owner = Window.GetWindow(this)
+        };
+        win.Show();
+    }
+
+    private void btnOpenOldDashboard_Click(object sender, RoutedEventArgs e)
+    {
+        var url = Config.Cfg.DashboardUrl;
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            url = $"{Config.Cfg.ServerUrl?.TrimEnd('/')}/api/dashboard/board";
+        }
         var win = new DashboardWebViewWindow(url)
         {
             Owner = Window.GetWindow(this)

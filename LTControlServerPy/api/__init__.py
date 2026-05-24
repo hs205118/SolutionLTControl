@@ -11,6 +11,7 @@ from .entitlement import entitlement_bp
 from .billing import billing_bp
 from .dashboard import dashboard_bp
 from .relay_ingest import relay_ingest_bp
+from .measurement import measurement_bp
 
 
 def register_api_blueprints(app):
@@ -27,3 +28,4 @@ def register_api_blueprints(app):
     app.register_blueprint(billing_bp, url_prefix='/api/billing')
     app.register_blueprint(dashboard_bp, url_prefix='/api/dashboard')
     app.register_blueprint(relay_ingest_bp, url_prefix='/api/relayIngest')
+    app.register_blueprint(measurement_bp, url_prefix='/api/measurement')

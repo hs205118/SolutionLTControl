@@ -44,6 +44,7 @@ namespace LTControl.Views
                 _sessionService.SaveLogin(result.Token, result.UserCode, result.UserName, serverUrl);
                 txtStatus.Text = $"登录成功：{result.UserName} ({result.UserCode})";
                 txtPassword.Password = string.Empty;
+                RefreshStatus();
             }
             catch (Exception ex)
             {
@@ -68,6 +69,50 @@ namespace LTControl.Views
             txtServerUrl.Text = Config.Cfg.ServerUrl;
             txtUserCode.Text = Config.Cfg.UserCode;
             RefreshStatus();
+        }
+
+        private async void btnRegister_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var serverUrl = txtServerUrl.Text.Trim();
+                var userCode = txtRegUserCode.Text.Trim();
+                var userName = txtRegUserName.Text.Trim();
+                var email = txtRegEmail.Text.Trim();
+                var pwd = txtRegPassword.Password;
+
+                if (string.IsNullOrWhiteSpace(serverUrl))
+                {
+                    txtStatus.Text = "请先配置服务器地址。";
+                    return;
+                }
+                if (string.IsNullOrWhiteSpace(userCode) || string.IsNullOrWhiteSpace(pwd))
+                {
+                    txtStatus.Text = "请输入账号和密码。";
+                    return;
+                }
+                if (string.IsNullOrWhiteSpace(userName))
+                {
+                    userName = userCode;
+                }
+
+                txtStatus.Text = "正在注册...";
+                var result = await _authService.RegisterAsync(serverUrl, userCode, userName, email, pwd);
+                if (result.Success)
+                {
+                    txtStatus.Text = "注册成功，请切换到登录页面进行登录。";
+                    txtUserCode.Text = userCode;
+                    tabAuth.SelectedIndex = 0;
+                }
+                else
+                {
+                    txtStatus.Text = $"注册失败: {result.Message}";
+                }
+            }
+            catch (Exception ex)
+            {
+                txtStatus.Text = $"注册异常: {ex.Message}";
+            }
         }
 
         private async void btnCreateManualDevice_Click(object sender, RoutedEventArgs e)
@@ -121,37 +166,40 @@ namespace LTControl.Views
                 baseUrl = Config.Cfg.ServerUrl;
             }
 
-            var dashboardUrl = Config.Cfg.DashboardUrl;
-            if (string.IsNullOrWhiteSpace(dashboardUrl))
-            {
-                dashboardUrl = $"{baseUrl.TrimEnd('/')}/api/dashboard/board";
-            }
-            else if (!dashboardUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-                && !dashboardUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-            {
-                dashboardUrl = $"{baseUrl.TrimEnd('/')}/{dashboardUrl.TrimStart('/')}";
-            }
-
             Config.Cfg.ServerUrl = baseUrl;
-            Config.Cfg.DashboardUrl = dashboardUrl;
             Config.ConfigAll();
+
+            var token = Config.Cfg.UserToken;
+            var dashboardUrl = $"{baseUrl.TrimEnd('/')}/api/dashboard/devices";
+            if (!string.IsNullOrWhiteSpace(token))
+            {
+                dashboardUrl += $"?token={Uri.EscapeDataString(token)}";
+            }
 
             var win = new DashboardWebViewWindow(dashboardUrl)
             {
                 Owner = MainWindow.Instance
             };
             win.Show();
-            txtStatus.Text = $"已打开看板: {dashboardUrl}";
+            txtStatus.Text = "已打开数据看板";
         }
 
         private void RefreshStatus()
         {
             if (_sessionService.IsLoggedIn)
             {
+                pnlLoggedIn.Visibility = Visibility.Visible;
+                txtNotLoggedIn.Visibility = Visibility.Collapsed;
+                txtUserNameDisplay.Text = Config.Cfg.UserName;
+                txtUserCodeDisplay.Text = Config.Cfg.UserCode;
+                var initials = string.IsNullOrWhiteSpace(Config.Cfg.UserName) ? "U" : Config.Cfg.UserName[..1].ToUpper();
+                txtAvatar.Text = initials;
                 txtStatus.Text = $"当前用户: {Config.Cfg.UserName} ({Config.Cfg.UserCode})";
             }
             else
             {
+                pnlLoggedIn.Visibility = Visibility.Collapsed;
+                txtNotLoggedIn.Visibility = Visibility.Visible;
                 txtStatus.Text = "未登录";
             }
         }

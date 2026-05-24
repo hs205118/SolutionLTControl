@@ -93,6 +93,7 @@
 - Completed baseline modules:
   - Server: `models/device.py`, `api/device_registry.py`, `api/entitlement.py`, `api/billing.py`, `api/dashboard.py`, `api/relay_ingest.py`
   - WPF: user panel and dashboard window under `LTControlWPF/LTControl.WPF/Views`
+  - WPF local direct connect dashboard: `DashboardPanel`, `LocalDirectConnectService`, doc `docs/wpf-local-direct-connect.md`
   - Mobile: device registry, activation/payment, dashboard pages under `solutionltcontrol/lib/presentation`
 - In-progress hardening:
   - Realtime dashboard streaming (SSE/Web) and board auto refresh

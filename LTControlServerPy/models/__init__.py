@@ -15,3 +15,4 @@ from .device import (
     ActivationCode,
     BillingOrder,
 )
+from .measurement import MeasurementData
