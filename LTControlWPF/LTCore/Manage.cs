@@ -263,6 +263,19 @@ namespace LTCore
             _StartParam.OnePacketTimeSecond = nOnePacketTimeSecond;
         }
 
+        /// <summary>
+        /// 释放指定串口连接（看板解除绑定时使用）
+        /// </summary>
+        public void ReleasePort(string portName)
+        {
+            if (string.IsNullOrWhiteSpace(portName))
+            {
+                return;
+            }
+
+            DisConnectPort(portName.Trim().ToUpperInvariant());
+        }
+
         public bool Stop()
         {
             try

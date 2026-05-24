@@ -1,0 +1,31 @@
+<Window x:Class="LTControl.Views.LocalDirectDeviceDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="看板设备"
+        Height="200"
+        Width="420"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="添加设备时无需连接，连接时请选择串口。"
+                   Foreground="{StaticResource Gray600}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal">
+            <TextBlock Text="设备名称" Width="80" VerticalAlignment="Center"/>
+            <TextBox Name="txtName" Width="280" Height="30"/>
+        </StackPanel>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Name="btnOk" Content="确定" Width="90" Height="32" Margin="0,0,10,0"
+                    Style="{StaticResource SolidButtonSuccess}" Click="btnOk_Click"/>
+            <Button Name="btnCancel" Content="取消" Width="90" Height="32"
+                    Style="{StaticResource SolidButtonSecondary}" Click="btnCancel_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

@@ -53,6 +53,12 @@
                 </Button>
 
                 <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
+                        Name="btnDashboard" Click="btnDashboard_Click"
+                        ToolTip="数据看板">
+                    <TextBlock Text="看" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Button>
+
+                <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
                         Name="btnUser" Click="btnUser_Click"
                         ToolTip="用户信息">
                     <TextBlock Text="U" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -90,6 +96,7 @@
 
             <views:MainPanel Grid.Row="1" x:Name="mainPanel"/>
             <views:DataViewPanel Grid.Row="1" x:Name="dataPanel" Visibility="Collapsed"/>
+            <views:DashboardPanel Grid.Row="1" x:Name="dashboardPanel" Visibility="Collapsed"/>
             <views:UserInfoPanel Grid.Row="1" x:Name="userPanel" Visibility="Collapsed"/>
 
             <!-- Toast notification overlay -->
