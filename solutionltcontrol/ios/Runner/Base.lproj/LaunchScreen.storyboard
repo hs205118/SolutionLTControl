@@ -32,6 +32,7 @@
         </scene>
     </scenes>
     <resources>
-        <image name="LaunchImage" width="168" height="185"/>
+        <!-- 修改时间：2025-05-25  修改原因：替换默认占位启动图为真实 app icon（167x167） -->
+        <image name="LaunchImage" width="167" height="167"/>
     </resources>
 </document>
