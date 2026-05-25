@@ -1,0 +1,16 @@
+<UserControl x:Class="LTControl.Views.Dashboard.Controls.DashboardLiveValueView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="root">
+    <StackPanel>
+        <TextBlock HorizontalAlignment="Center" FontSize="12" Foreground="{StaticResource Gray600}"
+                   Text="{Binding LiveChannel.Material, ElementName=root, TargetNullValue=--}"/>
+        <TextBlock HorizontalAlignment="Center" FontWeight="Medium" Margin="0,8"
+                   FontSize="{Binding ValueFontSize, ElementName=root}"
+                   Text="{Binding LiveChannel.CurrValue, ElementName=root, TargetNullValue=--}"/>
+        <TextBlock HorizontalAlignment="Center" Foreground="{StaticResource Gray500}"
+                   Text="{Binding LiveChannel.UnitName, ElementName=root, TargetNullValue=--}"/>
+        <TextBlock HorizontalAlignment="Center" FontSize="11" Foreground="{StaticResource Gray400}" Margin="0,8,0,0"
+                   Text="{Binding LiveChannel.LastUpdate, ElementName=root, StringFormat=更新 {0}, TargetNullValue=--}"/>
+    </StackPanel>
+</UserControl>

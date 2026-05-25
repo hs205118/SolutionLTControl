@@ -1,0 +1,491 @@
+<Window x:Class="LTControl.WinSetting"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:LTBLL;assembly=LTBLL"
+        xmlns:cvrt="clr-namespace:LTControl.Cvrt"
+        xmlns:loc="clr-namespace:LTControl.Localization"
+        Width="1200" Height="650" MaxHeight="850"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        Title="设置"
+        Icon="/Assets/icon.ico"
+        Closing="Window_Closing">
+    <Window.DataContext>
+        <vm:SettingModel/>
+    </Window.DataContext>
+    <Window.Resources>
+        <cvrt:Str2Color x:Key="str2color"/>
+        <cvrt:DemHexCvrt x:Key="d2hCtr"/>
+        <cvrt:BoolToVisibility x:Key="boolToVis"/>
+        <vm:BaseModel x:Key="vmb"/>
+
+        <!-- Tab Item 样式 with 图标 -->
+        <Style x:Key="IconTabItemStyle" TargetType="TabItem">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="Margin" Value="0,4"/>
+        </Style>
+
+        <!-- 图标按钮样式 -->
+        <Style x:Key="IconButton" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource PrimaryBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{StaticResource PrimaryDark}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter Property="Background" Value="#1E40AF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Border BorderBrush="{StaticResource Gray200}" BorderThickness="1" CornerRadius="8"
+            Background="{StaticResource CardBgBrush}">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="12" Opacity="0.15" ShadowDepth="3" Color="#000000"/>
+        </Border.Effect>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="30"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Border Height="30" VerticalAlignment="Top" Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource Gray200}" BorderThickness="0,0,0,1"/>
+
+            <Button HorizontalAlignment="Right"
+                    Click="btnClose_Click"
+                    Style="{StaticResource CloseButton}"
+                    loc:LocToolTip.Key="提示_关闭对话框"
+                    Content="×"/>
+
+            <Grid Grid.Row="1" Margin="24,16,24,20">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="50"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="52"/>
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Text="{Binding Loc[设置]}"
+                           FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"
+                           Foreground="{StaticResource Gray800}"
+                           MouseLeftButtonDown="TextBlock_PointerPressed"/>
+
+                <TabControl Name="CurTableControl" Grid.Row="1"
+                            TabStripPlacement="Left" Margin="10">
+
+                    <!-- 路径配置 -->
+                    <TabItem Style="{StaticResource IconTabItemStyle}">
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="📁" FontSize="18" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Loc[路径配置], Source={StaticResource vmb}}" 
+                                           FontSize="17" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </TabItem.Header>
+                        <GroupBox Style="{StaticResource CardGroupBox}" Margin="16" VerticalAlignment="Top">
+                            <GroupBox.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="📊" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Loc[报表路径], Source={StaticResource vmb}}" FontSize="16"/>
+                                </StackPanel>
+                            </GroupBox.Header>
+                            <Grid Margin="16,12">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="12"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Row="0" Grid.Column="0" 
+                                           Text="{Binding Loc[路径], Source={StaticResource vmb}}"
+                                           FontSize="15"
+                                           VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <TextBox Grid.Row="0" Grid.Column="1" 
+                                         Name="PathTextBox" IsReadOnly="True" 
+                                         FontSize="15" Height="36"
+                                         Padding="8,6"
+                                         Margin="0,0,12,0"/>
+                                <Button Grid.Row="0" Grid.Column="2" Name="btnSelectSaveDir"
+                                        Style="{StaticResource IconButton}"
+                                        Height="36"
+                                        Click="btnSelectSaveDirClick">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="📂" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding Loc[选择], Source={StaticResource vmb}}" 
+                                                   FontSize="15" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </GroupBox>
+                    </TabItem>
+
+                    <!-- 预警设置 -->
+                    <TabItem Name="alarmConfigTab" Style="{StaticResource IconTabItemStyle}">
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="⚠️" FontSize="18" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Loc[预警设置], Source={StaticResource vmb}}" 
+                                           FontSize="17" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </TabItem.Header>
+                        <Border BorderBrush="{StaticResource Gray200}" BorderThickness="1" CornerRadius="4" Margin="16">
+                            <DataGrid Name="grdAlarmDevInfo"
+                                      AutoGenerateColumns="False"
+                                      CanUserAddRows="False"
+                                      IsReadOnly="False"
+                                      CanUserReorderColumns="True"
+                                      CanUserResizeColumns="True"
+                                      CellEditEnding="grdDevInfo_CellEditEnded"
+                                      SelectionMode="Single"
+                                      HeadersVisibility="All"
+                                      VerticalScrollBarVisibility="Auto"
+                                      RowHeight="42" ColumnHeaderHeight="42"
+                                      FontSize="15">
+                                <DataGrid.CellStyle>
+                                    <Style TargetType="DataGridCell">
+                                        <Setter Property="Padding" Value="10,6"/>
+                                    </Style>
+                                </DataGrid.CellStyle>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Width="200" IsReadOnly="True" Binding="{Binding DevName}">
+                                        <DataGridTextColumn.Header>
+                                            <TextBlock Text="{Binding Loc[设备], Source={StaticResource vmb}}" FontSize="15"/>
+                                        </DataGridTextColumn.Header>
+                                    </DataGridTextColumn>
+                                    <DataGridTextColumn Width="200" IsReadOnly="True" Binding="{Binding DevName2}" Visibility="Collapsed">
+                                        <DataGridTextColumn.Header>
+                                            <TextBlock Text="{Binding Loc[设备], Source={StaticResource vmb}}" FontSize="15"/>
+                                        </DataGridTextColumn.Header>
+                                    </DataGridTextColumn>
+                                    <DataGridCheckBoxColumn Width="120" Binding="{Binding EnableMaxAlarm, UpdateSourceTrigger=PropertyChanged}">
+                                        <DataGridCheckBoxColumn.Header>
+                                            <TextBlock Text="{Binding Loc[最大值预警], Source={StaticResource vmb}}" FontSize="15"/>
+                                        </DataGridCheckBoxColumn.Header>
+                                    </DataGridCheckBoxColumn>
+                                    <DataGridTextColumn Width="120" Binding="{Binding MaxValue}">
+                                        <DataGridTextColumn.Header>
+                                            <TextBlock Text="{Binding Loc[最大值], Source={StaticResource vmb}}" FontSize="15"/>
+                                        </DataGridTextColumn.Header>
+                                    </DataGridTextColumn>
+                                    <DataGridTemplateColumn Width="120">
+                                        <DataGridTemplateColumn.Header>
+                                            <TextBlock Text="{Binding Loc[预警颜色], Source={StaticResource vmb}}" FontSize="15"/>
+                                        </DataGridTemplateColumn.Header>
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border CornerRadius="4" Margin="6"
+                                                        Background="{Binding MaxAlarmColor, Converter={StaticResource str2color}}"
+                                                        loc:LocToolTip.Key="提示_选择预警颜色"
+                                                        MouseLeftButtonDown="ColorCell_Click" Tag="MaxAlarmColor" Cursor="Hand">
+                                                    <TextBlock Text="{Binding MaxAlarmColor}" Foreground="White"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridCheckBoxColumn Width="120" Binding="{Binding EnableMinAlarm, UpdateSourceTrigger=PropertyChanged}">
+                                        <DataGridCheckBoxColumn.Header>
+                                            <TextBlock Text="{Binding Loc[最小值预警], Source={StaticResource vmb}}" FontSize="15"/>
+                                        </DataGridCheckBoxColumn.Header>
+                                    </DataGridCheckBoxColumn>
+                                    <DataGridTextColumn Width="120" Binding="{Binding MinValue}">
+                                        <DataGridTextColumn.Header>
+                                            <TextBlock Text="{Binding Loc[最小值], Source={StaticResource vmb}}" FontSize="15"/>
+                                        </DataGridTextColumn.Header>
+                                    </DataGridTextColumn>
+                                    <DataGridTemplateColumn Width="120">
+                                        <DataGridTemplateColumn.Header>
+                                            <TextBlock Text="{Binding Loc[预警颜色], Source={StaticResource vmb}}" FontSize="15"/>
+                                        </DataGridTemplateColumn.Header>
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border CornerRadius="4" Margin="6"
+                                                        Background="{Binding MinAlarmColor, Converter={StaticResource str2color}}"
+                                                        loc:LocToolTip.Key="提示_选择预警颜色"
+                                                        MouseLeftButtonDown="ColorCell_Click" Tag="MinAlarmColor" Cursor="Hand">
+                                                    <TextBlock Text="{Binding MinAlarmColor}" Foreground="White"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Border>
+                    </TabItem>
+
+                    <!-- 忽略设置 -->
+                    <TabItem Name="igonreConfigTab" Style="{StaticResource IconTabItemStyle}">
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🚫" FontSize="18" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Loc[忽略设置], Source={StaticResource vmb}}" 
+                                           FontSize="17" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </TabItem.Header>
+                        <Border BorderBrush="{StaticResource Gray200}" BorderThickness="1" CornerRadius="4" Margin="16">
+                            <DataGrid Name="grdIgnoreDevInfo"
+                                      AutoGenerateColumns="False"
+                                      CanUserAddRows="False"
+                                      IsReadOnly="False"
+                                      CanUserReorderColumns="True"
+                                      CanUserResizeColumns="True"
+                                      CellEditEnding="grdDevInfo_CellEditEnded"
+                                      SelectionMode="Single"
+                                      HeadersVisibility="All"
+                                      RowHeight="42" ColumnHeaderHeight="42"
+                                      FontSize="15">
+                                <DataGrid.CellStyle>
+                                    <Style TargetType="DataGridCell">
+                                        <Setter Property="Padding" Value="10,6"/>
+                                    </Style>
+                                </DataGrid.CellStyle>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Width="200" IsReadOnly="True" Binding="{Binding DevName}">
+                                        <DataGridTextColumn.Header>
+                                            <TextBlock Text="{Binding Loc[设备], Source={StaticResource vmb}}" FontSize="15"/>
+                                        </DataGridTextColumn.Header>
+                                    </DataGridTextColumn>
+                                    <DataGridTextColumn Width="200" IsReadOnly="True" Binding="{Binding DevName2}" Visibility="Collapsed">
+                                        <DataGridTextColumn.Header>
+                                            <TextBlock Text="{Binding Loc[设备], Source={StaticResource vmb}}" FontSize="15"/>
+                                        </DataGridTextColumn.Header>
+                                    </DataGridTextColumn>
+                                    <DataGridCheckBoxColumn Width="160" Binding="{Binding IgMaxEanble, UpdateSourceTrigger=PropertyChanged}">
+                                        <DataGridCheckBoxColumn.Header>
+                                            <TextBlock Text="{Binding Loc[启用最大忽略值], Source={StaticResource vmb}}" FontSize="15"/>
+                                        </DataGridCheckBoxColumn.Header>
+                                    </DataGridCheckBoxColumn>
+                                    <DataGridTextColumn Width="160" Binding="{Binding IgMaxValue}">
+                                        <DataGridTextColumn.Header>
+                                            <TextBlock Text="{Binding Loc[最大忽略值], Source={StaticResource vmb}}" FontSize="15"/>
+                                        </DataGridTextColumn.Header>
+                                    </DataGridTextColumn>
+                                    <DataGridCheckBoxColumn Width="160" Binding="{Binding IgMinEanble, UpdateSourceTrigger=PropertyChanged}">
+                                        <DataGridCheckBoxColumn.Header>
+                                            <TextBlock Text="{Binding Loc[启用最小忽略值], Source={StaticResource vmb}}" FontSize="15"/>
+                                        </DataGridCheckBoxColumn.Header>
+                                    </DataGridCheckBoxColumn>
+                                    <DataGridTextColumn Width="160" Binding="{Binding IgMinValue}">
+                                        <DataGridTextColumn.Header>
+                                            <TextBlock Text="{Binding Loc[最小忽略值], Source={StaticResource vmb}}" FontSize="15"/>
+                                        </DataGridTextColumn.Header>
+                                    </DataGridTextColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Border>
+                    </TabItem>
+
+                    <!-- 工程设置 (password protected) -->
+                    <TabItem Name="DataConfigTab" PreviewMouseLeftButtonDown="DataConfigTab_PreviewMouseDown"
+                             Style="{StaticResource IconTabItemStyle}">
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="⚙️" FontSize="18" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Loc[工程设置], Source={StaticResource vmb}}" 
+                                           FontSize="17" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </TabItem.Header>
+                        <Border BorderBrush="{StaticResource Gray200}" BorderThickness="1" CornerRadius="4" Margin="16">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="38"/>
+                                    <RowDefinition Height="56"/>
+                                    <RowDefinition Height="38"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="38"/>
+                                    <RowDefinition Height="56"/>
+                                    <RowDefinition Height="50"/>
+                                </Grid.RowDefinitions>
+
+                                <!-- 推荐波特率 -->
+                                <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0">
+                                    <TextBlock Text="📡" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Loc[推荐波特率], Source={StaticResource vmb}}"
+                                               FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <TextBox Grid.Row="1" Name="txtBaudrate" Text="9600;2400" 
+                                         FontSize="15" Height="40"
+                                         Padding="10,8"
+                                         Margin="12,8"/>
+
+                                <!-- 设备管理 -->
+                                <WrapPanel Grid.Row="2" VerticalAlignment="Center" Margin="12,0">
+                                    <TextBlock Text="🔧" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Loc[设备管理], Source={StaticResource vmb}}"
+                                               FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+                                    <Button Name="btnAddDev"
+                                            Style="{StaticResource IconButton}"
+                                            Background="#4CAF50"
+                                            Padding="10,5" Margin="16,0,0,0"
+                                            Click="btnAddDev_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="➕" FontSize="14" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Loc[添加], Source={StaticResource vmb}}" FontSize="14" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Name="btnDelDev"
+                                            Style="{StaticResource SolidButtonDanger}"
+                                            Padding="10,5" Margin="8,0,0,0"
+                                            FontSize="14"
+                                            Click="btnDelDev_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="❌" FontSize="14" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Loc[删除], Source={StaticResource vmb}}" FontSize="14" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </WrapPanel>
+
+                                <DataGrid Name="grdDevInfo" Grid.Row="3"
+                                          AutoGenerateColumns="False"
+                                          CanUserAddRows="False"
+                                          IsReadOnly="False"
+                                          CanUserReorderColumns="True"
+                                          CanUserResizeColumns="True"
+                                          CellEditEnding="grdDevInfo_CellEditEnded"
+                                          SelectionMode="Single"
+                                          HeadersVisibility="All"
+                                          RowHeight="40" ColumnHeaderHeight="40"
+                                          FontSize="14"
+                                          Margin="8">
+                                    <DataGrid.CellStyle>
+                                        <Style TargetType="DataGridCell">
+                                            <Setter Property="Padding" Value="8,5"/>
+                                        </Style>
+                                    </DataGrid.CellStyle>
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Width="3*" Binding="{Binding DevName}">
+                                            <DataGridTextColumn.Header>
+                                                <TextBlock Text="{Binding Loc[设备], Source={StaticResource vmb}}" FontSize="14"/>
+                                            </DataGridTextColumn.Header>
+                                        </DataGridTextColumn>
+                                        <DataGridTextColumn Width="3*" Binding="{Binding DevName2}">
+                                            <DataGridTextColumn.Header>
+                                                <TextBlock Text="{Binding Loc[设备], Source={StaticResource vmb}}" FontSize="14"/>
+                                            </DataGridTextColumn.Header>
+                                        </DataGridTextColumn>
+                                        <DataGridTextColumn Width="*" Binding="{Binding Code, Converter={StaticResource d2hCtr}}">
+                                            <DataGridTextColumn.Header>
+                                                <TextBlock Text="{Binding Loc[编码], Source={StaticResource vmb}}" FontSize="14"/>
+                                            </DataGridTextColumn.Header>
+                                        </DataGridTextColumn>
+                                        <DataGridTemplateColumn Width="*">
+                                            <DataGridTemplateColumn.Header>
+                                                <TextBlock Text="{Binding Loc[单位], Source={StaticResource vmb}}" FontSize="14"/>
+                                            </DataGridTemplateColumn.Header>
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="📝" Tag="{Binding}"
+                                                            Style="{StaticResource SolidButtonSuccess}"
+                                                            FontSize="14"
+                                                            Padding="6,3"
+                                                            loc:LocToolTip.Key="提示_单位编辑"
+                                                            Click="btnUnitEditor_Click"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridCheckBoxColumn Width="*" Binding="{Binding EnableMaxAlarm, UpdateSourceTrigger=PropertyChanged}">
+                                            <DataGridCheckBoxColumn.Header>
+                                                <TextBlock Text="{Binding Loc[最大值预警], Source={StaticResource vmb}}" FontSize="14"/>
+                                            </DataGridCheckBoxColumn.Header>
+                                        </DataGridCheckBoxColumn>
+                                        <DataGridTextColumn Width="*" Binding="{Binding MaxValue}">
+                                            <DataGridTextColumn.Header>
+                                                <TextBlock Text="{Binding Loc[最大值], Source={StaticResource vmb}}" FontSize="14"/>
+                                            </DataGridTextColumn.Header>
+                                        </DataGridTextColumn>
+                                        <DataGridCheckBoxColumn Width="*" Binding="{Binding EnableMinAlarm, UpdateSourceTrigger=PropertyChanged}">
+                                            <DataGridCheckBoxColumn.Header>
+                                                <TextBlock Text="{Binding Loc[最小值预警], Source={StaticResource vmb}}" FontSize="14"/>
+                                            </DataGridCheckBoxColumn.Header>
+                                        </DataGridCheckBoxColumn>
+                                        <DataGridTextColumn Width="*" Binding="{Binding MinValue}">
+                                            <DataGridTextColumn.Header>
+                                                <TextBlock Text="{Binding Loc[最小值], Source={StaticResource vmb}}" FontSize="14"/>
+                                            </DataGridTextColumn.Header>
+                                        </DataGridTextColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+
+                                <!-- 背景图片 -->
+                                <StackPanel Grid.Row="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0">
+                                    <TextBlock Text="🖼️" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Loc[背景图片], Source={StaticResource vmb}}"
+                                               FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <WrapPanel Grid.Row="5" VerticalAlignment="Center" Margin="12,8">
+                                    <Button Name="btnBackScan"
+                                            Style="{StaticResource IconButton}"
+                                            Background="#2563EB"
+                                            Height="38"
+                                            Margin="0,0,10,0"
+                                            Click="btnBackScan_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="🎨" FontSize="15" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Loc[选择背景图], Source={StaticResource vmb}}" 
+                                                       FontSize="15" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Name="btnBackClear"
+                                            Style="{StaticResource SolidButtonSecondary}"
+                                            Padding="14,8" Height="38"
+                                            FontSize="15"
+                                            Margin="0,0,12,0"
+                                            Click="btnBackClear_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="🗑️" FontSize="15" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Loc[清除背景], Source={StaticResource vmb}}" 
+                                                       FontSize="15" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <TextBlock Text="💡" FontSize="15" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock Text="{Binding Loc[透明度], Source={StaticResource vmb}}"
+                                               FontSize="15" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <Slider Name="slider_op" Minimum="0" Maximum="255" Value="255"
+                                            Width="180" VerticalAlignment="Center"
+                                            ValueChanged="slider_op_ValueChanged"/>
+                                </WrapPanel>
+
+                                <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right"
+                                            VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Name="txtSaveStatus" FontSize="14" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </TabItem>
+
+                </TabControl>
+
+                <Button Grid.Row="2" Content="{Binding Loc[关闭], Source={StaticResource vmb}}"
+                        HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Name="btnCloseBottom"
+                        Style="{StaticResource SolidButtonSecondary}"
+                        Padding="16,6" FontSize="14"
+                        Click="btnClose_Click"/>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

@@ -1,0 +1,91 @@
+from datetime import datetime, timezone
+import threading
+from extensions import db
+from models.device import Device, DeviceStreamMeta, RelayIngressRecord
+from models.measurement import MeasurementData
+from .parser import parse_payload_hex, parse_measurement
+from .security import verify_signature
+
+_replay_lock = threading.Lock()
+_recent_signatures = {}
+
+
+class RelayIngestService:
+    def __init__(self, shared_secret: str):
+        self._shared_secret = shared_secret
+
+    def ingest(self, hardware_id: str, payload_hex: str, timestamp: str, signature: str):
+        payload_bytes = bytes.fromhex(payload_hex) if payload_hex else b''
+        if not _validate_timestamp(timestamp):
+            return False, 'timestamp out of tolerance', None
+        if _is_replay(hardware_id, signature):
+            return False, 'replay detected', None
+        if not verify_signature(payload_bytes, timestamp, signature, self._shared_secret):
+            return False, 'signature verify failed', None
+
+        parsed = parse_payload_hex(payload_hex)
+        device = Device.query.filter_by(hardware_id=hardware_id, is_deleted=False).first()
+        record = RelayIngressRecord(
+            hardware_id=hardware_id,
+            payload_hex=parsed.raw_hex,
+            parse_ok=parsed.parse_ok,
+            parse_message=parsed.message,
+            device_id=device.id if device else None,
+        )
+        db.session.add(record)
+
+        if device:
+            stream_meta = DeviceStreamMeta.query.filter_by(device_id=device.id, is_deleted=False).first()
+            if stream_meta:
+                now = datetime.now(timezone.utc)
+                stream_meta.last_data_time = now
+                if not stream_meta.first_data_time:
+                    stream_meta.first_data_time = now
+                stream_meta.total_packets = (stream_meta.total_packets or 0) + 1
+
+            if parsed.parse_ok:
+                measurement, _err = parse_measurement(payload_hex)
+                if measurement is not None:
+                    md = MeasurementData(
+                        device_id=device.id,
+                        business_device_id=device.business_device_id,
+                        device_code=measurement.device_code,
+                        unit_code=measurement.unit_code,
+                        value=measurement.value,
+                        show_value=measurement.show_value,
+                        decimal_places=measurement.decimal_places,
+                        measured_at=datetime.now(timezone.utc),
+                        source='relay',
+                        raw_packet_hex=measurement.raw_hex,
+                    )
+                    db.session.add(md)
+
+        db.session.commit()
+        return True, 'ingested', record
+
+
+def _validate_timestamp(timestamp: str, tolerance_sec: int = 120):
+    try:
+        # accept "Z" format
+        ts = timestamp.replace('Z', '+00:00')
+        dt = datetime.fromisoformat(ts)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        delta = abs((datetime.now(timezone.utc) - dt.astimezone(timezone.utc)).total_seconds())
+        return delta <= tolerance_sec
+    except Exception:
+        return False
+
+
+def _is_replay(hardware_id: str, signature: str, ttl_sec: int = 300):
+    now = datetime.now(timezone.utc).timestamp()
+    key = f'{hardware_id}:{signature}'
+    with _replay_lock:
+        expired = [k for k, t in _recent_signatures.items() if now - t > ttl_sec]
+        for k in expired:
+            _recent_signatures.pop(k, None)
+        if key in _recent_signatures:
+            return True
+        _recent_signatures[key] = now
+    return False
+

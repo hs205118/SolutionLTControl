@@ -8,10 +8,12 @@ import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/presentation/common/user_utils.dart';
 import 'package:solutionltcontrol/services/data/data_processor.dart';
+import 'package:get_it/get_it.dart';
 import '../../../config/app_config.dart';
 import '../../config/download_language_provider.dart';
 import 'register_page.dart';
 import 'forgot_password_page.dart';
+import '../../services/device/device_registry_cache_service.dart';
 
 class LoginPage extends StatefulWidget {
   final VoidCallback onLoginSuccess;
@@ -67,6 +69,13 @@ class _LoginPageState extends State<LoginPage> {
 
           //把匿名的数据全部同步到当前用户
           await databaseDataStorage.transferAnonymousDataToUser(loginUserCode);
+
+          // 拉取设备台账并缓存，支持重装/重新登录后的设备恢复入口
+          try {
+            await GetIt.I<DeviceRegistryCacheService>().refreshFromServer();
+          } catch (e) {
+            Log.w('登录后拉取设备台账失败: $e');
+          }
 
           ScaffoldMessenger.of(
             context,
