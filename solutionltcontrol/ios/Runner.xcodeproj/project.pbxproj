@@ -293,13 +293,9 @@
 			inputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-Runner/Pods-Runner-frameworks-${CONFIGURATION}-input-files.xcfilelist",
 			);
-			inputPaths = (
-			);
 			name = "[CP] Embed Pods Frameworks";
 			outputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-Runner/Pods-Runner-frameworks-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -473,6 +469,8 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				// 修改时间：2026-05-25  修改原因：显式启用自动签名，避免 xcodebuild 命令行默认 Manual
+				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = 232UJDYW6V;
 				ENABLE_BITCODE = NO;
@@ -481,7 +479,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				// 修改时间：2026-05-25  修改原因：统一 Bundle ID 为 cn.meterhelper.solutionltcontrolios
 				PRODUCT_BUNDLE_IDENTIFIER = cn.meterhelper.solutionltcontrolios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -660,6 +657,8 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				// 修改时间：2026-05-25  修改原因：显式启用自动签名，避免 xcodebuild 命令行默认 Manual
+				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = 232UJDYW6V;
 				ENABLE_BITCODE = NO;
@@ -683,6 +682,8 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				// 修改时间：2026-05-25  修改原因：显式启用自动签名，避免 xcodebuild 命令行默认 Manual
+				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = 232UJDYW6V;
 				ENABLE_BITCODE = NO;
@@ -691,7 +692,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				// 修改时间：2026-05-25  修改原因：统一 Bundle ID 为 cn.meterhelper.solutionltcontrolios
 				PRODUCT_BUNDLE_IDENTIFIER = cn.meterhelper.solutionltcontrolios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
