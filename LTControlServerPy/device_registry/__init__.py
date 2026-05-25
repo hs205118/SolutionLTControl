@@ -1,0 +1,2 @@
+"""Device registry domain services."""
+

@@ -1,0 +1,201 @@
+using LTBLL;
+using LTBLL.Utils;
+using LTControl.Views;
+using Microsoft.Win32;
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+
+namespace LTControl;
+
+public partial class WinSetting : Window
+{
+    private bool _InitFinish = false;
+    private bool _PasswordVerifyPassed = false;
+
+    public SettingModel ViewModel { get; } = new SettingModel();
+    public MainPanel? MainPanel { get; set; }
+
+    public WinSetting()
+    {
+        InitializeComponent();
+        DataContext = ViewModel;
+
+        grdDevInfo.ItemsSource = Config.DevList;
+        grdAlarmDevInfo.ItemsSource = Config.DevList;
+        grdIgnoreDevInfo.ItemsSource = Config.DevList;
+        txtBaudrate.Text = Config.Cfg.BaudrateArry;
+        slider_op.Value = Config.Cfg.Op;
+        PathTextBox.Text = Config.Cfg.ExportDir;
+
+        // Language columns
+        grdAlarmDevInfo.Columns[0].Visibility = Config.Cfg.CurrLanguage.Code == "zh"
+            ? Visibility.Visible : Visibility.Collapsed;
+        grdAlarmDevInfo.Columns[1].Visibility = Config.Cfg.CurrLanguage.Code != "zh"
+            ? Visibility.Visible : Visibility.Collapsed;
+        grdIgnoreDevInfo.Columns[0].Visibility = Config.Cfg.CurrLanguage.Code == "zh"
+            ? Visibility.Visible : Visibility.Collapsed;
+        grdIgnoreDevInfo.Columns[1].Visibility = Config.Cfg.CurrLanguage.Code != "zh"
+            ? Visibility.Visible : Visibility.Collapsed;
+
+        _InitFinish = true;
+    }
+
+    private void DataConfigTab_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_PasswordVerifyPassed) return;
+
+        e.Handled = true;
+        var dlg = new InputPassword { Owner = this };
+        if (dlg.ShowDialog() == true)
+        {
+            _PasswordVerifyPassed = true;
+            CurTableControl.SelectedItem = DataConfigTab;
+        }
+    }
+
+    private void btnAddDev_Click(object sender, RoutedEventArgs e)
+    {
+        Config.DevList.Insert(0, new DevConfigModel());
+        WriteDevConfig();
+    }
+
+    private void btnDelDev_Click(object sender, RoutedEventArgs e)
+    {
+        var dev = grdDevInfo.SelectedItem as DevConfigModel;
+        if (dev == null) return;
+
+        Message.Show(
+            LocalizationManager.Instance.Translate("确认删除设备", dev.DevName),
+            LocalizationManager.Instance.Translate("删除"),
+            this, MessageType.Question,
+            () =>
+            {
+                Config.DevList.Remove(dev);
+                WriteDevConfig();
+            });
+    }
+
+    private void grdDevInfo_CellEditEnded(object sender, DataGridCellEditEndingEventArgs e)
+        => WriteDevConfig();
+
+    private void btnClose_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
+    {
+        Config.Cfg.BaudrateArry = txtBaudrate.Text;
+        Config.WriteDevConfig();
+        Config.ConfigAll();
+    }
+
+    private void btnUnitEditor_Click(object sender, RoutedEventArgs e)
+    {
+        var tmpUnit = (sender as Button)?.Tag as DevConfigModel;
+        if (tmpUnit == null) return;
+        var winDevConfig = new WinDevConfig { Owner = this };
+        winDevConfig.grdUnitInfo.ItemsSource = tmpUnit.UnitLst;
+        winDevConfig.ShowDialog();
+    }
+
+    private void btnBackScan_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Filter = "Image Files|*.jpg;*.jpeg;*.png;*.bmp",
+            Title = LocalizationManager.Instance.Translate("请选择文件夹")
+        };
+        if (dlg.ShowDialog(this) == true)
+        {
+            string tagPath = Config.BackImage;
+            try
+            {
+                System.IO.File.Copy(dlg.FileName, tagPath, true);
+                MainWindow.Instance?.SetBackGround();
+            }
+            catch (Exception ex)
+            {
+                Message.Show(ex.Message, host: this);
+            }
+        }
+    }
+
+    private void btnBackClear_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            slider_op.Value = 255;
+            System.IO.File.Delete(Config.BackImage);
+            MainWindow.Instance?.SetBackGround();
+        }
+        catch { }
+    }
+
+    private void slider_op_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        Config.Cfg.Op = (byte)slider_op.Value;
+        MainWindow.Instance?.SetBackGround();
+        ConfigAll();
+    }
+
+    private void TextBlock_PointerPressed(object sender, MouseButtonEventArgs e) { }
+
+    private void btnSelectSaveDirClick(object sender, RoutedEventArgs e)
+    {
+        using var dialog = new System.Windows.Forms.FolderBrowserDialog
+        {
+            Description = LocalizationManager.Instance.Translate("请选择文件夹")
+        };
+        if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+        {
+            PathTextBox.Text = dialog.SelectedPath;
+            Config.Cfg.ExportDir = dialog.SelectedPath;
+            ConfigAll();
+        }
+    }
+
+    private void ColorCell_Click(object sender, MouseButtonEventArgs e)
+    {
+        var border = sender as Border;
+        if (border == null) return;
+        var dev = border.DataContext as DevConfigModel;
+        if (dev == null) return;
+        var colorPropName = border.Tag?.ToString();
+        if (colorPropName == null) return;
+
+        var dlg = new System.Windows.Forms.ColorDialog();
+        if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+        {
+            var color = dlg.Color;
+            string hex = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
+            if (colorPropName == "MaxAlarmColor")
+                dev.MaxAlarmColor = hex;
+            else if (colorPropName == "MinAlarmColor")
+                dev.MinAlarmColor = hex;
+            WriteDevConfig();
+        }
+    }
+
+    private void NotificationShow(string strMsg)
+    {
+        txtSaveStatus.Text = strMsg;
+    }
+
+    private void ConfigAll()
+    {
+        bool bSuccess = Config.ConfigAll();
+        if (!_InitFinish) return;
+        NotificationShow(bSuccess
+            ? LocalizationManager.Instance.Translate("设置成功")
+            : LocalizationManager.Instance.Translate("设置失败"));
+    }
+
+    private void WriteDevConfig()
+    {
+        bool bSuccess = Config.WriteDevConfig();
+        if (!_InitFinish) return;
+        NotificationShow(bSuccess
+            ? LocalizationManager.Instance.Translate("设置成功")
+            : LocalizationManager.Instance.Translate("设置失败"));
+    }
+}

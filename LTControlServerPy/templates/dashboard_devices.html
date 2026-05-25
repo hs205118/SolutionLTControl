@@ -1,0 +1,133 @@
+{% extends "dashboard_layout.html" %}
+
+{% block title %}Devices - MeterHelper{% endblock %}
+
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:8px;">
+  <h2>My Devices</h2>
+  <div style="display:flex; gap:8px;">
+    <button class="btn btn-primary btn-sm" onclick="showForm('create')">Create Device</button>
+    <button class="btn btn-success btn-sm" onclick="showForm('bind')">Bind Relay</button>
+  </div>
+</div>
+
+<div id="alert-area"></div>
+
+<div id="create-form" class="card hidden">
+  <h3>Create Manual Device</h3>
+  <div class="form-group">
+    <label for="create-name">Device Name</label>
+    <input id="create-name" placeholder="e.g. My Meter" />
+  </div>
+  <div class="form-group">
+    <label for="create-desc">Description (optional)</label>
+    <input id="create-desc" placeholder="Description" />
+  </div>
+  <div style="display:flex; gap:8px;">
+    <button class="btn btn-primary btn-sm" onclick="createDevice()">Create</button>
+    <button class="btn btn-sm" onclick="hideForm('create')">Cancel</button>
+  </div>
+</div>
+
+<div id="bind-form" class="card hidden">
+  <h3>Bind Relay Device</h3>
+  <div class="form-group">
+    <label for="bind-hwid">Hardware ID (IMEI/SN)</label>
+    <input id="bind-hwid" placeholder="e.g. 861234567890123" />
+  </div>
+  <div class="form-group">
+    <label for="bind-name">Display Name</label>
+    <input id="bind-name" placeholder="e.g. Workshop Meter" />
+  </div>
+  <div style="display:flex; gap:8px;">
+    <button class="btn btn-success btn-sm" onclick="bindRelay()">Bind</button>
+    <button class="btn btn-sm" onclick="hideForm('bind')">Cancel</button>
+  </div>
+</div>
+
+<div id="device-list" class="device-grid">
+  <div class="card" style="text-align:center; color:var(--text-muted);">Loading devices...</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function showForm(type) {
+    document.getElementById(type + '-form').classList.remove('hidden');
+  }
+  function hideForm(type) {
+    document.getElementById(type + '-form').classList.add('hidden');
+  }
+
+  function showAlert(msg, isError) {
+    const area = document.getElementById('alert-area');
+    area.innerHTML = '<div class="alert ' + (isError ? 'alert-error' : 'alert-success') + '">' +
+      msg.replace(/</g, '&lt;') + '</div>';
+    setTimeout(function() { area.innerHTML = ''; }, 4000);
+  }
+
+  function loadDevices() {
+    apiFetch('/api/deviceRegistry/myDevices').then(function(r) { return r.json(); }).then(function(data) {
+      if (!data.Success) { showAlert(data.Message || 'Failed to load', true); return; }
+      const list = data.Data || [];
+      const container = document.getElementById('device-list');
+      if (list.length === 0) {
+        container.innerHTML = '<div class="card" style="text-align:center;color:var(--text-muted);">No devices yet. Create or bind one above.</div>';
+        return;
+      }
+      container.innerHTML = list.map(function(d) {
+        var badgeClass = 'badge-' + (d.SourceType || 'manual');
+        return '<div class="device-card" onclick="goDevice(\'' + d.BusinessDeviceId + '\')">' +
+          '<h4>' + esc(d.Name || d.BusinessDeviceId) + '</h4>' +
+          '<div><span class="badge ' + badgeClass + '">' + esc(d.SourceType || 'unknown') + '</span></div>' +
+          '<div class="meta" style="margin-top:8px;">' +
+            'Last data: ' + esc(d.LastDataTime ? new Date(d.LastDataTime).toLocaleString() : 'N/A') +
+            '<br>Packets: ' + (d.TotalPackets || 0) +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }).catch(function(err) {
+      showAlert('Network error: ' + err.message, true);
+    });
+  }
+
+  function esc(v) {
+    if (v === null || v === undefined) return '';
+    return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function goDevice(bid) {
+    window.location.href = appendToken('/api/dashboard/device/' + encodeURIComponent(bid));
+  }
+
+  function createDevice() {
+    var name = document.getElementById('create-name').value.trim();
+    if (!name) { showAlert('Name is required', true); return; }
+    apiFetch('/api/deviceRegistry/createManualDevice', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ Name: name, Description: document.getElementById('create-desc').value.trim() })
+    }).then(function(r) { return r.json(); }).then(function(data) {
+      if (data.Success) { showAlert('Device created!'); hideForm('create'); loadDevices(); }
+      else showAlert(data.Message || 'Failed', true);
+    }).catch(function(err) { showAlert('Error: ' + err.message, true); });
+  }
+
+  function bindRelay() {
+    var hwid = document.getElementById('bind-hwid').value.trim();
+    var name = document.getElementById('bind-name').value.trim();
+    if (!hwid) { showAlert('Hardware ID is required', true); return; }
+    apiFetch('/api/deviceRegistry/bindRelay', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ HardwareId: hwid, Name: name || ('Relay-' + hwid.slice(-6)) })
+    }).then(function(r) { return r.json(); }).then(function(data) {
+      if (data.Success) { showAlert('Relay bound!'); hideForm('bind'); loadDevices(); }
+      else showAlert(data.Message || 'Failed', true);
+    }).catch(function(err) { showAlert('Error: ' + err.message, true); });
+  }
+
+  document.getElementById('nav-devices').classList.add('active');
+  loadDevices();
+</script>
+{% endblock %}
