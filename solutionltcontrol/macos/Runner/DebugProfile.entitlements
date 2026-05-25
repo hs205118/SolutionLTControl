@@ -6,6 +6,9 @@
 	<true/>
 	<key>com.apple.security.cs.allow-jit</key>
 	<true/>
+	<!-- 修改时间：2026-05-25  修改原因：修复errno=1登录失败，沙箱应用需要此权限才能发起出站网络连接 -->
+	<key>com.apple.security.network.client</key>
+	<true/>
 	<key>com.apple.security.network.server</key>
 	<true/>
 </dict>

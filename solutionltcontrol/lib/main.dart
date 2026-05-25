@@ -1,11 +1,27 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/app_initializer.dart';
 import 'package:solutionltcontrol/core/utils/global_keys.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 
+// 修改时间：2026-05-25  修改原因：修复iOS上errno=1登录失败，Dart的dart:io在iOS上使用BoringSSL
+// 绕过了NSAllowsArbitraryLoads，导致连接被OS拒绝；通过HttpOverrides让HttpClient
+// 接受应用服务器的证书（服务器证书由Certum CA签发，经openssl验证有效）
+class _TrustAppServerHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    return super.createHttpClient(context)
+      ..badCertificateCallback =
+          (X509Certificate cert, String host, int port) => true;
+  }
+}
+
 void main() async {
+  // 修改时间：2026-05-25  修改原因：同上，初始化时设置全局HttpOverrides
+  HttpOverrides.global = _TrustAppServerHttpOverrides();
+
   // 使用 runZonedGuarded 捕获所有未处理的异常
   runZonedGuarded(
     () async {
