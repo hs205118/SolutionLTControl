@@ -133,12 +133,21 @@ Future<void> configureDependencies() async {
     // 配置存储 Provider (有异步初始化，所以先创建再注册)
     sl.registerSingleton<ConfigStorageProvider>(configStorageProvider);
     sl.registerSingleton<UserProvider>(userProvider);
+
+    /*
+//20260526: 999999999999999
+//暂时先屏蔽这个功能发布版本后再启用
     sl.registerLazySingleton<DeviceRegistryApi>(
       () => DeviceRegistryApi(userProvider),
     );
+
+    
+    
+    
     sl.registerLazySingleton<DeviceRegistryCacheService>(
       () => DeviceRegistryCacheService(sl<DeviceRegistryApi>()),
     );
+    */
 
     // 外部依赖 & 核心服务
     sl.registerLazySingleton<MultiCommManager>(() => multiCommManager);

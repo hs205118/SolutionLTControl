@@ -682,6 +682,9 @@ class _ProfilePageState extends State<ProfilePage> {
             trailing: const Icon(Icons.arrow_forward_ios),
             onTap: () => _showAboutDialog(languageProvider),
           ),
+          /*
+          //20260526: 999999999999999
+          //暂时先屏蔽这个功能发布版本后再启用
           const Divider(),
           ListTile(
             leading: const Icon(Icons.devices_other),
@@ -715,6 +718,7 @@ class _ProfilePageState extends State<ProfilePage> {
               );
             },
           ),
+          */
           // 仅在用户登录后才显示“退出登录”选项。
           if (userProvider.isLoggedIn) ...[
             const Divider(),

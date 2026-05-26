@@ -57,9 +57,10 @@ class _LoginPageState extends State<LoginPage> {
           );
           // 2026-04-16: Use server-returned UserCode (login_name) instead of user input,
           // so email login still uses account name for data sync
-          final String loginUserCode = (data['UserCode'] as String?)?.isNotEmpty == true
-              ? data['UserCode']
-              : strUserCode;
+          final String loginUserCode =
+              (data['UserCode'] as String?)?.isNotEmpty == true
+                  ? data['UserCode']
+                  : strUserCode;
           // 设置用户信息
           await userProvider.login(
               loginUserCode, data['UserName'], data['Token']);
@@ -70,12 +71,16 @@ class _LoginPageState extends State<LoginPage> {
           //把匿名的数据全部同步到当前用户
           await databaseDataStorage.transferAnonymousDataToUser(loginUserCode);
 
+/*
+//20260526: 999999999999999
+//暂时先屏蔽这个功能发布版本后再启用
           // 拉取设备台账并缓存，支持重装/重新登录后的设备恢复入口
           try {
             await GetIt.I<DeviceRegistryCacheService>().refreshFromServer();
           } catch (e) {
             Log.w('登录后拉取设备台账失败: $e');
           }
+          */
 
           ScaffoldMessenger.of(
             context,
@@ -176,14 +181,16 @@ class _LoginPageState extends State<LoginPage> {
                       children: [
                         TextButton(
                           onPressed: _navigateToRegister,
-                          child: Text(lang.translate('login.no_account_register')),
+                          child:
+                              Text(lang.translate('login.no_account_register')),
                         ),
                         const SizedBox(width: 8),
                         TextButton(
                           onPressed: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(
-                                builder: (context) => const ForgotPasswordPage(),
+                                builder: (context) =>
+                                    const ForgotPasswordPage(),
                               ),
                             );
                           },
