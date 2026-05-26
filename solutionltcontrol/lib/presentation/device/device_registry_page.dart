@@ -12,7 +12,12 @@ class DeviceRegistryPage extends StatefulWidget {
 
 class _DeviceRegistryPageState extends State<DeviceRegistryPage> {
   final DeviceRegistryApi _api = GetIt.I<DeviceRegistryApi>();
-  final DeviceRegistryCacheService _cache = GetIt.I<DeviceRegistryCacheService>();
+  /*
+  //20260526: 999999999999999
+//暂时先屏蔽这个功能发布版本后再启用
+  final DeviceRegistryCacheService _cache =
+      GetIt.I<DeviceRegistryCacheService>();
+      */
   final TextEditingController _manualNameCtrl = TextEditingController();
   final TextEditingController _relayHardwareCtrl = TextEditingController();
 
@@ -26,11 +31,16 @@ class _DeviceRegistryPageState extends State<DeviceRegistryPage> {
     _reload();
   }
 
+/*
+//20260526: 999999999999999
+//暂时先屏蔽这个功能发布版本后再启用
+//暂时用的下面的版本
   Future<void> _reload() async {
     setState(() {
       _loading = true;
       _error = null;
     });
+
     try {
       final devices = await _cache.refreshFromServer();
       if (!mounted) return;
@@ -46,6 +56,25 @@ class _DeviceRegistryPageState extends State<DeviceRegistryPage> {
           return;
         }
       } catch (_) {}
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+  */
+  Future<void> _reload() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final devices = await _api.getMyDevices();
+      if (!mounted) return;
+      setState(() => _devices = devices);
+    } catch (e) {
       if (!mounted) return;
       setState(() => _error = e.toString());
     } finally {
@@ -111,7 +140,8 @@ class _DeviceRegistryPageState extends State<DeviceRegistryPage> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                ElevatedButton(onPressed: _createManual, child: const Text('创建')),
+                ElevatedButton(
+                    onPressed: _createManual, child: const Text('创建')),
               ],
             ),
             const SizedBox(height: 12),
