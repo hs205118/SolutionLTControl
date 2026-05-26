@@ -784,6 +784,8 @@ class _ProfilePageState extends State<ProfilePage> {
         title: Text(languageProvider.translate('about')),
         content: Text(
           '${languageProvider.translate('app_name')}\n\n'
+          //version 1.1.0.  vvvvvvvvvvvvvvvvvv
+          'version:1.1.0\n'
           '${languageProvider.translate('features_desc')}',
         ),
         actions: [
