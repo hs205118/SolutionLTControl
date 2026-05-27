@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 修改时间：2025-05-27  修改原因：添加应用级隐私声明文件，声明App访问的系统API类型，修复Apple ITMS-91061要求 -->
+<plist version="1.0">
+<dict>
+    <!-- App不追踪用户 -->
+    <key>NSPrivacyTracking</key>
+    <false/>
+    <!-- App不收集任何用户数据用于追踪 -->
+    <key>NSPrivacyTrackingDomains</key>
+    <array/>
+    <!-- App访问的系统敏感API类型 -->
+    <key>NSPrivacyAccessedAPITypes</key>
+    <array>
+        <!-- 文件时间戳API：sqflite数据库及本地存储需要访问文件系统时间戳 -->
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key>
+            <string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array>
+                <!-- C617.1: 代表用户访问或存储文件 -->
+                <string>C617.1</string>
+            </array>
+        </dict>
+        <!-- UserDefaults API：用于存储App设置（语言、主题等用户偏好） -->
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key>
+            <string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array>
+                <!-- CA92.1: 访问由同一App写入的UserDefaults数据 -->
+                <string>CA92.1</string>
+            </array>
+        </dict>
+    </array>
+    <!-- App不收集任何用于关联到用户身份的数据 -->
+    <key>NSPrivacyCollectedDataTypes</key>
+    <array/>
+</dict>
+</plist>
