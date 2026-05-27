@@ -67,4 +67,104 @@ post_install do |installer|
       Pod::UI.puts "✅ 已向 #{config}.xcconfig 注入权限宏"
     end
   end
+
+  # ── 修改时间：2025-05-27  修改原因：修复Apple ITMS-91061 Missing privacy manifest ──
+  # connectivity_plus / device_info_plus / share_plus / sqflite 这4个SDK
+  # 是Apple"常用第三方SDK"名单中的成员，必须在其framework bundle中包含
+  # PrivacyInfo.xcprivacy。旧版本pub cache包未内置该文件，此处通过
+  # post_install钩子在pod install时自动补充，并注入Xcode资源构建阶段，
+  # 保证IPA提交时不再触发ITMS-91061错误。
+  MINIMAL_PRIVACY_MANIFEST = <<~XML
+    <?xml version="1.0" encoding="UTF-8"?>
+    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+    <plist version="1.0">
+    <dict>
+        <key>NSPrivacyAccessedAPITypes</key>
+        <array/>
+        <key>NSPrivacyCollectedDataTypes</key>
+        <array/>
+        <key>NSPrivacyTracking</key>
+        <false/>
+        <key>NSPrivacyTrackingDomains</key>
+        <array/>
+    </dict>
+    </plist>
+  XML
+
+  # sqflite需要额外声明文件时间戳API（SQLite内部访问文件系统时间戳）
+  SQFLITE_PRIVACY_MANIFEST = <<~XML
+    <?xml version="1.0" encoding="UTF-8"?>
+    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+    <plist version="1.0">
+    <dict>
+        <key>NSPrivacyAccessedAPITypes</key>
+        <array>
+            <dict>
+                <key>NSPrivacyAccessedAPIType</key>
+                <string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+                <key>NSPrivacyAccessedAPITypeReasons</key>
+                <array>
+                    <string>C617.1</string>
+                </array>
+            </dict>
+        </array>
+        <key>NSPrivacyCollectedDataTypes</key>
+        <array/>
+        <key>NSPrivacyTracking</key>
+        <false/>
+        <key>NSPrivacyTrackingDomains</key>
+        <array/>
+    </dict>
+    </plist>
+  XML
+
+  privacy_sdk_manifests = {
+    'connectivity_plus' => MINIMAL_PRIVACY_MANIFEST,
+    'device_info_plus'  => MINIMAL_PRIVACY_MANIFEST,
+    'share_plus'        => MINIMAL_PRIVACY_MANIFEST,
+    'sqflite'           => SQFLITE_PRIVACY_MANIFEST
+  }
+
+  # 通过symlink路径解析到pub cache中各SDK的iOS源码目录
+  symlink_base = File.expand_path('../.symlinks/plugins', __FILE__)
+
+  privacy_sdk_manifests.each do |sdk_name, manifest_content|
+    # 查找对应的pod target
+    target = installer.pods_project.targets.find { |t| t.name == sdk_name }
+    next unless target
+
+    # 解析symlink到实际的pub cache路径
+    sdk_ios_dir = File.realpath(File.join(symlink_base, sdk_name, 'ios')) rescue nil
+    next unless sdk_ios_dir && Dir.exist?(sdk_ios_dir)
+
+    privacy_file_path = File.join(sdk_ios_dir, 'PrivacyInfo.xcprivacy')
+
+    # 若文件不存在则创建（pub cache升级后旧文件丢失时自动重建）
+    unless File.exist?(privacy_file_path)
+      File.write(privacy_file_path, manifest_content)
+      Pod::UI.puts "✅ 创建 #{sdk_name}/PrivacyInfo.xcprivacy（ITMS-91061修复）"
+    end
+
+    # 检查Xcode项目中是否已有该文件的引用
+    pods_project = installer.pods_project
+    pod_group = pods_project.main_group.find_subpath("Pods/#{sdk_name}")
+    next unless pod_group
+
+    already_added = pod_group.files.any? do |f|
+      File.basename(f.path.to_s) == 'PrivacyInfo.xcprivacy'
+    end
+
+    unless already_added
+      file_ref = pod_group.new_file(privacy_file_path, :absolute)
+      file_ref.last_known_file_type = 'text.xml'
+
+      resources_phase = target.build_phases.find { |p|
+        p.is_a?(Xcodeproj::Project::Object::PBXResourcesBuildPhase)
+      }
+      resources_phase&.add_file_reference(file_ref)
+      Pod::UI.puts "✅ #{sdk_name} PrivacyInfo.xcprivacy 已注入Xcode资源阶段"
+    end
+  end
+
+  installer.pods_project.save
 end
