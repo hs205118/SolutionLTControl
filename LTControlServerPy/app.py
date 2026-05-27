@@ -5,9 +5,12 @@ from extensions import db, login_manager
 from logging_config import setup_logging
 
 
-def create_app():
+def create_app(test_config=None):
+    # 修改时间：2026-05-26  修改原因：支持测试配置注入，允许测试使用SQLite而不需要MySQL
     app = Flask(__name__, template_folder='templates', static_folder='static')
     app.config.from_object(Config)
+    if test_config:
+        app.config.update(test_config)
 
     # Setup logging
     setup_logging(app)
