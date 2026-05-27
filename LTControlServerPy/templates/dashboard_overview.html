@@ -1,0 +1,300 @@
+{% extends "dashboard_layout.html" %}
+{# 修改时间：2026-05-28  修改原因：新增多设备总览页，实时显示所有绑定设备状态和测量值 #}
+
+{% block title %}设备总览 - MeterHelper{% endblock %}
+
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:8px;">
+  <div>
+    <h2 style="font-size:20px;font-weight:700;">我的设备总览</h2>
+    <p style="font-size:13px;color:var(--text-muted);margin-top:2px;">实时显示所有绑定设备的在线状态和最新测量值</p>
+  </div>
+  <button class="btn btn-primary" onclick="showBindModal()">+ 绑定新设备</button>
+</div>
+
+<!-- 统计卡片 -->
+<div class="stat-grid" id="top-stats" style="margin-bottom:20px;">
+  <div class="stat-item">
+    <div class="stat-value" id="stat-total-devices">-</div>
+    <div class="stat-label">绑定设备</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-value" style="color:var(--success);" id="stat-online">-</div>
+    <div class="stat-label">在线</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-value" id="stat-total-packets">-</div>
+    <div class="stat-label">总数据包</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-value" style="font-size:14px;" id="stat-server-time">-</div>
+    <div class="stat-label">服务器时间</div>
+  </div>
+</div>
+
+<!-- 连接状态 -->
+<div id="conn-bar" style="font-size:12px;color:var(--text-muted);margin-bottom:12px;display:flex;align-items:center;gap:6px;">
+  <span id="conn-dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f59e0b;"></span>
+  <span id="conn-txt">连接中…</span>
+</div>
+
+<!-- 设备卡片网格 -->
+<div class="device-grid" id="device-grid">
+  <div style="grid-column:1/-1;text-align:center;padding:48px 0;color:var(--text-muted);">
+    <div style="font-size:40px;margin-bottom:8px;">📡</div>
+    <div>加载中，请稍候…</div>
+  </div>
+</div>
+
+<!-- 无设备提示 -->
+<div id="no-devices" style="display:none;text-align:center;padding:60px 0;color:var(--text-muted);">
+  <div style="font-size:48px;margin-bottom:12px;">📦</div>
+  <div style="font-size:16px;font-weight:600;margin-bottom:8px;">还没有绑定设备</div>
+  <div style="font-size:13px;margin-bottom:20px;">绑定一个中转设备（继电器）开始接收数据</div>
+  <button class="btn btn-primary" onclick="showBindModal()">+ 绑定设备</button>
+</div>
+
+<!-- 绑定设备弹窗 -->
+<div id="bind-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:200;display:none;align-items:center;justify-content:center;">
+  <div class="card" style="width:100%;max-width:400px;margin:16px;position:relative;">
+    <button onclick="hideBindModal()" style="position:absolute;top:12px;right:12px;border:none;background:none;font-size:20px;cursor:pointer;color:var(--text-muted);">×</button>
+    <h3 style="margin-bottom:16px;">绑定中转设备</h3>
+    <div id="bind-alert" style="display:none;" class="alert"></div>
+    <div class="form-group">
+      <label>硬件 ID（Hardware ID）</label>
+      <input type="text" id="bind-hwid" placeholder="例如: AIR780EP_TEST_001" />
+      <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">在中转设备模拟器的「硬件 ID」字段中查看</div>
+    </div>
+    <div class="form-group">
+      <label>设备名称（可选）</label>
+      <input type="text" id="bind-name" placeholder="例如: 车间1号测厚仪" />
+    </div>
+    <button class="btn btn-primary" onclick="doBind()">绑 定</button>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<style>
+  .device-card { cursor: pointer; }
+  .online-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 5px;
+  }
+  .online-dot.on { background: #22c55e; box-shadow: 0 0 5px #22c55e88; }
+  .online-dot.off { background: #6b7280; }
+  .device-value {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--primary);
+    margin: 10px 0 4px;
+    min-height: 36px;
+  }
+  .device-meta-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .hw-id-text {
+    font-family: 'Cascadia Code', Consolas, monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+</style>
+
+<script>
+  var _deviceData = {};  // businessDeviceId → device obj
+  var _sseSource = null;
+
+  function fmtTime(iso) {
+    if (!iso) return '-';
+    try {
+      var d = new Date(iso);
+      var now = new Date();
+      var diffSec = Math.floor((now - d) / 1000);
+      if (diffSec < 5)  return '刚刚';
+      if (diffSec < 60) return diffSec + '秒前';
+      if (diffSec < 3600) return Math.floor(diffSec/60) + '分钟前';
+      return d.toLocaleTimeString('zh-CN', {hour:'2-digit',minute:'2-digit'});
+    } catch(e) { return '-'; }
+  }
+
+  function esc(v) {
+    if (v === null || v === undefined) return '';
+    return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function renderDevices(devices) {
+    var grid = document.getElementById('device-grid');
+    var noDevices = document.getElementById('no-devices');
+
+    if (!devices || devices.length === 0) {
+      grid.style.display = 'none';
+      noDevices.style.display = 'block';
+      document.getElementById('stat-total-devices').textContent = '0';
+      document.getElementById('stat-online').textContent = '0';
+      document.getElementById('stat-total-packets').textContent = '0';
+      return;
+    }
+
+    grid.style.display = 'grid';
+    noDevices.style.display = 'none';
+
+    var onlineCount = devices.filter(function(d) { return d.isOnline; }).length;
+    var totalPackets = devices.reduce(function(sum, d) { return sum + (d.totalPackets || 0); }, 0);
+    document.getElementById('stat-total-devices').textContent = devices.length;
+    document.getElementById('stat-online').textContent = onlineCount;
+    document.getElementById('stat-total-packets').textContent = totalPackets;
+
+    devices.forEach(function(dev) {
+      var bid = dev.businessDeviceId;
+      var existing = document.getElementById('card-' + CSS.escape(bid));
+
+      if (existing) {
+        // 更新已有卡片
+        var valEl = existing.querySelector('.device-value');
+        if (valEl) valEl.textContent = dev.showValue || '— —';
+        var dotEl = existing.querySelector('.online-dot');
+        if (dotEl) { dotEl.className = 'online-dot ' + (dev.isOnline ? 'on' : 'off'); }
+        var statusEl = existing.querySelector('.status-text');
+        if (statusEl) statusEl.textContent = dev.isOnline ? '在线' : '离线';
+        var timeEl = existing.querySelector('.last-time');
+        if (timeEl) timeEl.textContent = fmtTime(dev.lastDataTime);
+        var packetsEl = existing.querySelector('.packet-count');
+        if (packetsEl) packetsEl.textContent = (dev.totalPackets || 0) + ' 包';
+      } else {
+        // 新建卡片
+        var card = document.createElement('div');
+        card.className = 'device-card';
+        card.id = 'card-' + bid;
+        card.onclick = function() {
+          window.location.href = '/api/dashboard/device/' + encodeURIComponent(bid);
+        };
+        var onClass = dev.isOnline ? 'on' : 'off';
+        var statusTxt = dev.isOnline ? '在线' : '离线';
+        var srcBadge = dev.sourceType === 'relay'
+          ? '<span class="badge badge-relay">中转</span>'
+          : '<span class="badge badge-manual">手动</span>';
+        card.innerHTML = [
+          '<div style="display:flex;justify-content:space-between;align-items:flex-start;">',
+          '  <div style="flex:1;min-width:0;">',
+          '    <h4 style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(dev.name || bid) + '</h4>',
+          '    <div class="hw-id-text">' + esc(dev.hardwareId || bid) + '</div>',
+          '  </div>',
+          '  <div style="margin-left:8px;white-space:nowrap;">' + srcBadge + '</div>',
+          '</div>',
+          '<div class="device-value">' + esc(dev.showValue || '— —') + '</div>',
+          '<div class="device-meta-row">',
+          '  <span><span class="online-dot ' + onClass + '"></span><span class="status-text">' + statusTxt + '</span></span>',
+          '  <span class="last-time">' + fmtTime(dev.lastDataTime) + '</span>',
+          '  <span class="packet-count">' + (dev.totalPackets || 0) + ' 包</span>',
+          '</div>',
+        ].join('');
+        grid.appendChild(card);
+      }
+      _deviceData[bid] = dev;
+    });
+
+    // 移除已解绑的设备卡片
+    var existingCards = grid.querySelectorAll('.device-card');
+    var validBids = devices.map(function(d) { return d.businessDeviceId; });
+    existingCards.forEach(function(card) {
+      var cardBid = card.id.replace('card-', '');
+      if (validBids.indexOf(cardBid) === -1) {
+        card.remove();
+      }
+    });
+  }
+
+  function connectSSE() {
+    if (_sseSource) { _sseSource.close(); }
+    var tok = localStorage.getItem('mh_token') || '';
+    if (!tok) return;
+    var url = '/api/dashboard/userstream?token=' + encodeURIComponent(tok);
+    _sseSource = new EventSource(url);
+    var dot = document.getElementById('conn-dot');
+    var txt = document.getElementById('conn-txt');
+
+    _sseSource.onopen = function() {
+      dot.style.background = '#22c55e';
+      txt.textContent = '实时连接';
+    };
+    _sseSource.onmessage = function(e) {
+      try {
+        var data = JSON.parse(e.data);
+        if (data.devices) renderDevices(data.devices);
+        if (data.serverTime) {
+          var d = new Date(data.serverTime);
+          document.getElementById('stat-server-time').textContent =
+            d.toLocaleTimeString('zh-CN', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+        }
+      } catch(err) { console.error('SSE parse error', err); }
+    };
+    _sseSource.onerror = function() {
+      dot.style.background = '#f59e0b';
+      txt.textContent = '重连中…';
+    };
+  }
+
+  // ── 绑定弹窗 ─────────────────────────────────────────────────────────────
+  function showBindModal() {
+    document.getElementById('bind-modal').style.display = 'flex';
+    document.getElementById('bind-hwid').focus();
+  }
+  function hideBindModal() {
+    document.getElementById('bind-modal').style.display = 'none';
+    document.getElementById('bind-alert').style.display = 'none';
+  }
+
+  function doBind() {
+    var hwid = document.getElementById('bind-hwid').value.trim();
+    var name = document.getElementById('bind-name').value.trim();
+    if (!hwid) {
+      showBindAlert('请填写硬件ID', 'error');
+      return;
+    }
+    apiFetch('/api/deviceRegistry/bindRelay', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ HardwareId: hwid, Name: name || hwid }),
+    })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data.Success) {
+          showBindAlert('绑定成功！', 'success');
+          document.getElementById('bind-hwid').value = '';
+          document.getElementById('bind-name').value = '';
+          setTimeout(function() { hideBindModal(); }, 1200);
+        } else {
+          showBindAlert(data.Message || '绑定失败', 'error');
+        }
+      })
+      .catch(function() { showBindAlert('网络错误', 'error'); });
+  }
+
+  function showBindAlert(msg, type) {
+    var el = document.getElementById('bind-alert');
+    el.textContent = msg;
+    el.className = 'alert alert-' + type;
+    el.style.display = 'block';
+  }
+
+  // 点击弹窗外部关闭
+  document.getElementById('bind-modal').addEventListener('click', function(e) {
+    if (e.target === this) hideBindModal();
+  });
+
+  connectSSE();
+</script>
+{% endblock %}

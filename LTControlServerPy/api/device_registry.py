@@ -135,6 +135,18 @@ def bind_relay():
             )
         )
 
+    # 修改时间：2026-05-28  修改原因：同一硬件ID只能被一个账户绑定，防止多账户重复绑定同一设备
+    other_binding = DeviceBinding.query.filter(
+        DeviceBinding.device_id == device.id,
+        DeviceBinding.is_deleted == False,
+        DeviceBinding.user_id != g.jwt_user_id,
+    ).first()
+    if other_binding:
+        from models.user import User as _User
+        bound_user = _User.query.filter_by(id=other_binding.user_id, is_deleted=False).first()
+        bound_name = bound_user.login_name if bound_user else '其他用户'
+        return jsonify(Success=False, Message=f'该设备已被账户 [{bound_name}] 绑定，每台设备只能绑定一个账户，请联系管理员')
+
     existed_binding = DeviceBinding.query.filter_by(
         user_id=g.jwt_user_id, device_id=device.id, is_deleted=False
     ).first()

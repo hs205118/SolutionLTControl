@@ -1,0 +1,415 @@
+{% extends "dashboard.html" %}
+{# 修改时间：2026-05-28  修改原因：设备管理开放给所有用户，普通用户只看自己设备；新增绑定新设备功能 #}
+{% block page_title %}<span data-zh="设备管理" data-en="Device Bindings">设备管理</span>{% endblock %}
+
+{% block content %}
+<!-- 搜索栏 -->
+<div class="card mb-3 shadow-sm">
+  <div class="card-body py-2">
+    <div class="row g-2 align-items-center">
+      <div class="col-md-5">
+        <div class="input-group input-group-sm">
+          <span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input type="text" class="form-control" id="keyword" placeholder="设备名/硬件ID/账户名">
+          <button class="btn btn-primary" onclick="loadData(1)"><span data-zh="搜索" data-en="Search">搜索</span></button>
+          <button class="btn btn-outline-secondary" onclick="clearSearch()">重置</button>
+        </div>
+      </div>
+      <div class="col-auto ms-auto d-flex align-items-center gap-2">
+        <span class="text-muted small">共 <strong id="totalCount">0</strong> 条绑定记录</span>
+        <button class="btn btn-sm btn-success" onclick="openBindNewModal()">
+          <i class="bi bi-plus-circle me-1"></i>绑定新设备
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 数据表格 -->
+<div class="card shadow-sm">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>#</th>
+            <th><span data-zh="设备名称" data-en="Device Name">设备名称</span></th>
+            <th><span data-zh="硬件ID" data-en="Hardware ID">硬件ID</span></th>
+            <th><span data-zh="类型" data-en="Type">类型</span></th>
+            {% if current_user.is_admin %}
+            <th><span data-zh="绑定账户" data-en="Bound User">绑定账户</span></th>
+            {% endif %}
+            <th><span data-zh="绑定时间" data-en="Bind Time">绑定时间</span></th>
+            <th><span data-zh="数据包数" data-en="Packets">数据包数</span></th>
+            <th><span data-zh="操作" data-en="Actions">操作</span></th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <tr>
+              <td colspan="{{ 8 if current_user.is_admin else 7 }}" class="text-center text-muted py-4">
+              <div class="spinner-border spinner-border-sm" role="status"></div> 加载中...
+            </td>
+          </tr>
+        </tbody>
+
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 分页 -->
+<div class="d-flex justify-content-between align-items-center mt-3">
+  <div class="text-muted small">第 <span id="currentPage">1</span> 页，共 <span id="totalPages">1</span> 页</div>
+  <nav>
+    <ul class="pagination pagination-sm mb-0" id="pagination"></ul>
+  </nav>
+</div>
+
+<!-- 解绑确认 Modal -->
+<div class="modal fade" id="unbindModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title"><i class="bi bi-exclamation-triangle me-2"></i>确认解绑</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p>即将解绑设备：<strong id="unbindDeviceName"></strong></p>
+        <p>绑定账户：<strong id="unbindUserName"></strong></p>
+        <div class="alert alert-danger mb-0">
+          <i class="bi bi-exclamation-circle me-1"></i>
+          <strong>警告：</strong>解绑后该设备的所有历史数据（采集记录、中转数据）将<strong>永久清空</strong>，此操作不可撤销，是否确认继续？
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-danger" id="confirmUnbindBtn" onclick="doUnbind()">
+          <i class="bi bi-trash me-1"></i>确认解绑并清空数据
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 迁移 Modal -->
+<div class="modal fade" id="migrateModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title"><i class="bi bi-arrow-left-right me-2"></i>迁移设备</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p>设备：<strong id="migrateDeviceName"></strong></p>
+        <p>当前归属：<strong id="migrateCurrentUser"></strong></p>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">目标账户 <span class="text-danger">*</span></label>
+          <select class="form-select" id="targetUserSelect">
+            <option value="">-- 选择目标账户 --</option>
+          </select>
+        </div>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="keepDataCheck" checked>
+          <label class="form-check-label" for="keepDataCheck">
+            保留历史数据（迁移后目标账户可查看所有历史记录）
+          </label>
+        </div>
+        <div id="deleteDataWarning" class="alert alert-warning d-none mb-0">
+          <i class="bi bi-exclamation-triangle me-1"></i>不保留历史数据：迁移后所有历史记录将<strong>永久删除</strong>。
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary" id="confirmMigrateBtn" onclick="doMigrate()">
+          <i class="bi bi-arrow-left-right me-1"></i>确认迁移
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 绑定新设备 Modal -->
+<div class="modal fade" id="bindNewModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-success text-white py-2">
+        <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>绑定新设备</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label fw-semibold">硬件ID <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="bindNewHwId" placeholder="设备硬件ID">
+          <div class="form-text">中转设备的唯一硬件标识，由设备厂商提供</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">设备名称 <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="bindNewName" placeholder="如：1号表计、楼道总表">
+        </div>
+        {% if current_user.is_admin %}
+        <div class="mb-2">
+          <label class="form-label fw-semibold">绑定到账户</label>
+          <select class="form-select" id="bindNewUserSelect">
+            <option value="">-- 默认：当前账户 --</option>
+          </select>
+          <div class="form-text">管理员可将设备绑定到任意账户</div>
+        </div>
+        {% endif %}
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-success btn-sm" id="confirmBindNewBtn" onclick="doBindNew()">
+          <i class="bi bi-check-circle me-1"></i>确认绑定
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const isAdmin = {{ 'true' if current_user.is_admin else 'false' }};
+let currentPage = 1;
+let currentBindingId = null;
+
+document.getElementById('keepDataCheck').addEventListener('change', function () {
+  document.getElementById('deleteDataWarning').classList.toggle('d-none', this.checked);
+});
+
+function clearSearch() {
+  document.getElementById('keyword').value = '';
+  loadData(1);
+}
+
+function loadData(page) {
+  currentPage = page;
+  const keyword = document.getElementById('keyword').value.trim();
+  const params = new URLSearchParams({ page, per_page: 20, keyword });
+
+  fetch('/api/admin/device_bindings?' + params)
+    .then(r => r.json())
+    .then(json => {
+      if (!json.flag) { alert(json.msg); return; }
+      renderTable(json.data);
+      document.getElementById('totalCount').textContent = json.total;
+      document.getElementById('currentPage').textContent = page;
+      document.getElementById('totalPages').textContent = json.pages;
+      renderPagination(page, json.pages);
+    })
+    .catch(() => {
+      document.getElementById('tableBody').innerHTML =
+        '<tr><td colspan="8" class="text-center text-danger">加载失败</td></tr>';
+    });
+}
+
+function renderTable(rows) {
+  const tbody = document.getElementById('tableBody');
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="${isAdmin ? 8 : 7}" class="text-center text-muted py-4">暂无数据</td></tr>`;
+    return;
+  }
+  const typeLabel = t => t === 'relay' ? '<span class="badge bg-info text-dark">中转</span>'
+                       : t === 'manual' ? '<span class="badge bg-secondary">手动</span>'
+                       : `<span class="badge bg-light text-dark">${escHtml(t)}</span>`;
+
+  tbody.innerHTML = rows.map((r, idx) => `
+    <tr style="cursor:pointer" onclick="window.location.href='/device/${r.deviceId}'">
+      <td class="text-muted small">${(currentPage - 1) * 20 + idx + 1}</td>
+      <td><i class="bi bi-cpu me-1 text-secondary"></i>${escHtml(r.deviceName)}</td>
+      <td><code class="small">${r.hardwareId || '--'}</code></td>
+      <td>${typeLabel(r.sourceType)}</td>
+      ${isAdmin ? `<td><strong>${escHtml(r.userLoginName)}</strong>${r.userRealName && r.userRealName !== r.userLoginName ? '<br><small class="text-muted">' + escHtml(r.userRealName) + '</small>' : ''}</td>` : ''}
+      <td><small>${r.bindTime || '--'}</small></td>
+      <td><span class="badge bg-light text-dark">${r.totalPackets}</span></td>
+      <td onclick="event.stopPropagation()">
+        ${isAdmin ? `<button class="btn btn-sm btn-outline-primary me-1" onclick="openMigrateModal(${r.bindingId}, '${escAttr(r.deviceName)}', '${escAttr(r.userLoginName)}', ${r.userId})"><i class="bi bi-arrow-left-right"></i> 迁移</button>` : ''}
+        <button class="btn btn-sm btn-outline-danger" onclick="openUnbindModal(${r.bindingId}, '${escAttr(r.deviceName)}', '${escAttr(r.userLoginName)}')">
+          <i class="bi bi-x-circle"></i> 解绑
+        </button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function renderPagination(current, total) {
+  const ul = document.getElementById('pagination');
+  if (total <= 1) { ul.innerHTML = ''; return; }
+  let html = `<li class="page-item ${current <= 1 ? 'disabled' : ''}">
+    <a class="page-link" href="#" onclick="loadData(${current - 1});return false;">&laquo;</a></li>`;
+  const start = Math.max(1, current - 2), end = Math.min(total, current + 2);
+  for (let p = start; p <= end; p++) {
+    html += `<li class="page-item ${p === current ? 'active' : ''}">
+      <a class="page-link" href="#" onclick="loadData(${p});return false;">${p}</a></li>`;
+  }
+  html += `<li class="page-item ${current >= total ? 'disabled' : ''}">
+    <a class="page-link" href="#" onclick="loadData(${current + 1});return false;">&raquo;</a></li>`;
+  ul.innerHTML = html;
+}
+
+function escHtml(str) {
+  return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function escAttr(str) {
+  return (str || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
+
+// ── Unbind ────────────────────────────────────────────────────
+function openUnbindModal(bindingId, deviceName, userName) {
+  currentBindingId = bindingId;
+  document.getElementById('unbindDeviceName').textContent = deviceName;
+  document.getElementById('unbindUserName').textContent = userName;
+  new bootstrap.Modal(document.getElementById('unbindModal')).show();
+}
+
+function doUnbind() {
+  const btn = document.getElementById('confirmUnbindBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>处理中...';
+
+  fetch(`/api/admin/device_bindings/${currentBindingId}/unbind`, { method: 'POST' })
+    .then(r => r.json())
+    .then(json => {
+      bootstrap.Modal.getInstance(document.getElementById('unbindModal')).hide();
+      if (json.flag) {
+        loadData(currentPage);
+      } else {
+        alert(json.msg);
+      }
+    })
+    .catch(() => alert('操作失败'))
+    .finally(() => {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-trash me-1"></i>确认解绑并清空数据';
+    });
+}
+
+// ── Migrate ───────────────────────────────────────────────────
+let migrateCurrentUserId = null;
+
+function openMigrateModal(bindingId, deviceName, currentUserLogin, currentUserId) {
+  currentBindingId = bindingId;
+  migrateCurrentUserId = currentUserId;
+  document.getElementById('migrateDeviceName').textContent = deviceName;
+  document.getElementById('migrateCurrentUser').textContent = currentUserLogin;
+  document.getElementById('keepDataCheck').checked = true;
+  document.getElementById('deleteDataWarning').classList.add('d-none');
+
+  // Load user list
+  const sel = document.getElementById('targetUserSelect');
+  sel.innerHTML = '<option value="">-- 选择目标账户 --</option>';
+
+  fetch('/api/admin/users/all')
+    .then(r => r.json())
+    .then(json => {
+      if (!json.flag) return;
+      json.data.forEach(u => {
+        const opt = document.createElement('option');
+        opt.value = u.id;
+        opt.textContent = u.login_name + (u.real_name ? ` (${u.real_name})` : '');
+        if (u.id === currentUserId) opt.disabled = true;
+        sel.appendChild(opt);
+      });
+    });
+
+  new bootstrap.Modal(document.getElementById('migrateModal')).show();
+}
+
+function doMigrate() {
+  const targetUserId = parseInt(document.getElementById('targetUserSelect').value);
+  if (!targetUserId) { alert('请选择目标账户'); return; }
+  const keepData = document.getElementById('keepDataCheck').checked;
+
+  const btn = document.getElementById('confirmMigrateBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>处理中...';
+
+  fetch(`/api/admin/device_bindings/${currentBindingId}/migrate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ targetUserId, keepData }),
+  })
+    .then(r => r.json())
+    .then(json => {
+      bootstrap.Modal.getInstance(document.getElementById('migrateModal')).hide();
+      if (json.flag) {
+        loadData(currentPage);
+      } else {
+        alert(json.msg);
+      }
+    })
+    .catch(() => alert('操作失败'))
+    .finally(() => {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-arrow-left-right me-1"></i>确认迁移';
+    });
+}
+
+// ── Bind New Device ───────────────────────────────────────────
+function openBindNewModal() {
+  document.getElementById('bindNewHwId').value = '';
+  document.getElementById('bindNewName').value = '';
+  {% if current_user.is_admin %}
+  const sel = document.getElementById('bindNewUserSelect');
+  if (sel) {
+    sel.innerHTML = '<option value="">-- 默认：当前账户 --</option>';
+    fetch('/api/admin/users/all')
+      .then(r => r.json())
+      .then(json => {
+        if (!json.flag) return;
+        json.data.forEach(u => {
+          const opt = document.createElement('option');
+          opt.value = u.id;
+          opt.textContent = u.login_name + (u.real_name ? ` (${u.real_name})` : '');
+          sel.appendChild(opt);
+        });
+      });
+  }
+  {% endif %}
+  new bootstrap.Modal(document.getElementById('bindNewModal')).show();
+}
+
+function doBindNew() {
+  const hardwareId  = document.getElementById('bindNewHwId').value.trim();
+  const deviceName  = document.getElementById('bindNewName').value.trim();
+  if (!hardwareId || !deviceName) { alert('硬件ID和设备名称不能为空'); return; }
+
+  const payload = { hardware_id: hardwareId, device_name: deviceName };
+  {% if current_user.is_admin %}
+  const sel = document.getElementById('bindNewUserSelect');
+  if (sel && sel.value) payload.target_user_id = parseInt(sel.value);
+  {% endif %}
+
+  const btn = document.getElementById('confirmBindNewBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>处理中...';
+
+  fetch('/api/admin/device_bind_new', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+    .then(r => r.json())
+    .then(json => {
+      if (json.flag) {
+        bootstrap.Modal.getInstance(document.getElementById('bindNewModal')).hide();
+        loadData(1);
+        alert(json.msg);
+      } else {
+        alert(json.msg);
+      }
+    })
+    .catch(() => alert('请求失败，请重试'))
+    .finally(() => {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-check-circle me-1"></i>确认绑定';
+    });
+}
+
+// Ensure user list API returns id field
+// /api/admin/users/all returns [{login_name, real_name}] — need to update to include id
+// This is handled by checking the API below.
+
+loadData(1);
+</script>
+{% endblock %}

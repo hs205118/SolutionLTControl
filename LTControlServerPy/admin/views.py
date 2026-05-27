@@ -265,7 +265,7 @@ def api_all_users():
         users = User.query.filter_by(is_deleted=False, status=2).all()
     else:
         users = [current_user]
-    return jsonify(flag=True, data=[{'login_name': u.login_name, 'real_name': u.real_name} for u in users])
+    return jsonify(flag=True, data=[{'id': u.id, 'login_name': u.login_name, 'real_name': u.real_name} for u in users])
 
 
 # ─── Password Management ──────────────────────────────────────
@@ -871,3 +871,840 @@ def _download_config_file(obj):
     if not os.path.isfile(file_path):
         return jsonify(flag=False, msg='文件不存在'), 404
     return send_file(file_path, as_attachment=True, download_name=obj.file_name)
+
+
+# 修改时间：2026-05-28  修改原因：新增监听看板页面，集成到管理后台，支持实时SSE推送
+
+# ─── Monitor Board (用户数据 - 监听看板) ──────────────────────────
+
+@admin_bp.route('/monitor_board')
+@login_required
+def monitor_board_page():
+    return render_template('monitor_board.html')
+
+
+@admin_bp.route('/api/admin/monitor_stream')
+@login_required
+def api_monitor_stream():
+    import json as _json
+    import time as _time
+    from flask import Response, stream_with_context
+    from models.device import Device, DeviceBinding, DeviceStreamMeta, RelayIngressRecord
+    from gateway_ingest.parser import parse_measurement
+
+    user_id = current_user.id
+    is_admin = current_user.is_admin
+
+    @stream_with_context
+    def gen():
+        while True:
+            try:
+                db.session.expire_all()  # 修改时间：2026-05-28  修改原因：防止SQLAlchemy会话缓存导致数据不更新
+                now = datetime.now(timezone.utc)
+                if is_admin:
+                    bindings = DeviceBinding.query.filter_by(is_deleted=False).all()
+                else:
+                    bindings = DeviceBinding.query.filter_by(user_id=user_id, is_deleted=False).all()
+
+                devices_data = []
+                for binding in bindings:
+                    device = binding.device
+                    if not device or device.is_deleted:
+                        continue
+                    stream_meta = DeviceStreamMeta.query.filter_by(device_id=device.id, is_deleted=False).first()
+                    latest_record = (
+                        RelayIngressRecord.query
+                        .filter_by(device_id=device.id, is_deleted=False)
+                        .order_by(RelayIngressRecord.recv_time.desc())
+                        .first()
+                    )
+                    show_value = None
+                    last_data_time = stream_meta.last_data_time if stream_meta else None
+                    if latest_record:
+                        if not last_data_time:
+                            last_data_time = latest_record.recv_time
+                        if latest_record.parse_ok and latest_record.payload_hex:
+                            try:
+                                m, _ = parse_measurement(latest_record.payload_hex)
+                                if m:
+                                    show_value = m.show_value
+                            except Exception:
+                                pass
+                    if last_data_time and last_data_time.tzinfo is None:
+                        last_data_time = last_data_time.replace(tzinfo=timezone.utc)
+                    is_online = bool(last_data_time and (now - last_data_time).total_seconds() < 60)
+
+                    user_info = None
+                    if is_admin:
+                        u = binding.user
+                        if u:
+                            user_info = {'loginName': u.login_name, 'realName': u.real_name or u.login_name}
+
+                    devices_data.append({
+                        'deviceId': device.id,  # 修改时间：2026-05-28  修改原因：前端需要device.id调用history/live接口
+                        'bindingId': binding.id,
+                        'businessDeviceId': device.business_device_id,
+                        'name': device.name,
+                        'hardwareId': device.hardware_id or '',
+                        'sourceType': device.source_type,
+                        'isOnline': is_online,
+                        'lastDataTime': last_data_time.isoformat() if last_data_time else None,
+                        'showValue': show_value,
+                        'totalPackets': stream_meta.total_packets if stream_meta else 0,
+                        'bindTime': binding.create_date_time.isoformat() if binding.create_date_time else None,
+                        'boundUser': user_info,
+                    })
+
+                payload = {
+                    'devices': devices_data,
+                    'serverTime': now.isoformat(),
+                    'isAdmin': is_admin,
+                }
+                yield f"data: {_json.dumps(payload, ensure_ascii=False)}\n\n"
+            except Exception:
+                pass
+            _time.sleep(2)
+
+    return Response(
+        gen(),
+        mimetype='text/event-stream',
+        headers={
+            'Cache-Control': 'no-cache',
+            'X-Accel-Buffering': 'no',
+            'Connection': 'keep-alive',
+        }
+    )
+
+
+# ─── Admin Device Binding Management ─────────────────────────────
+# 修改时间：2026-05-28  修改原因：新增管理员设备绑定管理：查看汇总、解绑、迁移
+
+@admin_bp.route('/device_bindings')
+@login_required
+def device_bindings_page():
+    # 修改时间：2026-05-28  修改原因：普通用户也可以访问设备管理，只看自己的设备
+    return render_template('device_bindings.html')
+
+
+@admin_bp.route('/device/<int:device_id>')
+@login_required
+def device_detail_page(device_id):
+    # 修改时间：2026-05-28  修改原因：新增设备详情独立页面，支持完整的历史数据查看
+    from models.device import Device, DeviceBinding
+    device = Device.query.filter_by(id=device_id, is_deleted=False).first_or_404()
+    if not current_user.is_admin:
+        binding = DeviceBinding.query.filter_by(
+            device_id=device_id, user_id=current_user.id, is_deleted=False
+        ).first()
+        if not binding:
+            flash('无权限访问该设备', 'danger')
+            return redirect(url_for('admin.monitor_board_page'))
+    # Find the binding for the unbind button (any active binding)
+    # Also check ownership for share button
+    owner_binding = DeviceBinding.query.filter_by(
+        device_id=device_id, user_id=current_user.id, is_owner=True, is_deleted=False
+    ).first()
+    binding = DeviceBinding.query.filter_by(device_id=device_id, user_id=current_user.id, is_deleted=False).first()
+    return render_template('device_detail.html', device=device, binding=binding,
+                           is_owner=bool(owner_binding or current_user.is_admin))
+
+
+@admin_bp.route('/api/admin/device_bindings', methods=['GET'])
+@login_required
+def api_device_bindings():
+    # 修改时间：2026-05-28  修改原因：普通用户也可以查看自己的设备，管理员看全部
+    from models.device import Device, DeviceBinding, DeviceStreamMeta
+
+    page = request.args.get('page', 1, type=int)
+    per_page = request.args.get('per_page', 20, type=int)
+    keyword = request.args.get('keyword', '').strip()
+
+    query = (
+        db.session.query(DeviceBinding, Device, User)
+        .join(Device, DeviceBinding.device_id == Device.id)
+        .join(User, DeviceBinding.user_id == User.id)
+        .filter(DeviceBinding.is_deleted == False)
+        .filter(Device.is_deleted == False)
+        .filter(User.is_deleted == False)
+    )
+    if not current_user.is_admin:
+        query = query.filter(DeviceBinding.user_id == current_user.id)
+    if keyword:
+        query = query.filter(
+            db.or_(
+                Device.hardware_id.contains(keyword),
+                Device.name.contains(keyword),
+                User.login_name.contains(keyword),
+                User.real_name.contains(keyword),
+            )
+        )
+    pagination = query.order_by(DeviceBinding.create_date_time.desc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+
+    items = []
+    for binding, device, user in pagination.items:
+        stream = DeviceStreamMeta.query.filter_by(device_id=device.id, is_deleted=False).first()
+        items.append({
+            'bindingId': binding.id,
+            'deviceId': device.id,
+            'deviceName': device.name,
+            'hardwareId': device.hardware_id or '',
+            'businessDeviceId': device.business_device_id,
+            'sourceType': device.source_type,
+            'userId': user.id,
+            'userLoginName': user.login_name,
+            'userRealName': user.real_name or user.login_name,
+            'bindTime': binding.create_date_time.strftime('%Y-%m-%d %H:%M') if binding.create_date_time else '',
+            'totalPackets': stream.total_packets if stream else 0,
+        })
+
+    return jsonify(flag=True, data=items, total=pagination.total, pages=pagination.pages)
+
+
+@admin_bp.route('/api/admin/device_bindings/<int:binding_id>/unbind', methods=['POST'])
+@login_required
+def api_device_binding_unbind(binding_id):
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足'), 403
+
+    from models.device import Device, DeviceBinding, DeviceStreamMeta, RelayIngressRecord
+    from models.measurement import MeasurementData
+
+    binding = DeviceBinding.query.filter_by(id=binding_id, is_deleted=False).first()
+    if not binding:
+        return jsonify(flag=False, msg='绑定记录不存在')
+
+    device_id = binding.device_id
+    now_utc = datetime.now(timezone.utc)
+
+    # Soft-delete binding
+    binding.is_deleted = True
+    binding.update_date_time = now_utc
+
+    # Clear all relay records for this device
+    RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False).update(
+        {'is_deleted': True, 'update_date_time': now_utc}, synchronize_session=False
+    )
+    # Clear all measurement data for this device
+    MeasurementData.query.filter_by(device_id=device_id, is_deleted=False).update(
+        {'is_deleted': True, 'update_date_time': now_utc}, synchronize_session=False
+    )
+    # Reset stream meta counters
+    DeviceStreamMeta.query.filter_by(device_id=device_id, is_deleted=False).update(
+        {'total_packets': 0, 'last_data_time': None, 'first_data_time': None,
+         'update_date_time': now_utc}, synchronize_session=False
+    )
+    # Mark device inactive
+    device = Device.query.get(device_id)
+    if device:
+        device.is_active = False
+        device.update_date_time = now_utc
+
+    db.session.commit()
+    return jsonify(flag=True, msg='设备已解绑，历史数据已清空')
+
+
+@admin_bp.route('/api/admin/device_bindings/<int:binding_id>/migrate', methods=['POST'])
+@login_required
+def api_device_binding_migrate(binding_id):
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足'), 403
+
+    from models.device import Device, DeviceBinding, DeviceStreamMeta, RelayIngressRecord
+    from models.measurement import MeasurementData
+
+    data = request.get_json(silent=True) or {}
+    target_user_id = data.get('targetUserId')
+    keep_data = bool(data.get('keepData', True))
+
+    if not target_user_id:
+        return jsonify(flag=False, msg='请指定目标用户')
+
+    binding = DeviceBinding.query.filter_by(id=binding_id, is_deleted=False).first()
+    if not binding:
+        return jsonify(flag=False, msg='绑定记录不存在')
+
+    target_user = User.query.filter_by(id=target_user_id, is_deleted=False).first()
+    if not target_user:
+        return jsonify(flag=False, msg='目标用户不存在')
+
+    if binding.user_id == target_user_id:
+        return jsonify(flag=False, msg='目标用户与当前绑定用户相同')
+
+    # Check no existing active binding for target user on this device
+    conflict = DeviceBinding.query.filter_by(
+        device_id=binding.device_id, user_id=target_user_id, is_deleted=False
+    ).first()
+    if conflict:
+        return jsonify(flag=False, msg='目标用户已绑定该设备')
+
+    now_utc = datetime.now(timezone.utc)
+
+    if not keep_data:
+        RelayIngressRecord.query.filter_by(device_id=binding.device_id, is_deleted=False).update(
+            {'is_deleted': True, 'update_date_time': now_utc}, synchronize_session=False
+        )
+        MeasurementData.query.filter_by(device_id=binding.device_id, is_deleted=False).update(
+            {'is_deleted': True, 'update_date_time': now_utc}, synchronize_session=False
+        )
+        DeviceStreamMeta.query.filter_by(device_id=binding.device_id, is_deleted=False).update(
+            {'total_packets': 0, 'last_data_time': None, 'first_data_time': None,
+             'update_date_time': now_utc}, synchronize_session=False
+        )
+
+    # Reassign binding to target user
+    binding.user_id = target_user_id
+    binding.update_date_time = now_utc
+
+    # Re-activate device if it was deactivated
+    device = Device.query.get(binding.device_id)
+    if device and not device.is_active:
+        device.is_active = True
+        device.update_date_time = now_utc
+
+    db.session.commit()
+    return jsonify(flag=True, msg=f'已成功迁移至账户 [{target_user.login_name}]')
+
+
+# ─── Device Detail: History + Live Stream ─────────────────────────────────────
+# 修改时间：2026-05-27  修改原因：新增设备历史数据查询、实时单设备流、CSV导出
+
+@admin_bp.route('/api/admin/device_history/<int:device_id>', methods=['GET'])
+@login_required
+def api_device_history(device_id):
+    """Return paginated parsed relay records for a device within a time range."""
+    from models.device import Device, DeviceBinding, RelayIngressRecord
+    from gateway_ingest.parser import parse_measurement
+
+    device = Device.query.filter_by(id=device_id, is_deleted=False).first()
+    if not device:
+        return jsonify(flag=False, msg='设备不存在')
+
+    # Access control: admin sees all; non-admin must own binding
+    if not current_user.is_admin:
+        binding = DeviceBinding.query.filter_by(
+            device_id=device_id, user_id=current_user.id, is_deleted=False
+        ).first()
+        if not binding:
+            return jsonify(flag=False, msg='无权限'), 403
+
+    page = request.args.get('page', 1, type=int)
+    per_page = request.args.get('per_page', 100, type=int)
+    start = request.args.get('start', '').strip()
+    end = request.args.get('end', '').strip()
+
+    query = RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False, parse_ok=True)
+    if start:
+        query = query.filter(RelayIngressRecord.recv_time >= start)
+    if end:
+        query = query.filter(RelayIngressRecord.recv_time <= end + ' 23:59:59')
+
+    pagination = query.order_by(RelayIngressRecord.recv_time.desc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+
+    items = []
+    for rec in pagination.items:
+        m, _ = parse_measurement(rec.payload_hex)
+        if m:
+            items.append({
+                'time': rec.recv_time.strftime('%Y-%m-%d %H:%M:%S') if rec.recv_time else '',
+                'timeIso': rec.recv_time.isoformat() if rec.recv_time else '',
+                'value': m.value,
+                'showValue': m.show_value,
+                'deviceCode': m.device_code,
+                'unitCode': m.unit_code,
+            })
+
+    # For the chart we also return the full ordered list (oldest first) for this page
+    chart_points = sorted(items, key=lambda x: x['timeIso'])
+
+    return jsonify(flag=True, data=items, chartPoints=chart_points,
+                   total=pagination.total, pages=pagination.pages,
+                   deviceName=device.name, hardwareId=device.hardware_id or '')
+
+
+@admin_bp.route('/api/admin/device_export/<int:device_id>')
+@login_required
+def api_device_export(device_id):
+    """Export device records as CSV for a given time range."""
+    import csv, io
+    from models.device import Device, DeviceBinding, RelayIngressRecord
+    from gateway_ingest.parser import parse_measurement
+
+    device = Device.query.filter_by(id=device_id, is_deleted=False).first()
+    if not device:
+        return jsonify(flag=False, msg='设备不存在'), 404
+
+    if not current_user.is_admin:
+        binding = DeviceBinding.query.filter_by(
+            device_id=device_id, user_id=current_user.id, is_deleted=False
+        ).first()
+        if not binding:
+            return jsonify(flag=False, msg='无权限'), 403
+
+    start = request.args.get('start', '').strip()
+    end = request.args.get('end', '').strip()
+
+    query = RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False, parse_ok=True)
+    if start:
+        query = query.filter(RelayIngressRecord.recv_time >= start)
+    if end:
+        query = query.filter(RelayIngressRecord.recv_time <= end + ' 23:59:59')
+    records = query.order_by(RelayIngressRecord.recv_time.asc()).all()
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(['序号', '设备名称', '硬件ID', '时间', '数值', '原始值', '设备码', '单位码'])
+    idx = 1
+    for rec in records:
+        m, _ = parse_measurement(rec.payload_hex)
+        if m:
+            writer.writerow([
+                idx, device.name, device.hardware_id or '',
+                rec.recv_time.strftime('%Y-%m-%d %H:%M:%S') if rec.recv_time else '',
+                m.show_value, m.value, m.device_code, m.unit_code,
+            ])
+            idx += 1
+
+    output.seek(0)
+    buf = io.BytesIO(output.getvalue().encode('utf-8-sig'))
+    ts = datetime.now().strftime('%Y%m%d_%H%M%S')
+    safe_name = device.name.replace('/', '_').replace('\\', '_')
+    return send_file(buf, mimetype='text/csv', as_attachment=True,
+                     download_name=f'{safe_name}_{ts}.csv')
+
+
+@admin_bp.route('/api/admin/device_live/<int:device_id>')
+@login_required
+def api_device_live(device_id):
+    """SSE: push latest record for a single device every 2 s."""
+    import json as _json, time as _time
+    from flask import Response, stream_with_context
+    from models.device import Device, DeviceBinding, DeviceStreamMeta, RelayIngressRecord
+    from gateway_ingest.parser import parse_measurement
+
+    device = Device.query.filter_by(id=device_id, is_deleted=False).first()
+    if not device:
+        return jsonify(flag=False, msg='设备不存在'), 404
+
+    if not current_user.is_admin:
+        binding = DeviceBinding.query.filter_by(
+            device_id=device_id, user_id=current_user.id, is_deleted=False
+        ).first()
+        if not binding:
+            return jsonify(flag=False, msg='无权限'), 403
+
+    @stream_with_context
+    def gen():
+        while True:
+            try:
+                db.session.expire_all()  # 修改时间：2026-05-28  修改原因：防止SQLAlchemy会话缓存导致totalPackets不更新
+                now = datetime.now(timezone.utc)
+                rec = (
+                    RelayIngressRecord.query
+                    .filter_by(device_id=device_id, is_deleted=False, parse_ok=True)
+                    .order_by(RelayIngressRecord.recv_time.desc())
+                    .first()
+                )
+                meta = DeviceStreamMeta.query.filter_by(device_id=device_id, is_deleted=False).first()
+                show_value = None
+                recv_time = None
+                device_code = None
+                unit_code = None
+                if rec:
+                    recv_time = rec.recv_time
+                    m, _ = parse_measurement(rec.payload_hex)
+                    if m:
+                        show_value = m.show_value
+                        device_code = m.device_code
+                        unit_code = m.unit_code
+                if recv_time and recv_time.tzinfo is None:
+                    recv_time = recv_time.replace(tzinfo=timezone.utc)
+                is_online = bool(recv_time and (now - recv_time).total_seconds() < 60)
+                payload = {
+                    'isOnline': is_online,
+                    'showValue': show_value,
+                    'recvTime': recv_time.isoformat() if recv_time else None,
+                    'totalPackets': meta.total_packets if meta else 0,
+                    'deviceCode': device_code,
+                    'unitCode': unit_code,
+                    'serverTime': now.isoformat(),
+                }
+                yield f"data: {_json.dumps(payload, ensure_ascii=False)}\n\n"
+            except Exception:
+                pass
+            _time.sleep(2)
+
+    return Response(gen(), mimetype='text/event-stream',
+                    headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
+
+
+# ─── Device Self-Unbind (binding owner or admin) ─────────────────────────────
+# 修改时间：2026-05-28  修改原因：允许普通用户在监听看板中解绑自己的设备，清空历史数据
+
+@admin_bp.route('/api/admin/device_self_unbind/<int:binding_id>', methods=['POST'])
+@login_required
+def api_device_self_unbind(binding_id):
+    from models.device import Device, DeviceBinding, DeviceStreamMeta, RelayIngressRecord
+    from models.measurement import MeasurementData
+
+    binding = DeviceBinding.query.filter_by(id=binding_id, is_deleted=False).first()
+    if not binding:
+        return jsonify(flag=False, msg='绑定记录不存在')
+
+    # Allow binding owner or admin
+    if not current_user.is_admin and binding.user_id != current_user.id:
+        return jsonify(flag=False, msg='权限不足'), 403
+
+    device_id = binding.device_id
+    now_utc = datetime.now(timezone.utc)
+
+    binding.is_deleted = True
+    binding.update_date_time = now_utc
+
+    RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False).update(
+        {'is_deleted': True, 'update_date_time': now_utc}, synchronize_session=False
+    )
+    MeasurementData.query.filter_by(device_id=device_id, is_deleted=False).update(
+        {'is_deleted': True, 'update_date_time': now_utc}, synchronize_session=False
+    )
+    DeviceStreamMeta.query.filter_by(device_id=device_id, is_deleted=False).update(
+        {'total_packets': 0, 'last_data_time': None, 'first_data_time': None,
+         'update_date_time': now_utc}, synchronize_session=False
+    )
+    device = Device.query.get(device_id)
+    if device:
+        device.is_active = False
+        device.update_date_time = now_utc
+
+    db.session.commit()
+    return jsonify(flag=True, msg='设备已解绑，历史数据已清空')
+
+
+# ─── Bind New Device (admin or regular user) ────────────────────────────────
+# 修改时间：2026-05-28  修改原因：设备管理页支持绑定新的中转设备
+
+@admin_bp.route('/api/admin/device_bind_new', methods=['POST'])
+@login_required
+def api_device_bind_new():
+    import uuid as _uuid
+    from models.device import Device, DeviceBinding, DeviceStreamMeta
+
+    data = request.get_json(silent=True) or {}
+    hardware_id  = (data.get('hardware_id') or '').strip()
+    device_name  = (data.get('device_name') or '').strip()
+    target_user_id = current_user.id  # default: bind to self
+    if current_user.is_admin:
+        tu = data.get('target_user_id')
+        if tu:
+            try:
+                target_user_id = int(tu)
+            except (ValueError, TypeError):
+                pass
+
+    if not hardware_id or not device_name:
+        return jsonify(flag=False, msg='硬件ID和设备名称不能为空')
+    if len(hardware_id) > 100:
+        return jsonify(flag=False, msg='硬件ID长度不能超过100字符')
+
+    target_user = User.query.filter_by(id=target_user_id, is_deleted=False).first()
+    if not target_user:
+        return jsonify(flag=False, msg='目标账户不存在')
+
+    device = Device.query.filter_by(hardware_id=hardware_id, is_deleted=False).first()
+    now_utc = datetime.now(timezone.utc)
+
+    if device:
+        existing = DeviceBinding.query.filter_by(device_id=device.id, is_deleted=False).first()
+        if existing:
+            if existing.user_id == target_user_id:
+                return jsonify(flag=False, msg='该设备已在该账户下绑定')
+            owner = User.query.filter_by(id=existing.user_id, is_deleted=False).first()
+            owner_name = owner.login_name if owner else '其他用户'
+            return jsonify(flag=False, msg=f'该硬件ID已被账户 [{owner_name}] 绑定，请先解绑或使用迁移功能')
+    else:
+        device = Device(
+            source_type='relay',
+            business_device_id=f"relay-{_uuid.uuid4().hex[:16]}",
+            hardware_id=hardware_id,
+            name=device_name,
+            is_manual_created=False,
+            is_active=True,
+        )
+        db.session.add(device)
+        db.session.flush()
+        db.session.add(DeviceStreamMeta(
+            device_id=device.id,
+            stream_id=f"stream-{_uuid.uuid4().hex[:24]}",
+            total_packets=0,
+        ))
+
+    binding = DeviceBinding(
+        user_id=target_user_id,
+        device_id=device.id,
+        binding_source='relay',
+        is_owner=True,
+        can_view=True,
+        can_measure=True,
+        can_delete=False,
+        can_download=True,
+    )
+    db.session.add(binding)
+    db.session.commit()
+    return jsonify(flag=True, msg=f'设备已成功绑定到账户 [{target_user.login_name}]')
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Device Sharing  (分享 / 共享邀请)
+# 修改时间：2026-05-28  修改原因：支持用户将设备分享给其他用户，接受分享后绑定
+# ═══════════════════════════════════════════════════════════════════════════
+
+@admin_bp.route('/share_invitations')
+@login_required
+def share_invitations_page():
+    return render_template('share_invitations.html')
+
+
+@admin_bp.route('/api/admin/share_invite_count', methods=['GET'])
+@login_required
+def api_share_invite_count():
+    """Pending invitation count badge for navbar."""
+    from models.device import DeviceShareInvitation
+    count = DeviceShareInvitation.query.filter_by(
+        to_user_id=current_user.id, status='pending', is_deleted=False
+    ).count()
+    return jsonify(flag=True, count=count)
+
+
+@admin_bp.route('/api/admin/device_share', methods=['POST'])
+@login_required
+def api_device_share():
+    """Owner shares device with another user (creates a pending invitation)."""
+    from models.device import Device, DeviceBinding, DeviceShareInvitation
+    data = request.get_json(silent=True) or {}
+    device_id   = data.get('device_id')
+    to_login    = (data.get('to_login') or '').strip()
+    if not device_id or not to_login:
+        return jsonify(flag=False, msg='参数不完整')
+
+    device = Device.query.filter_by(id=device_id, is_deleted=False).first()
+    if not device:
+        return jsonify(flag=False, msg='设备不存在')
+
+    # Only the owner binding can share
+    my_binding = DeviceBinding.query.filter_by(
+        device_id=device_id, user_id=current_user.id, is_owner=True, is_deleted=False
+    ).first()
+    if not my_binding:
+        return jsonify(flag=False, msg='只有设备主用户才能分享此设备')
+
+    target = User.query.filter_by(login_name=to_login, is_deleted=False).first()
+    if not target:
+        return jsonify(flag=False, msg=f'账户 [{to_login}] 不存在')
+    if target.id == current_user.id:
+        return jsonify(flag=False, msg='不能将设备分享给自己')
+
+    # Check if target already has a binding
+    already = DeviceBinding.query.filter_by(
+        device_id=device_id, user_id=target.id, is_deleted=False
+    ).first()
+    if already:
+        return jsonify(flag=False, msg=f'账户 [{to_login}] 已经拥有该设备的访问权')
+
+    # Check for existing pending/accepted invitation
+    existing = DeviceShareInvitation.query.filter_by(
+        device_id=device_id, to_user_id=target.id, is_deleted=False
+    ).filter(DeviceShareInvitation.status.in_(['pending', 'accepted'])).first()
+    if existing and existing.status == 'pending':
+        return jsonify(flag=False, msg=f'已向账户 [{to_login}] 发送过邀请，等待对方接受')
+
+    invite = DeviceShareInvitation(
+        device_id=device_id,
+        from_user_id=current_user.id,
+        to_user_id=target.id,
+        status='pending',
+    )
+    db.session.add(invite)
+    db.session.commit()
+    return jsonify(flag=True, msg=f'已向账户 [{to_login}] 发送分享邀请')
+
+
+@admin_bp.route('/api/admin/device_share_list/<int:device_id>', methods=['GET'])
+@login_required
+def api_device_share_list(device_id):
+    """Return users who the device is currently shared with (non-owner bindings)."""
+    from models.device import Device, DeviceBinding, DeviceShareInvitation
+    device = Device.query.filter_by(id=device_id, is_deleted=False).first()
+    if not device:
+        return jsonify(flag=False, msg='设备不存在')
+
+    # Only owner can view shares
+    owner = DeviceBinding.query.filter_by(
+        device_id=device_id, user_id=current_user.id, is_owner=True, is_deleted=False
+    ).first()
+    if not owner and not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足')
+
+    # Active shared bindings (is_owner=False)
+    shared_bindings = (
+        db.session.query(DeviceBinding, User)
+        .join(User, DeviceBinding.user_id == User.id)
+        .filter(DeviceBinding.device_id == device_id)
+        .filter(DeviceBinding.is_owner == False)
+        .filter(DeviceBinding.is_deleted == False)
+        .filter(User.is_deleted == False)
+        .all()
+    )
+
+    # Pending invitations
+    pending_invites = (
+        db.session.query(DeviceShareInvitation, User)
+        .join(User, DeviceShareInvitation.to_user_id == User.id)
+        .filter(DeviceShareInvitation.device_id == device_id)
+        .filter(DeviceShareInvitation.status == 'pending')
+        .filter(DeviceShareInvitation.is_deleted == False)
+        .all()
+    )
+
+    result = {
+        'shared': [
+            {
+                'bindingId': b.id,
+                'userId': u.id,
+                'loginName': u.login_name,
+                'realName': u.real_name or u.login_name,
+            }
+            for b, u in shared_bindings
+        ],
+        'pending': [
+            {
+                'inviteId': inv.id,
+                'userId': u.id,
+                'loginName': u.login_name,
+                'realName': u.real_name or u.login_name,
+            }
+            for inv, u in pending_invites
+        ],
+    }
+    return jsonify(flag=True, data=result)
+
+
+@admin_bp.route('/api/admin/device_share_revoke/<int:binding_id>', methods=['POST'])
+@login_required
+def api_device_share_revoke(binding_id):
+    """Owner revokes a shared binding (non-owner binding)."""
+    from models.device import DeviceBinding
+    binding = DeviceBinding.query.filter_by(id=binding_id, is_owner=False, is_deleted=False).first()
+    if not binding:
+        return jsonify(flag=False, msg='共享记录不存在')
+    # Only the owner of the device can revoke
+    owner = DeviceBinding.query.filter_by(
+        device_id=binding.device_id, user_id=current_user.id, is_owner=True, is_deleted=False
+    ).first()
+    if not owner and not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足，只有主用户可以解除分享')
+    binding.is_deleted = True
+    binding.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(flag=True, msg='已解除分享')
+
+
+@admin_bp.route('/api/admin/device_share_invite_cancel/<int:invite_id>', methods=['POST'])
+@login_required
+def api_device_share_invite_cancel(invite_id):
+    """Owner cancels a pending invitation."""
+    from models.device import DeviceShareInvitation, DeviceBinding
+    invite = DeviceShareInvitation.query.filter_by(id=invite_id, status='pending', is_deleted=False).first()
+    if not invite:
+        return jsonify(flag=False, msg='邀请不存在或已处理')
+    owner = DeviceBinding.query.filter_by(
+        device_id=invite.device_id, user_id=current_user.id, is_owner=True, is_deleted=False
+    ).first()
+    if not owner and not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足')
+    invite.status = 'cancelled'
+    invite.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(flag=True, msg='邀请已撤回')
+
+
+@admin_bp.route('/api/admin/share_invitations', methods=['GET'])
+@login_required
+def api_share_invitations():
+    """List all share invitations received by current user."""
+    from models.device import DeviceShareInvitation, Device
+    rows = (
+        db.session.query(DeviceShareInvitation, Device, User)
+        .join(Device, DeviceShareInvitation.device_id == Device.id)
+        .join(User, DeviceShareInvitation.from_user_id == User.id)
+        .filter(DeviceShareInvitation.to_user_id == current_user.id)
+        .filter(DeviceShareInvitation.is_deleted == False)
+        .filter(DeviceShareInvitation.status.in_(['pending', 'accepted', 'rejected']))
+        .order_by(DeviceShareInvitation.create_date_time.desc())
+        .all()
+    )
+    data = []
+    for inv, dev, from_user in rows:
+        data.append({
+            'inviteId': inv.id,
+            'status': inv.status,
+            'deviceId': dev.id,
+            'deviceName': dev.name,
+            'hardwareId': dev.hardware_id or '',
+            'fromLoginName': from_user.login_name,
+            'fromRealName': from_user.real_name or from_user.login_name,
+            'time': inv.create_date_time.strftime('%Y-%m-%d %H:%M') if inv.create_date_time else '',
+        })
+    return jsonify(flag=True, data=data)
+
+
+@admin_bp.route('/api/admin/share_invite_accept/<int:invite_id>', methods=['POST'])
+@login_required
+def api_share_invite_accept(invite_id):
+    """Accept a share invitation → creates a DeviceBinding with is_owner=False."""
+    from models.device import DeviceShareInvitation, DeviceBinding
+    invite = DeviceShareInvitation.query.filter_by(
+        id=invite_id, to_user_id=current_user.id, status='pending', is_deleted=False
+    ).first()
+    if not invite:
+        return jsonify(flag=False, msg='邀请不存在或已处理')
+
+    # Guard: already bound
+    already = DeviceBinding.query.filter_by(
+        device_id=invite.device_id, user_id=current_user.id, is_deleted=False
+    ).first()
+    if not already:
+        binding = DeviceBinding(
+            user_id=current_user.id,
+            device_id=invite.device_id,
+            binding_source='share',
+            is_owner=False,
+            can_view=True,
+            can_measure=False,
+            can_delete=False,
+            can_download=True,
+        )
+        db.session.add(binding)
+
+    invite.status = 'accepted'
+    invite.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(flag=True, msg='已接受分享，设备已添加到您的列表')
+
+
+@admin_bp.route('/api/admin/share_invite_reject/<int:invite_id>', methods=['POST'])
+@login_required
+def api_share_invite_reject(invite_id):
+    """Reject a share invitation."""
+    from models.device import DeviceShareInvitation
+    invite = DeviceShareInvitation.query.filter_by(
+        id=invite_id, to_user_id=current_user.id, status='pending', is_deleted=False
+    ).first()
+    if not invite:
+        return jsonify(flag=False, msg='邀请不存在或已处理')
+    invite.status = 'rejected'
+    invite.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(flag=True, msg='已拒绝分享邀请')

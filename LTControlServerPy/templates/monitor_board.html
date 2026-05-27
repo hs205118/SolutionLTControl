@@ -1,0 +1,511 @@
+﻿{% extends "dashboard.html" %}
+{# 修改时间：2026-05-27  修改原因：添加设备排序/过滤/详情/历史曲线/实时数据/导出功能 #}
+{% block page_title %}<span data-zh="监听看板" data-en="Live Board">监听看板</span>{% endblock %}
+
+{% block extra_css %}
+<style>
+  #boardToolbar { gap: .5rem; }
+  #boardToolbar .btn-group .btn { font-size: .8rem; }
+  .device-row { cursor: pointer; transition: background .15s; }
+  .device-row:hover { background: #f0f4ff !important; }
+  .badge-online  { background: #22c55e; }
+  .badge-offline { background: #ef4444; }
+  #detailModal .modal-dialog { max-width: 900px; }
+  #liveValue { font-size: 2.4rem; font-weight: 700; transition: color .4s; }
+  #chartCanvas { max-height: 280px; }
+  .hist-table th, .hist-table td { font-size: .82rem; padding: .35rem .6rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center mb-3 gap-2" id="boardToolbar">
+  <div class="btn-group btn-group-sm" id="filterGroup" role="group">
+    <button class="btn btn-outline-secondary active" data-filter="all">全部</button>
+    <button class="btn btn-outline-success" data-filter="online">仅在线</button>
+    <button class="btn btn-outline-danger"  data-filter="offline">仅离线</button>
+  </div>
+  <div class="btn-group btn-group-sm" id="sortGroup" role="group">
+    <button class="btn btn-outline-secondary active" data-sort="default">默认</button>
+    <button class="btn btn-outline-primary" data-sort="online_first">在线优先</button>
+    <button class="btn btn-outline-secondary" data-sort="name">按名称</button>
+    <button class="btn btn-outline-secondary" data-sort="packets">按包数</button>
+  </div>
+  <span class="badge bg-secondary" id="totalBadge">共 0 台</span>
+  <span class="badge bg-success"   id="onlineBadge">在线 0</span>
+  <span class="badge bg-danger"    id="offlineBadge">离线 0</span>
+  <span class="ms-auto text-muted small">
+    <i class="bi bi-clock me-1"></i><span id="serverTime">--</span>
+    &nbsp;
+    <span id="connStatus"><span class="spinner-grow spinner-grow-sm text-success"></span> 连接中</span>
+  </span>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>设备名称</th>
+            <th>硬件ID</th>
+            {% if current_user.is_admin %}<th>绑定账户</th>{% endif %}
+            <th>类型</th>
+            <th>状态</th>
+            <th>最新数值</th>
+            <th>最后数据时间</th>
+            <th>总包数</th>
+          </tr>
+        </thead>
+        <tbody id="deviceTableBody">
+          <tr id="emptyRow">
+            <td colspan="{% if current_user.is_admin %}8{% else %}7{% endif %}" class="text-center text-muted py-5">
+              <i class="bi bi-broadcast fs-1 d-block mb-2 opacity-25"></i>暂无设备数据
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<p class="text-muted small mt-2"><i class="bi bi-info-circle me-1"></i>点击设备行查看历史数据与实时监控</p>
+
+<div class="modal fade" id="detailModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white py-2">
+        <h5 class="modal-title mb-0">
+          <i class="bi bi-cpu me-2"></i><span id="dlDeviceName">设备详情</span>
+          <span class="badge ms-2" id="dlStatusBadge">--</span>
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0">
+        <ul class="nav nav-tabs px-3 pt-2" id="detailTabs">
+          <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tabLive"><i class="bi bi-broadcast me-1"></i>实时数据</a></li>
+          <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabChart"><i class="bi bi-graph-up me-1"></i>历史曲线</a></li>
+          <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabHistory"><i class="bi bi-table me-1"></i>历史记录</a></li>
+        </ul>
+        <div class="tab-content px-3 py-3">
+          <div class="tab-pane fade show active" id="tabLive">
+            <div class="row g-3 align-items-center">
+              <div class="col-md-5 text-center">
+                <div class="text-muted small mb-1">当前数值</div>
+                <div id="liveValue" class="text-secondary">--</div>
+                <div class="text-muted small mt-1" id="liveTime">--</div>
+              </div>
+              <div class="col-md-7">
+                <table class="table table-sm table-borderless mb-0 small">
+                  <tr><td class="text-muted">设备名称</td><td id="dlName">--</td></tr>
+                  <tr><td class="text-muted">硬件ID</td><td><code id="dlHwId">--</code></td></tr>
+                  <tr><td class="text-muted">业务ID</td><td><code id="dlBizId">--</code></td></tr>
+                  <tr><td class="text-muted">类型</td><td id="dlType">--</td></tr>
+                  <tr><td class="text-muted">总包数</td><td id="dlPackets">--</td></tr>
+                  {% if current_user.is_admin %}<tr><td class="text-muted">绑定账户</td><td id="dlUser">--</td></tr>{% endif %}
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="tab-pane fade" id="tabChart">
+            <div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+              <div>
+                <label class="form-label small mb-1">开始日期</label>
+                <input type="date" class="form-control form-control-sm" id="chartStart" style="width:140px">
+              </div>
+              <div>
+                <label class="form-label small mb-1">结束日期</label>
+                <input type="date" class="form-control form-control-sm" id="chartEnd" style="width:140px">
+              </div>
+              <div class="btn-group btn-group-sm">
+                <button class="btn btn-outline-secondary" onclick="setChartRange(1)">近1天</button>
+                <button class="btn btn-outline-secondary" onclick="setChartRange(7)">近7天</button>
+                <button class="btn btn-outline-secondary" onclick="setChartRange(30)">近30天</button>
+              </div>
+              <button class="btn btn-sm btn-primary" onclick="loadChart()"><i class="bi bi-search me-1"></i>查询</button>
+            </div>
+            <div style="position:relative; height:280px;">
+              <canvas id="chartCanvas"></canvas>
+            </div>
+            <div class="text-muted small mt-1" id="chartInfo">--</div>
+          </div>
+          <div class="tab-pane fade" id="tabHistory">
+            <div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+              <div>
+                <label class="form-label small mb-1">开始日期</label>
+                <input type="date" class="form-control form-control-sm" id="histStart" style="width:140px">
+              </div>
+              <div>
+                <label class="form-label small mb-1">结束日期</label>
+                <input type="date" class="form-control form-control-sm" id="histEnd" style="width:140px">
+              </div>
+              <div class="btn-group btn-group-sm">
+                <button class="btn btn-outline-secondary" onclick="setHistRange(1)">近1天</button>
+                <button class="btn btn-outline-secondary" onclick="setHistRange(7)">近7天</button>
+                <button class="btn btn-outline-secondary" onclick="setHistRange(30)">近30天</button>
+              </div>
+              <button class="btn btn-sm btn-primary" onclick="loadHistory(1)"><i class="bi bi-search me-1"></i>查询</button>
+              <button class="btn btn-sm btn-outline-success ms-auto" onclick="exportData()"><i class="bi bi-download me-1"></i>导出CSV</button>
+            </div>
+            <div class="table-responsive" style="max-height:300px; overflow-y:auto;">
+              <table class="table table-sm table-hover hist-table mb-0">
+                <thead class="table-light sticky-top">
+                  <tr><th>#</th><th>时间</th><th>数值</th><th>原始值</th><th>设备码</th><th>单位码</th></tr>
+                </thead>
+                <tbody id="histTableBody">
+                  <tr><td colspan="6" class="text-center text-muted py-3">点击"查询"加载数据</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-2">
+              <span class="text-muted small">共 <strong id="histTotal">0</strong> 条记录</span>
+              <nav><ul class="pagination pagination-sm mb-0" id="histPagination"></ul></nav>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-danger btn-sm me-auto" id="btnUnbind" onclick="doUnbind()" style="display:none;">
+          <i class="bi bi-x-circle me-1"></i>解绑设备
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="isAdminFlag" data-is-admin="{{ 'true' if current_user.is_admin else 'false' }}" style="display:none;"></div>
+
+{# 解绑确认弹窗 #}
+<div class="modal fade" id="unbindModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white py-2">
+        <h5 class="modal-title"><i class="bi bi-exclamation-triangle-fill me-2"></i>解绑确认</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-danger mb-3">
+          <strong>⚠️ 警告：</strong>解绑后该设备的<strong>所有历史数据将被永久清除</strong>，且无法恢复！
+        </div>
+        <p class="mb-0">确认要解绑设备 <strong id="unbindDeviceName">--</strong> 吗？</p>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-danger btn-sm" id="confirmUnbindBtn" onclick="confirmUnbind()">确认解绑并清空数据</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  const isAdmin = document.getElementById('isAdminFlag').dataset.isAdmin === 'true';
+  let allDevices = [];
+  let filterMode = 'all';
+  let sortMode   = 'default';
+
+  document.querySelectorAll('#filterGroup .btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('#filterGroup .btn').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      filterMode = this.dataset.filter;
+      renderTable(allDevices);
+    });
+  });
+  document.querySelectorAll('#sortGroup .btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('#sortGroup .btn').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      sortMode = this.dataset.sort;
+      renderTable(allDevices);
+    });
+  });
+
+  const tbody    = document.getElementById('deviceTableBody');
+  const stEl     = document.getElementById('serverTime');
+  const connEl   = document.getElementById('connStatus');
+  const tBadge   = document.getElementById('totalBadge');
+  const onBadge  = document.getElementById('onlineBadge');
+  const offBadge = document.getElementById('offlineBadge');
+
+  function fmt(iso) {
+    if (!iso) return '--';
+    return new Date(iso).toLocaleString('zh-CN', { hour12: false });
+  }
+  function esc(s) {
+    return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function applyFilterSort(devices) {
+    let list = [...devices];
+    if (filterMode === 'online')  list = list.filter(d => d.isOnline);
+    if (filterMode === 'offline') list = list.filter(d => !d.isOnline);
+    if (sortMode === 'online_first') list.sort((a,b) => (b.isOnline?1:0)-(a.isOnline?1:0));
+    if (sortMode === 'name')    list.sort((a,b) => a.name.localeCompare(b.name,'zh'));
+    if (sortMode === 'packets') list.sort((a,b) => (b.totalPackets||0)-(a.totalPackets||0));
+    return list;
+  }
+
+  function renderTable(devices) {
+    const list = applyFilterSort(devices);
+    const onCount = devices.filter(d => d.isOnline).length;
+    tBadge.textContent  = '共 ' + devices.length + ' 台';
+    onBadge.textContent = '在线 ' + onCount;
+    offBadge.textContent= '离线 ' + (devices.length - onCount);
+
+    const empty = document.getElementById('emptyRow');
+    if (!list.length) {
+      if (!empty) {
+        const cols = isAdmin ? 8 : 7;
+        tbody.innerHTML = '<tr id="emptyRow"><td colspan="' + cols + '" class="text-center text-muted py-5"><i class="bi bi-broadcast fs-1 d-block mb-2 opacity-25"></i>暂无设备</td></tr>';
+      }
+      return;
+    }
+    if (empty) empty.remove();
+
+    const typeLabel = t =>
+      t==='relay'  ? '<span class="badge bg-info text-dark">中转</span>' :
+      t==='manual' ? '<span class="badge bg-secondary">手动</span>' :
+      '<span class="badge bg-light text-dark">' + esc(t) + '</span>';
+
+    tbody.innerHTML = list.map(dev => {
+      const userCell = isAdmin
+        ? '<td class="small text-muted">' + (dev.boundUser
+            ? esc(dev.boundUser.loginName) + (dev.boundUser.realName ? ' (' + esc(dev.boundUser.realName) + ')' : '')
+            : '--') + '</td>'
+        : '';
+      const devJson = encodeURIComponent(JSON.stringify(dev));
+      return '<tr class="device-row" onclick="openDetail(decodeURIComponent(\'' + devJson + '\'))">'
+        + '<td><i class="bi bi-cpu me-1 text-secondary"></i>' + esc(dev.name) + '</td>'
+        + '<td><code class="small">' + (esc(dev.hardwareId) || '--') + '</code></td>'
+        + userCell
+        + '<td>' + typeLabel(dev.sourceType) + '</td>'
+        + '<td><span class="badge ' + (dev.isOnline ? 'badge-online' : 'badge-offline') + '">' + (dev.isOnline ? '在线' : '离线') + '</span></td>'
+        + '<td>' + (dev.showValue != null ? '<strong class="' + (dev.isOnline ? 'text-success' : 'text-muted') + '">' + esc(String(dev.showValue)) + '</strong>' : '<span class="text-muted">--</span>') + '</td>'
+        + '<td><small>' + fmt(dev.lastDataTime) + '</small></td>'
+        + '<td>' + dev.totalPackets + '</td>'
+        + '</tr>';
+    }).join('');
+  }
+
+  function connect() {
+    const es = new EventSource('/api/admin/monitor_stream');
+    es.onopen = () => { connEl.innerHTML = '<span class="text-success"><i class="bi bi-circle-fill me-1"></i>已连接</span>'; };
+    es.onmessage = function(e) {
+      try {
+        const payload = JSON.parse(e.data);
+        allDevices = payload.devices || [];
+        stEl.textContent = new Date(payload.serverTime).toLocaleTimeString('zh-CN');
+        renderTable(allDevices);
+        if (currentDeviceId) refreshLiveCard(allDevices);
+      } catch(_) {}
+    };
+    es.onerror = () => {
+      connEl.innerHTML = '<span class="text-danger"><i class="bi bi-circle-fill me-1"></i>断线，重连...</span>';
+      es.close();
+      setTimeout(connect, 3000);
+    };
+  }
+  connect();
+
+  // ─── Detail modal ─────────────────────────────────────────────────────────
+  let currentDeviceId = null;  let currentBindingId = null;  // 修改时间：2026-05-28  修改原因：支持监听看板解绑操作  let liveEs = null;
+  let myChart = null;
+  let histPage = 1;
+  let chartLoaded = false;
+
+  // 修改时间：2026-05-28  修改原因：点击设备跳转到设备详情独立页面
+  window.openDetail = function(devJsonOrStr) {
+    const dev = typeof devJsonOrStr === 'string' ? JSON.parse(devJsonOrStr) : devJsonOrStr;
+    window.location.href = '/device/' + dev.deviceId;
+  };
+
+  document.getElementById('detailModal').addEventListener('hidden.bs.modal', function() {
+    stopLiveSse();
+    currentDeviceId = null;
+    currentBindingId = null;
+    if (myChart) { myChart.destroy(); myChart = null; }
+  });
+
+  function setLiveValue(val, online, time, packets) {
+    const el = document.getElementById('liveValue');
+    el.textContent = val != null ? val : '--';
+    el.style.color = online ? '#22c55e' : '#94a3b8';
+    document.getElementById('liveTime').textContent = fmt(time);
+    if (packets != null) document.getElementById('dlPackets').textContent = packets;
+    const badge = document.getElementById('dlStatusBadge');
+    badge.textContent = online ? '在线' : '离线';
+    badge.className   = 'badge ms-2 ' + (online ? 'bg-success' : 'bg-danger');
+  }
+
+  function refreshLiveCard(devices) {
+    const dev = (devices||[]).find(d => d.deviceId === currentDeviceId);
+    if (dev) setLiveValue(dev.showValue, dev.isOnline, dev.lastDataTime, dev.totalPackets);
+  }
+
+  function startLiveSse() {
+    stopLiveSse();
+    liveEs = new EventSource('/api/admin/device_live/' + currentDeviceId);
+    liveEs.onmessage = function(e) {
+      try {
+        const p = JSON.parse(e.data);
+        setLiveValue(p.showValue, p.isOnline, p.recvTime, p.totalPackets);
+      } catch(_) {}
+    };
+  }
+  function stopLiveSse() {
+    if (liveEs) { liveEs.close(); liveEs = null; }
+  }
+
+  // Chart
+  function setChartRange(days) {
+    document.getElementById('chartStart').value = new Date(Date.now()-days*86400000).toISOString().slice(0,10);
+    document.getElementById('chartEnd').value   = new Date().toISOString().slice(0,10);
+    loadChart();
+  }
+  window.setChartRange = setChartRange;
+
+  window.loadChart = function() {
+    if (!currentDeviceId) return;
+    const params = new URLSearchParams({
+      start: document.getElementById('chartStart').value,
+      end:   document.getElementById('chartEnd').value,
+      per_page: 500
+    });
+    fetch('/api/admin/device_history/' + currentDeviceId + '?' + params)
+      .then(r => r.json())
+      .then(json => {
+        if (!json.flag) { alert(json.msg); return; }
+        const pts = json.chartPoints || [];
+        document.getElementById('chartInfo').textContent = '共 ' + json.total + ' 条，图表显示 ' + pts.length + ' 条';
+        drawChart(pts);
+      });
+  };
+
+  function drawChart(pts) {
+    const ctx = document.getElementById('chartCanvas').getContext('2d');
+    if (myChart) myChart.destroy();
+    myChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: pts.map(p => {
+          const d = new Date(p.timeIso);
+          return d.toLocaleDateString('zh-CN') + ' ' + d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+        }),
+        datasets: [{
+          label: '数值', data: pts.map(p => p.value),
+          borderColor: '#4f7ef8', backgroundColor: 'rgba(79,126,248,.1)',
+          borderWidth: 1.5, pointRadius: pts.length > 200 ? 0 : 3,
+          tension: 0.3, fill: true,
+        }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { maxTicksLimit: 10, font: { size: 10 } }, grid: { display: false } },
+          y: { ticks: { font: { size: 10 } } },
+        },
+        animation: { duration: 200 },
+      },
+    });
+  }
+
+  document.querySelector('a[href="#tabChart"]').addEventListener('shown.bs.tab', function() {
+    if (!chartLoaded && currentDeviceId) { loadChart(); chartLoaded = true; }
+  });
+
+  // History table
+  function setHistRange(days) {
+    document.getElementById('histStart').value = new Date(Date.now()-days*86400000).toISOString().slice(0,10);
+    document.getElementById('histEnd').value   = new Date().toISOString().slice(0,10);
+    loadHistory(1);
+  }
+  window.setHistRange = setHistRange;
+
+  window.loadHistory = function(page) {
+    if (!currentDeviceId) return;
+    histPage = page;
+    const params = new URLSearchParams({
+      start: document.getElementById('histStart').value,
+      end:   document.getElementById('histEnd').value,
+      page, per_page: 50
+    });
+    fetch('/api/admin/device_history/' + currentDeviceId + '?' + params)
+      .then(r => r.json())
+      .then(json => {
+        if (!json.flag) { alert(json.msg); return; }
+        document.getElementById('histTotal').textContent = json.total;
+        const tb = document.getElementById('histTableBody');
+        if (!json.data.length) {
+          tb.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">无数据</td></tr>';
+        } else {
+          tb.innerHTML = json.data.map((r,i) =>
+            '<tr><td class="text-muted">' + ((page-1)*50+i+1) + '</td>'
+            + '<td>' + esc(r.time) + '</td>'
+            + '<td><strong>' + esc(String(r.showValue)) + '</strong></td>'
+            + '<td class="text-muted">' + r.value + '</td>'
+            + '<td class="text-muted">' + r.deviceCode + '</td>'
+            + '<td class="text-muted">' + r.unitCode + '</td></tr>'
+          ).join('');
+        }
+        const ul = document.getElementById('histPagination');
+        if (json.pages <= 1) { ul.innerHTML=''; return; }
+        let h = '<li class="page-item ' + (page<=1?'disabled':'') + '"><a class="page-link" href="#" onclick="loadHistory(' + (page-1) + ');return false;">&laquo;</a></li>';
+        const s=Math.max(1,page-2), e=Math.min(json.pages,page+2);
+        for(let p=s;p<=e;p++) h += '<li class="page-item ' + (p===page?'active':'') + '"><a class="page-link" href="#" onclick="loadHistory(' + p + ');return false;">' + p + '</a></li>';
+        h += '<li class="page-item ' + (page>=json.pages?'disabled':'') + '"><a class="page-link" href="#" onclick="loadHistory(' + (page+1) + ');return false;">&raquo;</a></li>';
+        ul.innerHTML = h;
+      });
+  };
+
+  window.exportData = function() {
+    if (!currentDeviceId) return;
+    const params = new URLSearchParams({
+      start: document.getElementById('histStart').value,
+      end:   document.getElementById('histEnd').value
+    });
+    window.location.href = '/api/admin/device_export/' + currentDeviceId + '?' + params;
+  };
+
+  // ─── Unbind ────────────────────────────────────────────────────────────────
+  // 修改时间：2026-05-28  修改原因：监听看板支持解绑，提示历史数据清除
+  window.doUnbind = function() {
+    if (!currentBindingId) return;
+    document.getElementById('unbindDeviceName').textContent =
+      document.getElementById('dlDeviceName').textContent;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('unbindModal')).show();
+  };
+
+  window.confirmUnbind = function() {
+    const btn = document.getElementById('confirmUnbindBtn');
+    btn.disabled = true;
+    btn.textContent = '解绑中...';
+    fetch('/api/admin/device_self_unbind/' + currentBindingId, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    })
+      .then(r => r.json())
+      .then(json => {
+        btn.disabled = false;
+        btn.textContent = '确认解绑并清空数据';
+        if (json.flag) {
+          bootstrap.Modal.getInstance(document.getElementById('unbindModal')).hide();
+          bootstrap.Modal.getInstance(document.getElementById('detailModal')).hide();
+        } else {
+          alert(json.msg || '解绑失败');
+        }
+      })
+      .catch(() => {
+        btn.disabled = false;
+        btn.textContent = '确认解绑并清空数据';
+        alert('请求失败，请重试');
+      });
+  };
+
+})()
+</script>
+{% endblock %}

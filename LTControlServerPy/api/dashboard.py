@@ -299,3 +299,90 @@ def dashboard_activate_page():
 def dashboard_payment_page():
     return render_template('dashboard_payment.html')
 
+
+# 修改时间：2026-05-28  修改原因：新增登录页、多设备总览页和用户专属SSE流
+
+@dashboard_bp.route('/login', methods=['GET'])
+def dashboard_login_page():
+    return render_template('dashboard_login.html')
+
+
+@dashboard_bp.route('/overview', methods=['GET'])
+def dashboard_overview_page():
+    return render_template('dashboard_overview.html')
+
+
+@dashboard_bp.route('/userstream', methods=['GET'])
+@jwt_required
+def user_stream():
+    """用户专属SSE流：只推送该用户绑定设备的实时数据。"""
+    user_id = g.jwt_user_id  # 在流开始前捕获，避免 g 在生成器中失效
+
+    @stream_with_context
+    def event_stream():
+        while True:
+            try:
+                bindings = DeviceBinding.query.filter_by(
+                    user_id=user_id, is_deleted=False
+                ).all()
+                now = datetime.now(timezone.utc)
+                devices = []
+                for binding in bindings:
+                    device = binding.device
+                    if not device or device.is_deleted:
+                        continue
+                    stream_meta = DeviceStreamMeta.query.filter_by(
+                        device_id=device.id, is_deleted=False
+                    ).first()
+                    latest_record = (
+                        RelayIngressRecord.query
+                        .filter_by(device_id=device.id, is_deleted=False)
+                        .order_by(RelayIngressRecord.recv_time.desc())
+                        .first()
+                    )
+                    show_value = None
+                    last_data_time = stream_meta.last_data_time if stream_meta else None
+                    if latest_record:
+                        if not last_data_time:
+                            last_data_time = latest_record.recv_time
+                        if latest_record.parse_ok and latest_record.payload_hex:
+                            m, _ = parse_measurement(latest_record.payload_hex)
+                            if m:
+                                show_value = m.show_value
+                    # 统一时区
+                    if last_data_time and last_data_time.tzinfo is None:
+                        last_data_time = last_data_time.replace(tzinfo=timezone.utc)
+                    is_online = bool(
+                        last_data_time and
+                        (now - last_data_time).total_seconds() < 60
+                    )
+                    devices.append({
+                        'businessDeviceId': device.business_device_id,
+                        'name': device.name,
+                        'hardwareId': device.hardware_id,
+                        'sourceType': device.source_type,
+                        'isOnline': is_online,
+                        'lastDataTime': last_data_time.isoformat() if last_data_time else None,
+                        'showValue': show_value,
+                        'totalPackets': stream_meta.total_packets if stream_meta else 0,
+                    })
+                data = {
+                    'devices': devices,
+                    'serverTime': now.isoformat(),
+                    'userId': user_id,
+                }
+                yield f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
+            except Exception:
+                pass
+            time.sleep(2)
+
+    return Response(
+        event_stream(),
+        mimetype='text/event-stream',
+        headers={
+            'Cache-Control': 'no-cache',
+            'X-Accel-Buffering': 'no',
+            'Connection': 'keep-alive',
+        },
+    )
+

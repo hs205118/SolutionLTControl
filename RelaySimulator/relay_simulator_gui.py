@@ -16,6 +16,7 @@ MeterHelper 中转设备模拟器 (GUI版)
     pip install requests
 """
 
+import argparse
 import hashlib
 import hmac
 import json
@@ -23,6 +24,7 @@ import math
 import os
 import random
 import socket
+import sys
 import threading
 import time
 import tkinter as tk
@@ -148,9 +150,10 @@ class App(tk.Tk):
     BORDER = '#374151'
     ENTRY_BG = '#111827'
 
-    def __init__(self):
+    def __init__(self, hardware_id: str = None):
         super().__init__()
-        self.title('MeterHelper 中转设备模拟器')
+        self._initial_hardware_id = hardware_id or 'AIR780EP_TEST_001'
+        self.title(f'中转设备模拟器 — {self._initial_hardware_id}')
         self.geometry('740x780')
         self.minsize(660, 680)
         self.configure(bg=self.BG)
@@ -160,6 +163,8 @@ class App(tk.Tk):
         self._sent = 0
         self._errors = 0
         self._current_frame: Optional[bytes] = None
+        # 修改时间：2026-05-28  修改原因：增加随机游走基准值，使随机数值更贴近真实传感器数据
+        self._rand_base: float = random.uniform(5.0, 30.0)
         # 硬件源 TCP 客户端状态
         self._hw_sock: Optional[socket.socket] = None
         self._hw_thread: Optional[threading.Thread] = None
@@ -211,6 +216,10 @@ class App(tk.Tk):
         tk.Label(title_frame, text='⟶  MeterHelper  中转设备模拟器',
                  bg=self.ACCENT, fg='white',
                  font=('Segoe UI', 14, 'bold')).pack(side='left', padx=16, pady=8)
+        self._title_hwid_lbl = tk.Label(title_frame, text=f'[{self._initial_hardware_id}]',
+                                        bg=self.ACCENT, fg='#bfdbfe',
+                                        font=('Segoe UI', 11))
+        self._title_hwid_lbl.pack(side='left', padx=4, pady=8)
 
         # Scrollable content
         canvas = tk.Canvas(self, bg=self.BG, highlightthickness=0)
@@ -232,6 +241,8 @@ class App(tk.Tk):
         self._build_controls_section(**pad)
         self._build_log_section(**pad)
         self._build_statusbar()
+        # 修改时间：2026-05-28  修改原因：支持多实例，硬件ID变化时同步更新窗口标题
+        self._hardware_id.trace_add('write', self._on_hardware_id_change)
 
     def _card(self, title: str) -> ttk.LabelFrame:
         lf = ttk.LabelFrame(self._scroll_frame, text=f'  {title}  ',
@@ -259,7 +270,7 @@ class App(tk.Tk):
             return var
 
         self._server_url = row('服务器地址:', 'http://127.0.0.1:6688')
-        self._hardware_id = row('硬件 ID:', 'AIR780EP_TEST_001')
+        self._hardware_id = row('硬件 ID:', self._initial_hardware_id)
         self._secret_key = row('共享密钥:', 'LTControlRelaySecret2026', show='*')
 
         btn_row = ttk.Frame(rows, style='Card.TFrame')
@@ -533,11 +544,19 @@ class App(tk.Tk):
 
     def _get_frame_to_send(self) -> Optional[bytes]:
         if self._auto_random.get():
-            iv = random.randint(1, 99999)
-            dp = random.randint(0, 4)
+            # 修改时间：2026-05-28  修改原因：使用随机游走算法生成更贴近真实传感器的随机数据
+            noise = random.gauss(0.0, 0.025)          # ±2.5% 标准差，模拟正常波动
+            if random.random() < 0.05:                  # 5% 概率出现较大跳动
+                noise = random.gauss(0.0, 0.10)
+            self._rand_base = self._rand_base * (1.0 + noise)
+            # 越界时重置到合理范围
+            if self._rand_base < 0.5 or self._rand_base > 99.99:
+                self._rand_base = random.uniform(5.0, 30.0)
+            iv = max(1, min(99999, int(round(self._rand_base * 100))))
+            dp = 2
             dc = int(self._device_code.get())
             uc = int(self._unit_code.get())
-            neg = random.random() < 0.1
+            neg = False
             frame = build_frame(dc, uc, iv, dp, neg)
             # Update preview on UI thread
             self._int_value.set(iv)
@@ -668,11 +687,24 @@ class App(tk.Tk):
     def _update_mode(self, text: str, color: str) -> None:
         self.after(0, lambda: self._status_mode.config(text=text, fg=color))
 
+    def _on_hardware_id_change(self, *_):
+        """硬件ID变更时同步更新窗口标题和标题栏标签。"""
+        hwid = self._hardware_id.get().strip()
+        self.title(f'中转设备模拟器 — {hwid}' if hwid else '中转设备模拟器')
+        if hasattr(self, '_title_hwid_lbl'):
+            self._title_hwid_lbl.config(text=f'[{hwid}]' if hwid else '')
+
 
 # ── 入口点 ────────────────────────────────────────────────────────────────────
+# 修改时间：2026-05-28  修改原因：支持 --id 命令行参数预设硬件ID，方便同时打开多个实例模拟不同设备
 
 def main():
-    app = App()
+    parser = argparse.ArgumentParser(description='MeterHelper 中转设备模拟器')
+    parser.add_argument('--id', dest='hardware_id', default=None,
+                        metavar='HARDWARE_ID',
+                        help='预设硬件ID，例如: --id AIR780EP_DEV001')
+    args, _ = parser.parse_known_args()
+    app = App(hardware_id=args.hardware_id)
     app.mainloop()
 
 
