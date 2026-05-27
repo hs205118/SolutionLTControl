@@ -1,0 +1,123 @@
+# 修改时间：2026-05-26  修改原因：仪表盘模块测试用例
+"""
+测试 /api/dashboard/* 接口：
+- 最新数据快照
+- Dashboard HTML 页面
+- 设备流概览
+"""
+import uuid
+import pytest
+from tests.conftest import register_and_login, build_frame, make_relay_body
+
+
+def _auth_header(token: str) -> dict:
+    return {'Authorization': f'Bearer {token}'}
+
+
+class TestDashboardLatest:
+    """GET /api/dashboard/latest"""
+
+    def test_latest_returns_summary(self, client):
+        r = client.get('/api/dashboard/latest')
+        assert r.status_code == 200
+        data = r.get_json()
+        assert data['Success']
+        payload = data['Data']
+        assert 'summary' in payload
+        summary = payload['summary']
+        assert 'deviceCount' in summary
+        assert 'recordCount' in summary
+        assert 'serverTime' in summary
+
+    def test_latest_returns_rows(self, client):
+        # Ingest some data first
+        hw_id = f'HW_{uuid.uuid4().hex[:8]}'
+        frame = build_frame(integer_value=789, decimal_places=2)
+        body = make_relay_body(hw_id, frame)
+        client.post('/api/relayIngest/upload', json=body)
+
+        r = client.get('/api/dashboard/latest?limit=5')
+        data = r.get_json()
+        assert data['Success']
+        rows = data['Data']['rows']
+        assert isinstance(rows, list)
+        # At least one row should exist
+        assert len(rows) >= 1
+
+    def test_latest_hardware_id_present(self, client):
+        hw_id = f'HW_{uuid.uuid4().hex[:8]}'
+        frame = build_frame()
+        body = make_relay_body(hw_id, frame)
+        client.post('/api/relayIngest/upload', json=body)
+
+        r = client.get('/api/dashboard/latest?limit=50')
+        data = r.get_json()
+        hw_ids = [row['hardwareId'] for row in data['Data']['rows']]
+        assert hw_id in hw_ids
+
+
+class TestDashboardBoard:
+    """GET /api/dashboard/board  – returns HTML page"""
+
+    def test_board_returns_html(self, client):
+        r = client.get('/api/dashboard/board')
+        assert r.status_code == 200
+        assert 'text/html' in r.content_type
+        body = r.data.decode('utf-8')
+        assert 'MeterHelper' in body or 'Dashboard' in body
+
+    def test_board_custom_title(self, client):
+        r = client.get('/api/dashboard/board?title=My+Custom+Board')
+        assert r.status_code == 200
+        body = r.data.decode('utf-8')
+        assert 'My Custom Board' in body
+
+    def test_board_contains_sse_script(self, client):
+        r = client.get('/api/dashboard/board')
+        body = r.data.decode('utf-8')
+        assert 'EventSource' in body
+
+
+class TestDashboardStreams:
+    """GET /api/dashboard/streams  – requires auth"""
+
+    def test_streams_requires_auth(self, client):
+        r = client.get('/api/dashboard/streams')
+        assert r.status_code == 401
+
+    def test_streams_returns_device_list(self, client, app):
+        with app.app_context():
+            _, token = register_and_login(client)
+        client.post('/api/deviceRegistry/createManualDevice',
+                    json={'Name': 'DashStreamTest'},
+                    headers=_auth_header(token))
+        r = client.get('/api/dashboard/streams', headers=_auth_header(token))
+        data = r.get_json()
+        assert data['Success']
+        items = data['Data']
+        names = [i['Name'] for i in items]
+        assert 'DashStreamTest' in names
+
+
+class TestDashboardDevicesPage:
+    """GET /api/dashboard/devices – HTML page"""
+
+    def test_devices_page_returns_html(self, client):
+        r = client.get('/api/dashboard/devices')
+        assert r.status_code == 200
+        assert 'text/html' in r.content_type
+
+
+class TestDashboardDeviceDetailPage:
+    """GET /api/dashboard/device/<bid>"""
+
+    def test_device_detail_page(self, client, app):
+        with app.app_context():
+            _, token = register_and_login(client)
+        r_dev = client.post('/api/deviceRegistry/createManualDevice',
+                             json={'Name': 'DetailTest'},
+                             headers=_auth_header(token))
+        bid = r_dev.get_json()['Data']['BusinessDeviceId']
+        r = client.get(f'/api/dashboard/device/{bid}')
+        assert r.status_code == 200
+        assert 'text/html' in r.content_type
