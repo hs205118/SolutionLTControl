@@ -1,0 +1,506 @@
+﻿{% extends "dashboard.html" %}
+{# 修改时间：2026-05-28  修改原因：新增设备详情独立页面，支持实时数据/历史曲线/历史记录 #}
+{% block page_title %}<i class="bi bi-cpu me-2"></i>{{ device.name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  #liveValue { font-size: 2.8rem; font-weight: 700; transition: color .4s; }
+  #chartCanvas { max-height: 340px; }
+  .hist-table th, .hist-table td { font-size: .82rem; padding: .35rem .6rem; }
+  .info-card { background: #f8faff; border-radius: 8px; padding: 1rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center mb-3 gap-2">
+  <a href="{{ url_for('admin.monitor_board_page') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>返回看板
+  </a>
+  <a href="{{ url_for('admin.device_bindings_page') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-hdd-network me-1"></i>设备管理
+  </a>
+  <span class="badge ms-1" id="statusBadge">--</span>
+  {% if is_owner %}
+  <button class="btn btn-outline-primary btn-sm" onclick="openShareModal()">
+    <i class="bi bi-share me-1"></i>分享设备
+  </button>
+  {% endif %}
+  {% if binding %}
+  <button class="btn btn-outline-danger btn-sm ms-auto" onclick="doUnbind()">
+    <i class="bi bi-x-circle me-1"></i>解绑设备
+  </button>
+  {% endif %}
+</div>
+
+<ul class="nav nav-tabs mb-3" id="detailTabs">
+  <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tabLive"><i class="bi bi-broadcast me-1"></i>实时数据</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabChart"><i class="bi bi-graph-up me-1"></i>历史曲线</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabHistory"><i class="bi bi-table me-1"></i>历史记录</a></li>
+  {% if is_owner %}
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabShare" onclick="loadShareList()"><i class="bi bi-people me-1"></i>共享管理</a></li>
+  {% endif %}
+</ul>
+
+<div class="tab-content">
+  <!-- 实时数据 -->
+  <div class="tab-pane fade show active" id="tabLive">
+    <div class="row g-3">
+      <div class="col-md-4 text-center d-flex flex-column align-items-center justify-content-center">
+        <div class="info-card w-100">
+          <div class="text-muted small mb-1">当前数值</div>
+          <div id="liveValue" class="text-secondary">--</div>
+          <div class="text-muted small mt-1" id="liveTime">--</div>
+        </div>
+      </div>
+      <div class="col-md-8">
+        <div class="info-card">
+          <table class="table table-sm table-borderless mb-0 small">
+            <tr><td class="text-muted" style="width:120px">设备名称</td><td><strong>{{ device.name }}</strong></td></tr>
+            <tr><td class="text-muted">硬件ID</td><td><code>{{ device.hardware_id or '--' }}</code></td></tr>
+            <tr><td class="text-muted">业务ID</td><td><code>{{ device.business_device_id }}</code></td></tr>
+            <tr><td class="text-muted">类型</td><td>{{ device.source_type }}</td></tr>
+            <tr><td class="text-muted">总包数</td><td id="livePackets">--</td></tr>
+            <tr><td class="text-muted">设备码</td><td id="liveDevCode">--</td></tr>
+            <tr><td class="text-muted">单位码</td><td id="liveUnitCode">--</td></tr>
+            {% if current_user.is_admin and binding %}
+            <tr><td class="text-muted">绑定账户</td><td id="boundUser">--</td></tr>
+            {% endif %}
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 历史曲线 -->
+  <div class="tab-pane fade" id="tabChart">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+          <div>
+            <label class="form-label small mb-1">开始日期</label>
+            <input type="date" class="form-control form-control-sm" id="chartStart" style="width:140px">
+          </div>
+          <div>
+            <label class="form-label small mb-1">结束日期</label>
+            <input type="date" class="form-control form-control-sm" id="chartEnd" style="width:140px">
+          </div>
+          <div class="btn-group btn-group-sm">
+            <button class="btn btn-outline-secondary" onclick="setChartRange(1)">近1天</button>
+            <button class="btn btn-outline-secondary" onclick="setChartRange(7)">近7天</button>
+            <button class="btn btn-outline-secondary" onclick="setChartRange(30)">近30天</button>
+          </div>
+          <button class="btn btn-sm btn-primary" onclick="loadChart()"><i class="bi bi-search me-1"></i>查询</button>
+        </div>
+        <div style="position:relative; height:340px;">
+          <canvas id="chartCanvas"></canvas>
+        </div>
+        <div class="text-muted small mt-2" id="chartInfo">--</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 历史记录 -->
+  <div class="tab-pane fade" id="tabHistory">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+          <div>
+            <label class="form-label small mb-1">开始日期</label>
+            <input type="date" class="form-control form-control-sm" id="histStart" style="width:140px">
+          </div>
+          <div>
+            <label class="form-label small mb-1">结束日期</label>
+            <input type="date" class="form-control form-control-sm" id="histEnd" style="width:140px">
+          </div>
+          <div class="btn-group btn-group-sm">
+            <button class="btn btn-outline-secondary" onclick="setHistRange(1)">近1天</button>
+            <button class="btn btn-outline-secondary" onclick="setHistRange(7)">近7天</button>
+            <button class="btn btn-outline-secondary" onclick="setHistRange(30)">近30天</button>
+          </div>
+          <button class="btn btn-sm btn-primary" onclick="loadHistory(1)"><i class="bi bi-search me-1"></i>查询</button>
+          <button class="btn btn-sm btn-outline-success ms-auto" onclick="exportData()"><i class="bi bi-download me-1"></i>导出CSV</button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover hist-table mb-0">
+            <thead class="table-light sticky-top">
+              <tr><th>#</th><th>时间</th><th>数值</th><th>原始值</th><th>设备码</th><th>单位码</th></tr>
+            </thead>
+            <tbody id="histTableBody">
+              <tr><td colspan="6" class="text-center text-muted py-4">点击"查询"加载数据</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-2">
+          <span class="text-muted small">共 <strong id="histTotal">0</strong> 条记录</span>
+          <nav><ul class="pagination pagination-sm mb-0" id="histPagination"></ul></nav>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if is_owner %}
+  <!-- 共享管理 Tab -->
+  <div class="tab-pane fade" id="tabShare">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="mb-0"><i class="bi bi-people me-1"></i>当前共享状态</h6>
+          <button class="btn btn-sm btn-outline-primary" onclick="loadShareList()">
+            <i class="bi bi-arrow-clockwise me-1"></i>刷新
+          </button>
+        </div>
+
+        <div class="mb-4">
+          <div class="fw-semibold small text-muted mb-2">已共享给 <span id="sharedCount" class="badge bg-secondary">0</span></div>
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light"><tr><th>账户名</th><th>姓名</th><th>操作</th></tr></thead>
+            <tbody id="sharedList">
+              <tr><td colspan="3" class="text-center text-muted py-3">暂无共享用户</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div>
+          <div class="fw-semibold small text-muted mb-2">待接受的邀请 <span id="pendingCount" class="badge bg-warning text-dark">0</span></div>
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light"><tr><th>账户名</th><th>姓名</th><th>操作</th></tr></thead>
+            <tbody id="pendingList">
+              <tr><td colspan="3" class="text-center text-muted py-3">暂无待处理邀请</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- 分享设备 Modal -->
+{% if is_owner %}
+<div class="modal fade" id="shareModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white py-2">
+        <h5 class="modal-title"><i class="bi bi-share me-2"></i>分享设备给其他用户</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small mb-3">分享后对方可在"共享邀请"页面接受，接受后即可查看此设备数据。</p>
+        <div class="mb-2">
+          <label class="form-label fw-semibold">目标账户登录名 <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="shareToLogin" placeholder="输入对方的登录账户名">
+        </div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" id="confirmShareBtn" onclick="doShare()">
+          <i class="bi bi-send me-1"></i>发送邀请
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if binding %}
+<div class="modal fade" id="unbindModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white py-2">
+        <h5 class="modal-title"><i class="bi bi-exclamation-triangle-fill me-2"></i>解绑确认</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-danger mb-3">
+          <strong>⚠️ 警告：</strong>解绑后该设备的<strong>所有历史数据将被永久清除</strong>，且无法恢复！
+        </div>
+        <p class="mb-0">确认要解绑设备 <strong>{{ device.name }}</strong> 吗？</p>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-danger btn-sm" id="confirmUnbindBtn" onclick="confirmUnbind()">确认解绑并清空数据</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+(function() {
+  'use strict';
+  const DEVICE_ID  = {{ device.id }};
+  const BINDING_ID = {{ binding.id if binding else 'null' }};
+
+  // ── default date range: last 7 days ──────────────────────────────────────
+  const today = new Date().toISOString().slice(0,10);
+  const week  = new Date(Date.now() - 7*86400000).toISOString().slice(0,10);
+  document.getElementById('chartStart').value = week;
+  document.getElementById('chartEnd').value   = today;
+  document.getElementById('histStart').value  = week;
+  document.getElementById('histEnd').value    = today;
+
+  function fmt(iso) {
+    if (!iso) return '--';
+    return new Date(iso).toLocaleString('zh-CN', {hour12:false});
+  }
+
+  // ── Real-time SSE ─────────────────────────────────────────────────────────
+  let liveEs = null;
+
+  function startLiveSse() {
+    if (liveEs) liveEs.close();
+    liveEs = new EventSource('/api/admin/device_live/' + DEVICE_ID);
+    liveEs.onmessage = function(e) {
+      try {
+        const p = JSON.parse(e.data);
+        const el = document.getElementById('liveValue');
+        el.textContent = p.showValue != null ? p.showValue : '--';
+        el.style.color = p.isOnline ? '#22c55e' : '#94a3b8';
+        document.getElementById('liveTime').textContent = fmt(p.recvTime);
+        if (p.totalPackets != null) document.getElementById('livePackets').textContent = p.totalPackets;
+        if (p.deviceCode   != null) document.getElementById('liveDevCode').textContent  = p.deviceCode;
+        if (p.unitCode     != null) document.getElementById('liveUnitCode').textContent = p.unitCode;
+        const badge = document.getElementById('statusBadge');
+        badge.textContent = p.isOnline ? '在线' : '离线';
+        badge.className   = 'badge ms-1 ' + (p.isOnline ? 'bg-success' : 'bg-danger');
+      } catch(_) {}
+    };
+    liveEs.onerror = function() { liveEs.close(); setTimeout(startLiveSse, 5000); };
+  }
+  startLiveSse();
+  window.addEventListener('beforeunload', function() { if (liveEs) liveEs.close(); });
+
+  {% if current_user.is_admin and binding %}
+  // Load binding owner
+  fetch('/api/admin/device_bindings?page=1&per_page=5&keyword={{ device.hardware_id or device.business_device_id }}')
+    .then(r => r.json()).then(json => {
+      if (json.flag && json.data.length) {
+        const r = json.data[0];
+        const el = document.getElementById('boundUser');
+        if (el) el.textContent = r.userLoginName + (r.userRealName !== r.userLoginName ? ' (' + r.userRealName + ')' : '');
+      }
+    });
+  {% endif %}
+
+  // ── Chart ─────────────────────────────────────────────────────────────────
+  let myChart = null;
+  let chartLoaded = false;
+
+  function setChartRange(days) {
+    document.getElementById('chartStart').value = new Date(Date.now()-days*86400000).toISOString().slice(0,10);
+    document.getElementById('chartEnd').value   = new Date().toISOString().slice(0,10);
+    loadChart();
+  }
+  window.setChartRange = setChartRange;
+
+  window.loadChart = function() {
+    const params = new URLSearchParams({
+      start: document.getElementById('chartStart').value,
+      end:   document.getElementById('chartEnd').value,
+      per_page: 1000
+    });
+    fetch('/api/admin/device_history/' + DEVICE_ID + '?' + params)
+      .then(r => r.json())
+      .then(json => {
+        if (!json.flag) { alert(json.msg); return; }
+        const pts = json.chartPoints || [];
+        document.getElementById('chartInfo').textContent = '共 ' + json.total + ' 条，图表显示 ' + pts.length + ' 条';
+        drawChart(pts);
+        chartLoaded = true;
+      });
+  };
+
+  function drawChart(pts) {
+    const ctx = document.getElementById('chartCanvas').getContext('2d');
+    if (myChart) myChart.destroy();
+    myChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: pts.map(p => {
+          const d = new Date(p.timeIso);
+          return d.toLocaleDateString('zh-CN') + ' ' + d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+        }),
+        datasets: [{
+          label: '数值', data: pts.map(p => p.value),
+          borderColor: '#4f7ef8', backgroundColor: 'rgba(79,126,248,.1)',
+          borderWidth: 1.5, pointRadius: pts.length > 300 ? 0 : 3,
+          tension: 0.3, fill: true,
+        }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { maxTicksLimit: 10, font: { size: 10 } }, grid: { display: false } },
+          y: { ticks: { font: { size: 10 } } },
+        },
+        animation: { duration: 200 },
+      },
+    });
+  }
+
+  document.querySelector('a[href="#tabChart"]').addEventListener('shown.bs.tab', function() {
+    if (!chartLoaded) { loadChart(); }
+  });
+
+  // ── History table ─────────────────────────────────────────────────────────
+  let histPage = 1;
+
+  function setHistRange(days) {
+    document.getElementById('histStart').value = new Date(Date.now()-days*86400000).toISOString().slice(0,10);
+    document.getElementById('histEnd').value   = new Date().toISOString().slice(0,10);
+    loadHistory(1);
+  }
+  window.setHistRange = setHistRange;
+
+  window.loadHistory = function(page) {
+    histPage = page;
+    const params = new URLSearchParams({
+      start: document.getElementById('histStart').value,
+      end:   document.getElementById('histEnd').value,
+      page, per_page: 50
+    });
+    fetch('/api/admin/device_history/' + DEVICE_ID + '?' + params)
+      .then(r => r.json())
+      .then(json => {
+        if (!json.flag) { alert(json.msg); return; }
+        document.getElementById('histTotal').textContent = json.total;
+        const tb = document.getElementById('histTableBody');
+        if (!json.data.length) {
+          tb.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">无数据</td></tr>';
+        } else {
+          tb.innerHTML = json.data.map((r,i) =>
+            `<tr>
+              <td class="text-muted">${(page-1)*50+i+1}</td>
+              <td>${r.time}</td>
+              <td><strong class="text-success">${r.showValue}</strong></td>
+              <td>${r.value}</td>
+              <td>${r.deviceCode||'--'}</td>
+              <td>${r.unitCode||'--'}</td>
+            </tr>`
+          ).join('');
+        }
+        renderPagination(page, json.pages);
+      });
+  };
+
+  function renderPagination(current, total) {
+    const ul = document.getElementById('histPagination');
+    if (total <= 1) { ul.innerHTML = ''; return; }
+    let html = `<li class="page-item ${current<=1?'disabled':''}"><a class="page-link" href="#" onclick="loadHistory(${current-1});return false;">&laquo;</a></li>`;
+    const start = Math.max(1,current-2), end = Math.min(total,current+2);
+    for (let p=start;p<=end;p++) html += `<li class="page-item ${p===current?'active':''}"><a class="page-link" href="#" onclick="loadHistory(${p});return false;">${p}</a></li>`;
+    html += `<li class="page-item ${current>=total?'disabled':''}"><a class="page-link" href="#" onclick="loadHistory(${current+1});return false;">&raquo;</a></li>`;
+    ul.innerHTML = html;
+  }
+
+  window.exportData = function() {
+    const params = new URLSearchParams({
+      start: document.getElementById('histStart').value,
+      end:   document.getElementById('histEnd').value
+    });
+    window.location.href = '/api/admin/device_export/' + DEVICE_ID + '?' + params;
+  };
+
+  // ── Unbind ────────────────────────────────────────────────────────────────
+  window.doUnbind = function() {
+    if (!BINDING_ID) return;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('unbindModal')).show();
+  };
+
+  window.confirmUnbind = function() {
+    const btn = document.getElementById('confirmUnbindBtn');
+    btn.disabled = true; btn.textContent = '解绑中...';
+    fetch('/api/admin/device_self_unbind/' + BINDING_ID, { method: 'POST' })
+      .then(r => r.json())
+      .then(json => {
+        if (json.flag) {
+          window.location.href = '/monitor_board';
+        } else {
+          alert(json.msg || '解绑失败');
+          btn.disabled = false; btn.textContent = '确认解绑并清空数据';
+        }
+      })
+      .catch(() => { btn.disabled = false; btn.textContent = '确认解绑并清空数据'; alert('请求失败'); });
+  };
+
+  // ── Share ─────────────────────────────────────────────────────────────────
+  {% if is_owner %}
+  window.openShareModal = function() {
+    document.getElementById('shareToLogin').value = '';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('shareModal')).show();
+  };
+
+  window.doShare = function() {
+    const toLogin = document.getElementById('shareToLogin').value.trim();
+    if (!toLogin) { alert('请输入目标账户登录名'); return; }
+    const btn = document.getElementById('confirmShareBtn');
+    btn.disabled = true;
+    fetch('/api/admin/device_share', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device_id: DEVICE_ID, to_login: toLogin }),
+    })
+      .then(r => r.json())
+      .then(json => {
+        alert(json.msg);
+        if (json.flag) {
+          bootstrap.Modal.getInstance(document.getElementById('shareModal')).hide();
+          loadShareList();
+        }
+      })
+      .catch(() => alert('请求失败'))
+      .finally(() => { btn.disabled = false; });
+  };
+
+  window.loadShareList = function() {
+    fetch('/api/admin/device_share_list/' + DEVICE_ID)
+      .then(r => r.json())
+      .then(json => {
+        if (!json.flag) return;
+        const { shared, pending } = json.data;
+        document.getElementById('sharedCount').textContent = shared.length;
+        document.getElementById('pendingCount').textContent = pending.length;
+
+        const sl = document.getElementById('sharedList');
+        sl.innerHTML = shared.length ? shared.map(u =>
+          `<tr>
+            <td>${escH(u.loginName)}</td>
+            <td>${escH(u.realName)}</td>
+            <td><button class="btn btn-xs btn-outline-danger btn-sm" onclick="revokeShare(${u.bindingId})"><i class="bi bi-x"></i> 解除共享</button></td>
+          </tr>`
+        ).join('') : '<tr><td colspan="3" class="text-center text-muted py-2">暂无共享用户</td></tr>';
+
+        const pl = document.getElementById('pendingList');
+        pl.innerHTML = pending.length ? pending.map(u =>
+          `<tr>
+            <td>${escH(u.loginName)}</td>
+            <td>${escH(u.realName)}</td>
+            <td><button class="btn btn-xs btn-outline-secondary btn-sm" onclick="cancelInvite(${u.inviteId})"><i class="bi bi-x"></i> 撤回邀请</button></td>
+          </tr>`
+        ).join('') : '<tr><td colspan="3" class="text-center text-muted py-2">暂无待处理邀请</td></tr>';
+      });
+  };
+
+  window.revokeShare = function(bindingId) {
+    if (!confirm('确认解除该用户的共享访问权限？')) return;
+    fetch('/api/admin/device_share_revoke/' + bindingId, { method: 'POST' })
+      .then(r => r.json())
+      .then(json => { alert(json.msg); if (json.flag) loadShareList(); });
+  };
+
+  window.cancelInvite = function(inviteId) {
+    if (!confirm('确认撤回该邀请？')) return;
+    fetch('/api/admin/device_share_invite_cancel/' + inviteId, { method: 'POST' })
+      .then(r => r.json())
+      .then(json => { alert(json.msg); if (json.flag) loadShareList(); });
+  };
+
+  function escH(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  {% endif %}
+})();
+</script>
+{% endblock %}

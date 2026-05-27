@@ -1,0 +1,102 @@
+﻿{% extends "dashboard.html" %}
+{# 修改时间：2026-05-28  修改原因：新增共享邀请管理页面 #}
+{% block page_title %}<i class="bi bi-envelope-open me-2"></i><span data-zh="共享邀请" data-en="Share Invitations">共享邀请</span>{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span class="fw-semibold"><i class="bi bi-people me-1"></i>设备共享邀请</span>
+    <button class="btn btn-sm btn-outline-secondary" onclick="loadInvitations()">
+      <i class="bi bi-arrow-clockwise"></i> 刷新
+    </button>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>设备名称</th>
+            <th>硬件ID</th>
+            <th>分享人</th>
+            <th>邀请时间</th>
+            <th>状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="inviteTableBody">
+          <tr><td colspan="6" class="text-center text-muted py-4">
+            <div class="spinner-border spinner-border-sm"></div> 加载中...
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function statusBadge(s) {
+  if (s === 'pending')   return '<span class="badge bg-warning text-dark">待处理</span>';
+  if (s === 'accepted')  return '<span class="badge bg-success">已接受</span>';
+  if (s === 'rejected')  return '<span class="badge bg-danger">已拒绝</span>';
+  return '<span class="badge bg-secondary">' + s + '</span>';
+}
+
+function escH(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function loadInvitations() {
+  fetch('/api/admin/share_invitations')
+    .then(r => r.json())
+    .then(json => {
+      const tb = document.getElementById('inviteTableBody');
+      if (!json.flag) { tb.innerHTML = '<tr><td colspan="6" class="text-center text-danger">加载失败</td></tr>'; return; }
+      if (!json.data.length) {
+        tb.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">暂无邀请记录</td></tr>';
+        return;
+      }
+      tb.innerHTML = json.data.map(inv => `
+        <tr>
+          <td><i class="bi bi-cpu me-1 text-secondary"></i>${escH(inv.deviceName)}</td>
+          <td><code class="small">${inv.hardwareId || '--'}</code></td>
+          <td>
+            <strong>${escH(inv.fromLoginName)}</strong>
+            ${inv.fromRealName !== inv.fromLoginName ? '<br><small class="text-muted">' + escH(inv.fromRealName) + '</small>' : ''}
+          </td>
+          <td><small>${inv.time}</small></td>
+          <td>${statusBadge(inv.status)}</td>
+          <td>
+            ${inv.status === 'pending' ? `
+              <button class="btn btn-sm btn-success me-1" onclick="acceptInvite(${inv.inviteId})">
+                <i class="bi bi-check-circle me-1"></i>接受
+              </button>
+              <button class="btn btn-sm btn-outline-secondary" onclick="rejectInvite(${inv.inviteId})">
+                <i class="bi bi-x-circle me-1"></i>拒绝
+              </button>
+            ` : (inv.status === 'accepted' ? `
+              <a href="/device/${inv.deviceId}" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-box-arrow-up-right me-1"></i>查看设备
+              </a>
+            ` : '<span class="text-muted small">--</span>')}
+          </td>
+        </tr>
+      `).join('');
+    });
+}
+
+function acceptInvite(inviteId) {
+  fetch('/api/admin/share_invite_accept/' + inviteId, { method: 'POST' })
+    .then(r => r.json())
+    .then(json => { alert(json.msg); if (json.flag) loadInvitations(); });
+}
+
+function rejectInvite(inviteId) {
+  if (!confirm('确认拒绝此分享邀请？')) return;
+  fetch('/api/admin/share_invite_reject/' + inviteId, { method: 'POST' })
+    .then(r => r.json())
+    .then(json => { alert(json.msg); loadInvitations(); });
+}
+
+loadInvitations();
+</script>
+{% endblock %}

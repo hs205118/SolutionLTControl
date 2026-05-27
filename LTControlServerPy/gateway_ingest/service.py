@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 import threading
 from extensions import db
-from models.device import Device, DeviceStreamMeta, RelayIngressRecord
+from models.device import Device, DeviceBinding, DeviceStreamMeta, RelayIngressRecord
 from models.measurement import MeasurementData
 from .parser import parse_payload_hex, parse_measurement
 from .security import verify_signature
@@ -24,41 +24,47 @@ class RelayIngestService:
             return False, 'signature verify failed', None
 
         parsed = parse_payload_hex(payload_hex)
+        # 修改时间：2026-05-28  修改原因：设备未绑定时拒绝上传，返回英文错误
         device = Device.query.filter_by(hardware_id=hardware_id, is_deleted=False).first()
+        if not device:
+            return False, 'device hardware id not registered', None
+        binding_exists = DeviceBinding.query.filter_by(device_id=device.id, is_deleted=False).first()
+        if not binding_exists:
+            return False, 'device not bound to any user account', None
+
         record = RelayIngressRecord(
             hardware_id=hardware_id,
             payload_hex=parsed.raw_hex,
             parse_ok=parsed.parse_ok,
             parse_message=parsed.message,
-            device_id=device.id if device else None,
+            device_id=device.id,
         )
         db.session.add(record)
 
-        if device:
-            stream_meta = DeviceStreamMeta.query.filter_by(device_id=device.id, is_deleted=False).first()
-            if stream_meta:
-                now = datetime.now(timezone.utc)
-                stream_meta.last_data_time = now
-                if not stream_meta.first_data_time:
-                    stream_meta.first_data_time = now
-                stream_meta.total_packets = (stream_meta.total_packets or 0) + 1
+        stream_meta = DeviceStreamMeta.query.filter_by(device_id=device.id, is_deleted=False).first()
+        if stream_meta:
+            now = datetime.now(timezone.utc)
+            stream_meta.last_data_time = now
+            if not stream_meta.first_data_time:
+                stream_meta.first_data_time = now
+            stream_meta.total_packets = (stream_meta.total_packets or 0) + 1
 
-            if parsed.parse_ok:
-                measurement, _err = parse_measurement(payload_hex)
-                if measurement is not None:
-                    md = MeasurementData(
-                        device_id=device.id,
-                        business_device_id=device.business_device_id,
-                        device_code=measurement.device_code,
-                        unit_code=measurement.unit_code,
-                        value=measurement.value,
-                        show_value=measurement.show_value,
-                        decimal_places=measurement.decimal_places,
-                        measured_at=datetime.now(timezone.utc),
-                        source='relay',
-                        raw_packet_hex=measurement.raw_hex,
-                    )
-                    db.session.add(md)
+        if parsed.parse_ok:
+            measurement, _err = parse_measurement(payload_hex)
+            if measurement is not None:
+                md = MeasurementData(
+                    device_id=device.id,
+                    business_device_id=device.business_device_id,
+                    device_code=measurement.device_code,
+                    unit_code=measurement.unit_code,
+                    value=measurement.value,
+                    show_value=measurement.show_value,
+                    decimal_places=measurement.decimal_places,
+                    measured_at=datetime.now(timezone.utc),
+                    source='relay',
+                    raw_packet_hex=measurement.raw_hex,
+                )
+                db.session.add(md)
 
         db.session.commit()
         return True, 'ingested', record

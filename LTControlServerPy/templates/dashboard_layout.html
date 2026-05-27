@@ -164,11 +164,12 @@
 <body>
   <header>
     <div class="header-inner">
-      <a class="brand" href="/api/dashboard/devices">MeterHelper</a>
+      <a class="brand" href="/api/dashboard/overview">MeterHelper</a>
       <nav>
-        <a href="/api/dashboard/devices" id="nav-devices">Devices</a>
-        <a href="/api/dashboard/activate" id="nav-activate">Activate</a>
-        <a href="/api/dashboard/payment" id="nav-payment">Payment</a>
+        <a href="/api/dashboard/overview" id="nav-overview">总览</a>
+        <a href="/api/dashboard/devices" id="nav-devices">设备</a>
+        <a href="/api/dashboard/activate" id="nav-activate">激活</a>
+        <a href="/api/dashboard/payment" id="nav-payment">套餐</a>
       </nav>
       <span class="user-info" id="user-info"></span>
     </div>
@@ -177,36 +178,62 @@
     {% block content %}{% endblock %}
   </div>
   <script>
-    const _params = new URLSearchParams(window.location.search);
-    const _token = _params.get('token') || '';
+    // 修改时间：2026-05-28  修改原因：改为 localStorage 存储 token，不再在 URL 中传递 token
+    (function() {
+      var _urlParams = new URLSearchParams(window.location.search);
+      var _urlToken = _urlParams.get('token');
+      if (_urlToken) {
+        localStorage.setItem('mh_token', _urlToken);
+        // 清理 URL 中的 token 参数
+        var _cleanUrl = new URL(window.location.href);
+        _cleanUrl.searchParams.delete('token');
+        window.history.replaceState({}, '', _cleanUrl.toString());
+      }
+    })();
+
+    const _token = localStorage.getItem('mh_token') || '';
+
+    // 未登录则跳转登录页
+    if (!_token && !window.location.pathname.endsWith('/login')) {
+      window.location.href = '/api/dashboard/login';
+    }
 
     function appendToken(url) {
-      const sep = url.includes('?') ? '&' : '?';
-      return url + sep + 'token=' + encodeURIComponent(_token);
+      // token 存在 localStorage，URL 不再携带 token
+      return url;
     }
 
     function apiFetch(path, opts) {
       opts = opts || {};
       opts.headers = opts.headers || {};
-      if (_token) {
-        opts.headers['Authorization'] = 'Bearer ' + _token;
+      var tok = localStorage.getItem('mh_token') || _token;
+      if (tok) {
+        opts.headers['Authorization'] = 'Bearer ' + tok;
       }
-      return fetch(path, opts);
+      return fetch(path, opts).then(function(resp) {
+        if (resp.status === 401) {
+          localStorage.removeItem('mh_token');
+          window.location.href = '/api/dashboard/login';
+          return Promise.reject(new Error('Unauthorized'));
+        }
+        return resp;
+      });
     }
 
-    document.querySelectorAll('nav a').forEach(function(a) {
-      const href = a.getAttribute('href');
-      if (href) a.setAttribute('href', appendToken(href));
-    });
-    document.querySelector('.brand').href = appendToken('/api/dashboard/devices');
+    function logout() {
+      localStorage.removeItem('mh_token');
+      window.location.href = '/api/dashboard/login';
+    }
 
     if (_token) {
       try {
-        const parts = _token.split('.');
-        if (parts.length === 3) {
-          const payload = JSON.parse(atob(parts[1]));
-          const el = document.getElementById('user-info');
-          if (el && payload.name) el.textContent = payload.name;
+        var _parts = _token.split('.');
+        if (_parts.length === 3) {
+          var _payload = JSON.parse(atob(_parts[1]));
+          var _el = document.getElementById('user-info');
+          if (_el && _payload.name) {
+            _el.innerHTML = _payload.name + '&nbsp;&nbsp;<a href="#" onclick="logout();return false;" style="color:var(--text-muted);font-size:12px;">退出</a>';
+          }
         }
       } catch (_) {}
     }

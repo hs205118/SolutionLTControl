@@ -60,6 +60,21 @@ class RelayIngressRecord(BaseModel):
     device = db.relationship('Device')
 
 
+# 修改时间：2026-05-28  修改原因：新增设备分享邀请模型，支持用户间设备共享
+class DeviceShareInvitation(BaseModel):
+    __tablename__ = 'device_share_invitations'
+
+    device_id    = db.Column(db.Integer, db.ForeignKey('devices.id'), nullable=False, index=True)
+    from_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    to_user_id   = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    # pending / accepted / rejected / cancelled
+    status = db.Column(db.String(20), default='pending', nullable=False, index=True)
+
+    from_user = db.relationship('User', foreign_keys=[from_user_id])
+    to_user   = db.relationship('User', foreign_keys=[to_user_id])
+    device    = db.relationship('Device')
+
+
 class ActivationCode(BaseModel):
     __tablename__ = 'activation_codes'
 
