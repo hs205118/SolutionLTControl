@@ -1,4 +1,5 @@
 using LTBLL;
+using LTBLL.Services;
 using LTBLL.Utils;
 using LTControl.ViewModels;
 using System;
@@ -17,6 +18,9 @@ public partial class MainView : UserControl
     private int _iconClickCount = 0;
     private DateTime _lastIconClick = DateTime.MinValue;
     private DispatcherTimer? _toastTimer;
+    // 修改时间：2026-05-28  修改原因：主页按钮连击10次触发服务器设置窗口
+    private int _mainBtnClickCount = 0;
+    private DateTime _lastMainBtnClick = DateTime.MinValue;
 
     public MainView()
     {
@@ -31,6 +35,10 @@ public partial class MainView : UserControl
         {
             imgIcon.Source = new BitmapImage(new Uri(Config.IconImage, UriKind.Absolute));
         }
+
+        // 修改时间：2026-05-28  修改原因：订阅登录状态变化，刷新左下角登录状态按钮
+        SessionService.LoginStateChanged += (_, _) => Dispatcher.BeginInvoke(RefreshLoginButton);
+        RefreshLoginButton();
     }
 
     private void btnScan_Click(object sender, RoutedEventArgs e)
@@ -190,6 +198,50 @@ public partial class MainView : UserControl
                 msg: LocalizationManager.Instance.Translate("请输入设备信息"),
                 comdLst, mainPanel: mainPanel,
                 host: MainWindow.Instance);
+        }
+        catch (Exception ex)
+        {
+            Message.Show(ex.Message);
+        }
+    }
+
+    // 修改时间：2026-05-28  修改原因：左下角登录状态按钮 — 刷新显示与点击逻辑
+    private void RefreshLoginButton()
+    {
+        bool loggedIn = !string.IsNullOrWhiteSpace(Config.Cfg.UserToken);
+        pnlLoginBtn_Guest.Visibility = loggedIn ? Visibility.Collapsed : Visibility.Visible;
+        pnlLoginBtn_User.Visibility  = loggedIn ? Visibility.Visible   : Visibility.Collapsed;
+
+        if (loggedIn)
+        {
+            var code = Config.Cfg.UserCode ?? string.Empty;
+            txtLoginBtn_Initial.Text = code.Length > 0 ? code[0].ToString().ToUpper() : "U";
+            txtLoginBtn_Code.Text    = code.Length > 6 ? code[..6] : code;
+            btnLoginStatus.ToolTip   = $"{Config.Cfg.UserName} ({Config.Cfg.UserCode})\n点击查看账号信息";
+        }
+        else
+        {
+            btnLoginStatus.ToolTip = "未登录 — 点击登录账号";
+        }
+    }
+
+    private void btnLoginStatus_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            bool loggedIn = !string.IsNullOrWhiteSpace(Config.Cfg.UserToken);
+            if (!loggedIn)
+            {
+                // 弹出登录窗口
+                var win = new LoginWindow { Owner = MainWindow.Instance };
+                win.ShowDialog();
+                RefreshLoginButton();
+            }
+            else
+            {
+                // 已登录 → 跳转到用户信息面板
+                ShowPanel("user");
+            }
         }
         catch (Exception ex)
         {

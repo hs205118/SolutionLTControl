@@ -38,9 +38,15 @@ namespace LTBLL.Services
         return;
       }
 
+      // 修改时间：2026-05-28  修改原因：必须使用服务器分配的 ServerDeviceId，本地 Id 在服务器无效
+      if (string.IsNullOrWhiteSpace(config.ServerDeviceId))
+      {
+        return;
+      }
+
       _queue.Enqueue(new SyncPayload
       {
-        LocalDeviceConfigId = config.Id,
+        ServerDeviceId = config.ServerDeviceId!,
         LocalDeviceName = config.DisplayName,
         UserCode = Config.Cfg.UserCode,
         Update = update
@@ -80,7 +86,8 @@ namespace LTBLL.Services
       req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Config.Cfg.UserToken);
       req.Content = new StringContent(JsonConvert.SerializeObject(new
       {
-        BusinessDeviceId = payload.LocalDeviceConfigId,
+        // 修改时间：2026-05-28  修改原因：使用服务器分配的 ServerDeviceId 作为 BusinessDeviceId
+        BusinessDeviceId = payload.ServerDeviceId,
         Measurements = new[]
         {
           new
@@ -118,7 +125,8 @@ namespace LTBLL.Services
 
     private class SyncPayload
     {
-      public string LocalDeviceConfigId { get; set; } = string.Empty;
+      // 修改时间：2026-05-28  修改原因：改为使用服务器 ServerDeviceId
+      public string ServerDeviceId { get; set; } = string.Empty;
       public string LocalDeviceName { get; set; } = string.Empty;
       public string UserCode { get; set; } = string.Empty;
       public LocalDirectDataUpdate Update { get; set; } = new();

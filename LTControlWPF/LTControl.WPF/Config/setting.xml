@@ -9,4 +9,7 @@
   </CurrLanguage>
   <!--(0,250) 数值越大背景图片越透明 即如果是250则看不到图片-->
   <Op>230</Op>
+  <!-- 修改时间：2026-05-28  修改原因：写入服务器地址，测试环境使用本地Python服务器 -->
+  <ServerUrl>http://127.0.0.1:6688</ServerUrl>
+  <DashboardUrl>http://127.0.0.1:6688/api/dashboard/board</DashboardUrl>
 </ConfigData>

@@ -13,15 +13,30 @@ namespace LTBLL.Dashboard
   {
     private readonly DashboardDeviceDbService _deviceDb = new();
     private readonly DeviceDataSyncService _syncService = new();
+    private readonly DeviceRegistryService _registryService = new();
+    // 修改时间：2026-05-28  修改原因：新增服务器 SSE 看板服务，用于实时显示服务器设备数据
+    private readonly ServerDashboardService _serverService = new();
     private MainPanelModel? _mainPanel;
     private readonly HashSet<string> _userConnectedPorts = new(StringComparer.OrdinalIgnoreCase);
     private LocalDirectDeviceItemModel? _selectedDevice;
     private LocalDirectDeviceItemModel? _expandedDevice;
     private bool _isLeftPaneMaximized;
     private bool _isRightPaneMaximized;
+    private string _serverStatusText = "未连接";
 
     public ObservableCollection<LocalDirectDeviceItemModel> Devices { get; } = new();
     public ObservableCollection<DashboardFeedRowModel> GlobalRecentItems { get; } = new();
+
+    /// <summary>服务器实时设备列表（供"服务器数据"Tab 绑定）。</summary>
+    public ObservableCollection<ServerDeviceItemModel> ServerDevices => _serverService.Devices;
+
+    public string ServerStatusText
+    {
+      get => _serverStatusText;
+      private set => SetProperty(ref _serverStatusText, value);
+    }
+
+    public bool IsServerConnected => _serverService.IsConnected;
 
     public LocalDirectDeviceItemModel? SelectedDevice
     {
@@ -97,6 +112,15 @@ namespace LTBLL.Dashboard
     public DashboardPanelModel()
     {
       ReloadDevices();
+      // 修改时间：2026-05-28  修改原因：订阅登录状态变更，自动启动/停止服务器 SSE 并触发本地设备同步
+      SessionService.LoginStateChanged += OnLoginStateChanged;
+      _serverService.StatusChanged += OnServerStatusChanged;
+      // 如果已登录（例如保存了 token），立即启动
+      if (!string.IsNullOrWhiteSpace(Utils.Config.Cfg.UserToken))
+      {
+        _serverService.Start();
+        _ = SyncUnsyncedDevicesAsync();
+      }
     }
 
     public void SetMainPanel(MainPanelModel? mainPanel)
@@ -381,28 +405,104 @@ namespace LTBLL.Dashboard
       IsRightPaneMaximized = !IsRightPaneMaximized;
     }
 
+    // 修改时间：2026-05-28  修改原因：同步开关改为调用异步方法（注册服务器设备）
     public void SaveEnableDataSync(string id, bool enabled)
     {
-      var item = FindItem(id);
-      if (item == null)
-      {
-        return;
-      }
-
-      item.EnableDataSync = enabled;
-      item.Config.EnableDataSync = enabled;
-      item.Config.UpdatedAt = DateTime.Now;
-      _deviceDb.SaveDevice(item.Config);
+      _ = SetEnableDataSyncAsync(id, enabled);
     }
 
     public void Shutdown()
     {
+      // 修改时间：2026-05-28  修改原因：取消登录事件订阅并停止服务器 SSE 连接
+      SessionService.LoginStateChanged -= OnLoginStateChanged;
+      _serverService.StatusChanged -= OnServerStatusChanged;
+      _serverService.Dispose();
       if (_mainPanel != null)
       {
         _mainPanel.DashboardDataSync -= OnMainPanelData;
       }
       _syncService.Dispose();
     }
+
+    // ── 服务器 SSE 与设备同步 ────────────────────────────────────
+
+    private void OnLoginStateChanged(object? sender, EventArgs e)
+    {
+      if (!string.IsNullOrWhiteSpace(Utils.Config.Cfg.UserToken))
+      {
+        _serverService.Start();
+        _ = SyncUnsyncedDevicesAsync();
+      }
+      else
+      {
+        _serverService.Stop();
+      }
+      OnPropertyChanged(nameof(IsServerConnected));
+    }
+
+    private void OnServerStatusChanged(object? sender, EventArgs e)
+    {
+      ServerStatusText = _serverService.StatusText;
+      OnPropertyChanged(nameof(IsServerConnected));
+    }
+
+    /// <summary>
+    /// 将所有 EnableDataSync=true 但尚未同步（ServerDeviceId 为空）的本地设备注册到服务器。
+    /// </summary>
+    public async System.Threading.Tasks.Task SyncUnsyncedDevicesAsync()
+    {
+      var serverUrl = Utils.Config.Cfg.ServerUrl?.Trim();
+      var token = Utils.Config.Cfg.UserToken?.Trim();
+      if (string.IsNullOrWhiteSpace(serverUrl) || string.IsNullOrWhiteSpace(token))
+        return;
+
+      var toSync = Devices
+          .Where(d => d.EnableDataSync && string.IsNullOrWhiteSpace(d.Config.ServerDeviceId))
+          .ToList();
+
+      foreach (var item in toSync)
+      {
+        var businessId = await _registryService.SyncLocalDeviceAsync(
+            serverUrl, token, item.Id, item.DisplayName);
+        if (!string.IsNullOrWhiteSpace(businessId))
+        {
+          item.Config.ServerDeviceId = businessId;
+          item.Config.UpdatedAt = DateTime.Now;
+          _deviceDb.SaveDevice(item.Config);
+        }
+      }
+    }
+
+    /// <summary>
+    /// 开关某设备的数据同步；若开启且已登录则立即注册到服务器。
+    /// </summary>
+    public async System.Threading.Tasks.Task SetEnableDataSyncAsync(string id, bool enabled)
+    {
+      var item = FindItem(id);
+      if (item == null) return;
+
+      item.EnableDataSync = enabled;
+      item.Config.EnableDataSync = enabled;
+      item.Config.UpdatedAt = DateTime.Now;
+
+      if (enabled && string.IsNullOrWhiteSpace(item.Config.ServerDeviceId))
+      {
+        var serverUrl = Utils.Config.Cfg.ServerUrl?.Trim();
+        var token = Utils.Config.Cfg.UserToken?.Trim();
+        if (!string.IsNullOrWhiteSpace(serverUrl) && !string.IsNullOrWhiteSpace(token))
+        {
+          var businessId = await _registryService.SyncLocalDeviceAsync(
+              serverUrl, token, item.Id, item.DisplayName);
+          if (!string.IsNullOrWhiteSpace(businessId))
+          {
+            item.Config.ServerDeviceId = businessId;
+          }
+        }
+      }
+
+      _deviceDb.SaveDevice(item.Config);
+    }
+
 
     private void OnMainPanelData(ModelNewDataParam data)
     {

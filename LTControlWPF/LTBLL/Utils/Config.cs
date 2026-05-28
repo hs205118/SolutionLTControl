@@ -194,6 +194,14 @@ namespace LTBLL.Utils
                     CreatConfigFile();
                 }
                 Cfg = Tools.ReadByXML<ConfigData>(CfgFilePath);
+
+                // 修改时间：2026-05-28  修改原因：若配置中仍是旧生产地址则迁移为本地测试服务器地址
+                if (Cfg.ServerUrl == "http://meterhelper.cn")
+                {
+                    Cfg.ServerUrl = "http://127.0.0.1:6688";
+                    Cfg.DashboardUrl = "http://127.0.0.1:6688/api/dashboard/board";
+                    ConfigAll();
+                }
             }
             catch (Exception ex)
             {

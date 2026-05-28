@@ -57,5 +57,55 @@ namespace LTBLL.Services
             [JsonProperty("Message")]
             public string? Message { get; set; }
         }
+
+        // 修改时间：2026-05-28  修改原因：本地设备登录后同步到服务器（幂等接口）
+        private class SyncLocalDeviceResponse
+        {
+            [JsonProperty("Success")]
+            public bool Success { get; set; }
+
+            [JsonProperty("Message")]
+            public string? Message { get; set; }
+
+            [JsonProperty("Data")]
+            public SyncLocalDeviceData? Data { get; set; }
+        }
+
+        private class SyncLocalDeviceData
+        {
+            [JsonProperty("BusinessDeviceId")]
+            public string? BusinessDeviceId { get; set; }
+        }
+
+        /// <summary>
+        /// 将本地设备同步到服务器（幂等），返回服务器分配的 BusinessDeviceId（成功）或 null（失败）。
+        /// </summary>
+        public async Task<string?> SyncLocalDeviceAsync(string serverUrl, string token, string localDeviceId, string name)
+        {
+            var url = $"{serverUrl.TrimEnd('/')}/api/deviceRegistry/syncLocalDevice";
+            var req = new HttpRequestMessage(HttpMethod.Post, url);
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            req.Content = new StringContent(JsonConvert.SerializeObject(new
+            {
+                LocalDeviceId = localDeviceId,
+                Name = name
+            }), System.Text.Encoding.UTF8, "application/json");
+
+            try
+            {
+                var resp = await _httpClient.SendAsync(req);
+                var text = await resp.Content.ReadAsStringAsync();
+                var data = JsonConvert.DeserializeObject<SyncLocalDeviceResponse>(text);
+                if (data?.Success == true && !string.IsNullOrWhiteSpace(data.Data?.BusinessDeviceId))
+                {
+                    return data.Data!.BusinessDeviceId;
+                }
+                return null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
     }
 }
