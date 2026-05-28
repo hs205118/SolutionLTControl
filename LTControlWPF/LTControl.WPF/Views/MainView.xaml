@@ -16,60 +16,112 @@
         </Grid.ColumnDefinitions>
 
         <!-- Nav sidebar -->
+        <!-- 修改时间：2026-05-28  修改原因：重构侧边栏布局，底部增加登录状态按钮 -->
         <Border Grid.Column="0" Background="{StaticResource NavBackgroundBrush}"
                 Margin="0,-30,0,-5"
                 BorderBrush="{StaticResource Gray200}"
                 BorderThickness="0,0,1,0"
                 Effect="{StaticResource SidebarShadow}">
-            <StackPanel>
-                <Image Name="imgIcon" Source="{Binding Icon}"
-                       Margin="25,60,25,40"
-                       Cursor="Hand"
-                       loc:LocToolTip.Key="提示_应用徽标"
-                       MouseLeftButtonDown="imgIcon_PointerPressed"/>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
 
-                <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
-                        Name="btnMain" Click="btnMain_Click"
-                        loc:LocToolTip.Key="提示_主页">
-                    <Image Source="/Assets/home_g.png"/>
-                </Button>
+                <!-- Navigation buttons (top) -->
+                <StackPanel Grid.Row="0">
+                    <Image Name="imgIcon" Source="{Binding Icon}"
+                           Margin="25,60,25,40"
+                           Cursor="Hand"
+                           loc:LocToolTip.Key="提示_应用徽标"
+                           MouseLeftButtonDown="imgIcon_PointerPressed"/>
 
-                <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
-                        Name="btnScan" Click="btnScan_Click"
-                        loc:LocToolTip.Key="提示_扫描设备">
-                    <Grid>
-                        <Image Name="btnScan_icon" Source="/Assets/caputre_g.png"/>
-                        <ProgressBar Name="btnScan_progs"
-                                     IsIndeterminate="True"
-                                     Width="20" Height="20"
-                                     Visibility="Collapsed"/>
-                    </Grid>
-                </Button>
+                    <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
+                            Name="btnMain" Click="btnMain_Click"
+                            loc:LocToolTip.Key="提示_主页">
+                        <Image Source="/Assets/home_g.png"/>
+                    </Button>
 
-                <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
-                        Name="btnData" Click="btnData_Click"
-                        loc:LocToolTip.Key="提示_历史数据">
-                    <Image Source="/Assets/history_g.png"/>
-                </Button>
+                    <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
+                            Name="btnScan" Click="btnScan_Click"
+                            loc:LocToolTip.Key="提示_扫描设备">
+                        <Grid>
+                            <Image Name="btnScan_icon" Source="/Assets/caputre_g.png"/>
+                            <ProgressBar Name="btnScan_progs"
+                                         IsIndeterminate="True"
+                                         Width="20" Height="20"
+                                         Visibility="Collapsed"/>
+                        </Grid>
+                    </Button>
 
-                <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
-                        Name="btnDashboard" Click="btnDashboard_Click"
-                        ToolTip="数据看板">
-                    <TextBlock Text="看" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Button>
+                    <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
+                            Name="btnData" Click="btnData_Click"
+                            loc:LocToolTip.Key="提示_历史数据">
+                        <Image Source="/Assets/history_g.png"/>
+                    </Button>
 
-                <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
-                        Name="btnUser" Click="btnUser_Click"
-                        ToolTip="用户信息">
-                    <TextBlock Text="U" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Button>
+                    <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
+                            Name="btnDashboard" Click="btnDashboard_Click"
+                            ToolTip="数据看板">
+                        <TextBlock Text="看" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Button>
 
-                <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
-                        Name="btnSetting" Click="btnSetting_Click"
-                        loc:LocToolTip.Key="提示_系统设置">
-                    <Image Source="/Assets/setting_g.png"/>
-                </Button>
-            </StackPanel>
+                    <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
+                            Name="btnUser" Click="btnUser_Click"
+                            ToolTip="用户信息">
+                        <TextBlock Text="U" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Button>
+
+                    <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
+                            Name="btnSetting" Click="btnSetting_Click"
+                            loc:LocToolTip.Key="提示_系统设置">
+                        <Image Source="/Assets/setting_g.png"/>
+                    </Button>
+                </StackPanel>
+
+                <!-- Login status button (bottom-left) -->
+                <StackPanel Grid.Row="1" Margin="0,0,0,12">
+                    <Rectangle Height="1" Fill="{StaticResource Gray200}" Margin="12,0,12,6"/>
+                    <Button x:Name="btnLoginStatus"
+                            Style="{StaticResource NavButton}"
+                            Click="btnLoginStatus_Click"
+                            ToolTip="点击登录账号">
+                        <Grid Width="44" Height="40">
+                            <!-- 未登录状态 -->
+                            <StackPanel x:Name="pnlLoginBtn_Guest"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Border Width="26" Height="26" CornerRadius="13"
+                                        Background="{StaticResource Gray400}"
+                                        HorizontalAlignment="Center">
+                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE77B;"
+                                               FontSize="14" Foreground="White"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Text="登录" FontSize="9" HorizontalAlignment="Center"
+                                           Foreground="{StaticResource Gray500}" Margin="0,3,0,0"/>
+                            </StackPanel>
+                            <!-- 已登录状态 -->
+                            <StackPanel x:Name="pnlLoginBtn_User"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        Visibility="Collapsed">
+                                <Border Width="26" Height="26" CornerRadius="13"
+                                        HorizontalAlignment="Center">
+                                    <Border.Background>
+                                        <SolidColorBrush Color="#22c55e"/>
+                                    </Border.Background>
+                                    <TextBlock x:Name="txtLoginBtn_Initial" Text="U"
+                                               FontSize="13" FontWeight="Bold" Foreground="White"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <TextBlock x:Name="txtLoginBtn_Code" Text=""
+                                           FontSize="9" HorizontalAlignment="Center"
+                                           Foreground="#16a34a" Margin="0,3,0,0"
+                                           MaxWidth="54" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+                </StackPanel>
+            </Grid>
         </Border>
 
         <!-- Main content area -->

@@ -65,8 +65,9 @@ namespace LTBLL.Utils
         #endregion
 
         #region 用户与服务器
-        public string ServerUrl { get; set; } = "http://meterhelper.cn";
-        public string DashboardUrl { get; set; } = "http://meterhelper.cn/api/dashboard/board";
+        // 修改时间：2026-05-28  修改原因：默认服务器地址改为本地Python测试服务器
+        public string ServerUrl { get; set; } = "http://127.0.0.1:6688";
+        public string DashboardUrl { get; set; } = "http://127.0.0.1:6688/api/dashboard/board";
         public string UserToken { get; set; } = string.Empty;
         public string UserCode { get; set; } = string.Empty;
         public string UserName { get; set; } = string.Empty;

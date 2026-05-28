@@ -70,6 +70,8 @@ namespace LTBLL.Services
           ON DashboardDeviceData(DeviceConfigId, CreateTime DESC);");
 
         EnsureDeviceColumn(conn, "LastConnectedAt", "TEXT");
+        // 修改时间：2026-05-28  修改原因：存储服务器分配的 business_device_id，支持数据同步
+        EnsureDeviceColumn(conn, "ServerDeviceId", "TEXT");
 
         conn.Execute(@"
           CREATE TABLE IF NOT EXISTS DashboardMeta (
@@ -250,16 +252,17 @@ namespace LTBLL.Services
     {
       conn.Execute(@"
         INSERT INTO DashboardDevice
-          (Id, DisplayName, PortName, BaudRate, EnableDataSync, CreatedAt, UpdatedAt, LastConnectedAt)
+          (Id, DisplayName, PortName, BaudRate, EnableDataSync, CreatedAt, UpdatedAt, LastConnectedAt, ServerDeviceId)
         VALUES
-          (@Id, @DisplayName, @PortName, @BaudRate, @EnableDataSync, @CreatedAt, @UpdatedAt, @LastConnectedAt)
+          (@Id, @DisplayName, @PortName, @BaudRate, @EnableDataSync, @CreatedAt, @UpdatedAt, @LastConnectedAt, @ServerDeviceId)
         ON CONFLICT(Id) DO UPDATE SET
           DisplayName=excluded.DisplayName,
           PortName=excluded.PortName,
           BaudRate=excluded.BaudRate,
           EnableDataSync=excluded.EnableDataSync,
           UpdatedAt=excluded.UpdatedAt,
-          LastConnectedAt=excluded.LastConnectedAt",
+          LastConnectedAt=excluded.LastConnectedAt,
+          ServerDeviceId=excluded.ServerDeviceId",
           new
           {
             config.Id,
@@ -269,7 +272,8 @@ namespace LTBLL.Services
             EnableDataSync = config.EnableDataSync ? 1 : 0,
             CreatedAt = config.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss"),
             UpdatedAt = config.UpdatedAt.ToString("yyyy-MM-dd HH:mm:ss"),
-            LastConnectedAt = config.LastConnectedAt?.ToString("yyyy-MM-dd HH:mm:ss")
+            LastConnectedAt = config.LastConnectedAt?.ToString("yyyy-MM-dd HH:mm:ss"),
+            config.ServerDeviceId
           },
           transaction: tx);
     }
@@ -287,7 +291,8 @@ namespace LTBLL.Services
         UpdatedAt = DateTime.TryParse(row.UpdatedAt, out var updated) ? updated : DateTime.Now,
         LastConnectedAt = string.IsNullOrWhiteSpace(row.LastConnectedAt)
             ? null
-            : DateTime.TryParse(row.LastConnectedAt, out var lastConnected) ? lastConnected : null
+            : DateTime.TryParse(row.LastConnectedAt, out var lastConnected) ? lastConnected : null,
+        ServerDeviceId = string.IsNullOrWhiteSpace(row.ServerDeviceId) ? null : row.ServerDeviceId
       };
     }
 
@@ -308,6 +313,7 @@ namespace LTBLL.Services
       public string CreatedAt { get; set; } = string.Empty;
       public string UpdatedAt { get; set; } = string.Empty;
       public string? LastConnectedAt { get; set; }
+      public string? ServerDeviceId { get; set; }
     }
   }
 
