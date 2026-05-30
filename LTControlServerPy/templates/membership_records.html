@@ -1,0 +1,177 @@
+{% extends "dashboard.html" %}
+{% block page_title %}<span>激活记录</span>{% endblock %}
+{% block content %}
+
+<!-- 手动授予会员 -->
+<div class="card mb-3">
+  <div class="card-body">
+    <h6 class="mb-3"><i class="bi bi-person-check"></i> 手动授予会员</h6>
+    <div class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small">选择用户</label>
+        <select id="grantUser" class="form-select form-select-sm">
+          <option value="">-- 选择用户 --</option>
+          {% for u in users %}
+          <option value="{{ u.id }}">{{ u.login_name }} ({{ u.real_name }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small">激活天数</label>
+        <input type="number" id="grantDays" class="form-control form-control-sm" min="1" placeholder="30">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small">备注</label>
+        <input type="text" id="grantNote" class="form-control form-control-sm" placeholder="可选备注">
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-primary btn-sm w-100" onclick="grantMembership()">
+          <i class="bi bi-check2-circle"></i> 授予
+        </button>
+      </div>
+    </div>
+    <div id="grantResult" class="mt-2 d-none"></div>
+  </div>
+</div>
+
+<!-- 用户会员状态汇总 -->
+<div class="card mb-3">
+  <div class="card-body">
+    <h6 class="mb-3"><i class="bi bi-people"></i> 用户会员状态</h6>
+    <table class="table table-sm table-hover">
+      <thead><tr>
+        <th>用户名</th><th>姓名</th><th>到期时间</th><th>状态</th>
+      </tr></thead>
+      <tbody id="statusTableBody">
+        <tr><td colspan="4" class="text-center text-muted py-3">加载中...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 激活记录列表 -->
+<div class="card">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="mb-0"><i class="bi bi-journal-check"></i> 激活记录</h6>
+      <div class="d-flex gap-2">
+        <select id="filterUser" class="form-select form-select-sm" style="max-width:200px" onchange="loadRecords(1)">
+          <option value="">全部用户</option>
+          {% for u in users %}
+          <option value="{{ u.id }}">{{ u.login_name }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-outline-secondary btn-sm" onclick="loadRecords(1)"><i class="bi bi-arrow-clockwise"></i></button>
+      </div>
+    </div>
+    <table class="table table-sm table-hover">
+      <thead><tr>
+        <th>用户</th><th>激活方式</th><th>天数</th><th>起始日期</th><th>结束日期</th><th>备注</th><th>操作人</th><th>记录时间</th>
+      </tr></thead>
+      <tbody id="recordTableBody"></tbody>
+    </table>
+    <div class="d-flex justify-content-between align-items-center">
+      <span id="recordTotalInfo" class="text-muted small"></span>
+      <nav><ul class="pagination pagination-sm mb-0" id="recordPageNav"></ul></nav>
+    </div>
+  </div>
+</div>
+
+<script>
+let statusMap = {};
+
+async function loadUserStatus() {
+  const r = await fetch('/api/admin/membership/user-status');
+  const d = await r.json();
+  if (!d.flag) return;
+  statusMap = d.data;
+  const users = [{% for u in users %}{"id":{{ u.id }},"login_name":{{ u.login_name|tojson }},"real_name":{{ u.real_name|tojson }}}{% if not loop.last %},{% endif %}{% endfor %}];
+  const tbody = document.getElementById('statusTableBody');
+  const now = new Date();
+  tbody.innerHTML = users.map(u => {
+    const m = statusMap[u.id];
+    let badge, exp;
+    if (!m || !m.expire_at) {
+      badge = '<span class="badge bg-secondary">从未激活</span>';
+      exp = '—';
+    } else if (m.is_active) {
+      badge = '<span class="badge badge-active">有效</span>';
+      exp = m.expire_at;
+    } else {
+      badge = '<span class="badge badge-disabled">已过期</span>';
+      exp = m.expire_at;
+    }
+    return `<tr><td>${u.login_name}</td><td>${u.real_name}</td><td>${exp}</td><td>${badge}</td></tr>`;
+  }).join('') || '<tr><td colspan="4" class="text-center text-muted">暂无用户</td></tr>';
+}
+
+async function loadRecords(page) {
+  const userId = document.getElementById('filterUser').value;
+  let url = `/api/admin/membership/records?page=${page}&per_page=20`;
+  if (userId) url += `&user_id=${userId}`;
+  const r = await fetch(url);
+  const d = await r.json();
+  if (!d.flag) return;
+
+  const tbody = document.getElementById('recordTableBody');
+  tbody.innerHTML = d.data.map(rec => `
+    <tr>
+      <td><strong>${rec.user}</strong><br><small class="text-muted">${rec.user_real_name}</small></td>
+      <td><span class="badge ${typeClass(rec.activation_type)}">${rec.activation_type}</span></td>
+      <td>${rec.duration_days} 天</td>
+      <td>${rec.start_date}</td>
+      <td>${rec.end_date}</td>
+      <td class="text-muted small">${rec.note || '—'}</td>
+      <td class="text-muted small">${rec.operator || '—'}</td>
+      <td class="text-muted small">${rec.create_time}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="8" class="text-center text-muted py-3">暂无记录</td></tr>';
+
+  document.getElementById('recordTotalInfo').textContent = `共 ${d.total} 条`;
+  renderPagination(d.total, page, d.per_page);
+}
+
+function typeClass(t) {
+  if (t === '激活卡') return 'bg-success';
+  if (t === '在线支付') return 'bg-primary';
+  return 'bg-warning text-dark';
+}
+
+function renderPagination(total, page, perPage) {
+  const pages = Math.ceil(total / perPage);
+  const nav = document.getElementById('recordPageNav');
+  nav.innerHTML = '';
+  for (let i = 1; i <= Math.min(pages, 10); i++) {
+    nav.innerHTML += `<li class="page-item ${i === page ? 'active' : ''}">
+      <a class="page-link" href="#" onclick="loadRecords(${i}); return false">${i}</a></li>`;
+  }
+}
+
+async function grantMembership() {
+  const userId = document.getElementById('grantUser').value;
+  const days = parseInt(document.getElementById('grantDays').value) || 0;
+  const note = document.getElementById('grantNote').value.trim();
+  if (!userId) { alert('请选择用户'); return; }
+  if (days <= 0) { alert('请输入有效天数'); return; }
+
+  const r = await fetch('/api/admin/membership/grant', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ user_id: parseInt(userId), duration_days: days, note }),
+  });
+  const d = await r.json();
+  const el = document.getElementById('grantResult');
+  el.classList.remove('d-none');
+  if (d.flag) {
+    el.innerHTML = `<div class="alert alert-success py-2 small">${d.msg}</div>`;
+    loadUserStatus();
+    loadRecords(1);
+  } else {
+    el.innerHTML = `<div class="alert alert-danger py-2 small">${d.msg}</div>`;
+  }
+}
+
+// 初始化加载
+loadUserStatus();
+loadRecords(1);
+</script>
+{% endblock %}

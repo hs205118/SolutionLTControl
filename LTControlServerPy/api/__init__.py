@@ -12,6 +12,8 @@ from .billing import billing_bp
 from .dashboard import dashboard_bp
 from .relay_ingest import relay_ingest_bp
 from .measurement import measurement_bp
+# 修改时间：2026-05-30  修改原因：注册会员系统 API 蓝图
+from .membership import membership_bp
 
 
 def register_api_blueprints(app):
@@ -29,3 +31,4 @@ def register_api_blueprints(app):
     app.register_blueprint(dashboard_bp, url_prefix='/api/dashboard')
     app.register_blueprint(relay_ingest_bp, url_prefix='/api/relayIngest')
     app.register_blueprint(measurement_bp, url_prefix='/api/measurement')
+    app.register_blueprint(membership_bp, url_prefix='/api/membership')

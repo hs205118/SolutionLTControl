@@ -16,6 +16,8 @@ class Device(BaseModel):
     description = db.Column(db.String(255), nullable=True)
     is_manual_created = db.Column(db.Boolean, default=False, nullable=False)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
+    # 修改时间：2026-05-28  修改原因：WPF本地设备同步，存储客户端本地设备唯一ID，防止重复创建
+    local_device_id = db.Column(db.String(64), nullable=True, unique=True, index=True)
 
 
 class DeviceBinding(BaseModel):

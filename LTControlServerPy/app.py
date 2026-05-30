@@ -67,10 +67,34 @@ def create_app(test_config=None):
     with app.app_context():
         import models  # noqa - ensure all models loaded
         db.create_all()
+        _migrate_schema(app)
         _seed_data(app)
 
     app.logger.info('=== Meter Helper Server ready ===')
     return app
+
+
+def _migrate_schema(app):
+    """手动迁移：为已有数据库表增加新列（SQLite ALTER TABLE 不支持自动迁移）。"""
+    # 修改时间：2026-05-28  修改原因：添加 devices.local_device_id 列（WPF本地设备同步用）
+    try:
+        from sqlalchemy import text
+        with db.engine.connect() as conn:
+            result = conn.execute(text("PRAGMA table_info(devices)"))
+            cols = {row[1] for row in result}
+            if 'local_device_id' not in cols:
+                # SQLite ALTER TABLE ADD COLUMN 不支持 UNIQUE，需单独建索引
+                conn.execute(text(
+                    "ALTER TABLE devices ADD COLUMN local_device_id VARCHAR(64)"
+                ))
+                conn.execute(text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ix_devices_local_device_id "
+                    "ON devices(local_device_id) WHERE local_device_id IS NOT NULL"
+                ))
+                conn.commit()
+                app.logger.info('Schema migrated: devices.local_device_id added')
+    except Exception as exc:
+        app.logger.warning(f'Schema migration warning: {exc}')
 
 
 def _seed_data(app):

@@ -1,111 +1,112 @@
-<UserControl x:Class="LTControl.Views.UserInfoPanel"
+﻿<UserControl x:Class="LTControl.Views.UserInfoPanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
-             d:DesignHeight="700" d:DesignWidth="800">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="24">
-            <!-- Header -->
-            <TextBlock Text="用户信息" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,16"/>
+             d:DesignHeight="600" d:DesignWidth="800"
+             Loaded="UserInfoPanel_Loaded" Unloaded="UserInfoPanel_Unloaded">
+    <!-- 修改时间：2026-05-28  修改原因：简化用户面板，仅显示账号基础信息和退出登录 -->
+    <Grid>
+        <!-- 已登录状态 -->
+        <StackPanel x:Name="pnlLoggedIn" Visibility="Collapsed"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Width="340">
 
-            <!-- Login Status Card -->
-            <Border Name="statusCard" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16">
-                <StackPanel>
-                    <StackPanel Name="pnlLoggedIn" Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal">
-                            <Border Width="40" Height="40" CornerRadius="20" Background="#4CAF50" Margin="0,0,12,0">
-                                <TextBlock Name="txtAvatar" Text="U" FontSize="20" FontWeight="Bold" Foreground="White"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Name="txtUserNameDisplay" FontSize="16" FontWeight="SemiBold"/>
-                                <TextBlock Name="txtUserCodeDisplay" FontSize="12" Foreground="Gray"/>
-                            </StackPanel>
-                        </StackPanel>
-                        <Button Name="btnLogout" Content="退出登录" Width="100" Height="30" Margin="0,12,0,0"
-                                HorizontalAlignment="Left" Click="btnLogout_Click"/>
-                    </StackPanel>
-                    <TextBlock Name="txtNotLoggedIn" Text="未登录 - 请先登录或注册账号" Visibility="Visible"
-                               FontSize="14" Foreground="Gray"/>
-                </StackPanel>
+            <!-- 头像圆 -->
+            <Border Width="72" Height="72" CornerRadius="36" HorizontalAlignment="Center" Margin="0,0,0,16">
+                <Border.Background>
+                    <SolidColorBrush Color="#22c55e"/>
+                </Border.Background>
+                <TextBlock x:Name="txtAvatar" Text="U" FontSize="32" FontWeight="Bold"
+                           Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
 
-            <!-- Server Config -->
-            <TextBlock Text="服务器配置" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                <TextBlock Text="服务器地址:" Width="90" VerticalAlignment="Center"/>
-                <TextBox Name="txtServerUrl" Width="420" Height="30"/>
+            <!-- 用户名 -->
+            <TextBlock x:Name="txtUserNameDisplay" Text="" FontSize="22" FontWeight="SemiBold"
+                       HorizontalAlignment="Center" Foreground="#1e293b" Margin="0,0,0,4"/>
+
+            <!-- 账号 -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,6">
+                <TextBlock Text="账号：" FontSize="13" Foreground="#64748b"/>
+                <TextBlock x:Name="txtUserCodeDisplay" Text="" FontSize="13" Foreground="#64748b"/>
             </StackPanel>
 
-            <!-- Login / Register Tab -->
-            <TabControl Name="tabAuth" Margin="0,0,0,16">
-                <TabItem Header="登录">
-                    <StackPanel Margin="12">
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <TextBlock Text="账号:" Width="70" VerticalAlignment="Center"/>
-                            <TextBox Name="txtUserCode" Width="260" Height="30"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <TextBlock Text="密码:" Width="70" VerticalAlignment="Center"/>
-                            <PasswordBox Name="txtPassword" Width="260" Height="30"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                            <Button Name="btnLogin" Content="登录" Width="110" Height="34" Click="btnLogin_Click"/>
-                            <Button Name="btnPopupLogin" Content="弹窗登录" Width="110" Height="34" Margin="12,0,0,0" Click="btnPopupLogin_Click"/>
-                        </StackPanel>
-                    </StackPanel>
-                </TabItem>
-                <TabItem Header="注册">
-                    <StackPanel Margin="12">
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <TextBlock Text="账号:" Width="70" VerticalAlignment="Center"/>
-                            <TextBox Name="txtRegUserCode" Width="260" Height="30"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <TextBlock Text="用户名:" Width="70" VerticalAlignment="Center"/>
-                            <TextBox Name="txtRegUserName" Width="260" Height="30"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <TextBlock Text="邮箱:" Width="70" VerticalAlignment="Center"/>
-                            <TextBox Name="txtRegEmail" Width="260" Height="30"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <TextBlock Text="密码:" Width="70" VerticalAlignment="Center"/>
-                            <PasswordBox Name="txtRegPassword" Width="260" Height="30"/>
-                        </StackPanel>
-                        <Button Name="btnRegister" Content="注册" Width="110" Height="34" Margin="0,12,0,0"
-                                HorizontalAlignment="Left" Click="btnRegister_Click"/>
-                    </StackPanel>
-                </TabItem>
-            </TabControl>
+            <!-- 分隔线 -->
+            <Rectangle Height="1" Fill="#e2e8f0" Margin="0,0,0,20"/>
 
-            <!-- Device Management -->
-            <TextBlock Text="设备管理" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
-            <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16">
-                <StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <TextBlock Text="手动设备名:" Width="90" VerticalAlignment="Center"/>
-                        <TextBox Name="txtManualDeviceName" Width="200" Height="30"/>
-                        <Button Name="btnCreateManualDevice" Content="创建设备" Width="100" Height="30" Margin="12,0,0,0"
-                                Click="btnCreateManualDevice_Click"/>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="中转硬件ID:" Width="90" VerticalAlignment="Center"/>
-                        <TextBox Name="txtRelayHardwareId" Width="200" Height="30"/>
-                        <Button Name="btnBindRelay" Content="绑定中转" Width="100" Height="30" Margin="12,0,0,0"
-                                Click="btnBindRelay_Click"/>
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-
-            <!-- Dashboard -->
-            <Button Name="btnOpenDashboard" Content="打开数据看板" Width="160" Height="38" FontSize="14"
-                    HorizontalAlignment="Left" Click="btnOpenDashboard_Click"/>
-
-            <!-- Status -->
-            <TextBlock Name="txtStatus" Margin="0,16,0,0" TextWrapping="Wrap" Foreground="Gray"/>
+            <!-- 退出登录 -->
+            <Button x:Name="btnLogout" Content="退出登录"
+                    Height="38" Width="160" FontSize="14"
+                    Click="btnLogout_Click">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Setter Property="Background" Value="#ef4444"/>
+                        <Setter Property="Foreground" Value="White"/>
+                        <Setter Property="BorderThickness" Value="0"/>
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="bd" Background="{TemplateBinding Background}"
+                                            CornerRadius="8" Padding="12,0"
+                                            Height="{TemplateBinding Height}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="bd" Property="Background" Value="#dc2626"/>
+                                        </Trigger>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter TargetName="bd" Property="Background" Value="#b91c1c"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Button.Style>
+            </Button>
         </StackPanel>
-    </ScrollViewer>
+
+        <!-- 未登录状态 -->
+        <StackPanel x:Name="pnlNotLoggedIn" Visibility="Collapsed"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock Text="&#128100;" FontSize="48" HorizontalAlignment="Center" Margin="0,0,0,12"/>
+            <TextBlock Text="尚未登录" FontSize="18" FontWeight="SemiBold"
+                       Foreground="#475569" HorizontalAlignment="Center" Margin="0,0,0,6"/>
+            <TextBlock Text="点击下方按钮登录您的服务器账号" FontSize="13"
+                       Foreground="#94a3b8" HorizontalAlignment="Center" Margin="0,0,0,24"/>
+            <Button x:Name="btnOpenLogin" Content="登录账号"
+                    Height="40" Width="160" FontSize="14"
+                    Click="btnOpenLogin_Click">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Setter Property="Background" Value="#2563eb"/>
+                        <Setter Property="Foreground" Value="White"/>
+                        <Setter Property="BorderThickness" Value="0"/>
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="bd" Background="{TemplateBinding Background}"
+                                            CornerRadius="8" Padding="12,0"
+                                            Height="{TemplateBinding Height}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="bd" Property="Background" Value="#1d4ed8"/>
+                                        </Trigger>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter TargetName="bd" Property="Background" Value="#1e40af"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Button.Style>
+            </Button>
+        </StackPanel>
+    </Grid>
 </UserControl>

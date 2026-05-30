@@ -4,7 +4,8 @@ import csv
 import json
 import uuid
 import hashlib
-from datetime import datetime, timezone
+import secrets
+from datetime import datetime, timedelta, timezone
 from flask import (
     Blueprint, render_template, request, redirect, url_for, flash,
     jsonify, send_file, current_app, session,
@@ -17,6 +18,11 @@ from models.log import ErrorLog
 from models.data import (
     DataCollectionRecord, DataCollectionPacket,
     DataInspectionRecord, DataInspectionPoint, DataInspectionPacket,
+)
+# 修改时间：2026-05-30  修改原因：导入会员系统模型，供管理员管理会员套餐、激活卡、记录等
+from models.membership import (
+    PaymentAccount, MembershipPlan, ActivationCardCategory,
+    ActivationCard, MembershipRecord, UserMembership,
 )
 from utils import md5_hash
 
@@ -1708,3 +1714,438 @@ def api_share_invite_reject(invite_id):
     invite.update_date_time = datetime.now(timezone.utc)
     db.session.commit()
     return jsonify(flag=True, msg='已拒绝分享邀请')
+
+# ════════════════════════════════════════════════════════════════════════════════
+# 修改时间：2026-05-30  修改原因：新增会员系统管理路由
+# 包括：收款账户、会员套餐、激活卡类别与批量生成/导出、激活记录、手动授予会员
+# ════════════════════════════════════════════════════════════════════════════════
+
+# ──────────────────────────────────────────────────────────────
+# 收款账户管理
+# ──────────────────────────────────────────────────────────────
+
+@admin_bp.route('/membership/payment-accounts')
+@login_required
+def membership_payment_accounts():
+    if not current_user.is_admin:
+        flash('无权限访问', 'danger')
+        return redirect(url_for('admin.dashboard'))
+    accounts = PaymentAccount.query.filter_by(is_deleted=False).order_by(PaymentAccount.channel).all()
+    return render_template('membership_payment_accounts.html', accounts=accounts)
+
+
+@admin_bp.route('/api/admin/membership/payment-accounts', methods=['POST'])
+@login_required
+def api_payment_account_save():
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='无权限'), 403
+    data = request.get_json(silent=True) or {}
+    aid = data.get('id')
+    channel = (data.get('channel') or '').strip()
+    account_name = (data.get('account_name') or '').strip()
+    account_number = (data.get('account_number') or '').strip()
+    qr_code_url = (data.get('qr_code_url') or '').strip()
+    note = (data.get('note') or '').strip()
+
+    if channel not in ('wechat', 'alipay'):
+        return jsonify(flag=False, msg='渠道类型只支持 wechat 或 alipay')
+    if not account_name:
+        return jsonify(flag=False, msg='收款人姓名不能为空')
+
+    if aid:
+        obj = PaymentAccount.query.filter_by(id=aid, is_deleted=False).first()
+        if not obj:
+            return jsonify(flag=False, msg='记录不存在')
+    else:
+        obj = PaymentAccount()
+        db.session.add(obj)
+
+    obj.channel = channel
+    obj.account_name = account_name
+    obj.account_number = account_number
+    obj.qr_code_url = qr_code_url
+    obj.note = note
+    obj.is_active = bool(data.get('is_active', True))
+    obj.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(flag=True, msg='保存成功', id=obj.id)
+
+
+@admin_bp.route('/api/admin/membership/payment-accounts/<int:aid>', methods=['DELETE'])
+@login_required
+def api_payment_account_delete(aid):
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='无权限'), 403
+    obj = PaymentAccount.query.filter_by(id=aid, is_deleted=False).first()
+    if not obj:
+        return jsonify(flag=False, msg='记录不存在')
+    obj.is_deleted = True
+    obj.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(flag=True, msg='已删除')
+
+
+# ──────────────────────────────────────────────────────────────
+# 会员套餐管理
+# ──────────────────────────────────────────────────────────────
+
+@admin_bp.route('/membership/plans')
+@login_required
+def membership_plans():
+    if not current_user.is_admin:
+        flash('无权限访问', 'danger')
+        return redirect(url_for('admin.dashboard'))
+    plans = MembershipPlan.query.filter_by(is_deleted=False).order_by(
+        MembershipPlan.sort_order, MembershipPlan.amount_yuan
+    ).all()
+    return render_template('membership_plans.html', plans=plans)
+
+
+@admin_bp.route('/api/admin/membership/plans', methods=['POST'])
+@login_required
+def api_plan_save():
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='无权限'), 403
+    data = request.get_json(silent=True) or {}
+    pid = data.get('id')
+    name = (data.get('name') or '').strip()
+    try:
+        amount_yuan = float(data.get('amount_yuan', 0))
+        duration_days = int(data.get('duration_days', 0))
+        sort_order = int(data.get('sort_order', 0))
+    except (ValueError, TypeError):
+        return jsonify(flag=False, msg='数值参数格式错误')
+
+    if not name:
+        return jsonify(flag=False, msg='套餐名称不能为空')
+    if amount_yuan <= 0:
+        return jsonify(flag=False, msg='金额必须大于0')
+    if duration_days <= 0:
+        return jsonify(flag=False, msg='天数必须大于0')
+
+    if pid:
+        obj = MembershipPlan.query.filter_by(id=pid, is_deleted=False).first()
+        if not obj:
+            return jsonify(flag=False, msg='套餐不存在')
+    else:
+        obj = MembershipPlan()
+        db.session.add(obj)
+
+    obj.name = name
+    obj.amount_yuan = amount_yuan
+    obj.duration_days = duration_days
+    obj.description = (data.get('description') or '').strip()
+    obj.sort_order = sort_order
+    obj.is_active = bool(data.get('is_active', True))
+    obj.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(flag=True, msg='保存成功', id=obj.id)
+
+
+@admin_bp.route('/api/admin/membership/plans/<int:pid>', methods=['DELETE'])
+@login_required
+def api_plan_delete(pid):
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='无权限'), 403
+    obj = MembershipPlan.query.filter_by(id=pid, is_deleted=False).first()
+    if not obj:
+        return jsonify(flag=False, msg='套餐不存在')
+    obj.is_deleted = True
+    obj.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(flag=True, msg='已删除')
+
+
+# ──────────────────────────────────────────────────────────────
+# 激活卡管理（类别 + 批量生成 + 导出）
+# ──────────────────────────────────────────────────────────────
+
+@admin_bp.route('/membership/cards')
+@login_required
+def membership_cards():
+    if not current_user.is_admin:
+        flash('无权限访问', 'danger')
+        return redirect(url_for('admin.dashboard'))
+    categories = ActivationCardCategory.query.filter_by(is_deleted=False).order_by(
+        ActivationCardCategory.id
+    ).all()
+    return render_template('membership_cards.html', categories=categories)
+
+
+@admin_bp.route('/api/admin/membership/card-categories', methods=['POST'])
+@login_required
+def api_card_category_save():
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='无权限'), 403
+    data = request.get_json(silent=True) or {}
+    cid = data.get('id')
+    name = (data.get('name') or '').strip()
+    try:
+        duration_days = int(data.get('duration_days', 0))
+    except (ValueError, TypeError):
+        return jsonify(flag=False, msg='天数格式错误')
+
+    if not name:
+        return jsonify(flag=False, msg='类别名称不能为空')
+    if duration_days <= 0:
+        return jsonify(flag=False, msg='天数必须大于0')
+
+    if cid:
+        obj = ActivationCardCategory.query.filter_by(id=cid, is_deleted=False).first()
+        if not obj:
+            return jsonify(flag=False, msg='类别不存在')
+    else:
+        obj = ActivationCardCategory()
+        db.session.add(obj)
+
+    obj.name = name
+    obj.duration_days = duration_days
+    obj.description = (data.get('description') or '').strip()
+    obj.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(flag=True, msg='保存成功', id=obj.id)
+
+
+@admin_bp.route('/api/admin/membership/card-categories/<int:cid>', methods=['DELETE'])
+@login_required
+def api_card_category_delete(cid):
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='无权限'), 403
+    obj = ActivationCardCategory.query.filter_by(id=cid, is_deleted=False).first()
+    if not obj:
+        return jsonify(flag=False, msg='类别不存在')
+    used_count = ActivationCard.query.filter_by(category_id=cid, is_deleted=False).count()
+    if used_count > 0:
+        return jsonify(flag=False, msg=f'该类别下还有 {used_count} 张卡，无法删除')
+    obj.is_deleted = True
+    obj.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(flag=True, msg='已删除')
+
+
+@admin_bp.route('/api/admin/membership/cards/generate', methods=['POST'])
+@login_required
+def api_cards_generate():
+    """
+    批量生成激活卡。
+    服务器只存 SHA-256 哈希，明文卡号以 CSV 形式直接返回，之后不可再次获取。
+    """
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='无权限'), 403
+    data = request.get_json(silent=True) or {}
+    category_id = data.get('category_id')
+    try:
+        count = int(data.get('count', 0))
+    except (ValueError, TypeError):
+        return jsonify(flag=False, msg='数量格式错误')
+
+    if not category_id:
+        return jsonify(flag=False, msg='请选择激活卡类别')
+    if count <= 0 or count > 1000:
+        return jsonify(flag=False, msg='生成数量须在 1~1000 之间')
+
+    category = ActivationCardCategory.query.filter_by(id=category_id, is_deleted=False).first()
+    if not category:
+        return jsonify(flag=False, msg='类别不存在')
+
+    batch_tag = datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')
+    plaintext_codes = []
+
+    for _ in range(count):
+        # 生成格式化激活卡号：LTMC-XXXXXXXX-XXXXXXXX（大写十六进制）
+        raw = secrets.token_hex(8).upper()
+        raw2 = secrets.token_hex(8).upper()
+        plaintext = f'LTMC-{raw}-{raw2}'
+        code_hash = ActivationCard.hash_code(plaintext)
+
+        card = ActivationCard(
+            category_id=category.id,
+            code_hash=code_hash,
+            batch_tag=batch_tag,
+        )
+        db.session.add(card)
+        plaintext_codes.append(plaintext)
+
+    db.session.commit()
+
+    # 返回 CSV 内容（Base64 编码的 CSV 字符串），供前端下载
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(['序号', '激活卡号', '激活天数', '类别', '批次'])
+    for idx, code in enumerate(plaintext_codes, 1):
+        writer.writerow([idx, code, category.duration_days, category.name, batch_tag])
+    csv_content = output.getvalue()
+
+    import base64
+    csv_b64 = base64.b64encode(csv_content.encode('utf-8-sig')).decode('ascii')
+
+    return jsonify(
+        flag=True,
+        msg=f'成功生成 {count} 张激活卡',
+        batch_tag=batch_tag,
+        count=count,
+        csv_filename=f'activation_cards_{batch_tag}.csv',
+        csv_base64=csv_b64,
+    )
+
+
+@admin_bp.route('/api/admin/membership/cards')
+@login_required
+def api_cards_list():
+    """列出某类别下的激活卡（分页，不返回明文）"""
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='无权限'), 403
+    category_id = request.args.get('category_id', type=int)
+    batch_tag = request.args.get('batch_tag', '').strip()
+    page = request.args.get('page', 1, type=int)
+    per_page = min(request.args.get('per_page', 50, type=int), 200)
+
+    query = ActivationCard.query.filter_by(is_deleted=False)
+    if category_id:
+        query = query.filter_by(category_id=category_id)
+    if batch_tag:
+        query = query.filter_by(batch_tag=batch_tag)
+    query = query.order_by(ActivationCard.id.desc())
+
+    total = query.count()
+    cards = query.offset((page - 1) * per_page).limit(per_page).all()
+
+    return jsonify(flag=True, total=total, page=page, per_page=per_page, data=[{
+        'id': c.id,
+        'category': c.category.name if c.category else '',
+        'duration_days': c.category.duration_days if c.category else 0,
+        'batch_tag': c.batch_tag,
+        'is_used': c.is_used,
+        'used_by': c.used_by_user.login_name if c.used_by_user else None,
+        'used_at': c.used_at.strftime('%Y-%m-%d %H:%M') if c.used_at else None,
+    } for c in cards])
+
+
+# ──────────────────────────────────────────────────────────────
+# 激活记录
+# ──────────────────────────────────────────────────────────────
+
+@admin_bp.route('/membership/records')
+@login_required
+def membership_records():
+    if not current_user.is_admin:
+        flash('无权限访问', 'danger')
+        return redirect(url_for('admin.dashboard'))
+    users = User.query.filter_by(is_deleted=False).order_by(User.login_name).all()
+    return render_template('membership_records.html', users=users)
+
+
+@admin_bp.route('/api/admin/membership/records')
+@login_required
+def api_membership_records():
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='无权限'), 403
+
+    user_id = request.args.get('user_id', type=int)
+    page = request.args.get('page', 1, type=int)
+    per_page = min(request.args.get('per_page', 20, type=int), 100)
+
+    query = MembershipRecord.query.filter_by(is_deleted=False)
+    if user_id:
+        query = query.filter_by(user_id=user_id)
+    query = query.order_by(MembershipRecord.id.desc())
+
+    total = query.count()
+    records = query.offset((page - 1) * per_page).limit(per_page).all()
+
+    return jsonify(flag=True, total=total, page=page, per_page=per_page, data=[{
+        'id': r.id,
+        'user': r.user.login_name if r.user else '',
+        'user_real_name': r.user.real_name if r.user else '',
+        'activation_type': r.activation_type_name,
+        'duration_days': r.duration_days,
+        'start_date': r.start_date.strftime('%Y-%m-%d') if r.start_date else '',
+        'end_date': r.end_date.strftime('%Y-%m-%d') if r.end_date else '',
+        'note': r.note or '',
+        'operator': r.operator.login_name if r.operator else '',
+        'create_time': r.create_date_time.strftime('%Y-%m-%d %H:%M') if r.create_date_time else '',
+    } for r in records])
+
+
+# ──────────────────────────────────────────────────────────────
+# 手动授予会员
+# ──────────────────────────────────────────────────────────────
+
+@admin_bp.route('/api/admin/membership/grant', methods=['POST'])
+@login_required
+def api_membership_grant():
+    """管理员手动延长用户会员有效期"""
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='无权限'), 403
+    data = request.get_json(silent=True) or {}
+    user_id = data.get('user_id')
+    try:
+        duration_days = int(data.get('duration_days', 0))
+    except (ValueError, TypeError):
+        return jsonify(flag=False, msg='天数格式错误')
+    note = (data.get('note') or '').strip()
+
+    if not user_id:
+        return jsonify(flag=False, msg='请选择用户')
+    if duration_days <= 0:
+        return jsonify(flag=False, msg='天数必须大于0')
+
+    target_user = User.query.filter_by(id=user_id, is_deleted=False).first()
+    if not target_user:
+        return jsonify(flag=False, msg='用户不存在')
+
+    now = datetime.now(timezone.utc)
+    membership = UserMembership.query.filter_by(user_id=user_id, is_deleted=False).first()
+    if not membership:
+        membership = UserMembership(user_id=user_id)
+        db.session.add(membership)
+
+    current_expire = membership.expire_at
+    if current_expire and current_expire.tzinfo is None:
+        current_expire = current_expire.replace(tzinfo=timezone.utc)
+
+    if current_expire and current_expire > now:
+        start_date = current_expire
+    else:
+        start_date = now
+
+    new_expire = start_date + timedelta(days=duration_days)
+    membership.expire_at = new_expire
+
+    record = MembershipRecord(
+        user_id=user_id,
+        activation_type='admin_grant',
+        duration_days=duration_days,
+        start_date=start_date,
+        end_date=new_expire,
+        operator_id=current_user.id,
+        note=note or f'管理员 {current_user.login_name} 手动授予',
+    )
+    db.session.add(record)
+    db.session.commit()
+
+    return jsonify(
+        flag=True,
+        msg=f'已为 {target_user.login_name} 延长 {duration_days} 天，到期时间：{new_expire.strftime("%Y-%m-%d")}',
+        expire_at=new_expire.strftime('%Y-%m-%d'),
+    )
+
+
+@admin_bp.route('/api/admin/membership/user-status')
+@login_required
+def api_user_membership_status():
+    """获取所有用户的会员到期状态，供记录页展示"""
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='无权限'), 403
+    now = datetime.now(timezone.utc)
+    memberships = UserMembership.query.filter_by(is_deleted=False).all()
+    result = {}
+    for m in memberships:
+        exp = m.expire_at
+        if exp and exp.tzinfo is None:
+            exp = exp.replace(tzinfo=timezone.utc)
+        result[m.user_id] = {
+            'expire_at': exp.strftime('%Y-%m-%d') if exp else None,
+            'is_active': (exp > now) if exp else False,
+        }
+    return jsonify(flag=True, data=result)

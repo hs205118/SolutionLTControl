@@ -1,0 +1,138 @@
+{% extends "dashboard.html" %}
+{% block page_title %}<span>会员套餐管理</span>{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <p class="text-muted mb-0 small">配置充值套餐，如"月卡 10元 = 30天"，供用户按套餐转账后通知管理员激活。</p>
+      <button class="btn btn-primary btn-sm" onclick="showAddModal()"><i class="bi bi-plus"></i> 添加套餐</button>
+    </div>
+    <table class="table table-hover table-sm">
+      <thead><tr>
+        <th>套餐名称</th><th>金额（元）</th><th>激活天数</th><th>说明</th><th>排序</th><th>状态</th><th>操作</th>
+      </tr></thead>
+      <tbody>
+        {% for p in plans %}
+        <tr>
+          <td>{{ p.name }}</td>
+          <td><strong>¥ {{ "%.2f"|format(p.amount_yuan) }}</strong></td>
+          <td>{{ p.duration_days }} 天</td>
+          <td>{{ p.description or '—' }}</td>
+          <td>{{ p.sort_order }}</td>
+          <td>{% if p.is_active %}<span class="badge badge-active">启用</span>{% else %}<span class="badge badge-disabled">停用</span>{% endif %}</td>
+          <td>
+            <button class="btn btn-outline-secondary btn-sm"
+              data-id="{{ p.id }}" data-name="{{ p.name | e }}"
+              data-amount="{{ p.amount_yuan }}" data-days="{{ p.duration_days }}"
+              data-desc="{{ (p.description or '') | e }}" data-sort="{{ p.sort_order }}"
+              data-active="{{ 'true' if p.is_active else 'false' }}"
+              onclick="editPlan(this)">编辑</button>
+            <button class="btn btn-outline-danger btn-sm" onclick="deletePlan({{ p.id }})">删除</button>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-4">暂无套餐</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="planModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="modalTitle">添加套餐</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="hidden" id="editId">
+        <div class="mb-3">
+          <label class="form-label">套餐名称 <span class="text-danger">*</span></label>
+          <input type="text" id="planName" class="form-control" placeholder="如：月卡、季卡">
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col">
+            <label class="form-label">金额（元） <span class="text-danger">*</span></label>
+            <input type="number" id="amountYuan" class="form-control" step="0.01" min="0.01" placeholder="10.00">
+          </div>
+          <div class="col">
+            <label class="form-label">激活天数 <span class="text-danger">*</span></label>
+            <input type="number" id="durationDays" class="form-control" min="1" placeholder="30">
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">套餐说明</label>
+          <textarea id="description" class="form-control" rows="2" placeholder="可选说明文字"></textarea>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">排序（越小越靠前）</label>
+          <input type="number" id="sortOrder" class="form-control" value="0">
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="isActive" checked>
+          <label class="form-check-label">启用该套餐</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button class="btn btn-primary btn-sm" onclick="savePlan()">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function _modal() { return bootstrap.Modal.getOrCreateInstance(document.getElementById('planModal')); }
+
+function showAddModal() {
+  document.getElementById('editId').value = '';
+  document.getElementById('modalTitle').textContent = '添加套餐';
+  document.getElementById('planName').value = '';
+  document.getElementById('amountYuan').value = '';
+  document.getElementById('durationDays').value = '';
+  document.getElementById('description').value = '';
+  document.getElementById('sortOrder').value = '0';
+  document.getElementById('isActive').checked = true;
+  _modal().show();
+}
+
+function editPlan(btn) {
+  const d = btn.dataset;
+  document.getElementById('editId').value = d.id;
+  document.getElementById('modalTitle').textContent = '编辑套餐';
+  document.getElementById('planName').value = d.name || '';
+  document.getElementById('amountYuan').value = d.amount || '';
+  document.getElementById('durationDays').value = d.days || '';
+  document.getElementById('description').value = d.desc || '';
+  document.getElementById('sortOrder').value = d.sort || 0;
+  document.getElementById('isActive').checked = d.active === 'true';
+  _modal().show();
+}
+
+async function savePlan() {
+  const payload = {
+    id: document.getElementById('editId').value || null,
+    name: document.getElementById('planName').value.trim(),
+    amount_yuan: parseFloat(document.getElementById('amountYuan').value) || 0,
+    duration_days: parseInt(document.getElementById('durationDays').value) || 0,
+    description: document.getElementById('description').value.trim(),
+    sort_order: parseInt(document.getElementById('sortOrder').value) || 0,
+    is_active: document.getElementById('isActive').checked,
+  };
+  const r = await fetch('/api/admin/membership/plans', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
+  });
+  const d = await r.json();
+  if (d.flag) { _modal().hide(); location.reload(); }
+  else alert(d.msg);
+}
+
+async function deletePlan(id) {
+  if (!confirm('确认删除该套餐？')) return;
+  const r = await fetch(`/api/admin/membership/plans/${id}`, { method: 'DELETE' });
+  const d = await r.json();
+  if (d.flag) location.reload();
+  else alert(d.msg);
+}
+</script>
+{% endblock %}
