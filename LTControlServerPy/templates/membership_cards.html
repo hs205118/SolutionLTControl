@@ -1,0 +1,282 @@
+{% extends "dashboard.html" %}
+{% block page_title %}<span>激活卡管理</span>{% endblock %}
+{% block extra_css %}
+<style>
+.cat-card { cursor: pointer; border: 2px solid transparent; transition: .2s; }
+.cat-card.selected { border-color: #2c3e50; }
+.card-list-section { display: none; }
+.card-list-section.show { display: block; }
+</style>
+{% endblock %}
+{% block content %}
+
+<!-- 激活卡类别 -->
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="mb-0">激活卡类别</h6>
+      <button class="btn btn-primary btn-sm" onclick="showAddCatModal()"><i class="bi bi-plus"></i> 新建类别</button>
+    </div>
+    <div class="row g-2" id="catList">
+      {% for cat in categories %}
+      <div class="col-md-3 col-sm-6">
+        <div class="card cat-card p-2" data-id="{{ cat.id }}" onclick="selectCategory(this, {{ cat.id }}, '{{ cat.name }}')">
+          <div class="fw-bold">{{ cat.name }}</div>
+          <div class="text-muted small">{{ cat.duration_days }} 天</div>
+          {% if cat.description %}<div class="text-muted small">{{ cat.description }}</div>{% endif %}
+          <div class="mt-1 d-flex gap-1">
+            <button class="btn btn-outline-secondary btn-sm flex-fill"
+              data-id="{{ cat.id }}" data-name="{{ cat.name | e }}"
+              data-days="{{ cat.duration_days }}"
+              data-desc="{{ (cat.description or '') | e }}"
+              onclick="event.stopPropagation(); editCat(this)">编辑</button>
+            <button class="btn btn-outline-danger btn-sm" onclick="event.stopPropagation(); deleteCat({{ cat.id }})"><i class="bi bi-trash"></i></button>
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <div class="col-12 text-center text-muted py-3">暂无类别，请先添加</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- 卡片列表 & 生成 -->
+<div class="card card-list-section" id="cardListSection">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="mb-0">类别：<span id="selectedCatName"></span> 的激活卡</h6>
+      <button class="btn btn-success btn-sm" onclick="showGenerateModal()"><i class="bi bi-card-list"></i> 批量生成并导出</button>
+    </div>
+    <div class="mb-2 d-flex gap-2">
+      <select id="filterBatch" class="form-select form-select-sm" style="max-width:200px" onchange="loadCards(1)">
+        <option value="">全部批次</option>
+      </select>
+      <select id="filterUsed" class="form-select form-select-sm" style="max-width:150px" onchange="loadCards(1)">
+        <option value="">全部状态</option>
+        <option value="0">未使用</option>
+        <option value="1">已使用</option>
+      </select>
+    </div>
+    <table class="table table-sm table-hover">
+      <thead><tr>
+        <th>#</th><th>批次</th><th>激活天数</th><th>状态</th><th>使用者</th><th>使用时间</th>
+      </tr></thead>
+      <tbody id="cardTableBody"></tbody>
+    </table>
+    <div class="d-flex justify-content-between align-items-center">
+      <span id="cardTotalInfo" class="text-muted small"></span>
+      <nav><ul class="pagination pagination-sm mb-0" id="cardPageNav"></ul></nav>
+    </div>
+  </div>
+</div>
+
+<!-- 添加类别 Modal -->
+<div class="modal fade" id="catModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="catModalTitle">新建激活卡类别</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="hidden" id="editCatId">
+        <div class="mb-3">
+          <label class="form-label">类别名称 <span class="text-danger">*</span></label>
+          <input type="text" id="catName" class="form-control" placeholder="如：季卡、年卡">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">激活天数 <span class="text-danger">*</span></label>
+          <input type="number" id="catDays" class="form-control" min="1" placeholder="90">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">说明</label>
+          <textarea id="catDesc" class="form-control" rows="2"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button class="btn btn-primary btn-sm" onclick="saveCat()">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 生成激活卡 Modal -->
+<div class="modal fade" id="generateModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">批量生成激活卡</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="alert alert-warning py-2 small">
+          <i class="bi bi-exclamation-triangle"></i>
+          <strong>注意：</strong>激活卡明文仅在此次生成后提供下载，服务器不存储明文。请立即下载并妥善保存。
+        </div>
+        <div class="mb-3">
+          <label class="form-label">类别</label>
+          <input type="text" id="genCatName" class="form-control" readonly>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">生成数量（1 ~ 1000）<span class="text-danger">*</span></label>
+          <input type="number" id="genCount" class="form-control" min="1" max="1000" value="10">
+        </div>
+        <div id="genResult" class="d-none">
+          <div class="alert alert-success py-2 small" id="genSuccessMsg"></div>
+          <button class="btn btn-success btn-sm" id="downloadBtn" onclick="downloadCsv()">
+            <i class="bi bi-download"></i> 下载激活卡CSV
+          </button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">关闭</button>
+        <button class="btn btn-primary btn-sm" id="genBtn" onclick="generateCards()">生成</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function _catModal() { return bootstrap.Modal.getOrCreateInstance(document.getElementById('catModal')); }
+function _genModal() { return bootstrap.Modal.getOrCreateInstance(document.getElementById('generateModal')); }
+let selectedCatId = null;
+let generatedCsvB64 = null;
+let generatedFilename = null;
+let currentPage = 1;
+
+function showAddCatModal() {
+  document.getElementById('editCatId').value = '';
+  document.getElementById('catModalTitle').textContent = '新建激活卡类别';
+  document.getElementById('catName').value = '';
+  document.getElementById('catDays').value = '';
+  document.getElementById('catDesc').value = '';
+  _catModal().show();
+}
+
+function editCat(btn) {
+  const d = btn.dataset;
+  document.getElementById('editCatId').value = d.id;
+  document.getElementById('catModalTitle').textContent = '编辑类别';
+  document.getElementById('catName').value = d.name || '';
+  document.getElementById('catDays').value = d.days || '';
+  document.getElementById('catDesc').value = d.desc || '';
+  _catModal().show();
+}
+
+async function saveCat() {
+  const payload = {
+    id: document.getElementById('editCatId').value || null,
+    name: document.getElementById('catName').value.trim(),
+    duration_days: parseInt(document.getElementById('catDays').value) || 0,
+    description: document.getElementById('catDesc').value.trim(),
+  };
+  const r = await fetch('/api/admin/membership/card-categories', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
+  });
+  const d = await r.json();
+  if (d.flag) { _catModal().hide(); location.reload(); }
+  else alert(d.msg);
+}
+
+async function deleteCat(id) {
+  if (!confirm('确认删除该类别？')) return;
+  const r = await fetch(`/api/admin/membership/card-categories/${id}`, { method: 'DELETE' });
+  const d = await r.json();
+  if (d.flag) location.reload();
+  else alert(d.msg);
+}
+
+function selectCategory(el, id, name) {
+  document.querySelectorAll('.cat-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedCatId = id;
+  document.getElementById('selectedCatName').textContent = name;
+  document.getElementById('cardListSection').classList.add('show');
+  loadCards(1);
+}
+
+async function loadCards(page) {
+  if (!selectedCatId) return;
+  currentPage = page;
+  const batch = document.getElementById('filterBatch').value;
+  const used = document.getElementById('filterUsed').value;
+  let url = `/api/admin/membership/cards?category_id=${selectedCatId}&page=${page}&per_page=20`;
+  if (batch) url += `&batch_tag=${encodeURIComponent(batch)}`;
+  if (used !== '') url += `&is_used=${used === '1' ? 1 : 0}`;
+
+  const r = await fetch(url);
+  const d = await r.json();
+  if (!d.flag) return;
+
+  const tbody = document.getElementById('cardTableBody');
+  tbody.innerHTML = d.data.map((c, i) => `
+    <tr>
+      <td>${(page - 1) * 20 + i + 1}</td>
+      <td><code class="small">${c.batch_tag || '—'}</code></td>
+      <td>${c.duration_days} 天</td>
+      <td>${c.is_used
+        ? '<span class="badge bg-secondary">已使用</span>'
+        : '<span class="badge badge-active">未使用</span>'}</td>
+      <td>${c.used_by || '—'}</td>
+      <td>${c.used_at || '—'}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="6" class="text-center text-muted py-3">暂无卡片</td></tr>';
+
+  document.getElementById('cardTotalInfo').textContent = `共 ${d.total} 张`;
+  renderPagination(d.total, d.page, d.per_page);
+}
+
+function renderPagination(total, page, perPage) {
+  const pages = Math.ceil(total / perPage);
+  const nav = document.getElementById('cardPageNav');
+  nav.innerHTML = '';
+  for (let i = 1; i <= Math.min(pages, 10); i++) {
+    nav.innerHTML += `<li class="page-item ${i === page ? 'active' : ''}">
+      <a class="page-link" href="#" onclick="loadCards(${i}); return false">${i}</a></li>`;
+  }
+}
+
+function showGenerateModal() {
+  if (!selectedCatId) { alert('请先选择类别'); return; }
+  document.getElementById('genCatName').value = document.getElementById('selectedCatName').textContent;
+  document.getElementById('genCount').value = '10';
+  document.getElementById('genResult').classList.add('d-none');
+  document.getElementById('genBtn').disabled = false;
+  generatedCsvB64 = null;
+  _genModal().show();
+}
+
+async function generateCards() {
+  const count = parseInt(document.getElementById('genCount').value) || 0;
+  if (count < 1 || count > 1000) { alert('数量须在 1~1000 之间'); return; }
+  document.getElementById('genBtn').disabled = true;
+  document.getElementById('genBtn').textContent = '生成中...';
+
+  const r = await fetch('/api/admin/membership/cards/generate', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ category_id: selectedCatId, count }),
+  });
+  const d = await r.json();
+  document.getElementById('genBtn').textContent = '生成';
+  document.getElementById('genBtn').disabled = false;
+
+  if (d.flag) {
+    generatedCsvB64 = d.csv_base64;
+    generatedFilename = d.csv_filename;
+    document.getElementById('genSuccessMsg').textContent = d.msg + '，批次：' + d.batch_tag;
+    document.getElementById('genResult').classList.remove('d-none');
+    loadCards(1);
+  } else {
+    alert(d.msg);
+  }
+}
+
+function downloadCsv() {
+  if (!generatedCsvB64) return;
+  const bytes = Uint8Array.from(atob(generatedCsvB64), c => c.charCodeAt(0));
+  const blob = new Blob([bytes], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = generatedFilename || 'activation_cards.csv';
+  a.click();
+}
+</script>
+{% endblock %}

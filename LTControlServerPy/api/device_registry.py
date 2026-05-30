@@ -175,3 +175,92 @@ def bind_relay():
         },
     )
 
+
+# 修改时间：2026-05-28  修改原因：WPF本地设备登录后同步到服务器，幂等接口（同一local_device_id只建一个）
+@device_registry_bp.route('/syncLocalDevice', methods=['POST'])
+@jwt_required
+def sync_local_device():
+    """
+    WPF客户端本地设备同步上服务器（幂等）。
+    传入 LocalDeviceId（本地GUID）和 Name。
+    若已存在则直接返回已有的 BusinessDeviceId；否则新建并绑定给当前用户。
+    """
+    data = request.get_json(silent=True) or {}
+    local_device_id = (data.get('LocalDeviceId') or '').strip()
+    name = (data.get('Name') or '').strip()
+    description = (data.get('Description') or '').strip()
+
+    if not local_device_id:
+        return jsonify(Success=False, Message='LocalDeviceId is required'), 400
+    if not name:
+        return jsonify(Success=False, Message='Name is required'), 400
+
+    # 查找是否已经存在
+    existing_device = Device.query.filter_by(local_device_id=local_device_id, is_deleted=False).first()
+    if existing_device:
+        # 确保当前用户有绑定
+        binding = DeviceBinding.query.filter_by(
+            user_id=g.jwt_user_id, device_id=existing_device.id, is_deleted=False
+        ).first()
+        if not binding:
+            # 该设备已被其他用户创建，当前用户无权
+            return jsonify(Success=False, Message='该本地设备ID已被其他账户同步，不可重复绑定'), 403
+        return jsonify(
+            Success=True,
+            Message='already synced',
+            Data={
+                'BusinessDeviceId': existing_device.business_device_id,
+                'Name': existing_device.name,
+                'SourceType': existing_device.source_type,
+                'IsNew': False,
+            },
+        )
+
+    # 新建设备
+    business_device_id = f"wpf-{uuid.uuid4().hex[:20]}"
+    stream_id = f"stream-{uuid.uuid4().hex[:24]}"
+    device = Device(
+        source_type='manual',
+        business_device_id=business_device_id,
+        hardware_id=None,
+        name=name,
+        description=description or f'WPF本地设备 [{local_device_id[:8]}]',
+        is_manual_created=True,
+        is_active=True,
+        local_device_id=local_device_id,
+    )
+    db.session.add(device)
+    db.session.flush()
+
+    binding = DeviceBinding(
+        user_id=g.jwt_user_id,
+        device_id=device.id,
+        binding_source='wpf_sync',
+        is_owner=True,
+        can_view=True,
+        can_measure=True,
+        can_delete=True,
+        can_download=True,
+    )
+    stream_meta = DeviceStreamMeta(
+        device_id=device.id,
+        stream_id=stream_id,
+        first_data_time=None,
+        last_data_time=None,
+        total_packets=0,
+    )
+    db.session.add(binding)
+    db.session.add(stream_meta)
+    db.session.commit()
+
+    return jsonify(
+        Success=True,
+        Message='local device synced',
+        Data={
+            'BusinessDeviceId': business_device_id,
+            'Name': name,
+            'SourceType': 'manual',
+            'IsNew': True,
+        },
+    )
+

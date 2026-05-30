@@ -5,6 +5,8 @@ from flask import Blueprint, jsonify, g, request, Response
 from extensions import db
 from models.device import Device, DeviceBinding, DeviceStreamMeta
 from models.measurement import MeasurementData
+# 修改时间：2026-05-30  修改原因：导入会员模型，上传前校验会员状态
+from models.membership import UserMembership
 from utils import jwt_required
 
 measurement_bp = Blueprint('measurement', __name__)
@@ -40,6 +42,17 @@ def upload():
     device, binding = _user_has_access(business_device_id, g.jwt_user_id)
     if not device:
         return jsonify(Success=False, Message='Device not found or no access'), 403
+
+    # 修改时间：2026-05-30  修改原因：直连上传前检查会员状态；管理员账户豁免检查
+    from models.user import User
+    _u = User.query.get(g.jwt_user_id)
+    if not (_u and _u.is_admin):
+        _mem = UserMembership.query.filter_by(user_id=g.jwt_user_id, is_deleted=False).first()
+        if not _mem or not _mem.is_active:
+            _ever = _mem and _mem.ever_activated
+            msg = ('会员已过期，无法提交数据，请联系管理员续费'
+                   if _ever else '尚未激活会员，无法提交数据，请联系管理员激活会员')
+            return jsonify(Success=False, Message=msg, Code='MEMBERSHIP_EXPIRED' if _ever else 'MEMBERSHIP_REQUIRED'), 403
 
     inserted = 0
     for m in measurements:

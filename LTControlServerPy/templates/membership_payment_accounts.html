@@ -1,0 +1,144 @@
+{% extends "dashboard.html" %}
+{% block page_title %}<span>收款账户管理</span>{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <p class="text-muted mb-0 small">配置微信/支付宝收款账户，用户付款时展示给用户扫码或转账。</p>
+      <button class="btn btn-primary btn-sm" onclick="showAddModal()"><i class="bi bi-plus"></i> 添加账户</button>
+    </div>
+    <table class="table table-hover table-sm">
+      <thead><tr>
+        <th>渠道</th><th>收款人</th><th>账号/手机</th><th>收款码</th><th>备注</th><th>状态</th><th>操作</th>
+      </tr></thead>
+      <tbody id="tableBody">
+        {% for a in accounts %}
+        <tr>
+          <td>
+            {% if a.channel == 'wechat' %}<span class="badge bg-success">微信</span>
+            {% else %}<span class="badge bg-primary">支付宝</span>{% endif %}
+          </td>
+          <td>{{ a.account_name }}</td>
+          <td>{{ a.account_number or '—' }}</td>
+          <td>{% if a.qr_code_url %}<a href="{{ a.qr_code_url }}" target="_blank">查看</a>{% else %}—{% endif %}</td>
+          <td>{{ a.note or '—' }}</td>
+          <td>{% if a.is_active %}<span class="badge badge-active">启用</span>{% else %}<span class="badge badge-disabled">停用</span>{% endif %}</td>
+          <td>
+            <button class="btn btn-outline-secondary btn-sm"
+              data-id="{{ a.id }}" data-channel="{{ a.channel }}"
+              data-account-name="{{ a.account_name | e }}"
+              data-account-number="{{ (a.account_number or '') | e }}"
+              data-qr-code-url="{{ (a.qr_code_url or '') | e }}"
+              data-note="{{ (a.note or '') | e }}"
+              data-is-active="{{ 'true' if a.is_active else 'false' }}"
+              onclick="editAccount(this)">编辑</button>
+            <button class="btn btn-outline-danger btn-sm" onclick="deleteAccount({{ a.id }})">删除</button>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-4">暂无收款账户</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="accountModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="modalTitle">添加收款账户</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="hidden" id="editId">
+        <div class="mb-3">
+          <label class="form-label">渠道 <span class="text-danger">*</span></label>
+          <select id="channel" class="form-select">
+            <option value="wechat">微信</option>
+            <option value="alipay">支付宝</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">收款人姓名 <span class="text-danger">*</span></label>
+          <input type="text" id="accountName" class="form-control" placeholder="如：张三">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">账号/手机号</label>
+          <input type="text" id="accountNumber" class="form-control" placeholder="可选">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">收款码图片URL</label>
+          <input type="url" id="qrCodeUrl" class="form-control" placeholder="https://...">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">备注</label>
+          <textarea id="note" class="form-control" rows="2"></textarea>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="isActive" checked>
+          <label class="form-check-label">启用</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button class="btn btn-primary btn-sm" onclick="saveAccount()">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function _modal() { return bootstrap.Modal.getOrCreateInstance(document.getElementById('accountModal')); }
+
+function showAddModal() {
+  document.getElementById('editId').value = '';
+  document.getElementById('modalTitle').textContent = '添加收款账户';
+  document.getElementById('channel').value = 'wechat';
+  document.getElementById('accountName').value = '';
+  document.getElementById('accountNumber').value = '';
+  document.getElementById('qrCodeUrl').value = '';
+  document.getElementById('note').value = '';
+  document.getElementById('isActive').checked = true;
+  _modal().show();
+}
+
+function editAccount(btn) {
+  const d = btn.dataset;
+  document.getElementById('editId').value = d.id;
+  document.getElementById('modalTitle').textContent = '编辑收款账户';
+  document.getElementById('channel').value = d.channel;
+  document.getElementById('accountName').value = d.accountName || '';
+  document.getElementById('accountNumber').value = d.accountNumber || '';
+  document.getElementById('qrCodeUrl').value = d.qrCodeUrl || '';
+  document.getElementById('note').value = d.note || '';
+  document.getElementById('isActive').checked = d.isActive === 'true';
+  _modal().show();
+}
+
+async function saveAccount() {
+  const payload = {
+    id: document.getElementById('editId').value || null,
+    channel: document.getElementById('channel').value,
+    account_name: document.getElementById('accountName').value.trim(),
+    account_number: document.getElementById('accountNumber').value.trim(),
+    qr_code_url: document.getElementById('qrCodeUrl').value.trim(),
+    note: document.getElementById('note').value.trim(),
+    is_active: document.getElementById('isActive').checked,
+  };
+  const r = await fetch('/api/admin/membership/payment-accounts', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
+  });
+  const d = await r.json();
+  if (d.flag) { _modal().hide(); location.reload(); }
+  else alert(d.msg);
+}
+
+async function deleteAccount(id) {
+  if (!confirm('确认删除该收款账户？')) return;
+  const r = await fetch(`/api/admin/membership/payment-accounts/${id}`, { method: 'DELETE' });
+  const d = await r.json();
+  if (d.flag) location.reload();
+  else alert(d.msg);
+}
+</script>
+{% endblock %}

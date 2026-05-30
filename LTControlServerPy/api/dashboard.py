@@ -1,10 +1,10 @@
 import json
 import time
 from datetime import datetime, timezone
-from flask import Blueprint, jsonify, g, request, render_template, render_template_string, Response, stream_with_context
+from flask import Blueprint, jsonify, g, request, render_template, render_template_string, Response, current_app
 from models.device import DeviceBinding, DeviceStreamMeta, Device, RelayIngressRecord
 from utils import jwt_required
-# 修改时间：2026-05-27  修改原因：引入协议解析器，让看板显示解析后的测量值
+# 修改时间：2026-05-27  修改原因：引入协议解析器，看板显示解析后的测量值
 from gateway_ingest.parser import parse_measurement
 
 dashboard_bp = Blueprint('dashboard', __name__)
@@ -34,8 +34,8 @@ def stream_overview():
 
 @dashboard_bp.route('/board', methods=['GET'])
 def dashboard_board():
-    # 修改时间：2026-05-27  修改原因：大幅改进看板UI，显示解析后测量值、实时统计卡片、彩色状态
-    title = request.args.get('title', 'MeterHelper 数据看板')
+    # 淇敼鏃堕棿锛?026-05-27  淇敼鍘熷洜锛氬ぇ骞呮敼杩涚湅鏉縐I锛屾樉绀鸿В鏋愬悗娴嬮噺鍊笺€佸疄鏃剁粺璁″崱鐗囥€佸僵鑹茬姸鎬?
+    title = request.args.get('title', 'MeterHelper 鏁版嵁鐪嬫澘')
     html = r"""
 <!DOCTYPE html>
 <html>
@@ -86,42 +86,42 @@ def dashboard_board():
 </head>
 <body>
   <div class="topbar">
-    <h1>⚡ {{ title }}</h1>
-    <span class="meta"><span id="conn-dot"></span><span id="conn-txt">连接中…</span></span>
+    <h1>鈿?{{ title }}</h1>
+    <span class="meta"><span id="conn-dot"></span><span id="conn-txt">杩炴帴涓€?/span></span>
   </div>
   <div class="container">
     <div class="stat-row">
       <div class="stat-card">
-        <div class="label">设备总数</div>
+        <div class="label">璁惧鎬绘暟</div>
         <div class="value green" id="s-devices">-</div>
       </div>
       <div class="stat-card">
-        <div class="label">数据包总数</div>
+        <div class="label">鏁版嵁鍖呮€绘暟</div>
         <div class="value" id="s-records">-</div>
       </div>
       <div class="stat-card">
-        <div class="label">成功解析</div>
+        <div class="label">鎴愬姛瑙ｆ瀽</div>
         <div class="value green" id="s-parsed">-</div>
       </div>
       <div class="stat-card">
-        <div class="label">服务器时间</div>
+        <div class="label">鏈嶅姟鍣ㄦ椂闂?/div>
         <div class="value amber" style="font-size:16px;" id="s-time">-</div>
       </div>
     </div>
 
     <div class="section">
-      <h2>最近数据包（实时刷新）</h2>
+      <h2>鏈€杩戞暟鎹寘锛堝疄鏃跺埛鏂帮級</h2>
       <table>
         <thead>
           <tr>
-            <th>接收时间</th>
-            <th>硬件ID</th>
-            <th>设备ID</th>
-            <th>测量值</th>
-            <th>设备码</th>
-            <th>单位码</th>
-            <th>状态</th>
-            <th>原始HEX</th>
+            <th>鎺ユ敹鏃堕棿</th>
+            <th>纭欢ID</th>
+            <th>璁惧ID</th>
+            <th>娴嬮噺鍊?/th>
+            <th>璁惧鐮?/th>
+            <th>鍗曚綅鐮?/th>
+            <th>鐘舵€?/th>
+            <th>鍘熷HEX</th>
           </tr>
         </thead>
         <tbody id="rows"></tbody>
@@ -159,8 +159,8 @@ def dashboard_board():
         const devCode = r.deviceCode != null ? '0x' + r.deviceCode.toString(16).toUpperCase().padStart(2,'0') : '-';
         const unitCode = r.unitCode != null ? '0x' + r.unitCode.toString(16).toUpperCase().padStart(2,'0') : '-';
         const badge = r.parseOk
-          ? '<span class="badge badge-ok">✓ 解析成功</span>'
-          : '<span class="badge badge-fail">✗ 解析失败</span>';
+          ? '<span class="badge badge-ok">鉁?瑙ｆ瀽鎴愬姛</span>'
+          : '<span class="badge badge-fail">鉁?瑙ｆ瀽澶辫触</span>';
         return `<tr>
           <td class="ts-cell">${fmtTime(r.recvTime)}</td>
           <td class="hw-cell">${esc(r.hardwareId)}</td>
@@ -172,7 +172,7 @@ def dashboard_board():
           <td class="mono" style="font-size:11px;color:#64748b;">${esc(r.payloadHex)}</td>
         </tr>`;
       }).join('');
-      document.getElementById('rows').innerHTML = html || `<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:24px;">暂无数据</td></tr>`;
+      document.getElementById('rows').innerHTML = html || `<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:24px;">鏆傛棤鏁版嵁</td></tr>`;
     }
 
     const dot = document.getElementById('conn-dot');
@@ -180,14 +180,14 @@ def dashboard_board():
     const evt = new EventSource('/api/dashboard/stream');
     evt.onopen = function() {
       dot.classList.add('live');
-      txt.textContent = '实时连接';
+      txt.textContent = '瀹炴椂杩炴帴';
     };
     evt.onmessage = function(e) {
       try { render(JSON.parse(e.data)); } catch(err) { console.error('parse failed', err); }
     };
     evt.onerror = function() {
       dot.classList.remove('live');
-      txt.textContent = '重连中…';
+      txt.textContent = '閲嶈繛涓€?;
     };
   </script>
 </body>
@@ -243,7 +243,7 @@ def _get_summary():
 
 
 def _get_latest_rows(limit: int):
-    # 修改时间：2026-05-27  修改原因：增加解析后的测量值字段（showValue/deviceCode/unitCode）
+    # 淇敼鏃堕棿锛?026-05-27  淇敼鍘熷洜锛氬鍔犺В鏋愬悗鐨勬祴閲忓€煎瓧娈碉紙showValue/deviceCode/unitCode锛?
     rows = (
         RelayIngressRecord.query.filter_by(is_deleted=False)
         .order_by(RelayIngressRecord.recv_time.desc())
@@ -255,7 +255,7 @@ def _get_latest_rows(limit: int):
         business_device_id = None
         if row.device:
             business_device_id = row.device.business_device_id
-        # 尝试在线解析测量值
+        # 灏濊瘯鍦ㄧ嚎瑙ｆ瀽娴嬮噺鍊?
         show_value  = None
         device_code = None
         unit_code   = None
@@ -300,8 +300,7 @@ def dashboard_payment_page():
     return render_template('dashboard_payment.html')
 
 
-# 修改时间：2026-05-28  修改原因：新增登录页、多设备总览页和用户专属SSE流
-
+# 淇敼鏃堕棿锛?026-05-28  淇敼鍘熷洜锛氭柊澧炵櫥褰曢〉銆佸璁惧鎬昏椤靛拰鐢ㄦ埛涓撳睘SSE娴?
 @dashboard_bp.route('/login', methods=['GET'])
 def dashboard_login_page():
     return render_template('dashboard_login.html')
@@ -312,69 +311,285 @@ def dashboard_overview_page():
     return render_template('dashboard_overview.html')
 
 
+# 修改时间：2026-05-28  修改原因：新增WPF内嵌看板页，用于直接嵌入到WPF应用中
+@dashboard_bp.route('/wpf', methods=['GET'])
+def dashboard_wpf_page():
+    """WPF embedded dashboard: validates token and shows user device data in real time."""
+    token = request.args.get('token', '').strip()
+
+    user_name = None
+    user_code = None
+    auth_error = None
+    if not token:
+        auth_error = 'not_logged_in'
+    else:
+        try:
+            from utils import decode_jwt
+            import jwt as _jwt
+            payload = decode_jwt(token)
+            user_name = payload.get('name') or payload.get('code') or '用户'
+            user_code = payload.get('code') or ''
+        except _jwt.ExpiredSignatureError:
+            # 修改时间：2026-05-29  修改原因：区分 token 过期和 token 无效两种情况
+            auth_error = 'token_expired'
+            token = ''
+        except Exception:
+            auth_error = 'token_invalid'
+            token = ''
+
+    if auth_error:
+        if auth_error == 'not_logged_in':
+            msg = '请先登录账号'
+            hint = '请在应用中登录账号后查看服务器看板'
+        elif auth_error == 'token_expired':
+            msg = '登录已过期，请重新登录'
+            hint = '登录信息已超时（60分钟），请在应用中重新登录后查看服务器看板'
+        else:
+            msg = '登录状态异常，请重新登录'
+            hint = '请在应用中重新登录后查看服务器看板'
+        not_logged_html = (
+            '<!DOCTYPE html>'
+            '<html lang="zh-CN"><head><meta charset="utf-8"/>'
+            '<style>'
+            'body{font-family:"Segoe UI",Arial,sans-serif;background:#f8fafc;'
+            'display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;}'
+            '.box{text-align:center;color:#64748b;}'
+            '.icon{font-size:48px;margin-bottom:16px;}'
+            '.msg{font-size:15px;}'
+            '.hint{font-size:12px;margin-top:8px;color:#94a3b8;}'
+            '</style></head>'
+            '<body><div class="box">'
+            '<div class="icon">&#128274;</div>'
+            f'<div class="msg">{msg}</div>'
+            f'<div class="hint">{hint}</div>'
+            '</div></body></html>'
+        )
+        return not_logged_html, 200, {'Content-Type': 'text/html; charset=utf-8'}
+
+    wpf_html = """<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>设备看板</title>
+  <style>
+    :root {
+      --bg: #f8fafc; --card: #ffffff; --border: #e2e8f0;
+      --accent: #2563eb; --success: #22c55e; --warn: #f59e0b;
+      --error: #ef4444; --text: #1e293b; --muted: #64748b;
+      --mono: 'Consolas','Courier New',monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI',Arial,sans-serif; background: var(--bg);
+           color: var(--text); min-height: 100vh; padding: 12px 16px; }
+    .userbar { display:flex; align-items:center; gap:8px; margin-bottom:12px;
+               padding:8px 12px; background:var(--card); border:1px solid var(--border);
+               border-radius:8px; }
+    .avatar { width:28px; height:28px; border-radius:50%; background:var(--accent);
+              color:#fff; font-size:13px; font-weight:700;
+              display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .user-name { font-size:13px; font-weight:600; }
+    .user-code { font-size:11px; color:var(--muted); margin-left:4px; }
+    .conn-area { margin-left:auto; display:flex; align-items:center; gap:6px; }
+    .dot { width:8px; height:8px; border-radius:50%; background:var(--warn); }
+    .dot.live { background:var(--success); }
+    .status-txt { font-size:11px; color:var(--muted); }
+    .stat-row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+    .stat-card { flex:1; min-width:110px; background:var(--card);
+                 border:1px solid var(--border); border-radius:8px; padding:10px 14px; }
+    .stat-card .label { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+    .stat-card .val { font-size:20px; font-weight:700; color:var(--accent); margin-top:2px; }
+    .device-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; }
+    .dev-card { background:var(--card); border:1px solid var(--border); border-radius:8px;
+                padding:12px 14px; position:relative; }
+    .dev-card .dev-name { font-size:14px; font-weight:600; margin-bottom:3px;
+                          white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-right:54px; }
+    .dev-card .dev-id { font-size:11px; color:var(--muted); font-family:var(--mono); margin-bottom:10px; }
+    .dev-card .dev-value { font-size:24px; font-weight:700; color:var(--accent); margin-bottom:4px; }
+    .dev-card .dev-meta { font-size:11px; color:var(--muted); }
+    .badge { display:inline-block; padding:2px 7px; border-radius:4px; font-size:10px;
+             font-weight:700; position:absolute; top:10px; right:10px; }
+    .badge.online  { background:#dcfce7; color:#15803d; }
+    .badge.offline { background:#f1f5f9; color:#94a3b8; }
+    .empty { text-align:center; padding:60px 0; color:var(--muted); font-size:14px; }
+    .auth-err { display:none; text-align:center; padding:60px 0; color:var(--error); font-size:14px; }
+  </style>
+</head>
+<body>
+  <div class="userbar">
+    <div class="avatar" id="av">{{ user_init }}</div>
+    <span class="user-name">{{ user_name }}</span>
+    <span class="user-code">{{ user_code }}</span>
+    <div class="conn-area">
+      <div class="dot" id="dot"></div>
+      <span class="status-txt" id="status-txt">连接中...</span>
+    </div>
+  </div>
+  <div class="stat-row">
+    <div class="stat-card"><div class="label">设备总数</div><div class="val" id="s-total">-</div></div>
+    <div class="stat-card"><div class="label">在线设备</div><div class="val" style="color:var(--success)" id="s-online">-</div></div>
+    <div class="stat-card"><div class="label">服务器时间</div><div class="val" style="font-size:13px;color:var(--warn)" id="s-time">-</div></div>
+  </div>
+  <div class="device-grid" id="grid"></div>
+  <div class="empty" id="empty" style="display:none">暂无设备数据，请先点击"同步本地设备到服务器"</div>
+  <div class="auth-err" id="auth-err">&#128274; 登录已失效，请重新登录</div>
+
+  <script>
+    const TOKEN = '{{ token }}';
+    const dot = document.getElementById('dot');
+    const statusTxt = document.getElementById('status-txt');
+
+    function esc(v) {
+      if (v == null) return '-';
+      return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+    function fmtTime(iso) {
+      if (!iso) return '-';
+      try {
+        const d = new Date(iso);
+        return d.toLocaleDateString('zh-CN',{month:'2-digit',day:'2-digit'}) + ' ' +
+               d.toLocaleTimeString('zh-CN',{hour12:false});
+      } catch(e) { return iso; }
+    }
+
+    function showAuthError() {
+      document.getElementById('grid').style.display  = 'none';
+      document.getElementById('empty').style.display = 'none';
+      document.getElementById('auth-err').style.display = '';
+      dot.classList.remove('live');
+      statusTxt.textContent = '未连接';
+    }
+
+    function render(data) {
+      const devices = data.devices || [];
+      document.getElementById('s-total').textContent  = devices.length;
+      document.getElementById('s-online').textContent = devices.filter(d => d.isOnline).length;
+      document.getElementById('s-time').textContent   = fmtTime(data.serverTime);
+      const grid = document.getElementById('grid');
+      const empty = document.getElementById('empty');
+      if (devices.length === 0) {
+        grid.style.display  = 'none';
+        empty.style.display = '';
+        return;
+      }
+      grid.style.display  = '';
+      empty.style.display = 'none';
+      grid.innerHTML = devices.map(d => {
+        const badge = d.isOnline
+          ? '<span class="badge online">在线</span>'
+          : '<span class="badge offline">离线</span>';
+        const val = d.showValue
+          ? `<div class="dev-value">${esc(d.showValue)}</div>`
+          : `<div class="dev-value" style="color:var(--muted);font-size:16px;">暂无数据</div>`;
+        return `<div class="dev-card">${badge}
+          <div class="dev-name">${esc(d.name)}</div>
+          <div class="dev-id">${esc(d.businessDeviceId)}</div>
+          ${val}
+          <div class="dev-meta">最后数据：${fmtTime(d.lastDataTime)} &middot; 包数：${esc(d.totalPackets)}</div>
+        </div>`;
+      }).join('');
+    }
+
+    // 修改时间：2026-05-29  修改原因：去掉 HEAD 预检请求，直接建立 EventSource 连接
+    //   HEAD 请求依赖 @jwt_required 返回 401，但 EventSource 本身无法处理 HTTP 401，
+    //   改为直接连接，通过服务端在数据中嵌入 auth_error 字段通知认证失败
+    function startSSE() {
+      const es = new EventSource(`/api/dashboard/userstream?token=${encodeURIComponent(TOKEN)}`);
+      es.onopen = () => {
+        dot.classList.add('live');
+        statusTxt.textContent = '实时连接';
+      };
+      es.onmessage = e => {
+        try {
+          const msg = JSON.parse(e.data);
+          if (msg.auth_error) { showAuthError(); es.close(); return; }
+          render(msg);
+        } catch(err) {}
+      };
+      es.onerror = () => {
+        dot.classList.remove('live');
+        statusTxt.textContent = '重连中...';
+      };
+    }
+    startSSE();
+  </script>
+</body>
+</html>"""
+    user_init = (user_name[0] if user_name else 'U').upper()
+    return render_template_string(wpf_html, token=token,
+                                  user_name=user_name, user_code=user_code,
+                                  user_init=user_init)
+
+
+# 修改时间：2026-05-29  修改原因：用 app.app_context() 替换 stream_with_context，
+#   避免 Flask 3.x 中请求上下文在视图函数返回后被销毁导致 SSE 生成器无法访问数据库的问题
 @dashboard_bp.route('/userstream', methods=['GET'])
 @jwt_required
 def user_stream():
-    """用户专属SSE流：只推送该用户绑定设备的实时数据。"""
-    user_id = g.jwt_user_id  # 在流开始前捕获，避免 g 在生成器中失效
+    user_id = g.jwt_user_id
+    app = current_app._get_current_object()
 
-    @stream_with_context
     def event_stream():
-        while True:
-            try:
-                bindings = DeviceBinding.query.filter_by(
-                    user_id=user_id, is_deleted=False
-                ).all()
-                now = datetime.now(timezone.utc)
-                devices = []
-                for binding in bindings:
-                    device = binding.device
-                    if not device or device.is_deleted:
-                        continue
-                    stream_meta = DeviceStreamMeta.query.filter_by(
-                        device_id=device.id, is_deleted=False
-                    ).first()
-                    latest_record = (
-                        RelayIngressRecord.query
-                        .filter_by(device_id=device.id, is_deleted=False)
-                        .order_by(RelayIngressRecord.recv_time.desc())
-                        .first()
-                    )
-                    show_value = None
-                    last_data_time = stream_meta.last_data_time if stream_meta else None
-                    if latest_record:
-                        if not last_data_time:
-                            last_data_time = latest_record.recv_time
-                        if latest_record.parse_ok and latest_record.payload_hex:
-                            m, _ = parse_measurement(latest_record.payload_hex)
-                            if m:
-                                show_value = m.show_value
-                    # 统一时区
-                    if last_data_time and last_data_time.tzinfo is None:
-                        last_data_time = last_data_time.replace(tzinfo=timezone.utc)
-                    is_online = bool(
-                        last_data_time and
-                        (now - last_data_time).total_seconds() < 60
-                    )
-                    devices.append({
-                        'businessDeviceId': device.business_device_id,
-                        'name': device.name,
-                        'hardwareId': device.hardware_id,
-                        'sourceType': device.source_type,
-                        'isOnline': is_online,
-                        'lastDataTime': last_data_time.isoformat() if last_data_time else None,
-                        'showValue': show_value,
-                        'totalPackets': stream_meta.total_packets if stream_meta else 0,
-                    })
-                data = {
-                    'devices': devices,
-                    'serverTime': now.isoformat(),
-                    'userId': user_id,
-                }
-                yield f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
-            except Exception:
-                pass
-            time.sleep(2)
+        with app.app_context():
+            while True:
+                try:
+                    bindings = DeviceBinding.query.filter_by(
+                        user_id=user_id, is_deleted=False
+                    ).all()
+                    now = datetime.now(timezone.utc)
+                    devices = []
+                    for binding in bindings:
+                        device = binding.device
+                        if not device or device.is_deleted:
+                            continue
+                        stream_meta = DeviceStreamMeta.query.filter_by(
+                            device_id=device.id, is_deleted=False
+                        ).first()
+                        latest_record = (
+                            RelayIngressRecord.query
+                            .filter_by(device_id=device.id, is_deleted=False)
+                            .order_by(RelayIngressRecord.recv_time.desc())
+                            .first()
+                        )
+                        show_value = None
+                        last_data_time = stream_meta.last_data_time if stream_meta else None
+                        if latest_record:
+                            if not last_data_time:
+                                last_data_time = latest_record.recv_time
+                            if latest_record.parse_ok and latest_record.payload_hex:
+                                try:
+                                    m, _ = parse_measurement(latest_record.payload_hex)
+                                    if m:
+                                        show_value = m.show_value
+                                except Exception:
+                                    pass
+                        # 统一时区
+                        if last_data_time and last_data_time.tzinfo is None:
+                            last_data_time = last_data_time.replace(tzinfo=timezone.utc)
+                        is_online = bool(
+                            last_data_time and
+                            (now - last_data_time).total_seconds() < 60
+                        )
+                        devices.append({
+                            'businessDeviceId': device.business_device_id,
+                            'name': device.name,
+                            'hardwareId': device.hardware_id,
+                            'sourceType': device.source_type,
+                            'isOnline': is_online,
+                            'lastDataTime': last_data_time.isoformat() if last_data_time else None,
+                            'showValue': show_value,
+                            'totalPackets': stream_meta.total_packets if stream_meta else 0,
+                        })
+                    data = {
+                        'devices': devices,
+                        'serverTime': now.isoformat(),
+                        'userId': user_id,
+                    }
+                    yield f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
+                except Exception:
+                    # 出错时发送心跳保持连接，下次循环重试
+                    yield ": retry\n\n"
+                time.sleep(2)
 
     return Response(
         event_stream(),

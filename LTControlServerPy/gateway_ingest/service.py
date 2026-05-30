@@ -3,6 +3,8 @@ import threading
 from extensions import db
 from models.device import Device, DeviceBinding, DeviceStreamMeta, RelayIngressRecord
 from models.measurement import MeasurementData
+# 修改时间：2026-05-30  修改原因：导入会员模型，用于上传前检查会员状态
+from models.membership import UserMembership
 from .parser import parse_payload_hex, parse_measurement
 from .security import verify_signature
 
@@ -31,6 +33,21 @@ class RelayIngestService:
         binding_exists = DeviceBinding.query.filter_by(device_id=device.id, is_deleted=False).first()
         if not binding_exists:
             return False, 'device not bound to any user account', None
+
+        # 修改时间：2026-05-30  修改原因：检查设备归属用户的会员状态，未激活或已过期则拒绝上传
+        owner_binding = DeviceBinding.query.filter_by(
+            device_id=device.id, is_owner=True, is_deleted=False
+        ).first()
+        if owner_binding:
+            membership = UserMembership.query.filter_by(
+                user_id=owner_binding.user_id, is_deleted=False
+            ).first()
+            if not membership or not membership.is_active:
+                ever_activated = membership and membership.ever_activated
+                if ever_activated:
+                    return False, '会员已过期，无法提交数据，请前往服务器续费激活', None
+                else:
+                    return False, '尚未激活会员，无法提交数据，请前往服务器激活会员', None
 
         record = RelayIngressRecord(
             hardware_id=hardware_id,

@@ -119,6 +119,20 @@ public partial class MainView : UserControl
     {
         try
         {
+            // 连续点击 10 次（10秒内）触发服务器设置
+            var now = DateTime.Now;
+            if ((now - _lastMainBtnClick).TotalSeconds > 10)
+                _mainBtnClickCount = 0;
+            _lastMainBtnClick = now;
+            _mainBtnClickCount++;
+            if (_mainBtnClickCount >= 10)
+            {
+                _mainBtnClickCount = 0;
+                var win = new ServerSettingsWindow { Owner = MainWindow.Instance };
+                win.ShowDialog();
+                return;
+            }
+
             ShowPanel("main");
         }
         catch (Exception ex)

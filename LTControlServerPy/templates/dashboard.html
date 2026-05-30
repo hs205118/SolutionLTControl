@@ -1,31 +1,80 @@
 {% extends "base.html" %}
+{% block extra_css %}
+<style>
+/* 修改时间：2026-05-30  修改原因：左侧导航添加可折叠功能 */
+.nav-group-toggle {
+    background: none; border: none; width: 100%; text-align: left;
+    color: #7f8c8d; padding: 12px 20px 5px; font-size: .75em;
+    text-transform: uppercase; letter-spacing: 1px;
+    display: flex; align-items: center; cursor: pointer;
+    transition: color .15s;
+}
+.nav-group-toggle:hover { color: #bdc3c7; }
+.nav-group-toggle .toggle-icon { margin-left: auto; transition: transform .2s; font-size: .85em; }
+.nav-group-toggle[aria-expanded="true"] .toggle-icon { transform: rotate(180deg); }
+.nav-group-content .nav-link { padding-left: 28px; }
+</style>
+{% endblock %}
 {% block body %}
 <div class="sidebar">
     <div class="brand"><i class="bi bi-gear-wide-connected"></i> Meter Helper</div>
     {% if current_user.is_admin %}
-    <div class="nav-section" data-zh="用户管理" data-en="Users">用户管理</div>
-    <a class="nav-link" href="{{ url_for('admin.user_list') }}"><i class="bi bi-people"></i> <span data-zh="用户管理" data-en="User Management">用户管理</span></a>
-    <div class="nav-section" data-zh="配置管理" data-en="Configuration">配置管理</div>
-    <a class="nav-link" href="{{ url_for('admin.privacy_config_page') }}"><i class="bi bi-shield-check"></i> <span data-zh="隐私升级" data-en="Privacy Upgrade">隐私升级</span></a>
-    <a class="nav-link" href="{{ url_for('admin.language_list') }}"><i class="bi bi-translate"></i> <span data-zh="语言管理" data-en="Languages">语言管理</span></a>
-    <a class="nav-link" href="{{ url_for('admin.config_list') }}"><i class="bi bi-file-earmark-code"></i> <span data-zh="配置管理" data-en="Configs">配置管理</span></a>
-    <div class="nav-section" data-zh="日志文件" data-en="Logs">日志文件</div>
-    <a class="nav-link" href="{{ url_for('admin.error_log_list') }}"><i class="bi bi-journal-text"></i> <span data-zh="日志文件" data-en="Error Logs">日志文件</span></a>
-    <div class="nav-section" data-zh="系统设置" data-en="System">系统设置</div>
-    <a class="nav-link" href="{{ url_for('admin.system_settings_page') }}"><i class="bi bi-envelope-at"></i> <span data-zh="邮箱设置" data-en="Email Settings">邮箱设置</span></a>
+    <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-users" aria-expanded="false">
+        <span data-zh="用户管理" data-en="Users">用户管理</span><i class="bi bi-chevron-down toggle-icon"></i>
+    </button>
+    <div class="collapse nav-group-content" id="nav-users">
+        <a class="nav-link" href="{{ url_for('admin.user_list') }}"><i class="bi bi-people"></i> <span data-zh="用户管理" data-en="User Management">用户管理</span></a>
+    </div>
+    <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-membership" aria-expanded="false">
+        <span data-zh="会员管理" data-en="Membership">会员管理</span><i class="bi bi-chevron-down toggle-icon"></i>
+    </button>
+    <div class="collapse nav-group-content" id="nav-membership">
+        <a class="nav-link" href="{{ url_for('admin.membership_records') }}"><i class="bi bi-person-check"></i> <span data-zh="激活记录" data-en="Activation Records">激活记录</span></a>
+        <a class="nav-link" href="{{ url_for('admin.membership_cards') }}"><i class="bi bi-credit-card-2-front"></i> <span data-zh="激活卡管理" data-en="Activation Cards">激活卡管理</span></a>
+        <a class="nav-link" href="{{ url_for('admin.membership_plans') }}"><i class="bi bi-tags"></i> <span data-zh="会员套餐" data-en="Membership Plans">会员套餐</span></a>
+        <a class="nav-link" href="{{ url_for('admin.membership_payment_accounts') }}"><i class="bi bi-wallet2"></i> <span data-zh="收款账户" data-en="Payment Accounts">收款账户</span></a>
+    </div>
+    <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-config" aria-expanded="false">
+        <span data-zh="配置管理" data-en="Configuration">配置管理</span><i class="bi bi-chevron-down toggle-icon"></i>
+    </button>
+    <div class="collapse nav-group-content" id="nav-config">
+        <a class="nav-link" href="{{ url_for('admin.privacy_config_page') }}"><i class="bi bi-shield-check"></i> <span data-zh="隐私升级" data-en="Privacy Upgrade">隐私升级</span></a>
+        <a class="nav-link" href="{{ url_for('admin.language_list') }}"><i class="bi bi-translate"></i> <span data-zh="语言管理" data-en="Languages">语言管理</span></a>
+        <a class="nav-link" href="{{ url_for('admin.config_list') }}"><i class="bi bi-file-earmark-code"></i> <span data-zh="配置管理" data-en="Configs">配置管理</span></a>
+    </div>
+    <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-logs" aria-expanded="false">
+        <span data-zh="日志文件" data-en="Logs">日志文件</span><i class="bi bi-chevron-down toggle-icon"></i>
+    </button>
+    <div class="collapse nav-group-content" id="nav-logs">
+        <a class="nav-link" href="{{ url_for('admin.error_log_list') }}"><i class="bi bi-journal-text"></i> <span data-zh="日志文件" data-en="Error Logs">日志文件</span></a>
+    </div>
+    <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-system" aria-expanded="false">
+        <span data-zh="系统设置" data-en="System">系统设置</span><i class="bi bi-chevron-down toggle-icon"></i>
+    </button>
+    <div class="collapse nav-group-content" id="nav-system">
+        <a class="nav-link" href="{{ url_for('admin.system_settings_page') }}"><i class="bi bi-envelope-at"></i> <span data-zh="邮箱设置" data-en="Email Settings">邮箱设置</span></a>
+    </div>
     {% endif %}
-    <div class="nav-section" data-zh="密码管理" data-en="Password">密码管理</div>
-    <a class="nav-link" href="{{ url_for('admin.change_password_page') }}"><i class="bi bi-key"></i> <span data-zh="修改密码" data-en="Change Password">修改密码</span></a>
-    <div class="nav-section" data-zh="用户数据" data-en="User Data">用户数据</div>
-    <a class="nav-link" href="{{ url_for('admin.collection_records_page') }}"><i class="bi bi-database"></i> <span data-zh="采集记录" data-en="Collection Records">采集记录</span></a>
-    <a class="nav-link" href="{{ url_for('admin.inspection_records_page') }}"><i class="bi bi-clipboard-check"></i> <span data-zh="巡检记录" data-en="Inspection Records">巡检记录</span></a>
-    <!-- 修改时间：2026-05-28  修改原因：设备管理对所有用户开放；新增共享邀请入口 -->
-    <a class="nav-link" href="{{ url_for('admin.monitor_board_page') }}"><i class="bi bi-broadcast"></i> <span data-zh="监听看板" data-en="Live Board">监听看板</span></a>
-    <a class="nav-link" href="{{ url_for('admin.device_bindings_page') }}"><i class="bi bi-hdd-network"></i> <span data-zh="设备管理" data-en="Device Management">设备管理</span></a>
-    <a class="nav-link" href="{{ url_for('admin.share_invitations_page') }}" id="shareInviteLink">
-      <i class="bi bi-envelope"></i> <span data-zh="共享邀请" data-en="Share Invitations">共享邀请</span>
-      <span class="badge bg-danger ms-1 d-none" id="inviteBadge">0</span>
-    </a>
+    <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-password" aria-expanded="false">
+        <span data-zh="密码管理" data-en="Password">密码管理</span><i class="bi bi-chevron-down toggle-icon"></i>
+    </button>
+    <div class="collapse nav-group-content" id="nav-password">
+        <a class="nav-link" href="{{ url_for('admin.change_password_page') }}"><i class="bi bi-key"></i> <span data-zh="修改密码" data-en="Change Password">修改密码</span></a>
+    </div>
+    <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-userdata" aria-expanded="false">
+        <span data-zh="用户数据" data-en="User Data">用户数据</span><i class="bi bi-chevron-down toggle-icon"></i>
+    </button>
+    <div class="collapse nav-group-content" id="nav-userdata">
+        <a class="nav-link" href="{{ url_for('admin.collection_records_page') }}"><i class="bi bi-database"></i> <span data-zh="采集记录" data-en="Collection Records">采集记录</span></a>
+        <a class="nav-link" href="{{ url_for('admin.inspection_records_page') }}"><i class="bi bi-clipboard-check"></i> <span data-zh="巡检记录" data-en="Inspection Records">巡检记录</span></a>
+        <!-- 修改时间：2026-05-28  修改原因：设备管理对所有用户开放；新增共享邀请入口 -->
+        <a class="nav-link" href="{{ url_for('admin.monitor_board_page') }}"><i class="bi bi-broadcast"></i> <span data-zh="监听看板" data-en="Live Board">监听看板</span></a>
+        <a class="nav-link" href="{{ url_for('admin.device_bindings_page') }}"><i class="bi bi-hdd-network"></i> <span data-zh="设备管理" data-en="Device Management">设备管理</span></a>
+        <a class="nav-link" href="{{ url_for('admin.share_invitations_page') }}" id="shareInviteLink">
+          <i class="bi bi-envelope"></i> <span data-zh="共享邀请" data-en="Share Invitations">共享邀请</span>
+          <span class="badge bg-danger ms-1 d-none" id="inviteBadge">0</span>
+        </a>
+    </div>
 </div>
 <div class="main">
     <div class="topbar">
@@ -69,9 +118,21 @@
     {% endblock %}
 </div>
 <script>
-// Sidebar active link
+// 修改时间：2026-05-30  修改原因：可折叠侧边栏 — 自动展开包含当前页链接的组
 document.querySelectorAll('.sidebar .nav-link').forEach(link => {
-    if (link.href === window.location.href) link.classList.add('active');
+    const linkPath = new URL(link.href, location.origin).pathname;
+    if (linkPath === location.pathname) {
+        link.classList.add('active');
+        const group = link.closest('.nav-group-content');
+        if (group) {
+            group.classList.add('show');
+            const toggle = document.querySelector('[data-bs-target="#' + group.id + '"]');
+            if (toggle) {
+                toggle.classList.remove('collapsed');
+                toggle.setAttribute('aria-expanded', 'true');
+            }
+        }
+    }
 });
 
 // Admin panel language switching - global function
