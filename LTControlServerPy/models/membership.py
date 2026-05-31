@@ -12,13 +12,53 @@ class PaymentAccount(BaseModel):
     channel = db.Column(db.String(20), nullable=False)          # wechat / alipay
     account_name = db.Column(db.String(100), nullable=False)    # 收款人姓名
     account_number = db.Column(db.String(100), nullable=True)   # 账号/手机号
-    qr_code_url = db.Column(db.String(500), nullable=True)      # 收款码图片URL
+    # 修改时间：2026-05-31  修改原因：收款配置从“收款码URL”升级为“商户参数+回调验签”
+    qr_code_url = db.Column(db.String(500), nullable=True)      # 兼容历史字段，不再用于自动到账
+    merchant_id = db.Column(db.String(64), nullable=True)       # 微信: mchid；支付宝: 可存 seller_id
+    app_id = db.Column(db.String(64), nullable=True)            # 微信/支付宝 app_id
+    notify_url = db.Column(db.String(500), nullable=True)       # 支付平台回调地址
+    gateway_url = db.Column(db.String(500), nullable=True)      # 支付网关（支付宝可配置）
+    cert_serial_no = db.Column(db.String(64), nullable=True)    # 微信商户证书序列号
+    api_v3_key = db.Column(db.String(64), nullable=True)        # 微信 APIv3 密钥（32字节）
+    merchant_private_key_pem = db.Column(db.Text, nullable=True)      # 商户私钥 PEM
+    platform_public_key_pem = db.Column(db.Text, nullable=True)       # 平台公钥/证书 PEM
     note = db.Column(db.String(500), nullable=True)             # 备注
     is_active = db.Column(db.Boolean, default=True, nullable=False)
 
     @property
     def channel_name(self):
         return {'wechat': '微信', 'alipay': '支付宝'}.get(self.channel, self.channel)
+
+    def required_fields(self):
+        if self.channel == 'wechat':
+            return [
+                'merchant_id', 'app_id', 'notify_url', 'cert_serial_no',
+                'api_v3_key', 'merchant_private_key_pem', 'platform_public_key_pem',
+            ]
+        if self.channel == 'alipay':
+            return ['app_id', 'notify_url', 'merchant_private_key_pem', 'platform_public_key_pem']
+        return []
+
+    @property
+    def missing_required_fields(self):
+        missing = []
+        for f in self.required_fields():
+            v = getattr(self, f, None)
+            if not v or not str(v).strip():
+                missing.append(f)
+        api_v3_key = (self.api_v3_key or '').strip()
+        if (
+            self.channel == 'wechat'
+            and api_v3_key
+            and (not api_v3_key.startswith('enc:v1:'))
+            and len(api_v3_key) != 32
+        ):
+            missing.append('api_v3_key(length=32)')
+        return missing
+
+    @property
+    def is_merchant_ready(self):
+        return len(self.missing_required_fields) == 0
 
 
 class MembershipPlan(BaseModel):
@@ -38,8 +78,22 @@ class ActivationCardCategory(BaseModel):
     __tablename__ = 'activation_card_categories'
 
     name = db.Column(db.String(100), nullable=False)          # 类别名称
-    duration_days = db.Column(db.Integer, nullable=False)     # 对应激活天数
+    # 修改时间：2026-05-31  修改原因：统一“激活卡管理+会员套餐”，支持天/月/年时长配置
+    duration_value = db.Column(db.Integer, nullable=False, default=30)
+    duration_unit = db.Column(db.String(10), nullable=False, default='day')  # day/month/year
+    duration_days = db.Column(db.Integer, nullable=False, default=30)         # 兼容历史逻辑
+    price_yuan = db.Column(db.Numeric(10, 2), nullable=False, default=0)
+    sort_order = db.Column(db.Integer, default=0)
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
     description = db.Column(db.String(500), nullable=True)
+
+    @property
+    def duration_label_en(self) -> str:
+        if self.duration_unit == 'year':
+            return f'{self.duration_value} year(s)'
+        if self.duration_unit == 'month':
+            return f'{self.duration_value} month(s)'
+        return f'{self.duration_value} day(s)'
 
 
 class ActivationCard(BaseModel):
@@ -51,16 +105,35 @@ class ActivationCard(BaseModel):
     )
     code_hash = db.Column(db.String(64), nullable=False, unique=True, index=True)  # SHA-256(明文)
     batch_tag = db.Column(db.String(50), nullable=True, index=True)   # 批次标识
+    # 修改时间：2026-05-31  修改原因：记录发卡时的不可变基础信息快照，避免后续类别调整影响历史卡信息
+    card_name_snapshot = db.Column(db.String(100), nullable=True)
+    duration_value_snapshot = db.Column(db.Integer, nullable=True)
+    duration_unit_snapshot = db.Column(db.String(10), nullable=True)
+    duration_days_snapshot = db.Column(db.Integer, nullable=True)
+    price_yuan_snapshot = db.Column(db.Numeric(10, 2), nullable=True)
     is_used = db.Column(db.Boolean, default=False, nullable=False)
+    is_disabled = db.Column(db.Boolean, default=False, nullable=False)
+    disabled_at = db.Column(db.DateTime, nullable=True)
+    disabled_by_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    disabled_reason = db.Column(db.String(255), nullable=True)
     used_by_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
     used_at = db.Column(db.DateTime, nullable=True)
 
     category = db.relationship('ActivationCardCategory')
-    used_by_user = db.relationship('User')
+    used_by_user = db.relationship('User', foreign_keys=[used_by_user_id])
+    disabled_by_user = db.relationship('User', foreign_keys=[disabled_by_user_id])
 
     @staticmethod
     def hash_code(plaintext: str) -> str:
         return hashlib.sha256(plaintext.strip().upper().encode('utf-8')).hexdigest()
+
+    @property
+    def duration_days_effective(self) -> int:
+        if self.duration_days_snapshot and self.duration_days_snapshot > 0:
+            return int(self.duration_days_snapshot)
+        if self.category and self.category.duration_days:
+            return int(self.category.duration_days)
+        return 0
 
 
 class MembershipRecord(BaseModel):
@@ -87,6 +160,8 @@ class MembershipRecord(BaseModel):
     user = db.relationship('User', foreign_keys=[user_id])
     operator = db.relationship('User', foreign_keys=[operator_id])
     ref_card = db.relationship('ActivationCard')
+    # 修改时间：2026-05-31  修改原因：激活记录页需展示充值渠道与金额，补充订单关联
+    ref_order = db.relationship('BillingOrder', foreign_keys=[ref_order_id])
 
     @property
     def activation_type_name(self):

@@ -96,10 +96,19 @@ class BillingOrder(BaseModel):
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
     order_no = db.Column(db.String(64), nullable=False, unique=True, index=True)
     channel = db.Column(db.String(20), nullable=False)  # wechat/alipay
+    # 修改时间：2026-05-31  修改原因：订单新增商户配置与套餐快照，支持支付回调后自动激活会员
+    payment_account_id = db.Column(db.Integer, db.ForeignKey('payment_accounts.id'), nullable=True, index=True)
+    plan_category_id = db.Column(db.Integer, db.ForeignKey('activation_card_categories.id'), nullable=True, index=True)
+    duration_days_snapshot = db.Column(db.Integer, nullable=False, default=0)
     subject = db.Column(db.String(120), nullable=False)
     amount_cent = db.Column(db.Integer, nullable=False, default=0)
     status = db.Column(db.String(20), nullable=False, default='created')
+    order_expire_at = db.Column(db.DateTime, nullable=True)
     paid_at = db.Column(db.DateTime, nullable=True)
+    paid_amount_cent = db.Column(db.Integer, nullable=True)
     external_trade_no = db.Column(db.String(120), nullable=True)
+    notify_raw = db.Column(db.Text, nullable=True)
 
     user = db.relationship('User')
+    payment_account = db.relationship('PaymentAccount', foreign_keys=[payment_account_id])
+    plan_category = db.relationship('ActivationCardCategory', foreign_keys=[plan_category_id])

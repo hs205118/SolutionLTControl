@@ -230,3 +230,38 @@ class TestRelayIngestValidation:
         # Should fail at validation or parse stage
         data = r.get_json()
         assert not data['Success']
+
+    def test_invalid_frame_length_rejected_even_when_device_bound(self, client):
+        # 修改时间：2026-05-31  修改原因：补充协议严格校验用例，非11字节帧应被拒绝
+        hw_id = f'HW_{uuid.uuid4().hex[:8]}'
+        _, token = register_and_login(client)
+        client.post('/api/deviceRegistry/bindRelay',
+                    json={'HardwareId': hw_id, 'Name': 'RelayBadLen'},
+                    headers=_auth_header(token))
+        activate_membership(client, client.application, token)
+
+        bad_frame = bytes([0x10, 0x08, 0x01, 0x01, 0x00])  # 5 bytes only
+        body = make_relay_body(hw_id, bad_frame)
+        r = client.post('/api/relayIngest/upload', json=body)
+        data = r.get_json() or {}
+        assert r.status_code == 400
+        assert not data.get('Success')
+        assert 'invalid relay frame' in (data.get('Message') or '').lower()
+
+    def test_checksum_mismatch_rejected_even_when_device_bound(self, client):
+        # 修改时间：2026-05-31  修改原因：补充协议严格校验用例，校验和错误帧应被拒绝
+        hw_id = f'HW_{uuid.uuid4().hex[:8]}'
+        _, token = register_and_login(client)
+        client.post('/api/deviceRegistry/bindRelay',
+                    json={'HardwareId': hw_id, 'Name': 'RelayBadChecksum'},
+                    headers=_auth_header(token))
+        activate_membership(client, client.application, token)
+
+        frame = bytearray(build_frame(integer_value=321, decimal_places=2))
+        frame[-1] = (frame[-1] + 1) & 0xFF  # break checksum
+        body = make_relay_body(hw_id, bytes(frame))
+        r = client.post('/api/relayIngest/upload', json=body)
+        data = r.get_json() or {}
+        assert r.status_code == 400
+        assert not data.get('Success')
+        assert 'invalid relay frame' in (data.get('Message') or '').lower()

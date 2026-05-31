@@ -18,6 +18,17 @@ class Config:
     JWT_EXPIRY_MINUTES = int(os.getenv('JWT_EXPIRY_MINUTES', '60'))
     RELAY_SHARED_SECRET = os.getenv('RELAY_SHARED_SECRET', 'replace-this-relay-secret')
     DASHBOARD_BASE_URL = os.getenv('DASHBOARD_BASE_URL', '/api/dashboard/board')
+    # 修改时间：2026-05-31  修改原因：增加卡密防暴力与支付回调安全控制配置
+    CARD_ACTIVATE_FAIL_LIMIT = int(os.getenv('CARD_ACTIVATE_FAIL_LIMIT', '15'))
+    CARD_ACTIVATE_FAIL_WINDOW_SECONDS = int(os.getenv('CARD_ACTIVATE_FAIL_WINDOW_SECONDS', '600'))
+    PAYMENT_NOTIFY_MAX_AGE_SECONDS = int(os.getenv('PAYMENT_NOTIFY_MAX_AGE_SECONDS', '300'))
+    BILLING_ENABLE_MOCK_PAID = os.getenv('BILLING_ENABLE_MOCK_PAID', 'false').lower() == 'true'
+    # 修改时间：2026-05-31  修改原因：新增支付安全配置：敏感字段加密、回调防护、订单过期控制
+    PAYMENT_FIELD_ENCRYPTION_KEY = os.getenv('PAYMENT_FIELD_ENCRYPTION_KEY', SECRET_KEY)
+    ORDER_EXPIRE_MINUTES = int(os.getenv('ORDER_EXPIRE_MINUTES', '15'))
+    PAYMENT_NOTIFY_FAIL_BLOCK_THRESHOLD = int(os.getenv('PAYMENT_NOTIFY_FAIL_BLOCK_THRESHOLD', '10'))
+    PAYMENT_NOTIFY_FAIL_WINDOW_SECONDS = int(os.getenv('PAYMENT_NOTIFY_FAIL_WINDOW_SECONDS', '300'))
+    PAYMENT_NOTIFY_BLOCK_SECONDS = int(os.getenv('PAYMENT_NOTIFY_BLOCK_SECONDS', '900'))
 
     DB_HOST = os.getenv('DB_HOST', '127.0.0.1')
     DB_PORT = int(os.getenv('DB_PORT', '3306'))

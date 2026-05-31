@@ -28,6 +28,10 @@ def parse_payload_hex(payload_hex: str) -> ParsedRelayPayload:
         bytes.fromhex(payload_hex)
     except ValueError:
         return ParsedRelayPayload(raw_hex=payload_hex, parse_ok=False, message='invalid hex payload')
+    # 修改时间：2026-05-31  修改原因：协议要求上行帧需满足11字节格式与校验和，入库前做严格校验
+    _measurement, err = parse_measurement(payload_hex)
+    if err:
+        return ParsedRelayPayload(raw_hex=payload_hex, parse_ok=False, message=err)
     return ParsedRelayPayload(raw_hex=payload_hex, parse_ok=True, message='ok')
 
 

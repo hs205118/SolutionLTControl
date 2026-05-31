@@ -21,6 +21,19 @@ Reads 11-byte protocol frames from a virtual serial port (sent by CollectorSimul
 python relay_simulator.py --port COM4 --baud 9600 --server http://localhost:6688 --hardware-id SIM-RELAY-001 --secret replace-this-relay-secret --verbose
 ```
 
+### Synthetic Stress Mode (No Serial Device Required)
+
+```bash
+python relay_simulator.py --mode synthetic --server http://localhost:6688 --hardware-id STRESS-001 --secret replace-this-relay-secret --duration-sec 120 --interval-ms 20
+```
+
+This mode continuously builds valid 11-byte frames in-memory and posts them to the server.
+At the end it prints throughput/loss summary and a machine-readable line:
+
+```text
+SUMMARY_JSON:{...}
+```
+
 ### Arguments
 
 | Argument | Default | Description |
@@ -31,6 +44,13 @@ python relay_simulator.py --port COM4 --baud 9600 --server http://localhost:6688
 | `--hardware-id` | SIM-RELAY-001 | Simulated device IMEI / hardware ID |
 | `--secret` | replace-this-relay-secret | HMAC shared secret (must match server) |
 | `--verbose` | off | Print detailed frame and request logs |
+| `--mode` | serial | `serial` or `synthetic` |
+| `--duration-sec` | 60 | Synthetic mode duration |
+| `--interval-ms` | 50 | Synthetic mode send interval |
+| `--min-integer` | 100 | Synthetic mode min integer payload value |
+| `--max-integer` | 9999 | Synthetic mode max integer payload value |
+| `--decimal-places` | 2 | Synthetic mode decimal places |
+| `--random-sign` | off | Synthetic mode random +/- sign |
 
 ## Data Flow
 

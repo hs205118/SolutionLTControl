@@ -4,7 +4,10 @@ import csv
 import json
 import uuid
 import hashlib
+import hmac
 import secrets
+import re
+from decimal import Decimal
 from datetime import datetime, timedelta, timezone
 from flask import (
     Blueprint, render_template, request, redirect, url_for, flash,
@@ -24,7 +27,74 @@ from models.membership import (
     PaymentAccount, MembershipPlan, ActivationCardCategory,
     ActivationCard, MembershipRecord, UserMembership,
 )
+from billing.crypto import encrypt_sensitive_text
 from utils import md5_hash
+
+
+_DURATION_FACTORS = {
+    'day': 1,
+    'month': 30,
+    'year': 365,
+}
+
+_DURATION_CODES = {
+    'day': 'D',
+    'month': 'M',
+    'year': 'Y',
+}
+
+
+def _normalize_duration_unit(unit: str) -> str:
+    unit = (unit or '').strip().lower()
+    if unit in ('day', 'month', 'year'):
+        return unit
+    return 'day'
+
+
+def _duration_to_days(value: int, unit: str) -> int:
+    return int(value) * _DURATION_FACTORS[_normalize_duration_unit(unit)]
+
+
+def _duration_label_en(value: int, unit: str) -> str:
+    u = _normalize_duration_unit(unit)
+    if u == 'year':
+        return f'{value} year(s)'
+    if u == 'month':
+        return f'{value} month(s)'
+    return f'{value} day(s)'
+
+
+def _card_name_token(name: str) -> str:
+    # Keep only A-Z/0-9 for card-code readability and interoperability.
+    token = re.sub(r'[^A-Z0-9]+', '', (name or '').upper())
+    return token[:16] or 'PLAN'
+
+
+def _card_signing_secret() -> str:
+    return (
+        current_app.config.get('CARD_SIGNING_SECRET')
+        or current_app.config.get('RELAY_SHARED_SECRET')
+        or current_app.config.get('SECRET_KEY')
+        or 'meter-helper-card-sign'
+    )
+
+
+def _build_signed_card_code(category: ActivationCardCategory) -> str:
+    nonce = secrets.token_hex(4).upper()
+    unit = _normalize_duration_unit(category.duration_unit)
+    unit_code = _DURATION_CODES[unit]
+    value = int(category.duration_value or 0)
+    days = int(category.duration_days or 0)
+    price = Decimal(category.price_yuan or 0)
+    price_cent = int((price * Decimal('100')).quantize(Decimal('1')))
+    name_token = _card_name_token(category.name)
+    payload = f'{name_token}|{value}|{unit_code}|{days}|{price_cent}|{nonce}'
+    signature = hmac.new(
+        _card_signing_secret().encode('utf-8'),
+        payload.encode('utf-8'),
+        digestmod=hashlib.sha256,
+    ).hexdigest().upper()[:12]
+    return f'LTMC-{name_token}-{value}{unit_code}-{price_cent}-{nonce}-{signature}'
 
 admin_bp = Blueprint('admin', __name__, template_folder='../templates')
 
@@ -1739,13 +1809,21 @@ def membership_payment_accounts():
 def api_payment_account_save():
     if not current_user.is_admin:
         return jsonify(flag=False, msg='无权限'), 403
+    # 修改时间：2026-05-31  修改原因：改为保存商户参数（下单+回调验签）而非收款码URL
     data = request.get_json(silent=True) or {}
     aid = data.get('id')
-    channel = (data.get('channel') or '').strip()
+    channel = (data.get('channel') or '').strip().lower()
     account_name = (data.get('account_name') or '').strip()
     account_number = (data.get('account_number') or '').strip()
-    qr_code_url = (data.get('qr_code_url') or '').strip()
     note = (data.get('note') or '').strip()
+    merchant_id = (data.get('merchant_id') or '').strip()
+    app_id = (data.get('app_id') or '').strip()
+    notify_url = (data.get('notify_url') or '').strip()
+    gateway_url = (data.get('gateway_url') or '').strip()
+    cert_serial_no = (data.get('cert_serial_no') or '').strip()
+    api_v3_key = (data.get('api_v3_key') or '').strip()
+    merchant_private_key_pem = (data.get('merchant_private_key_pem') or '').strip()
+    platform_public_key_pem = (data.get('platform_public_key_pem') or '').strip()
 
     if channel not in ('wechat', 'alipay'):
         return jsonify(flag=False, msg='渠道类型只支持 wechat 或 alipay')
@@ -1760,12 +1838,46 @@ def api_payment_account_save():
         obj = PaymentAccount()
         db.session.add(obj)
 
+    if channel == 'wechat':
+        if api_v3_key and len(api_v3_key) != 32:
+            return jsonify(flag=False, msg='微信 APIv3 Key 必须是 32 位字符串')
+        if not aid and not merchant_private_key_pem:
+            return jsonify(flag=False, msg='微信商户私钥不能为空')
+        if not aid and not platform_public_key_pem:
+            return jsonify(flag=False, msg='微信平台公钥不能为空')
+    if channel == 'alipay':
+        if not aid and not merchant_private_key_pem:
+            return jsonify(flag=False, msg='支付宝应用私钥不能为空')
+        if not aid and not platform_public_key_pem:
+            return jsonify(flag=False, msg='支付宝公钥不能为空')
+
     obj.channel = channel
     obj.account_name = account_name
     obj.account_number = account_number
-    obj.qr_code_url = qr_code_url
     obj.note = note
+    obj.merchant_id = merchant_id
+    obj.app_id = app_id
+    obj.notify_url = notify_url
+    obj.gateway_url = gateway_url
+    obj.cert_serial_no = cert_serial_no
+
+    # 修改时间：2026-05-31  修改原因：敏感字段静态加密存储，防止数据库泄露时明文暴露
+    enc_seed = current_app.config.get('PAYMENT_FIELD_ENCRYPTION_KEY', current_app.config.get('SECRET_KEY', ''))
+    if api_v3_key:
+        obj.api_v3_key = encrypt_sensitive_text(api_v3_key, enc_seed)
+    elif not aid:
+        obj.api_v3_key = ''
+
+    if merchant_private_key_pem:
+        obj.merchant_private_key_pem = encrypt_sensitive_text(merchant_private_key_pem, enc_seed)
+    if platform_public_key_pem:
+        obj.platform_public_key_pem = platform_public_key_pem
     obj.is_active = bool(data.get('is_active', True))
+
+    missing = obj.missing_required_fields
+    if missing:
+        return jsonify(flag=False, msg=f'配置不完整，缺少字段: {", ".join(missing)}')
+
     obj.update_date_time = datetime.now(timezone.utc)
     db.session.commit()
     return jsonify(flag=True, msg='保存成功', id=obj.id)
@@ -1792,13 +1904,11 @@ def api_payment_account_delete(aid):
 @admin_bp.route('/membership/plans')
 @login_required
 def membership_plans():
+    # 修改时间：2026-05-31  修改原因：将“会员套餐”并入激活卡类别管理，旧入口统一跳转
     if not current_user.is_admin:
-        flash('无权限访问', 'danger')
+        flash('Access denied', 'danger')
         return redirect(url_for('admin.dashboard'))
-    plans = MembershipPlan.query.filter_by(is_deleted=False).order_by(
-        MembershipPlan.sort_order, MembershipPlan.amount_yuan
-    ).all()
-    return render_template('membership_plans.html', plans=plans)
+    return redirect(url_for('admin.membership_cards'))
 
 
 @admin_bp.route('/api/admin/membership/plans', methods=['POST'])
@@ -1864,63 +1974,88 @@ def api_plan_delete(pid):
 @login_required
 def membership_cards():
     if not current_user.is_admin:
-        flash('无权限访问', 'danger')
+        flash('Access denied', 'danger')
         return redirect(url_for('admin.dashboard'))
     categories = ActivationCardCategory.query.filter_by(is_deleted=False).order_by(
-        ActivationCardCategory.id
+        ActivationCardCategory.sort_order, ActivationCardCategory.id
     ).all()
     return render_template('membership_cards.html', categories=categories)
+
+
+@admin_bp.route('/membership/card-keys')
+@login_required
+def membership_card_keys():
+    # 修改时间：2026-05-31  修改原因：将卡密列表拆分为独立页面，支持搜索与单卡禁用
+    if not current_user.is_admin:
+        flash('Access denied', 'danger')
+        return redirect(url_for('admin.dashboard'))
+    return render_template('membership_card_keys.html')
 
 
 @admin_bp.route('/api/admin/membership/card-categories', methods=['POST'])
 @login_required
 def api_card_category_save():
     if not current_user.is_admin:
-        return jsonify(flag=False, msg='无权限'), 403
+        return jsonify(flag=False, msg='Access denied'), 403
     data = request.get_json(silent=True) or {}
     cid = data.get('id')
     name = (data.get('name') or '').strip()
     try:
-        duration_days = int(data.get('duration_days', 0))
+        if data.get('duration_value') is not None:
+            duration_value = int(data.get('duration_value', 0))
+            duration_unit = _normalize_duration_unit(data.get('duration_unit'))
+            duration_days = _duration_to_days(duration_value, duration_unit)
+        else:
+            # Backward compatibility for old clients.
+            duration_days = int(data.get('duration_days', 0))
+            duration_value = duration_days
+            duration_unit = 'day'
+        raw_price = data.get('price_yuan', None)
+        amount_yuan = Decimal(str(raw_price if raw_price is not None else '1.00'))
+        sort_order = int(data.get('sort_order', 0) or 0)
     except (ValueError, TypeError):
-        return jsonify(flag=False, msg='天数格式错误')
+        return jsonify(flag=False, msg='Invalid numeric fields')
 
     if not name:
-        return jsonify(flag=False, msg='类别名称不能为空')
-    if duration_days <= 0:
-        return jsonify(flag=False, msg='天数必须大于0')
+        return jsonify(flag=False, msg='Category name is required')
+    if duration_value <= 0:
+        return jsonify(flag=False, msg='Duration value must be greater than 0')
+    if amount_yuan <= 0:
+        return jsonify(flag=False, msg='Price must be greater than 0')
 
     if cid:
         obj = ActivationCardCategory.query.filter_by(id=cid, is_deleted=False).first()
         if not obj:
-            return jsonify(flag=False, msg='类别不存在')
+            return jsonify(flag=False, msg='Category not found')
     else:
         obj = ActivationCardCategory()
         db.session.add(obj)
 
     obj.name = name
+    obj.duration_value = duration_value
+    obj.duration_unit = duration_unit
     obj.duration_days = duration_days
+    obj.price_yuan = amount_yuan
+    obj.sort_order = sort_order
+    obj.is_active = bool(data.get('is_active', True))
     obj.description = (data.get('description') or '').strip()
     obj.update_date_time = datetime.now(timezone.utc)
     db.session.commit()
-    return jsonify(flag=True, msg='保存成功', id=obj.id)
+    return jsonify(flag=True, msg='Saved', id=obj.id)
 
 
 @admin_bp.route('/api/admin/membership/card-categories/<int:cid>', methods=['DELETE'])
 @login_required
 def api_card_category_delete(cid):
     if not current_user.is_admin:
-        return jsonify(flag=False, msg='无权限'), 403
+        return jsonify(flag=False, msg='Access denied'), 403
     obj = ActivationCardCategory.query.filter_by(id=cid, is_deleted=False).first()
     if not obj:
-        return jsonify(flag=False, msg='类别不存在')
-    used_count = ActivationCard.query.filter_by(category_id=cid, is_deleted=False).count()
-    if used_count > 0:
-        return jsonify(flag=False, msg=f'该类别下还有 {used_count} 张卡，无法删除')
-    obj.is_deleted = True
+        return jsonify(flag=False, msg='Category not found')
+    obj.is_active = False
     obj.update_date_time = datetime.now(timezone.utc)
     db.session.commit()
-    return jsonify(flag=True, msg='已删除')
+    return jsonify(flag=True, msg='Disabled')
 
 
 @admin_bp.route('/api/admin/membership/cards/generate', methods=['POST'])
@@ -1931,37 +2066,42 @@ def api_cards_generate():
     服务器只存 SHA-256 哈希，明文卡号以 CSV 形式直接返回，之后不可再次获取。
     """
     if not current_user.is_admin:
-        return jsonify(flag=False, msg='无权限'), 403
+        return jsonify(flag=False, msg='Access denied'), 403
     data = request.get_json(silent=True) or {}
     category_id = data.get('category_id')
     try:
         count = int(data.get('count', 0))
     except (ValueError, TypeError):
-        return jsonify(flag=False, msg='数量格式错误')
+        return jsonify(flag=False, msg='Invalid count')
 
     if not category_id:
-        return jsonify(flag=False, msg='请选择激活卡类别')
+        return jsonify(flag=False, msg='Category is required')
     if count <= 0 or count > 1000:
-        return jsonify(flag=False, msg='生成数量须在 1~1000 之间')
+        return jsonify(flag=False, msg='Count must be between 1 and 1000')
 
     category = ActivationCardCategory.query.filter_by(id=category_id, is_deleted=False).first()
     if not category:
-        return jsonify(flag=False, msg='类别不存在')
+        return jsonify(flag=False, msg='Category not found')
+    if not category.is_active:
+        return jsonify(flag=False, msg='Category is disabled')
 
     batch_tag = datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')
     plaintext_codes = []
 
     for _ in range(count):
-        # 生成格式化激活卡号：LTMC-XXXXXXXX-XXXXXXXX（大写十六进制）
-        raw = secrets.token_hex(8).upper()
-        raw2 = secrets.token_hex(8).upper()
-        plaintext = f'LTMC-{raw}-{raw2}'
+        # 修改时间：2026-05-31  修改原因：生成包含英文卡基础信息与签名的离线卡密，防篡改
+        plaintext = _build_signed_card_code(category)
         code_hash = ActivationCard.hash_code(plaintext)
 
         card = ActivationCard(
             category_id=category.id,
             code_hash=code_hash,
             batch_tag=batch_tag,
+            card_name_snapshot=category.name,
+            duration_value_snapshot=category.duration_value,
+            duration_unit_snapshot=category.duration_unit,
+            duration_days_snapshot=category.duration_days,
+            price_yuan_snapshot=category.price_yuan,
         )
         db.session.add(card)
         plaintext_codes.append(plaintext)
@@ -1971,9 +2111,19 @@ def api_cards_generate():
     # 返回 CSV 内容（Base64 编码的 CSV 字符串），供前端下载
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(['序号', '激活卡号', '激活天数', '类别', '批次'])
+    writer.writerow(['No', 'CardCode', 'CardType', 'DurationValue', 'DurationUnit', 'DurationLabel', 'DurationDays', 'PriceYuan', 'Batch'])
     for idx, code in enumerate(plaintext_codes, 1):
-        writer.writerow([idx, code, category.duration_days, category.name, batch_tag])
+        writer.writerow([
+            idx,
+            code,
+            category.name,
+            category.duration_value,
+            category.duration_unit,
+            _duration_label_en(category.duration_value, category.duration_unit),
+            category.duration_days,
+            f'{Decimal(category.price_yuan or 0):.2f}',
+            batch_tag,
+        ])
     csv_content = output.getvalue()
 
     import base64
@@ -1981,7 +2131,7 @@ def api_cards_generate():
 
     return jsonify(
         flag=True,
-        msg=f'成功生成 {count} 张激活卡',
+        msg=f'Generated {count} card(s)',
         batch_tag=batch_tag,
         count=count,
         csv_filename=f'activation_cards_{batch_tag}.csv',
@@ -1994,9 +2144,11 @@ def api_cards_generate():
 def api_cards_list():
     """列出某类别下的激活卡（分页，不返回明文）"""
     if not current_user.is_admin:
-        return jsonify(flag=False, msg='无权限'), 403
+        return jsonify(flag=False, msg='Access denied'), 403
     category_id = request.args.get('category_id', type=int)
     batch_tag = request.args.get('batch_tag', '').strip()
+    is_used = request.args.get('is_used', type=int)
+    is_disabled = request.args.get('is_disabled', type=int)
     page = request.args.get('page', 1, type=int)
     per_page = min(request.args.get('per_page', 50, type=int), 200)
 
@@ -2005,6 +2157,10 @@ def api_cards_list():
         query = query.filter_by(category_id=category_id)
     if batch_tag:
         query = query.filter_by(batch_tag=batch_tag)
+    if is_used in (0, 1):
+        query = query.filter_by(is_used=bool(is_used))
+    if is_disabled in (0, 1):
+        query = query.filter_by(is_disabled=bool(is_disabled))
     query = query.order_by(ActivationCard.id.desc())
 
     total = query.count()
@@ -2013,12 +2169,155 @@ def api_cards_list():
     return jsonify(flag=True, total=total, page=page, per_page=per_page, data=[{
         'id': c.id,
         'category': c.category.name if c.category else '',
-        'duration_days': c.category.duration_days if c.category else 0,
+        'duration_value': c.duration_value_snapshot or (c.category.duration_value if c.category else 0),
+        'duration_unit': c.duration_unit_snapshot or (c.category.duration_unit if c.category else 'day'),
+        'duration_days': c.duration_days_snapshot or (c.category.duration_days if c.category else 0),
+        'duration_label': _duration_label_en(
+            c.duration_value_snapshot or (c.category.duration_value if c.category else 0),
+            c.duration_unit_snapshot or (c.category.duration_unit if c.category else 'day'),
+        ),
+        'price_yuan': float(c.price_yuan_snapshot if c.price_yuan_snapshot is not None else (c.category.price_yuan if c.category else 0)),
         'batch_tag': c.batch_tag,
         'is_used': c.is_used,
+        'is_disabled': c.is_disabled,
+        'disabled_at': c.disabled_at.strftime('%Y-%m-%d %H:%M') if c.disabled_at else None,
+        'disabled_reason': c.disabled_reason or '',
         'used_by': c.used_by_user.login_name if c.used_by_user else None,
         'used_at': c.used_at.strftime('%Y-%m-%d %H:%M') if c.used_at else None,
     } for c in cards])
+
+
+@admin_bp.route('/api/admin/membership/cards/summary', methods=['GET'])
+@login_required
+def api_cards_summary():
+    # 修改时间：2026-05-31  修改原因：卡密列表页展示统计总览（总量/已激活/未激活/已禁用）
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='Access denied'), 403
+
+    base = ActivationCard.query.filter_by(is_deleted=False)
+    total = base.count()
+    used = base.filter_by(is_used=True).count()
+    disabled = base.filter_by(is_disabled=True).count()
+    unused = base.filter_by(is_used=False, is_disabled=False).count()
+    return jsonify(flag=True, data={
+        'total': total,
+        'used': used,
+        'unused': unused,
+        'disabled': disabled,
+    })
+
+
+@admin_bp.route('/api/admin/membership/cards/search', methods=['GET'])
+@login_required
+def api_cards_search():
+    # 修改时间：2026-05-31  修改原因：支持按卡密ID或卡密明文搜索，并在列表中执行单卡禁用
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='Access denied'), 403
+
+    query_text = (request.args.get('query') or '').strip()
+    status = (request.args.get('status') or '').strip().lower()  # all/used/unused/disabled
+    page = request.args.get('page', 1, type=int)
+    per_page = min(request.args.get('per_page', 20, type=int), 100)
+
+    query = ActivationCard.query.filter_by(is_deleted=False)
+
+    if status == 'used':
+        query = query.filter_by(is_used=True)
+    elif status == 'unused':
+        query = query.filter_by(is_used=False, is_disabled=False)
+    elif status == 'disabled':
+        query = query.filter_by(is_disabled=True)
+
+    if query_text:
+        if query_text.isdigit():
+            query = query.filter(ActivationCard.id == int(query_text))
+        elif query_text.upper().startswith('LTMC-'):
+            query = query.filter(ActivationCard.code_hash == ActivationCard.hash_code(query_text))
+        else:
+            query = query.join(ActivationCardCategory, ActivationCard.category_id == ActivationCardCategory.id) \
+                .filter(
+                    db.or_(
+                        ActivationCard.batch_tag.contains(query_text),
+                        ActivationCardCategory.name.contains(query_text),
+                    )
+                )
+
+    query = query.order_by(ActivationCard.id.desc())
+    total = query.count()
+    rows = query.offset((page - 1) * per_page).limit(per_page).all()
+
+    return jsonify(flag=True, total=total, page=page, per_page=per_page, data=[{
+        'id': c.id,
+        'batch_tag': c.batch_tag,
+        'category': c.card_name_snapshot or (c.category.name if c.category else ''),
+        'duration_value': c.duration_value_snapshot or (c.category.duration_value if c.category else 0),
+        'duration_unit': c.duration_unit_snapshot or (c.category.duration_unit if c.category else 'day'),
+        'duration_days': c.duration_days_snapshot or (c.category.duration_days if c.category else 0),
+        'price_yuan': float(c.price_yuan_snapshot if c.price_yuan_snapshot is not None else (c.category.price_yuan if c.category else 0)),
+        'is_used': c.is_used,
+        'is_disabled': c.is_disabled,
+        'used_by': c.used_by_user.login_name if c.used_by_user else None,
+        'used_by_real_name': c.used_by_user.real_name if c.used_by_user else None,
+        'used_at': c.used_at.strftime('%Y-%m-%d %H:%M') if c.used_at else None,
+        'create_time': c.create_date_time.strftime('%Y-%m-%d %H:%M') if c.create_date_time else None,
+        'disabled_at': c.disabled_at.strftime('%Y-%m-%d %H:%M') if c.disabled_at else None,
+        'disabled_reason': c.disabled_reason or '',
+    } for c in rows])
+
+
+@admin_bp.route('/api/admin/membership/cards/disable', methods=['POST'])
+@login_required
+def api_cards_disable():
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='Access denied'), 403
+    data = request.get_json(silent=True) or {}
+    card_code = (data.get('card_code') or '').strip()
+    reason = (data.get('reason') or '').strip()
+    if not card_code:
+        return jsonify(flag=False, msg='Card code is required')
+
+    code_hash = ActivationCard.hash_code(card_code)
+    card = ActivationCard.query.filter_by(code_hash=code_hash, is_deleted=False).first()
+    if not card:
+        return jsonify(flag=False, msg='Card not found')
+    if card.is_disabled:
+        return jsonify(flag=False, msg='Card is already disabled')
+    if card.is_used:
+        return jsonify(flag=False, msg='Card already used and cannot be disabled')
+
+    card.is_disabled = True
+    card.disabled_at = datetime.now(timezone.utc)
+    card.disabled_by_user_id = current_user.id
+    card.disabled_reason = reason[:255] if reason else 'Revoked by administrator'
+    card.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(flag=True, msg='Card disabled')
+
+
+@admin_bp.route('/api/admin/membership/cards/<int:card_id>/disable', methods=['POST'])
+@login_required
+def api_cards_disable_by_id(card_id):
+    # 修改时间：2026-05-31  修改原因：支持在卡密列表中直接按卡密ID禁用单张卡
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='Access denied'), 403
+    data = request.get_json(silent=True) or {}
+    reason = (data.get('reason') or '').strip()
+
+    card = ActivationCard.query.filter_by(id=card_id, is_deleted=False).first()
+    if not card:
+        return jsonify(flag=False, msg='Card not found')
+    if card.is_disabled:
+        return jsonify(flag=False, msg='Card is already disabled')
+    if card.is_used:
+        return jsonify(flag=False, msg='Card already used and cannot be disabled')
+
+    card.is_disabled = True
+    card.disabled_at = datetime.now(timezone.utc)
+    card.disabled_by_user_id = current_user.id
+    card.disabled_reason = reason[:255] if reason else 'Revoked by administrator'
+    card.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(flag=True, msg='Card disabled')
 
 
 # ──────────────────────────────────────────────────────────────
@@ -2042,28 +2341,89 @@ def api_membership_records():
         return jsonify(flag=False, msg='无权限'), 403
 
     user_id = request.args.get('user_id', type=int)
+    user_keyword = (request.args.get('user_keyword') or '').strip()
+    action_type = (request.args.get('action_type') or '').strip().lower()
+    payment_channel = (request.args.get('payment_channel') or '').strip().lower()
+    start_date = (request.args.get('start_date') or '').strip()
+    end_date = (request.args.get('end_date') or '').strip()
     page = request.args.get('page', 1, type=int)
     per_page = min(request.args.get('per_page', 20, type=int), 100)
+
+    # 修改时间：2026-05-31  修改原因：激活记录改为明细列表并支持多维过滤（账号/动作类型/支付渠道/时间）
+    from models.device import BillingOrder
 
     query = MembershipRecord.query.filter_by(is_deleted=False)
     if user_id:
         query = query.filter_by(user_id=user_id)
+
+    if user_keyword:
+        query = query.join(User, MembershipRecord.user_id == User.id).filter(
+            db.or_(
+                User.login_name.contains(user_keyword),
+                User.real_name.contains(user_keyword),
+                User.email.contains(user_keyword),
+            )
+        )
+
+    if action_type in ('card', 'payment', 'admin_grant'):
+        query = query.filter(MembershipRecord.activation_type == action_type)
+
+    if payment_channel in ('wechat', 'alipay'):
+        query = query.join(BillingOrder, MembershipRecord.ref_order_id == BillingOrder.id).filter(
+            BillingOrder.channel == payment_channel
+        )
+
+    if start_date:
+        try:
+            start_dt = datetime.strptime(start_date, '%Y-%m-%d')
+            query = query.filter(MembershipRecord.create_date_time >= start_dt)
+        except ValueError:
+            pass
+    if end_date:
+        try:
+            end_dt = datetime.strptime(end_date, '%Y-%m-%d') + timedelta(days=1)
+            query = query.filter(MembershipRecord.create_date_time < end_dt)
+        except ValueError:
+            pass
+
     query = query.order_by(MembershipRecord.id.desc())
 
     total = query.count()
     records = query.offset((page - 1) * per_page).limit(per_page).all()
 
+    def _action_label(r):
+        if r.activation_type == 'payment':
+            return '充值'
+        if r.activation_type == 'card':
+            return '卡密激活'
+        if r.activation_type == 'admin_grant':
+            return '管理员授予'
+        return r.activation_type or '-'
+
+    def _channel_label(order):
+        if not order:
+            return '-'
+        return {'wechat': '微信充值', 'alipay': '支付宝充值'}.get(order.channel, order.channel)
+
     return jsonify(flag=True, total=total, page=page, per_page=per_page, data=[{
         'id': r.id,
+        'action_type': r.activation_type,
+        'action_label': _action_label(r),
         'user': r.user.login_name if r.user else '',
         'user_real_name': r.user.real_name if r.user else '',
-        'activation_type': r.activation_type_name,
+        'user_email': r.user.email if r.user else '',
         'duration_days': r.duration_days,
-        'start_date': r.start_date.strftime('%Y-%m-%d') if r.start_date else '',
-        'end_date': r.end_date.strftime('%Y-%m-%d') if r.end_date else '',
+        'expire_before': r.start_date.strftime('%Y-%m-%d %H:%M') if r.start_date else '-',
+        'expire_after': r.end_date.strftime('%Y-%m-%d %H:%M') if r.end_date else '-',
+        'payment_channel': r.ref_order.channel if r.ref_order else None,
+        'payment_channel_label': _channel_label(r.ref_order),
+        'amount_yuan': (float(r.ref_order.amount_cent) / 100.0) if r.ref_order else None,
+        'order_no': r.ref_order.order_no if r.ref_order else None,
+        'card_type': r.ref_card.card_name_snapshot if r.ref_card and r.ref_card.card_name_snapshot else (r.ref_card.category.name if r.ref_card and r.ref_card.category else None),
+        'card_id': r.ref_card.id if r.ref_card else None,
+        'action_time': r.create_date_time.strftime('%Y-%m-%d %H:%M:%S') if r.create_date_time else '',
         'note': r.note or '',
-        'operator': r.operator.login_name if r.operator else '',
-        'create_time': r.create_date_time.strftime('%Y-%m-%d %H:%M') if r.create_date_time else '',
+        'operator': r.operator.login_name if r.operator else '-',
     } for r in records])
 
 
@@ -2074,21 +2434,17 @@ def api_membership_records():
 @admin_bp.route('/api/admin/membership/grant', methods=['POST'])
 @login_required
 def api_membership_grant():
-    """管理员手动延长用户会员有效期"""
+    """管理员手动设定用户会员到期日"""
+    # 修改时间：2026-05-31  修改原因：改为接受 target_expire（精确日期），同时向下兼容 duration_days
     if not current_user.is_admin:
         return jsonify(flag=False, msg='无权限'), 403
     data = request.get_json(silent=True) or {}
     user_id = data.get('user_id')
-    try:
-        duration_days = int(data.get('duration_days', 0))
-    except (ValueError, TypeError):
-        return jsonify(flag=False, msg='天数格式错误')
     note = (data.get('note') or '').strip()
+    target_expire_str = (data.get('target_expire') or '').strip()   # YYYY-MM-DD
 
     if not user_id:
         return jsonify(flag=False, msg='请选择用户')
-    if duration_days <= 0:
-        return jsonify(flag=False, msg='天数必须大于0')
 
     target_user = User.query.filter_by(id=user_id, is_deleted=False).first()
     if not target_user:
@@ -2104,12 +2460,28 @@ def api_membership_grant():
     if current_expire and current_expire.tzinfo is None:
         current_expire = current_expire.replace(tzinfo=timezone.utc)
 
-    if current_expire and current_expire > now:
-        start_date = current_expire
+    if target_expire_str:
+        try:
+            new_expire = datetime.strptime(target_expire_str, '%Y-%m-%d').replace(
+                hour=23, minute=59, second=59, tzinfo=timezone.utc
+            )
+        except ValueError:
+            return jsonify(flag=False, msg='日期格式错误，请使用 YYYY-MM-DD')
+        if new_expire <= now:
+            return jsonify(flag=False, msg='到期日必须晚于当前时间')
     else:
-        start_date = now
+        # 向下兼容 duration_days
+        try:
+            duration_days = int(data.get('duration_days', 0))
+        except (ValueError, TypeError):
+            return jsonify(flag=False, msg='请提供 target_expire 或 duration_days')
+        if duration_days <= 0:
+            return jsonify(flag=False, msg='天数必须大于0')
+        base = current_expire if (current_expire and current_expire > now) else now
+        new_expire = base + timedelta(days=duration_days)
 
-    new_expire = start_date + timedelta(days=duration_days)
+    start_date = current_expire if (current_expire and current_expire > now) else now
+    duration_days = max(1, (new_expire - start_date).days)
     membership.expire_at = new_expire
 
     record = MembershipRecord(
@@ -2126,7 +2498,7 @@ def api_membership_grant():
 
     return jsonify(
         flag=True,
-        msg=f'已为 {target_user.login_name} 延长 {duration_days} 天，到期时间：{new_expire.strftime("%Y-%m-%d")}',
+        msg=f'已将 {target_user.login_name} 会员到期日设为 {new_expire.strftime("%Y-%m-%d")}',
         expire_at=new_expire.strftime('%Y-%m-%d'),
     )
 
@@ -2149,3 +2521,76 @@ def api_user_membership_status():
             'is_active': (exp > now) if exp else False,
         }
     return jsonify(flag=True, data=result)
+
+
+@admin_bp.route('/api/admin/membership/users-full')
+@login_required
+def api_membership_users_full():
+    # 修改时间：2026-05-31  修改原因：为手动授予会员弹框提供带会员状态的完整用户列表
+    """返回所有用户及其当前会员状态，供授予弹框展示"""
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='无权限'), 403
+    now = datetime.now(timezone.utc)
+    users = User.query.filter_by(is_deleted=False).order_by(User.login_name).all()
+    membership_map = {
+        m.user_id: m for m in UserMembership.query.filter_by(is_deleted=False).all()
+    }
+    result = []
+    for u in users:
+        m = membership_map.get(u.id)
+        exp = None
+        is_active = False
+        if m and m.expire_at:
+            exp = m.expire_at
+            if exp.tzinfo is None:
+                exp = exp.replace(tzinfo=timezone.utc)
+            is_active = exp > now
+        result.append({
+            'id': u.id,
+            'login_name': u.login_name,
+            'real_name': u.real_name or '-',
+            'email': u.email or '-',
+            'expire_at': exp.strftime('%Y-%m-%d') if exp else None,
+            'is_active': is_active,
+        })
+    return jsonify(flag=True, data=result)
+
+
+@admin_bp.route('/api/admin/membership/cards/<int:card_id>/detail')
+@login_required
+def api_card_detail(card_id):
+    # 修改时间：2026-05-31  修改原因：为卡密列表"详情"按钮提供完整激活信息（卡创建/激活时间、前后有效期）
+    """返回单张卡详细信息及关联的激活记录"""
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='无权限'), 403
+    card = ActivationCard.query.filter_by(id=card_id, is_deleted=False).first()
+    if not card:
+        return jsonify(flag=False, msg='卡不存在'), 404
+
+    rec = MembershipRecord.query.filter_by(ref_card_id=card_id, is_deleted=False).first()
+    record_info = None
+    if rec:
+        record_info = {
+            'expire_before': rec.start_date.strftime('%Y-%m-%d %H:%M') if rec.start_date else '-',
+            'expire_after': rec.end_date.strftime('%Y-%m-%d %H:%M') if rec.end_date else '-',
+            'duration_days': rec.duration_days,
+        }
+
+    return jsonify(flag=True, data={
+        'id': card.id,
+        'batch_tag': card.batch_tag or '-',
+        'category': card.card_name_snapshot or (card.category.name if card.category else '-'),
+        'duration_value': card.duration_value_snapshot or (card.category.duration_value if card.category else 0),
+        'duration_unit': card.duration_unit_snapshot or (card.category.duration_unit if card.category else 'day'),
+        'duration_days': card.duration_days_snapshot or (card.category.duration_days if card.category else 0),
+        'price_yuan': float(card.price_yuan_snapshot if card.price_yuan_snapshot is not None else (card.category.price_yuan if card.category else 0)),
+        'create_time': card.create_date_time.strftime('%Y-%m-%d %H:%M:%S') if card.create_date_time else '-',
+        'is_used': card.is_used,
+        'used_by': card.used_by_user.login_name if card.used_by_user else None,
+        'used_by_real_name': card.used_by_user.real_name if card.used_by_user else None,
+        'used_at': card.used_at.strftime('%Y-%m-%d %H:%M:%S') if card.used_at else None,
+        'is_disabled': card.is_disabled,
+        'disabled_at': card.disabled_at.strftime('%Y-%m-%d %H:%M') if card.disabled_at else None,
+        'disabled_reason': card.disabled_reason or '',
+        'record': record_info,
+    })

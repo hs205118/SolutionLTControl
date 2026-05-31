@@ -2,50 +2,114 @@
 {% block page_title %}<span>激活记录</span>{% endblock %}
 {% block content %}
 
-<!-- 手动授予会员 -->
+<!-- 修改时间：2026-05-31  修改原因：手动授予改为弹框，支持用户列表搜索和精确到期日 -->
+<!-- 手动授予入口按钮 -->
+<div class="d-flex justify-content-end mb-3">
+  <button class="btn btn-success" onclick="openGrantModal()">
+    <i class="bi bi-person-plus-fill"></i> 手动授予会员
+  </button>
+</div>
+
+<!-- ========== 手动授予会员 Modal ========== -->
+<div class="modal fade" id="grantModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-person-check"></i> 手动授予会员</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <!-- 搜索栏 -->
+        <div class="mb-3">
+          <input type="text" id="grantUserSearch" class="form-control" placeholder="搜索账号 / 姓名 / 邮箱…" oninput="filterGrantList()">
+        </div>
+        <!-- 用户列表 -->
+        <div class="table-responsive" style="max-height:320px;overflow-y:auto;">
+          <table class="table table-sm table-hover align-middle mb-0" id="grantUserTable">
+            <thead class="table-light sticky-top"><tr>
+              <th>账号</th><th>姓名</th><th>邮箱</th><th>当前到期</th><th>状态</th>
+            </tr></thead>
+            <tbody id="grantUserBody">
+              <tr><td colspan="5" class="text-center text-muted py-3">加载中…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <!-- 授予表单（选中用户后显示） -->
+        <div id="grantForm" class="mt-3 d-none border rounded p-3 bg-light">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">已选用户</label>
+              <div id="grantSelectedUser" class="form-control-plaintext fw-bold text-primary"></div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">授予到期日 <span class="text-danger">*</span></label>
+              <input type="date" id="grantExpireDate" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-5">
+              <label class="form-label small fw-bold">备注</label>
+              <input type="text" id="grantNote" class="form-control form-control-sm" placeholder="可选备注">
+            </div>
+          </div>
+          <div class="mt-2">
+            <button class="btn btn-primary btn-sm" onclick="submitGrant()">
+              <i class="bi bi-check2-circle"></i> 确定授予
+            </button>
+            <button class="btn btn-outline-secondary btn-sm ms-2" onclick="clearGrantSelection()">取消选择</button>
+          </div>
+          <div id="grantResult" class="mt-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="card mb-3">
   <div class="card-body">
-    <h6 class="mb-3"><i class="bi bi-person-check"></i> 手动授予会员</h6>
+    <h6 class="mb-3"><i class="bi bi-funnel"></i> 过滤条件</h6>
     <div class="row g-2 align-items-end">
       <div class="col-md-3">
-        <label class="form-label small">选择用户</label>
-        <select id="grantUser" class="form-select form-select-sm">
-          <option value="">-- 选择用户 --</option>
+        <label class="form-label small">用户账号</label>
+        <input type="text" id="filterUserKeyword" class="form-control form-control-sm" placeholder="登录名/姓名/邮箱">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small">用户</label>
+        <select id="filterUser" class="form-select form-select-sm">
+          <option value="">全部用户</option>
           {% for u in users %}
-          <option value="{{ u.id }}">{{ u.login_name }} ({{ u.real_name }})</option>
+          <option value="{{ u.id }}">{{ u.login_name }}</option>
           {% endfor %}
         </select>
       </div>
       <div class="col-md-2">
-        <label class="form-label small">激活天数</label>
-        <input type="number" id="grantDays" class="form-control form-control-sm" min="1" placeholder="30">
-      </div>
-      <div class="col-md-4">
-        <label class="form-label small">备注</label>
-        <input type="text" id="grantNote" class="form-control form-control-sm" placeholder="可选备注">
+        <label class="form-label small">类别</label>
+        <select id="filterActionType" class="form-select form-select-sm">
+          <option value="">全部类别</option>
+          <option value="card">卡密激活</option>
+          <option value="payment">充值</option>
+          <option value="admin_grant">管理员授予</option>
+        </select>
       </div>
       <div class="col-md-2">
-        <button class="btn btn-primary btn-sm w-100" onclick="grantMembership()">
-          <i class="bi bi-check2-circle"></i> 授予
-        </button>
+        <label class="form-label small">充值渠道</label>
+        <select id="filterChannel" class="form-select form-select-sm">
+          <option value="">全部渠道</option>
+          <option value="wechat">微信充值</option>
+          <option value="alipay">支付宝充值</option>
+        </select>
+      </div>
+      <div class="col-md-1">
+        <label class="form-label small">开始</label>
+        <input type="date" id="filterStartDate" class="form-control form-control-sm">
+      </div>
+      <div class="col-md-1">
+        <label class="form-label small">结束</label>
+        <input type="date" id="filterEndDate" class="form-control form-control-sm">
+      </div>
+      <div class="col-md-1 d-flex gap-1">
+        <button class="btn btn-primary btn-sm w-100" onclick="loadRecords(1)"><i class="bi bi-search"></i></button>
+        <button class="btn btn-outline-secondary btn-sm" onclick="resetFilters()"><i class="bi bi-arrow-counterclockwise"></i></button>
       </div>
     </div>
-    <div id="grantResult" class="mt-2 d-none"></div>
-  </div>
-</div>
-
-<!-- 用户会员状态汇总 -->
-<div class="card mb-3">
-  <div class="card-body">
-    <h6 class="mb-3"><i class="bi bi-people"></i> 用户会员状态</h6>
-    <table class="table table-sm table-hover">
-      <thead><tr>
-        <th>用户名</th><th>姓名</th><th>到期时间</th><th>状态</th>
-      </tr></thead>
-      <tbody id="statusTableBody">
-        <tr><td colspan="4" class="text-center text-muted py-3">加载中...</td></tr>
-      </tbody>
-    </table>
   </div>
 </div>
 
@@ -53,23 +117,25 @@
 <div class="card">
   <div class="card-body">
     <div class="d-flex justify-content-between align-items-center mb-3">
-      <h6 class="mb-0"><i class="bi bi-journal-check"></i> 激活记录</h6>
-      <div class="d-flex gap-2">
-        <select id="filterUser" class="form-select form-select-sm" style="max-width:200px" onchange="loadRecords(1)">
-          <option value="">全部用户</option>
-          {% for u in users %}
-          <option value="{{ u.id }}">{{ u.login_name }}</option>
-          {% endfor %}
-        </select>
-        <button class="btn btn-outline-secondary btn-sm" onclick="loadRecords(1)"><i class="bi bi-arrow-clockwise"></i></button>
-      </div>
+      <h6 class="mb-0"><i class="bi bi-journal-check"></i> 激活动作明细</h6>
+      <button class="btn btn-outline-secondary btn-sm" onclick="loadRecords(1)"><i class="bi bi-arrow-clockwise"></i></button>
     </div>
-    <table class="table table-sm table-hover">
-      <thead><tr>
-        <th>用户</th><th>激活方式</th><th>天数</th><th>起始日期</th><th>结束日期</th><th>备注</th><th>操作人</th><th>记录时间</th>
-      </tr></thead>
-      <tbody id="recordTableBody"></tbody>
-    </table>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle">
+        <thead><tr>
+          <th>ID</th>
+          <th>用户</th>
+          <th>动作类别</th>
+          <th>充值信息</th>
+          <th>激活信息</th>
+          <th>有效期变化</th>
+          <th>动作时间</th>
+          <th>操作人</th>
+          <th>备注</th>
+        </tr></thead>
+        <tbody id="recordTableBody"></tbody>
+      </table>
+    </div>
     <div class="d-flex justify-content-between align-items-center">
       <span id="recordTotalInfo" class="text-muted small"></span>
       <nav><ul class="pagination pagination-sm mb-0" id="recordPageNav"></ul></nav>
@@ -78,63 +144,157 @@
 </div>
 
 <script>
-let statusMap = {};
+// 修改时间：2026-05-31  修改原因：手动授予改为弹框，用户列表搜索，精确到期日
+let _grantUsers = [];
+let _grantSelectedId = null;
 
-async function loadUserStatus() {
-  const r = await fetch('/api/admin/membership/user-status');
+async function openGrantModal() {
+  _grantSelectedId = null;
+  document.getElementById('grantForm').classList.add('d-none');
+  document.getElementById('grantUserSearch').value = '';
+  document.getElementById('grantResult').innerHTML = '';
+  const modal = new bootstrap.Modal(document.getElementById('grantModal'));
+  modal.show();
+  await loadGrantUsers();
+}
+
+async function loadGrantUsers() {
+  const r = await fetch('/api/admin/membership/users-full');
   const d = await r.json();
   if (!d.flag) return;
-  statusMap = d.data;
-  const users = [{% for u in users %}{"id":{{ u.id }},"login_name":{{ u.login_name|tojson }},"real_name":{{ u.real_name|tojson }}}{% if not loop.last %},{% endif %}{% endfor %}];
-  const tbody = document.getElementById('statusTableBody');
-  const now = new Date();
+  _grantUsers = d.data;
+  renderGrantUsers(_grantUsers);
+}
+
+function renderGrantUsers(users) {
+  const tbody = document.getElementById('grantUserBody');
   tbody.innerHTML = users.map(u => {
-    const m = statusMap[u.id];
-    let badge, exp;
-    if (!m || !m.expire_at) {
-      badge = '<span class="badge bg-secondary">从未激活</span>';
-      exp = '—';
-    } else if (m.is_active) {
-      badge = '<span class="badge badge-active">有效</span>';
-      exp = m.expire_at;
-    } else {
-      badge = '<span class="badge badge-disabled">已过期</span>';
-      exp = m.expire_at;
-    }
-    return `<tr><td>${u.login_name}</td><td>${u.real_name}</td><td>${exp}</td><td>${badge}</td></tr>`;
-  }).join('') || '<tr><td colspan="4" class="text-center text-muted">暂无用户</td></tr>';
+    const expLabel = u.expire_at || '未激活';
+    const statusBadge = u.is_active
+      ? `<span class="badge bg-success">有效</span>`
+      : `<span class="badge bg-secondary">已过期/未激活</span>`;
+    return `<tr style="cursor:pointer" onclick="selectGrantUser(${u.id}, '${u.login_name}', '${u.real_name}', '${expLabel}')">
+      <td><strong>${u.login_name}</strong></td>
+      <td>${u.real_name}</td>
+      <td class="text-muted small">${u.email}</td>
+      <td class="small">${expLabel}</td>
+      <td>${statusBadge}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="5" class="text-center text-muted py-3">无用户</td></tr>';
+}
+
+function filterGrantList() {
+  const kw = document.getElementById('grantUserSearch').value.trim().toLowerCase();
+  if (!kw) { renderGrantUsers(_grantUsers); return; }
+  renderGrantUsers(_grantUsers.filter(u =>
+    (u.login_name + ' ' + u.real_name + ' ' + u.email).toLowerCase().includes(kw)
+  ));
+}
+
+function selectGrantUser(id, loginName, realName, expireAt) {
+  _grantSelectedId = id;
+  // highlight row
+  document.querySelectorAll('#grantUserBody tr').forEach(tr => tr.classList.remove('table-active'));
+  event.currentTarget.classList.add('table-active');
+  document.getElementById('grantSelectedUser').textContent = `${loginName}（${realName}）当前到期：${expireAt}`;
+  document.getElementById('grantForm').classList.remove('d-none');
+  document.getElementById('grantResult').innerHTML = '';
+}
+
+function clearGrantSelection() {
+  _grantSelectedId = null;
+  document.getElementById('grantForm').classList.add('d-none');
+  document.querySelectorAll('#grantUserBody tr').forEach(tr => tr.classList.remove('table-active'));
+}
+
+async function submitGrant() {
+  if (!_grantSelectedId) { alert('请先选择用户'); return; }
+  const targetExpire = document.getElementById('grantExpireDate').value;
+  const note = document.getElementById('grantNote').value.trim();
+  if (!targetExpire) { alert('请选择到期日'); return; }
+
+  const r = await fetch('/api/admin/membership/grant', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ user_id: _grantSelectedId, target_expire: targetExpire, note }),
+  });
+  const d = await r.json();
+  const el = document.getElementById('grantResult');
+  if (d.flag) {
+    el.innerHTML = `<div class="alert alert-success py-2 small">${d.msg}</div>`;
+    loadRecords(1);
+    // refresh user list status
+    setTimeout(() => loadGrantUsers(), 500);
+  } else {
+    el.innerHTML = `<div class="alert alert-danger py-2 small">${d.msg}</div>`;
+  }
+}
+
+function actionBadge(t) {
+  if (t === 'payment') return '<span class="badge bg-primary">充值</span>';
+  if (t === 'card') return '<span class="badge bg-success">卡密激活</span>';
+  if (t === 'admin_grant') return '<span class="badge bg-warning text-dark">管理员授予</span>';
+  return `<span class="badge bg-secondary">${t || '-'}</span>`;
+}
+
+function resetFilters() {
+  document.getElementById('filterUserKeyword').value = '';
+  document.getElementById('filterUser').value = '';
+  document.getElementById('filterActionType').value = '';
+  document.getElementById('filterChannel').value = '';
+  document.getElementById('filterStartDate').value = '';
+  document.getElementById('filterEndDate').value = '';
+  loadRecords(1);
 }
 
 async function loadRecords(page) {
   const userId = document.getElementById('filterUser').value;
-  let url = `/api/admin/membership/records?page=${page}&per_page=20`;
-  if (userId) url += `&user_id=${userId}`;
-  const r = await fetch(url);
+  const userKeyword = document.getElementById('filterUserKeyword').value.trim();
+  const actionType = document.getElementById('filterActionType').value;
+  const channel = document.getElementById('filterChannel').value;
+  const startDate = document.getElementById('filterStartDate').value;
+  const endDate = document.getElementById('filterEndDate').value;
+
+  const q = new URLSearchParams({ page, per_page: 20 });
+  if (userId) q.set('user_id', userId);
+  if (userKeyword) q.set('user_keyword', userKeyword);
+  if (actionType) q.set('action_type', actionType);
+  if (channel) q.set('payment_channel', channel);
+  if (startDate) q.set('start_date', startDate);
+  if (endDate) q.set('end_date', endDate);
+
+  const r = await fetch(`/api/admin/membership/records?${q.toString()}`);
   const d = await r.json();
   if (!d.flag) return;
 
   const tbody = document.getElementById('recordTableBody');
-  tbody.innerHTML = d.data.map(rec => `
-    <tr>
-      <td><strong>${rec.user}</strong><br><small class="text-muted">${rec.user_real_name}</small></td>
-      <td><span class="badge ${typeClass(rec.activation_type)}">${rec.activation_type}</span></td>
-      <td>${rec.duration_days} 天</td>
-      <td>${rec.start_date}</td>
-      <td>${rec.end_date}</td>
-      <td class="text-muted small">${rec.note || '—'}</td>
-      <td class="text-muted small">${rec.operator || '—'}</td>
-      <td class="text-muted small">${rec.create_time}</td>
-    </tr>
-  `).join('') || '<tr><td colspan="8" class="text-center text-muted py-3">暂无记录</td></tr>';
+  tbody.innerHTML = d.data.map(rec => {
+    const paymentInfo = rec.payment_channel_label && rec.payment_channel_label !== '-' ?
+      `${rec.payment_channel_label}<br><small class="text-muted">¥ ${(rec.amount_yuan || 0).toFixed(2)} | ${rec.order_no || '-'}</small>` :
+      '<span class="text-muted">—</span>';
+
+    const cardInfo = rec.card_type ?
+      `${rec.card_type}<br><small class="text-muted">卡ID: ${rec.card_id || '-'}</small>` :
+      '<span class="text-muted">—</span>';
+
+    const expireChange = `<small class="text-muted">前: ${rec.expire_before || '-'}</small><br><small class="text-muted">后: ${rec.expire_after || '-'}</small>`;
+
+    return `
+      <tr>
+        <td>${rec.id}</td>
+        <td><strong>${rec.user || '-'}</strong><br><small class="text-muted">${rec.user_real_name || '-'} | ${rec.user_email || '-'}</small></td>
+        <td>${actionBadge(rec.action_type)}</td>
+        <td>${paymentInfo}</td>
+        <td>${cardInfo}</td>
+        <td>${expireChange}<br><small class="text-muted">+${rec.duration_days} 天</small></td>
+        <td><small>${rec.action_time || '-'}</small></td>
+        <td><small>${rec.operator || '-'}</small></td>
+        <td><small class="text-muted">${rec.note || '—'}</small></td>
+      </tr>
+    `;
+  }).join('') || '<tr><td colspan="9" class="text-center text-muted py-3">暂无记录</td></tr>';
 
   document.getElementById('recordTotalInfo').textContent = `共 ${d.total} 条`;
   renderPagination(d.total, page, d.per_page);
-}
-
-function typeClass(t) {
-  if (t === '激活卡') return 'bg-success';
-  if (t === '在线支付') return 'bg-primary';
-  return 'bg-warning text-dark';
 }
 
 function renderPagination(total, page, perPage) {
@@ -147,31 +307,7 @@ function renderPagination(total, page, perPage) {
   }
 }
 
-async function grantMembership() {
-  const userId = document.getElementById('grantUser').value;
-  const days = parseInt(document.getElementById('grantDays').value) || 0;
-  const note = document.getElementById('grantNote').value.trim();
-  if (!userId) { alert('请选择用户'); return; }
-  if (days <= 0) { alert('请输入有效天数'); return; }
-
-  const r = await fetch('/api/admin/membership/grant', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ user_id: parseInt(userId), duration_days: days, note }),
-  });
-  const d = await r.json();
-  const el = document.getElementById('grantResult');
-  el.classList.remove('d-none');
-  if (d.flag) {
-    el.innerHTML = `<div class="alert alert-success py-2 small">${d.msg}</div>`;
-    loadUserStatus();
-    loadRecords(1);
-  } else {
-    el.innerHTML = `<div class="alert alert-danger py-2 small">${d.msg}</div>`;
-  }
-}
-
-// 初始化加载
-loadUserStatus();
+// 修改时间：2026-05-31  修改原因：激活记录页面改为明细列表并支持高级过滤
 loadRecords(1);
 </script>
 {% endblock %}
