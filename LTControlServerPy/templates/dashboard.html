@@ -65,6 +65,8 @@
         <span data-zh="用户数据" data-en="User Data">用户数据</span><i class="bi bi-chevron-down toggle-icon"></i>
     </button>
     <div class="collapse nav-group-content" id="nav-userdata">
+        <!-- 修改时间：2026-05-31  修改原因：普通用户会员激活与支付功能并入现有左侧菜单管理体系 -->
+        <a class="nav-link" href="{{ url_for('admin.membership_user_center') }}"><i class="bi bi-stars"></i> <span data-zh="会员中心" data-en="Membership Center">会员中心</span></a>
         <a class="nav-link" href="{{ url_for('admin.collection_records_page') }}"><i class="bi bi-database"></i> <span data-zh="采集记录" data-en="Collection Records">采集记录</span></a>
         <a class="nav-link" href="{{ url_for('admin.inspection_records_page') }}"><i class="bi bi-clipboard-check"></i> <span data-zh="巡检记录" data-en="Inspection Records">巡检记录</span></a>
         <!-- 修改时间：2026-05-28  修改原因：设备管理对所有用户开放；新增共享邀请入口 -->

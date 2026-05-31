@@ -3,57 +3,41 @@
 {% block title %}Payment - MeterHelper{% endblock %}
 
 {% block content %}
-<h2 style="margin-bottom:16px;">Pricing &amp; Payment</h2>
+<h2 style="margin-bottom:16px;">套餐与支付激活</h2>
 
 <div id="alert-area"></div>
 
-<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:16px; margin-bottom:20px;">
-  <div class="card" style="text-align:center;">
-    <h3>Base Plan</h3>
-    <div style="font-size:32px;font-weight:700;color:var(--primary);margin:12px 0;">&#165;9.9</div>
-    <div style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">
-      30 days &bull; 3 devices<br>Basic measurement &amp; export
-    </div>
-    <button class="btn btn-primary" onclick="createOrder('base', 990)">Subscribe</button>
-  </div>
-  <div class="card" style="text-align:center; border:2px solid var(--primary);">
-    <h3>Pro Plan</h3>
-    <div style="font-size:32px;font-weight:700;color:var(--primary);margin:12px 0;">&#165;29.9</div>
-    <div style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">
-      90 days &bull; 10 devices<br>Chart analytics &amp; priority sync
-    </div>
-    <button class="btn btn-primary" onclick="createOrder('pro', 2990)">Subscribe</button>
-  </div>
-  <div class="card" style="text-align:center;">
-    <h3>Enterprise</h3>
-    <div style="font-size:32px;font-weight:700;color:var(--primary);margin:12px 0;">&#165;99</div>
-    <div style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">
-      365 days &bull; Unlimited devices<br>All features &amp; API access
-    </div>
-    <button class="btn btn-primary" onclick="createOrder('enterprise', 9900)">Subscribe</button>
-  </div>
-</div>
+<div id="plans" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin-bottom:20px;"></div>
 
-<div id="payment-modal" class="card hidden" style="max-width:420px;">
-  <h3>Choose Payment Method</h3>
-  <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
-    Order: <span id="pm-plan" class="mono"></span> &mdash; <span id="pm-amount"></span>
-  </p>
-  <div style="display:flex;gap:10px;flex-wrap:wrap;">
-    <button class="btn btn-success" onclick="pay('wechat')" style="flex:1;">WeChat Pay</button>
-    <button class="btn btn-primary" onclick="pay('alipay')" style="flex:1;">Alipay</button>
-  </div>
-  <div style="margin-top:12px; border-top:1px solid var(--border); padding-top:12px;">
-    <button class="btn btn-sm btn-danger" onclick="mockPay()">Mock Payment (Test)</button>
+<div id="order-card" class="card hidden" style="max-width:760px;">
+  <h3>扫码支付</h3>
+  <p style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">订单号：<span id="order-no" class="mono"></span></p>
+  <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px;">套餐：<span id="order-plan"></span>，金额：<span id="order-amount"></span>，状态：<span id="order-status">created</span></p>
+
+  <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;">
+    <div style="min-width:220px;">
+      <img id="pay-qr-img" alt="支付二维码" style="width:220px;height:220px;border:1px solid var(--border);border-radius:8px;object-fit:contain;" />
+    </div>
+    <div style="flex:1;min-width:260px;">
+      <div class="form-group">
+        <label>支付链接</label>
+        <input id="pay-url" readonly />
+      </div>
+      <button class="btn btn-primary" onclick="copyPayUrl()">复制支付链接</button>
+      <button class="btn btn-success" style="margin-left:8px;" onclick="checkOrderStatus(true)">我已支付，检查状态</button>
+      <button class="btn btn-sm btn-danger" style="margin-left:8px;" onclick="mockPay()">测试用 Mock 支付</button>
+      <p style="margin-top:10px;font-size:12px;color:var(--text-muted);">支付后系统会自动激活，页面每 4 秒自动轮询一次状态。</p>
+    </div>
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-  var _orderPlan = '';
-  var _orderAmount = 0;
+  var _selectedPlan = null;
+  var _selectedChannel = 'wechat';
   var _orderNo = '';
+  var _pollTimer = null;
 
   function showAlert(msg, isError) {
     var area = document.getElementById('alert-area');
@@ -62,46 +46,130 @@
     setTimeout(function() { area.innerHTML = ''; }, 5000);
   }
 
-  function createOrder(plan, amountCent) {
-    _orderPlan = plan;
-    _orderAmount = amountCent;
+  function esc(v) {
+    if (v === null || v === undefined) return '-';
+    return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function loadPlans() {
+    apiFetch('/api/membership/plans')
+      .then(function(r){ return r.json(); })
+      .then(function(data) {
+        if (!data.Success) {
+          showAlert(data.Message || '加载套餐失败', true);
+          return;
+        }
+        var items = data.Data || [];
+        var html = items.map(function(p) {
+          return '<div class="card" style="text-align:center;">' +
+            '<h3>' + esc(p.Name) + '</h3>' +
+            '<div style="font-size:32px;font-weight:700;color:var(--primary);margin:12px 0;">¥' + Number(p.PriceYuan || p.AmountYuan || 0).toFixed(2) + '</div>' +
+            '<div style="font-size:13px;color:var(--text-muted);margin-bottom:10px;">时长：' + esc(p.DurationLabel || '-') + '</div>' +
+            '<div style="font-size:12px;color:var(--text-muted);margin-bottom:14px;">' + esc(p.Description || '') + '</div>' +
+            '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
+              '<button class="btn btn-success btn-sm" onclick="createOrder(' + Number(p.Id) + ',\'wechat\')">微信支付</button>' +
+              '<button class="btn btn-primary btn-sm" onclick="createOrder(' + Number(p.Id) + ',\'alipay\')">支付宝支付</button>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+        document.getElementById('plans').innerHTML = html || '<div class="card">暂无可用套餐</div>';
+      })
+      .catch(function(err) { showAlert('加载套餐失败: ' + err.message, true); });
+  }
+
+  function createOrder(planId, channel) {
+    _selectedChannel = channel;
     apiFetch('/api/billing/createOrder', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ Plan: plan, AmountCent: amountCent, Channel: 'pending' })
+      body: JSON.stringify({ CategoryId: planId, Channel: channel })
     }).then(function(r) { return r.json(); }).then(function(data) {
       if (data.Success) {
-        _orderNo = data.OrderNo || '';
-        document.getElementById('pm-plan').textContent = plan;
-        document.getElementById('pm-amount').textContent = '\u00a5' + (amountCent / 100).toFixed(2);
-        document.getElementById('payment-modal').classList.remove('hidden');
+        var d = data.Data || {};
+        _orderNo = d.OrderNo || '';
+        document.getElementById('order-card').classList.remove('hidden');
+        document.getElementById('order-no').textContent = _orderNo;
+        document.getElementById('order-plan').textContent = '分类ID ' + (d.CategoryId || '-');
+        document.getElementById('order-amount').textContent = '¥' + ((Number(d.AmountCent || 0) / 100).toFixed(2));
+        document.getElementById('order-status').textContent = d.Status || 'created';
+
+        var payData = d.PayData || {};
+        var payUrl = payData.code_url || payData.qr_code || '';
+        document.getElementById('pay-url').value = payUrl;
+        document.getElementById('pay-qr-img').src = payUrl ? ('https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(payUrl)) : '';
+
+        startPolling();
       } else {
-        showAlert(data.Message || 'Failed to create order', true);
+        showAlert(data.Message || '创建订单失败', true);
       }
-    }).catch(function(err) { showAlert('Error: ' + err.message, true); });
+    }).catch(function(err) { showAlert('创建订单失败: ' + err.message, true); });
   }
 
-  function pay(channel) {
-    if (!_orderNo) { showAlert('No order created', true); return; }
-    showAlert('Redirecting to ' + channel + ' payment... (placeholder)');
+  function copyPayUrl() {
+    var v = document.getElementById('pay-url').value || '';
+    if (!v) { showAlert('暂无支付链接', true); return; }
+    navigator.clipboard.writeText(v).then(function() {
+      showAlert('支付链接已复制');
+    }).catch(function(err) {
+      showAlert('复制失败: ' + err.message, true);
+    });
+  }
+
+  function checkOrderStatus(manual) {
+    if (!_orderNo) return;
+    apiFetch('/api/billing/orderStatus?OrderNo=' + encodeURIComponent(_orderNo))
+      .then(function(r){ return r.json(); })
+      .then(function(data) {
+        if (!data.Success) {
+          if (manual) showAlert(data.Message || '查询订单失败', true);
+          return;
+        }
+        var d = data.Data || {};
+        document.getElementById('order-status').textContent = d.Status || '-';
+
+        if (d.Status === 'paid') {
+          stopPolling();
+          showAlert('支付成功，会员已自动激活');
+        } else if (d.Status === 'expired') {
+          stopPolling();
+          showAlert('订单已过期，请重新下单', true);
+        } else if (manual) {
+          showAlert('当前状态: ' + (d.Status || '-'));
+        }
+      })
+      .catch(function(err) {
+        if (manual) showAlert('查询失败: ' + err.message, true);
+      });
+  }
+
+  function startPolling() {
+    stopPolling();
+    _pollTimer = setInterval(function(){ checkOrderStatus(false); }, 4000);
+  }
+
+  function stopPolling() {
+    if (_pollTimer) {
+      clearInterval(_pollTimer);
+      _pollTimer = null;
+    }
   }
 
   function mockPay() {
-    if (!_orderNo) { showAlert('No order created', true); return; }
-    apiFetch('/api/billing/mockPay', {
+    if (!_orderNo) { showAlert('请先创建订单', true); return; }
+    apiFetch('/api/billing/mockPaid', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ OrderNo: _orderNo })
     }).then(function(r) { return r.json(); }).then(function(data) {
       if (data.Success) {
-        showAlert('Mock payment successful! Order ' + _orderNo + ' is now paid.');
-        document.getElementById('payment-modal').classList.add('hidden');
+        checkOrderStatus(true);
       } else {
-        showAlert(data.Message || 'Mock payment failed', true);
+        showAlert(data.Message || 'Mock 支付失败', true);
       }
-    }).catch(function(err) { showAlert('Error: ' + err.message, true); });
+    }).catch(function(err) { showAlert('请求失败: ' + err.message, true); });
   }
 
+  loadPlans();
   document.getElementById('nav-payment').classList.add('active');
 </script>
 {% endblock %}
