@@ -5,6 +5,7 @@ from models.device import Device, DeviceBinding, DeviceStreamMeta, RelayIngressR
 from models.measurement import MeasurementData
 # 修改时间：2026-05-30  修改原因：导入会员模型，用于上传前检查会员状态
 from models.membership import UserMembership
+from models.user import User
 from .parser import parse_payload_hex, parse_measurement
 from .security import verify_signature
 
@@ -17,13 +18,18 @@ class RelayIngestService:
         self._shared_secret = shared_secret
 
     def ingest(self, hardware_id: str, payload_hex: str, timestamp: str, signature: str):
-        payload_bytes = bytes.fromhex(payload_hex) if payload_hex else b''
+        # 修改时间：2026-05-31  修改原因：先校验 HEX 有效性，避免 bytes.fromhex 抛异常导致 500
+        try:
+            payload_bytes = bytes.fromhex(payload_hex) if payload_hex else b''
+        except ValueError:
+            return False, 'invalid hex payload', None
         if not _validate_timestamp(timestamp):
             return False, 'timestamp out of tolerance', None
-        if _is_replay(hardware_id, signature):
-            return False, 'replay detected', None
         if not verify_signature(payload_bytes, timestamp, signature, self._shared_secret):
             return False, 'signature verify failed', None
+        # 修改时间：2026-05-31  修改原因：仅在签名验证通过后记录重放，避免恶意请求污染重放缓存
+        if _is_replay(hardware_id, signature):
+            return False, 'replay detected', None
 
         parsed = parse_payload_hex(payload_hex)
         # 修改时间：2026-05-28  修改原因：设备未绑定时拒绝上传，返回英文错误
@@ -39,9 +45,13 @@ class RelayIngestService:
             device_id=device.id, is_owner=True, is_deleted=False
         ).first()
         if owner_binding:
-            membership = UserMembership.query.filter_by(
-                user_id=owner_binding.user_id, is_deleted=False
-            ).first()
+            owner_user = User.query.filter_by(id=owner_binding.user_id, is_deleted=False).first()
+            if owner_user and owner_user.is_admin:
+                membership = None
+            else:
+                membership = UserMembership.query.filter_by(
+                    user_id=owner_binding.user_id, is_deleted=False
+                ).first()
             if not membership or not membership.is_active:
                 ever_activated = membership and membership.ever_activated
                 if ever_activated:

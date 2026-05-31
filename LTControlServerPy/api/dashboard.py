@@ -1,7 +1,7 @@
 import json
 import time
 from datetime import datetime, timezone
-from flask import Blueprint, jsonify, g, request, render_template, render_template_string, Response, current_app
+from flask import Blueprint, jsonify, g, request, render_template, render_template_string, Response, current_app, stream_with_context
 from models.device import DeviceBinding, DeviceStreamMeta, Device, RelayIngressRecord
 from utils import jwt_required
 # 修改时间：2026-05-27  修改原因：引入协议解析器，看板显示解析后的测量值
@@ -198,17 +198,22 @@ def dashboard_board():
 
 @dashboard_bp.route('/latest', methods=['GET'])
 def latest():
+  # 修改时间：2026-05-31  修改原因：避免 limit 非法值导致 500
+  try:
     limit = max(1, min(int(request.args.get('limit', 50)), 200))
-    rows = _get_latest_rows(limit=limit)
-    payload = {
-        'Success': True,
-        'Message': 'ok',
-        'Data': {
-            'summary': _get_summary(),
-            'rows': rows,
-        },
-    }
-    return jsonify(payload)
+  except ValueError:
+    return jsonify(Success=False, Message='invalid limit'), 400
+
+  rows = _get_latest_rows(limit=limit)
+  payload = {
+    'Success': True,
+    'Message': 'ok',
+    'Data': {
+      'summary': _get_summary(),
+      'rows': rows,
+    },
+  }
+  return jsonify(payload)
 
 
 @dashboard_bp.route('/stream', methods=['GET'])

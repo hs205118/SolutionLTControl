@@ -16,7 +16,7 @@ from datetime import datetime, timezone, timedelta
 import pytest
 from tests.conftest import (
     build_frame, sign_frame, make_relay_body,
-    register_and_login, TEST_CONFIG
+    register_and_login, TEST_CONFIG, activate_membership
 )
 
 RELAY_SECRET = TEST_CONFIG['RELAY_SHARED_SECRET']
@@ -30,14 +30,14 @@ class TestRelayIngestUpload:
     """POST /api/relayIngest/upload"""
 
     def test_ingest_valid_frame_no_device_bound(self, client):
-        """Valid frame without any device binding should still be stored."""
+        """Unbound hardware should be rejected."""
         hw_id = f'HW_{uuid.uuid4().hex[:8]}'
         frame = build_frame(device_code=0x01, unit_code=0x01, integer_value=123, decimal_places=2)
         body = make_relay_body(hw_id, frame)
         r = client.post('/api/relayIngest/upload', json=body)
-        assert r.status_code == 200
+        assert r.status_code == 400
         data = r.get_json()
-        assert data['Success'], data
+        assert not data['Success'], data
 
     def test_ingest_valid_frame_device_bound(self, client, app):
         """When relay device is bound to a user, ingested data should update stream meta."""
@@ -49,6 +49,7 @@ class TestRelayIngestUpload:
         client.post('/api/deviceRegistry/bindRelay',
                     json={'HardwareId': hw_id, 'Name': 'BoundRelay'},
                     headers=_auth_header(token))
+        activate_membership(client, app, token)
 
         frame = build_frame(device_code=0x02, unit_code=0x03, integer_value=456, decimal_places=1)
         body = make_relay_body(hw_id, frame)
@@ -58,6 +59,11 @@ class TestRelayIngestUpload:
 
     def test_ingest_multiple_frames_same_device(self, client):
         hw_id = f'HW_{uuid.uuid4().hex[:8]}'
+        _, token = register_and_login(client)
+        client.post('/api/deviceRegistry/bindRelay',
+                    json={'HardwareId': hw_id, 'Name': 'RelayMulti'},
+                    headers=_auth_header(token))
+        activate_membership(client, client.application, token)
         for i in range(5):
             frame = build_frame(integer_value=100 + i, decimal_places=1)
             body = make_relay_body(hw_id, frame)
@@ -66,6 +72,11 @@ class TestRelayIngestUpload:
 
     def test_ingest_negative_value(self, client):
         hw_id = f'HW_{uuid.uuid4().hex[:8]}'
+        _, token = register_and_login(client)
+        client.post('/api/deviceRegistry/bindRelay',
+                    json={'HardwareId': hw_id, 'Name': 'RelayNeg'},
+                    headers=_auth_header(token))
+        activate_membership(client, client.application, token)
         frame = build_frame(integer_value=99, decimal_places=2, is_negative=True)
         body = make_relay_body(hw_id, frame)
         r = client.post('/api/relayIngest/upload', json=body)
@@ -73,6 +84,11 @@ class TestRelayIngestUpload:
 
     def test_ingest_zero_value(self, client):
         hw_id = f'HW_{uuid.uuid4().hex[:8]}'
+        _, token = register_and_login(client)
+        client.post('/api/deviceRegistry/bindRelay',
+                    json={'HardwareId': hw_id, 'Name': 'RelayZero'},
+                    headers=_auth_header(token))
+        activate_membership(client, client.application, token)
         frame = build_frame(integer_value=0, decimal_places=0)
         body = make_relay_body(hw_id, frame)
         r = client.post('/api/relayIngest/upload', json=body)
@@ -89,7 +105,7 @@ class TestRelayIngestSecurity:
         body['Signature'] = 'deadbeefdeadbeef' * 4  # 64 hex chars, but wrong
         r = client.post('/api/relayIngest/upload', json=body)
         data = r.get_json()
-        assert r.status_code in (200, 400)
+        assert r.status_code in (400, 401)
         assert not data['Success']
         assert 'signature' in data.get('Message', '').lower()
 
@@ -105,6 +121,11 @@ class TestRelayIngestSecurity:
     def test_replay_attack_blocked(self, client):
         """Sending the exact same payload+signature twice should fail with 'replay detected'."""
         hw_id = f'HW_{uuid.uuid4().hex[:8]}'
+        _, token = register_and_login(client)
+        client.post('/api/deviceRegistry/bindRelay',
+                    json={'HardwareId': hw_id, 'Name': 'RelayReplay'},
+                    headers=_auth_header(token))
+        activate_membership(client, client.application, token)
         frame = build_frame(integer_value=777, decimal_places=1)
         body = make_relay_body(hw_id, frame)
         r1 = client.post('/api/relayIngest/upload', json=body)

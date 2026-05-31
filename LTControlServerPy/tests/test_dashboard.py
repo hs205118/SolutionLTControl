@@ -7,7 +7,7 @@
 """
 import uuid
 import pytest
-from tests.conftest import register_and_login, build_frame, make_relay_body
+from tests.conftest import register_and_login, build_frame, make_relay_body, activate_membership
 
 
 def _auth_header(token: str) -> dict:
@@ -29,9 +29,14 @@ class TestDashboardLatest:
         assert 'recordCount' in summary
         assert 'serverTime' in summary
 
-    def test_latest_returns_rows(self, client):
+    def test_latest_returns_rows(self, client, app):
         # Ingest some data first
         hw_id = f'HW_{uuid.uuid4().hex[:8]}'
+        _, token = register_and_login(client)
+        activate_membership(client, app, token)
+        client.post('/api/deviceRegistry/bindRelay',
+                    json={'HardwareId': hw_id, 'Name': 'DashRelay'},
+                    headers=_auth_header(token))
         frame = build_frame(integer_value=789, decimal_places=2)
         body = make_relay_body(hw_id, frame)
         client.post('/api/relayIngest/upload', json=body)
@@ -44,8 +49,13 @@ class TestDashboardLatest:
         # At least one row should exist
         assert len(rows) >= 1
 
-    def test_latest_hardware_id_present(self, client):
+    def test_latest_hardware_id_present(self, client, app):
         hw_id = f'HW_{uuid.uuid4().hex[:8]}'
+        _, token = register_and_login(client)
+        activate_membership(client, app, token)
+        client.post('/api/deviceRegistry/bindRelay',
+                    json={'HardwareId': hw_id, 'Name': 'DashRelay2'},
+                    headers=_auth_header(token))
         frame = build_frame()
         body = make_relay_body(hw_id, frame)
         client.post('/api/relayIngest/upload', json=body)
