@@ -13,6 +13,7 @@ from sqlalchemy.pool import StaticPool
 
 from app import create_app
 from extensions import db as _db
+from models.device import ActivationCode
 
 # ---------------------------------------------------------------------------
 # Test-specific Flask config (SQLite, no email, fast JWT)
@@ -88,6 +89,27 @@ def register_and_login(client, user_code: str = None, pwd: str = 'TestPass1234!'
     data = r.get_json()
     assert data.get('Success'), f'login failed: {data}'
     return user_code, data['Token']
+
+
+# ---------------------------------------------------------------------------
+# Helper: activate membership through legacy activation-code API
+# ---------------------------------------------------------------------------
+def activate_membership(client, app, token: str, duration_days: int = 30, plan: str = 'pytest') -> str:
+    # 修改时间：2026-05-31  修改原因：统一测试中的会员激活步骤，覆盖“充值后才能同步”业务流程
+    code = f'ACT-{uuid.uuid4().hex[:12].upper()}'
+    with app.app_context():
+        ac = ActivationCode(code=code, plan=plan, duration_days=duration_days)
+        _db.session.add(ac)
+        _db.session.commit()
+
+    r = client.post(
+        '/api/entitlement/activateCode',
+        json={'Code': code},
+        headers={'Authorization': f'Bearer {token}'},
+    )
+    data = r.get_json() or {}
+    assert r.status_code == 200 and data.get('Success'), f'activate membership failed: {data}'
+    return code
 
 
 # ---------------------------------------------------------------------------

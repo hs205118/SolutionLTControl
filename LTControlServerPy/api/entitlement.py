@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 from flask import Blueprint, request, jsonify, g
 from extensions import db
 from models.device import Device, DeviceBinding, ActivationCode
+from models.membership import UserMembership, MembershipRecord
 from utils import jwt_required
 
 entitlement_bp = Blueprint('entitlement', __name__)
@@ -24,8 +25,31 @@ def activate_code():
     act.is_used = True
     act.used_by_user_id = g.jwt_user_id
     act.used_at = datetime.now(timezone.utc)
+
+    # 修改时间：2026-05-31  修改原因：旧激活码接口补齐会员状态联动，确保激活后可连接与同步
+    now = datetime.now(timezone.utc)
+    membership = UserMembership.query.filter_by(user_id=g.jwt_user_id, is_deleted=False).first()
+    if not membership:
+        membership = UserMembership(user_id=g.jwt_user_id)
+        db.session.add(membership)
+
+    current_expire = membership.expire_at
+    if current_expire and current_expire.tzinfo is None:
+        current_expire = current_expire.replace(tzinfo=timezone.utc)
+    start_date = current_expire if current_expire and current_expire > now else now
+    expire_time = start_date + timedelta(days=act.duration_days)
+    membership.expire_at = expire_time
+
+    db.session.add(MembershipRecord(
+        user_id=g.jwt_user_id,
+        activation_type='card',
+        duration_days=act.duration_days,
+        start_date=start_date,
+        end_date=expire_time,
+        note=f'Legacy activation code: {act.plan}',
+    ))
     db.session.commit()
-    expire_time = datetime.now(timezone.utc) + timedelta(days=act.duration_days)
+
     return jsonify(
         Success=True,
         Message='activated',

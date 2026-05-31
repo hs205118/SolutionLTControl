@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import pytest
 from tests.conftest import (
     register_and_login, build_frame, make_relay_body,
-    make_user_code, TEST_CONFIG
+    make_user_code, TEST_CONFIG, activate_membership
 )
 
 
@@ -36,6 +36,9 @@ class TestE2ERelayFlow:
         assert r_bind.get_json()['Success'], r_bind.get_json()
         bid = r_bind.get_json()['Data']['BusinessDeviceId']
 
+        # Step 2.5: activate membership (no recharge => no sync)
+        activate_membership(client, app, token)
+
         # Step 3: Relay ingests 5 packets with known values
         ingested_values = [123, 456, 789, 100, 250]  # integer_value with 2 decimal places
         for iv in ingested_values:
@@ -50,7 +53,7 @@ class TestE2ERelayFlow:
                             headers=_auth_header(token))
         data = r_data.get_json()
         assert data['Success'], data
-        stored_values = sorted([row['value'] for row in data['Data']])
+        stored_values = sorted([row['Value'] for row in data['Data']])
         expected_values = sorted([iv / 100.0 for iv in ingested_values])
         assert stored_values == expected_values, (
             f'Expected {expected_values}, got {stored_values}'
@@ -80,6 +83,8 @@ class TestE2EManualDeviceFlow:
     def test_manual_device_full_flow(self, client, app):
         with app.app_context():
             user_code, token = register_and_login(client)
+
+        activate_membership(client, app, token)
 
         # Create manual device
         r_dev = client.post('/api/deviceRegistry/createManualDevice',
@@ -111,7 +116,7 @@ class TestE2EManualDeviceFlow:
                              headers=_auth_header(token))
         data = r_query.get_json()
         assert data['Success']
-        values = sorted([row['value'] for row in data['Data']])
+        values = sorted([row['Value'] for row in data['Data']])
         assert values == [1.11, 2.22, 3.33, 4.44, 5.55]
 
 
@@ -126,6 +131,8 @@ class TestE2EDeviceSharingFlow:
             _, token_a = register_and_login(client)
             _, token_b = register_and_login(client)
             _, token_c = register_and_login(client)
+
+        activate_membership(client, app, token_a)
 
         # Get user B and C IDs
         uid_b = client.get('/api/auth/authToken',
@@ -161,7 +168,7 @@ class TestE2EDeviceSharingFlow:
         # User B can now access
         r_post = client.get(f'/api/measurement/stream/{bid}', headers=_auth_header(token_b))
         assert r_post.get_json()['Success']
-        values = [row['value'] for row in r_post.get_json()['Data']]
+        values = [row['Value'] for row in r_post.get_json()['Data']]
         assert 9.9 in values
 
         # User C still cannot access
@@ -179,6 +186,8 @@ class TestE2EDeviceReinstall:
         code = make_user_code()
         with app.app_context():
             _, token1 = register_and_login(client, user_code=code)
+
+        activate_membership(client, app, token1)
 
         r_dev = client.post('/api/deviceRegistry/createManualDevice',
                              json={'Name': 'Reinstall Device'},
@@ -206,5 +215,5 @@ class TestE2EDeviceReinstall:
         r_data = client.get(f'/api/measurement/stream/{bid}', headers=_auth_header(token2))
         data = r_data.get_json()
         assert data['Success']
-        values = [row['value'] for row in data['Data']]
+        values = [row['Value'] for row in data['Data']]
         assert 42.0 in values

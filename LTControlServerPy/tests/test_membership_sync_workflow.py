@@ -1,0 +1,370 @@
+# 修改时间：2026-05-31  修改原因：补充“注册-激活-连接同步-多设备并发”完整流程测试与权限边界校验
+"""
+会员与同步流程专项测试：
+1) 未激活前禁止连接/同步
+2) 管理员创建激活卡类别并批量生成激活卡
+3) 用户激活后允许连接/同步
+4) 同账号多设备并发上传时看板与设备列表同时刷新
+5) 授权用户按权限查看/上传/导出
+"""
+
+import base64
+import csv
+import io
+import uuid
+from datetime import datetime, timezone
+
+from tests.conftest import build_frame, make_relay_body, register_and_login
+
+
+def _auth_header(token: str) -> dict:
+    return {'Authorization': f'Bearer {token}'}
+
+
+def _admin_login(client):
+    r = client.post('/login', data={'login_name': 'admin', 'password': 'admin123'}, follow_redirects=False)
+    assert r.status_code in (302, 303), f'admin login failed, got {r.status_code}'
+
+
+def _create_card_category(client, name='E2E月卡', duration_days=30) -> int:
+    r = client.post('/api/admin/membership/card-categories', json={
+        'name': name,
+        'duration_days': duration_days,
+        'description': 'pytest category',
+    })
+    data = r.get_json() or {}
+    assert data.get('flag'), data
+    return int(data['id'])
+
+
+def _generate_card_code(client, category_id: int) -> str:
+    r = client.post('/api/admin/membership/cards/generate', json={
+        'category_id': category_id,
+        'count': 1,
+    })
+    data = r.get_json() or {}
+    assert data.get('flag'), data
+
+    csv_text = base64.b64decode(data['csv_base64']).decode('utf-8-sig')
+    rows = list(csv.reader(io.StringIO(csv_text)))
+    assert len(rows) >= 2
+    return rows[1][1]
+
+
+def _activate_card(client, token: str, card_code: str):
+    r = client.post('/api/membership/activateCard', json={'CardCode': card_code}, headers=_auth_header(token))
+    data = r.get_json() or {}
+    assert r.status_code == 200 and data.get('Success'), data
+
+
+class TestMembershipSyncWorkflow:
+    def test_no_membership_blocks_manual_upload(self, client, app):
+        with app.app_context():
+            _, token = register_and_login(client)
+
+        r_dev = client.post('/api/deviceRegistry/createManualDevice', json={'Name': 'M-NoPay'}, headers=_auth_header(token))
+        bid = r_dev.get_json()['Data']['BusinessDeviceId']
+
+        r_upload = client.post('/api/measurement/upload', json={
+            'BusinessDeviceId': bid,
+            'Measurements': [{
+                'DeviceCode': 1,
+                'UnitCode': 1,
+                'Value': 12.3,
+                'ShowValue': '12.3',
+                'DecimalPlaces': 1,
+                'MeasuredAt': datetime.now(timezone.utc).isoformat(),
+            }],
+        }, headers=_auth_header(token))
+
+        data = r_upload.get_json() or {}
+        assert r_upload.status_code == 403
+        assert data.get('Code') == 'MEMBERSHIP_REQUIRED'
+
+    def test_no_membership_blocks_relay_upload(self, client, app):
+        with app.app_context():
+            _, token = register_and_login(client)
+
+        hw_id = f'HW_{uuid.uuid4().hex[:10]}'
+        client.post('/api/deviceRegistry/bindRelay', json={'HardwareId': hw_id, 'Name': 'R-NoPay'}, headers=_auth_header(token))
+
+        frame = build_frame(integer_value=1234, decimal_places=2)
+        body = make_relay_body(hw_id, frame)
+        r_upload = client.post('/api/relayIngest/upload', json=body)
+
+        data = r_upload.get_json() or {}
+        assert r_upload.status_code == 403
+        assert data.get('Code') == 'MEMBERSHIP_REQUIRED'
+
+    def test_admin_can_create_category_and_generate_card(self, client):
+        _admin_login(client)
+        category_id = _create_card_category(client, name='Pytest年卡', duration_days=365)
+        card_code = _generate_card_code(client, category_id)
+        assert card_code.startswith('LTMC-')
+
+    def test_non_admin_cannot_manage_membership(self, client):
+        r = client.post('/api/admin/membership/card-categories', json={'name': 'X', 'duration_days': 30})
+        assert r.status_code in (302, 401)
+
+    def test_activate_card_success_and_status_active(self, client, app):
+        with app.app_context():
+            _, token = register_and_login(client)
+
+        _admin_login(client)
+        category_id = _create_card_category(client, name='激活测试卡', duration_days=30)
+        card_code = _generate_card_code(client, category_id)
+        _activate_card(client, token, card_code)
+
+        r_status = client.get('/api/membership/status', headers=_auth_header(token))
+        data = r_status.get_json()['Data']
+        assert data['IsActive'] is True
+        assert data['EverActivated'] is True
+        assert data['ExpireAt']
+
+    def test_activate_card_cannot_reuse(self, client, app):
+        with app.app_context():
+            _, token_a = register_and_login(client)
+            _, token_b = register_and_login(client)
+
+        _admin_login(client)
+        category_id = _create_card_category(client, name='一次性卡', duration_days=30)
+        card_code = _generate_card_code(client, category_id)
+
+        _activate_card(client, token_a, card_code)
+        r2 = client.post('/api/membership/activateCard', json={'CardCode': card_code}, headers=_auth_header(token_b))
+        data2 = r2.get_json() or {}
+        assert r2.status_code == 400
+        assert not data2.get('Success')
+
+    def test_activation_record_and_card_usage_are_visible_in_admin(self, client, app):
+        # 修改时间：2026-05-31  修改原因：补齐“生成激活卡并激活后，后台激活记录与卡状态可查询”的回归断言
+        with app.app_context():
+            _, token = register_and_login(client)
+
+        _admin_login(client)
+        category_id = _create_card_category(client, name='记录校验卡', duration_days=30)
+
+        r_generate = client.post('/api/admin/membership/cards/generate', json={
+            'category_id': category_id,
+            'count': 1,
+        })
+        gen_data = r_generate.get_json() or {}
+        assert gen_data.get('flag'), gen_data
+        batch_tag = gen_data['batch_tag']
+
+        csv_text = base64.b64decode(gen_data['csv_base64']).decode('utf-8-sig')
+        rows = list(csv.reader(io.StringIO(csv_text)))
+        card_code = rows[1][1]
+
+        _activate_card(client, token, card_code)
+
+        r_user = client.get('/api/auth/authToken', headers=_auth_header(token))
+        user_id = r_user.get_json()['UserId']
+
+        r_records = client.get('/api/admin/membership/records', query_string={
+            'user_id': user_id,
+            'page': 1,
+            'per_page': 20,
+        })
+        records_data = r_records.get_json() or {}
+        assert records_data.get('flag'), records_data
+        assert records_data.get('total', 0) >= 1
+        latest = records_data['data'][0]
+        assert latest['activation_type'] == '激活卡'
+        assert latest['duration_days'] == 30
+
+        r_cards = client.get('/api/admin/membership/cards', query_string={
+            'category_id': category_id,
+            'batch_tag': batch_tag,
+            'page': 1,
+            'per_page': 20,
+        })
+        cards_data = r_cards.get_json() or {}
+        assert cards_data.get('flag'), cards_data
+        assert cards_data.get('total', 0) >= 1
+        used_card = cards_data['data'][0]
+        assert used_card['is_used'] is True
+        assert used_card['used_by']
+        assert used_card['used_at']
+
+    def test_activated_user_can_sync_manual_data(self, client, app):
+        with app.app_context():
+            _, token = register_and_login(client)
+
+        _admin_login(client)
+        category_id = _create_card_category(client, name='直连卡', duration_days=30)
+        card_code = _generate_card_code(client, category_id)
+        _activate_card(client, token, card_code)
+
+        r_dev = client.post('/api/deviceRegistry/createManualDevice', json={'Name': 'M-Activated'}, headers=_auth_header(token))
+        bid = r_dev.get_json()['Data']['BusinessDeviceId']
+
+        r_upload = client.post('/api/measurement/upload', json={
+            'BusinessDeviceId': bid,
+            'Measurements': [{
+                'DeviceCode': 1,
+                'UnitCode': 1,
+                'Value': 23.45,
+                'ShowValue': '23.45',
+                'DecimalPlaces': 2,
+                'MeasuredAt': datetime.now(timezone.utc).isoformat(),
+            }],
+        }, headers=_auth_header(token))
+        assert r_upload.get_json()['Success']
+
+        r_stream = client.get(f'/api/measurement/stream/{bid}', headers=_auth_header(token))
+        values = [x['Value'] for x in r_stream.get_json()['Data']]
+        assert 23.45 in values
+
+    def test_activated_user_can_sync_relay_data(self, client, app):
+        with app.app_context():
+            _, token = register_and_login(client)
+
+        _admin_login(client)
+        category_id = _create_card_category(client, name='中转卡', duration_days=30)
+        card_code = _generate_card_code(client, category_id)
+        _activate_card(client, token, card_code)
+
+        hw_id = f'IMEI_{uuid.uuid4().hex[:12]}'
+        r_bind = client.post('/api/deviceRegistry/bindRelay', json={'HardwareId': hw_id, 'Name': 'Relay-Activated'}, headers=_auth_header(token))
+        bid = r_bind.get_json()['Data']['BusinessDeviceId']
+
+        frame = build_frame(device_code=0x01, unit_code=0x01, integer_value=456, decimal_places=2)
+        body = make_relay_body(hw_id, frame)
+        r_upload = client.post('/api/relayIngest/upload', json=body)
+        assert r_upload.get_json()['Success']
+
+        r_stream = client.get(f'/api/measurement/stream/{bid}', headers=_auth_header(token))
+        values = [x['Value'] for x in r_stream.get_json()['Data']]
+        assert 4.56 in values
+
+    def test_same_account_multi_devices_refresh_together(self, client, app):
+        with app.app_context():
+            user_code, token_a = register_and_login(client)
+
+        # 同一账号双 token（模拟多端同时在线）
+        r_login2 = client.post('/api/auth/login', json={'UserCode': user_code, 'UserPwd': 'TestPass1234!'})
+        token_b = r_login2.get_json()['Token']
+
+        _admin_login(client)
+        category_id = _create_card_category(client, name='并发卡', duration_days=30)
+        card_code = _generate_card_code(client, category_id)
+        _activate_card(client, token_a, card_code)
+
+        hw_1 = f'IMEI_A_{uuid.uuid4().hex[:8]}'
+        hw_2 = f'IMEI_B_{uuid.uuid4().hex[:8]}'
+        r1 = client.post('/api/deviceRegistry/bindRelay', json={'HardwareId': hw_1, 'Name': 'R1'}, headers=_auth_header(token_a))
+        r2 = client.post('/api/deviceRegistry/bindRelay', json={'HardwareId': hw_2, 'Name': 'R2'}, headers=_auth_header(token_b))
+        bid1 = r1.get_json()['Data']['BusinessDeviceId']
+        bid2 = r2.get_json()['Data']['BusinessDeviceId']
+
+        # 交错上传，模拟“同时刷新”
+        for iv in (100, 101, 102):
+            client.post('/api/relayIngest/upload', json=make_relay_body(hw_1, build_frame(integer_value=iv, decimal_places=1)))
+            client.post('/api/relayIngest/upload', json=make_relay_body(hw_2, build_frame(integer_value=iv + 50, decimal_places=1)))
+
+        r_latest = client.get('/api/dashboard/latest?limit=100')
+        rows = r_latest.get_json()['Data']['rows']
+        hw_ids = [x['hardwareId'] for x in rows]
+        assert hw_1 in hw_ids and hw_2 in hw_ids
+
+        r_devices = client.get('/api/deviceRegistry/myDevices', headers=_auth_header(token_a))
+        rows_dev = {x['BusinessDeviceId']: x for x in r_devices.get_json()['Data']}
+        assert rows_dev[bid1]['TotalPackets'] >= 3
+        assert rows_dev[bid2]['TotalPackets'] >= 3
+
+    def test_granted_user_without_measure_permission_cannot_upload(self, client, app):
+        with app.app_context():
+            _, token_owner = register_and_login(client)
+            _, token_guest = register_and_login(client)
+
+        _admin_login(client)
+        category_id = _create_card_category(client, name='权限卡', duration_days=30)
+        card_code = _generate_card_code(client, category_id)
+        _activate_card(client, token_owner, card_code)
+
+        owner_uid = client.get('/api/auth/authToken', headers=_auth_header(token_owner)).get_json()['UserId']
+        guest_uid = client.get('/api/auth/authToken', headers=_auth_header(token_guest)).get_json()['UserId']
+        assert owner_uid != guest_uid
+
+        r_dev = client.post('/api/deviceRegistry/createManualDevice', json={'Name': 'PermissionDevice'}, headers=_auth_header(token_owner))
+        bid = r_dev.get_json()['Data']['BusinessDeviceId']
+
+        client.post('/api/entitlement/grantDeviceAccess', json={
+            'BusinessDeviceId': bid,
+            'TargetUserId': guest_uid,
+            'CanView': True,
+            'CanMeasure': False,
+            'CanDelete': False,
+            'CanDownload': False,
+        }, headers=_auth_header(token_owner))
+
+        r_upload_guest = client.post('/api/measurement/upload', json={
+            'BusinessDeviceId': bid,
+            'Measurements': [{
+                'DeviceCode': 1,
+                'UnitCode': 1,
+                'Value': 1.1,
+                'ShowValue': '1.1',
+                'DecimalPlaces': 1,
+                'MeasuredAt': datetime.now(timezone.utc).isoformat(),
+            }],
+        }, headers=_auth_header(token_guest))
+        assert r_upload_guest.status_code == 403
+
+    def test_legacy_export_path_still_available(self, client, app):
+        with app.app_context():
+            _, token = register_and_login(client)
+
+        _admin_login(client)
+        category_id = _create_card_category(client, name='导出卡', duration_days=30)
+        card_code = _generate_card_code(client, category_id)
+        _activate_card(client, token, card_code)
+
+        r_dev = client.post('/api/deviceRegistry/createManualDevice', json={'Name': 'ExportDevice'}, headers=_auth_header(token))
+        bid = r_dev.get_json()['Data']['BusinessDeviceId']
+        client.post('/api/measurement/upload', json={
+            'BusinessDeviceId': bid,
+            'Measurements': [{
+                'DeviceCode': 1,
+                'UnitCode': 1,
+                'Value': 8.8,
+                'ShowValue': '8.8',
+                'DecimalPlaces': 1,
+                'MeasuredAt': datetime.now(timezone.utc).isoformat(),
+            }],
+        }, headers=_auth_header(token))
+
+        r_export = client.get(f'/api/measurement/stream/{bid}/export', headers=_auth_header(token))
+        assert r_export.status_code == 200
+        assert 'text/csv' in r_export.content_type
+
+    def test_dashboard_stream_endpoint_works(self, client):
+        r = client.get('/api/dashboard/stream')
+        assert r.status_code == 200
+        assert 'text/event-stream' in r.content_type
+
+    def test_dashboard_latest_invalid_limit_returns_400(self, client):
+        r = client.get('/api/dashboard/latest?limit=abc')
+        assert r.status_code == 400
+
+    def test_invalid_hex_payload_returns_400_not_500(self, client):
+        body = {
+            'HardwareId': f'HW_{uuid.uuid4().hex[:8]}',
+            'PayloadHex': 'ZZZZ',
+            'Timestamp': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'Signature': 'a' * 64,
+        }
+        r = client.post('/api/relayIngest/upload', json=body)
+        assert r.status_code == 400
+        assert not r.get_json()['Success']
+
+    def test_measurement_stream_invalid_pagination_returns_400(self, client, app):
+        with app.app_context():
+            _, token = register_and_login(client)
+
+        r_dev = client.post('/api/deviceRegistry/createManualDevice', json={'Name': 'Paginate'}, headers=_auth_header(token))
+        bid = r_dev.get_json()['Data']['BusinessDeviceId']
+
+        r = client.get(f'/api/measurement/stream/{bid}?limit=x&offset=y', headers=_auth_header(token))
+        assert r.status_code == 400

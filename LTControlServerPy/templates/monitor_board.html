@@ -3,6 +3,8 @@
 {% block page_title %}<span data-zh="监听看板" data-en="Live Board">监听看板</span>{% endblock %}
 
 {% block extra_css %}
+{# 修改时间：2026-05-31  修改原因：先输出父模板样式，避免在style标签内嵌style导致CSS文本外泄到页面 #}
+{{ super() }}
 <style>
   #boardToolbar { gap: .5rem; }
   #boardToolbar .btn-group .btn { font-size: .8rem; }
@@ -312,7 +314,10 @@
   connect();
 
   // ─── Detail modal ─────────────────────────────────────────────────────────
-  let currentDeviceId = null;  let currentBindingId = null;  // 修改时间：2026-05-28  修改原因：支持监听看板解绑操作  let liveEs = null;
+  // 修改时间：2026-05-31  修改原因：修复注释误吞变量声明，避免严格模式下访问未声明变量
+  let currentDeviceId = null;
+  let currentBindingId = null;
+  let liveEs = null;
   let myChart = null;
   let histPage = 1;
   let chartLoaded = false;

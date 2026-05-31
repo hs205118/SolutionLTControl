@@ -129,8 +129,9 @@ def bind_relay():
             DeviceStreamMeta(
                 device_id=device.id,
                 stream_id=f"stream-{uuid.uuid4().hex[:24]}",
-                first_data_time=datetime.now(timezone.utc),
-                last_data_time=datetime.now(timezone.utc),
+                # 修改时间：2026-05-31  修改原因：绑定时尚无数据，不应提前写入首包/末包时间
+                first_data_time=None,
+                last_data_time=None,
                 total_packets=0,
             )
         )

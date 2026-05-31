@@ -1,5 +1,6 @@
 import os
 from flask import Flask
+from werkzeug.exceptions import HTTPException
 from config import Config
 from extensions import db, login_manager
 from logging_config import setup_logging
@@ -58,6 +59,9 @@ def create_app(test_config=None):
     @app.errorhandler(Exception)
     def handle_exception(e):
         from flask import request as req
+        # 修改时间：2026-05-31  修改原因：保留 Flask/Werkzeug 的标准 HTTP 状态码，避免 404/405 被错误包装成 500
+        if isinstance(e, HTTPException):
+            return e
         # 2026-04-16: Include request path in error log for better debugging
         app.logger.exception(f'Unhandled exception on {req.method} {req.path}: {e}')
         from flask import jsonify

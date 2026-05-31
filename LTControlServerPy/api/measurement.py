@@ -27,6 +27,19 @@ def _user_has_access(business_device_id: str, user_id: int):
     return device, binding
 
 
+# 修改时间：2026-05-31  修改原因：统一处理可选 ISO 时间输入，避免时区混用导致查询行为异常
+def _parse_iso_datetime(value: str):
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(value.replace('Z', '+00:00'))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except (ValueError, TypeError):
+        return None
+
+
 @measurement_bp.route('/upload', methods=['POST'])
 @jwt_required
 def upload():
@@ -42,10 +55,13 @@ def upload():
     device, binding = _user_has_access(business_device_id, g.jwt_user_id)
     if not device:
         return jsonify(Success=False, Message='Device not found or no access'), 403
+    # 修改时间：2026-05-31  修改原因：上传必须具备 can_measure 权限，防止被授权只读账号写入数据
+    if not binding.can_measure:
+        return jsonify(Success=False, Message='No measure permission'), 403
 
     # 修改时间：2026-05-30  修改原因：直连上传前检查会员状态；管理员账户豁免检查
     from models.user import User
-    _u = User.query.get(g.jwt_user_id)
+    _u = db.session.get(User, g.jwt_user_id)
     if not (_u and _u.is_admin):
         _mem = UserMembership.query.filter_by(user_id=g.jwt_user_id, is_deleted=False).first()
         if not _mem or not _mem.is_active:
@@ -56,26 +72,25 @@ def upload():
 
     inserted = 0
     for m in measurements:
+        if not isinstance(m, dict):
+            return jsonify(Success=False, Message='Each measurement must be an object'), 400
         measured_at_str = m.get('MeasuredAt')
-        if measured_at_str:
-            try:
-                ts = measured_at_str.replace('Z', '+00:00')
-                measured_at = datetime.fromisoformat(ts)
-                if measured_at.tzinfo is None:
-                    measured_at = measured_at.replace(tzinfo=timezone.utc)
-            except (ValueError, TypeError):
-                measured_at = datetime.now(timezone.utc)
-        else:
-            measured_at = datetime.now(timezone.utc)
+        measured_at = _parse_iso_datetime(measured_at_str) or datetime.now(timezone.utc)
+
+        try:
+            value = float(m.get('Value', 0))
+            decimal_places = int(m.get('DecimalPlaces', 0))
+        except (TypeError, ValueError):
+            return jsonify(Success=False, Message='Invalid measurement numeric fields'), 400
 
         md = MeasurementData(
             device_id=device.id,
             business_device_id=business_device_id,
             device_code=m.get('DeviceCode'),
             unit_code=m.get('UnitCode'),
-            value=float(m.get('Value', 0)),
+            value=value,
             show_value=m.get('ShowValue', ''),
-            decimal_places=int(m.get('DecimalPlaces', 0)),
+            decimal_places=decimal_places,
             measured_at=measured_at,
             source='direct',
             raw_packet_hex=m.get('RawPacketHex'),
@@ -103,9 +118,15 @@ def stream(business_device_id):
     device, binding = _user_has_access(business_device_id, g.jwt_user_id)
     if not device:
         return jsonify(Success=False, Message='Device not found or no access'), 403
+    # 修改时间：2026-05-31  修改原因：读取流数据必须具备 can_view 权限
+    if not binding.can_view:
+        return jsonify(Success=False, Message='No view permission'), 403
 
-    limit = min(int(request.args.get('limit', 500)), 2000)
-    offset = int(request.args.get('offset', 0))
+    try:
+        limit = min(max(1, int(request.args.get('limit', 500))), 2000)
+        offset = max(0, int(request.args.get('offset', 0)))
+    except ValueError:
+        return jsonify(Success=False, Message='Invalid pagination params'), 400
 
     query = MeasurementData.query.filter_by(
         business_device_id=business_device_id, is_deleted=False
@@ -114,17 +135,13 @@ def stream(business_device_id):
     from_str = request.args.get('from')
     to_str = request.args.get('to')
     if from_str:
-        try:
-            from_dt = datetime.fromisoformat(from_str.replace('Z', '+00:00'))
+        from_dt = _parse_iso_datetime(from_str)
+        if from_dt is not None:
             query = query.filter(MeasurementData.measured_at >= from_dt)
-        except (ValueError, TypeError):
-            pass
     if to_str:
-        try:
-            to_dt = datetime.fromisoformat(to_str.replace('Z', '+00:00'))
+        to_dt = _parse_iso_datetime(to_str)
+        if to_dt is not None:
             query = query.filter(MeasurementData.measured_at <= to_dt)
-        except (ValueError, TypeError):
-            pass
 
     total_count = query.count()
     rows = (
@@ -138,12 +155,20 @@ def stream(business_device_id):
     for r in rows:
         data.append({
             'Value': r.value,
+            # 修改时间：2026-05-31  修改原因：兼容旧客户端字段命名（小写）
+            'value': r.value,
             'ShowValue': r.show_value,
+            'showValue': r.show_value,
             'DeviceCode': r.device_code,
+            'deviceCode': r.device_code,
             'UnitCode': r.unit_code,
+            'unitCode': r.unit_code,
             'DecimalPlaces': r.decimal_places,
+            'decimalPlaces': r.decimal_places,
             'MeasuredAt': r.measured_at.isoformat() if r.measured_at else None,
+            'measuredAt': r.measured_at.isoformat() if r.measured_at else None,
             'RawPacketHex': r.raw_packet_hex,
+            'rawPacketHex': r.raw_packet_hex,
         })
 
     return jsonify(
@@ -160,6 +185,9 @@ def export(business_device_id):
     device, binding = _user_has_access(business_device_id, g.jwt_user_id)
     if not device:
         return jsonify(Success=False, Message='Device not found or no access'), 403
+    # 修改时间：2026-05-31  修改原因：导出需 can_download 权限，避免越权下载历史数据
+    if not binding.can_download:
+        return jsonify(Success=False, Message='No download permission'), 403
 
     query = MeasurementData.query.filter_by(
         business_device_id=business_device_id, is_deleted=False
@@ -168,17 +196,13 @@ def export(business_device_id):
     from_str = request.args.get('from')
     to_str = request.args.get('to')
     if from_str:
-        try:
-            from_dt = datetime.fromisoformat(from_str.replace('Z', '+00:00'))
+        from_dt = _parse_iso_datetime(from_str)
+        if from_dt is not None:
             query = query.filter(MeasurementData.measured_at >= from_dt)
-        except (ValueError, TypeError):
-            pass
     if to_str:
-        try:
-            to_dt = datetime.fromisoformat(to_str.replace('Z', '+00:00'))
+        to_dt = _parse_iso_datetime(to_str)
+        if to_dt is not None:
             query = query.filter(MeasurementData.measured_at <= to_dt)
-        except (ValueError, TypeError):
-            pass
 
     rows = query.order_by(MeasurementData.measured_at.desc()).all()
 
@@ -205,6 +229,13 @@ def export(business_device_id):
             'Content-Disposition': f'attachment; filename=measurements_{business_device_id}.csv',
         },
     )
+
+
+# 修改时间：2026-05-31  修改原因：兼容旧客户端导出路径 /stream/<bid>/export
+@measurement_bp.route('/stream/<business_device_id>/export', methods=['GET'])
+@jwt_required
+def export_legacy_path(business_device_id):
+    return export(business_device_id)
 
 
 @measurement_bp.route('/summary/<business_device_id>', methods=['GET'])
