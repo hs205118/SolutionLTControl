@@ -119,7 +119,7 @@ namespace LTBLL.Dashboard
       if (!string.IsNullOrWhiteSpace(Utils.Config.Cfg.UserToken))
       {
         _serverService.Start();
-        _ = SyncUnsyncedDevicesAsync();
+        _ = SyncCloudDevicesAsync();
       }
     }
 
@@ -431,7 +431,7 @@ namespace LTBLL.Dashboard
       if (!string.IsNullOrWhiteSpace(Utils.Config.Cfg.UserToken))
       {
         _serverService.Start();
-        _ = SyncUnsyncedDevicesAsync();
+        _ = SyncCloudDevicesAsync();
       }
       else
       {
@@ -470,6 +470,61 @@ namespace LTBLL.Dashboard
           item.Config.UpdatedAt = DateTime.Now;
           _deviceDb.SaveDevice(item.Config);
         }
+      }
+    }
+
+    public async System.Threading.Tasks.Task SyncCloudDevicesAsync()
+    {
+      await ImportServerManualDevicesAsync();
+      await SyncUnsyncedDevicesAsync();
+    }
+
+    private async System.Threading.Tasks.Task ImportServerManualDevicesAsync()
+    {
+      var serverUrl = Utils.Config.Cfg.ServerUrl?.Trim();
+      var token = Utils.Config.Cfg.UserToken?.Trim();
+      if (string.IsNullOrWhiteSpace(serverUrl) || string.IsNullOrWhiteSpace(token))
+        return;
+
+      List<DeviceRegistryItem> serverDevices;
+      try
+      {
+        serverDevices = await _registryService.GetMyDevicesAsync(serverUrl, token);
+      }
+      catch
+      {
+        return;
+      }
+
+      var changed = false;
+      foreach (var serverDevice in serverDevices.Where(d =>
+          string.Equals(d.SourceType, "manual", StringComparison.OrdinalIgnoreCase)
+          && !string.IsNullOrWhiteSpace(d.BusinessDeviceId)))
+      {
+        if (Devices.Any(d => string.Equals(d.Config.ServerDeviceId, serverDevice.BusinessDeviceId, StringComparison.OrdinalIgnoreCase)))
+        {
+          continue;
+        }
+
+        var config = new LocalDirectDeviceConfig
+        {
+          Id = "server-" + serverDevice.BusinessDeviceId,
+          DisplayName = string.IsNullOrWhiteSpace(serverDevice.Name) ? serverDevice.BusinessDeviceId : serverDevice.Name,
+          PortName = string.Empty,
+          BaudRate = 2400,
+          EnableDataSync = true,
+          ServerDeviceId = serverDevice.BusinessDeviceId,
+          CreatedAt = DateTime.Now,
+          UpdatedAt = DateTime.Now
+        };
+        _deviceDb.SaveDevice(config);
+        Devices.Insert(0, new LocalDirectDeviceItemModel(config));
+        changed = true;
+      }
+
+      if (changed)
+      {
+        RebuildGlobalRecent();
       }
     }
 

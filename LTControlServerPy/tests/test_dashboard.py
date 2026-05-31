@@ -8,6 +8,7 @@
 import uuid
 import pytest
 from tests.conftest import register_and_login, build_frame, make_relay_body, activate_membership
+from api.dashboard import _build_user_stream_payload
 
 
 def _auth_header(token: str) -> dict:
@@ -107,6 +108,38 @@ class TestDashboardStreams:
         items = data['Data']
         names = [i['Name'] for i in items]
         assert 'DashStreamTest' in names
+
+
+class TestDashboardUserStream:
+    """GET /api/dashboard/userstream"""
+
+    def test_userstream_returns_direct_measurement_latest_value(self, client, app):
+        with app.app_context():
+            _, token = register_and_login(client)
+        activate_membership(client, app, token)
+        r_dev = client.post('/api/deviceRegistry/createManualDevice',
+                            json={'Name': 'WPF Direct Stream'},
+                            headers=_auth_header(token))
+        bid = r_dev.get_json()['Data']['BusinessDeviceId']
+
+        r_upload = client.post('/api/measurement/upload', json={
+            'BusinessDeviceId': bid,
+            'Measurements': [{
+                'DeviceCode': 1,
+                'UnitCode': 1,
+                'Value': 45.67,
+                'ShowValue': '45.67',
+                'DecimalPlaces': 2,
+            }],
+        }, headers=_auth_header(token))
+        assert r_upload.get_json()['Success']
+
+        user_id = int(client.get('/api/auth/authToken', headers=_auth_header(token)).get_json()['UserId'])
+        payload = _build_user_stream_payload(user_id)
+        devices = payload['devices']
+        direct = next(d for d in devices if d['businessDeviceId'] == bid)
+        assert direct['showValue'] == '45.67'
+        assert direct['totalPackets'] >= 1
 
 
 class TestDashboardDevicesPage:
