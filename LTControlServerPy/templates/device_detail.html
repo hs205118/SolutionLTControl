@@ -3,7 +3,9 @@
 {% block page_title %}<i class="bi bi-cpu me-2"></i>{{ device.name }}{% endblock %}
 
 {% block extra_css %}
+{{ super() }}
 <style>
+  /* 修改时间：2026-05-31  修改原因：继承 dashboard 侧栏样式，避免本页覆盖后导致左侧菜单错乱 */
   #liveValue { font-size: 2.8rem; font-weight: 700; transition: color .4s; }
   #chartCanvas { max-height: 340px; }
   .hist-table th, .hist-table td { font-size: .82rem; padding: .35rem .6rem; }

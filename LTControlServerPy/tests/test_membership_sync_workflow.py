@@ -26,10 +26,16 @@ def _admin_login(client):
     assert r.status_code in (302, 303), f'admin login failed, got {r.status_code}'
 
 
-def _create_card_category(client, name='E2E月卡', duration_days=30) -> int:
+def _create_card_category(client, name='E2E Monthly', duration_days=30,
+                          duration_value=None, duration_unit='day', price_yuan=9.99) -> int:
+    if duration_value is None:
+        duration_value = duration_days
     r = client.post('/api/admin/membership/card-categories', json={
         'name': name,
         'duration_days': duration_days,
+        'duration_value': duration_value,
+        'duration_unit': duration_unit,
+        'price_yuan': price_yuan,
         'description': 'pytest category',
     })
     data = r.get_json() or {}
@@ -135,6 +141,73 @@ class TestMembershipSyncWorkflow:
         data2 = r2.get_json() or {}
         assert r2.status_code == 400
         assert not data2.get('Success')
+
+    def test_tampered_card_key_is_rejected(self, client, app):
+        # 修改时间：2026-05-31  修改原因：新增离线卡密防篡改回归测试，确保修改卡信息后激活失败
+        with app.app_context():
+            _, token = register_and_login(client)
+
+        _admin_login(client)
+        category_id = _create_card_category(
+            client,
+            name='TamperProof Yearly',
+            duration_value=1,
+            duration_unit='year',
+            duration_days=365,
+            price_yuan=199.00,
+        )
+        card_code = _generate_card_code(client, category_id)
+        assert '-1Y-' in card_code
+
+        tampered = card_code.replace('-1Y-', '-2Y-', 1)
+        r = client.post('/api/membership/activateCard', json={'CardCode': tampered}, headers=_auth_header(token))
+        data = r.get_json() or {}
+        assert r.status_code == 400
+        assert not data.get('Success')
+        assert data.get('Message') == 'Invalid or unavailable card key'
+
+    def test_disable_issued_card_blocks_activation(self, client, app):
+        # 修改时间：2026-05-31  修改原因：验证管理员可按卡密禁用单张卡，且被禁用后无法再激活
+        with app.app_context():
+            _, token = register_and_login(client)
+
+        _admin_login(client)
+        category_id = _create_card_category(
+            client,
+            name='Revocation Monthly',
+            duration_value=1,
+            duration_unit='month',
+            duration_days=30,
+            price_yuan=19.90,
+        )
+        card_code = _generate_card_code(client, category_id)
+
+        r_disable = client.post('/api/admin/membership/cards/disable', json={
+            'card_code': card_code,
+            'reason': 'Customer refund',
+        })
+        d_disable = r_disable.get_json() or {}
+        assert d_disable.get('flag'), d_disable
+
+        r_use = client.post('/api/membership/activateCard', json={'CardCode': card_code}, headers=_auth_header(token))
+        d_use = r_use.get_json() or {}
+        assert r_use.status_code == 400
+        assert not d_use.get('Success')
+        assert d_use.get('Message') == 'Invalid or unavailable card key'
+
+    def test_disable_category_blocks_generation(self, client):
+        # 修改时间：2026-05-31  修改原因：验证某个激活类型只能禁用，禁用后不可再生成新卡
+        _admin_login(client)
+        category_id = _create_card_category(client, name='Temporary Day Pass', duration_value=3, duration_unit='day', duration_days=3, price_yuan=2.00)
+
+        r_disable = client.delete(f'/api/admin/membership/card-categories/{category_id}')
+        d_disable = r_disable.get_json() or {}
+        assert d_disable.get('flag'), d_disable
+
+        r_generate = client.post('/api/admin/membership/cards/generate', json={'category_id': category_id, 'count': 1})
+        d_generate = r_generate.get_json() or {}
+        assert not d_generate.get('flag')
+        assert d_generate.get('msg') == 'Category is disabled'
 
     def test_activation_record_and_card_usage_are_visible_in_admin(self, client, app):
         # 修改时间：2026-05-31  修改原因：补齐“生成激活卡并激活后，后台激活记录与卡状态可查询”的回归断言

@@ -32,6 +32,9 @@ class RelayIngestService:
             return False, 'replay detected', None
 
         parsed = parse_payload_hex(payload_hex)
+        # 修改时间：2026-05-31  修改原因：协议要求帧格式/校验和必须通过后才允许写入业务数据
+        if not parsed.parse_ok:
+            return False, f'invalid relay frame: {parsed.message}', None
         # 修改时间：2026-05-28  修改原因：设备未绑定时拒绝上传，返回英文错误
         device = Device.query.filter_by(hardware_id=hardware_id, is_deleted=False).first()
         if not device:

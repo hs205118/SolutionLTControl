@@ -1,15 +1,16 @@
 {% extends "dashboard.html" %}
 {% block page_title %}<span>收款账户管理</span>{% endblock %}
 {% block content %}
+<!-- 修改时间：2026-05-31  修改原因：收款账户配置改为微信/支付宝商户参数，支持官方回调验签 -->
 <div class="card">
   <div class="card-body">
     <div class="d-flex justify-content-between align-items-center mb-3">
-      <p class="text-muted mb-0 small">配置微信/支付宝收款账户，用户付款时展示给用户扫码或转账。</p>
+      <p class="text-muted mb-0 small">配置微信/支付宝商户参数（非收款码 URL），用于官方下单与支付回调验签。</p>
       <button class="btn btn-primary btn-sm" onclick="showAddModal()"><i class="bi bi-plus"></i> 添加账户</button>
     </div>
     <table class="table table-hover table-sm">
       <thead><tr>
-        <th>渠道</th><th>收款人</th><th>账号/手机</th><th>收款码</th><th>备注</th><th>状态</th><th>操作</th>
+        <th>渠道</th><th>收款人</th><th>商户ID</th><th>AppId</th><th>回调地址</th><th>密钥状态</th><th>状态</th><th>操作</th>
       </tr></thead>
       <tbody id="tableBody">
         {% for a in accounts %}
@@ -19,16 +20,27 @@
             {% else %}<span class="badge bg-primary">支付宝</span>{% endif %}
           </td>
           <td>{{ a.account_name }}</td>
-          <td>{{ a.account_number or '—' }}</td>
-          <td>{% if a.qr_code_url %}<a href="{{ a.qr_code_url }}" target="_blank">查看</a>{% else %}—{% endif %}</td>
-          <td>{{ a.note or '—' }}</td>
+          <td>{{ a.merchant_id or '—' }}</td>
+          <td>{{ a.app_id or '—' }}</td>
+          <td>{% if a.notify_url %}<span class="text-break">{{ a.notify_url }}</span>{% else %}—{% endif %}</td>
+          <td>
+            {% if a.merchant_private_key_pem and a.platform_public_key_pem %}
+              <span class="badge bg-success">已配置</span>
+            {% else %}
+              <span class="badge bg-warning text-dark">未完成</span>
+            {% endif %}
+          </td>
           <td>{% if a.is_active %}<span class="badge badge-active">启用</span>{% else %}<span class="badge badge-disabled">停用</span>{% endif %}</td>
           <td>
             <button class="btn btn-outline-secondary btn-sm"
               data-id="{{ a.id }}" data-channel="{{ a.channel }}"
               data-account-name="{{ a.account_name | e }}"
               data-account-number="{{ (a.account_number or '') | e }}"
-              data-qr-code-url="{{ (a.qr_code_url or '') | e }}"
+              data-merchant-id="{{ (a.merchant_id or '') | e }}"
+              data-app-id="{{ (a.app_id or '') | e }}"
+              data-notify-url="{{ (a.notify_url or '') | e }}"
+              data-gateway-url="{{ (a.gateway_url or '') | e }}"
+              data-cert-serial-no="{{ (a.cert_serial_no or '') | e }}"
               data-note="{{ (a.note or '') | e }}"
               data-is-active="{{ 'true' if a.is_active else 'false' }}"
               onclick="editAccount(this)">编辑</button>
@@ -36,7 +48,7 @@
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="7" class="text-center text-muted py-4">暂无收款账户</td></tr>
+        <tr><td colspan="8" class="text-center text-muted py-4">暂无收款账户</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -67,8 +79,36 @@
           <input type="text" id="accountNumber" class="form-control" placeholder="可选">
         </div>
         <div class="mb-3">
-          <label class="form-label">收款码图片URL</label>
-          <input type="url" id="qrCodeUrl" class="form-control" placeholder="https://...">
+          <label class="form-label">商户ID（微信必填）</label>
+          <input type="text" id="merchantId" class="form-control" placeholder="微信: mchid；支付宝可选 seller_id">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">AppId <span class="text-danger">*</span></label>
+          <input type="text" id="appId" class="form-control" placeholder="微信/支付宝应用 AppId">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">异步回调地址 NotifyUrl <span class="text-danger">*</span></label>
+          <input type="url" id="notifyUrl" class="form-control" placeholder="https://your-domain/api/billing/wechat/notify 或 /alipay/notify">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">网关地址（支付宝可配）</label>
+          <input type="url" id="gatewayUrl" class="form-control" placeholder="默认 https://openapi.alipay.com/gateway.do">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">微信商户证书序列号（微信必填）</label>
+          <input type="text" id="certSerialNo" class="form-control" placeholder="微信平台 API 证书序列号">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">微信 APIv3 Key（微信必填，32位）</label>
+          <input type="password" id="apiV3Key" class="form-control" placeholder="32位字符串">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">商户私钥 PEM（新增时必填）</label>
+          <textarea id="merchantPrivateKeyPem" class="form-control" rows="4" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">平台公钥/证书 PEM（新增时必填）</label>
+          <textarea id="platformPublicKeyPem" class="form-control" rows="4" placeholder="-----BEGIN PUBLIC KEY-----"></textarea>
         </div>
         <div class="mb-3">
           <label class="form-label">备注</label>
@@ -96,7 +136,14 @@ function showAddModal() {
   document.getElementById('channel').value = 'wechat';
   document.getElementById('accountName').value = '';
   document.getElementById('accountNumber').value = '';
-  document.getElementById('qrCodeUrl').value = '';
+  document.getElementById('merchantId').value = '';
+  document.getElementById('appId').value = '';
+  document.getElementById('notifyUrl').value = '';
+  document.getElementById('gatewayUrl').value = '';
+  document.getElementById('certSerialNo').value = '';
+  document.getElementById('apiV3Key').value = '';
+  document.getElementById('merchantPrivateKeyPem').value = '';
+  document.getElementById('platformPublicKeyPem').value = '';
   document.getElementById('note').value = '';
   document.getElementById('isActive').checked = true;
   _modal().show();
@@ -109,7 +156,14 @@ function editAccount(btn) {
   document.getElementById('channel').value = d.channel;
   document.getElementById('accountName').value = d.accountName || '';
   document.getElementById('accountNumber').value = d.accountNumber || '';
-  document.getElementById('qrCodeUrl').value = d.qrCodeUrl || '';
+  document.getElementById('merchantId').value = d.merchantId || '';
+  document.getElementById('appId').value = d.appId || '';
+  document.getElementById('notifyUrl').value = d.notifyUrl || '';
+  document.getElementById('gatewayUrl').value = d.gatewayUrl || '';
+  document.getElementById('certSerialNo').value = d.certSerialNo || '';
+  document.getElementById('apiV3Key').value = '';
+  document.getElementById('merchantPrivateKeyPem').value = '';
+  document.getElementById('platformPublicKeyPem').value = '';
   document.getElementById('note').value = d.note || '';
   document.getElementById('isActive').checked = d.isActive === 'true';
   _modal().show();
@@ -121,7 +175,14 @@ async function saveAccount() {
     channel: document.getElementById('channel').value,
     account_name: document.getElementById('accountName').value.trim(),
     account_number: document.getElementById('accountNumber').value.trim(),
-    qr_code_url: document.getElementById('qrCodeUrl').value.trim(),
+    merchant_id: document.getElementById('merchantId').value.trim(),
+    app_id: document.getElementById('appId').value.trim(),
+    notify_url: document.getElementById('notifyUrl').value.trim(),
+    gateway_url: document.getElementById('gatewayUrl').value.trim(),
+    cert_serial_no: document.getElementById('certSerialNo').value.trim(),
+    api_v3_key: document.getElementById('apiV3Key').value.trim(),
+    merchant_private_key_pem: document.getElementById('merchantPrivateKeyPem').value.trim(),
+    platform_public_key_pem: document.getElementById('platformPublicKeyPem').value.trim(),
     note: document.getElementById('note').value.trim(),
     is_active: document.getElementById('isActive').checked,
   };

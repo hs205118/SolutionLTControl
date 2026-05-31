@@ -6,7 +6,15 @@ from .data import (
     DataInspectionRecord, DataInspectionPoint, DataInspectionPacket,
 )
 from .config import Language, SettingConfig, App
-from .log import ErrorLog, LoginLog, PageView, SyncLog
+from .log import (
+    ErrorLog,
+    LoginLog,
+    PageView,
+    SyncLog,
+    CardActivationAttempt,
+    PaymentNotifyEvent,
+    PaymentNotifyIpBlock,
+)
 from .device import (
     Device,
     DeviceBinding,

@@ -81,22 +81,153 @@ def create_app(test_config=None):
 def _migrate_schema(app):
     """手动迁移：为已有数据库表增加新列（SQLite ALTER TABLE 不支持自动迁移）。"""
     # 修改时间：2026-05-28  修改原因：添加 devices.local_device_id 列（WPF本地设备同步用）
+    # 修改时间：2026-05-31  修改原因：迁移逻辑兼容 MySQL/SQLite，支持会员卡统一配置新字段
     try:
-        from sqlalchemy import text
+        from sqlalchemy import inspect, text
         with db.engine.connect() as conn:
-            result = conn.execute(text("PRAGMA table_info(devices)"))
-            cols = {row[1] for row in result}
-            if 'local_device_id' not in cols:
-                # SQLite ALTER TABLE ADD COLUMN 不支持 UNIQUE，需单独建索引
-                conn.execute(text(
-                    "ALTER TABLE devices ADD COLUMN local_device_id VARCHAR(64)"
-                ))
-                conn.execute(text(
-                    "CREATE UNIQUE INDEX IF NOT EXISTS ix_devices_local_device_id "
-                    "ON devices(local_device_id) WHERE local_device_id IS NOT NULL"
-                ))
-                conn.commit()
+            inspector = inspect(conn)
+            dialect = conn.dialect.name
+            table_names = set(inspector.get_table_names())
+
+            def _get_cols(table_name: str):
+                if table_name not in table_names:
+                    return set()
+                return {c['name'] for c in inspector.get_columns(table_name)}
+
+            def _exec(sql: str):
+                conn.execute(text(sql))
+
+            device_cols = _get_cols('devices')
+            if 'devices' in table_names and 'local_device_id' not in device_cols:
+                _exec("ALTER TABLE devices ADD COLUMN local_device_id VARCHAR(64)")
+                existing_indexes = {idx.get('name') for idx in inspector.get_indexes('devices')}
+                if dialect == 'sqlite':
+                    _exec(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS ix_devices_local_device_id "
+                        "ON devices(local_device_id) WHERE local_device_id IS NOT NULL"
+                    )
+                else:
+                    if 'ix_devices_local_device_id' not in existing_indexes:
+                        _exec(
+                            "CREATE UNIQUE INDEX ix_devices_local_device_id ON devices(local_device_id)"
+                        )
                 app.logger.info('Schema migrated: devices.local_device_id added')
+
+            cat_cols = _get_cols('activation_card_categories')
+            if 'activation_card_categories' in table_names:
+                if 'duration_value' not in cat_cols:
+                    _exec("ALTER TABLE activation_card_categories ADD COLUMN duration_value INTEGER DEFAULT 30")
+                if 'duration_unit' not in cat_cols:
+                    _exec("ALTER TABLE activation_card_categories ADD COLUMN duration_unit VARCHAR(10) DEFAULT 'day'")
+                if 'price_yuan' not in cat_cols:
+                    _exec("ALTER TABLE activation_card_categories ADD COLUMN price_yuan NUMERIC(10,2) DEFAULT 0")
+                if 'sort_order' not in cat_cols:
+                    _exec("ALTER TABLE activation_card_categories ADD COLUMN sort_order INTEGER DEFAULT 0")
+                if 'is_active' not in cat_cols:
+                    if dialect == 'sqlite':
+                        _exec("ALTER TABLE activation_card_categories ADD COLUMN is_active BOOLEAN DEFAULT 1")
+                    else:
+                        _exec("ALTER TABLE activation_card_categories ADD COLUMN is_active TINYINT(1) DEFAULT 1")
+
+            card_cols = _get_cols('activation_cards')
+            if 'activation_cards' in table_names:
+                if 'card_name_snapshot' not in card_cols:
+                    _exec("ALTER TABLE activation_cards ADD COLUMN card_name_snapshot VARCHAR(100)")
+                if 'duration_value_snapshot' not in card_cols:
+                    _exec("ALTER TABLE activation_cards ADD COLUMN duration_value_snapshot INTEGER")
+                if 'duration_unit_snapshot' not in card_cols:
+                    _exec("ALTER TABLE activation_cards ADD COLUMN duration_unit_snapshot VARCHAR(10)")
+                if 'duration_days_snapshot' not in card_cols:
+                    _exec("ALTER TABLE activation_cards ADD COLUMN duration_days_snapshot INTEGER")
+                if 'price_yuan_snapshot' not in card_cols:
+                    _exec("ALTER TABLE activation_cards ADD COLUMN price_yuan_snapshot NUMERIC(10,2)")
+                if 'is_disabled' not in card_cols:
+                    if dialect == 'sqlite':
+                        _exec("ALTER TABLE activation_cards ADD COLUMN is_disabled BOOLEAN DEFAULT 0")
+                    else:
+                        _exec("ALTER TABLE activation_cards ADD COLUMN is_disabled TINYINT(1) DEFAULT 0")
+                if 'disabled_at' not in card_cols:
+                    _exec("ALTER TABLE activation_cards ADD COLUMN disabled_at DATETIME")
+                if 'disabled_by_user_id' not in card_cols:
+                    _exec("ALTER TABLE activation_cards ADD COLUMN disabled_by_user_id INTEGER")
+                if 'disabled_reason' not in card_cols:
+                    _exec("ALTER TABLE activation_cards ADD COLUMN disabled_reason VARCHAR(255)")
+
+            pay_account_cols = _get_cols('payment_accounts')
+            if 'payment_accounts' in table_names:
+                # 修改时间：2026-05-31  修改原因：支付账户升级为商户参数配置，支持回调验签自动激活
+                if 'merchant_id' not in pay_account_cols:
+                    _exec("ALTER TABLE payment_accounts ADD COLUMN merchant_id VARCHAR(64)")
+                if 'app_id' not in pay_account_cols:
+                    _exec("ALTER TABLE payment_accounts ADD COLUMN app_id VARCHAR(64)")
+                if 'notify_url' not in pay_account_cols:
+                    _exec("ALTER TABLE payment_accounts ADD COLUMN notify_url VARCHAR(500)")
+                if 'gateway_url' not in pay_account_cols:
+                    _exec("ALTER TABLE payment_accounts ADD COLUMN gateway_url VARCHAR(500)")
+                if 'cert_serial_no' not in pay_account_cols:
+                    _exec("ALTER TABLE payment_accounts ADD COLUMN cert_serial_no VARCHAR(64)")
+                if 'api_v3_key' not in pay_account_cols:
+                    _exec("ALTER TABLE payment_accounts ADD COLUMN api_v3_key VARCHAR(64)")
+                if 'merchant_private_key_pem' not in pay_account_cols:
+                    _exec("ALTER TABLE payment_accounts ADD COLUMN merchant_private_key_pem TEXT")
+                if 'platform_public_key_pem' not in pay_account_cols:
+                    _exec("ALTER TABLE payment_accounts ADD COLUMN platform_public_key_pem TEXT")
+
+            billing_cols = _get_cols('billing_orders')
+            if 'billing_orders' in table_names:
+                if 'payment_account_id' not in billing_cols:
+                    _exec("ALTER TABLE billing_orders ADD COLUMN payment_account_id INTEGER")
+                if 'plan_category_id' not in billing_cols:
+                    _exec("ALTER TABLE billing_orders ADD COLUMN plan_category_id INTEGER")
+                if 'duration_days_snapshot' not in billing_cols:
+                    _exec("ALTER TABLE billing_orders ADD COLUMN duration_days_snapshot INTEGER DEFAULT 0")
+                if 'order_expire_at' not in billing_cols:
+                    _exec("ALTER TABLE billing_orders ADD COLUMN order_expire_at DATETIME")
+                if 'paid_amount_cent' not in billing_cols:
+                    _exec("ALTER TABLE billing_orders ADD COLUMN paid_amount_cent INTEGER")
+                if 'notify_raw' not in billing_cols:
+                    _exec("ALTER TABLE billing_orders ADD COLUMN notify_raw TEXT")
+
+            if 'activation_card_categories' in table_names:
+                _exec(
+                    "UPDATE activation_card_categories "
+                    "SET duration_value = COALESCE(duration_value, duration_days, 30), "
+                    "duration_unit = COALESCE(duration_unit, 'day'), "
+                    "price_yuan = COALESCE(price_yuan, 0), "
+                    "sort_order = COALESCE(sort_order, 0), "
+                    "is_active = COALESCE(is_active, 1), "
+                    "duration_days = COALESCE(duration_days, 30)"
+                )
+
+            if 'activation_cards' in table_names and 'activation_card_categories' in table_names:
+                _exec(
+                    "UPDATE activation_cards "
+                    "SET duration_days_snapshot = COALESCE(duration_days_snapshot, "
+                    "(SELECT c.duration_days FROM activation_card_categories c WHERE c.id = activation_cards.category_id))"
+                )
+
+            conn.commit()
+
+        # 修改时间：2026-05-31  修改原因：把历史明文支付密钥自动迁移为密文，降低数据库泄露风险
+        from billing.crypto import encrypt_sensitive_text
+        from models.membership import PaymentAccount
+
+        seed = app.config.get('PAYMENT_FIELD_ENCRYPTION_KEY', app.config.get('SECRET_KEY', ''))
+        changed = 0
+        for acc in PaymentAccount.query.filter_by(is_deleted=False).all():
+            raw_api_v3 = (acc.api_v3_key or '').strip()
+            if raw_api_v3 and not raw_api_v3.startswith('enc:v1:'):
+                acc.api_v3_key = encrypt_sensitive_text(raw_api_v3, seed)
+                changed += 1
+
+            raw_priv = (acc.merchant_private_key_pem or '').strip()
+            if raw_priv and not raw_priv.startswith('enc:v1:'):
+                acc.merchant_private_key_pem = encrypt_sensitive_text(raw_priv, seed)
+                changed += 1
+
+        if changed:
+            db.session.commit()
+            app.logger.info(f'Schema migrated: encrypted {changed} payment secret fields')
     except Exception as exc:
         app.logger.warning(f'Schema migration warning: {exc}')
 

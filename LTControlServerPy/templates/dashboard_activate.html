@@ -3,20 +3,60 @@
 {% block title %}Activate - MeterHelper{% endblock %}
 
 {% block content %}
-<h2 style="margin-bottom:16px;">Activate Code</h2>
+<h2 style="margin-bottom:16px;">会员激活中心</h2>
 
 <div id="alert-area"></div>
 
-<div class="card" style="max-width:480px;">
-  <h3>Enter Activation Code</h3>
+<div class="card" style="max-width:680px;">
+  <h3>卡密激活</h3>
   <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
-    Input the activation code provided with your purchase to unlock features.
+    输入你的卡密，系统会自动展示激活前后时长变化。
   </p>
   <div class="form-group">
-    <label for="act-code">Activation Code</label>
-    <input id="act-code" placeholder="e.g. ABCD-1234-EFGH-5678" maxlength="64" />
+    <label for="act-code">卡密</label>
+    <input id="act-code" placeholder="例如 LTMC-XXXX-XXXX-XXXX" maxlength="80" />
   </div>
-  <button class="btn btn-primary" onclick="activate()">Activate</button>
+  <button class="btn btn-primary" onclick="activateCard()">立即激活</button>
+</div>
+
+<div class="card" style="margin-top:14px;">
+  <h3 style="margin-bottom:10px;">我的激活记录</h3>
+  <div style="overflow:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>时间</th>
+          <th>类型</th>
+          <th>时长变化</th>
+          <th>激活前剩余(天)</th>
+          <th>激活后剩余(天)</th>
+          <th>卡密类型</th>
+          <th>支付信息</th>
+          <th>备注</th>
+        </tr>
+      </thead>
+      <tbody id="records-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px;">
+  <h3 style="margin-bottom:10px;">卡密使用记录</h3>
+  <div style="overflow:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>时间</th>
+          <th>卡密类型</th>
+          <th>增加时长(天)</th>
+          <th>激活前剩余(天)</th>
+          <th>激活后剩余(天)</th>
+          <th>变化明细</th>
+        </tr>
+      </thead>
+      <tbody id="card-records-body"></tbody>
+    </table>
+  </div>
 </div>
 {% endblock %}
 
@@ -28,27 +68,79 @@
       msg.replace(/</g, '&lt;') + '</div>';
   }
 
-  function activate() {
+  function esc(v) {
+    if (v === null || v === undefined) return '-';
+    return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function loadRecords() {
+    apiFetch('/api/membership/records?page=1&per_page=100')
+      .then(function(r){ return r.json(); })
+      .then(function(data) {
+        if (!data.Success) {
+          showAlert(data.Message || '加载记录失败', true);
+          return;
+        }
+        var items = (data.Data && data.Data.Items) || [];
+
+        var rows = items.map(function(it) {
+          var paymentInfo = '-';
+          if (it.PaymentChannelLabel && it.PaymentChannelLabel !== '-') {
+            paymentInfo = esc(it.PaymentChannelLabel) + '<br><small class="text-muted">¥' + Number(it.AmountYuan || 0).toFixed(2) + ' | ' + esc(it.OrderNo || '-') + '</small>';
+          }
+          return '<tr>' +
+            '<td>' + esc(it.ActionTime) + '</td>' +
+            '<td>' + esc(it.ActionLabel) + '</td>' +
+            '<td><strong>' + esc(it.ChangeDays) + '</strong></td>' +
+            '<td>' + esc(it.BeforeRemainingDays) + '</td>' +
+            '<td>' + esc(it.AfterRemainingDays) + '</td>' +
+            '<td>' + esc(it.CardType || '-') + '</td>' +
+            '<td>' + paymentInfo + '</td>' +
+            '<td>' + esc(it.Note || '-') + '</td>' +
+          '</tr>';
+        }).join('');
+
+        document.getElementById('records-body').innerHTML = rows || '<tr><td colspan="8" style="text-align:center;color:var(--text-muted)">暂无记录</td></tr>';
+
+        var cardRows = items.filter(function(it){ return it.ActionType === 'card'; }).map(function(it) {
+          return '<tr>' +
+            '<td>' + esc(it.ActionTime) + '</td>' +
+            '<td>' + esc(it.CardType || '-') + '</td>' +
+            '<td>' + esc(it.DurationDays) + '</td>' +
+            '<td>' + esc(it.BeforeRemainingDays) + '</td>' +
+            '<td>' + esc(it.AfterRemainingDays) + '</td>' +
+            '<td>' + esc(it.BeforeRemainingDays) + ' → ' + esc(it.AfterRemainingDays) + '（+' + esc(it.ChangeDays) + '）</td>' +
+          '</tr>';
+        }).join('');
+        document.getElementById('card-records-body').innerHTML = cardRows || '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">暂无卡密记录</td></tr>';
+      })
+      .catch(function(err) { showAlert('加载记录失败: ' + err.message, true); });
+  }
+
+  function activateCard() {
     var code = document.getElementById('act-code').value.trim();
-    if (!code) { showAlert('Please enter a code', true); return; }
-    apiFetch('/api/entitlement/activateCode', {
+    if (!code) { showAlert('请输入卡密', true); return; }
+    apiFetch('/api/membership/activateCard', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ Code: code })
+      body: JSON.stringify({ CardCode: code })
     }).then(function(r) { return r.json(); }).then(function(data) {
       if (data.Success) {
-        showAlert('Activation successful! Plan: ' + (data.Plan || '-') + ', Valid for: ' + (data.DurationDays || '-') + ' days');
+        var d = data.Data || {};
+        showAlert('激活成功，卡密类型: ' + (d.CardType || '-') + '，增加天数: ' + (d.DurationDays || '-') + '，到期时间: ' + (d.EndDate || '-'));
         document.getElementById('act-code').value = '';
+        loadRecords();
       } else {
-        showAlert(data.Message || 'Activation failed', true);
+        showAlert(data.Message || '激活失败', true);
       }
-    }).catch(function(err) { showAlert('Network error: ' + err.message, true); });
+    }).catch(function(err) { showAlert('网络错误: ' + err.message, true); });
   }
 
   document.getElementById('act-code').addEventListener('keydown', function(e) {
-    if (e.key === 'Enter') activate();
+    if (e.key === 'Enter') activateCard();
   });
 
+  loadRecords();
   document.getElementById('nav-activate').classList.add('active');
 </script>
 {% endblock %}
