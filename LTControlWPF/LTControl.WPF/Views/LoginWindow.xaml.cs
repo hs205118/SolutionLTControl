@@ -1,4 +1,3 @@
-// 修改时间：2026-05-28  修改原因：移除登录窗口中的服务器地址字段，改为直接读取配置文件
 using LTBLL.Services;
 using LTBLL.Utils;
 using System;
@@ -17,6 +16,7 @@ public partial class LoginWindow : Window
     {
         InitializeComponent();
         txtUserCode.Text = Config.Cfg.UserCode;
+        txtUserName.Text = Config.Cfg.UserName;
     }
 
     private async void btnLogin_Click(object sender, RoutedEventArgs e)
@@ -28,7 +28,7 @@ public partial class LoginWindow : Window
             var pwd = txtPassword.Password;
             if (string.IsNullOrWhiteSpace(server))
             {
-                Message.Show("服务器地址未配置，请先通过主页连击10次打开服务器设置");
+                Message.Show("服务器地址未配置，请先打开服务器设置。");
                 return;
             }
             if (string.IsNullOrWhiteSpace(userCode) || string.IsNullOrWhiteSpace(pwd))
@@ -52,6 +52,43 @@ public partial class LoginWindow : Window
         catch (Exception ex)
         {
             Message.Show($"登录异常：{ex.Message}");
+        }
+    }
+
+    private async void btnRegister_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var server = Config.Cfg.ServerUrl.Trim();
+            var userCode = txtUserCode.Text.Trim();
+            var userName = txtUserName.Text.Trim();
+            var pwd = txtPassword.Password;
+            if (string.IsNullOrWhiteSpace(server))
+            {
+                Message.Show("服务器地址未配置，请先打开服务器设置。");
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(userCode) || string.IsNullOrWhiteSpace(pwd))
+            {
+                Message.Show("请输入账号和密码");
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(userName))
+            {
+                userName = userCode;
+            }
+
+            var result = await _authService.RegisterAsync(server, userCode, userName, string.Empty, pwd);
+            if (!result.Success)
+            {
+                Message.Show($"注册失败：{result.Message}");
+                return;
+            }
+            Message.Show("注册成功，请点击登录");
+        }
+        catch (Exception ex)
+        {
+            Message.Show($"注册异常：{ex.Message}");
         }
     }
 

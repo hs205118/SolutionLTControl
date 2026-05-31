@@ -2414,6 +2414,8 @@ def api_membership_records():
 
     return jsonify(flag=True, total=total, page=page, per_page=per_page, data=[{
         'id': r.id,
+        'activation_type': '激活卡' if r.activation_type == 'card' else _action_label(r),
+        'activation_type_code': r.activation_type,
         'action_type': r.activation_type,
         'action_label': _action_label(r),
         'user': r.user.login_name if r.user else '',

@@ -1,37 +1,43 @@
 <Window x:Class="LTControl.Views.LoginWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="用户登录"
-        Height="240"
-        Width="480"
+        Title="账号登录"
+        Height="330"
+        Width="500"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize">
-    <!-- 修改时间：2026-05-28  修改原因：移除服务器地址字段，登录窗口只需输入账号密码 -->
     <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="80"/>
+            <ColumnDefinition Width="88"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="登录服务器账号" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,16"/>
+        <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="服务器账号" FontSize="20"
+                   FontWeight="SemiBold" Margin="0,0,0,16"/>
 
         <TextBlock Grid.Row="1" Grid.Column="0" Text="账号" VerticalAlignment="Center" FontSize="13"/>
         <TextBox Grid.Row="1" Grid.Column="1" Name="txtUserCode" Height="32" FontSize="13"
                  VerticalContentAlignment="Center" Padding="6,0"/>
 
-        <TextBlock Grid.Row="2" Grid.Column="0" Margin="0,12,0,0" Text="密码" VerticalAlignment="Center" FontSize="13"/>
-        <PasswordBox Grid.Row="2" Grid.Column="1" Margin="0,8,0,0" Name="txtPassword" Height="32" FontSize="13"
+        <TextBlock Grid.Row="2" Grid.Column="0" Margin="0,10,0,0" Text="姓名" VerticalAlignment="Center" FontSize="13"/>
+        <TextBox Grid.Row="2" Grid.Column="1" Name="txtUserName" Margin="0,8,0,0" Height="32" FontSize="13"
+                 VerticalContentAlignment="Center" Padding="6,0" ToolTip="注册时使用，登录可留空"/>
+
+        <TextBlock Grid.Row="3" Grid.Column="0" Margin="0,10,0,0" Text="密码" VerticalAlignment="Center" FontSize="13"/>
+        <PasswordBox Grid.Row="3" Grid.Column="1" Margin="0,8,0,0" Name="txtPassword" Height="32" FontSize="13"
                      Padding="6,0"/>
 
-        <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-            <Button Content="取消" Width="88" Height="32" Margin="0,0,10,0" Click="btnCancel_Click"/>
-            <Button Content="登录" Width="88" Height="32" Click="btnLogin_Click"
+        <StackPanel Grid.Row="4" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
+            <Button Content="取消" Width="82" Height="32" Margin="0,0,10,0" Click="btnCancel_Click"/>
+            <Button Content="注册" Width="82" Height="32" Margin="0,0,10,0" Click="btnRegister_Click"/>
+            <Button Content="登录" Width="82" Height="32" Click="btnLogin_Click"
                     Background="#2563eb" Foreground="White" BorderThickness="0"/>
         </StackPanel>
     </Grid>

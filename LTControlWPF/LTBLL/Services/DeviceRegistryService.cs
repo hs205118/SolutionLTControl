@@ -9,6 +9,20 @@ namespace LTBLL.Services
     {
         private readonly HttpClient _httpClient = new HttpClient();
 
+        public async Task<List<DeviceRegistryItem>> GetMyDevicesAsync(string serverUrl, string token)
+        {
+            var req = new HttpRequestMessage(HttpMethod.Get, $"{serverUrl.TrimEnd('/')}/api/deviceRegistry/myDevices");
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var resp = await _httpClient.SendAsync(req);
+            var text = await resp.Content.ReadAsStringAsync();
+            var data = JsonConvert.DeserializeObject<DeviceListResponse>(text) ?? new DeviceListResponse();
+            if (!resp.IsSuccessStatusCode || !data.Success)
+            {
+                return new List<DeviceRegistryItem>();
+            }
+            return data.Data ?? new List<DeviceRegistryItem>();
+        }
+
         public async Task<string> CreateManualDeviceAsync(string serverUrl, string token, string name, string description = "")
         {
             var url = $"{serverUrl.TrimEnd('/')}/api/deviceRegistry/createManualDevice";
@@ -56,6 +70,15 @@ namespace LTBLL.Services
 
             [JsonProperty("Message")]
             public string? Message { get; set; }
+        }
+
+        private class DeviceListResponse
+        {
+            [JsonProperty("Success")]
+            public bool Success { get; set; }
+
+            [JsonProperty("Data")]
+            public List<DeviceRegistryItem>? Data { get; set; }
         }
 
         // 修改时间：2026-05-28  修改原因：本地设备登录后同步到服务器（幂等接口）
@@ -107,5 +130,23 @@ namespace LTBLL.Services
                 return null;
             }
         }
+    }
+
+    public class DeviceRegistryItem
+    {
+        public string DeviceUid { get; set; } = string.Empty;
+        public string BusinessDeviceId { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string SourceType { get; set; } = string.Empty;
+        public string HardwareId { get; set; } = string.Empty;
+        public bool IsOwner { get; set; }
+        public bool CanView { get; set; }
+        public bool CanMeasure { get; set; }
+        public bool CanDelete { get; set; }
+        public bool CanDownload { get; set; }
+        public string BindingSource { get; set; } = string.Empty;
+        public string? LastDataTime { get; set; }
+        public long TotalPackets { get; set; }
+        public string DisplayText => $"{Name} ({SourceType}) - {BusinessDeviceId}";
     }
 }
