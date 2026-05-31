@@ -1,7 +1,7 @@
 import json
 import time
 from datetime import datetime, timezone
-from flask import Blueprint, jsonify, g, request, render_template, render_template_string, Response, current_app, stream_with_context
+from flask import Blueprint, jsonify, g, request, render_template, render_template_string, Response, current_app, stream_with_context, redirect, url_for
 from models.device import DeviceBinding, DeviceStreamMeta, Device, RelayIngressRecord
 from utils import jwt_required
 # 修改时间：2026-05-27  修改原因：引入协议解析器，看板显示解析后的测量值
@@ -297,18 +297,21 @@ def dashboard_device_detail_page(business_device_id):
 
 @dashboard_bp.route('/activate', methods=['GET'])
 def dashboard_activate_page():
-    return render_template('dashboard_activate.html')
+  # 修改时间：2026-05-31  修改原因：激活入口并入左侧菜单后台，避免独立站点页面分叉
+  return redirect(url_for('admin.membership_user_center'))
 
 
 @dashboard_bp.route('/payment', methods=['GET'])
 def dashboard_payment_page():
-    return render_template('dashboard_payment.html')
+  # 修改时间：2026-05-31  修改原因：支付入口并入左侧菜单后台，避免独立站点页面分叉
+  return redirect(url_for('admin.membership_user_center'))
 
 
 # 淇敼鏃堕棿锛?026-05-28  淇敼鍘熷洜锛氭柊澧炵櫥褰曢〉銆佸璁惧鎬昏椤靛拰鐢ㄦ埛涓撳睘SSE娴?
 @dashboard_bp.route('/login', methods=['GET'])
 def dashboard_login_page():
-    return render_template('dashboard_login.html')
+  # 修改时间：2026-05-31  修改原因：统一使用现有后台登录页，不再提供独立 dashboard 登录站点
+  return redirect(url_for('admin.login', next=url_for('admin.membership_user_center')))
 
 
 @dashboard_bp.route('/overview', methods=['GET'])

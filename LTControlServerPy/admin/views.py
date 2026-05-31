@@ -28,7 +28,7 @@ from models.membership import (
     ActivationCard, MembershipRecord, UserMembership,
 )
 from billing.crypto import encrypt_sensitive_text
-from utils import md5_hash
+from utils import md5_hash, generate_jwt
 
 
 _DURATION_FACTORS = {
@@ -1793,6 +1793,13 @@ def api_share_invite_reject(invite_id):
 # ──────────────────────────────────────────────────────────────
 # 收款账户管理
 # ──────────────────────────────────────────────────────────────
+
+@admin_bp.route('/membership/user-center')
+@login_required
+def membership_user_center():
+    # 修改时间：2026-05-31  修改原因：将普通用户卡密激活/扫码支付/记录查询集成到现有左侧菜单页面
+    session_jwt = generate_jwt(current_user.id, current_user.real_name or current_user.login_name, current_user.login_name)
+    return render_template('membership_user_center.html', session_jwt=session_jwt)
 
 @admin_bp.route('/membership/payment-accounts')
 @login_required
