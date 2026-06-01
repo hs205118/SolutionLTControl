@@ -6,6 +6,7 @@ from models.measurement import MeasurementData
 # 修改时间：2026-05-30  修改原因：导入会员模型，用于上传前检查会员状态
 from models.membership import UserMembership
 from models.user import User
+from dashboard.realtime import notify_dashboard_users
 from .parser import parse_payload_hex, parse_measurement
 from .security import verify_signature
 
@@ -62,12 +63,19 @@ class RelayIngestService:
                 else:
                     return False, '尚未激活会员，无法提交数据，请前往服务器激活会员', None
 
+        # 修改时间：2026-06-02  修改原因：对中转设备按 hardware_id 检查频率限制，限制値取归属用户配置
+        from upload_rate_limit import check_device_limit
+        _owner_uid = owner_binding.user_id if owner_binding else None
+        _allowed, _retry_ms = check_device_limit(hardware_id, _owner_uid)
+        if not _allowed:
+            return False, f'上传过于频繁，数据未存储，请等待 {_retry_ms} 毫秒后重试', None
+
         record = RelayIngressRecord(
+            device_id=device.id,
             hardware_id=hardware_id,
-            payload_hex=parsed.raw_hex,
+            payload_hex=payload_hex,
             parse_ok=parsed.parse_ok,
             parse_message=parsed.message,
-            device_id=device.id,
         )
         db.session.add(record)
 
@@ -97,6 +105,11 @@ class RelayIngestService:
                 db.session.add(md)
 
         db.session.commit()
+        # 修改时间：2026-06-01  修改原因：中转数据入库后通知所有绑定用户看板，改为事件驱动实时推送
+        affected_user_ids = [
+            b.user_id for b in DeviceBinding.query.filter_by(device_id=device.id, is_deleted=False).all()
+        ]
+        notify_dashboard_users(affected_user_ids)
         return True, 'ingested', record
 
 

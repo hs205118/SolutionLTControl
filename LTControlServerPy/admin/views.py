@@ -28,6 +28,7 @@ from models.membership import (
     ActivationCard, MembershipRecord, UserMembership,
 )
 from billing.crypto import encrypt_sensitive_text
+from dashboard.realtime import get_admin_revision, wait_for_admin_update
 from utils import md5_hash, generate_jwt
 
 
@@ -875,6 +876,110 @@ def api_test_smtp():
         return jsonify(flag=False, msg=f'发送失败: {str(e)}')
 
 
+# 修改时间：2026-06-01  修改原因：新增数据重置功能，支持管理员一键清空所有业务数据并保留管理员账号
+@admin_bp.route('/data_reset')
+@login_required
+def data_reset_page():
+    if not current_user.is_admin:
+        flash('权限不足', 'danger')
+        return redirect(url_for('admin.dashboard'))
+    return render_template('data_reset.html')
+
+
+@admin_bp.route('/api/admin/system_settings/data_reset', methods=['POST'])
+@login_required
+def api_data_reset():
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足')
+
+    data = request.get_json(silent=True) or {}
+    confirm = (data.get('confirm') or '').strip()
+    if confirm not in ('确认重置', 'CONFIRM RESET'):
+        return jsonify(flag=False, msg='确认文字不正确，操作已取消')
+
+    # Find the admin user to preserve their id
+    admin_user = User.query.filter_by(login_name='admin', is_deleted=False).first()
+    preserve_user_ids = {admin_user.id} if admin_user else set()
+
+    from models.device import (
+        Device, DeviceBinding, DeviceStreamMeta,
+        RelayIngressRecord, DeviceShareInvitation, BillingOrder, ActivationCode,
+    )
+    from models.measurement import MeasurementData
+    from models.data import (
+        DataCollectionRecord, DataCollectionPacket,
+        RawDataCollectionRecord, RawDataCollectionPacket,
+        DataInspectionRecord, DataInspectionPoint, DataInspectionPacket,
+    )
+    from models.membership import MembershipRecord, ActivationCard, UserMembership
+    from models.log import (
+        ErrorLog, LoginLog, PageView, SyncLog,
+        VerificationCode, CardActivationAttempt, PaymentNotifyEvent,
+    )
+
+    detail = {}
+
+    def _delete_all(model, label):
+        count = db.session.query(model).delete(synchronize_session=False)
+        detail[label] = count
+
+    try:
+        # ── 1. 业务数据 ─────────────────────────────────────────────
+        _delete_all(DataInspectionPacket, '巡检数据包')
+        _delete_all(DataInspectionPoint, '巡检巡检点')
+        _delete_all(DataInspectionRecord, '巡检记录')
+        _delete_all(DataCollectionPacket, '采集数据包')
+        _delete_all(DataCollectionRecord, '采集记录')
+        _delete_all(RawDataCollectionPacket, '原始采集数据包')
+        _delete_all(RawDataCollectionRecord, '原始采集记录')
+        _delete_all(MeasurementData, '测量数据')
+
+        # ── 2. 设备相关 ──────────────────────────────────────────────
+        _delete_all(RelayIngressRecord, '中转上报记录')
+        _delete_all(DeviceShareInvitation, '设备共享邀请')
+        _delete_all(DeviceStreamMeta, '设备流元数据')
+        _delete_all(DeviceBinding, '设备绑定')
+        _delete_all(Device, '设备')
+
+        # ── 3. 会员 / 激活 / 账单 ────────────────────────────────────
+        _delete_all(UserMembership, '用户会员状态')
+        _delete_all(MembershipRecord, '会员激活记录')
+        _delete_all(ActivationCard, '激活卡')
+        _delete_all(ActivationCode, '激活码')
+        _delete_all(BillingOrder, '账单订单')
+
+        # ── 4. 日志 ──────────────────────────────────────────────────
+        _delete_all(PaymentNotifyEvent, '支付回调事件')
+        _delete_all(CardActivationAttempt, '卡密激活尝试记录')
+        _delete_all(VerificationCode, '邮箱验证码')
+        _delete_all(SyncLog, '同步日志')
+        _delete_all(LoginLog, '登录日志')
+        _delete_all(PageView, '页面访问日志')
+        _delete_all(ErrorLog, '错误日志')
+
+        # ── 5. 非管理员用户 ──────────────────────────────────────────
+        # 先删除非管理员 UserRole，再删除非管理员 User
+        if preserve_user_ids:
+            del_roles = db.session.query(UserRole).filter(
+                UserRole.user_id.notin_(preserve_user_ids)
+            ).delete(synchronize_session=False)
+            del_users = db.session.query(User).filter(
+                User.id.notin_(preserve_user_ids)
+            ).delete(synchronize_session=False)
+        else:
+            del_roles = db.session.query(UserRole).delete(synchronize_session=False)
+            del_users = db.session.query(User).delete(synchronize_session=False)
+        detail['普通用户角色绑定'] = del_roles
+        detail['普通用户账号'] = del_users
+
+        db.session.commit()
+        return jsonify(flag=True, msg='数据重置成功，所有业务数据已清空，管理员账号已保留。', detail=detail)
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify(flag=False, msg=f'重置失败: {str(e)}')
+
+
 # ─── Helper Functions ─────────────────────────────────────────
 
 def _handle_config_upload(model_cls, verify_tag):
@@ -949,6 +1054,130 @@ def _download_config_file(obj):
     return send_file(file_path, as_attachment=True, download_name=obj.file_name)
 
 
+# 修改时间：2026-06-02  修改原因：新增上传频率限制配置页面及API接口（全局+用户级）
+
+# ─── Rate Limit Config ──────────────────────────────────────────────────────
+
+@admin_bp.route('/rate_limit_config')
+@login_required
+def rate_limit_config_page():
+    if not current_user.is_admin:
+        flash('权限不足', 'danger')
+        return redirect(url_for('admin.dashboard'))
+    return render_template('rate_limit_config.html')
+
+
+@admin_bp.route('/api/admin/rate_limit_config', methods=['GET'])
+@login_required
+def api_rate_limit_get():
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足'), 403
+    from models.config import SystemConfig
+    # 全局设置
+    global_cfg = SystemConfig.query.filter_by(
+        category='upload_rate_limit', key='global_ms'
+    ).first()
+    global_ms = int(global_cfg.value) if global_cfg and global_cfg.value else 0
+
+    # 用户级覆盖
+    per_user_rows = SystemConfig.query.filter(
+        SystemConfig.category == 'upload_rate_limit',
+        SystemConfig.key.like('user_%_ms')
+    ).all()
+    user_overrides = []
+    for row in per_user_rows:
+        # key 格式: user_{id}_ms
+        parts = row.key.split('_')
+        if len(parts) == 3:
+            try:
+                uid = int(parts[1])
+                u = User.query.filter_by(id=uid, is_deleted=False).first()
+                user_overrides.append({
+                    'userId': uid,
+                    'loginName': u.login_name if u else f'用户#{uid}',
+                    'realName': (u.real_name or '') if u else '',
+                    'limitMs': int(row.value) if row.value else 0,
+                })
+            except (ValueError, IndexError):
+                pass
+
+    return jsonify(flag=True, globalMs=global_ms, userOverrides=user_overrides)
+
+
+@admin_bp.route('/api/admin/rate_limit_config/global', methods=['POST'])
+@login_required
+def api_rate_limit_set_global():
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足'), 403
+    from models.config import SystemConfig
+    from upload_rate_limit import clear_config_cache
+    data = request.get_json(silent=True) or {}
+    try:
+        limit_ms = max(0, int(data.get('limitMs', 0)))
+    except (TypeError, ValueError):
+        return jsonify(flag=False, msg='limitMs 必须为整数'), 400
+
+    cfg = SystemConfig.query.filter_by(
+        category='upload_rate_limit', key='global_ms'
+    ).first()
+    if cfg:
+        cfg.value = str(limit_ms)
+    else:
+        cfg = SystemConfig(category='upload_rate_limit', key='global_ms', value=str(limit_ms),
+                           description='全局上传最小间隔(ms)，0=不限制')
+        db.session.add(cfg)
+    db.session.commit()
+    clear_config_cache()
+    return jsonify(flag=True, msg=f'全局限制已设为 {limit_ms} ms', limitMs=limit_ms)
+
+
+@admin_bp.route('/api/admin/rate_limit_config/user', methods=['POST'])
+@login_required
+def api_rate_limit_set_user():
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足'), 403
+    from models.config import SystemConfig
+    from upload_rate_limit import clear_config_cache
+    data = request.get_json(silent=True) or {}
+    try:
+        target_uid = int(data.get('userId', 0))
+        limit_ms = max(0, int(data.get('limitMs', 0)))
+    except (TypeError, ValueError):
+        return jsonify(flag=False, msg='参数错误'), 400
+
+    target_user = User.query.filter_by(id=target_uid, is_deleted=False).first()
+    if not target_user:
+        return jsonify(flag=False, msg='用户不存在'), 404
+
+    key = f'user_{target_uid}_ms'
+    cfg = SystemConfig.query.filter_by(category='upload_rate_limit', key=key).first()
+    if cfg:
+        cfg.value = str(limit_ms)
+    else:
+        cfg = SystemConfig(category='upload_rate_limit', key=key, value=str(limit_ms),
+                           description=f'用户 {target_user.login_name} 的上传最小间隔(ms)')
+        db.session.add(cfg)
+    db.session.commit()
+    clear_config_cache()
+    return jsonify(flag=True, msg=f'用户 {target_user.login_name} 限制已设为 {limit_ms} ms')
+
+
+@admin_bp.route('/api/admin/rate_limit_config/user/<int:user_id>', methods=['DELETE'])
+@login_required
+def api_rate_limit_delete_user(user_id):
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足'), 403
+    from models.config import SystemConfig
+    from upload_rate_limit import clear_config_cache
+    key = f'user_{user_id}_ms'
+    cfg = SystemConfig.query.filter_by(category='upload_rate_limit', key=key).first()
+    if cfg:
+        db.session.delete(cfg)
+        db.session.commit()
+    clear_config_cache()
+    return jsonify(flag=True, msg='用户覆盖配置已删除')
+
+
 # 修改时间：2026-05-28  修改原因：新增监听看板页面，集成到管理后台，支持实时SSE推送
 
 # ─── Monitor Board (用户数据 - 监听看板) ──────────────────────────
@@ -956,90 +1185,113 @@ def _download_config_file(obj):
 @admin_bp.route('/monitor_board')
 @login_required
 def monitor_board_page():
-    return render_template('monitor_board.html')
+    # 修改时间：2026-06-01  修改原因：支持 WPF 内嵌模式，只显示监听数据主体区域
+    embed_mode = request.args.get('embed', '0').strip().lower() in ('1', 'true', 'yes')
+    return render_template('monitor_board.html', embed_mode=embed_mode)
+
+
+# 修改时间：2026-06-01  修改原因：提取监听看板 payload 构建，供 SSE 与聚焦补拉快照共用
+def _build_monitor_payload(user_id: int, is_admin: bool) -> dict:
+    from models.device import DeviceBinding, DeviceStreamMeta, RelayIngressRecord
+    from gateway_ingest.parser import parse_measurement
+
+    db.session.expire_all()
+    now = datetime.now(timezone.utc)
+    if is_admin:
+        bindings = DeviceBinding.query.filter_by(is_deleted=False).all()
+    else:
+        bindings = DeviceBinding.query.filter_by(user_id=user_id, is_deleted=False).all()
+
+    devices_data = []
+    for binding in bindings:
+        device = binding.device
+        if not device or device.is_deleted:
+            continue
+        stream_meta = DeviceStreamMeta.query.filter_by(device_id=device.id, is_deleted=False).first()
+        latest_record = (
+            RelayIngressRecord.query
+            .filter_by(device_id=device.id, is_deleted=False)
+            .order_by(RelayIngressRecord.recv_time.desc())
+            .first()
+        )
+        show_value = None
+        last_data_time = stream_meta.last_data_time if stream_meta else None
+        if latest_record:
+            if not last_data_time:
+                last_data_time = latest_record.recv_time
+            if latest_record.parse_ok and latest_record.payload_hex:
+                try:
+                    m, _ = parse_measurement(latest_record.payload_hex)
+                    if m:
+                        show_value = m.show_value
+                except Exception:
+                    pass
+        if last_data_time and last_data_time.tzinfo is None:
+            last_data_time = last_data_time.replace(tzinfo=timezone.utc)
+        is_online = bool(last_data_time and (now - last_data_time).total_seconds() < 60)
+
+        user_info = None
+        if is_admin:
+            u = binding.user
+            if u:
+                user_info = {'loginName': u.login_name, 'realName': u.real_name or u.login_name}
+
+        devices_data.append({
+            'deviceId': device.id,
+            'bindingId': binding.id,
+            'businessDeviceId': device.business_device_id,
+            'name': device.name,
+            'hardwareId': device.hardware_id or '',
+            'sourceType': device.source_type,
+            'isOnline': is_online,
+            'lastDataTime': last_data_time.isoformat() if last_data_time else None,
+            'showValue': show_value,
+            'totalPackets': stream_meta.total_packets if stream_meta else 0,
+            'bindTime': binding.create_date_time.isoformat() if binding.create_date_time else None,
+            'boundUser': user_info,
+        })
+
+    return {
+        'devices': devices_data,
+        'serverTime': now.isoformat(),
+        'isAdmin': is_admin,
+    }
+
+
+@admin_bp.route('/api/admin/monitor_snapshot')
+@login_required
+def api_monitor_snapshot():
+    # 修改时间：2026-06-01  修改原因：新增监听看板快照接口，页面聚焦时立即补拉最新数据
+    payload = _build_monitor_payload(current_user.id, current_user.is_admin)
+    return jsonify(flag=True, data=payload)
 
 
 @admin_bp.route('/api/admin/monitor_stream')
 @login_required
 def api_monitor_stream():
     import json as _json
-    import time as _time
     from flask import Response, stream_with_context
-    from models.device import Device, DeviceBinding, DeviceStreamMeta, RelayIngressRecord
-    from gateway_ingest.parser import parse_measurement
 
     user_id = current_user.id
     is_admin = current_user.is_admin
 
     @stream_with_context
     def gen():
+        # 修改时间：2026-06-01  修改原因：SSE 改为事件驱动等待通知，降低空闲轮询带来的数据库开销
+        last_revision = get_admin_revision()
+        payload = _build_monitor_payload(user_id, is_admin)
+        yield f"data: {_json.dumps(payload, ensure_ascii=False)}\n\n"
         while True:
             try:
-                db.session.expire_all()  # 修改时间：2026-05-28  修改原因：防止SQLAlchemy会话缓存导致数据不更新
-                now = datetime.now(timezone.utc)
-                if is_admin:
-                    bindings = DeviceBinding.query.filter_by(is_deleted=False).all()
-                else:
-                    bindings = DeviceBinding.query.filter_by(user_id=user_id, is_deleted=False).all()
-
-                devices_data = []
-                for binding in bindings:
-                    device = binding.device
-                    if not device or device.is_deleted:
-                        continue
-                    stream_meta = DeviceStreamMeta.query.filter_by(device_id=device.id, is_deleted=False).first()
-                    latest_record = (
-                        RelayIngressRecord.query
-                        .filter_by(device_id=device.id, is_deleted=False)
-                        .order_by(RelayIngressRecord.recv_time.desc())
-                        .first()
-                    )
-                    show_value = None
-                    last_data_time = stream_meta.last_data_time if stream_meta else None
-                    if latest_record:
-                        if not last_data_time:
-                            last_data_time = latest_record.recv_time
-                        if latest_record.parse_ok and latest_record.payload_hex:
-                            try:
-                                m, _ = parse_measurement(latest_record.payload_hex)
-                                if m:
-                                    show_value = m.show_value
-                            except Exception:
-                                pass
-                    if last_data_time and last_data_time.tzinfo is None:
-                        last_data_time = last_data_time.replace(tzinfo=timezone.utc)
-                    is_online = bool(last_data_time and (now - last_data_time).total_seconds() < 60)
-
-                    user_info = None
-                    if is_admin:
-                        u = binding.user
-                        if u:
-                            user_info = {'loginName': u.login_name, 'realName': u.real_name or u.login_name}
-
-                    devices_data.append({
-                        'deviceId': device.id,  # 修改时间：2026-05-28  修改原因：前端需要device.id调用history/live接口
-                        'bindingId': binding.id,
-                        'businessDeviceId': device.business_device_id,
-                        'name': device.name,
-                        'hardwareId': device.hardware_id or '',
-                        'sourceType': device.source_type,
-                        'isOnline': is_online,
-                        'lastDataTime': last_data_time.isoformat() if last_data_time else None,
-                        'showValue': show_value,
-                        'totalPackets': stream_meta.total_packets if stream_meta else 0,
-                        'bindTime': binding.create_date_time.isoformat() if binding.create_date_time else None,
-                        'boundUser': user_info,
-                    })
-
-                payload = {
-                    'devices': devices_data,
-                    'serverTime': now.isoformat(),
-                    'isAdmin': is_admin,
-                }
+                new_revision = wait_for_admin_update(last_revision, timeout_sec=25.0)
+                if new_revision == last_revision:
+                    yield ": ping\n\n"
+                    continue
+                last_revision = new_revision
+                payload = _build_monitor_payload(user_id, is_admin)
                 yield f"data: {_json.dumps(payload, ensure_ascii=False)}\n\n"
             except Exception:
-                pass
-            _time.sleep(2)
+                yield ": retry\n\n"
 
     return Response(
         gen(),

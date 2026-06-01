@@ -6,7 +6,6 @@ using LTBLL.Utils;
 using LTControl.Views.Dashboard;
 using System;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -19,7 +18,6 @@ public partial class DashboardPanel : UserControl
     private readonly DashboardPanelModel _model = new();
     private readonly SessionService _sessionService = new();
     private readonly DispatcherTimer _dashboardStateTimer = new();
-    private DashboardWebSection _currentWebSection = DashboardWebSection.LiveBoard;
     private bool _webViewReady = false;
     private bool _isCheckingDashboardSession = false;
 
@@ -68,6 +66,8 @@ public partial class DashboardPanel : UserControl
         {
             await wvServer.EnsureCoreWebView2Async(null);
             wvServer.CoreWebView2.NavigationStarting += WvServer_NavigationStarting;
+            // 修改时间：2026-06-02  修改原因：拦截 window.open / target=_blank 弹窗，禁止在系统浏览器开新窗口
+            wvServer.CoreWebView2.NewWindowRequested += WvServer_NewWindowRequested;
             wvServer.NavigationCompleted += WvServer_NavigationCompleted;
             _webViewReady = true;
             await RefreshDashboardAsync();
@@ -118,7 +118,7 @@ public partial class DashboardPanel : UserControl
                 serverUrl,
                 token,
                 sessionReady,
-                _currentWebSection,
+                DashboardWebSection.LiveBoard,
                 wvServer.Source);
             if (refreshResult.SurfaceState == DashboardPanelSurfaceState.SessionExpired)
             {
@@ -144,7 +144,7 @@ public partial class DashboardPanel : UserControl
         }
     }
 
-    // 修改时间：2026-06-01  修改原因：限制 WebView 仅允许访问同域 dashboard 路径，外链转系统浏览器打开
+    // 修改时间：2026-06-01  修改原因：限制 WebView 仅允许应用内可控路径，禁止跳出到系统浏览器
     private void WvServer_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
         var serverUrl = Config.Cfg.ServerUrl?.Trim() ?? string.Empty;
@@ -154,22 +154,19 @@ public partial class DashboardPanel : UserControl
         }
 
         e.Cancel = true;
-        if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri))
-        {
-            return;
-        }
+        Message.Show("当前为内嵌看板模式，已阻止跳转到外部浏览器。");
+    }
 
-        try
+    // 修改时间：2026-06-02  修改原因：拦截 window.open/target=_blank，在内嵌 WebView 内展开、不开系统浏览器
+    private void WvServer_NewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e)
+    {
+        e.Handled = true;
+        var serverUrl = Config.Cfg.ServerUrl?.Trim() ?? string.Empty;
+        if (DashboardWebViewPolicy.IsAllowedNavigation(serverUrl, e.Uri))
         {
-            Process.Start(new ProcessStartInfo(uri.AbsoluteUri)
-            {
-                UseShellExecute = true,
-            });
+            wvServer.CoreWebView2.Navigate(e.Uri);
         }
-        catch (Exception ex)
-        {
-            Message.Show($"无法打开外部链接：{ex.Message}");
-        }
+        // 不允许的 URL 直接丢弃，不弹窗不跳转
     }
 
     // 修改时间：2026-06-01  修改原因：宿主侧补充导航失败提示，避免 WebView 白屏无反馈
@@ -199,12 +196,6 @@ public partial class DashboardPanel : UserControl
         wvServer.Visibility = Visibility.Collapsed;
     }
 
-    private void NavigateToSection(DashboardWebSection section)
-    {
-        _currentWebSection = section;
-        _ = RefreshDashboardAsync();
-    }
-
     private void Model_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(DashboardPanelModel.IsDeviceExpanded)
@@ -226,38 +217,5 @@ public partial class DashboardPanel : UserControl
         var win = new LoginWindow { Owner = MainWindow.Instance };
         win.ShowDialog();
         _ = RefreshDashboardAsync();
-    }
-
-    // 修改时间：2026-06-01  修改原因：补充 WPF 中的网站端入口，允许在同一 WebView 中切换实时看板/总览/设备/会员中心
-    private void btnLiveBoard_Click(object sender, RoutedEventArgs e)
-    {
-        NavigateToSection(DashboardWebSection.LiveBoard);
-    }
-
-    private void btnSiteOverview_Click(object sender, RoutedEventArgs e)
-    {
-        NavigateToSection(DashboardWebSection.Overview);
-    }
-
-    private void btnSiteDevices_Click(object sender, RoutedEventArgs e)
-    {
-        NavigateToSection(DashboardWebSection.Devices);
-    }
-
-    private void btnUserCenter_Click(object sender, RoutedEventArgs e)
-    {
-        NavigateToSection(DashboardWebSection.UserCenter);
-    }
-
-    // 修改时间：2026-05-28  修改原因：保留同步按钮，点击后将本地设备注册到服务器
-    private void btnSyncNow_Click(object sender, RoutedEventArgs e)
-    {
-        if (string.IsNullOrWhiteSpace(Config.Cfg.UserToken))
-        {
-            Message.Show("请先登录账号");
-            return;
-        }
-        _ = _model.SyncUnsyncedDevicesAsync();
-        Message.Show("正在同步本地设备到服务器，请稍候…");
     }
 }
