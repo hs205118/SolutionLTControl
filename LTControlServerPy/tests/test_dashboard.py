@@ -139,6 +139,15 @@ class TestDashboardWpfPage:
         body = r.data.decode('utf-8')
         assert 'Please log in first' in body
 
+    def test_wpf_with_valid_token_redirects_to_monitor_board(self, client, app):
+        # 修改时间：2026-06-01  修改原因：验证 WPF token 桥接入口会复用监听看板页面
+        with app.app_context():
+            _, token = register_and_login(client)
+
+        r = client.get(f'/api/dashboard/wpf?token={token}', follow_redirects=False)
+        assert r.status_code in (301, 302)
+        assert '/monitor_board?embed=1' in r.headers['Location']
+
 
 class TestDashboardStreams:
     """GET /api/dashboard/streams  – requires auth"""

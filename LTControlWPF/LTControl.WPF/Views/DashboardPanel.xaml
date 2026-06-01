@@ -22,26 +22,10 @@
             </TabItem>
 
             <!-- 修改时间：2026-05-28  修改原因：服务器数据Tab改为内嵌WebView2看板，数据由服务器网页实时推送 -->
-            <!-- 修改时间：2026-06-01  修改原因：补充登录过期遮罩与外链导航限制的宿主UI -->
+            <!-- 修改时间：2026-06-01  修改原因：服务器数据页简化为只读实时看板，提升观测友好性 -->
             <TabItem Header="服务器数据">
                 <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-                        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="4,6,4,6">
-                        <Button Name="btnSyncNow" Content="同步本地设备到服务器" Height="30" FontSize="13"
-                                Padding="12,0" Click="btnSyncNow_Click"/>
-                        <Button Name="btnLiveBoard" Content="实时看板" Height="30" FontSize="13"
-                            Margin="10,0,0,0" Padding="12,0" Click="btnLiveBoard_Click"/>
-                        <Button Name="btnSiteOverview" Content="云端总览" Height="30" FontSize="13"
-                            Margin="8,0,0,0" Padding="12,0" Click="btnSiteOverview_Click"/>
-                        <Button Name="btnSiteDevices" Content="设备页" Height="30" FontSize="13"
-                            Margin="8,0,0,0" Padding="12,0" Click="btnSiteDevices_Click"/>
-                        <Button Name="btnUserCenter" Content="会员中心" Height="30" FontSize="13"
-                            Margin="8,0,0,0" Padding="12,0" Click="btnUserCenter_Click"/>
-                    </StackPanel>
-                    <Grid Grid.Row="1">
+                    <Grid>
                         <StackPanel x:Name="pnlWebNotLoggedIn"
                                     HorizontalAlignment="Center" VerticalAlignment="Center"
                                     Visibility="Collapsed">

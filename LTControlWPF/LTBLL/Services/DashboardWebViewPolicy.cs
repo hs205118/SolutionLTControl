@@ -79,7 +79,12 @@ public static class DashboardWebViewPolicy
 
         var path = targetUri.AbsolutePath;
         return path.StartsWith("/api/dashboard", StringComparison.OrdinalIgnoreCase)
+             || path.Equals("/monitor_board", StringComparison.OrdinalIgnoreCase)
+               || path.StartsWith("/device/", StringComparison.OrdinalIgnoreCase)
+               || path.StartsWith("/api/admin/", StringComparison.OrdinalIgnoreCase)
                || path.Equals("/admin/login", StringComparison.OrdinalIgnoreCase)
+               // 修改时间：2026-06-02  修改原因：新增管理后台子路径白名单，允许 WebView 内部导航所有后台页面
+               || path.StartsWith("/admin/", StringComparison.OrdinalIgnoreCase)
                || path.StartsWith("/admin/membership", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -109,7 +114,9 @@ public static class DashboardWebViewPolicy
         var path = currentSource.AbsolutePath;
         return section switch
         {
-            DashboardWebSection.LiveBoard => path.Equals("/api/dashboard/wpf", StringComparison.OrdinalIgnoreCase),
+            DashboardWebSection.LiveBoard => path.Equals("/api/dashboard/wpf", StringComparison.OrdinalIgnoreCase)
+                                             || path.Equals("/monitor_board", StringComparison.OrdinalIgnoreCase)
+                                             || path.StartsWith("/device/", StringComparison.OrdinalIgnoreCase),
             DashboardWebSection.Overview => path.Equals("/api/dashboard/overview", StringComparison.OrdinalIgnoreCase),
             DashboardWebSection.Devices => path.Equals("/api/dashboard/devices", StringComparison.OrdinalIgnoreCase)
                                            || path.StartsWith("/api/dashboard/device/", StringComparison.OrdinalIgnoreCase),

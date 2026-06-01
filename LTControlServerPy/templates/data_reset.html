@@ -1,0 +1,128 @@
+{% extends "dashboard.html" %}
+{% block page_title %}<span data-zh="数据重置" data-en="Data Reset">数据重置</span>{% endblock %}
+{% block content %}
+<!-- 修改时间：2026-06-01  修改原因：新增数据重置页面，支持管理员一键清空所有业务数据并保留管理员账号 -->
+<div class="card" style="max-width:700px;">
+    <div class="card-body">
+        <h6 class="text-danger"><i class="bi bi-exclamation-triangle-fill"></i>
+            <span data-zh="危险操作：数据重置" data-en="Dangerous Operation: Data Reset">危险操作：数据重置</span>
+        </h6>
+        <p class="text-muted small"
+           data-zh="此操作将清空系统中所有业务数据，操作不可撤销，请谨慎操作。"
+           data-en="This operation will delete all business data. This action is irreversible. Proceed with caution.">
+            此操作将清空系统中所有业务数据，操作不可撤销，请谨慎操作。
+        </p>
+        <hr>
+        <div class="mb-3">
+            <p class="fw-bold" data-zh="以下数据将被清空：" data-en="The following data will be cleared:">以下数据将被清空：</p>
+            <ul class="small text-muted">
+                <li data-zh="所有普通用户账号（管理员账号保留）" data-en="All regular user accounts (admin account retained)">所有普通用户账号（管理员账号保留）</li>
+                <li data-zh="所有设备、设备绑定、设备共享邀请" data-en="All devices, device bindings and share invitations">所有设备、设备绑定、设备共享邀请</li>
+                <li data-zh="所有测量数据、采集记录、巡检记录" data-en="All measurement data, collection records and inspection records">所有测量数据、采集记录、巡检记录</li>
+                <li data-zh="所有会员激活记录、激活卡" data-en="All membership records and activation cards">所有会员激活记录、激活卡</li>
+                <li data-zh="所有日志记录（错误日志、登录日志等）" data-en="All logs (error logs, login logs, etc.)">所有日志记录（错误日志、登录日志等）</li>
+                <li data-zh="所有中转设备上报记录、账单订单" data-en="All relay ingress records and billing orders">所有中转设备上报记录、账单订单</li>
+            </ul>
+            <p class="fw-bold mt-2" data-zh="以下配置数据将保留：" data-en="The following configuration data will be retained:">以下配置数据将保留：</p>
+            <ul class="small text-success">
+                <li data-zh="管理员账号和密码" data-en="Admin account and password">管理员账号和密码</li>
+                <li data-zh="系统配置（SMTP邮箱设置等）" data-en="System configurations (SMTP settings, etc.)">系统配置（SMTP邮箱设置等）</li>
+                <li data-zh="收款账户配置、激活卡类别、会员套餐" data-en="Payment accounts, activation card categories and membership plans">收款账户配置、激活卡类别、会员套餐</li>
+            </ul>
+        </div>
+        <hr>
+        <div class="mb-3">
+            <label class="form-label text-danger fw-bold"
+                   data-zh="请输入 "确认重置" 以继续操作："
+                   data-en='Type "CONFIRM RESET" to proceed:'>
+                请输入 "<strong>确认重置</strong>" 以继续操作：
+            </label>
+            <input type="text" id="confirmInput" class="form-control"
+                   data-zh-placeholder="请输入：确认重置"
+                   data-en-placeholder="Type: CONFIRM RESET"
+                   placeholder="请输入：确认重置">
+        </div>
+        <button class="btn btn-danger" onclick="doDataReset()" id="btnReset">
+            <i class="bi bi-trash3"></i>
+            <span data-zh="立即重置所有数据" data-en="Reset All Data Now">立即重置所有数据</span>
+        </button>
+    </div>
+</div>
+
+<!-- Result Modal -->
+<div class="modal fade" id="resultModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <div class="modal-header">
+            <h5 class="modal-title" id="resultModalTitle">
+                <span data-zh="操作结果" data-en="Result">操作结果</span>
+            </h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="resultModalBody"></div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal"
+                    data-zh="关闭" data-en="Close">关闭</button>
+        </div>
+    </div></div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function getLang() { return localStorage.getItem('adminLang') || 'zh'; }
+
+function doDataReset() {
+    var lang = getLang();
+    var input = document.getElementById('confirmInput').value.trim();
+    var expected = lang === 'en' ? 'CONFIRM RESET' : '确认重置';
+    if (input !== expected) {
+        alert(lang === 'en'
+            ? 'Please enter the exact confirmation text to proceed.'
+            : '请输入正确的确认文字后再继续。');
+        return;
+    }
+
+    var btn = document.getElementById('btnReset');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> '
+        + (lang === 'en' ? 'Resetting...' : '正在重置...');
+
+    fetch('/api/admin/system_settings/data_reset', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({confirm: input})
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-trash3"></i> '
+            + (lang === 'en' ? 'Reset All Data Now' : '立即重置所有数据');
+        var titleEl = document.getElementById('resultModalTitle');
+        var bodyEl = document.getElementById('resultModalBody');
+        if (d.flag) {
+            titleEl.className = 'modal-title text-success';
+            titleEl.innerHTML = '<i class="bi bi-check-circle"></i> '
+                + (lang === 'en' ? 'Reset Complete' : '重置完成');
+            var detail = d.detail || {};
+            var rows = Object.entries(detail).map(function(kv) {
+                return '<tr><td class="text-muted">' + kv[0] + '</td><td class="text-end">' + kv[1] + '</td></tr>';
+            }).join('');
+            bodyEl.innerHTML = '<p class="text-success">' + (d.msg || '') + '</p>'
+                + (rows ? '<table class="table table-sm table-borderless"><tbody>' + rows + '</tbody></table>' : '');
+            document.getElementById('confirmInput').value = '';
+        } else {
+            titleEl.className = 'modal-title text-danger';
+            titleEl.innerHTML = '<i class="bi bi-x-circle"></i> '
+                + (lang === 'en' ? 'Reset Failed' : '重置失败');
+            bodyEl.innerHTML = '<p class="text-danger">' + (d.msg || lang === 'en' ? 'Unknown error' : '未知错误') + '</p>';
+        }
+        new bootstrap.Modal(document.getElementById('resultModal')).show();
+    })
+    .catch(function(err) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-trash3"></i> '
+            + (lang === 'en' ? 'Reset All Data Now' : '立即重置所有数据');
+        alert(lang === 'en' ? 'Network error, please try again.' : '网络异常，请重试。');
+    });
+}
+</script>
+{% endblock %}

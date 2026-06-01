@@ -3,6 +3,7 @@ import time
 from datetime import datetime, timezone
 from flask import Blueprint, jsonify, g, request, render_template, render_template_string, Response, current_app, stream_with_context, redirect, url_for
 from flask_login import login_user
+from dashboard.realtime import get_user_revision, wait_for_user_update
 from models.device import DeviceBinding, DeviceStreamMeta, Device, RelayIngressRecord
 from models.measurement import MeasurementData
 from models.user import User
@@ -352,6 +353,7 @@ def dashboard_wpf_page():
     """WPF embedded dashboard: validates token and shows user device data in real time."""
     token = request.args.get('token', '').strip()
 
+    host_user = None
     user_name = None
     user_code = None
     auth_error = None
@@ -362,6 +364,14 @@ def dashboard_wpf_page():
             from utils import decode_jwt
             import jwt as _jwt
             payload = decode_jwt(token)
+            user_id = int(payload['sub'])
+            host_user = User.query.filter_by(id=user_id, is_deleted=False).first()
+            if not host_user:
+                auth_error = 'token_invalid'
+                token = ''
+            else:
+                # 修改时间：2026-06-01  修改原因：WPF 入口改为 token 桥接到监听看板，复用同一套实时页面
+                login_user(host_user, remember=False, force=True)
             user_name = payload.get('name') or payload.get('code') or '鐢ㄦ埛'
             user_code = payload.get('code') or ''
         except _jwt.ExpiredSignatureError:
@@ -400,6 +410,9 @@ def dashboard_wpf_page():
         '</div></body></html>'
       )
       return not_logged_html, 200, {'Content-Type': 'text/html; charset=utf-8'}
+
+    # 修改时间：2026-06-01  修改原因：WPF 端沿用监听看板页面，避免双份页面维护导致体验不一致
+    return redirect(url_for('admin.monitor_board_page', embed='1', platform='wpf'))
 
     wpf_html = """<!DOCTYPE html>
 <html lang="zh-CN">
@@ -751,6 +764,21 @@ def dashboard_mobile_page():
       dot.classList.remove('live');
       statusTxt.textContent = 'Reconnecting';
     };
+
+    // 修改时间：2026-06-01  修改原因：宿主内嵌 WebView 禁止外跳浏览器，所有链接在当前容器内打开
+    document.addEventListener('click', function(evt) {
+      const anchor = evt.target.closest('a[href]');
+      if (!anchor) return;
+      const href = anchor.getAttribute('href') || '';
+      if (!href || href.startsWith('#')) return;
+      evt.preventDefault();
+      window.location.assign(anchor.href);
+    }, true);
+    window.open = function(url) {
+      if (!url) return null;
+      window.location.assign(url);
+      return null;
+    };
   </script>
 </body>
 </html>"""
@@ -848,93 +876,25 @@ def user_stream():
 
     def event_stream():
         with app.app_context():
+            # 修改时间：2026-06-01  修改原因：改为按用户事件驱动推送，替代固定间隔全量轮询
+            last_revision = get_user_revision(user_id)
+            try:
+                first_data = _build_user_stream_payload(user_id)
+                yield f"data: {json.dumps(first_data, ensure_ascii=False)}\n\n"
+            except Exception:
+                yield ": retry\n\n"
             while True:
                 try:
+                    new_revision = wait_for_user_update(user_id, last_revision, timeout_sec=25.0)
+                    if new_revision == last_revision:
+                        yield ": ping\n\n"
+                        continue
+                    last_revision = new_revision
                     data = _build_user_stream_payload(user_id)
-                    yield f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
-                    time.sleep(2)
-                    continue
-                    bindings = DeviceBinding.query.filter_by(
-                        user_id=user_id, is_deleted=False
-                    ).all()
-                    now = datetime.now(timezone.utc)
-                    devices = []
-                    for binding in bindings:
-                        device = binding.device
-                        if not device or device.is_deleted:
-                            continue
-                        stream_meta = DeviceStreamMeta.query.filter_by(
-                            device_id=device.id, is_deleted=False
-                        ).first()
-                        latest_record = (
-                            RelayIngressRecord.query
-                            .filter_by(device_id=device.id, is_deleted=False)
-                            .order_by(RelayIngressRecord.recv_time.desc())
-                            .first()
-                        )
-                        latest_measurement = (
-                            MeasurementData.query
-                            .filter_by(device_id=device.id, is_deleted=False)
-                            .order_by(MeasurementData.measured_at.desc())
-                            .first()
-                        )
-                        show_value = None
-                        last_data_time = stream_meta.last_data_time if stream_meta else None
-                        if last_data_time and last_data_time.tzinfo is None:
-                            last_data_time = last_data_time.replace(tzinfo=timezone.utc)
-                        relay_time = latest_record.recv_time if latest_record else None
-                        measurement_time = latest_measurement.measured_at if latest_measurement else None
-                        if relay_time and relay_time.tzinfo is None:
-                            relay_time = relay_time.replace(tzinfo=timezone.utc)
-                        if measurement_time and measurement_time.tzinfo is None:
-                            measurement_time = measurement_time.replace(tzinfo=timezone.utc)
-
-                        if latest_measurement:
-                            show_value = latest_measurement.show_value or str(latest_measurement.value)
-                            if not last_data_time or (measurement_time and measurement_time > last_data_time):
-                                last_data_time = measurement_time
-
-                        if latest_record:
-                            if not last_data_time:
-                                last_data_time = relay_time
-                            elif relay_time and relay_time > last_data_time:
-                                last_data_time = relay_time
-                            if latest_record.parse_ok and latest_record.payload_hex and (
-                                not measurement_time or (relay_time and relay_time >= measurement_time)
-                            ):
-                                try:
-                                    m, _ = parse_measurement(latest_record.payload_hex)
-                                    if m:
-                                        show_value = m.show_value
-                                except Exception:
-                                    pass
-                        # 缁熶竴鏃跺尯
-                        if last_data_time and last_data_time.tzinfo is None:
-                            last_data_time = last_data_time.replace(tzinfo=timezone.utc)
-                        is_online = bool(
-                            last_data_time and
-                            (now - last_data_time).total_seconds() < 60
-                        )
-                        devices.append({
-                            'businessDeviceId': device.business_device_id,
-                            'name': device.name,
-                            'hardwareId': device.hardware_id,
-                            'sourceType': device.source_type,
-                            'isOnline': is_online,
-                            'lastDataTime': last_data_time.isoformat() if last_data_time else None,
-                            'showValue': show_value,
-                            'totalPackets': stream_meta.total_packets if stream_meta else 0,
-                        })
-                    data = {
-                        'devices': devices,
-                        'serverTime': now.isoformat(),
-                        'userId': user_id,
-                    }
                     yield f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
                 except Exception:
                     # 鍑洪敊鏃跺彂閫佸績璺充繚鎸佽繛鎺ワ紝涓嬫寰幆閲嶈瘯
                     yield ": retry\n\n"
-                time.sleep(2)
 
     return Response(
         event_stream(),

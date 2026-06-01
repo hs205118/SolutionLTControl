@@ -7,6 +7,7 @@ from models.device import Device, DeviceBinding, DeviceStreamMeta
 from models.measurement import MeasurementData
 # 修改时间：2026-05-30  修改原因：导入会员模型，上传前校验会员状态
 from models.membership import UserMembership
+from dashboard.realtime import notify_dashboard_users
 from utils import jwt_required
 
 measurement_bp = Blueprint('measurement', __name__)
@@ -70,6 +71,17 @@ def upload():
                    if _ever else '尚未激活会员，无法提交数据，请联系管理员激活会员')
             return jsonify(Success=False, Message=msg, Code='MEMBERSHIP_EXPIRED' if _ever else 'MEMBERSHIP_REQUIRED'), 403
 
+    # 修改时间：2026-06-02  修改原因：检查上传频率限制，超过设定频率则拒绝并返回错误提示
+    from upload_rate_limit import check_user_limit
+    _allowed, _retry_ms = check_user_limit(g.jwt_user_id)
+    if not _allowed:
+        return jsonify(
+            Success=False,
+            Message=f'上传过于频繁，数据未存储，请等待 {_retry_ms} 毫秒后重试',
+            Code='RATE_LIMITED',
+            RetryAfterMs=_retry_ms
+        ), 429
+
     inserted = 0
     for m in measurements:
         if not isinstance(m, dict):
@@ -109,6 +121,11 @@ def upload():
         stream_meta.total_packets = (stream_meta.total_packets or 0) + inserted
 
     db.session.commit()
+    # 修改时间：2026-06-01  修改原因：数据入库后触发看板实时通知，打开页面即可实时刷新
+    affected_user_ids = [
+        b.user_id for b in DeviceBinding.query.filter_by(device_id=device.id, is_deleted=False).all()
+    ]
+    notify_dashboard_users(affected_user_ids)
     return jsonify(Success=True, Message=f'{inserted} measurement(s) saved')
 
 

@@ -53,6 +53,10 @@
     </button>
     <div class="collapse nav-group-content" id="nav-system">
         <a class="nav-link" href="{{ url_for('admin.system_settings_page') }}"><i class="bi bi-envelope-at"></i> <span data-zh="邮箱设置" data-en="Email Settings">邮箱设置</span></a>
+        <!-- 修改时间：2026-06-01  修改原因：新增数据重置菜单，支持管理员一键清空所有业务数据并保留管理员账号 -->
+        <a class="nav-link" href="{{ url_for('admin.data_reset_page') }}"><i class="bi bi-trash3"></i> <span data-zh="数据重置" data-en="Data Reset">数据重置</span></a>
+        <!-- 修改时间：2026-06-02  修改原因：新增上传频率限制配置菜单 -->
+        <a class="nav-link" href="{{ url_for('admin.rate_limit_config_page') }}"><i class="bi bi-speedometer2"></i> <span data-zh="频率限制" data-en="Rate Limiting">频率限制</span></a>
     </div>
     {% endif %}
     <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-password" aria-expanded="false">
