@@ -1,6 +1,8 @@
 using LTBLL.Services;
 using LTBLL.Utils;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -13,6 +15,10 @@ public partial class UserInfoPanel : UserControl
     private readonly MembershipService _membershipService = new MembershipService();
     private readonly BillingService _billingService = new BillingService();
     private readonly DeviceRegistryService _deviceRegistryService = new DeviceRegistryService();
+    private readonly TimeSpan _shareInvitationRefreshThrottle = TimeSpan.FromSeconds(3);
+    private DateTime _lastShareInvitationRefreshAt = DateTime.MinValue;
+    private bool _isRefreshingShareInvitations = false;
+    private List<DeviceShareInvitationItem> _shareInvitationsCache = new();
 
     public UserInfoPanel()
     {
@@ -65,8 +71,11 @@ public partial class UserInfoPanel : UserControl
             txtExpireAt.Text = "到期时间：--";
             txtOrderInfo.Text = string.Empty;
             lstDevices.ItemsSource = null;
+            lstShareInvitations.ItemsSource = null;
+            lstShareRelations.ItemsSource = null;
             lstRecords.ItemsSource = null;
             cbPlans.ItemsSource = null;
+            _shareInvitationsCache = new List<DeviceShareInvitationItem>();
         }
     }
 
@@ -77,16 +86,28 @@ public partial class UserInfoPanel : UserControl
             return;
         }
 
+        // 修改时间：2026-06-01  修改原因：token 过期时自动静默续签，避免用户未退出却频繁被要求重新登录
+        var sessionReady = await _sessionService.EnsureSessionAvailableAsync(validateToken: true);
+        if (!sessionReady)
+        {
+            txtMembershipStatus.Text = "会员状态：请重新登录";
+            txtOrderInfo.Text = "登录态已失效且无法自动续签，请手动登录一次。";
+            return;
+        }
+
         var server = Config.Cfg.ServerUrl.Trim();
         var token = Config.Cfg.UserToken.Trim();
         try
         {
             var status = await _membershipService.GetStatusAsync(server, token);
-            txtMembershipStatus.Text = status.IsActive ? "会员状态：有效" : status.EverActivated ? "会员状态：已过期" : "会员状态：未激活";
-            txtExpireAt.Text = string.IsNullOrWhiteSpace(status.ExpireAt) ? "到期时间：--" : $"到期时间：{status.ExpireAt}";
+            // 修改时间：2026-06-01  修改原因：会员状态与到期时间改为通过统一 formatter 生成，避免桌面端和网站端语义漂移
+            txtMembershipStatus.Text = UserCenterDisplayFormatter.FormatMembershipStatusText(status);
+            txtExpireAt.Text = UserCenterDisplayFormatter.FormatMembershipExpireAtText(status);
 
             cbPlans.ItemsSource = await _membershipService.GetPlansAsync(server, token);
             lstDevices.ItemsSource = await _deviceRegistryService.GetMyDevicesAsync(server, token);
+            await LoadShareInvitationsAsync(force: true, showThrottleMessage: false);
+            lstShareRelations.ItemsSource = await _deviceRegistryService.GetOwnedDeviceShareRelationsAsync(server, token);
             lstRecords.ItemsSource = await _membershipService.GetRecordsAsync(server, token);
         }
         catch (Exception ex)
@@ -113,6 +134,144 @@ public partial class UserInfoPanel : UserControl
     private void btnRefresh_Click(object sender, RoutedEventArgs e)
     {
         _ = LoadServerDataAsync();
+    }
+
+    // 修改时间：2026-06-01  修改原因：共享邀请列表支持状态筛选，减少用户频繁切页时的信息噪声
+    private void cbShareInviteStatusFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        ApplyShareInvitationFilter();
+    }
+
+    // 修改时间：2026-06-01  修改原因：共享邀请刷新入口增加节流，降低短时间重复请求压力
+    private async void btnRefreshShareInvitations_Click(object sender, RoutedEventArgs e)
+    {
+        await LoadShareInvitationsAsync(force: false, showThrottleMessage: true);
+    }
+
+    // 修改时间：2026-06-01  修改原因：在“当前共享关系”里支持一键解除共享用户访问权限
+    private async void btnRevokeSharedUser_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: DevicePermissionItem item })
+        {
+            return;
+        }
+
+        var result = await _deviceRegistryService.RevokeSharedUserAsync(
+            Config.Cfg.ServerUrl,
+            Config.Cfg.UserToken,
+            item.BusinessDeviceId,
+            item.UserId);
+        Message.Show(result.Success ? "已解除共享用户" : $"解除失败：{result.Message}");
+        if (result.Success)
+        {
+            lstShareRelations.ItemsSource = await _deviceRegistryService.GetOwnedDeviceShareRelationsAsync(Config.Cfg.ServerUrl, Config.Cfg.UserToken);
+        }
+    }
+
+    // 修改时间：2026-06-01  修改原因：在“当前共享关系”里支持一键撤回待处理邀请
+    private async void btnCancelPendingInvite_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: DeviceShareInvitationItem item })
+        {
+            return;
+        }
+
+        var result = await _deviceRegistryService.CancelPendingInvitationAsync(
+            Config.Cfg.ServerUrl,
+            Config.Cfg.UserToken,
+            item.BusinessDeviceId,
+            item.InviteId);
+        Message.Show(result.Success ? "已撤回邀请" : $"撤回失败：{result.Message}");
+        if (result.Success)
+        {
+            lstShareRelations.ItemsSource = await _deviceRegistryService.GetOwnedDeviceShareRelationsAsync(Config.Cfg.ServerUrl, Config.Cfg.UserToken);
+            await LoadShareInvitationsAsync(force: true, showThrottleMessage: false);
+        }
+    }
+
+    // 修改时间：2026-06-01  修改原因：支持在 WPF 直接接受分享邀请，避免必须进入网站共享邀请页
+    private async void btnAcceptShareInvite_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: DeviceShareInvitationItem item })
+        {
+            return;
+        }
+
+        var result = await _deviceRegistryService.AcceptShareInvitationAsync(Config.Cfg.ServerUrl, Config.Cfg.UserToken, item.InviteId);
+        Message.Show(result.Success ? "已接受分享邀请" : $"处理失败：{result.Message}");
+        if (result.Success)
+        {
+            await LoadServerDataAsync();
+        }
+    }
+
+    // 修改时间：2026-06-01  修改原因：支持在 WPF 直接拒绝分享邀请，和网站端行为保持一致
+    private async void btnRejectShareInvite_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: DeviceShareInvitationItem item })
+        {
+            return;
+        }
+
+        var result = await _deviceRegistryService.RejectShareInvitationAsync(Config.Cfg.ServerUrl, Config.Cfg.UserToken, item.InviteId);
+        Message.Show(result.Success ? "已拒绝分享邀请" : $"处理失败：{result.Message}");
+        if (result.Success)
+        {
+            await LoadServerDataAsync();
+        }
+    }
+
+    private async Task LoadShareInvitationsAsync(bool force, bool showThrottleMessage)
+    {
+        if (!_sessionService.IsLoggedIn)
+        {
+            lstShareInvitations.ItemsSource = null;
+            _shareInvitationsCache = new List<DeviceShareInvitationItem>();
+            return;
+        }
+
+        if (_isRefreshingShareInvitations)
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        if (!force && !ShareInvitationListHelper.CanRefresh(now, _lastShareInvitationRefreshAt, _shareInvitationRefreshThrottle))
+        {
+            if (showThrottleMessage)
+            {
+                Message.Show("刷新过于频繁，请稍后再试");
+            }
+            return;
+        }
+
+        _isRefreshingShareInvitations = true;
+        try
+        {
+            var server = Config.Cfg.ServerUrl.Trim();
+            var token = Config.Cfg.UserToken.Trim();
+            _shareInvitationsCache = await _deviceRegistryService.GetShareInvitationsAsync(server, token);
+            _lastShareInvitationRefreshAt = DateTime.UtcNow;
+            ApplyShareInvitationFilter();
+        }
+        finally
+        {
+            _isRefreshingShareInvitations = false;
+        }
+    }
+
+    private void ApplyShareInvitationFilter()
+    {
+        // 修改时间：2026-06-01  修改原因：修复筛选控件初始化时序导致的空引用崩溃
+        if (cbShareInviteStatusFilter is null || lstShareInvitations is null)
+        {
+            return;
+        }
+
+        var selected = cbShareInviteStatusFilter.SelectedItem as ComboBoxItem;
+        var status = selected?.Tag as string;
+        var result = ShareInvitationListHelper.FilterByStatus(_shareInvitationsCache, status);
+        lstShareInvitations.ItemsSource = result;
     }
 
     private async void btnActivate_Click(object sender, RoutedEventArgs e)

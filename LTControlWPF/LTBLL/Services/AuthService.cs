@@ -5,7 +5,7 @@ using System.Text;
 
 namespace LTBLL.Services
 {
-    public class AuthService
+    public class AuthService : IAuthService
     {
         private readonly HttpClient _httpClient = new HttpClient();
 

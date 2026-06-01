@@ -1,4 +1,5 @@
 # 修改时间：2026-05-30  修改原因：新增用户侧会员接口（查看状态、激活卡激活、查询套餐）
+# 修改时间：2026-06-01  修改原因：明确 membership 为主路激活接口，新代码统一走 /api/membership/activateCard
 import re
 from datetime import datetime, timedelta, timezone
 from flask import Blueprint, jsonify, request, g

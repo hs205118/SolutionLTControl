@@ -5,6 +5,7 @@ from models.device import Device, DeviceBinding, ActivationCode
 from models.membership import UserMembership, MembershipRecord
 from utils import jwt_required
 
+# 修改时间：2026-06-01  修改原因：明确 entitlement 为旧版兼容接口，新代码请使用 /api/membership/activateCard
 entitlement_bp = Blueprint('entitlement', __name__)
 
 

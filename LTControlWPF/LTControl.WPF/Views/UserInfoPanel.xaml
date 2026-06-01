@@ -13,6 +13,7 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
                 <Border Grid.Row="0" Background="White" CornerRadius="8" Padding="22"
@@ -97,12 +98,128 @@
                             <TextBlock Text="手动创建的云端设备会自动恢复到本地直连看板，可继续绑定串口追加数据。"
                                        TextWrapping="Wrap" FontSize="12" Foreground="#64748b"
                                        Margin="0,8,0,12"/>
-                            <ListBox x:Name="lstDevices" Height="250" DisplayMemberPath="DisplayText"/>
+                            <!-- 修改时间：2026-06-01  修改原因：补充设备归属与权限摘要展示，让 WPF 用户中心与网站共享管理语义保持一致 -->
+                            <ListBox x:Name="lstDevices" Height="250" BorderThickness="0" Background="Transparent">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Padding="0,8" BorderBrush="#e2e8f0" BorderThickness="0,0,0,1">
+                                            <StackPanel>
+                                                <DockPanel LastChildFill="False">
+                                                    <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
+                                                               Foreground="#0f172a"/>
+                                                    <Border Background="#e0f2fe" CornerRadius="10" Padding="8,2"
+                                                            Margin="8,0,0,0" DockPanel.Dock="Right">
+                                                        <TextBlock Text="{Binding OwnershipLabel}" FontSize="11" Foreground="#0369a1"/>
+                                                    </Border>
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding BusinessDeviceId}" FontSize="11" Foreground="#64748b"
+                                                           Margin="0,4,0,0"/>
+                                                <TextBlock Text="{Binding AccessSummary}" FontSize="11" Foreground="#334155"
+                                                           Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding MetaSummary}" FontSize="11" Foreground="#94a3b8"
+                                                           Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
                         </StackPanel>
                     </Border>
                 </Grid>
 
                 <Border Grid.Row="2" Background="White" CornerRadius="8" Padding="20"
+                        BorderBrush="#e2e8f0" BorderThickness="1" Margin="0,18,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="0.95*"/>
+                            <ColumnDefinition Width="1.05*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                            <DockPanel LastChildFill="False">
+                                <TextBlock Text="共享邀请" FontSize="18" FontWeight="SemiBold" Foreground="#0f172a" VerticalAlignment="Center"/>
+                                <ComboBox x:Name="cbShareInviteStatusFilter" Width="108" Height="28" Margin="10,0,8,0"
+                                          SelectionChanged="cbShareInviteStatusFilter_SelectionChanged" DockPanel.Dock="Right">
+                                    <ComboBoxItem Content="全部状态" Tag="all" IsSelected="True"/>
+                                    <ComboBoxItem Content="待处理" Tag="pending"/>
+                                    <ComboBoxItem Content="已接受" Tag="accepted"/>
+                                    <ComboBoxItem Content="已拒绝" Tag="rejected"/>
+                                </ComboBox>
+                                <Button x:Name="btnRefreshShareInvitations" Content="刷新邀请" Width="84" Height="28"
+                                        Click="btnRefreshShareInvitations_Click" DockPanel.Dock="Right"/>
+                            </DockPanel>
+                            <TextBlock Text="可直接在桌面端查看并处理其他用户分享给您的设备邀请。"
+                                       TextWrapping="Wrap" FontSize="12" Foreground="#64748b" Margin="0,8,0,12"/>
+                            <ListBox x:Name="lstShareInvitations" Height="220" BorderThickness="0" Background="Transparent">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Padding="0,8" BorderBrush="#e2e8f0" BorderThickness="0,0,0,1">
+                                            <StackPanel>
+                                                <DockPanel LastChildFill="False">
+                                                    <TextBlock Text="{Binding DeviceName}" FontSize="13" FontWeight="SemiBold" Foreground="#0f172a"/>
+                                                    <Border Background="#fef3c7" CornerRadius="10" Padding="8,2" Margin="8,0,0,0" DockPanel.Dock="Right">
+                                                        <TextBlock Text="{Binding StatusLabel}" FontSize="11" Foreground="#92400e"/>
+                                                    </Border>
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding BusinessDeviceId}" FontSize="11" Foreground="#64748b" Margin="0,4,0,0"/>
+                                                <TextBlock Text="{Binding SourceSummary}" FontSize="11" Foreground="#334155" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                                    <Button Content="接受" Width="64" Height="28" Margin="0,0,8,0"
+                                                            Click="btnAcceptShareInvite_Click" Tag="{Binding}" IsEnabled="{Binding CanHandle}"/>
+                                                    <Button Content="拒绝" Width="64" Height="28"
+                                                            Click="btnRejectShareInvite_Click" Tag="{Binding}" IsEnabled="{Binding CanHandle}"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                            <TextBlock Text="当前共享关系" FontSize="18" FontWeight="SemiBold" Foreground="#0f172a"/>
+                            <TextBlock Text="仅展示您作为主用户的设备共享情况，包含已共享用户和待处理邀请。"
+                                       TextWrapping="Wrap" FontSize="12" Foreground="#64748b" Margin="0,8,0,12"/>
+                            <ListBox x:Name="lstShareRelations" Height="220" BorderThickness="0" Background="Transparent">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Padding="0,8" BorderBrush="#e2e8f0" BorderThickness="0,0,0,1">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding DeviceName}" FontSize="13" FontWeight="SemiBold" Foreground="#0f172a"/>
+                                                <TextBlock Text="{Binding BusinessDeviceId}" FontSize="11" Foreground="#64748b" Margin="0,4,0,0"/>
+                                                <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="#334155" Margin="0,4,0,0"/>
+                                                <ItemsControl ItemsSource="{Binding SharedUsers}" Margin="0,6,0,0">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                                <TextBlock Text="{Binding DisplayText}" FontSize="11" Foreground="#64748b" TextWrapping="Wrap" VerticalAlignment="Center" Width="260"/>
+                                                                <Button Content="解除" Width="56" Height="24" Margin="8,0,0,0"
+                                                                        Click="btnRevokeSharedUser_Click" Tag="{Binding}"/>
+                                                            </StackPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <ItemsControl ItemsSource="{Binding PendingInvitations}" Margin="0,4,0,0">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                                <TextBlock Text="{Binding SourceSummary}" FontSize="11" Foreground="#94a3b8" TextWrapping="Wrap" VerticalAlignment="Center" Width="260"/>
+                                                                <Button Content="撤回" Width="56" Height="24" Margin="8,0,0,0"
+                                                                        Click="btnCancelPendingInvite_Click" Tag="{Binding}"/>
+                                                            </StackPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Row="3" Background="White" CornerRadius="8" Padding="20"
                         BorderBrush="#e2e8f0" BorderThickness="1" Margin="0,18,0,0">
                     <StackPanel>
                         <TextBlock Text="最近激活记录" FontSize="18" FontWeight="SemiBold" Foreground="#0f172a"/>
