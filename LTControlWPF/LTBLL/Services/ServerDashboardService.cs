@@ -20,6 +20,7 @@ namespace LTBLL.Services
   public class ServerDashboardService : IDisposable
   {
     private static readonly HttpClient _httpClient = new();
+    private readonly SessionService _sessionService = new();
     private CancellationTokenSource? _cts;
     private int _disposed;
 
@@ -65,7 +66,16 @@ namespace LTBLL.Services
         var serverUrl = Config.Cfg.ServerUrl?.Trim();
         var token = Config.Cfg.UserToken?.Trim();
 
-        if (string.IsNullOrWhiteSpace(serverUrl) || string.IsNullOrWhiteSpace(token))
+        if (string.IsNullOrWhiteSpace(serverUrl))
+        {
+          SetStatus(false, false, "请先登录");
+          return;
+        }
+
+        // 修改时间：2026-06-01  修改原因：SSE 连接前先静默续签会话，避免 token 过期后持续提示重新登录
+        var sessionReady = await _sessionService.EnsureSessionAvailableAsync(validateToken: true);
+        token = Config.Cfg.UserToken?.Trim();
+        if (!sessionReady || string.IsNullOrWhiteSpace(token))
         {
           SetStatus(false, false, "请先登录");
           return;

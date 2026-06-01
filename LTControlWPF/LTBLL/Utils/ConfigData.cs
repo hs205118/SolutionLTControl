@@ -71,6 +71,10 @@ namespace LTBLL.Utils
         public string UserToken { get; set; } = string.Empty;
         public string UserCode { get; set; } = string.Empty;
         public string UserName { get; set; } = string.Empty;
+        // 修改时间：2026-06-01  修改原因：支持 token 过期后静默续签，避免用户未登出却反复被要求登录
+        public string SavedUserCode { get; set; } = string.Empty;
+        // 修改时间：2026-06-01  修改原因：保存受保护的密码密文用于自动重登，不保存明文密码
+        public string SavedUserPasswordCipher { get; set; } = string.Empty;
         #endregion
     }
 }

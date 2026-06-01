@@ -22,29 +22,65 @@
             </TabItem>
 
             <!-- 修改时间：2026-05-28  修改原因：服务器数据Tab改为内嵌WebView2看板，数据由服务器网页实时推送 -->
+            <!-- 修改时间：2026-06-01  修改原因：补充登录过期遮罩与外链导航限制的宿主UI -->
             <TabItem Header="服务器数据">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <!-- 工具栏 -->
-                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="4,6,4,6">
+                        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="4,6,4,6">
                         <Button Name="btnSyncNow" Content="同步本地设备到服务器" Height="30" FontSize="13"
                                 Padding="12,0" Click="btnSyncNow_Click"/>
+                        <Button Name="btnLiveBoard" Content="实时看板" Height="30" FontSize="13"
+                            Margin="10,0,0,0" Padding="12,0" Click="btnLiveBoard_Click"/>
+                        <Button Name="btnSiteOverview" Content="云端总览" Height="30" FontSize="13"
+                            Margin="8,0,0,0" Padding="12,0" Click="btnSiteOverview_Click"/>
+                        <Button Name="btnSiteDevices" Content="设备页" Height="30" FontSize="13"
+                            Margin="8,0,0,0" Padding="12,0" Click="btnSiteDevices_Click"/>
+                        <Button Name="btnUserCenter" Content="会员中心" Height="30" FontSize="13"
+                            Margin="8,0,0,0" Padding="12,0" Click="btnUserCenter_Click"/>
                     </StackPanel>
-                    <!-- 内嵌看板区域 -->
                     <Grid Grid.Row="1">
-                        <!-- 未登录提示 -->
                         <StackPanel x:Name="pnlWebNotLoggedIn"
                                     HorizontalAlignment="Center" VerticalAlignment="Center"
                                     Visibility="Collapsed">
                             <TextBlock Text="&#128274;" FontSize="40" HorizontalAlignment="Center" Margin="0,0,0,10"/>
-                            <TextBlock Text="请先登录账号以查看服务器看板" FontSize="15"
+                            <TextBlock x:Name="txtWebPrompt" Text="请先登录账号以查看服务器看板" FontSize="15"
                                        Foreground="{StaticResource Gray500}" HorizontalAlignment="Center"/>
+                            <Button x:Name="btnOpenWebLogin" Content="重新登录" Height="36" MinWidth="120"
+                                    Margin="0,14,0,0" Click="btnOpenWebLogin_Click"/>
                         </StackPanel>
-                        <!-- 内嵌网页 (WebView2 Chromium) -->
+
                         <wv2:WebView2 x:Name="wvServer" Visibility="Collapsed"/>
+
+                        <Grid x:Name="pnlWebExpired"
+                              Background="#CCFFFFFF"
+                              Visibility="Collapsed"
+                              Panel.ZIndex="10">
+                            <Border Width="320" MaxWidth="320"
+                                    Padding="24"
+                                    CornerRadius="12"
+                                    BorderThickness="1"
+                                    BorderBrush="{StaticResource Gray200}"
+                                    Background="White"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center">
+                                <StackPanel>
+                                    <TextBlock Text="登录已过期" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="请重新登录后再查看服务器看板。"
+                                               Margin="0,10,0,0"
+                                               FontSize="14"
+                                               TextAlignment="Center"
+                                               Foreground="{StaticResource Gray500}"/>
+                                    <Button Content="重新登录"
+                                            Height="40"
+                                            MinHeight="40"
+                                            Margin="0,18,0,0"
+                                            Click="btnOpenWebLogin_Click"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
                     </Grid>
                 </Grid>
             </TabItem>

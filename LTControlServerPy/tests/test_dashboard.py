@@ -89,6 +89,57 @@ class TestDashboardBoard:
         assert 'EventSource' in body
 
 
+class TestDashboardMobile:
+    """GET /api/dashboard/mobile – mobile shell HTML page"""
+
+    def test_mobile_requires_token_but_returns_html_shell(self, client):
+        r = client.get('/api/dashboard/mobile')
+        assert r.status_code == 200
+        assert 'text/html' in r.content_type
+        body = r.data.decode('utf-8')
+        assert 'viewport' in body
+
+    def test_mobile_with_valid_token_contains_responsive_layout(self, client, app):
+        with app.app_context():
+            _, token = register_and_login(client)
+
+        r = client.get(f'/api/dashboard/mobile?token={token}')
+        assert r.status_code == 200
+        assert 'text/html' in r.content_type
+        body = r.data.decode('utf-8')
+        assert 'viewport-fit=cover' in body
+        assert 'EventSource' in body
+        assert 'min-height: 44px' in body
+
+
+class TestDashboardUserCenter:
+    """GET /api/dashboard/user-center – host bridge into website membership center"""
+
+    def test_user_center_redirects_to_login_when_missing_token(self, client):
+        r = client.get('/api/dashboard/user-center', follow_redirects=False)
+        assert r.status_code in (301, 302)
+        assert '/api/dashboard/login' in r.headers['Location']
+
+    def test_user_center_with_valid_token_reaches_membership_center(self, client, app):
+        with app.app_context():
+            _, token = register_and_login(client)
+
+        r = client.get(f'/api/dashboard/user-center?token={token}', follow_redirects=True)
+        assert r.status_code == 200
+        assert 'text/html' in r.content_type
+
+
+class TestDashboardWpfPage:
+    """GET /api/dashboard/wpf – embedded host shell"""
+
+    def test_wpf_without_token_returns_login_prompt_html(self, client):
+        r = client.get('/api/dashboard/wpf')
+        assert r.status_code == 200
+        assert 'text/html' in r.content_type
+        body = r.data.decode('utf-8')
+        assert 'Please log in first' in body
+
+
 class TestDashboardStreams:
     """GET /api/dashboard/streams  – requires auth"""
 

@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify, g
 from extensions import db
-from models.device import Device, DeviceBinding, DeviceStreamMeta
+from models.device import Device, DeviceBinding, DeviceShareInvitation, DeviceStreamMeta
 from models.user import User
 from utils import jwt_required
 
@@ -11,6 +11,80 @@ device_registry_bp = Blueprint('device_registry', __name__)
 
 def _get_current_user():
     return User.query.filter_by(id=g.jwt_user_id, is_deleted=False).first()
+
+
+# 修改时间：2026-06-01  修改原因：补充设备授权管理辅助方法，统一 owner 校验与权限序列化
+def _get_owned_device_or_none(business_device_id: str):
+    device = Device.query.filter_by(business_device_id=business_device_id, is_deleted=False).first()
+    if not device:
+        return None, None
+    owner_binding = DeviceBinding.query.filter_by(
+        user_id=g.jwt_user_id,
+        device_id=device.id,
+        is_deleted=False,
+        is_owner=True,
+    ).first()
+    return device, owner_binding
+
+
+def _serialize_permission(binding: DeviceBinding):
+    user = binding.user
+    return {
+        'UserId': binding.user_id,
+        'LoginName': user.login_name if user else '',
+        'Email': user.email if user else '',
+        'IsOwner': binding.is_owner,
+        'CanView': binding.can_view,
+        'CanMeasure': binding.can_measure,
+        'CanDelete': binding.can_delete,
+        'CanDownload': binding.can_download,
+        'Permissions': [
+            permission for permission, enabled in (
+                ('view', binding.can_view),
+                ('measure', binding.can_measure),
+                ('download', binding.can_download),
+                ('delete', binding.can_delete),
+            )
+            if enabled
+        ],
+        'GrantedAt': binding.create_date_time.isoformat() if binding.create_date_time else None,
+    }
+
+
+def _resolve_permissions(data):
+    permissions = data.get('Permissions')
+    if isinstance(permissions, list):
+        normalized = {str(item).strip().lower() for item in permissions if str(item).strip()}
+        return {
+            'can_view': 'view' in normalized,
+            'can_measure': 'measure' in normalized,
+            'can_download': 'download' in normalized,
+            'can_delete': 'delete' in normalized,
+        }
+
+    return {
+        'can_view': bool(data.get('CanView', True)),
+        'can_measure': bool(data.get('CanMeasure', False)),
+        'can_download': bool(data.get('CanDownload', False)),
+        'can_delete': bool(data.get('CanDelete', False)),
+    }
+
+
+# 修改时间：2026-06-01  修改原因：为 WPF 桌面端补充 Bearer Token 可用的共享邀请/共享关系序列化结果
+def _serialize_share_invitation(invitation: DeviceShareInvitation):
+    device = invitation.device
+    from_user = invitation.from_user
+    return {
+        'InviteId': invitation.id,
+        'Status': invitation.status,
+        'BusinessDeviceId': device.business_device_id if device else '',
+        'DeviceName': device.name if device else '',
+        'HardwareId': device.hardware_id if device else '',
+        'FromUserId': invitation.from_user_id,
+        'FromLoginName': from_user.login_name if from_user else '',
+        'FromRealName': (from_user.real_name or from_user.login_name) if from_user else '',
+        'Time': invitation.create_date_time.strftime('%Y-%m-%d %H:%M') if invitation.create_date_time else '',
+    }
 
 
 @device_registry_bp.route('/myDevices', methods=['GET'])
@@ -264,4 +338,265 @@ def sync_local_device():
             'IsNew': True,
         },
     )
+
+
+# 修改时间：2026-06-01  修改原因：补充设备授权管理主路接口，统一到 deviceRegistry 模块
+@device_registry_bp.route('/grantAccess', methods=['POST'])
+@jwt_required
+def grant_access():
+    data = request.get_json(silent=True) or {}
+    business_device_id = (data.get('DeviceId') or data.get('BusinessDeviceId') or '').strip()
+    target_email = (data.get('TargetEmail') or data.get('Email') or '').strip().lower()
+    if not business_device_id or not target_email:
+        return jsonify(Success=False, Message='DeviceId/BusinessDeviceId and TargetEmail/Email required'), 400
+
+    device, owner_binding = _get_owned_device_or_none(business_device_id)
+    if not device:
+        return jsonify(Success=False, Message='Device not found'), 404
+    if not owner_binding:
+        return jsonify(Success=False, Message='only device owner can grant access'), 403
+
+    target_user = User.query.filter_by(email=target_email, is_deleted=False).first()
+    if not target_user:
+        return jsonify(Success=False, Message='user not found'), 404
+    if target_user.id == g.jwt_user_id:
+        return jsonify(Success=False, Message='cannot grant access to device owner'), 400
+
+    permissions = _resolve_permissions(data)
+    binding = DeviceBinding.query.filter_by(
+        user_id=target_user.id,
+        device_id=device.id,
+        is_deleted=False,
+    ).first()
+    if not binding:
+        binding = DeviceBinding(
+            user_id=target_user.id,
+            device_id=device.id,
+            binding_source='grant',
+            is_owner=False,
+        )
+        db.session.add(binding)
+
+    binding.can_view = permissions['can_view']
+    binding.can_measure = permissions['can_measure']
+    binding.can_download = permissions['can_download']
+    binding.can_delete = permissions['can_delete']
+    binding.is_owner = False
+    db.session.commit()
+
+    return jsonify(
+        Success=True,
+        Message='access granted',
+        Data={
+            'BusinessDeviceId': business_device_id,
+            'Permission': _serialize_permission(binding),
+        },
+    ), 201
+
+
+# 修改时间：2026-06-01  修改原因：补充设备授权列表接口，供桌面端与测试计划回归验证使用
+@device_registry_bp.route('/devicePermissions/<business_device_id>', methods=['GET'])
+@jwt_required
+def device_permissions(business_device_id):
+    device, owner_binding = _get_owned_device_or_none(business_device_id)
+    if not device:
+        return jsonify(Success=False, Message='Device not found'), 404
+    if not owner_binding:
+        return jsonify(Success=False, Message='only device owner can view permissions'), 403
+
+    bindings = (
+        DeviceBinding.query.filter_by(device_id=device.id, is_deleted=False)
+        .order_by(DeviceBinding.is_owner.desc(), DeviceBinding.create_date_time.asc())
+        .all()
+    )
+    return jsonify(
+        Success=True,
+        Message='ok',
+        Data=[_serialize_permission(binding) for binding in bindings],
+    )
+
+
+# 修改时间：2026-06-01  修改原因：补充设备授权撤销接口，便于回收共享权限并支撑导出鉴权测试
+@device_registry_bp.route('/revokeAccess/<business_device_id>/<int:target_user_id>', methods=['DELETE'])
+@jwt_required
+def revoke_access(business_device_id, target_user_id):
+    device, owner_binding = _get_owned_device_or_none(business_device_id)
+    if not device:
+        return jsonify(Success=False, Message='Device not found'), 404
+    if not owner_binding:
+        return jsonify(Success=False, Message='only device owner can revoke access'), 403
+    if target_user_id == g.jwt_user_id:
+        return jsonify(Success=False, Message='cannot revoke owner access'), 400
+
+    binding = DeviceBinding.query.filter_by(
+        user_id=target_user_id,
+        device_id=device.id,
+        is_deleted=False,
+    ).first()
+    if not binding:
+        return jsonify(Success=False, Message='permission not found'), 404
+
+    binding.is_deleted = True
+    binding.update_by = g.jwt_user_id
+    binding.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(Success=True, Message='access revoked')
+
+
+# 修改时间：2026-06-01  修改原因：补充 JWT 版共享关系接口，供 WPF 用户中心查看“当前共享关系”与待处理邀请
+@device_registry_bp.route('/deviceShareRelations/<business_device_id>', methods=['GET'])
+@jwt_required
+def device_share_relations(business_device_id):
+    device, owner_binding = _get_owned_device_or_none(business_device_id)
+    if not device:
+        return jsonify(Success=False, Message='Device not found'), 404
+    if not owner_binding:
+        return jsonify(Success=False, Message='only device owner can view share relations'), 403
+
+    shared_bindings = (
+        DeviceBinding.query.filter_by(device_id=device.id, is_deleted=False, is_owner=False)
+        .order_by(DeviceBinding.create_date_time.asc())
+        .all()
+    )
+    pending_invitations = (
+        DeviceShareInvitation.query.filter_by(device_id=device.id, status='pending', is_deleted=False)
+        .order_by(DeviceShareInvitation.create_date_time.desc())
+        .all()
+    )
+    return jsonify(
+        Success=True,
+        Message='ok',
+        Data={
+            'BusinessDeviceId': business_device_id,
+            'SharedUsers': [_serialize_permission(binding) for binding in shared_bindings],
+            'PendingInvitations': [_serialize_share_invitation(invitation) for invitation in pending_invitations],
+        },
+    )
+
+
+# 修改时间：2026-06-01  修改原因：补充 JWT 版解除共享接口，供 WPF 在“当前共享关系”中一键解除共享用户
+@device_registry_bp.route('/deviceShareRelations/<business_device_id>/sharedUsers/<int:target_user_id>', methods=['DELETE'])
+@jwt_required
+def revoke_shared_user_relation(business_device_id, target_user_id):
+    device, owner_binding = _get_owned_device_or_none(business_device_id)
+    if not device:
+        return jsonify(Success=False, Message='Device not found'), 404
+    if not owner_binding:
+        return jsonify(Success=False, Message='only device owner can revoke shared users'), 403
+
+    binding = DeviceBinding.query.filter_by(
+        user_id=target_user_id,
+        device_id=device.id,
+        is_owner=False,
+        is_deleted=False,
+    ).first()
+    if not binding:
+        return jsonify(Success=False, Message='shared relation not found'), 404
+
+    binding.is_deleted = True
+    binding.update_by = g.jwt_user_id
+    binding.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(Success=True, Message='shared user revoked')
+
+
+# 修改时间：2026-06-01  修改原因：补充 JWT 版撤回邀请接口，供 WPF 在“当前共享关系”中一键撤回待处理邀请
+@device_registry_bp.route('/deviceShareRelations/<business_device_id>/pendingInvitations/<int:invite_id>/cancel', methods=['POST'])
+@jwt_required
+def cancel_pending_share_invitation(business_device_id, invite_id):
+    device, owner_binding = _get_owned_device_or_none(business_device_id)
+    if not device:
+        return jsonify(Success=False, Message='Device not found'), 404
+    if not owner_binding:
+        return jsonify(Success=False, Message='only device owner can cancel pending invitations'), 403
+
+    invitation = DeviceShareInvitation.query.filter_by(
+        id=invite_id,
+        device_id=device.id,
+        status='pending',
+        is_deleted=False,
+    ).first()
+    if not invitation:
+        return jsonify(Success=False, Message='pending invitation not found'), 404
+
+    invitation.status = 'cancelled'
+    invitation.update_by = g.jwt_user_id
+    invitation.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(Success=True, Message='pending invitation cancelled')
+
+
+# 修改时间：2026-06-01  修改原因：补充 JWT 版共享邀请列表接口，供 WPF 用户中心查看并处理收到的分享邀请
+@device_registry_bp.route('/shareInvitations', methods=['GET'])
+@jwt_required
+def share_invitations():
+    invitations = (
+        DeviceShareInvitation.query.filter_by(to_user_id=g.jwt_user_id, is_deleted=False)
+        .filter(DeviceShareInvitation.status.in_(['pending', 'accepted', 'rejected']))
+        .order_by(DeviceShareInvitation.create_date_time.desc())
+        .all()
+    )
+    return jsonify(
+        Success=True,
+        Message='ok',
+        Data=[_serialize_share_invitation(invitation) for invitation in invitations],
+    )
+
+
+# 修改时间：2026-06-01  修改原因：补充 JWT 版接受共享邀请接口，便于 WPF 端直接处理收到的邀请
+@device_registry_bp.route('/shareInvitations/<int:invite_id>/accept', methods=['POST'])
+@jwt_required
+def accept_share_invitation(invite_id):
+    invitation = DeviceShareInvitation.query.filter_by(
+        id=invite_id,
+        to_user_id=g.jwt_user_id,
+        status='pending',
+        is_deleted=False,
+    ).first()
+    if not invitation:
+        return jsonify(Success=False, Message='invitation not found or already processed'), 404
+
+    binding = DeviceBinding.query.filter_by(
+        user_id=g.jwt_user_id,
+        device_id=invitation.device_id,
+        is_deleted=False,
+    ).first()
+    if not binding:
+        binding = DeviceBinding(
+            user_id=g.jwt_user_id,
+            device_id=invitation.device_id,
+            binding_source='share',
+            is_owner=False,
+            can_view=True,
+            can_measure=False,
+            can_delete=False,
+            can_download=True,
+        )
+        db.session.add(binding)
+
+    invitation.status = 'accepted'
+    invitation.update_by = g.jwt_user_id
+    invitation.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(Success=True, Message='share invitation accepted')
+
+
+# 修改时间：2026-06-01  修改原因：补充 JWT 版拒绝共享邀请接口，便于 WPF 端直接处理收到的邀请
+@device_registry_bp.route('/shareInvitations/<int:invite_id>/reject', methods=['POST'])
+@jwt_required
+def reject_share_invitation(invite_id):
+    invitation = DeviceShareInvitation.query.filter_by(
+        id=invite_id,
+        to_user_id=g.jwt_user_id,
+        status='pending',
+        is_deleted=False,
+    ).first()
+    if not invitation:
+        return jsonify(Success=False, Message='invitation not found or already processed'), 404
+
+    invitation.status = 'rejected'
+    invitation.update_by = g.jwt_user_id
+    invitation.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(Success=True, Message='share invitation rejected')
 

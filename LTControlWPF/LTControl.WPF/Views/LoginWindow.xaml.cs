@@ -15,7 +15,7 @@ public partial class LoginWindow : Window
     public LoginWindow()
     {
         InitializeComponent();
-        txtUserCode.Text = Config.Cfg.UserCode;
+        txtUserCode.Text = string.IsNullOrWhiteSpace(Config.Cfg.UserCode) ? Config.Cfg.SavedUserCode : Config.Cfg.UserCode;
         txtUserName.Text = Config.Cfg.UserName;
     }
 
@@ -44,7 +44,8 @@ public partial class LoginWindow : Window
                 return;
             }
 
-            _sessionService.SaveLogin(result.Token, result.UserCode, result.UserName, server);
+            // 修改时间：2026-06-01  修改原因：登录成功后保存受保护凭据，用于 token 过期时静默续签
+            _sessionService.SaveLogin(result.Token, result.UserCode, result.UserName, server, plainPassword: pwd);
             LoginSuccess = true;
             DialogResult = true;
             Close();
