@@ -191,7 +191,6 @@ public partial class MainView : UserControl
         btnMain.Background = panel == "main" ? active : Brushes.Transparent;
         btnData.Background = panel == "data" ? active : Brushes.Transparent;
         btnDashboard.Background = panel == "dashboard" ? active : Brushes.Transparent;
-        btnUser.Background = panel == "user" ? active : Brushes.Transparent;
     }
 
     private void imgIcon_PointerPressed(object sender, MouseButtonEventArgs e)
