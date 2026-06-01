@@ -63,20 +63,7 @@
                     <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
                             Name="btnDashboard" Click="btnDashboard_Click"
                             ToolTip="数据看板">
-                        <Grid Width="26" Height="26">
-                            <Rectangle Width="5" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="#64748b" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="3,0,0,0"/>
-                            <Rectangle Width="5" Height="21" RadiusX="1.5" RadiusY="1.5" Fill="#64748b" HorizontalAlignment="Center" VerticalAlignment="Bottom"/>
-                            <Rectangle Width="5" Height="11" RadiusX="1.5" RadiusY="1.5" Fill="#64748b" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,3,0"/>
-                        </Grid>
-                    </Button>
-
-                    <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
-                            Name="btnUser" Click="btnUser_Click"
-                            ToolTip="用户信息">
-                        <Grid Width="28" Height="28">
-                            <Ellipse Width="10" Height="10" Fill="#64748b" HorizontalAlignment="Center" VerticalAlignment="Top"/>
-                            <Border Width="20" Height="10" CornerRadius="5" Background="#64748b" HorizontalAlignment="Center" VerticalAlignment="Bottom"/>
-                        </Grid>
+                        <Image Source="/Assets/dashboard.png"/>
                     </Button>
 
                     <Button Margin="14,0,14,0" Style="{StaticResource NavButton}"
