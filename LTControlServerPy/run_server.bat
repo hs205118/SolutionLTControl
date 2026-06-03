@@ -1,6 +1,11 @@
 @echo off
-REM 修改时间：2026-05-27  修改原因：Windows环境快速启动脚本
+REM 修改时间：2026-06-03  修改原因：启动前确保便携/本机 MySQL 在 3306 可用
 cd /d "%~dp0"
+
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\run_mysql_portable.ps1" 2>nul
+if errorlevel 1 (
+    echo [WARN] Portable MySQL not started. Ensure MySQL84 service is running or run scripts\setup_mysql_portable.ps1
+)
 
 REM 优先使用 Windows venv
 if exist "%~dp0venv_win\Scripts\python.exe" (

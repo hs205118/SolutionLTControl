@@ -401,10 +401,14 @@
   let histPage = 1;
   let chartLoaded = false;
 
-  // 修改时间：2026-05-28  修改原因：点击设备跳转到设备详情独立页面
+  // 修改时间：2026-06-03  修改原因：WPF 内嵌模式点击设备时保留 embed=1，避免显示完整后台框架
   window.openDetail = function(devJsonOrStr) {
     const dev = typeof devJsonOrStr === 'string' ? JSON.parse(devJsonOrStr) : devJsonOrStr;
+    {% if embed_mode %}
+    window.location.href = '/device/' + dev.deviceId + '?embed=1';
+    {% else %}
     window.location.href = '/device/' + dev.deviceId;
+    {% endif %}
   };
 
   document.getElementById('detailModal').addEventListener('hidden.bs.modal', function() {
