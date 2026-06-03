@@ -10,17 +10,24 @@
   #chartCanvas { max-height: 340px; }
   .hist-table th, .hist-table td { font-size: .82rem; padding: .35rem .6rem; }
   .info-card { background: #f8faff; border-radius: 8px; padding: 1rem; }
+  {% if embed_mode %}
+  /* 修改时间：2026-06-03  修改原因：WPF 内嵌模式仅保留设备详情主体，隐藏后台导航与头部 */
+  .sidebar, .topbar { display: none !important; }
+  .main { margin-left: 0 !important; padding: 14px 16px !important; }
+  {% endif %}
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="d-flex align-items-center mb-3 gap-2">
-  <a href="{{ url_for('admin.monitor_board_page') }}" class="btn btn-outline-secondary btn-sm">
+  <a href="{{ url_for('admin.monitor_board_page', embed=1) if embed_mode else url_for('admin.monitor_board_page') }}" class="btn btn-outline-secondary btn-sm">
     <i class="bi bi-arrow-left me-1"></i>返回看板
   </a>
+  {% if not embed_mode %}
   <a href="{{ url_for('admin.device_bindings_page') }}" class="btn btn-outline-secondary btn-sm">
     <i class="bi bi-hdd-network me-1"></i>设备管理
   </a>
+  {% endif %}
   <span class="badge ms-1" id="statusBadge">--</span>
   {% if is_owner %}
   <button class="btn btn-outline-primary btn-sm" onclick="openShareModal()">
@@ -420,7 +427,11 @@
       .then(r => r.json())
       .then(json => {
         if (json.flag) {
+          {% if embed_mode %}
+          window.location.href = '/monitor_board?embed=1';
+          {% else %}
           window.location.href = '/monitor_board';
+          {% endif %}
         } else {
           alert(json.msg || '解绑失败');
           btn.disabled = false; btn.textContent = '确认解绑并清空数据';
@@ -502,6 +513,23 @@
   };
 
   function escH(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  {% endif %}
+
+  {% if embed_mode %}
+  // 修改时间：2026-06-03  修改原因：内嵌宿主中禁止跳转系统浏览器，链接在当前 WebView 内打开
+  document.addEventListener('click', function(evt) {
+    const anchor = evt.target.closest('a[href]');
+    if (!anchor) return;
+    const href = anchor.getAttribute('href') || '';
+    if (!href || href.startsWith('#')) return;
+    evt.preventDefault();
+    window.location.assign(anchor.href);
+  }, true);
+  window.open = function(url) {
+    if (!url) return null;
+    window.location.assign(url);
+    return null;
+  };
   {% endif %}
 })();
 </script>

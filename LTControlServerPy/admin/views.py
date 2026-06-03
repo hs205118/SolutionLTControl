@@ -1319,6 +1319,8 @@ def device_bindings_page():
 def device_detail_page(device_id):
     # 修改时间：2026-05-28  修改原因：新增设备详情独立页面，支持完整的历史数据查看
     from models.device import Device, DeviceBinding
+    # 修改时间：2026-06-03  修改原因：支持 WPF 内嵌模式，仅显示主体内容区
+    embed_mode = request.args.get('embed', '0').strip().lower() in ('1', 'true', 'yes')
     device = Device.query.filter_by(id=device_id, is_deleted=False).first_or_404()
     if not current_user.is_admin:
         binding = DeviceBinding.query.filter_by(
@@ -1326,6 +1328,8 @@ def device_detail_page(device_id):
         ).first()
         if not binding:
             flash('无权限访问该设备', 'danger')
+            if embed_mode:
+                return redirect(url_for('admin.monitor_board_page', embed=1))
             return redirect(url_for('admin.monitor_board_page'))
     # Find the binding for the unbind button (any active binding)
     # Also check ownership for share button
@@ -1334,7 +1338,8 @@ def device_detail_page(device_id):
     ).first()
     binding = DeviceBinding.query.filter_by(device_id=device_id, user_id=current_user.id, is_deleted=False).first()
     return render_template('device_detail.html', device=device, binding=binding,
-                           is_owner=bool(owner_binding or current_user.is_admin))
+                           is_owner=bool(owner_binding or current_user.is_admin),
+                           embed_mode=embed_mode)
 
 
 @admin_bp.route('/api/admin/device_bindings', methods=['GET'])

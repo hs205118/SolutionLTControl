@@ -29,7 +29,8 @@ public partial class LoginWindow : Window
             if (string.IsNullOrWhiteSpace(server))
             {
                 Message.Show("服务器地址未配置，请先打开服务器设置。");
-                return;
+                return; 
+
             }
             if (string.IsNullOrWhiteSpace(userCode) || string.IsNullOrWhiteSpace(pwd))
             {
