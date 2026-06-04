@@ -67,6 +67,41 @@ namespace LTBLL.Services
             };
         }
 
+        public async Task<AuthSimpleResult> SendForgotPasswordCodeAsync(string serverUrl, string email)
+        {
+            var url = BuildUrl(serverUrl, "/api/auth/forgot_password/send_code");
+            var payload = new { Email = email };
+            var body = new StringContent(JsonConvert.SerializeObject(payload), Encoding.UTF8, "application/json");
+            var response = await _httpClient.PostAsync(url, body);
+            var text = await response.Content.ReadAsStringAsync();
+            var data = JsonConvert.DeserializeObject<AuthSimpleResponse>(text) ?? new AuthSimpleResponse();
+            return new AuthSimpleResult
+            {
+                Success = data.Success,
+                Message = data.Message ?? string.Empty
+            };
+        }
+
+        public async Task<AuthSimpleResult> ResetPasswordAsync(string serverUrl, string email, string code, string newPassword)
+        {
+            var url = BuildUrl(serverUrl, "/api/auth/forgot_password/reset");
+            var payload = new
+            {
+                Email = email,
+                Code = code,
+                NewPassword = newPassword
+            };
+            var body = new StringContent(JsonConvert.SerializeObject(payload), Encoding.UTF8, "application/json");
+            var response = await _httpClient.PostAsync(url, body);
+            var text = await response.Content.ReadAsStringAsync();
+            var data = JsonConvert.DeserializeObject<AuthSimpleResponse>(text) ?? new AuthSimpleResponse();
+            return new AuthSimpleResult
+            {
+                Success = data.Success,
+                Message = data.Message ?? string.Empty
+            };
+        }
+
         private static string BuildUrl(string baseUrl, string path)
         {
             return $"{baseUrl.TrimEnd('/')}{path}";
@@ -80,6 +115,15 @@ namespace LTBLL.Services
     }
 
     internal class AuthRegisterResponse
+    {
+        [JsonProperty("Success")]
+        public bool Success { get; set; }
+
+        [JsonProperty("Message")]
+        public string? Message { get; set; }
+    }
+
+    internal class AuthSimpleResponse
     {
         [JsonProperty("Success")]
         public bool Success { get; set; }

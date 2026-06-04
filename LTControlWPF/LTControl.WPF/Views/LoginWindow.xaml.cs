@@ -16,7 +16,6 @@ public partial class LoginWindow : Window
     {
         InitializeComponent();
         txtUserCode.Text = string.IsNullOrWhiteSpace(Config.Cfg.UserCode) ? Config.Cfg.SavedUserCode : Config.Cfg.UserCode;
-        txtUserName.Text = Config.Cfg.UserName;
     }
 
     private async void btnLogin_Click(object sender, RoutedEventArgs e)
@@ -29,8 +28,7 @@ public partial class LoginWindow : Window
             if (string.IsNullOrWhiteSpace(server))
             {
                 Message.Show("服务器地址未配置，请先打开服务器设置。");
-                return; 
-
+                return;
             }
             if (string.IsNullOrWhiteSpace(userCode) || string.IsNullOrWhiteSpace(pwd))
             {
@@ -45,7 +43,6 @@ public partial class LoginWindow : Window
                 return;
             }
 
-            // 修改时间：2026-06-01  修改原因：登录成功后保存受保护凭据，用于 token 过期时静默续签
             _sessionService.SaveLogin(result.Token, result.UserCode, result.UserName, server, plainPassword: pwd);
             LoginSuccess = true;
             DialogResult = true;
@@ -57,41 +54,16 @@ public partial class LoginWindow : Window
         }
     }
 
-    private async void btnRegister_Click(object sender, RoutedEventArgs e)
+    private void btnOpenRegister_Click(object sender, RoutedEventArgs e)
     {
-        try
-        {
-            var server = Config.Cfg.ServerUrl.Trim();
-            var userCode = txtUserCode.Text.Trim();
-            var userName = txtUserName.Text.Trim();
-            var pwd = txtPassword.Password;
-            if (string.IsNullOrWhiteSpace(server))
-            {
-                Message.Show("服务器地址未配置，请先打开服务器设置。");
-                return;
-            }
-            if (string.IsNullOrWhiteSpace(userCode) || string.IsNullOrWhiteSpace(pwd))
-            {
-                Message.Show("请输入账号和密码");
-                return;
-            }
-            if (string.IsNullOrWhiteSpace(userName))
-            {
-                userName = userCode;
-            }
+        var win = new RegisterWindow { Owner = Owner ?? MainWindow.Instance };
+        win.ShowDialog();
+    }
 
-            var result = await _authService.RegisterAsync(server, userCode, userName, string.Empty, pwd);
-            if (!result.Success)
-            {
-                Message.Show($"注册失败：{result.Message}");
-                return;
-            }
-            Message.Show("注册成功，请点击登录");
-        }
-        catch (Exception ex)
-        {
-            Message.Show($"注册异常：{ex.Message}");
-        }
+    private void btnForgotPassword_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new ForgotPasswordWindow { Owner = Owner ?? MainWindow.Instance };
+        win.ShowDialog();
     }
 
     private void btnCancel_Click(object sender, RoutedEventArgs e)

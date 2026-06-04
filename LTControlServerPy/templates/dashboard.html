@@ -13,6 +13,11 @@
 .nav-group-toggle .toggle-icon { margin-left: auto; transition: transform .2s; font-size: .85em; }
 .nav-group-toggle[aria-expanded="true"] .toggle-icon { transform: rotate(180deg); }
 .nav-group-content .nav-link { padding-left: 28px; }
+{% if embed_mode|default(false) %}
+/* 修改时间：2026-06-03  修改原因：WPF 内嵌模式仅保留主体内容，隐藏后台导航与头部 */
+.sidebar, .topbar { display: none !important; }
+.main { margin-left: 0 !important; padding: 14px 16px !important; }
+{% endif %}
 </style>
 {% endblock %}
 {% block body %}
