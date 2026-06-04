@@ -323,6 +323,56 @@ def dashboard_overview_page():
     return render_template('dashboard_overview.html')
 
 
+# 修改时间：2026-06-03  修改原因：抽取 WPF token 桥接鉴权，供多个内嵌页面入口复用
+def _authenticate_wpf_embed_token(token: str):
+    if not token:
+        return None, 'not_logged_in'
+    try:
+        from utils import decode_jwt
+        import jwt as _jwt
+        payload = decode_jwt(token)
+        user_id = int(payload['sub'])
+        host_user = User.query.filter_by(id=user_id, is_deleted=False).first()
+        if not host_user:
+            return None, 'token_invalid'
+        login_user(host_user, remember=False, force=True)
+        return host_user, None
+    except _jwt.ExpiredSignatureError:
+        return None, 'token_expired'
+    except Exception:
+        return None, 'token_invalid'
+
+
+def _wpf_embed_auth_error_response(auth_error: str):
+    if auth_error == 'not_logged_in':
+        msg = 'Please log in first'
+        hint = 'Sign in from the host application before opening the dashboard.'
+    elif auth_error == 'token_expired':
+        msg = 'Login expired, please sign in again'
+        hint = 'The host application token expired. Refresh the session and reopen the dashboard.'
+    else:
+        msg = 'Invalid login state'
+        hint = 'The embedded token is invalid. Please sign in again from the host application.'
+    not_logged_html = (
+        '<!DOCTYPE html>'
+        '<html lang="zh-CN"><head><meta charset="utf-8"/>'
+        '<style>'
+        'body{font-family:"Segoe UI",Arial,sans-serif;background:#f8fafc;'
+        'display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;}'
+        '.box{text-align:center;color:#64748b;}'
+        '.icon{font-size:48px;margin-bottom:16px;}'
+        '.msg{font-size:15px;}'
+        '.hint{font-size:12px;margin-top:8px;color:#94a3b8;}'
+        '</style></head>'
+        '<body><div class="box">'
+        '<div class="icon">&#128274;</div>'
+        f'<div class="msg">{msg}</div>'
+        f'<div class="hint">{hint}</div>'
+        '</div></body></html>'
+    )
+    return not_logged_html, 200, {'Content-Type': 'text/html; charset=utf-8'}
+
+
 # 修改时间：2026-06-01  修改原因：为 WPF/移动宿主补充基于 JWT 的网站会员中心桥接入口，避免再手动走后台登录页
 @dashboard_bp.route('/user-center', methods=['GET'])
 def dashboard_user_center_page():
@@ -330,22 +380,30 @@ def dashboard_user_center_page():
   if not token:
     return redirect(url_for('dashboard.dashboard_login_page'))
 
-  try:
-    from utils import decode_jwt
-    import jwt as _jwt
-
-    payload = decode_jwt(token)
-    user_id = int(payload['sub'])
-    user = User.query.filter_by(id=user_id, is_deleted=False).first()
-    if not user:
-      return redirect(url_for('dashboard.dashboard_login_page'))
-
-    login_user(user, remember=False, force=True)
-    return redirect(url_for('admin.membership_user_center'))
-  except _jwt.ExpiredSignatureError:
+  _, auth_error = _authenticate_wpf_embed_token(token)
+  if auth_error:
     return redirect(url_for('dashboard.dashboard_login_page'))
-  except Exception:
-    return redirect(url_for('dashboard.dashboard_login_page'))
+  return redirect(url_for('admin.membership_user_center', embed=1))
+
+
+# 修改时间：2026-06-03  修改原因：WPF 内嵌设备管理页 token 桥接入口
+@dashboard_bp.route('/wpf-device-bindings', methods=['GET'])
+def dashboard_wpf_device_bindings_page():
+    token = request.args.get('token', '').strip()
+    _, auth_error = _authenticate_wpf_embed_token(token)
+    if auth_error:
+        return _wpf_embed_auth_error_response(auth_error)
+    return redirect(url_for('admin.device_bindings_page', embed=1))
+
+
+# 修改时间：2026-06-03  修改原因：WPF 内嵌共享邀请页 token 桥接入口
+@dashboard_bp.route('/wpf-share-invitations', methods=['GET'])
+def dashboard_wpf_share_invitations_page():
+    token = request.args.get('token', '').strip()
+    _, auth_error = _authenticate_wpf_embed_token(token)
+    if auth_error:
+        return _wpf_embed_auth_error_response(auth_error)
+    return redirect(url_for('admin.share_invitations_page', embed=1))
 
 # 修改时间：2026-06-01  修改原因：恢复被损坏的 WPF 看板路由装饰器，确保 /api/dashboard/wpf 正常注册
 @dashboard_bp.route('/wpf', methods=['GET'])

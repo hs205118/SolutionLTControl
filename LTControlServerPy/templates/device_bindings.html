@@ -170,6 +170,7 @@
 {% block extra_js %}
 <script>
 const isAdmin = {{ 'true' if current_user.is_admin else 'false' }};
+const deviceDetailSuffix = {% if embed_mode %}'?embed=1'{% else %}''{% endif %};
 let currentPage = 1;
 let currentBindingId = null;
 
@@ -214,7 +215,7 @@ function renderTable(rows) {
                        : `<span class="badge bg-light text-dark">${escHtml(t)}</span>`;
 
   tbody.innerHTML = rows.map((r, idx) => `
-    <tr style="cursor:pointer" onclick="window.location.href='/device/${r.deviceId}'">
+    <tr style="cursor:pointer" onclick="window.location.href='/device/${r.deviceId}${deviceDetailSuffix}'">
       <td class="text-muted small">${(currentPage - 1) * 20 + idx + 1}</td>
       <td><i class="bi bi-cpu me-1 text-secondary"></i>${escHtml(r.deviceName)}</td>
       <td><code class="small">${r.hardwareId || '--'}</code></td>
@@ -409,6 +410,22 @@ function doBindNew() {
 // Ensure user list API returns id field
 // /api/admin/users/all returns [{login_name, real_name}] — need to update to include id
 // This is handled by checking the API below.
+
+{% if embed_mode %}
+document.addEventListener('click', function(evt) {
+  const anchor = evt.target.closest('a[href]');
+  if (!anchor) return;
+  const href = anchor.getAttribute('href') || '';
+  if (!href || href.startsWith('#')) return;
+  evt.preventDefault();
+  window.location.assign(anchor.href);
+}, true);
+window.open = function(url) {
+  if (!url) return null;
+  window.location.assign(url);
+  return null;
+};
+{% endif %}
 
 loadData(1);
 </script>

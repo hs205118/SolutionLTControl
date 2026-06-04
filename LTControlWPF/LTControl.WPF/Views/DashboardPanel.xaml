@@ -5,69 +5,71 @@
              xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf">
     <Border Background="{StaticResource CardBgBrush}"
             BorderBrush="{StaticResource Gray200}" BorderThickness="1" CornerRadius="8" Padding="8">
-        <TabControl BorderThickness="0" Background="Transparent">
-            <TabControl.Resources>
-                <Style TargetType="TabItem">
-                    <Setter Property="FontSize" Value="17"/>
-                    <Setter Property="FontWeight" Value="SemiBold"/>
-                    <Setter Property="Foreground" Value="{StaticResource Gray600}"/>
-                    <Setter Property="Padding" Value="16,10"/>
-                </Style>
-            </TabControl.Resources>
-            <TabItem Header="本地直连">
-                <Grid Margin="4">
-                    <dash:DashboardLocalPage x:Name="localPage" Panel.ZIndex="0" Visibility="Visible"/>
-                    <dash:DashboardDeviceFullscreenPage x:Name="fullscreenPage" Panel.ZIndex="1" Visibility="Collapsed"/>
-                </Grid>
-            </TabItem>
-
-            <!-- 修改时间：2026-05-28  修改原因：服务器数据Tab改为内嵌WebView2看板，数据由服务器网页实时推送 -->
-            <!-- 修改时间：2026-06-01  修改原因：服务器数据页简化为只读实时看板，提升观测友好性 -->
-            <TabItem Header="服务器数据">
-                <Grid>
-                    <Grid>
-                        <StackPanel x:Name="pnlWebNotLoggedIn"
-                                    HorizontalAlignment="Center" VerticalAlignment="Center"
-                                    Visibility="Collapsed">
-                            <TextBlock Text="&#128274;" FontSize="40" HorizontalAlignment="Center" Margin="0,0,0,10"/>
-                            <TextBlock x:Name="txtWebPrompt" Text="请先登录账号以查看服务器看板" FontSize="15"
-                                       Foreground="{StaticResource Gray500}" HorizontalAlignment="Center"/>
-                            <Button x:Name="btnOpenWebLogin" Content="重新登录" Height="36" MinWidth="120"
-                                    Margin="0,14,0,0" Click="btnOpenWebLogin_Click"/>
-                        </StackPanel>
-
-                        <wv2:WebView2 x:Name="wvServer" Visibility="Collapsed"/>
-
-                        <Grid x:Name="pnlWebExpired"
-                              Background="#CCFFFFFF"
-                              Visibility="Collapsed"
-                              Panel.ZIndex="10">
-                            <Border Width="320" MaxWidth="320"
-                                    Padding="24"
-                                    CornerRadius="12"
-                                    BorderThickness="1"
-                                    BorderBrush="{StaticResource Gray200}"
-                                    Background="White"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center">
-                                <StackPanel>
-                                    <TextBlock Text="登录已过期" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="请重新登录后再查看服务器看板。"
-                                               Margin="0,10,0,0"
-                                               FontSize="14"
-                                               TextAlignment="Center"
-                                               Foreground="{StaticResource Gray500}"/>
-                                    <Button Content="重新登录"
-                                            Height="40"
-                                            MinHeight="40"
-                                            Margin="0,18,0,0"
-                                            Click="btnOpenWebLogin_Click"/>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
+        <Grid>
+            <!-- 修改时间：2026-06-03  修改原因：云端服务拆分为多个页签，共享同一 WebView2 容器 -->
+            <TabControl x:Name="dashboardTabs" BorderThickness="0" Background="Transparent"
+                        SelectionChanged="DashboardTabs_SelectionChanged">
+                <TabControl.Resources>
+                    <Style TargetType="TabItem">
+                        <Setter Property="FontSize" Value="17"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="Foreground" Value="{StaticResource Gray600}"/>
+                        <Setter Property="Padding" Value="16,10"/>
+                    </Style>
+                </TabControl.Resources>
+                <TabItem Header="本地直连">
+                    <Grid Margin="4">
+                        <dash:DashboardLocalPage x:Name="localPage" Panel.ZIndex="0" Visibility="Visible"/>
+                        <dash:DashboardDeviceFullscreenPage x:Name="fullscreenPage" Panel.ZIndex="1" Visibility="Collapsed"/>
                     </Grid>
+                </TabItem>
+                <TabItem Header="服务器数据" Tag="LiveBoard"/>
+                <TabItem Header="会员中心" Tag="UserCenter"/>
+                <TabItem Header="设备管理" Tag="DeviceBindings"/>
+                <TabItem Header="共享邀请" Tag="ShareInvitations"/>
+            </TabControl>
+
+            <Grid x:Name="grdServerWebShell" Visibility="Collapsed">
+                <StackPanel x:Name="pnlWebNotLoggedIn"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Visibility="Collapsed">
+                    <TextBlock Text="&#128274;" FontSize="40" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                    <TextBlock x:Name="txtWebPrompt" Text="请先登录账号以查看服务器看板" FontSize="15"
+                               Foreground="{StaticResource Gray500}" HorizontalAlignment="Center"/>
+                    <Button x:Name="btnOpenWebLogin" Content="重新登录" Height="36" MinWidth="120"
+                            Margin="0,14,0,0" Click="btnOpenWebLogin_Click"/>
+                </StackPanel>
+
+                <wv2:WebView2 x:Name="wvServer" Visibility="Collapsed"/>
+
+                <Grid x:Name="pnlWebExpired"
+                      Background="#CCFFFFFF"
+                      Visibility="Collapsed"
+                      Panel.ZIndex="10">
+                    <Border Width="320" MaxWidth="320"
+                            Padding="24"
+                            CornerRadius="12"
+                            BorderThickness="1"
+                            BorderBrush="{StaticResource Gray200}"
+                            Background="White"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                        <StackPanel>
+                            <TextBlock Text="登录已过期" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center"/>
+                            <TextBlock Text="请重新登录后再查看服务器页面。"
+                                       Margin="0,10,0,0"
+                                       FontSize="14"
+                                       TextAlignment="Center"
+                                       Foreground="{StaticResource Gray500}"/>
+                            <Button Content="重新登录"
+                                    Height="40"
+                                    MinHeight="40"
+                                    Margin="0,18,0,0"
+                                    Click="btnOpenWebLogin_Click"/>
+                        </StackPanel>
+                    </Border>
                 </Grid>
-            </TabItem>
-        </TabControl>
+            </Grid>
+        </Grid>
     </Border>
 </UserControl>

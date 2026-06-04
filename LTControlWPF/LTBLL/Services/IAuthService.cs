@@ -10,4 +10,14 @@ public interface IAuthService
     Task<bool> ValidateTokenAsync(string serverUrl, string token);
 
     Task<AuthRegisterResult> RegisterAsync(string serverUrl, string userCode, string userName, string email, string userPwd);
+
+    Task<AuthSimpleResult> SendForgotPasswordCodeAsync(string serverUrl, string email);
+
+    Task<AuthSimpleResult> ResetPasswordAsync(string serverUrl, string email, string code, string newPassword);
+}
+
+public class AuthSimpleResult
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
 }

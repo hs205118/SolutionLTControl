@@ -345,6 +345,22 @@ function loadRecords() {
     });
 }
 
+{% if embed_mode|default(false) %}
+document.addEventListener('click', function(evt) {
+  const anchor = evt.target.closest('a[href]');
+  if (!anchor) return;
+  const href = anchor.getAttribute('href') || '';
+  if (!href || href.startsWith('#')) return;
+  evt.preventDefault();
+  window.location.assign(anchor.href);
+}, true);
+window.open = function(url) {
+  if (!url) return null;
+  window.location.assign(url);
+  return null;
+};
+{% endif %}
+
 loadPlans();
 loadRecords();
 </script>

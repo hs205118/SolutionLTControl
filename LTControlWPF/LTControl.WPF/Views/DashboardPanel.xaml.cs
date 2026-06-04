@@ -20,6 +20,7 @@ public partial class DashboardPanel : UserControl
     private readonly DispatcherTimer _dashboardStateTimer = new();
     private bool _webViewReady = false;
     private bool _isCheckingDashboardSession = false;
+    private DashboardWebSection _currentWebSection = DashboardWebSection.LiveBoard;
 
     public DashboardPanel()
     {
@@ -60,35 +61,81 @@ public partial class DashboardPanel : UserControl
         Dispatcher.BeginInvoke(new Action(() => _ = RefreshDashboardAsync()));
     }
 
+    // 修改时间：2026-06-03  修改原因：切换云端页签时复用 WebView 并导航到对应服务器页面
+    private void DashboardTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (dashboardTabs.SelectedItem is not TabItem selectedTab)
+        {
+            return;
+        }
+
+        if (selectedTab.Tag is not string sectionTag)
+        {
+            if (grdServerWebShell.Parent is Panel host)
+            {
+                host.Children.Remove(grdServerWebShell);
+            }
+            return;
+        }
+
+        _currentWebSection = ParseWebSection(sectionTag);
+        AttachServerWebShell(selectedTab);
+        _ = RefreshDashboardAsync(forceNavigate: true);
+    }
+
+    private static DashboardWebSection ParseWebSection(string tag) => tag switch
+    {
+        "UserCenter" => DashboardWebSection.UserCenter,
+        "DeviceBindings" => DashboardWebSection.DeviceBindings,
+        "ShareInvitations" => DashboardWebSection.ShareInvitations,
+        _ => DashboardWebSection.LiveBoard,
+    };
+
+    private void AttachServerWebShell(TabItem tab)
+    {
+        if (grdServerWebShell.Parent is Panel currentHost)
+        {
+            currentHost.Children.Remove(grdServerWebShell);
+        }
+
+        tab.Content = grdServerWebShell;
+        grdServerWebShell.Visibility = Visibility.Visible;
+    }
+
     private async Task InitWebViewAsync()
     {
         try
         {
             await wvServer.EnsureCoreWebView2Async(null);
             wvServer.CoreWebView2.NavigationStarting += WvServer_NavigationStarting;
-            // 修改时间：2026-06-02  修改原因：拦截 window.open / target=_blank 弹窗，禁止在系统浏览器开新窗口
             wvServer.CoreWebView2.NewWindowRequested += WvServer_NewWindowRequested;
             wvServer.NavigationCompleted += WvServer_NavigationCompleted;
             _webViewReady = true;
-            await RefreshDashboardAsync();
+
+            if (dashboardTabs.SelectedItem is TabItem { Tag: string })
+            {
+                await RefreshDashboardAsync();
+            }
         }
         catch (Exception ex)
         {
-            // 修改时间：2026-06-01  修改原因：改为使用命名控件显示降级信息，避免依赖子元素索引
             Dispatcher.Invoke(() => ShowNotLoggedInPrompt($"WebView2 运行时未安装，无法显示看板。({ex.Message})", showLoginButton: false));
         }
     }
 
-    // 修改时间：2026-06-01  修改原因：定时校验宿主登录态，发现 token 过期后显示遮罩而非继续展示旧页面
     private async void DashboardStateTimer_Tick(object? sender, EventArgs e)
     {
         await RefreshDashboardAsync();
     }
 
-    // 修改时间：2026-06-01  修改原因：统一处理宿主登录态、过期遮罩和 WebView 导航刷新
-    private async Task RefreshDashboardAsync()
+    private async Task RefreshDashboardAsync(bool forceNavigate = false)
     {
         if (!_webViewReady || _isCheckingDashboardSession)
+        {
+            return;
+        }
+
+        if (dashboardTabs.SelectedItem is not TabItem { Tag: string })
         {
             return;
         }
@@ -103,22 +150,20 @@ public partial class DashboardPanel : UserControl
         var token = Config.Cfg.UserToken?.Trim();
         if (string.IsNullOrWhiteSpace(token))
         {
-            ShowNotLoggedInPrompt("请先登录账号以查看服务器看板");
+            ShowNotLoggedInPrompt("请先登录账号以查看服务器页面");
             return;
         }
 
         _isCheckingDashboardSession = true;
         try
         {
-            // 修改时间：2026-06-01  修改原因：token 失效时自动静默续签，避免用户未退出却反复看到登录提示
             var sessionReady = await _sessionService.EnsureSessionAvailableAsync(validateToken: true);
             token = Config.Cfg.UserToken?.Trim();
-            // 修改时间：2026-06-01  修改原因：改由可测试的状态决策器统一返回 DashboardPanel 应展示的宿主状态
             var refreshResult = DashboardPanelStateEvaluator.Evaluate(
                 serverUrl,
                 token,
                 sessionReady,
-                DashboardWebSection.LiveBoard,
+                _currentWebSection,
                 wvServer.Source);
             if (refreshResult.SurfaceState == DashboardPanelSurfaceState.SessionExpired)
             {
@@ -129,7 +174,7 @@ public partial class DashboardPanel : UserControl
             pnlWebNotLoggedIn.Visibility = Visibility.Collapsed;
             pnlWebExpired.Visibility = Visibility.Collapsed;
             wvServer.Visibility = Visibility.Visible;
-            if (refreshResult.ShouldNavigate && refreshResult.TargetUri is not null)
+            if ((forceNavigate || refreshResult.ShouldNavigate) && refreshResult.TargetUri is not null)
             {
                 wvServer.Source = refreshResult.TargetUri;
             }
@@ -144,7 +189,6 @@ public partial class DashboardPanel : UserControl
         }
     }
 
-    // 修改时间：2026-06-01  修改原因：限制 WebView 仅允许应用内可控路径，禁止跳出到系统浏览器
     private void WvServer_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
         var serverUrl = Config.Cfg.ServerUrl?.Trim() ?? string.Empty;
@@ -157,7 +201,6 @@ public partial class DashboardPanel : UserControl
         Message.Show("当前为内嵌看板模式，已阻止跳转到外部浏览器。");
     }
 
-    // 修改时间：2026-06-02  修改原因：拦截 window.open/target=_blank，在内嵌 WebView 内展开、不开系统浏览器
     private void WvServer_NewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e)
     {
         e.Handled = true;
@@ -166,10 +209,8 @@ public partial class DashboardPanel : UserControl
         {
             wvServer.CoreWebView2.Navigate(e.Uri);
         }
-        // 不允许的 URL 直接丢弃，不弹窗不跳转
     }
 
-    // 修改时间：2026-06-01  修改原因：宿主侧补充导航失败提示，避免 WebView 白屏无反馈
     private void WvServer_NavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
     {
         if (e.IsSuccess)
@@ -177,7 +218,7 @@ public partial class DashboardPanel : UserControl
             return;
         }
 
-        ShowNotLoggedInPrompt($"服务器看板加载失败：{e.WebErrorStatus}");
+        ShowNotLoggedInPrompt($"服务器页面加载失败：{e.WebErrorStatus}");
     }
 
     private void ShowNotLoggedInPrompt(string message, bool showLoginButton = true)
@@ -211,11 +252,10 @@ public partial class DashboardPanel : UserControl
         fullscreenPage.Visibility = _model.IsDeviceExpanded   ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    // 修改时间：2026-06-01  修改原因：过期遮罩和未登录提示统一复用现有登录窗口入口
     private void btnOpenWebLogin_Click(object sender, RoutedEventArgs e)
     {
         var win = new LoginWindow { Owner = MainWindow.Instance };
         win.ShowDialog();
-        _ = RefreshDashboardAsync();
+        _ = RefreshDashboardAsync(forceNavigate: true);
     }
 }

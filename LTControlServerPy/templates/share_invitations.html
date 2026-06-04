@@ -97,6 +97,22 @@ function rejectInvite(inviteId) {
     .then(json => { alert(json.msg); loadInvitations(); });
 }
 
+{% if embed_mode %}
+document.addEventListener('click', function(evt) {
+  const anchor = evt.target.closest('a[href]');
+  if (!anchor) return;
+  const href = anchor.getAttribute('href') || '';
+  if (!href || href.startsWith('#')) return;
+  evt.preventDefault();
+  window.location.assign(anchor.href);
+}, true);
+window.open = function(url) {
+  if (!url) return null;
+  window.location.assign(url);
+  return null;
+};
+{% endif %}
+
 loadInvitations();
 </script>
 {% endblock %}

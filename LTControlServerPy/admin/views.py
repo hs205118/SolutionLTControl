@@ -1311,7 +1311,8 @@ def api_monitor_stream():
 @login_required
 def device_bindings_page():
     # 修改时间：2026-05-28  修改原因：普通用户也可以访问设备管理，只看自己的设备
-    return render_template('device_bindings.html')
+    embed_mode = request.args.get('embed', '0').strip().lower() in ('1', 'true', 'yes')
+    return render_template('device_bindings.html', embed_mode=embed_mode)
 
 
 @admin_bp.route('/device/<int:device_id>')
@@ -1797,7 +1798,8 @@ def api_device_bind_new():
 @admin_bp.route('/share_invitations')
 @login_required
 def share_invitations_page():
-    return render_template('share_invitations.html')
+    embed_mode = request.args.get('embed', '0').strip().lower() in ('1', 'true', 'yes')
+    return render_template('share_invitations.html', embed_mode=embed_mode)
 
 
 @admin_bp.route('/api/admin/share_invite_count', methods=['GET'])
@@ -2055,8 +2057,9 @@ def api_share_invite_reject(invite_id):
 @login_required
 def membership_user_center():
     # 修改时间：2026-05-31  修改原因：将普通用户卡密激活/扫码支付/记录查询集成到现有左侧菜单页面
+    embed_mode = request.args.get('embed', '0').strip().lower() in ('1', 'true', 'yes')
     session_jwt = generate_jwt(current_user.id, current_user.real_name or current_user.login_name, current_user.login_name)
-    return render_template('membership_user_center.html', session_jwt=session_jwt)
+    return render_template('membership_user_center.html', session_jwt=session_jwt, embed_mode=embed_mode)
 
 @admin_bp.route('/membership/payment-accounts')
 @login_required

@@ -16,6 +16,8 @@ public enum DashboardWebSection
     Overview,
     Devices,
     UserCenter,
+    DeviceBindings,
+    ShareInvitations,
 }
 
 public static class DashboardWebViewPolicy
@@ -33,13 +35,16 @@ public static class DashboardWebViewPolicy
     public static Uri BuildSectionUri(string serverUrl, string token, DashboardWebSection section)
     {
         var baseUrl = serverUrl.TrimEnd('/');
+        var encodedToken = Uri.EscapeDataString(token);
         return section switch
         {
-            DashboardWebSection.LiveBoard => new Uri($"{baseUrl}/api/dashboard/wpf?token={Uri.EscapeDataString(token)}", UriKind.Absolute),
+            DashboardWebSection.LiveBoard => new Uri($"{baseUrl}/api/dashboard/wpf?token={encodedToken}", UriKind.Absolute),
             DashboardWebSection.Overview => new Uri($"{baseUrl}/api/dashboard/overview", UriKind.Absolute),
             DashboardWebSection.Devices => new Uri($"{baseUrl}/api/dashboard/devices", UriKind.Absolute),
-            DashboardWebSection.UserCenter => new Uri($"{baseUrl}/api/dashboard/user-center?token={Uri.EscapeDataString(token)}", UriKind.Absolute),
-            _ => new Uri($"{baseUrl}/api/dashboard/wpf?token={Uri.EscapeDataString(token)}", UriKind.Absolute),
+            DashboardWebSection.UserCenter => new Uri($"{baseUrl}/api/dashboard/user-center?token={encodedToken}", UriKind.Absolute),
+            DashboardWebSection.DeviceBindings => new Uri($"{baseUrl}/api/dashboard/wpf-device-bindings?token={encodedToken}", UriKind.Absolute),
+            DashboardWebSection.ShareInvitations => new Uri($"{baseUrl}/api/dashboard/wpf-share-invitations?token={encodedToken}", UriKind.Absolute),
+            _ => new Uri($"{baseUrl}/api/dashboard/wpf?token={encodedToken}", UriKind.Absolute),
         };
     }
 
@@ -80,12 +85,14 @@ public static class DashboardWebViewPolicy
         var path = targetUri.AbsolutePath;
         return path.StartsWith("/api/dashboard", StringComparison.OrdinalIgnoreCase)
              || path.Equals("/monitor_board", StringComparison.OrdinalIgnoreCase)
-               || path.StartsWith("/device/", StringComparison.OrdinalIgnoreCase)
-               || path.StartsWith("/api/admin/", StringComparison.OrdinalIgnoreCase)
-               || path.Equals("/admin/login", StringComparison.OrdinalIgnoreCase)
-               // 修改时间：2026-06-02  修改原因：新增管理后台子路径白名单，允许 WebView 内部导航所有后台页面
-               || path.StartsWith("/admin/", StringComparison.OrdinalIgnoreCase)
-               || path.StartsWith("/admin/membership", StringComparison.OrdinalIgnoreCase);
+             || path.StartsWith("/device/", StringComparison.OrdinalIgnoreCase)
+             || path.Equals("/device_bindings", StringComparison.OrdinalIgnoreCase)
+             || path.Equals("/share_invitations", StringComparison.OrdinalIgnoreCase)
+             || path.StartsWith("/membership/", StringComparison.OrdinalIgnoreCase)
+             || path.StartsWith("/api/admin/", StringComparison.OrdinalIgnoreCase)
+             || path.Equals("/admin/login", StringComparison.OrdinalIgnoreCase)
+             || path.StartsWith("/admin/", StringComparison.OrdinalIgnoreCase)
+             || path.StartsWith("/admin/membership", StringComparison.OrdinalIgnoreCase);
     }
 
     public static bool IsCurrentSourceMatchingSection(string serverUrl, string token, DashboardWebSection section, Uri? currentSource)
@@ -121,8 +128,14 @@ public static class DashboardWebViewPolicy
             DashboardWebSection.Devices => path.Equals("/api/dashboard/devices", StringComparison.OrdinalIgnoreCase)
                                            || path.StartsWith("/api/dashboard/device/", StringComparison.OrdinalIgnoreCase),
             DashboardWebSection.UserCenter => path.Equals("/api/dashboard/user-center", StringComparison.OrdinalIgnoreCase)
+                                              || path.Equals("/membership/user-center", StringComparison.OrdinalIgnoreCase)
                                               || path.StartsWith("/admin/membership", StringComparison.OrdinalIgnoreCase)
                                               || path.Equals("/admin/login", StringComparison.OrdinalIgnoreCase),
+            DashboardWebSection.DeviceBindings => path.Equals("/api/dashboard/wpf-device-bindings", StringComparison.OrdinalIgnoreCase)
+                                                  || path.Equals("/device_bindings", StringComparison.OrdinalIgnoreCase)
+                                                  || path.StartsWith("/device/", StringComparison.OrdinalIgnoreCase),
+            DashboardWebSection.ShareInvitations => path.Equals("/api/dashboard/wpf-share-invitations", StringComparison.OrdinalIgnoreCase)
+                                                    || path.Equals("/share_invitations", StringComparison.OrdinalIgnoreCase),
             _ => false,
         };
     }
