@@ -23,11 +23,6 @@
   <a href="{{ url_for('admin.monitor_board_page', embed=1) if embed_mode else url_for('admin.monitor_board_page') }}" class="btn btn-outline-secondary btn-sm">
     <i class="bi bi-arrow-left me-1"></i>返回看板
   </a>
-  {% if not embed_mode %}
-  <a href="{{ url_for('admin.device_bindings_page') }}" class="btn btn-outline-secondary btn-sm">
-    <i class="bi bi-hdd-network me-1"></i>设备管理
-  </a>
-  {% endif %}
   <span class="badge ms-1" id="statusBadge">--</span>
   {% if is_owner %}
   <button class="btn btn-outline-primary btn-sm" onclick="openShareModal()">

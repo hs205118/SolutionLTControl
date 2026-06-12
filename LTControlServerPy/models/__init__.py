@@ -32,4 +32,5 @@ from .membership import (
     ActivationCard,
     MembershipRecord,
     UserMembership,
+    DeviceMembership,
 )

@@ -152,6 +152,13 @@ def _migrate_schema(app):
                     _exec("ALTER TABLE activation_cards ADD COLUMN disabled_by_user_id INTEGER")
                 if 'disabled_reason' not in card_cols:
                     _exec("ALTER TABLE activation_cards ADD COLUMN disabled_reason VARCHAR(255)")
+                if 'used_by_device_id' not in card_cols:
+                    _exec("ALTER TABLE activation_cards ADD COLUMN used_by_device_id INTEGER")
+
+            membership_record_cols = _get_cols('membership_records')
+            if 'membership_records' in table_names:
+                if 'device_id' not in membership_record_cols:
+                    _exec("ALTER TABLE membership_records ADD COLUMN device_id INTEGER")
 
             pay_account_cols = _get_cols('payment_accounts')
             if 'payment_accounts' in table_names:

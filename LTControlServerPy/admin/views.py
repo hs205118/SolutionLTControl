@@ -32,7 +32,17 @@ from models.membership import (
 )
 from billing.crypto import encrypt_sensitive_text
 from dashboard.realtime import get_admin_revision, get_user_revision, wait_for_admin_update
-from utils import md5_hash, generate_jwt
+from membership.service import (
+    FREE_ACTIVATION_DAYS,
+    can_apply_free_activation,
+    extend_device_membership,
+    get_device_membership,
+    is_activation_code_enabled,
+    maybe_grant_free_activation_on_bind,
+    membership_status_payload,
+    resolve_device_for_user,
+)
+from utils import md5_hash
 
 
 _DURATION_FACTORS = {
@@ -108,6 +118,11 @@ login_manager_cfg = None
 _MONITOR_SNAPSHOT_CACHE_TTL_SEC = 2.8
 _monitor_snapshot_cache_lock = threading.Lock()
 _monitor_snapshot_cache: dict[tuple[str, int], dict] = {}
+
+
+def _invalidate_monitor_snapshot_cache() -> None:
+    with _monitor_snapshot_cache_lock:
+        _monitor_snapshot_cache.clear()
 
 
 @admin_bp.record_once
@@ -1264,6 +1279,7 @@ def _build_monitor_payload(user_id: int, is_admin: bool) -> dict:
         for measurement in latest_measurements:
             latest_measurement_by_device[measurement.device_id] = measurement
 
+    code_enabled = is_activation_code_enabled()
     devices_data = []
     for binding, device, user in rows:
         stream_meta = stream_meta_by_device.get(device.id)
@@ -1282,6 +1298,9 @@ def _build_monitor_payload(user_id: int, is_admin: bool) -> dict:
         user_info = None
         if is_admin:
             user_info = {'loginName': user.login_name, 'realName': user.real_name or user.login_name}
+        membership = get_device_membership(device.id)
+        activation = membership_status_payload(membership)
+        activation['ActivationCodeEnabled'] = code_enabled
 
         devices_data.append({
             'deviceId': device.id,
@@ -1296,6 +1315,8 @@ def _build_monitor_payload(user_id: int, is_admin: bool) -> dict:
             'totalPackets': stream_meta.total_packets if stream_meta else 0,
             'bindTime': binding.create_date_time.isoformat() if binding.create_date_time else None,
             'boundUser': user_info,
+            'isOwner': bool(binding.is_owner),
+            'activation': activation,
         })
 
     payload = {
@@ -1364,9 +1385,116 @@ def api_monitor_stream():
 @admin_bp.route('/device_bindings')
 @login_required
 def device_bindings_page():
-    # 修改时间：2026-05-28  修改原因：普通用户也可以访问设备管理，只看自己的设备
+    # 修改时间：2026-06-12  修改原因：设备管理页面已合并到监听看板，旧地址保留为兼容跳转
     embed_mode = request.args.get('embed', '0').strip().lower() in ('1', 'true', 'yes')
-    return render_template('device_bindings.html', embed_mode=embed_mode)
+    if embed_mode:
+        return redirect(url_for('admin.monitor_board_page', embed=1))
+    return redirect(url_for('admin.monitor_board_page'))
+
+
+@admin_bp.route('/api/admin/membership/my_device_statuses', methods=['GET'])
+@login_required
+def api_admin_my_device_statuses():
+    from models.device import DeviceBinding
+
+    bindings = DeviceBinding.query.filter_by(
+        user_id=current_user.id, is_deleted=False, is_owner=True
+    ).all()
+    code_enabled = is_activation_code_enabled()
+    items = []
+    for binding in bindings:
+        if not binding.device or binding.device.is_deleted:
+            continue
+        device = binding.device
+        membership = get_device_membership(device.id)
+        payload = membership_status_payload(membership)
+        payload['BusinessDeviceId'] = device.business_device_id
+        payload['DeviceName'] = device.name
+        payload['HardwareId'] = device.hardware_id
+        payload['ActivationCodeEnabled'] = code_enabled
+        items.append(payload)
+    return jsonify(flag=True, data=items)
+
+
+@admin_bp.route('/api/admin/membership/activate_device', methods=['POST'])
+@login_required
+def api_admin_activate_device():
+    data = request.get_json(silent=True) or {}
+    business_device_id = (data.get('business_device_id') or '').strip()
+    card_code = (data.get('card_code') or '').strip()
+
+    if not business_device_id:
+        return jsonify(flag=False, msg='请选择要激活的设备')
+
+    device, err = resolve_device_for_user(current_user.id, business_device_id)
+    if err:
+        return jsonify(flag=False, msg=err)
+
+    code_enabled = is_activation_code_enabled()
+    membership = get_device_membership(device.id)
+
+    if code_enabled:
+        if not card_code:
+            status = membership_status_payload(membership)
+            return jsonify(
+                flag=False,
+                msg='请输入激活码',
+                expire_at=status.get('ExpireAt'),
+                days_remaining=status.get('DaysRemaining', 0),
+            )
+        code_hash = ActivationCard.hash_code(card_code)
+        card = ActivationCard.query.filter_by(code_hash=code_hash, is_deleted=False).first()
+        if not card:
+            return jsonify(flag=False, msg='激活码无效')
+        if card.is_used:
+            return jsonify(flag=False, msg='该激活码已被使用')
+        if getattr(card, 'is_disabled', False):
+            return jsonify(flag=False, msg='该激活码已被禁用')
+
+        duration_days = int(card.duration_days_effective or 0)
+        if duration_days <= 0:
+            return jsonify(flag=False, msg='激活码时长无效')
+        card.is_used = True
+        card.used_by_user_id = current_user.id
+        card.used_by_device_id = device.id
+        card.used_at = datetime.now(timezone.utc)
+        membership, record = extend_device_membership(
+            device_id=device.id,
+            user_id=current_user.id,
+            duration_days=duration_days,
+            activation_type='card',
+            ref_card_id=card.id,
+            note=f'Card category: {card.category.name if card.category else ""}',
+        )
+    else:
+        allowed, reason = can_apply_free_activation(membership)
+        if not allowed:
+            return jsonify(flag=False, msg=reason)
+        if card_code:
+            return jsonify(flag=False, msg='当前未启用激活码，不需要输入激活码')
+        membership, record = extend_device_membership(
+            device_id=device.id,
+            user_id=current_user.id,
+            duration_days=FREE_ACTIVATION_DAYS,
+            activation_type='free_grant',
+            note='Free activation via monitor board',
+        )
+
+    db.session.commit()
+    _invalidate_monitor_snapshot_cache()
+    expire_at = membership.expire_at
+    if expire_at and expire_at.tzinfo is None:
+        expire_at = expire_at.replace(tzinfo=timezone.utc)
+    return jsonify(
+        flag=True,
+        msg='设备激活成功',
+        data={
+            'business_device_id': device.business_device_id,
+            'device_name': device.name,
+            'duration_days': record.duration_days,
+            'expire_at': expire_at.strftime('%Y-%m-%dT%H:%M:%SZ') if expire_at else None,
+        },
+    )
 
 
 @admin_bp.route('/device/<int:device_id>')
@@ -1490,6 +1618,7 @@ def api_device_binding_unbind(binding_id):
         device.update_date_time = now_utc
 
     db.session.commit()
+    _invalidate_monitor_snapshot_cache()
     return jsonify(flag=True, msg='设备已解绑，历史数据已清空')
 
 
@@ -1552,6 +1681,7 @@ def api_device_binding_migrate(binding_id):
         device.update_date_time = now_utc
 
     db.session.commit()
+    _invalidate_monitor_snapshot_cache()
     return jsonify(flag=True, msg=f'已成功迁移至账户 [{target_user.login_name}]')
 
 
@@ -1768,6 +1898,7 @@ def api_device_self_unbind(binding_id):
         device.update_date_time = now_utc
 
     db.session.commit()
+    _invalidate_monitor_snapshot_cache()
     return jsonify(flag=True, msg='设备已解绑，历史数据已清空')
 
 
@@ -1840,7 +1971,9 @@ def api_device_bind_new():
         can_download=True,
     )
     db.session.add(binding)
+    maybe_grant_free_activation_on_bind(device.id, target_user_id)
     db.session.commit()
+    _invalidate_monitor_snapshot_cache()
     return jsonify(flag=True, msg=f'设备已成功绑定到账户 [{target_user.login_name}]')
 
 
@@ -1852,8 +1985,11 @@ def api_device_bind_new():
 @admin_bp.route('/share_invitations')
 @login_required
 def share_invitations_page():
+    # 修改时间：2026-06-12  修改原因：共享邀请页面已合并到监听看板，旧地址保留为兼容跳转
     embed_mode = request.args.get('embed', '0').strip().lower() in ('1', 'true', 'yes')
-    return render_template('share_invitations.html', embed_mode=embed_mode)
+    if embed_mode:
+        return redirect(url_for('admin.monitor_board_page', embed=1))
+    return redirect(url_for('admin.monitor_board_page'))
 
 
 @admin_bp.route('/api/admin/share_invite_count', methods=['GET'])
@@ -1918,6 +2054,69 @@ def api_device_share():
     db.session.add(invite)
     db.session.commit()
     return jsonify(flag=True, msg=f'已向账户 [{to_login}] 发送分享邀请')
+
+
+@admin_bp.route('/api/admin/device_share_batch', methods=['POST'])
+@login_required
+def api_device_share_batch():
+    """Owner shares multiple devices with another user from the monitor board."""
+    from models.device import Device, DeviceBinding, DeviceShareInvitation
+    data = request.get_json(silent=True) or {}
+    device_ids = data.get('device_ids') or []
+    to_login = (data.get('to_login') or '').strip()
+    if not device_ids or not to_login:
+        return jsonify(flag=False, msg='请选择设备并填写目标账户')
+
+    target = User.query.filter_by(login_name=to_login, is_deleted=False).first()
+    if not target:
+        return jsonify(flag=False, msg=f'账户 [{to_login}] 不存在')
+    if target.id == current_user.id:
+        return jsonify(flag=False, msg='不能将设备分享给自己')
+
+    created = 0
+    skipped = []
+    for raw_id in device_ids:
+        try:
+            device_id = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+        device = Device.query.filter_by(id=device_id, is_deleted=False).first()
+        if not device:
+            skipped.append(str(raw_id))
+            continue
+        owner = DeviceBinding.query.filter_by(
+            device_id=device_id, user_id=current_user.id, is_owner=True, is_deleted=False
+        ).first()
+        if not owner and not current_user.is_admin:
+            skipped.append(device.name)
+            continue
+        already = DeviceBinding.query.filter_by(
+            device_id=device_id, user_id=target.id, is_deleted=False
+        ).first()
+        if already:
+            skipped.append(device.name)
+            continue
+        existing = DeviceShareInvitation.query.filter_by(
+            device_id=device_id, to_user_id=target.id, status='pending', is_deleted=False
+        ).first()
+        if existing:
+            skipped.append(device.name)
+            continue
+        db.session.add(DeviceShareInvitation(
+            device_id=device_id,
+            from_user_id=current_user.id,
+            to_user_id=target.id,
+            status='pending',
+        ))
+        created += 1
+
+    db.session.commit()
+    if created == 0:
+        return jsonify(flag=False, msg='没有可发送的新共享邀请')
+    msg = f'已发送 {created} 个共享邀请'
+    if skipped:
+        msg += f'，跳过 {len(skipped)} 个不可共享或已存在的设备'
+    return jsonify(flag=True, msg=msg)
 
 
 @admin_bp.route('/api/admin/device_share_list/<int:device_id>', methods=['GET'])
@@ -2080,6 +2279,7 @@ def api_share_invite_accept(invite_id):
     invite.status = 'accepted'
     invite.update_date_time = datetime.now(timezone.utc)
     db.session.commit()
+    _invalidate_monitor_snapshot_cache()
     return jsonify(flag=True, msg='已接受分享，设备已添加到您的列表')
 
 
@@ -2110,10 +2310,11 @@ def api_share_invite_reject(invite_id):
 @admin_bp.route('/membership/user-center')
 @login_required
 def membership_user_center():
-    # 修改时间：2026-05-31  修改原因：将普通用户卡密激活/扫码支付/记录查询集成到现有左侧菜单页面
+    # 修改时间：2026-06-12  修改原因：会员中心设备激活已集成到监听看板，旧入口兼容跳转
     embed_mode = request.args.get('embed', '0').strip().lower() in ('1', 'true', 'yes')
-    session_jwt = generate_jwt(current_user.id, current_user.real_name or current_user.login_name, current_user.login_name)
-    return render_template('membership_user_center.html', session_jwt=session_jwt, embed_mode=embed_mode)
+    if embed_mode:
+        return redirect(url_for('admin.monitor_board_page', embed=1))
+    return redirect(url_for('admin.monitor_board_page'))
 
 @admin_bp.route('/membership/payment-accounts')
 @login_required

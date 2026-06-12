@@ -11,6 +11,7 @@
   #boardToolbar .btn-group .btn { font-size: .8rem; }
   .device-row { cursor: pointer; transition: background .15s; }
   .device-row:hover { background: #f0f4ff !important; }
+  .device-row .btn { white-space: nowrap; }
   .badge-online  { background: #22c55e; }
   .badge-offline { background: #ef4444; }
   #detailModal .modal-dialog { max-width: 900px; }
@@ -48,6 +49,16 @@
     <button class="btn btn-outline-secondary" data-sort="name">按名称</button>
     <button class="btn btn-outline-secondary" data-sort="packets">按包数</button>
   </div>
+  <button class="btn btn-sm btn-success" onclick="openBindNewModal()">
+    <i class="bi bi-plus-circle me-1"></i>绑定新设备
+  </button>
+  <button class="btn btn-sm btn-outline-primary" onclick="openShareSelectedModal()">
+    <i class="bi bi-share me-1"></i>共享选中设备
+  </button>
+  <button class="btn btn-sm btn-outline-secondary" onclick="openShareInvitationsModal()">
+    <i class="bi bi-envelope me-1"></i>共享邀请
+    <span class="badge bg-danger ms-1 d-none" id="inviteBadge">0</span>
+  </button>
   <span class="badge bg-secondary" id="totalBadge">共 0 台</span>
   <span class="badge bg-success"   id="onlineBadge">在线 0</span>
   <span class="badge bg-danger"    id="offlineBadge">离线 0</span>
@@ -77,19 +88,22 @@
       <table class="table table-hover align-middle mb-0">
         <thead class="table-light">
           <tr>
+            <th style="width:36px"><input class="form-check-input" type="checkbox" id="selectAllDevices" title="全选"></th>
             <th>设备名称</th>
             <th>硬件ID</th>
             {% if current_user.is_admin %}<th>绑定账户</th>{% endif %}
             <th>类型</th>
+            <th>激活状态</th>
             <th>状态</th>
             <th>最新数值</th>
             <th>最后数据时间</th>
             <th>总包数</th>
+            <th>操作</th>
           </tr>
         </thead>
         <tbody id="deviceTableBody">
           <tr id="emptyRow">
-            <td colspan="{% if current_user.is_admin %}8{% else %}7{% endif %}" class="text-center text-muted py-5">
+            <td colspan="{% if current_user.is_admin %}11{% else %}10{% endif %}" class="text-center text-muted py-5">
               <i class="bi bi-broadcast fs-1 d-block mb-2 opacity-25"></i>暂无设备数据
             </td>
           </tr>
@@ -99,6 +113,144 @@
   </div>
 </div>
 <p class="text-muted small mt-2"><i class="bi bi-info-circle me-1"></i>点击设备行查看历史数据与实时监控</p>
+
+<div class="modal fade" id="bindNewModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-success text-white py-2">
+        <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>绑定新设备</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label fw-semibold">硬件ID <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="bindNewHwId" placeholder="设备硬件ID">
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">设备名称 <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="bindNewName" placeholder="如：1号表计、楼道总表">
+        </div>
+        {% if current_user.is_admin %}
+        <div class="mb-2">
+          <label class="form-label fw-semibold">绑定到账户</label>
+          <select class="form-select" id="bindNewUserSelect">
+            <option value="">-- 默认：当前账户 --</option>
+          </select>
+        </div>
+        {% endif %}
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-success btn-sm" id="confirmBindNewBtn" onclick="doBindNew()">
+          <i class="bi bi-check-circle me-1"></i>确认绑定
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="activateModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white py-2">
+        <h5 class="modal-title"><i class="bi bi-key me-2"></i>激活设备</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2">设备：<strong id="activateDeviceName">--</strong></p>
+        <input type="hidden" id="activateBusinessId">
+        <div class="alert alert-info py-2" id="activationHint">当前未启用激活码，可申请一年免费激活。</div>
+        <div class="mb-2" id="activationCodeGroup">
+          <label class="form-label fw-semibold">激活码</label>
+          <input type="text" class="form-control" id="activationCode" placeholder="请输入激活码">
+        </div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" id="confirmActivateBtn" onclick="doActivate()">
+          <i class="bi bi-check2-circle me-1"></i>激活并刷新
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="shareModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white py-2">
+        <h5 class="modal-title"><i class="bi bi-share me-2"></i>共享邀请</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small mb-3" id="shareDeviceSummary">请选择要共享的设备。</p>
+        <div>
+          <label class="form-label fw-semibold">目标账户登录名 <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="shareToLogin" placeholder="输入对方的登录账户名">
+        </div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" id="confirmShareBtn" onclick="doShareDevices()">
+          <i class="bi bi-send me-1"></i>发送邀请
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if current_user.is_admin %}
+<div class="modal fade" id="migrateModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white py-2">
+        <h5 class="modal-title"><i class="bi bi-arrow-left-right me-2"></i>迁移设备</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p>设备：<strong id="migrateDeviceName">--</strong></p>
+        <p>当前归属：<strong id="migrateCurrentUser">--</strong></p>
+        <input type="hidden" id="migrateBindingId">
+        <div class="mb-3">
+          <label class="form-label fw-semibold">目标账户 <span class="text-danger">*</span></label>
+          <select class="form-select" id="targetUserSelect">
+            <option value="">-- 选择目标账户 --</option>
+          </select>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="keepDataCheck" checked>
+          <label class="form-check-label" for="keepDataCheck">保留历史数据</label>
+        </div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" id="confirmMigrateBtn" onclick="doMigrate()">
+          <i class="bi bi-arrow-left-right me-1"></i>确认迁移
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="modal fade" id="shareInvitationsModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header bg-secondary text-white py-2">
+        <h5 class="modal-title"><i class="bi bi-envelope-open me-2"></i>共享邀请</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0">
+        <table class="table table-sm table-hover mb-0">
+          <thead class="table-light"><tr><th>设备</th><th>硬件ID</th><th>来自</th><th>状态</th><th>时间</th><th>操作</th></tr></thead>
+          <tbody id="inviteTableBody">
+            <tr><td colspan="6" class="text-center text-muted py-4">加载中...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
 
 <div class="modal fade" id="detailModal" tabindex="-1">
   <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -235,6 +387,7 @@
   'use strict';
   const isAdmin = document.getElementById('isAdminFlag').dataset.isAdmin === 'true';
   let allDevices = [];
+  let shareDeviceIds = [];
   let filterMode = 'all';
   let sortMode   = 'default';
 
@@ -261,6 +414,19 @@
   const tBadge   = document.getElementById('totalBadge');
   const onBadge  = document.getElementById('onlineBadge');
   const offBadge = document.getElementById('offlineBadge');
+  const inviteBadge = document.getElementById('inviteBadge');
+  const selectAll = document.getElementById('selectAllDevices');
+  const selectedDevices = new Set();
+  if (selectAll) {
+    selectAll.addEventListener('change', function() {
+      document.querySelectorAll('.device-select').forEach(cb => {
+        cb.checked = selectAll.checked;
+        if (cb.checked) selectedDevices.add(parseInt(cb.value));
+        else selectedDevices.delete(parseInt(cb.value));
+      });
+    });
+  }
+
   // 修改时间：2026-06-11  修改原因：3秒真实时间倒计时，页签隐藏时暂停请求，避免后台刷新拖慢浏览器和数据库
   const POLL_SECS = 3;
   const POLL_MS = POLL_SECS * 1000;
@@ -277,6 +443,16 @@
   }
   function esc(s) {
     return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+  function escAttr(s) {
+    return esc(s).replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+  }
+  function apiPost(url, payload) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload || {}),
+    }).then(r => r.json());
   }
 
   function applyFilterSort(devices) {
@@ -299,7 +475,7 @@
     const empty = document.getElementById('emptyRow');
     if (!list.length) {
       if (!empty) {
-        const cols = isAdmin ? 8 : 7;
+        const cols = isAdmin ? 11 : 10;
         tbody.innerHTML = '<tr id="emptyRow"><td colspan="' + cols + '" class="text-center text-muted py-5"><i class="bi bi-broadcast fs-1 d-block mb-2 opacity-25"></i>暂无设备</td></tr>';
       }
       return;
@@ -318,18 +494,50 @@
             : '--') + '</td>'
         : '';
       const devJson = encodeURIComponent(JSON.stringify(dev));
+      const activation = dev.activation || {};
+      const isActive = !!activation.IsActive;
+      const days = activation.DaysRemaining || 0;
+      const activationBadge = isActive
+        ? '<span class="badge bg-success">已激活 ' + days + '天</span>'
+        : '<span class="badge bg-warning text-dark">未激活</span>';
+      const checked = selectedDevices.has(dev.deviceId) ? ' checked' : '';
+      const ownerActions = dev.isOwner || isAdmin
+        ? '<button class="btn btn-sm btn-outline-primary me-1" onclick="event.stopPropagation();openActivateModal(decodeURIComponent(\'' + devJson + '\'))"><i class="bi bi-key"></i> 激活</button>'
+          + '<button class="btn btn-sm btn-outline-secondary me-1" onclick="event.stopPropagation();openShareModal([' + dev.deviceId + '], \'' + escAttr(dev.name) + '\')"><i class="bi bi-share"></i> 共享</button>'
+          + (isAdmin ? '<button class="btn btn-sm btn-outline-info me-1" onclick="event.stopPropagation();openMigrateModal(decodeURIComponent(\'' + devJson + '\'))"><i class="bi bi-arrow-left-right"></i> 迁移</button>' : '')
+          + '<button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation();openUnbindModal(' + dev.bindingId + ', \'' + escAttr(dev.name) + '\')"><i class="bi bi-x-circle"></i> 解绑</button>'
+        : '<span class="text-muted small">共享设备</span>';
       return '<tr class="device-row" onclick="openDetail(decodeURIComponent(\'' + devJson + '\'))">'
+        + '<td onclick="event.stopPropagation()"><input class="form-check-input device-select" type="checkbox" value="' + dev.deviceId + '"' + checked + ' onchange="toggleDeviceSelection(this)"></td>'
         + '<td><i class="bi bi-cpu me-1 text-secondary"></i>' + esc(dev.name) + '</td>'
         + '<td><code class="small">' + (esc(dev.hardwareId) || '--') + '</code></td>'
         + userCell
         + '<td>' + typeLabel(dev.sourceType) + '</td>'
+        + '<td>' + activationBadge + '</td>'
         + '<td><span class="badge ' + (dev.isOnline ? 'badge-online' : 'badge-offline') + '">' + (dev.isOnline ? '在线' : '离线') + '</span></td>'
         + '<td>' + (dev.showValue != null ? '<strong class="' + (dev.isOnline ? 'text-success' : 'text-muted') + '">' + esc(String(dev.showValue)) + '</strong>' : '<span class="text-muted">--</span>') + '</td>'
         + '<td><small>' + fmt(dev.lastDataTime) + '</small></td>'
         + '<td>' + dev.totalPackets + '</td>'
+        + '<td onclick="event.stopPropagation()"><div class="d-flex flex-wrap gap-1">' + ownerActions + '</div></td>'
         + '</tr>';
     }).join('');
+    if (selectAll) {
+      selectAll.checked = list.length > 0 && list.every(d => selectedDevices.has(d.deviceId));
+      Array.from(selectedDevices).forEach(id => {
+        if (!allDevices.some(d => d.deviceId === id)) selectedDevices.delete(id);
+      });
+    }
   }
+
+  window.toggleDeviceSelection = function(cb) {
+    const id = parseInt(cb.value);
+    if (cb.checked) selectedDevices.add(id);
+    else selectedDevices.delete(id);
+    if (selectAll) {
+      const boxes = Array.from(document.querySelectorAll('.device-select'));
+      selectAll.checked = boxes.length > 0 && boxes.every(x => x.checked);
+    }
+  };
 
   // 修改时间：2026-06-11  修改原因：3秒看板快照刷新；服务端会复用短缓存，避免每个页签重复打数据库
   function renderPayload(payload) {
@@ -386,6 +594,7 @@
     if (document.hidden) return;
     nextFetchAt = Date.now();
     tickCountdown();
+    loadInviteCount();
   });
 
   {% if embed_mode %}
@@ -414,14 +623,29 @@
   let histPage = 1;
   let chartLoaded = false;
 
-  // 修改时间：2026-06-03  修改原因：WPF 内嵌模式点击设备时保留 embed=1，避免显示完整后台框架
+  // 修改时间：2026-06-12  修改原因：监听看板恢复单页详情弹窗，不再跳转到独立设备页
   window.openDetail = function(devJsonOrStr) {
     const dev = typeof devJsonOrStr === 'string' ? JSON.parse(devJsonOrStr) : devJsonOrStr;
-    {% if embed_mode %}
-    window.location.href = '/device/' + dev.deviceId + '?embed=1';
-    {% else %}
-    window.location.href = '/device/' + dev.deviceId;
+    currentDeviceId = dev.deviceId;
+    currentBindingId = dev.bindingId;
+    chartLoaded = false;
+    histPage = 1;
+    document.getElementById('dlDeviceName').textContent = dev.name || '设备详情';
+    document.getElementById('dlName').textContent = dev.name || '--';
+    document.getElementById('dlHwId').textContent = dev.hardwareId || '--';
+    document.getElementById('dlBizId').textContent = dev.businessDeviceId || '--';
+    document.getElementById('dlType').textContent = dev.sourceType || '--';
+    document.getElementById('dlPackets').textContent = dev.totalPackets || 0;
+    {% if current_user.is_admin %}
+    document.getElementById('dlUser').textContent = dev.boundUser
+      ? dev.boundUser.loginName + (dev.boundUser.realName ? ' (' + dev.boundUser.realName + ')' : '')
+      : '--';
     {% endif %}
+    setLiveValue(dev.showValue, dev.isOnline, dev.lastDataTime, dev.totalPackets);
+    const btnUnbind = document.getElementById('btnUnbind');
+    btnUnbind.style.display = (dev.isOwner || isAdmin) ? '' : 'none';
+    startLiveSse();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('detailModal')).show();
   };
 
   document.getElementById('detailModal').addEventListener('hidden.bs.modal', function() {
@@ -572,6 +796,238 @@
     window.location.href = '/api/admin/device_export/' + currentDeviceId + '?' + params;
   };
 
+  function refreshSoon() {
+    nextFetchAt = Date.now();
+    tickCountdown();
+  }
+
+  // ─── Device operations merged into monitor board ─────────────────────────
+  window.openBindNewModal = function() {
+    document.getElementById('bindNewHwId').value = '';
+    document.getElementById('bindNewName').value = '';
+    {% if current_user.is_admin %}
+    const sel = document.getElementById('bindNewUserSelect');
+    sel.innerHTML = '<option value="">-- 默认：当前账户 --</option>';
+    fetch('/api/admin/users/all').then(r => r.json()).then(json => {
+      if (!json.flag) return;
+      json.data.forEach(u => {
+        const opt = document.createElement('option');
+        opt.value = u.id;
+        opt.textContent = u.login_name + (u.real_name ? ' (' + u.real_name + ')' : '');
+        sel.appendChild(opt);
+      });
+    });
+    {% endif %}
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('bindNewModal')).show();
+  };
+
+  window.doBindNew = function() {
+    const hardwareId = document.getElementById('bindNewHwId').value.trim();
+    const deviceName = document.getElementById('bindNewName').value.trim();
+    if (!hardwareId || !deviceName) { alert('硬件ID和设备名称不能为空'); return; }
+    const payload = { hardware_id: hardwareId, device_name: deviceName };
+    {% if current_user.is_admin %}
+    const sel = document.getElementById('bindNewUserSelect');
+    if (sel && sel.value) payload.target_user_id = parseInt(sel.value);
+    {% endif %}
+    const btn = document.getElementById('confirmBindNewBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>处理中...';
+    apiPost('/api/admin/device_bind_new', payload).then(json => {
+      if (json.flag) {
+        bootstrap.Modal.getInstance(document.getElementById('bindNewModal')).hide();
+        alert(json.msg || '绑定成功');
+        refreshSoon();
+      } else {
+        alert(json.msg || '绑定失败');
+      }
+    }).catch(() => alert('请求失败，请重试')).finally(() => {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-check-circle me-1"></i>确认绑定';
+    });
+  };
+
+  window.openActivateModal = function(devJsonOrStr) {
+    const dev = typeof devJsonOrStr === 'string' ? JSON.parse(devJsonOrStr) : devJsonOrStr;
+    const activation = dev.activation || {};
+    document.getElementById('activateDeviceName').textContent = dev.name || '--';
+    document.getElementById('activateBusinessId').value = dev.businessDeviceId || '';
+    document.getElementById('activationCode').value = '';
+    const codeEnabled = !!activation.ActivationCodeEnabled;
+    document.getElementById('activationCodeGroup').style.display = codeEnabled ? '' : 'none';
+    document.getElementById('activationHint').textContent = codeEnabled
+      ? '当前启用激活码，请输入激活码后激活设备。'
+      : '当前未启用激活码，可申请一年免费激活。';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('activateModal')).show();
+  };
+
+  window.doActivate = function() {
+    const bid = document.getElementById('activateBusinessId').value;
+    const cardCode = document.getElementById('activationCode').value.trim();
+    if (!bid) { alert('请选择设备'); return; }
+    const btn = document.getElementById('confirmActivateBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>处理中...';
+    apiPost('/api/admin/membership/activate_device', {
+      business_device_id: bid,
+      card_code: cardCode,
+    }).then(json => {
+      if (json.flag) {
+        bootstrap.Modal.getInstance(document.getElementById('activateModal')).hide();
+        alert(json.msg || '激活成功');
+        refreshSoon();
+      } else {
+        alert(json.msg || '激活失败');
+      }
+    }).catch(() => alert('请求失败，请重试')).finally(() => {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>激活并刷新';
+    });
+  };
+
+  window.openShareModal = function(deviceIds, summary) {
+    shareDeviceIds = deviceIds || [];
+    document.getElementById('shareToLogin').value = '';
+    document.getElementById('shareDeviceSummary').textContent =
+      summary ? '即将共享：' + summary : '即将共享 ' + shareDeviceIds.length + ' 台设备。';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('shareModal')).show();
+  };
+
+  window.openShareSelectedModal = function() {
+    const ids = Array.from(selectedDevices);
+    if (!ids.length) { alert('请先勾选要共享的设备'); return; }
+    openShareModal(ids, '');
+  };
+
+  window.doShareDevices = function() {
+    const toLogin = document.getElementById('shareToLogin').value.trim();
+    if (!toLogin) { alert('请输入目标账户登录名'); return; }
+    const btn = document.getElementById('confirmShareBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>发送中...';
+    apiPost('/api/admin/device_share_batch', {
+      device_ids: shareDeviceIds,
+      to_login: toLogin,
+    }).then(json => {
+      if (json.flag) {
+        bootstrap.Modal.getInstance(document.getElementById('shareModal')).hide();
+        alert(json.msg || '已发送共享邀请');
+      } else {
+        alert(json.msg || '共享失败');
+      }
+    }).catch(() => alert('请求失败，请重试')).finally(() => {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-send me-1"></i>发送邀请';
+    });
+  };
+
+  {% if current_user.is_admin %}
+  window.openMigrateModal = function(devJsonOrStr) {
+    const dev = typeof devJsonOrStr === 'string' ? JSON.parse(devJsonOrStr) : devJsonOrStr;
+    document.getElementById('migrateBindingId').value = dev.bindingId;
+    document.getElementById('migrateDeviceName').textContent = dev.name || '--';
+    document.getElementById('migrateCurrentUser').textContent =
+      dev.boundUser ? dev.boundUser.loginName : '--';
+    document.getElementById('keepDataCheck').checked = true;
+    const sel = document.getElementById('targetUserSelect');
+    sel.innerHTML = '<option value="">-- 选择目标账户 --</option>';
+    fetch('/api/admin/users/all').then(r => r.json()).then(json => {
+      if (!json.flag) return;
+      json.data.forEach(u => {
+        const opt = document.createElement('option');
+        opt.value = u.id;
+        opt.textContent = u.login_name + (u.real_name ? ' (' + u.real_name + ')' : '');
+        if (dev.boundUser && u.login_name === dev.boundUser.loginName) opt.disabled = true;
+        sel.appendChild(opt);
+      });
+    });
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('migrateModal')).show();
+  };
+
+  window.doMigrate = function() {
+    const bindingId = document.getElementById('migrateBindingId').value;
+    const targetUserId = parseInt(document.getElementById('targetUserSelect').value);
+    if (!targetUserId) { alert('请选择目标账户'); return; }
+    const btn = document.getElementById('confirmMigrateBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>处理中...';
+    apiPost('/api/admin/device_bindings/' + bindingId + '/migrate', {
+      targetUserId,
+      keepData: document.getElementById('keepDataCheck').checked,
+    }).then(json => {
+      if (json.flag) {
+        bootstrap.Modal.getInstance(document.getElementById('migrateModal')).hide();
+        alert(json.msg || '迁移成功');
+        refreshSoon();
+      } else {
+        alert(json.msg || '迁移失败');
+      }
+    }).catch(() => alert('请求失败，请重试')).finally(() => {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-arrow-left-right me-1"></i>确认迁移';
+    });
+  };
+  {% endif %}
+
+  window.openShareInvitationsModal = function() {
+    loadShareInvitations();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('shareInvitationsModal')).show();
+  };
+
+  function loadInviteCount() {
+    if (!inviteBadge) return;
+    fetch('/api/admin/share_invite_count')
+      .then(r => r.json())
+      .then(json => {
+        const count = json.flag ? (json.count || 0) : 0;
+        inviteBadge.textContent = count;
+        inviteBadge.classList.toggle('d-none', count <= 0);
+      })
+      .catch(() => {});
+  }
+  loadInviteCount();
+
+  function loadShareInvitations() {
+    fetch('/api/admin/share_invitations').then(r => r.json()).then(json => {
+      const tb = document.getElementById('inviteTableBody');
+      if (!json.flag || !json.data.length) {
+        tb.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">暂无邀请记录</td></tr>';
+        return;
+      }
+      tb.innerHTML = json.data.map(inv => {
+        const status = inv.status === 'pending' ? '<span class="badge bg-warning text-dark">待处理</span>'
+          : inv.status === 'accepted' ? '<span class="badge bg-success">已接受</span>'
+          : '<span class="badge bg-secondary">已拒绝</span>';
+        const actions = inv.status === 'pending'
+          ? '<button class="btn btn-sm btn-success me-1" onclick="acceptInvite(' + inv.inviteId + ')">接受</button>'
+            + '<button class="btn btn-sm btn-outline-secondary" onclick="rejectInvite(' + inv.inviteId + ')">拒绝</button>'
+          : '<span class="text-muted small">--</span>';
+        return '<tr><td>' + esc(inv.deviceName) + '</td><td><code>' + esc(inv.hardwareId || '--') + '</code></td>'
+          + '<td>' + esc(inv.fromLoginName) + '</td><td>' + status + '</td><td>' + esc(inv.time) + '</td><td>' + actions + '</td></tr>';
+      }).join('');
+    }).catch(() => {
+      document.getElementById('inviteTableBody').innerHTML =
+        '<tr><td colspan="6" class="text-center text-danger py-4">加载失败</td></tr>';
+    });
+  }
+
+  window.acceptInvite = function(inviteId) {
+    fetch('/api/admin/share_invite_accept/' + inviteId, { method: 'POST' })
+      .then(r => r.json()).then(json => { alert(json.msg || '已处理'); loadShareInvitations(); loadInviteCount(); refreshSoon(); });
+  };
+
+  window.rejectInvite = function(inviteId) {
+    if (!confirm('确认拒绝此分享邀请？')) return;
+    fetch('/api/admin/share_invite_reject/' + inviteId, { method: 'POST' })
+      .then(r => r.json()).then(json => { alert(json.msg || '已处理'); loadShareInvitations(); loadInviteCount(); });
+  };
+
+  window.openUnbindModal = function(bindingId, deviceName) {
+    currentBindingId = bindingId;
+    document.getElementById('unbindDeviceName').textContent = deviceName || '--';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('unbindModal')).show();
+  };
+
   // ─── Unbind ────────────────────────────────────────────────────────────────
   // 修改时间：2026-05-28  修改原因：监听看板支持解绑，提示历史数据清除
   window.doUnbind = function() {
@@ -595,7 +1051,9 @@
         btn.textContent = '确认解绑并清空数据';
         if (json.flag) {
           bootstrap.Modal.getInstance(document.getElementById('unbindModal')).hide();
-          bootstrap.Modal.getInstance(document.getElementById('detailModal')).hide();
+          const detailModal = bootstrap.Modal.getInstance(document.getElementById('detailModal'));
+          if (detailModal) detailModal.hide();
+          refreshSoon();
         } else {
           alert(json.msg || '解绑失败');
         }

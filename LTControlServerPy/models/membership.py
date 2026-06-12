@@ -117,10 +117,13 @@ class ActivationCard(BaseModel):
     disabled_by_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
     disabled_reason = db.Column(db.String(255), nullable=True)
     used_by_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    # 修改时间：2026-06-12  修改原因：恢复监听看板设备级激活，记录激活卡使用到哪台设备
+    used_by_device_id = db.Column(db.Integer, db.ForeignKey('devices.id'), nullable=True)
     used_at = db.Column(db.DateTime, nullable=True)
 
     category = db.relationship('ActivationCardCategory')
     used_by_user = db.relationship('User', foreign_keys=[used_by_user_id])
+    used_by_device = db.relationship('Device', foreign_keys=[used_by_device_id])
     disabled_by_user = db.relationship('User', foreign_keys=[disabled_by_user_id])
 
     @staticmethod
@@ -141,6 +144,8 @@ class MembershipRecord(BaseModel):
     __tablename__ = 'membership_records'
 
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    # 修改时间：2026-06-12  修改原因：同一会员记录表兼容用户会员和设备级激活审计
+    device_id = db.Column(db.Integer, db.ForeignKey('devices.id'), nullable=True, index=True)
     # card / payment / admin_grant
     activation_type = db.Column(db.String(20), nullable=False, default='card')
     duration_days = db.Column(db.Integer, nullable=False)
@@ -158,6 +163,7 @@ class MembershipRecord(BaseModel):
     note = db.Column(db.String(500), nullable=True)
 
     user = db.relationship('User', foreign_keys=[user_id])
+    device = db.relationship('Device')
     operator = db.relationship('User', foreign_keys=[operator_id])
     ref_card = db.relationship('ActivationCard')
     # 修改时间：2026-05-31  修改原因：激活记录页需展示充值渠道与金额，补充订单关联
@@ -168,8 +174,34 @@ class MembershipRecord(BaseModel):
         return {
             'card': '激活卡',
             'payment': '在线支付',
+            'free_grant': '免费续期',
             'admin_grant': '管理员授予',
         }.get(self.activation_type, self.activation_type)
+
+
+class DeviceMembership(BaseModel):
+    """设备当前激活状态（用于监听看板逐设备激活）。"""
+    __tablename__ = 'device_memberships'
+
+    device_id = db.Column(
+        db.Integer, db.ForeignKey('devices.id'), nullable=False, unique=True, index=True
+    )
+    expire_at = db.Column(db.DateTime, nullable=True)
+
+    device = db.relationship('Device')
+
+    @property
+    def is_active(self) -> bool:
+        if not self.expire_at:
+            return False
+        exp = self.expire_at
+        if exp.tzinfo is None:
+            exp = exp.replace(tzinfo=timezone.utc)
+        return exp > datetime.now(timezone.utc)
+
+    @property
+    def ever_activated(self) -> bool:
+        return self.expire_at is not None
 
 
 class UserMembership(BaseModel):
