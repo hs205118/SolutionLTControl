@@ -1,0 +1,196 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+APP_NAME="${APP_NAME:-ltcontrol}"
+REMOTE_HOST="${REMOTE_HOST:-8.136.101.9}"
+REMOTE_USER="${REMOTE_USER:-root}"
+REMOTE_DIR="${REMOTE_DIR:-/opt/ltcontrol}"
+SERVICE_NAME="${SERVICE_NAME:-ltcontrol}"
+APP_PORT="${APP_PORT:-6688}"
+PUBLIC_URL="${PUBLIC_URL:-http://${REMOTE_HOST}}"
+SSH_PORT="${SSH_PORT:-22}"
+SSH_OPTS="${SSH_OPTS:-}"
+DEPLOY_ENV_FILE="${DEPLOY_ENV_FILE:-}"
+SSH_PREFLIGHT="${SSH_PREFLIGHT:-1}"
+CURL_INSECURE="${CURL_INSECURE:-1}"
+
+STAMP="$(date +%Y%m%d_%H%M%S)"
+PACKAGE_NAME="${APP_NAME}_${STAMP}.tar.gz"
+LOCAL_PACKAGE="/tmp/${PACKAGE_NAME}"
+REMOTE_PACKAGE="/tmp/${PACKAGE_NAME}"
+
+log() {
+  printf '[%s] %s\n' "$(date '+%H:%M:%S')" "$*"
+}
+
+require_cmd() {
+  if ! command -v "$1" >/dev/null 2>&1; then
+    echo "缺少命令：$1" >&2
+    exit 1
+  fi
+}
+
+require_cmd tar
+require_cmd ssh
+require_cmd scp
+require_cmd curl
+
+if [[ -n "${DEPLOY_ENV_FILE}" && ! -f "${DEPLOY_ENV_FILE}" ]]; then
+  echo "DEPLOY_ENV_FILE 指向的文件不存在：${DEPLOY_ENV_FILE}" >&2
+  exit 1
+fi
+
+if [[ "${SSH_PREFLIGHT}" == "1" ]]; then
+  log "检查 SSH 免密连接：${REMOTE_USER}@${REMOTE_HOST}"
+  if ! ssh -p "${SSH_PORT}" ${SSH_OPTS} -o BatchMode=yes -o ConnectTimeout=10 "${REMOTE_USER}@${REMOTE_HOST}" "true" >/dev/null 2>&1; then
+    cat >&2 <<EOF
+无法通过 SSH 免密连接到 ${REMOTE_USER}@${REMOTE_HOST}。
+
+处理方式：
+1. 推荐配置 SSH key 后重试：
+   ssh-copy-id -p ${SSH_PORT} ${REMOTE_USER}@${REMOTE_HOST}
+
+2. 如果需要指定私钥：
+   SSH_OPTS="-i ~/.ssh/你的私钥文件" $0
+
+3. 如果你想用密码交互登录：
+   SSH_PREFLIGHT=0 $0
+
+EOF
+    exit 1
+  fi
+fi
+
+log "本地项目目录：${PROJECT_DIR}"
+log "开始打包：${LOCAL_PACKAGE}"
+tar -czf "${LOCAL_PACKAGE}" \
+  -C "${PROJECT_DIR}" \
+  --exclude='./venv' \
+  --exclude='./.env' \
+  --exclude='./logs' \
+  --exclude='./uploads' \
+  --exclude='./error_logs' \
+  --exclude='./.pytest_cache' \
+  --exclude='./__pycache__' \
+  --exclude='*/__pycache__' \
+  --exclude='./.DS_Store' \
+  --exclude='*.pyc' \
+  .
+
+log "上传代码包到 ${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_PACKAGE}"
+scp -P "${SSH_PORT}" ${SSH_OPTS} "${LOCAL_PACKAGE}" "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_PACKAGE}"
+
+if [[ -n "${DEPLOY_ENV_FILE}" ]]; then
+  log "上传环境变量文件到服务器临时目录"
+  scp -P "${SSH_PORT}" ${SSH_OPTS} "${DEPLOY_ENV_FILE}" "${REMOTE_USER}@${REMOTE_HOST}:/tmp/${APP_NAME}_${STAMP}.env"
+fi
+
+log "连接服务器并部署"
+ssh -p "${SSH_PORT}" ${SSH_OPTS} "${REMOTE_USER}@${REMOTE_HOST}" \
+  "REMOTE_PACKAGE='${REMOTE_PACKAGE}' REMOTE_DIR='${REMOTE_DIR}' SERVICE_NAME='${SERVICE_NAME}' APP_PORT='${APP_PORT}' APP_NAME='${APP_NAME}' STAMP='${STAMP}' HAS_ENV_FILE='$(if [[ -n "${DEPLOY_ENV_FILE}" ]]; then echo 1; else echo 0; fi)' bash -s" <<'REMOTE_SCRIPT'
+set -euo pipefail
+
+log() {
+  printf '[remote %s] %s\n' "$(date '+%H:%M:%S')" "$*"
+}
+
+command -v python3 >/dev/null 2>&1 || { echo "服务器缺少 python3"; exit 1; }
+command -v systemctl >/dev/null 2>&1 || { echo "服务器缺少 systemctl"; exit 1; }
+
+TMP_DIR="/tmp/${APP_NAME}_extract_${STAMP}"
+ENV_TMP="/tmp/${APP_NAME}_${STAMP}.env"
+
+log "准备目录 ${REMOTE_DIR}"
+mkdir -p "${REMOTE_DIR}" "${REMOTE_DIR}/logs" "${REMOTE_DIR}/uploads" "${REMOTE_DIR}/error_logs" "${REMOTE_DIR}/deploy_backups"
+rm -rf "${TMP_DIR}"
+mkdir -p "${TMP_DIR}"
+
+log "解压代码包"
+tar -xzf "${REMOTE_PACKAGE}" -C "${TMP_DIR}"
+
+if [[ "${HAS_ENV_FILE}" == "1" ]]; then
+  log "使用本次上传的 .env 覆盖服务器配置"
+  cp "${ENV_TMP}" "${REMOTE_DIR}/.env"
+elif [[ ! -f "${REMOTE_DIR}/.env" ]]; then
+  echo "服务器 ${REMOTE_DIR}/.env 不存在。请先创建 .env，或执行脚本时设置 DEPLOY_ENV_FILE=/path/to/.env。" >&2
+  exit 1
+else
+  log "保留服务器现有 .env"
+fi
+
+if [[ -d "${REMOTE_DIR}" && -n "$(find "${REMOTE_DIR}" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+  BACKUP_DIR="${REMOTE_DIR}/deploy_backups/${STAMP}"
+  mkdir -p "${BACKUP_DIR}"
+  find "${REMOTE_DIR}" -mindepth 1 -maxdepth 1 \
+    ! -name '.env' \
+    ! -name 'venv' \
+    ! -name 'logs' \
+    ! -name 'uploads' \
+    ! -name 'error_logs' \
+    ! -name 'deploy_backups' \
+    -exec mv {} "${BACKUP_DIR}/" \;
+fi
+
+log "发布新代码"
+cp -a "${TMP_DIR}/." "${REMOTE_DIR}/"
+
+log "创建/更新 Python 虚拟环境"
+if [[ ! -x "${REMOTE_DIR}/venv/bin/python" ]]; then
+  python3 -m venv "${REMOTE_DIR}/venv"
+fi
+"${REMOTE_DIR}/venv/bin/python" -m pip install --upgrade pip
+"${REMOTE_DIR}/venv/bin/pip" install -r "${REMOTE_DIR}/requirements.txt"
+
+log "写入 systemd 服务文件"
+cat > "/etc/systemd/system/${SERVICE_NAME}.service" <<EOF
+[Unit]
+Description=LTControl Server
+After=network.target mysql.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=${REMOTE_DIR}
+Environment=PATH=${REMOTE_DIR}/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+ExecStart=${REMOTE_DIR}/venv/bin/gunicorn --bind 0.0.0.0:${APP_PORT} --workers 4 --timeout 120 --access-logfile ${REMOTE_DIR}/logs/access.log --error-logfile ${REMOTE_DIR}/logs/gunicorn_error.log run:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+log "重启服务 ${SERVICE_NAME}"
+systemctl daemon-reload
+systemctl enable "${SERVICE_NAME}"
+systemctl restart "${SERVICE_NAME}"
+sleep 3
+systemctl --no-pager --full status "${SERVICE_NAME}" | sed -n '1,18p'
+systemctl is-active --quiet "${SERVICE_NAME}"
+
+log "服务器本机验证接口"
+curl -fsS "http://127.0.0.1:${APP_PORT}/api/verifyServer/verify"
+printf '\n'
+
+rm -rf "${TMP_DIR}" "${REMOTE_PACKAGE}"
+if [[ "${HAS_ENV_FILE}" == "1" ]]; then
+  rm -f "${ENV_TMP}"
+fi
+log "部署完成"
+REMOTE_SCRIPT
+
+log "Mac 本机访问公网地址验证：${PUBLIC_URL}/api/verifyServer/verify"
+CURL_TLS_ARGS=()
+if [[ "${CURL_INSECURE}" == "1" ]]; then
+  CURL_TLS_ARGS=(-k)
+fi
+VERIFY_RESPONSE="$(curl "${CURL_TLS_ARGS[@]}" -fsSL "${PUBLIC_URL%/}/api/verifyServer/verify")"
+printf '%s\n' "${VERIFY_RESPONSE}"
+if [[ "${VERIFY_RESPONSE}" != *"VerifyPass"* ]]; then
+  echo "公网验证接口未返回 VerifyPass，请检查 PUBLIC_URL、Nginx 或服务状态。" >&2
+  exit 1
+fi
+
+log "完成"

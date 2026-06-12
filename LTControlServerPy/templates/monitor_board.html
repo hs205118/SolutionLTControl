@@ -5,7 +5,7 @@
 {% block extra_css %}
 {# 修改时间：2026-05-31  修改原因：先输出父模板样式，避免在style标签内嵌style导致CSS文本外泄到页面 #}
 {{ super() }}
-{# 修改时间：2026-06-02  修改原因：以3秒倒计时轮询替代SSE，降低服务器长连接开销，增加圈圈倒计时动画 #}
+{# 修改时间：2026-06-11  修改原因：监听看板保持3秒刷新节奏，增加动态倒计时并配合后端短缓存降负载 #}
 <style>
   #boardToolbar { gap: .5rem; }
   #boardToolbar .btn-group .btn { font-size: .8rem; }
@@ -54,7 +54,7 @@
   <span class="ms-auto text-muted small d-flex align-items-center gap-1">
     <i class="bi bi-clock me-1"></i><span id="serverTime">--</span>
     &nbsp;
-    {# 修改时间：2026-06-02  修改原因：SSE 改为3秒轮询倒计时，圈圈显示剩余秒数 #}
+    {# 修改时间：2026-06-11  修改原因：明确展示3秒自动刷新状态，避免误认为连接时长 #}
     <span id="connStatus" title="3秒自动刷新" class="d-flex align-items-center gap-1">
       <span class="cd-ring-wrap">
         <svg width="22" height="22" viewBox="0 0 24 24" style="transform:rotate(-90deg);">
@@ -261,13 +261,15 @@
   const tBadge   = document.getElementById('totalBadge');
   const onBadge  = document.getElementById('onlineBadge');
   const offBadge = document.getElementById('offlineBadge');
-  // 修改时间：2026-06-02  修改原因：3秒轮询倒计时变量替代SSE引用
+  // 修改时间：2026-06-11  修改原因：3秒真实时间倒计时，页签隐藏时暂停请求，避免后台刷新拖慢浏览器和数据库
   const POLL_SECS = 3;
+  const POLL_MS = POLL_SECS * 1000;
   const CIRC = 59.69;  // 2 * π * 9.5
   const ringFill = document.getElementById('countRingFill');
   const countText = document.getElementById('countText');
-  let countdown = POLL_SECS;
+  let nextFetchAt = Date.now() + POLL_MS;
   let isFetching = false;
+  let hasLoadedOnce = false;
 
   function fmt(iso) {
     if (!iso) return '--';
@@ -329,7 +331,7 @@
     }).join('');
   }
 
-  // 修改时间：2026-06-02  修改原因：以3秒轮询+倒计时圈圈替代SSE，减少服务器长连接压力
+  // 修改时间：2026-06-11  修改原因：3秒看板快照刷新；服务端会复用短缓存，避免每个页签重复打数据库
   function renderPayload(payload) {
     allDevices = payload.devices || [];
     stEl.textContent = new Date(payload.serverTime).toLocaleTimeString('zh-CN');
@@ -337,16 +339,16 @@
     if (currentDeviceId) refreshLiveCard(allDevices);
   }
 
-  function setRing(sec, fetching) {
-    const fraction = Math.max(0, Math.min(1, sec / POLL_SECS));
+  function setRing(remainingMs, fetching) {
+    const fraction = Math.max(0, Math.min(1, remainingMs / POLL_MS));
     ringFill.style.strokeDashoffset = CIRC * (1 - fraction);
-    countText.textContent = fetching ? '↻' : (sec > 0 ? sec : '0');
+    countText.textContent = fetching ? '↻' : String(Math.ceil(remainingMs / 1000));
     countText.style.color = fetching ? '#0d6efd' : '#198754';
     ringFill.style.stroke  = fetching ? '#0d6efd' : '#198754';
   }
 
   function doFetch() {
-    if (isFetching) return;
+    if (isFetching || document.hidden) return;
     isFetching = true;
     setRing(0, true);
     fetch('/api/admin/monitor_snapshot')
@@ -359,21 +361,32 @@
       })
       .finally(() => {
         isFetching = false;
-        countdown = POLL_SECS;
-        setRing(countdown, false);
+        hasLoadedOnce = true;
+        nextFetchAt = Date.now() + POLL_MS;
+        setRing(POLL_MS, false);
       });
   }
 
-  // 立即加载一次
-  doFetch();
-
-  // 每秒倒计时，到0时触发刷新
-  setInterval(() => {
+  function tickCountdown() {
+    if (document.hidden) return;
+    if (!hasLoadedOnce && !isFetching) {
+      doFetch();
+      return;
+    }
     if (isFetching) return;
-    countdown = Math.max(0, countdown - 1);
-    setRing(countdown, false);
-    if (countdown <= 0) doFetch();
-  }, 1000);
+    const remainingMs = Math.max(0, nextFetchAt - Date.now());
+    setRing(remainingMs, false);
+    if (remainingMs <= 0) doFetch();
+  }
+
+  doFetch();
+  setInterval(tickCountdown, 100);
+
+  document.addEventListener('visibilitychange', function() {
+    if (document.hidden) return;
+    nextFetchAt = Date.now();
+    tickCountdown();
+  });
 
   {% if embed_mode %}
   // 修改时间：2026-06-01  修改原因：内嵌宿主中禁止跳转系统浏览器，所有链接改为当前 WebView 内部导航
