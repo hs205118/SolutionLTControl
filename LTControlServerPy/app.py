@@ -113,6 +113,25 @@ def _migrate_schema(app):
                         )
                 app.logger.info('Schema migrated: devices.local_device_id added')
 
+            binding_cols = _get_cols('device_bindings')
+            if 'device_bindings' in table_names:
+                # 修改时间：2026-06-12  修改原因：旧库缺少设备权限列会导致监听看板绑定中转设备时插入失败
+                bool_type = 'BOOLEAN' if dialect == 'sqlite' else 'TINYINT(1)'
+                if 'binding_source' not in binding_cols:
+                    _exec("ALTER TABLE device_bindings ADD COLUMN binding_source VARCHAR(20) NOT NULL DEFAULT 'manual'")
+                if 'is_owner' not in binding_cols:
+                    _exec(f"ALTER TABLE device_bindings ADD COLUMN is_owner {bool_type} NOT NULL DEFAULT 1")
+                if 'can_view' not in binding_cols:
+                    _exec(f"ALTER TABLE device_bindings ADD COLUMN can_view {bool_type} NOT NULL DEFAULT 1")
+                if 'can_measure' not in binding_cols:
+                    _exec(f"ALTER TABLE device_bindings ADD COLUMN can_measure {bool_type} NOT NULL DEFAULT 1")
+                if 'can_delete' not in binding_cols:
+                    _exec(f"ALTER TABLE device_bindings ADD COLUMN can_delete {bool_type} NOT NULL DEFAULT 0")
+                if 'can_download' not in binding_cols:
+                    _exec(f"ALTER TABLE device_bindings ADD COLUMN can_download {bool_type} NOT NULL DEFAULT 1")
+                if 'expires_at' not in binding_cols:
+                    _exec("ALTER TABLE device_bindings ADD COLUMN expires_at DATETIME")
+
             cat_cols = _get_cols('activation_card_categories')
             if 'activation_card_categories' in table_names:
                 if 'duration_value' not in cat_cols:
