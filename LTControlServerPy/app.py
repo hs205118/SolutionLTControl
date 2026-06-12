@@ -203,6 +203,9 @@ def _migrate_schema(app, strict=False):
 
             membership_record_cols = _get_cols('membership_records')
             if 'membership_records' in table_names:
+                # 修改时间：2026-06-12  修改原因：旧库缺少支付订单关联列会导致新增会员记录插入失败
+                if 'ref_order_id' not in membership_record_cols:
+                    _exec("ALTER TABLE membership_records ADD COLUMN ref_order_id INTEGER")
                 if 'device_id' not in membership_record_cols:
                     _exec("ALTER TABLE membership_records ADD COLUMN device_id INTEGER")
 
