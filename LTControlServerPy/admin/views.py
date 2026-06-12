@@ -7,8 +7,11 @@ import hashlib
 import hmac
 import secrets
 import re
+import threading
+import time
 from decimal import Decimal
 from datetime import datetime, timedelta, timezone
+from sqlalchemy import and_
 from flask import (
     Blueprint, render_template, request, redirect, url_for, flash,
     jsonify, send_file, current_app, session,
@@ -28,7 +31,7 @@ from models.membership import (
     ActivationCard, MembershipRecord, UserMembership,
 )
 from billing.crypto import encrypt_sensitive_text
-from dashboard.realtime import get_admin_revision, wait_for_admin_update
+from dashboard.realtime import get_admin_revision, get_user_revision, wait_for_admin_update
 from utils import md5_hash, generate_jwt
 
 
@@ -100,6 +103,11 @@ def _build_signed_card_code(category: ActivationCardCategory) -> str:
 admin_bp = Blueprint('admin', __name__, template_folder='../templates')
 
 login_manager_cfg = None
+
+
+_MONITOR_SNAPSHOT_CACHE_TTL_SEC = 2.8
+_monitor_snapshot_cache_lock = threading.Lock()
+_monitor_snapshot_cache: dict[tuple[str, int], dict] = {}
 
 
 @admin_bp.record_once
@@ -1190,51 +1198,90 @@ def monitor_board_page():
     return render_template('monitor_board.html', embed_mode=embed_mode)
 
 
-# 修改时间：2026-06-01  修改原因：提取监听看板 payload 构建，供 SSE 与聚焦补拉快照共用
+# 修改时间：2026-06-11  修改原因：监听看板使用3秒短缓存与批量查询，避免多个页签高频刷新压垮数据库
 def _build_monitor_payload(user_id: int, is_admin: bool) -> dict:
-    from models.device import DeviceBinding, DeviceStreamMeta, RelayIngressRecord
-    from gateway_ingest.parser import parse_measurement
+    from models.device import Device, DeviceBinding, DeviceStreamMeta
+    from models.measurement import MeasurementData
 
     db.session.expire_all()
     now = datetime.now(timezone.utc)
+    cache_key = ('admin', 0) if is_admin else ('user', int(user_id))
+    revision = get_admin_revision() if is_admin else get_user_revision(user_id)
+    now_mono = time.monotonic()
+    with _monitor_snapshot_cache_lock:
+        cached = _monitor_snapshot_cache.get(cache_key)
+        if cached:
+            age = now_mono - cached['created_mono']
+            if age < _MONITOR_SNAPSHOT_CACHE_TTL_SEC and cached['revision'] == revision:
+                payload = dict(cached['payload'])
+                payload['serverTime'] = now.isoformat()
+                return payload
+
+    query = (
+        db.session.query(DeviceBinding, Device, User)
+        .join(Device, DeviceBinding.device_id == Device.id)
+        .join(User, DeviceBinding.user_id == User.id)
+        .filter(DeviceBinding.is_deleted == False)
+        .filter(Device.is_deleted == False)
+        .filter(User.is_deleted == False)
+    )
     if is_admin:
-        bindings = DeviceBinding.query.filter_by(is_deleted=False).all()
+        rows = query.all()
     else:
-        bindings = DeviceBinding.query.filter_by(user_id=user_id, is_deleted=False).all()
+        rows = query.filter(DeviceBinding.user_id == user_id).all()
+
+    device_ids = [device.id for _binding, device, _user in rows]
+    stream_meta_by_device = {}
+    latest_measurement_by_device = {}
+    if device_ids:
+        stream_meta_by_device = {
+            meta.device_id: meta
+            for meta in DeviceStreamMeta.query
+            .filter(DeviceStreamMeta.device_id.in_(device_ids), DeviceStreamMeta.is_deleted == False)
+            .all()
+        }
+        latest_time_subq = (
+            db.session.query(
+                MeasurementData.device_id.label('device_id'),
+                db.func.max(MeasurementData.measured_at).label('latest_time'),
+            )
+            .filter(MeasurementData.device_id.in_(device_ids), MeasurementData.is_deleted == False)
+            .group_by(MeasurementData.device_id)
+            .subquery()
+        )
+        latest_measurements = (
+            db.session.query(MeasurementData)
+            .join(
+                latest_time_subq,
+                and_(
+                    MeasurementData.device_id == latest_time_subq.c.device_id,
+                    MeasurementData.measured_at == latest_time_subq.c.latest_time,
+                )
+            )
+            .filter(MeasurementData.is_deleted == False)
+            .all()
+        )
+        for measurement in latest_measurements:
+            latest_measurement_by_device[measurement.device_id] = measurement
 
     devices_data = []
-    for binding in bindings:
-        device = binding.device
-        if not device or device.is_deleted:
-            continue
-        stream_meta = DeviceStreamMeta.query.filter_by(device_id=device.id, is_deleted=False).first()
-        latest_record = (
-            RelayIngressRecord.query
-            .filter_by(device_id=device.id, is_deleted=False)
-            .order_by(RelayIngressRecord.recv_time.desc())
-            .first()
-        )
-        show_value = None
+    for binding, device, user in rows:
+        stream_meta = stream_meta_by_device.get(device.id)
+        latest_measurement = latest_measurement_by_device.get(device.id)
+        show_value = latest_measurement.show_value if latest_measurement else None
         last_data_time = stream_meta.last_data_time if stream_meta else None
-        if latest_record:
-            if not last_data_time:
-                last_data_time = latest_record.recv_time
-            if latest_record.parse_ok and latest_record.payload_hex:
-                try:
-                    m, _ = parse_measurement(latest_record.payload_hex)
-                    if m:
-                        show_value = m.show_value
-                except Exception:
-                    pass
         if last_data_time and last_data_time.tzinfo is None:
             last_data_time = last_data_time.replace(tzinfo=timezone.utc)
+        latest_measurement_time = latest_measurement.measured_at if latest_measurement else None
+        if latest_measurement_time and latest_measurement_time.tzinfo is None:
+            latest_measurement_time = latest_measurement_time.replace(tzinfo=timezone.utc)
+        if latest_measurement_time and (not last_data_time or latest_measurement_time > last_data_time):
+            last_data_time = latest_measurement_time
         is_online = bool(last_data_time and (now - last_data_time).total_seconds() < 60)
 
         user_info = None
         if is_admin:
-            u = binding.user
-            if u:
-                user_info = {'loginName': u.login_name, 'realName': u.real_name or u.login_name}
+            user_info = {'loginName': user.login_name, 'realName': user.real_name or user.login_name}
 
         devices_data.append({
             'deviceId': device.id,
@@ -1251,11 +1298,18 @@ def _build_monitor_payload(user_id: int, is_admin: bool) -> dict:
             'boundUser': user_info,
         })
 
-    return {
+    payload = {
         'devices': devices_data,
         'serverTime': now.isoformat(),
         'isAdmin': is_admin,
     }
+    with _monitor_snapshot_cache_lock:
+        _monitor_snapshot_cache[cache_key] = {
+            'created_mono': now_mono,
+            'revision': revision,
+            'payload': payload,
+        }
+    return payload
 
 
 @admin_bp.route('/api/admin/monitor_snapshot')

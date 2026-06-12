@@ -15,6 +15,11 @@ def _auth_header(token: str) -> dict:
     return {'Authorization': f'Bearer {token}'}
 
 
+def _admin_login(client):
+    r = client.post('/login', data={'login_name': 'admin', 'password': 'admin123'}, follow_redirects=False)
+    assert r.status_code in (302, 303), f'admin login failed, got {r.status_code}'
+
+
 class TestDashboardLatest:
     """GET /api/dashboard/latest"""
 
@@ -147,6 +152,28 @@ class TestDashboardWpfPage:
         r = client.get(f'/api/dashboard/wpf?token={token}', follow_redirects=False)
         assert r.status_code in (301, 302)
         assert '/monitor_board?embed=1' in r.headers['Location']
+
+
+class TestMonitorBoardRefresh:
+    """Admin monitor board 3-second refresh shell."""
+
+    def test_monitor_board_contains_3_second_countdown(self, client):
+        _admin_login(client)
+        r = client.get('/monitor_board')
+        assert r.status_code == 200
+        body = r.data.decode('utf-8')
+        assert '3秒刷新' in body
+        assert 'const POLL_SECS = 3' in body
+        assert 'setInterval(tickCountdown, 100)' in body
+
+    def test_monitor_snapshot_returns_payload(self, client):
+        _admin_login(client)
+        r = client.get('/api/admin/monitor_snapshot')
+        assert r.status_code == 200
+        data = r.get_json()
+        assert data['flag']
+        assert 'devices' in data['data']
+        assert 'serverTime' in data['data']
 
 
 class TestDashboardStreams:
