@@ -163,6 +163,9 @@ class TestMonitorBoardRefresh:
         assert r.status_code == 200
         body = r.data.decode('utf-8')
         assert '3秒刷新' in body
+        assert '绑定新设备' in body
+        assert '共享选中设备' in body
+        assert 'device_share_batch' in body
         assert 'const POLL_SECS = 3' in body
         assert 'setInterval(tickCountdown, 100)' in body
 

@@ -316,7 +316,17 @@ SSH_PREFLIGHT=0 LTControlServerPy/tools/deploy_from_mac.sh
 ssh-copy-id -p 22 root@8.136.101.9
 ```
 
-### 6. 公网 HTTPS 证书校验
+### 6. 运行时传入服务器密码
+
+如果 Mac 已安装 `sshpass`，也可以运行时传入密码完成非交互部署：
+
+```bash
+SSH_PASSWORD='你的服务器密码' LTControlServerPy/tools/deploy_from_mac.sh
+```
+
+不要把服务器密码直接写进脚本文件，避免密码进入仓库、备份或提交历史。
+
+### 7. 公网 HTTPS 证书校验
 
 当前示例使用 IP 访问，服务器可能会从 HTTP 跳转到 HTTPS，但 HTTPS 证书通常不是签给 IP 的。脚本默认 `CURL_INSECURE=1`，会在最后公网验证时允许这种情况。
 
@@ -326,7 +336,7 @@ ssh-copy-id -p 22 root@8.136.101.9
 CURL_INSECURE=0 PUBLIC_URL=https://你的域名 LTControlServerPy/tools/deploy_from_mac.sh
 ```
 
-### 7. 首次部署时上传 `.env`
+### 8. 首次部署时上传 `.env`
 
 默认脚本不会上传本地 `.env`。如果是新服务器，服务器上还没有 `/opt/ltcontrol/.env`，可以准备一个生产环境 env 文件，例如：
 

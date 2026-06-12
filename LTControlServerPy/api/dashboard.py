@@ -386,24 +386,24 @@ def dashboard_user_center_page():
   return redirect(url_for('admin.membership_user_center', embed=1))
 
 
-# 修改时间：2026-06-03  修改原因：WPF 内嵌设备管理页 token 桥接入口
+# 修改时间：2026-06-12  修改原因：WPF 内嵌设备管理页已合并到监听看板，旧桥接入口跳转到统一看板
 @dashboard_bp.route('/wpf-device-bindings', methods=['GET'])
 def dashboard_wpf_device_bindings_page():
     token = request.args.get('token', '').strip()
     _, auth_error = _authenticate_wpf_embed_token(token)
     if auth_error:
         return _wpf_embed_auth_error_response(auth_error)
-    return redirect(url_for('admin.device_bindings_page', embed=1))
+    return redirect(url_for('admin.monitor_board_page', embed=1))
 
 
-# 修改时间：2026-06-03  修改原因：WPF 内嵌共享邀请页 token 桥接入口
+# 修改时间：2026-06-12  修改原因：WPF 内嵌共享邀请页已合并到监听看板，旧桥接入口跳转到统一看板
 @dashboard_bp.route('/wpf-share-invitations', methods=['GET'])
 def dashboard_wpf_share_invitations_page():
     token = request.args.get('token', '').strip()
     _, auth_error = _authenticate_wpf_embed_token(token)
     if auth_error:
         return _wpf_embed_auth_error_response(auth_error)
-    return redirect(url_for('admin.share_invitations_page', embed=1))
+    return redirect(url_for('admin.monitor_board_page', embed=1))
 
 # 修改时间：2026-06-01  修改原因：恢复被损坏的 WPF 看板路由装饰器，确保 /api/dashboard/wpf 正常注册
 @dashboard_bp.route('/wpf', methods=['GET'])
@@ -963,4 +963,3 @@ def user_stream():
             'Connection': 'keep-alive',
         },
     )
-

@@ -12,6 +12,7 @@ APP_PORT="${APP_PORT:-6688}"
 PUBLIC_URL="${PUBLIC_URL:-http://${REMOTE_HOST}}"
 SSH_PORT="${SSH_PORT:-22}"
 SSH_OPTS="${SSH_OPTS:-}"
+SSH_PASSWORD="${SSH_PASSWORD:-}"
 DEPLOY_ENV_FILE="${DEPLOY_ENV_FILE:-}"
 SSH_PREFLIGHT="${SSH_PREFLIGHT:-1}"
 CURL_INSECURE="${CURL_INSECURE:-1}"
@@ -36,6 +37,10 @@ require_cmd tar
 require_cmd ssh
 require_cmd scp
 require_cmd curl
+if [[ -n "${SSH_PASSWORD}" ]]; then
+  require_cmd sshpass
+  export SSHPASS="${SSH_PASSWORD}"
+fi
 
 if [[ -n "${DEPLOY_ENV_FILE}" && ! -f "${DEPLOY_ENV_FILE}" ]]; then
   echo "DEPLOY_ENV_FILE 指向的文件不存在：${DEPLOY_ENV_FILE}" >&2
@@ -43,8 +48,13 @@ if [[ -n "${DEPLOY_ENV_FILE}" && ! -f "${DEPLOY_ENV_FILE}" ]]; then
 fi
 
 if [[ "${SSH_PREFLIGHT}" == "1" ]]; then
-  log "检查 SSH 免密连接：${REMOTE_USER}@${REMOTE_HOST}"
-  if ! ssh -p "${SSH_PORT}" ${SSH_OPTS} -o BatchMode=yes -o ConnectTimeout=10 "${REMOTE_USER}@${REMOTE_HOST}" "true" >/dev/null 2>&1; then
+  log "检查 SSH 连接：${REMOTE_USER}@${REMOTE_HOST}"
+  if [[ -n "${SSH_PASSWORD}" ]]; then
+    PREFLIGHT_CMD=(sshpass -e ssh -p "${SSH_PORT}" -o ConnectTimeout=10)
+  else
+    PREFLIGHT_CMD=(ssh -p "${SSH_PORT}" -o BatchMode=yes -o ConnectTimeout=10)
+  fi
+  if ! "${PREFLIGHT_CMD[@]}" ${SSH_OPTS} "${REMOTE_USER}@${REMOTE_HOST}" "true" >/dev/null 2>&1; then
     cat >&2 <<EOF
 无法通过 SSH 免密连接到 ${REMOTE_USER}@${REMOTE_HOST}。
 
@@ -58,6 +68,9 @@ if [[ "${SSH_PREFLIGHT}" == "1" ]]; then
 3. 如果你想用密码交互登录：
    SSH_PREFLIGHT=0 $0
 
+4. 如果你想运行时传入密码：
+   SSH_PASSWORD="你的服务器密码" $0
+
 EOF
     exit 1
   fi
@@ -65,7 +78,7 @@ fi
 
 log "本地项目目录：${PROJECT_DIR}"
 log "开始打包：${LOCAL_PACKAGE}"
-tar -czf "${LOCAL_PACKAGE}" \
+COPYFILE_DISABLE=1 tar --format ustar -czf "${LOCAL_PACKAGE}" \
   -C "${PROJECT_DIR}" \
   --exclude='./venv' \
   --exclude='./.env' \
@@ -76,19 +89,33 @@ tar -czf "${LOCAL_PACKAGE}" \
   --exclude='./__pycache__' \
   --exclude='*/__pycache__' \
   --exclude='./.DS_Store' \
+  --exclude='._*' \
   --exclude='*.pyc' \
   .
 
 log "上传代码包到 ${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_PACKAGE}"
-scp -P "${SSH_PORT}" ${SSH_OPTS} "${LOCAL_PACKAGE}" "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_PACKAGE}"
+if [[ -n "${SSH_PASSWORD}" ]]; then
+  sshpass -e scp -P "${SSH_PORT}" ${SSH_OPTS} "${LOCAL_PACKAGE}" "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_PACKAGE}"
+else
+  scp -P "${SSH_PORT}" ${SSH_OPTS} "${LOCAL_PACKAGE}" "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_PACKAGE}"
+fi
 
 if [[ -n "${DEPLOY_ENV_FILE}" ]]; then
   log "上传环境变量文件到服务器临时目录"
-  scp -P "${SSH_PORT}" ${SSH_OPTS} "${DEPLOY_ENV_FILE}" "${REMOTE_USER}@${REMOTE_HOST}:/tmp/${APP_NAME}_${STAMP}.env"
+  if [[ -n "${SSH_PASSWORD}" ]]; then
+    sshpass -e scp -P "${SSH_PORT}" ${SSH_OPTS} "${DEPLOY_ENV_FILE}" "${REMOTE_USER}@${REMOTE_HOST}:/tmp/${APP_NAME}_${STAMP}.env"
+  else
+    scp -P "${SSH_PORT}" ${SSH_OPTS} "${DEPLOY_ENV_FILE}" "${REMOTE_USER}@${REMOTE_HOST}:/tmp/${APP_NAME}_${STAMP}.env"
+  fi
 fi
 
 log "连接服务器并部署"
-ssh -p "${SSH_PORT}" ${SSH_OPTS} "${REMOTE_USER}@${REMOTE_HOST}" \
+if [[ -n "${SSH_PASSWORD}" ]]; then
+  SSH_RUN=(sshpass -e ssh -p "${SSH_PORT}")
+else
+  SSH_RUN=(ssh -p "${SSH_PORT}")
+fi
+"${SSH_RUN[@]}" ${SSH_OPTS} "${REMOTE_USER}@${REMOTE_HOST}" \
   "REMOTE_PACKAGE='${REMOTE_PACKAGE}' REMOTE_DIR='${REMOTE_DIR}' SERVICE_NAME='${SERVICE_NAME}' APP_PORT='${APP_PORT}' APP_NAME='${APP_NAME}' STAMP='${STAMP}' HAS_ENV_FILE='$(if [[ -n "${DEPLOY_ENV_FILE}" ]]; then echo 1; else echo 0; fi)' bash -s" <<'REMOTE_SCRIPT'
 set -euo pipefail
 

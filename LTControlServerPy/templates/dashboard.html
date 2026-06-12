@@ -74,17 +74,10 @@
         <span data-zh="用户数据" data-en="User Data">用户数据</span><i class="bi bi-chevron-down toggle-icon"></i>
     </button>
     <div class="collapse nav-group-content" id="nav-userdata">
-        <!-- 修改时间：2026-05-31  修改原因：普通用户会员激活与支付功能并入现有左侧菜单管理体系 -->
-        <a class="nav-link" href="{{ url_for('admin.membership_user_center') }}"><i class="bi bi-stars"></i> <span data-zh="会员中心" data-en="Membership Center">会员中心</span></a>
         <a class="nav-link" href="{{ url_for('admin.collection_records_page') }}"><i class="bi bi-database"></i> <span data-zh="采集记录" data-en="Collection Records">采集记录</span></a>
         <a class="nav-link" href="{{ url_for('admin.inspection_records_page') }}"><i class="bi bi-clipboard-check"></i> <span data-zh="巡检记录" data-en="Inspection Records">巡检记录</span></a>
-        <!-- 修改时间：2026-05-28  修改原因：设备管理对所有用户开放；新增共享邀请入口 -->
+        <!-- 修改时间：2026-06-12  修改原因：设备管理与共享邀请已并入监听看板，侧边栏仅保留统一入口 -->
         <a class="nav-link" href="{{ url_for('admin.monitor_board_page') }}"><i class="bi bi-broadcast"></i> <span data-zh="监听看板" data-en="Live Board">监听看板</span></a>
-        <a class="nav-link" href="{{ url_for('admin.device_bindings_page') }}"><i class="bi bi-hdd-network"></i> <span data-zh="设备管理" data-en="Device Management">设备管理</span></a>
-        <a class="nav-link" href="{{ url_for('admin.share_invitations_page') }}" id="shareInviteLink">
-          <i class="bi bi-envelope"></i> <span data-zh="共享邀请" data-en="Share Invitations">共享邀请</span>
-          <span class="badge bg-danger ms-1 d-none" id="inviteBadge">0</span>
-        </a>
     </div>
 </div>
 <div class="main">
@@ -183,25 +176,5 @@ function applyLang(l) {
     }
 })();
 
-// 修改时间：2026-05-28  修改原因：侧边栏显示待处理共享邀请数量徽章
-(function pollInviteBadge() {
-    function refresh() {
-        fetch('/api/admin/share_invite_count')
-            .then(r => r.json())
-            .then(json => {
-                const badge = document.getElementById('inviteBadge');
-                if (!badge) return;
-                if (json.count > 0) {
-                    badge.textContent = json.count;
-                    badge.classList.remove('d-none');
-                } else {
-                    badge.classList.add('d-none');
-                }
-            })
-            .catch(() => {});
-    }
-    refresh();
-    setInterval(refresh, 30000);
-})();
 </script>
 {% endblock %}
