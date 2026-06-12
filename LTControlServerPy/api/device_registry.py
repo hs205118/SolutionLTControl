@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from flask import Blueprint, request, jsonify, g
+from flask import Blueprint, request, jsonify, g, current_app
 from extensions import db
 from models.device import Device, DeviceBinding, DeviceShareInvitation, DeviceStreamMeta
 from models.user import User
@@ -9,6 +9,14 @@ from membership.service import maybe_grant_free_activation_on_bind
 from utils import jwt_required
 
 device_registry_bp = Blueprint('device_registry', __name__)
+
+
+def _schema_columns(table_name: str):
+    try:
+        from sqlalchemy import inspect
+        return [c['name'] for c in inspect(db.engine).get_columns(table_name)]
+    except Exception as exc:
+        return [f'<inspect failed: {exc}>']
 
 
 def _get_current_user():
@@ -186,73 +194,140 @@ def bind_relay():
     data = request.get_json(silent=True) or {}
     hardware_id = (data.get('HardwareId') or '').strip()
     name = (data.get('Name') or '').strip() or 'Relay Device'
+    current_app.logger.info(
+        'bindRelay start user_id=%s remote=%s hardware_id=%s name=%s payload_keys=%s',
+        getattr(g, 'jwt_user_id', None),
+        request.remote_addr,
+        hardware_id or '<empty>',
+        name,
+        sorted(data.keys()),
+    )
     if not hardware_id:
+        current_app.logger.warning(
+            'bindRelay rejected: missing HardwareId user_id=%s remote=%s payload=%s',
+            getattr(g, 'jwt_user_id', None),
+            request.remote_addr,
+            data,
+        )
         return jsonify(Success=False, Message='HardwareId required')
 
-    device = Device.query.filter_by(hardware_id=hardware_id, is_deleted=False).first()
-    if not device:
-        device = Device(
-            source_type='relay',
-            business_device_id=f"relay-{uuid.uuid4().hex[:16]}",
-            hardware_id=hardware_id,
-            name=name,
-            description='Bound from relay hardware',
-            is_manual_created=False,
-            is_active=True,
+    try:
+        device = Device.query.filter_by(hardware_id=hardware_id, is_deleted=False).first()
+        current_app.logger.info(
+            'bindRelay device lookup user_id=%s hardware_id=%s found=%s device_id=%s business_device_id=%s',
+            g.jwt_user_id,
+            hardware_id,
+            bool(device),
+            device.id if device else None,
+            device.business_device_id if device else None,
         )
-        db.session.add(device)
-        db.session.flush()
-        db.session.add(
-            DeviceStreamMeta(
-                device_id=device.id,
-                stream_id=f"stream-{uuid.uuid4().hex[:24]}",
-                # 修改时间：2026-05-31  修改原因：绑定时尚无数据，不应提前写入首包/末包时间
-                first_data_time=None,
-                last_data_time=None,
-                total_packets=0,
+        if not device:
+            device = Device(
+                source_type='relay',
+                business_device_id=f"relay-{uuid.uuid4().hex[:16]}",
+                hardware_id=hardware_id,
+                name=name,
+                description='Bound from relay hardware',
+                is_manual_created=False,
+                is_active=True,
             )
-        )
-
-    # 修改时间：2026-05-28  修改原因：同一硬件ID只能被一个账户绑定，防止多账户重复绑定同一设备
-    other_binding = DeviceBinding.query.filter(
-        DeviceBinding.device_id == device.id,
-        DeviceBinding.is_deleted == False,
-        DeviceBinding.user_id != g.jwt_user_id,
-    ).first()
-    if other_binding:
-        from models.user import User as _User
-        bound_user = _User.query.filter_by(id=other_binding.user_id, is_deleted=False).first()
-        bound_name = bound_user.login_name if bound_user else 'another user'
-        return jsonify(Success=False, Message=device_message('device.already_bound', account=bound_name))
-
-    existed_binding = DeviceBinding.query.filter_by(
-        user_id=g.jwt_user_id, device_id=device.id, is_deleted=False
-    ).first()
-    if not existed_binding:
-        db.session.add(
-            DeviceBinding(
-                user_id=g.jwt_user_id,
-                device_id=device.id,
-                binding_source='relay',
-                is_owner=True,
-                can_view=True,
-                can_measure=True,
-                can_delete=True,
-                can_download=True,
+            db.session.add(device)
+            db.session.flush()
+            current_app.logger.info(
+                'bindRelay created device user_id=%s hardware_id=%s device_id=%s business_device_id=%s',
+                g.jwt_user_id,
+                hardware_id,
+                device.id,
+                device.business_device_id,
             )
+            db.session.add(
+                DeviceStreamMeta(
+                    device_id=device.id,
+                    stream_id=f"stream-{uuid.uuid4().hex[:24]}",
+                    # 修改时间：2026-05-31  修改原因：绑定时尚无数据，不应提前写入首包/末包时间
+                    first_data_time=None,
+                    last_data_time=None,
+                    total_packets=0,
+                )
+            )
+
+        # 修改时间：2026-05-28  修改原因：同一硬件ID只能被一个账户绑定，防止多账户重复绑定同一设备
+        other_binding = DeviceBinding.query.filter(
+            DeviceBinding.device_id == device.id,
+            DeviceBinding.is_deleted == False,
+            DeviceBinding.user_id != g.jwt_user_id,
+        ).first()
+        if other_binding:
+            from models.user import User as _User
+            bound_user = _User.query.filter_by(id=other_binding.user_id, is_deleted=False).first()
+            bound_name = bound_user.login_name if bound_user else 'another user'
+            current_app.logger.warning(
+                'bindRelay rejected: already bound hardware_id=%s device_id=%s request_user_id=%s bound_user_id=%s bound_login=%s',
+                hardware_id,
+                device.id,
+                g.jwt_user_id,
+                other_binding.user_id,
+                bound_name,
+            )
+            return jsonify(Success=False, Message=device_message('device.already_bound', account=bound_name))
+
+        existed_binding = DeviceBinding.query.filter_by(
+            user_id=g.jwt_user_id, device_id=device.id, is_deleted=False
+        ).first()
+        current_app.logger.info(
+            'bindRelay binding lookup user_id=%s device_id=%s existed=%s binding_id=%s',
+            g.jwt_user_id,
+            device.id,
+            bool(existed_binding),
+            existed_binding.id if existed_binding else None,
         )
-    maybe_grant_free_activation_on_bind(device.id, g.jwt_user_id)
-    db.session.commit()
-    return jsonify(
-        Success=True,
-        Message='relay bound',
-        Data={
-            'BusinessDeviceId': device.business_device_id,
-            'HardwareId': device.hardware_id,
-            'Name': device.name,
-            'SourceType': device.source_type,
-        },
-    )
+        if not existed_binding:
+            db.session.add(
+                DeviceBinding(
+                    user_id=g.jwt_user_id,
+                    device_id=device.id,
+                    binding_source='relay',
+                    is_owner=True,
+                    can_view=True,
+                    can_measure=True,
+                    can_delete=True,
+                    can_download=True,
+                )
+            )
+        maybe_grant_free_activation_on_bind(device.id, g.jwt_user_id)
+        db.session.commit()
+        current_app.logger.info(
+            'bindRelay success user_id=%s hardware_id=%s device_id=%s business_device_id=%s existed_binding=%s',
+            g.jwt_user_id,
+            hardware_id,
+            device.id,
+            device.business_device_id,
+            bool(existed_binding),
+        )
+        return jsonify(
+            Success=True,
+            Message='relay bound',
+            Data={
+                'BusinessDeviceId': device.business_device_id,
+                'HardwareId': device.hardware_id,
+                'Name': device.name,
+                'SourceType': device.source_type,
+            },
+        )
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.exception(
+            'bindRelay failed user_id=%s remote=%s hardware_id=%s name=%s error=%s devices_cols=%s device_bindings_cols=%s stream_meta_cols=%s',
+            getattr(g, 'jwt_user_id', None),
+            request.remote_addr,
+            hardware_id,
+            name,
+            exc,
+            _schema_columns('devices'),
+            _schema_columns('device_bindings'),
+            _schema_columns('device_stream_meta'),
+        )
+        return jsonify(Success=False, Message=f'Bind relay failed: {exc}'), 500
 
 
 # 修改时间：2026-05-28  修改原因：WPF本地设备登录后同步到服务器，幂等接口（同一local_device_id只建一个）

@@ -1,0 +1,70 @@
+{% extends "dashboard.html" %}
+{% block page_title %}<span data-zh="运行日志" data-en="Runtime Logs">运行日志</span>{% endblock %}
+{% block content %}
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <div class="fw-semibold" data-zh="服务器运行日志" data-en="Server Runtime Logs">服务器运行日志</div>
+                <div class="text-muted small" data-zh="用于排查绑定设备失败、接口异常、数据库迁移等问题。" data-en="Use these logs to diagnose binding failures, API exceptions, and database migration issues.">用于排查绑定设备失败、接口异常、数据库迁移等问题。</div>
+                <div class="text-muted small mt-1">Log Dir: <code id="logDir">-</code></div>
+            </div>
+            <button class="btn btn-outline-secondary btn-sm" onclick="loadList()"><i class="bi bi-arrow-clockwise"></i> <span data-zh="刷新" data-en="Refresh">刷新</span></button>
+        </div>
+        <table class="table table-hover table-sm align-middle">
+            <thead><tr>
+                <th data-zh="文件名" data-en="File Name">文件名</th>
+                <th data-zh="大小" data-en="Size">大小</th>
+                <th data-zh="更新时间" data-en="Modified Time">更新时间</th>
+                <th data-zh="说明" data-en="Description">说明</th>
+                <th data-zh="操作" data-en="Actions">操作</th>
+            </tr></thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+        <div id="emptyTip" class="text-muted small d-none" data-zh="暂无运行日志文件。" data-en="No runtime log files found.">暂无运行日志文件。</div>
+    </div>
+</div>
+
+<div class="alert alert-info small mb-0">
+    <div class="fw-semibold mb-1" data-zh="排查提示" data-en="Troubleshooting Tip">排查提示</div>
+    <div data-zh="绑定设备失败后，请立即下载 server.log，并把文件发给 AI 分析；日志内会包含 bindRelay 关键字、用户ID、硬件ID、数据库字段清单和异常堆栈。" data-en="After a device binding failure, download server.log and send it to AI for analysis. The log contains bindRelay entries, user ID, hardware ID, database schema columns, and exception stack traces.">绑定设备失败后，请立即下载 server.log，并把文件发给 AI 分析；日志内会包含 bindRelay 关键字、用户ID、硬件ID、数据库字段清单和异常堆栈。</div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function getLang() { return localStorage.getItem('adminLang') || 'zh'; }
+function formatSize(b) {
+    if (b < 1024) return b + ' B';
+    if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+    return (b / 1048576).toFixed(1) + ' MB';
+}
+function descriptionFor(fileName) {
+    const lang = getLang();
+    if (fileName === 'server.log') return lang === 'en' ? 'Current runtime log' : '当前运行日志';
+    return lang === 'en' ? 'Rotated backup log' : '轮转备份日志';
+}
+function loadList() {
+    fetch('/api/admin/run_logs')
+    .then(r => r.json())
+    .then(d => {
+        if (!d.flag) { alert(d.msg || 'load failed'); return; }
+        document.getElementById('logDir').textContent = d.log_dir || '-';
+        const tbody = document.getElementById('tableBody');
+        const emptyTip = document.getElementById('emptyTip');
+        tbody.innerHTML = '';
+        emptyTip.classList.toggle('d-none', d.data.length > 0);
+        d.data.forEach(e => {
+            tbody.innerHTML += `<tr>
+                <td><code>${e.file_name}</code></td>
+                <td>${formatSize(e.file_size)}</td>
+                <td>${e.modified_time}</td>
+                <td>${descriptionFor(e.file_name)}</td>
+                <td><a class="btn btn-outline-primary btn-sm" href="/api/admin/run_logs/${encodeURIComponent(e.file_name)}/download"><i class="bi bi-download"></i> <span data-zh="下载" data-en="Download">下载</span></a></td>
+            </tr>`;
+        });
+        if (typeof applyLang === 'function') applyLang(getLang());
+    });
+}
+loadList();
+</script>
+{% endblock %}

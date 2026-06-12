@@ -528,15 +528,50 @@ def admin_config_download(uid):
 
 # ─── Error Log Management ─────────────────────────────────────
 
+def _admin_required_response(json_response=False):
+    if current_user.is_admin:
+        return None
+    if json_response:
+        return jsonify(flag=False, msg='仅管理员可访问'), 403
+    flash('仅管理员可访问', 'danger')
+    return redirect(url_for('admin.dashboard'))
+
+
+def _run_log_dir():
+    return os.path.join(current_app.config['BASE_DIR'], 'logs')
+
+
+def _safe_run_log_path(file_name: str):
+    safe_name = os.path.basename(file_name or '')
+    if not safe_name or safe_name != file_name:
+        return None
+    if not (safe_name == 'server.log' or safe_name.startswith('server.log.')):
+        return None
+    file_path = os.path.abspath(os.path.join(_run_log_dir(), safe_name))
+    log_dir = os.path.abspath(_run_log_dir())
+    if not file_path.startswith(log_dir + os.sep):
+        return None
+    return file_path
+
+
+def _format_file_time(ts: float) -> str:
+    return datetime.fromtimestamp(ts).strftime('%Y-%m-%d %H:%M:%S')
+
 @admin_bp.route('/error_logs')
 @login_required
 def error_log_list():
+    denied = _admin_required_response()
+    if denied:
+        return denied
     return render_template('error_logs.html')
 
 
 @admin_bp.route('/api/admin/error_logs', methods=['GET'])
 @login_required
 def api_error_log_list():
+    denied = _admin_required_response(json_response=True)
+    if denied:
+        return denied
     page = request.args.get('page', 1, type=int)
     per_page = request.args.get('per_page', 20, type=int)
     keyword = request.args.get('keyword', '').strip()
@@ -567,6 +602,9 @@ def api_error_log_list():
 @admin_bp.route('/api/admin/error_logs/<int:log_id>/download')
 @login_required
 def api_error_log_download(log_id):
+    denied = _admin_required_response(json_response=True)
+    if denied:
+        return denied
     log = ErrorLog.query.get_or_404(log_id)
     log_dir = current_app.config['ERROR_LOG_DIR']
     file_path = os.path.join(log_dir, log.file_path)
@@ -578,6 +616,9 @@ def api_error_log_download(log_id):
 @admin_bp.route('/api/admin/error_logs/<int:log_id>/process', methods=['POST'])
 @login_required
 def api_error_log_process(log_id):
+    denied = _admin_required_response(json_response=True)
+    if denied:
+        return denied
     log = ErrorLog.query.get_or_404(log_id)
     data = request.get_json(silent=True) or {}
     log.is_processed = True
@@ -590,12 +631,69 @@ def api_error_log_process(log_id):
 @admin_bp.route('/api/admin/error_logs/<int:log_id>/unprocess', methods=['POST'])
 @login_required
 def api_error_log_unprocess(log_id):
+    denied = _admin_required_response(json_response=True)
+    if denied:
+        return denied
     log = ErrorLog.query.get_or_404(log_id)
     log.is_processed = False
     log.processed_time = None
     log.processed_remark = None
     db.session.commit()
     return jsonify(flag=True, msg='已标记为未处理')
+
+
+# ─── Runtime Log Management ───────────────────────────────────
+
+@admin_bp.route('/run_logs')
+@login_required
+def run_log_list():
+    denied = _admin_required_response()
+    if denied:
+        return denied
+    return render_template('run_logs.html')
+
+
+@admin_bp.route('/api/admin/run_logs', methods=['GET'])
+@login_required
+def api_run_log_list():
+    denied = _admin_required_response(json_response=True)
+    if denied:
+        return denied
+
+    log_dir = _run_log_dir()
+    files = []
+    if os.path.isdir(log_dir):
+        for file_name in os.listdir(log_dir):
+            file_path = _safe_run_log_path(file_name)
+            if not file_path or not os.path.isfile(file_path):
+                continue
+            stat = os.stat(file_path)
+            files.append({
+                'file_name': file_name,
+                'file_size': stat.st_size,
+                'modified_time': _format_file_time(stat.st_mtime),
+            })
+    files.sort(key=lambda item: item['modified_time'], reverse=True)
+    return jsonify(flag=True, data=files, log_dir=log_dir)
+
+
+@admin_bp.route('/api/admin/run_logs/<path:file_name>/download')
+@login_required
+def api_run_log_download(file_name):
+    denied = _admin_required_response(json_response=True)
+    if denied:
+        return denied
+
+    file_path = _safe_run_log_path(file_name)
+    if not file_path or not os.path.isfile(file_path):
+        return jsonify(flag=False, msg='文件不存在'), 404
+    current_app.logger.info(
+        'run log downloaded admin_user_id=%s login_name=%s file_name=%s',
+        current_user.id,
+        current_user.login_name,
+        file_name,
+    )
+    return send_file(file_path, as_attachment=True, download_name=file_name)
 
 
 # ─── User Data - Collection Records ──────────────────────────
