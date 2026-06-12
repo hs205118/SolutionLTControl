@@ -3,10 +3,10 @@ import threading
 from extensions import db
 from models.device import Device, DeviceBinding, DeviceStreamMeta, RelayIngressRecord
 from models.measurement import MeasurementData
-# 修改时间：2026-05-30  修改原因：导入会员模型，用于上传前检查会员状态
-from models.membership import UserMembership
 from models.user import User
 from dashboard.realtime import notify_dashboard_users
+from i18n import device_message
+from membership.service import get_device_membership
 from .parser import parse_payload_hex, parse_measurement
 from .security import verify_signature
 
@@ -44,31 +44,35 @@ class RelayIngestService:
         if not binding_exists:
             return False, 'device not bound to any user account', None
 
-        # 修改时间：2026-05-30  修改原因：检查设备归属用户的会员状态，未激活或已过期则拒绝上传
+        # 修改时间：2026-06-12  修改原因：监听看板恢复设备级激活，上传准入按设备激活状态判断
         owner_binding = DeviceBinding.query.filter_by(
             device_id=device.id, is_owner=True, is_deleted=False
         ).first()
         if owner_binding:
             owner_user = User.query.filter_by(id=owner_binding.user_id, is_deleted=False).first()
-            if owner_user and owner_user.is_admin:
-                membership = None
-            else:
-                membership = UserMembership.query.filter_by(
-                    user_id=owner_binding.user_id, is_deleted=False
-                ).first()
+            if not (owner_user and owner_user.is_admin):
+                membership = get_device_membership(device.id)
+                if not membership or not membership.is_active:
+                    ever_activated = membership and membership.ever_activated
+                    if ever_activated:
+                        return False, device_message('device.activation.expired'), None
+                    return False, device_message('device.activation.required'), None
+
+        # 修改时间：2026-06-12  修改原因：无 owner 绑定的异常数据仍按设备激活状态保护
+        if not owner_binding:
+            membership = get_device_membership(device.id)
             if not membership or not membership.is_active:
                 ever_activated = membership and membership.ever_activated
                 if ever_activated:
-                    return False, '会员已过期，无法提交数据，请前往服务器续费激活', None
-                else:
-                    return False, '尚未激活会员，无法提交数据，请前往服务器激活会员', None
+                    return False, device_message('device.activation.expired'), None
+                return False, device_message('device.activation.required'), None
 
         # 修改时间：2026-06-02  修改原因：对中转设备按 hardware_id 检查频率限制，限制値取归属用户配置
         from upload_rate_limit import check_device_limit
         _owner_uid = owner_binding.user_id if owner_binding else None
         _allowed, _retry_ms = check_device_limit(hardware_id, _owner_uid)
         if not _allowed:
-            return False, f'上传过于频繁，数据未存储，请等待 {_retry_ms} 毫秒后重试', None
+            return False, device_message('device.rate_limited', retry_ms=_retry_ms), None
 
         record = RelayIngressRecord(
             device_id=device.id,

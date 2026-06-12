@@ -4,6 +4,8 @@ from flask import Blueprint, request, jsonify, g
 from extensions import db
 from models.device import Device, DeviceBinding, DeviceShareInvitation, DeviceStreamMeta
 from models.user import User
+from i18n import device_message
+from membership.service import maybe_grant_free_activation_on_bind
 from utils import jwt_required
 
 device_registry_bp = Blueprint('device_registry', __name__)
@@ -164,6 +166,7 @@ def create_manual_device():
     )
     db.session.add(binding)
     db.session.add(stream_meta)
+    maybe_grant_free_activation_on_bind(device.id, g.jwt_user_id)
     db.session.commit()
     return jsonify(
         Success=True,
@@ -219,8 +222,8 @@ def bind_relay():
     if other_binding:
         from models.user import User as _User
         bound_user = _User.query.filter_by(id=other_binding.user_id, is_deleted=False).first()
-        bound_name = bound_user.login_name if bound_user else '其他用户'
-        return jsonify(Success=False, Message=f'该设备已被账户 [{bound_name}] 绑定，每台设备只能绑定一个账户，请联系管理员')
+        bound_name = bound_user.login_name if bound_user else 'another user'
+        return jsonify(Success=False, Message=device_message('device.already_bound', account=bound_name))
 
     existed_binding = DeviceBinding.query.filter_by(
         user_id=g.jwt_user_id, device_id=device.id, is_deleted=False
@@ -238,6 +241,7 @@ def bind_relay():
                 can_download=True,
             )
         )
+    maybe_grant_free_activation_on_bind(device.id, g.jwt_user_id)
     db.session.commit()
     return jsonify(
         Success=True,
@@ -279,7 +283,7 @@ def sync_local_device():
         ).first()
         if not binding:
             # 该设备已被其他用户创建，当前用户无权
-            return jsonify(Success=False, Message='该本地设备ID已被其他账户同步，不可重复绑定'), 403
+            return jsonify(Success=False, Message=device_message('device.local_id_already_synced')), 403
         return jsonify(
             Success=True,
             Message='already synced',
@@ -326,6 +330,7 @@ def sync_local_device():
     )
     db.session.add(binding)
     db.session.add(stream_meta)
+    maybe_grant_free_activation_on_bind(device.id, g.jwt_user_id)
     db.session.commit()
 
     return jsonify(

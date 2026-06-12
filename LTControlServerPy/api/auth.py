@@ -3,6 +3,7 @@ from datetime import datetime, timezone, timedelta
 from extensions import db
 from models.user import User, UserRole
 from models.log import VerificationCode
+from i18n import message
 from utils import md5_hash, generate_jwt, decode_jwt, jwt_required
 import logging
 
@@ -18,7 +19,7 @@ def login():
     user_pwd = data.get('UserPwd', '').strip()
     if not user_code or not user_pwd:
         logger.warning(f'Login attempt with empty credentials from {request.remote_addr}')
-        return jsonify(Success=False, Message='用户名和密码不能为空')
+        return jsonify(Success=False, Message=message('auth.credentials_required'))
 
     # Support login by account or email
     user = User.query.filter_by(login_name=user_code, is_deleted=False).first()
@@ -26,18 +27,18 @@ def login():
         user = User.query.filter_by(email=user_code, is_deleted=False).first()
     if not user:
         logger.warning(f'Login failed: user not found [{user_code}] from {request.remote_addr}')
-        return jsonify(Success=False, Message='用户不存在')
+        return jsonify(Success=False, Message=message('auth.user_not_found'))
     if user.status == 3:
         logger.warning(f'Login failed: user disabled [{user_code}]')
-        return jsonify(Success=False, Message='用户已被禁用')
+        return jsonify(Success=False, Message=message('auth.user_disabled'))
     if user.status == 1:
         logger.warning(f'Login failed: user not activated [{user_code}]')
-        return jsonify(Success=False, Message='用户未激活')
+        return jsonify(Success=False, Message=message('auth.user_not_activated'))
 
     pwd_hash = md5_hash(user_pwd)
     if user.password != pwd_hash:
         logger.warning(f'Login failed: wrong password [{user_code}] from {request.remote_addr}')
-        return jsonify(Success=False, Message='密码错误')
+        return jsonify(Success=False, Message=message('auth.password_incorrect'))
 
     token = generate_jwt(user.id, user.real_name, user.login_name)
     logger.info(f'Login success: [{user.login_name}] (id={user.id}) from {request.remote_addr}')
@@ -45,7 +46,7 @@ def login():
     # even when user logs in with email
     return jsonify(
         Success=True,
-        Message='登录成功',
+        Message=message('auth.login_success'),
         UserName=user.real_name,
         UserCode=user.login_name,
         Token=token,
@@ -80,18 +81,18 @@ def register():
     user_pwd = data.get('UserPwd', '').strip()
 
     if not all([user_code, user_name, user_pwd]):
-        return jsonify(Success=False, Message='用户名、姓名和密码都必须填写')
+        return jsonify(Success=False, Message=message('auth.register_required'))
 
     existing = User.query.filter_by(login_name=user_code).first()
     if existing:
         logger.warning(f'Register failed: username exists [{user_code}]')
-        return jsonify(Success=False, Message='用户名已存在')
+        return jsonify(Success=False, Message=message('auth.username_exists'))
 
     if email:
         existing_email = User.query.filter_by(email=email, is_deleted=False).first()
         if existing_email:
             logger.warning(f'Register failed: email exists [{email}]')
-            return jsonify(Success=False, Message='该邮箱已被注册')
+            return jsonify(Success=False, Message=message('auth.email_exists'))
 
     user = User(
         login_name=user_code,
@@ -108,7 +109,7 @@ def register():
     db.session.commit()
 
     logger.info(f'Register success: [{user_code}] email=[{email}] from {request.remote_addr}')
-    return jsonify(Success=True, Message='注册成功')
+    return jsonify(Success=True, Message=message('auth.register_success'))
 
 
 @auth_bp.route('/forgot_password/send_code', methods=['POST'])
@@ -119,11 +120,11 @@ def api_forgot_password_send_code():
     data = request.get_json(silent=True) or {}
     email = data.get('Email', '').strip()
     if not email:
-        return jsonify(Success=False, Message='请输入邮箱地址')
+        return jsonify(Success=False, Message=message('auth.email_required'))
 
     user = User.query.filter_by(email=email, is_deleted=False).first()
     if not user:
-        return jsonify(Success=False, Message='该邮箱未注册')
+        return jsonify(Success=False, Message=message('auth.email_not_registered'))
 
     # Rate limit: 60 seconds
     recent = VerificationCode.query.filter_by(email=email, used=False).order_by(
@@ -131,7 +132,7 @@ def api_forgot_password_send_code():
     if recent and not recent.is_expired:
         elapsed = (datetime.now(timezone.utc) - recent.created_at.replace(tzinfo=timezone.utc)).total_seconds()
         if elapsed < 60:
-            return jsonify(Success=False, Message=f'请{int(60 - elapsed)}秒后再试')
+            return jsonify(Success=False, Message=message('auth.retry_later', seconds=int(60 - elapsed)))
 
     code = generate_verification_code()
     vc = VerificationCode(
@@ -146,10 +147,10 @@ def api_forgot_password_send_code():
         send_verification_email(email, code)
     except Exception as e:
         logger.error(f'Forgot password: send email failed to [{email}]: {e}')
-        return jsonify(Success=False, Message=f'发送邮件失败: {str(e)}')
+        return jsonify(Success=False, Message=message('auth.email_send_failed', error=str(e)))
 
     logger.info(f'Forgot password: code sent to [{email}]')
-    return jsonify(Success=True, Message='验证码已发送到您的邮箱')
+    return jsonify(Success=True, Message=message('auth.verification_sent'))
 
 
 @auth_bp.route('/forgot_password/reset', methods=['POST'])
@@ -161,20 +162,20 @@ def api_forgot_password_reset():
     new_pwd = data.get('NewPassword', '').strip()
 
     if not all([email, code, new_pwd]):
-        return jsonify(Success=False, Message='所有字段都必须填写')
+        return jsonify(Success=False, Message=message('auth.all_fields_required'))
     if len(new_pwd) < 6:
-        return jsonify(Success=False, Message='密码长度不能少于6位')
+        return jsonify(Success=False, Message=message('auth.password_too_short'))
 
     vc = VerificationCode.query.filter_by(email=email, code=code, used=False).order_by(
         VerificationCode.created_at.desc()).first()
     if not vc:
-        return jsonify(Success=False, Message='验证码无效')
+        return jsonify(Success=False, Message=message('auth.verification_invalid'))
     if vc.is_expired:
-        return jsonify(Success=False, Message='验证码已过期，请重新获取')
+        return jsonify(Success=False, Message=message('auth.verification_expired'))
 
     user = User.query.filter_by(email=email, is_deleted=False).first()
     if not user:
-        return jsonify(Success=False, Message='用户不存在')
+        return jsonify(Success=False, Message=message('auth.user_not_found'))
 
     user.password = md5_hash(new_pwd)
     user.update_date_time = datetime.now(timezone.utc)
@@ -182,4 +183,4 @@ def api_forgot_password_reset():
     db.session.commit()
 
     logger.info(f'Password reset success for [{email}] user=[{user.login_name}]')
-    return jsonify(Success=True, Message='密码重置成功，请使用新密码登录')
+    return jsonify(Success=True, Message=message('auth.password_reset_success'))

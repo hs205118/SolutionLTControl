@@ -27,8 +27,12 @@ def upload():
         # 修改时间：2026-05-31  修改原因：区分鉴权失败与业务校验失败，便于客户端按状态码处理
         if message in ('signature verify failed', 'timestamp out of tolerance', 'replay detected'):
             return jsonify(Success=False, Message=message), 401
-        if message in ('尚未激活会员，无法提交数据，请前往服务器激活会员', '会员已过期，无法提交数据，请前往服务器续费激活'):
-            return jsonify(Success=False, Message=message, Code='MEMBERSHIP_REQUIRED'), 403
+        if message.startswith('Device activation has expired'):
+            return jsonify(Success=False, Message=message, Code='DEVICE_MEMBERSHIP_EXPIRED'), 403
+        if message.startswith('Device is not activated'):
+            return jsonify(Success=False, Message=message, Code='DEVICE_MEMBERSHIP_REQUIRED'), 403
+        if message.startswith('Upload too frequent'):
+            return jsonify(Success=False, Message=message, Code='RATE_LIMITED'), 429
         return jsonify(Success=False, Message=message), 400
     return jsonify(Success=True, Message=message, Data={'RecordUid': record.uid if record else None})
 
