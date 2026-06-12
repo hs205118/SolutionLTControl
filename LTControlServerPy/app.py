@@ -160,6 +160,31 @@ def _migrate_schema(app):
                 if 'device_id' not in membership_record_cols:
                     _exec("ALTER TABLE membership_records ADD COLUMN device_id INTEGER")
 
+            if 'device_memberships' not in table_names:
+                if dialect == 'sqlite':
+                    _exec(
+                        "CREATE TABLE IF NOT EXISTS device_memberships ("
+                        "id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "
+                        "uid VARCHAR(64) NOT NULL, create_date_time DATETIME, "
+                        "update_date_time DATETIME, is_deleted BOOLEAN NOT NULL DEFAULT 0, "
+                        "device_id INTEGER NOT NULL, expire_at DATETIME, "
+                        "UNIQUE (device_id))"
+                    )
+                    _exec("CREATE UNIQUE INDEX IF NOT EXISTS ix_device_memberships_device_id ON device_memberships(device_id)")
+                    _exec("CREATE INDEX IF NOT EXISTS ix_device_memberships_uid ON device_memberships(uid)")
+                else:
+                    _exec(
+                        "CREATE TABLE IF NOT EXISTS device_memberships ("
+                        "id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, "
+                        "uid VARCHAR(64) NOT NULL, create_date_time DATETIME, "
+                        "update_date_time DATETIME, is_deleted TINYINT(1) NOT NULL DEFAULT 0, "
+                        "device_id INT NOT NULL, expire_at DATETIME, "
+                        "UNIQUE KEY uq_device_memberships_device_id (device_id), "
+                        "KEY ix_device_memberships_uid (uid), "
+                        "KEY ix_device_memberships_is_deleted (is_deleted))"
+                    )
+                app.logger.info('Schema migrated: device_memberships table ensured')
+
             pay_account_cols = _get_cols('payment_accounts')
             if 'payment_accounts' in table_names:
                 # 修改时间：2026-05-31  修改原因：支付账户升级为商户参数配置，支持回调验签自动激活
@@ -235,6 +260,20 @@ def _migrate_schema(app):
         if changed:
             db.session.commit()
             app.logger.info(f'Schema migrated: encrypted {changed} payment secret fields')
+
+        # 修改时间：2026-06-12  修改原因：恢复设备级激活后，为免费激活模式下的历史已绑定设备补齐激活状态
+        from membership.service import is_activation_code_enabled, maybe_grant_free_activation_on_bind
+        from models.device import DeviceBinding
+
+        if not is_activation_code_enabled():
+            owner_bindings = DeviceBinding.query.filter_by(
+                is_owner=True, is_deleted=False
+            ).all()
+            for binding in owner_bindings:
+                maybe_grant_free_activation_on_bind(binding.device_id, binding.user_id)
+            if db.session.new or db.session.dirty:
+                db.session.commit()
+                app.logger.info('Schema migrated: historical device memberships ensured')
     except Exception as exc:
         app.logger.warning(f'Schema migration warning: {exc}')
 
