@@ -78,7 +78,7 @@ def create_app(test_config=None):
     return app
 
 
-def _migrate_schema(app):
+def _migrate_schema(app, strict=False):
     """手动迁移：为已有数据库表增加新列（SQLite ALTER TABLE 不支持自动迁移）。"""
     # 修改时间：2026-05-28  修改原因：添加 devices.local_device_id 列（WPF本地设备同步用）
     # 修改时间：2026-05-31  修改原因：迁移逻辑兼容 MySQL/SQLite，支持会员卡统一配置新字段
@@ -295,6 +295,8 @@ def _migrate_schema(app):
                 app.logger.info('Schema migrated: historical device memberships ensured')
     except Exception as exc:
         app.logger.warning(f'Schema migration warning: {exc}')
+        if strict:
+            raise
 
 
 def _seed_data(app):

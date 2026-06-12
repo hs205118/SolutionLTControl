@@ -216,6 +216,9 @@ fi
 "${REMOTE_DIR}/venv/bin/python" -m pip install --upgrade pip
 "${REMOTE_DIR}/venv/bin/pip" install -r "${REMOTE_DIR}/requirements.txt"
 
+log "Running database schema migration"
+"${REMOTE_DIR}/venv/bin/python" "${REMOTE_DIR}/tools/migrate_schema.py"
+
 log "Writing systemd service file"
 cat > "/etc/systemd/system/${SERVICE_NAME}.service" <<EOF
 [Unit]
