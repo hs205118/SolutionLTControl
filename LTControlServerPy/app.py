@@ -132,6 +132,33 @@ def _migrate_schema(app, strict=False):
                 if 'expires_at' not in binding_cols:
                     _exec("ALTER TABLE device_bindings ADD COLUMN expires_at DATETIME")
 
+            stream_cols = _get_cols('device_stream_meta')
+            if 'device_stream_meta' in table_names:
+                # 修改时间：2026-06-12  修改原因：旧库缺少设备流字段时会导致绑定设备创建流元数据失败
+                existing_stream_indexes = {idx.get('name') for idx in inspector.get_indexes('device_stream_meta')}
+                if 'stream_id' not in stream_cols:
+                    _exec("ALTER TABLE device_stream_meta ADD COLUMN stream_id VARCHAR(64)")
+                if 'first_data_time' not in stream_cols:
+                    _exec("ALTER TABLE device_stream_meta ADD COLUMN first_data_time DATETIME")
+                if 'last_data_time' not in stream_cols:
+                    _exec("ALTER TABLE device_stream_meta ADD COLUMN last_data_time DATETIME")
+                if 'total_packets' not in stream_cols:
+                    if dialect == 'sqlite':
+                        _exec("ALTER TABLE device_stream_meta ADD COLUMN total_packets BIGINT NOT NULL DEFAULT 0")
+                    else:
+                        _exec("ALTER TABLE device_stream_meta ADD COLUMN total_packets BIGINT NOT NULL DEFAULT 0")
+                if dialect == 'sqlite':
+                    _exec("CREATE INDEX IF NOT EXISTS ix_device_stream_meta_device_id ON device_stream_meta(device_id)")
+                    _exec(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS ix_device_stream_meta_stream_id "
+                        "ON device_stream_meta(stream_id) WHERE stream_id IS NOT NULL"
+                    )
+                else:
+                    if 'ix_device_stream_meta_device_id' not in existing_stream_indexes:
+                        _exec("CREATE INDEX ix_device_stream_meta_device_id ON device_stream_meta(device_id)")
+                    if 'ix_device_stream_meta_stream_id' not in existing_stream_indexes:
+                        _exec("CREATE UNIQUE INDEX ix_device_stream_meta_stream_id ON device_stream_meta(stream_id)")
+
             cat_cols = _get_cols('activation_card_categories')
             if 'activation_card_categories' in table_names:
                 if 'duration_value' not in cat_cols:

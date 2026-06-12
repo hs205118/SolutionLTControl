@@ -19,6 +19,18 @@ def _schema_columns(table_name: str):
         return [f'<inspect failed: {exc}>']
 
 
+def _log_device_registry_exception(action: str, exc: Exception, **context):
+    current_app.logger.exception(
+        '%s failed context=%s error=%s devices_cols=%s device_bindings_cols=%s stream_meta_cols=%s',
+        action,
+        context,
+        exc,
+        _schema_columns('devices'),
+        _schema_columns('device_bindings'),
+        _schema_columns('device_stream_meta'),
+    )
+
+
 def _get_current_user():
     return User.query.filter_by(id=g.jwt_user_id, is_deleted=False).first()
 
@@ -138,54 +150,87 @@ def create_manual_device():
     data = request.get_json(silent=True) or {}
     name = (data.get('Name') or '').strip()
     description = (data.get('Description') or '').strip()
+    current_app.logger.info(
+        'createManualDevice start user_id=%s remote=%s name=%s description_len=%s payload_keys=%s',
+        getattr(g, 'jwt_user_id', None),
+        request.remote_addr,
+        name or '<empty>',
+        len(description),
+        sorted(data.keys()),
+    )
     if not name:
+        current_app.logger.warning(
+            'createManualDevice rejected: missing Name user_id=%s remote=%s payload=%s',
+            getattr(g, 'jwt_user_id', None),
+            request.remote_addr,
+            data,
+        )
         return jsonify(Success=False, Message='Name required')
 
-    business_device_id = f"manual-{uuid.uuid4().hex[:16]}"
-    stream_id = f"stream-{uuid.uuid4().hex[:24]}"
-    device = Device(
-        source_type='manual',
-        business_device_id=business_device_id,
-        hardware_id=None,
-        name=name,
-        description=description,
-        is_manual_created=True,
-        is_active=True,
-    )
-    db.session.add(device)
-    db.session.flush()
+    try:
+        business_device_id = f"manual-{uuid.uuid4().hex[:16]}"
+        stream_id = f"stream-{uuid.uuid4().hex[:24]}"
+        device = Device(
+            source_type='manual',
+            business_device_id=business_device_id,
+            hardware_id=None,
+            name=name,
+            description=description,
+            is_manual_created=True,
+            is_active=True,
+        )
+        db.session.add(device)
+        db.session.flush()
 
-    binding = DeviceBinding(
-        user_id=g.jwt_user_id,
-        device_id=device.id,
-        binding_source='manual',
-        is_owner=True,
-        can_view=True,
-        can_measure=True,
-        can_delete=True,
-        can_download=True,
-    )
-    stream_meta = DeviceStreamMeta(
-        device_id=device.id,
-        stream_id=stream_id,
-        first_data_time=None,
-        last_data_time=None,
-        total_packets=0,
-    )
-    db.session.add(binding)
-    db.session.add(stream_meta)
-    maybe_grant_free_activation_on_bind(device.id, g.jwt_user_id)
-    db.session.commit()
-    return jsonify(
-        Success=True,
-        Message='manual device created',
-        Data={
-            'BusinessDeviceId': business_device_id,
-            'StreamId': stream_id,
-            'Name': name,
-            'SourceType': 'manual',
-        },
-    )
+        binding = DeviceBinding(
+            user_id=g.jwt_user_id,
+            device_id=device.id,
+            binding_source='manual',
+            is_owner=True,
+            can_view=True,
+            can_measure=True,
+            can_delete=True,
+            can_download=True,
+        )
+        stream_meta = DeviceStreamMeta(
+            device_id=device.id,
+            stream_id=stream_id,
+            first_data_time=None,
+            last_data_time=None,
+            total_packets=0,
+        )
+        db.session.add(binding)
+        db.session.add(stream_meta)
+        maybe_grant_free_activation_on_bind(device.id, g.jwt_user_id)
+        db.session.commit()
+        current_app.logger.info(
+            'createManualDevice success user_id=%s device_id=%s business_device_id=%s stream_id=%s',
+            g.jwt_user_id,
+            device.id,
+            business_device_id,
+            stream_id,
+        )
+        return jsonify(
+            Success=True,
+            Message='manual device created',
+            Data={
+                'BusinessDeviceId': business_device_id,
+                'StreamId': stream_id,
+                'Name': name,
+                'SourceType': 'manual',
+            },
+        )
+    except Exception as exc:
+        db.session.rollback()
+        _log_device_registry_exception(
+            'createManualDevice',
+            exc,
+            user_id=getattr(g, 'jwt_user_id', None),
+            remote=request.remote_addr,
+            name=name,
+            description_len=len(description),
+        )
+        return jsonify(Success=False, Message=f'Create manual device failed: {exc}'), 500
 
 
 @device_registry_bp.route('/bindRelay', methods=['POST'])
@@ -343,81 +388,144 @@ def sync_local_device():
     local_device_id = (data.get('LocalDeviceId') or '').strip()
     name = (data.get('Name') or '').strip()
     description = (data.get('Description') or '').strip()
+    current_app.logger.info(
+        'syncLocalDevice start user_id=%s remote=%s local_device_id=%s name=%s description_len=%s payload_keys=%s',
+        getattr(g, 'jwt_user_id', None),
+        request.remote_addr,
+        local_device_id or '<empty>',
+        name or '<empty>',
+        len(description),
+        sorted(data.keys()),
+    )
 
     if not local_device_id:
+        current_app.logger.warning(
+            'syncLocalDevice rejected: missing LocalDeviceId user_id=%s remote=%s payload=%s',
+            getattr(g, 'jwt_user_id', None),
+            request.remote_addr,
+            data,
+        )
         return jsonify(Success=False, Message='LocalDeviceId is required'), 400
     if not name:
+        current_app.logger.warning(
+            'syncLocalDevice rejected: missing Name user_id=%s remote=%s local_device_id=%s',
+            getattr(g, 'jwt_user_id', None),
+            request.remote_addr,
+            local_device_id,
+        )
         return jsonify(Success=False, Message='Name is required'), 400
 
-    # 查找是否已经存在
-    existing_device = Device.query.filter_by(local_device_id=local_device_id, is_deleted=False).first()
-    if existing_device:
-        # 确保当前用户有绑定
-        binding = DeviceBinding.query.filter_by(
-            user_id=g.jwt_user_id, device_id=existing_device.id, is_deleted=False
-        ).first()
-        if not binding:
-            # 该设备已被其他用户创建，当前用户无权
-            return jsonify(Success=False, Message=device_message('device.local_id_already_synced')), 403
-        return jsonify(
-            Success=True,
-            Message='already synced',
-            Data={
-                'BusinessDeviceId': existing_device.business_device_id,
-                'Name': existing_device.name,
-                'SourceType': existing_device.source_type,
-                'IsNew': False,
-            },
+    try:
+        # 查找是否已经存在
+        existing_device = Device.query.filter_by(local_device_id=local_device_id, is_deleted=False).first()
+        current_app.logger.info(
+            'syncLocalDevice lookup user_id=%s local_device_id=%s found=%s device_id=%s business_device_id=%s',
+            g.jwt_user_id,
+            local_device_id,
+            bool(existing_device),
+            existing_device.id if existing_device else None,
+            existing_device.business_device_id if existing_device else None,
+        )
+        if existing_device:
+            # 确保当前用户有绑定
+            binding = DeviceBinding.query.filter_by(
+                user_id=g.jwt_user_id, device_id=existing_device.id, is_deleted=False
+            ).first()
+            if not binding:
+                # 该设备已被其他用户创建，当前用户无权
+                current_app.logger.warning(
+                    'syncLocalDevice rejected: local id belongs to another user user_id=%s local_device_id=%s device_id=%s',
+                    g.jwt_user_id,
+                    local_device_id,
+                    existing_device.id,
+                )
+                return jsonify(Success=False, Message=device_message('device.local_id_already_synced')), 403
+            current_app.logger.info(
+                'syncLocalDevice success already synced user_id=%s local_device_id=%s device_id=%s binding_id=%s',
+                g.jwt_user_id,
+                local_device_id,
+                existing_device.id,
+                binding.id,
+            )
+            return jsonify(
+                Success=True,
+                Message='already synced',
+                Data={
+                    'BusinessDeviceId': existing_device.business_device_id,
+                    'Name': existing_device.name,
+                    'SourceType': existing_device.source_type,
+                    'IsNew': False,
+                },
+            )
+
+        # 新建设备
+        business_device_id = f"wpf-{uuid.uuid4().hex[:20]}"
+        stream_id = f"stream-{uuid.uuid4().hex[:24]}"
+        device = Device(
+            source_type='manual',
+            business_device_id=business_device_id,
+            hardware_id=None,
+            name=name,
+            description=description or f'WPF本地设备 [{local_device_id[:8]}]',
+            is_manual_created=True,
+            is_active=True,
+            local_device_id=local_device_id,
+        )
+        db.session.add(device)
+        db.session.flush()
+
+        binding = DeviceBinding(
+            user_id=g.jwt_user_id,
+            device_id=device.id,
+            binding_source='wpf_sync',
+            is_owner=True,
+            can_view=True,
+            can_measure=True,
+            can_delete=True,
+            can_download=True,
+        )
+        stream_meta = DeviceStreamMeta(
+            device_id=device.id,
+            stream_id=stream_id,
+            first_data_time=None,
+            last_data_time=None,
+            total_packets=0,
+        )
+        db.session.add(binding)
+        db.session.add(stream_meta)
+        maybe_grant_free_activation_on_bind(device.id, g.jwt_user_id)
+        db.session.commit()
+        current_app.logger.info(
+            'syncLocalDevice success created user_id=%s local_device_id=%s device_id=%s business_device_id=%s stream_id=%s',
+            g.jwt_user_id,
+            local_device_id,
+            device.id,
+            business_device_id,
+            stream_id,
         )
 
-    # 新建设备
-    business_device_id = f"wpf-{uuid.uuid4().hex[:20]}"
-    stream_id = f"stream-{uuid.uuid4().hex[:24]}"
-    device = Device(
-        source_type='manual',
-        business_device_id=business_device_id,
-        hardware_id=None,
-        name=name,
-        description=description or f'WPF本地设备 [{local_device_id[:8]}]',
-        is_manual_created=True,
-        is_active=True,
-        local_device_id=local_device_id,
-    )
-    db.session.add(device)
-    db.session.flush()
-
-    binding = DeviceBinding(
-        user_id=g.jwt_user_id,
-        device_id=device.id,
-        binding_source='wpf_sync',
-        is_owner=True,
-        can_view=True,
-        can_measure=True,
-        can_delete=True,
-        can_download=True,
-    )
-    stream_meta = DeviceStreamMeta(
-        device_id=device.id,
-        stream_id=stream_id,
-        first_data_time=None,
-        last_data_time=None,
-        total_packets=0,
-    )
-    db.session.add(binding)
-    db.session.add(stream_meta)
-    maybe_grant_free_activation_on_bind(device.id, g.jwt_user_id)
-    db.session.commit()
-
-    return jsonify(
-        Success=True,
-        Message='local device synced',
-        Data={
-            'BusinessDeviceId': business_device_id,
-            'Name': name,
-            'SourceType': 'manual',
-            'IsNew': True,
-        },
-    )
+        return jsonify(
+            Success=True,
+            Message='local device synced',
+            Data={
+                'BusinessDeviceId': business_device_id,
+                'Name': name,
+                'SourceType': 'manual',
+                'IsNew': True,
+            },
+        )
+    except Exception as exc:
+        db.session.rollback()
+        _log_device_registry_exception(
+            'syncLocalDevice',
+            exc,
+            user_id=getattr(g, 'jwt_user_id', None),
+            remote=request.remote_addr,
+            local_device_id=local_device_id,
+            name=name,
+            description_len=len(description),
+        )
+        return jsonify(Success=False, Message=f'Sync local device failed: {exc}'), 500
 
 
 # 修改时间：2026-06-01  修改原因：补充设备授权管理主路接口，统一到 deviceRegistry 模块
@@ -679,4 +787,3 @@ def reject_share_invitation(invite_id):
     invitation.update_date_time = datetime.now(timezone.utc)
     db.session.commit()
     return jsonify(Success=True, Message='share invitation rejected')
-
