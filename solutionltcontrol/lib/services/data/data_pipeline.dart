@@ -35,6 +35,10 @@ class DataPipeline {
         debugPrint("没有管理对象直接丢弃这个数据包");
         return;
       }
+      if (vCurMgr.usage != CommManagerUsage.normalCollection) {
+        debugPrint("非普通采集用途的连接数据由专用页面处理，DataPipeline 丢弃");
+        return;
+      }
       if (vCurMgr.status != CommStatus.connected) {
         //只有连接了的设备才继续处理这个数据包
         debugPrint("不是连接状态丢弃数据包");

@@ -13,6 +13,7 @@ import 'package:solutionltcontrol/presentation/scan/widgets/scan_bluetooth_widge
 import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 import 'package:solutionltcontrol/services/communication/parsers/protocol_parser.dart';
+import 'package:solutionltcontrol/services/database/app_database.dart';
 import 'package:uuid/uuid.dart';
 
 class LocalConnectionMonitorTab extends StatefulWidget {
@@ -34,6 +35,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   bool _loading = true;
 
   MonitorBoardApi get _api => MonitorBoardApi(GetIt.I<UserProvider>());
+  AppDatabase get _database => GetIt.I<AppDatabase>();
 
   @override
   void initState() {
@@ -52,7 +54,10 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   }
 
   void _handleLocalData(dynamic event) {
+    if (!mounted) return;
     final connectionId = event.connectionId as String;
+    final manager = widget.multi.getManagerByConnectionId(connectionId);
+    if (manager?.usage != CommManagerUsage.monitorBoardLocal) return;
     final config = _configs.cast<_LocalRelayConfig?>().firstWhere(
           (item) =>
               item?.localReceiving == true &&
@@ -74,49 +79,125 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         config.totalPackets += 1;
         config.lastValue = _showValue(data);
         config.lastDataTime = data.timestamp;
+        unawaited(_persistPacket(config, packet));
       }
     });
+  }
+
+  Future<void> _persistPacket(
+    _LocalRelayConfig config,
+    _LocalRelayPacket packet,
+  ) async {
+    try {
+      await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+      await _database
+          .insertMonitorBoardLocalRelayPacket(packet.toDbMap(config.id));
+    } catch (e) {
+      debugPrint('[MonitorBoardLocal] 持久化本地监听数据失败: $e');
+    }
   }
 
   Future<void> _flushSync() async {
     final user = context.read<UserProvider>();
     if (!user.isLoggedIn) return;
     for (final config in _configs) {
-      if (!config.syncToServer || config.pendingPayloadHex.isEmpty) continue;
-      final packets = List<String>.from(config.pendingPayloadHex);
+      if (!config.syncToServer) continue;
+      final packets = await _database.getPendingMonitorBoardLocalRelayPayloads(
+        config.id,
+      );
+      if (packets.isEmpty) continue;
       try {
         await _api.uploadLocalRelayData(
           hardwareId: config.id,
           name: config.name,
           packets: packets,
         );
-        config.pendingPayloadHex.removeRange(0, packets.length);
-      } catch (_) {
+        await _database.markMonitorBoardLocalRelayPacketsSynced(
+          config.id,
+          packets,
+        );
+        if (!mounted) return;
+        setState(() => config.pendingPayloadHex.removeWhere(packets.contains));
+        await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+      } catch (e) {
+        await _database.markMonitorBoardLocalRelayPacketsFailed(
+          config.id,
+          packets,
+          e.toString(),
+        );
         // Keep pending packets for the next 3-second retry.
       }
     }
   }
 
   Future<void> _loadConfigs() async {
+    try {
+      final rows = await _database.getMonitorBoardLocalRelayConfigs();
+      final configs = <_LocalRelayConfig>[];
+      for (final row in rows) {
+        final config = _LocalRelayConfig.fromDbMap(row);
+        final packetRows = await _database.getMonitorBoardLocalRelayPackets(
+          config.id,
+        );
+        config.history
+          ..clear()
+          ..addAll(packetRows.map(_LocalRelayPacket.fromDbMap));
+        config.pendingPayloadHex
+          ..clear()
+          ..addAll(await _database.getPendingMonitorBoardLocalRelayPayloads(
+            config.id,
+          ));
+        configs.add(config);
+      }
+
+      if (configs.isEmpty) {
+        configs.addAll(await _loadLegacyConfigs());
+        if (configs.isNotEmpty) {
+          for (final config in configs) {
+            await _database
+                .upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+          }
+          try {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.remove(_storageKey);
+          } catch (_) {}
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _configs
+          ..clear()
+          ..addAll(configs);
+        _loading = false;
+      });
+    } catch (e) {
+      debugPrint('[MonitorBoardLocal] 加载本地监听配置失败，尝试兼容旧配置: $e');
+      final configs = await _loadLegacyConfigs();
+      if (!mounted) return;
+      setState(() {
+        _configs
+          ..clear()
+          ..addAll(configs);
+        _loading = false;
+      });
+    }
+  }
+
+  Future<List<_LocalRelayConfig>> _loadLegacyConfigs() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_storageKey);
     final list = raw == null ? const [] : jsonDecode(raw) as List;
-    if (!mounted) return;
-    setState(() {
-      _configs
-        ..clear()
-        ..addAll(list.map((e) =>
-            _LocalRelayConfig.fromJson((e as Map).cast<String, dynamic>())));
-      _loading = false;
-    });
+    return list
+        .map((e) =>
+            _LocalRelayConfig.fromJson((e as Map).cast<String, dynamic>()))
+        .toList();
   }
 
   Future<void> _saveConfigs() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _storageKey,
-      jsonEncode(_configs.map((e) => e.toJson()).toList()),
-    );
+    for (final config in _configs) {
+      await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+    }
   }
 
   void _snack(String text) {
@@ -275,20 +356,36 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     );
     if (ok != true) return;
     setState(() => _configs.removeWhere((e) => e.id == config.id));
+    await _database.deleteMonitorBoardLocalRelayConfig(config.id);
     await _saveConfigs();
   }
 
   Future<void> _openConnectPage(_LocalRelayConfig config) async {
-    await Navigator.push<void>(
+    final beforeIds = widget.multi
+        .getManagerNotDisconnect()
+        .map((manager) => manager.connectionId)
+        .toSet();
+    final connectedManager = await Navigator.push<ICommManager>(
       context,
       MaterialPageRoute(
         fullscreenDialog: true,
         builder: (_) => _LocalRelayConnectPage(multi: widget.multi),
       ),
     );
-    final managers = widget.multi.getManagerNotDisconnect();
-    if (managers.isEmpty) return;
-    final manager = managers.first;
+    if (!mounted) return;
+    final manager = connectedManager ??
+        widget.multi.getManagerNotDisconnect().cast<ICommManager?>().firstWhere(
+              (manager) =>
+                  manager != null &&
+                  manager.usage == CommManagerUsage.monitorBoardLocal &&
+                  !beforeIds.contains(manager.connectionId),
+              orElse: () => null,
+            );
+    if (manager == null) return;
+    if (manager.usage != CommManagerUsage.monitorBoardLocal) {
+      _snack('请选择监听看板本地连接专用设备');
+      return;
+    }
     try {
       setState(() {
         config.connectionId = manager.connectionId;
@@ -341,7 +438,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   ICommManager? _managerForConfig(_LocalRelayConfig config) {
     final connectionId = config.connectionId;
     if (connectionId == null || connectionId.isEmpty) return null;
-    return widget.multi.getManagerByConnectionId(connectionId);
+    final manager = widget.multi.getManagerByConnectionId(connectionId);
+    if (manager?.usage != CommManagerUsage.monitorBoardLocal) return null;
+    return manager;
   }
 
   Future<void> _openConfig(_LocalRelayConfig config) async {
@@ -504,7 +603,10 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<UserProvider>();
-    final managers = widget.multi.getManagerNotDisconnect();
+    final managers = widget.multi
+        .getManagerNotDisconnect()
+        .where((manager) => manager.usage == CommManagerUsage.monitorBoardLocal)
+        .toList();
     final selectedManager = _resolveCurrentManager(managers);
     final connected = selectedManager != null &&
         selectedManager.status == CommStatus.connected;
@@ -683,7 +785,12 @@ class _LocalRelayConnectPage extends StatelessWidget {
           ),
         ],
       ),
-      body: ScanBluetoothWidget(multi: multi, showConnectedDevices: false),
+      body: ScanBluetoothWidget(
+        multi: multi,
+        showConnectedDevices: false,
+        managerUsage: CommManagerUsage.monitorBoardLocal,
+        onConnected: (manager) => Navigator.pop(context, manager),
+      ),
     );
   }
 }
@@ -869,6 +976,23 @@ class _LocalRelayConfig {
   })  : history = history ?? [],
         pendingPayloadHex = pendingPayloadHex ?? [];
 
+  factory _LocalRelayConfig.fromDbMap(Map<String, dynamic> map) {
+    return _LocalRelayConfig(
+      id: map['id']?.toString() ?? 'local-relay-${const Uuid().v4()}',
+      name: map['name']?.toString() ?? '本地中转',
+      syncToServer: map['syncToServer'] == 1 || map['syncToServer'] == true,
+      createdAt: DateTime.tryParse(map['createdAt']?.toString() ?? '') ??
+          DateTime.now(),
+      totalPackets: _safeInt(map['totalPackets']),
+      lastValue: map['lastValue']?.toString(),
+      lastDataTime: DateTime.tryParse(map['lastDataTime']?.toString() ?? ''),
+      connectionId: map['connectionId']?.toString(),
+      connectionName: map['connectionName']?.toString(),
+      localReceiving:
+          map['localReceiving'] == 1 || map['localReceiving'] == true,
+    );
+  }
+
   factory _LocalRelayConfig.fromJson(Map<String, dynamic> json) {
     return _LocalRelayConfig(
       id: json['id'] as String,
@@ -897,14 +1021,70 @@ class _LocalRelayConfig {
         'connectionName': connectionName,
         'localReceiving': localReceiving,
       };
+  Map<String, dynamic> toDbMap() => {
+        'id': id,
+        'name': name,
+        'serverDeviceId': null,
+        'syncToServer': syncToServer ? 1 : 0,
+        'createdAt': createdAt.toIso8601String(),
+        'connectionName': connectionName,
+        'relayType': 'local_virtual',
+        'totalPackets': totalPackets,
+        'lastValue': lastValue,
+        'lastDataTime': lastDataTime?.toIso8601String(),
+        'connectionId': connectionId,
+        'localReceiving': localReceiving ? 1 : 0,
+      };
 }
 
 class _LocalRelayPacket {
   final ParsedData data;
+  final String? storedPayloadHex;
 
-  _LocalRelayPacket(this.data);
+  _LocalRelayPacket(this.data, {this.storedPayloadHex});
+
+  factory _LocalRelayPacket.fromDbMap(Map<String, dynamic> map) {
+    final measuredAt = DateTime.tryParse(map['measuredAt']?.toString() ?? '') ??
+        DateTime.now();
+    final parsedValue = _safeDouble(map['parsedValue']);
+    final decimalPlaces = _safeInt(map['decimalPlaces']);
+    final data = ParsedData(
+      deviceId: '',
+      connectionId: '',
+      mtypeCode: _safeInt(map['deviceCode']),
+      dtypeCode: _safeInt(map['unitCode']),
+      dValue: parsedValue,
+      strValue: map['showValue']?.toString() ??
+          parsedValue.toStringAsFixed(decimalPlaces),
+      nDecimalPlaces: decimalPlaces,
+      timestamp: measuredAt,
+    );
+    return _LocalRelayPacket(
+      data,
+      storedPayloadHex: map['rawPayloadHex']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toDbMap(String configId) => {
+        'id':
+            '${configId}_${payloadHex}_${data.timestamp.microsecondsSinceEpoch}',
+        'configId': configId,
+        'rawPayloadHex': payloadHex,
+        'parsedValue': data.dValue,
+        'showValue': _showValue(data),
+        'deviceCode': data.mtypeCode,
+        'unitCode': data.dtypeCode,
+        'decimalPlaces': data.nDecimalPlaces,
+        'measuredAt': data.timestamp.toIso8601String(),
+        'syncStatus': 'pending',
+        'retryCount': 0,
+        'lastError': null,
+      };
 
   String get payloadHex {
+    if (storedPayloadHex != null && storedPayloadHex!.isNotEmpty) {
+      return storedPayloadHex!;
+    }
     final value = (data.dValue * _pow10(data.nDecimalPlaces)).round();
     final digits = value.toString().padLeft(5, '0');
     final bytes = <int>[
@@ -1002,6 +1182,18 @@ String _commStatusText(CommStatus? status) {
     case null:
       return '未连接';
   }
+}
+
+double _safeDouble(dynamic value) {
+  if (value is double) return value;
+  if (value is int) return value.toDouble();
+  return double.tryParse(value?.toString() ?? '') ?? 0;
+}
+
+int _safeInt(dynamic value) {
+  if (value is int) return value;
+  if (value is double) return value.round();
+  return int.tryParse(value?.toString() ?? '') ?? 0;
 }
 
 int _pow10(int n) {

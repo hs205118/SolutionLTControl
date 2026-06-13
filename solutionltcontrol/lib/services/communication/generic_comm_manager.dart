@@ -35,8 +35,11 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
       {required this.type,
       required this.deviceId,
       required Map<String, dynamic> config,
-      required this.showName})
-      : _config = config;
+      required this.showName,
+      CommManagerUsage usage = CommManagerUsage.normalCollection})
+      : _config = config {
+    this.usage = usage;
+  }
 
   @override
   Future<void> init(Map<String, dynamic> config) async {

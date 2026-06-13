@@ -5,6 +5,14 @@ import 'connection.dart';
 import '../../models/device_type.dart';
 import 'package:uuid/uuid.dart';
 
+enum CommManagerUsage {
+  /// 普通扫描、采集、报告链路使用。
+  normalCollection,
+
+  /// 监听看板本地连接专用，不能进入普通 DataPipeline。
+  monitorBoardLocal,
+}
+
 enum CommStatus {
   // 已连接了但是不接收数据，收到的数据包直接丢弃
   connected,
@@ -56,6 +64,9 @@ abstract class ICommManager {
   //有时候这个连接其实已经断开了或者正常
   //true: 可用，false:不可用
   Future<bool> isConnected();
+
+  /// 当前 manager 的用途，用于隔离普通采集与监听看板本地连接。
+  CommManagerUsage usage = CommManagerUsage.normalCollection;
 
   //为每一个对象创建一个guid
   String connectionId = const Uuid().v4();
