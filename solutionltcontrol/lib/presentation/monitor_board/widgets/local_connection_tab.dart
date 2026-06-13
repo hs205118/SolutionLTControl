@@ -12,7 +12,7 @@ import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'package:solutionltcontrol/presentation/scan/widgets/scan_bluetooth_widget.dart';
 import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
-import 'package:solutionltcontrol/services/data/data_processor.dart';
+import 'package:solutionltcontrol/services/communication/parsers/protocol_parser.dart';
 import 'package:uuid/uuid.dart';
 
 class LocalConnectionMonitorTab extends StatefulWidget {
@@ -28,6 +28,9 @@ class LocalConnectionMonitorTab extends StatefulWidget {
 class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   static const _storageKey = 'monitor_board_local_relay_configs';
   final List<_LocalRelayConfig> _configs = [];
+  final ProtocolParser _parser = SimpleProtocolParser();
+  StreamSubscription? _connectionSub;
+  Timer? _syncTimer;
   bool _loading = true;
 
   MonitorBoardApi get _api => MonitorBoardApi(GetIt.I<UserProvider>());
@@ -36,6 +39,62 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   void initState() {
     super.initState();
     _loadConfigs();
+    _connectionSub = widget.multi.connectionDataStream.listen(_handleLocalData);
+    _syncTimer =
+        Timer.periodic(const Duration(seconds: 3), (_) => _flushSync());
+  }
+
+  @override
+  void dispose() {
+    _connectionSub?.cancel();
+    _syncTimer?.cancel();
+    super.dispose();
+  }
+
+  void _handleLocalData(dynamic event) {
+    final connectionId = event.connectionId as String;
+    final config = _configs.cast<_LocalRelayConfig?>().firstWhere(
+          (item) =>
+              item?.localReceiving == true &&
+              item?.connectionId == connectionId,
+          orElse: () => null,
+        );
+    if (config == null) return;
+    final packets = _parser.parseBytes(
+      event.bytes as List<int>,
+      connectionId: connectionId,
+      deviceId: event.deviceId as String,
+    );
+    if (packets.isEmpty) return;
+    setState(() {
+      for (final data in packets) {
+        final packet = _LocalRelayPacket(data);
+        config.history.insert(0, packet);
+        config.pendingPayloadHex.add(packet.payloadHex);
+        config.totalPackets += 1;
+        config.lastValue = _showValue(data);
+        config.lastDataTime = data.timestamp;
+      }
+    });
+  }
+
+  Future<void> _flushSync() async {
+    final user = context.read<UserProvider>();
+    if (!user.isLoggedIn) return;
+    for (final config in _configs) {
+      if (!config.syncToServer || config.pendingPayloadHex.isEmpty) continue;
+      final packets = List<String>.from(config.pendingPayloadHex);
+      try {
+        await _api.uploadLocalRelayData(
+          hardwareId: config.id,
+          name: config.name,
+          packets: packets,
+        );
+        config.pendingPayloadHex.removeRange(0, packets.length);
+      } catch (_) {
+        // Keep pending packets for the next 3-second retry.
+      }
+    }
   }
 
   Future<void> _loadConfigs() async {
@@ -231,13 +290,10 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     if (managers.isEmpty) return;
     final manager = managers.first;
     try {
-      if (manager.status == CommStatus.connected &&
-          manager.recvStatus != CommDataRecvStatus.recving) {
-        await manager.startReceivingData();
-      }
       setState(() {
         config.connectionId = manager.connectionId;
         config.connectionName = manager.getShowName();
+        config.localReceiving = true;
       });
       await _saveConfigs();
     } catch (e) {
@@ -253,6 +309,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       setState(() {
         config.connectionId = null;
         config.connectionName = null;
+        config.localReceiving = false;
       });
       await _saveConfigs();
     } catch (e) {
@@ -271,15 +328,14 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       if (manager.status == CommStatus.disconnectByRemote) {
         await widget.multi.restartManager(manager);
       }
-      if (manager.recvStatus == CommDataRecvStatus.waitStart) {
-        await manager.startReceivingData();
-      } else {
-        await manager.resumeReceivingData();
-      }
-      setState(() {});
+      setState(() => config.localReceiving = true);
     } catch (e) {
       _snack('重新连接或开始接收失败: $e');
     }
+  }
+
+  Future<void> _stopConfig(_LocalRelayConfig config) async {
+    setState(() => config.localReceiving = false);
   }
 
   ICommManager? _managerForConfig(_LocalRelayConfig config) {
@@ -352,6 +408,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
                           onConnect: () => _openConnectPage(config),
                           onDisconnect: () => _disconnectConfig(config),
                           onResume: () => _resumeConfig(config),
+                          onStop: () => _stopConfig(config),
                           onEdit: () => _editConfig(config),
                           onDelete: () => _deleteConfig(config),
                         );
@@ -374,78 +431,13 @@ class _LocalRelayDetailPage extends StatefulWidget {
 }
 
 class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
-  late final SimpleDataProcessor _processor;
-  Timer? _syncTimer;
-  final List<_LocalRelayPacket> _history = [];
-  final List<String> _pendingPayloadHex = [];
-  final Set<String> _autoStartedConnectionIds = {};
   String? _selectedConnectionId;
   String? _syncError;
-  bool _syncing = false;
-
-  MonitorBoardApi get _api => MonitorBoardApi(GetIt.I<UserProvider>());
 
   @override
   void initState() {
     super.initState();
     _selectedConnectionId = widget.config.connectionId;
-    _processor = context.read<SimpleDataProcessor>();
-    _processor.addListener(_onProcessorChanged);
-    _syncTimer =
-        Timer.periodic(const Duration(seconds: 3), (_) => _flushSync());
-  }
-
-  @override
-  void dispose() {
-    _processor.removeListener(_onProcessorChanged);
-    _syncTimer?.cancel();
-    super.dispose();
-  }
-
-  void _onProcessorChanged() {
-    for (final group in _processor.listDeviceGroupData) {
-      if (_selectedConnectionId != null &&
-          group.connectionId != _selectedConnectionId) {
-        continue;
-      }
-      for (final data in group.data) {
-        if (_history.any((e) => identical(e.data, data))) continue;
-        final packet = _LocalRelayPacket(data);
-        _history.insert(0, packet);
-        _pendingPayloadHex.add(packet.payloadHex);
-        widget.config.totalPackets += 1;
-        widget.config.lastValue = _showValue(data);
-        widget.config.lastDataTime = data.timestamp;
-      }
-    }
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _flushSync() async {
-    final user = context.read<UserProvider>();
-    if (!widget.config.syncToServer ||
-        !user.isLoggedIn ||
-        _pendingPayloadHex.isEmpty ||
-        _syncing) {
-      return;
-    }
-    final packets = List<String>.from(_pendingPayloadHex);
-    setState(() {
-      _syncing = true;
-      _syncError = null;
-    });
-    try {
-      await _api.uploadLocalRelayData(
-        hardwareId: widget.config.id,
-        name: widget.config.name,
-        packets: packets,
-      );
-      _pendingPayloadHex.removeRange(0, packets.length);
-    } catch (e) {
-      _syncError = e.toString();
-    } finally {
-      if (mounted) setState(() => _syncing = false);
-    }
   }
 
   Future<void> _chooseDevice(ICommManager manager) async {
@@ -454,21 +446,21 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
         _selectedConnectionId = manager.connectionId;
         widget.config.connectionId = manager.connectionId;
         widget.config.connectionName = manager.getShowName();
+        widget.config.localReceiving = true;
       });
     }
-    await _startReceivingIfNeeded(manager);
   }
 
   Future<void> _disconnectDevice(ICommManager? manager) async {
     if (manager == null) return;
     try {
       await widget.multi.disconnectManager(manager);
-      _autoStartedConnectionIds.remove(manager.connectionId);
       if (mounted) {
         setState(() {
           _selectedConnectionId = null;
           widget.config.connectionId = null;
           widget.config.connectionName = null;
+          widget.config.localReceiving = false;
           _syncError = null;
         });
       }
@@ -479,8 +471,7 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
 
   Future<void> _pauseReceiving(ICommManager? manager) async {
     if (manager == null) return;
-    await widget.multi.stopManager(manager);
-    if (mounted) setState(() {});
+    if (mounted) setState(() => widget.config.localReceiving = false);
   }
 
   Future<void> _resumeReceiving(ICommManager? manager) async {
@@ -489,27 +480,9 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
       if (manager.status == CommStatus.disconnectByRemote) {
         await widget.multi.restartManager(manager);
       }
-      if (manager.recvStatus == CommDataRecvStatus.waitStart) {
-        await manager.startReceivingData();
-      } else {
-        await manager.resumeReceivingData();
-      }
-      if (mounted) setState(() {});
+      if (mounted) setState(() => widget.config.localReceiving = true);
     } catch (e) {
       if (mounted) setState(() => _syncError = '重新连接或恢复接收失败: $e');
-    }
-  }
-
-  Future<void> _startReceivingIfNeeded(ICommManager manager) async {
-    if (_autoStartedConnectionIds.contains(manager.connectionId)) return;
-    _autoStartedConnectionIds.add(manager.connectionId);
-    if (manager.status != CommStatus.connected) return;
-    if (manager.recvStatus == CommDataRecvStatus.recving) return;
-    try {
-      await manager.startReceivingData();
-      if (mounted) setState(() {});
-    } catch (e) {
-      if (mounted) setState(() => _syncError = '开始接收数据失败: $e');
     }
   }
 
@@ -553,9 +526,9 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
               config: widget.config,
               selectedName: selectedManager?.getShowName(),
               connected: connected,
-              recvStatus: selectedManager?.recvStatus,
-              pendingCount: _pendingPayloadHex.length,
-              syncing: _syncing,
+              receiving: widget.config.localReceiving,
+              pendingCount: widget.config.pendingPayloadHex.length,
+              syncing: false,
               syncError: _syncError,
               canSync: user.isLoggedIn,
             ),
@@ -572,14 +545,14 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
             SizedBox(
               height: 220,
               child: CustomPaint(
-                painter: _LocalMonitorChartPainter(_history),
+                painter: _LocalMonitorChartPainter(widget.config.history),
                 size: Size.infinite,
               ),
             ),
             const SizedBox(height: 16),
             Text('历史记录', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
-            if (_history.isEmpty)
+            if (widget.config.history.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 32),
                 child: Center(
@@ -587,7 +560,7 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
                 ),
               )
             else
-              ..._history.map((item) => ListTile(
+              ...widget.config.history.map((item) => ListTile(
                     dense: true,
                     title: Text(_showValue(item.data)),
                     subtitle: Text(
@@ -710,7 +683,7 @@ class _LocalRelayConnectPage extends StatelessWidget {
           ),
         ],
       ),
-      body: ScanBluetoothWidget(multi: multi),
+      body: ScanBluetoothWidget(multi: multi, showConnectedDevices: false),
     );
   }
 }
@@ -722,6 +695,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
   final VoidCallback onConnect;
   final VoidCallback onDisconnect;
   final VoidCallback onResume;
+  final VoidCallback onStop;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -732,6 +706,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
     required this.onConnect,
     required this.onDisconnect,
     required this.onResume,
+    required this.onStop,
     required this.onEdit,
     required this.onDelete,
   });
@@ -756,7 +731,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
               Text(
                   '实时值: ${config.lastValue ?? '-'}  包数: ${config.totalPackets}'),
               Text(
-                  '连接状态: ${_commStatusText(manager?.status)}  接收: ${_recvStatusText(manager?.recvStatus)}'),
+                  '连接状态: ${_commStatusText(manager?.status)}  接收: ${config.localReceiving ? '接收中' : '已停止'}'),
               Text(
                   '采集设备: ${manager?.getShowName() ?? config.connectionName ?? '-'}'),
               Text('唯一标识: ${config.id}'),
@@ -774,12 +749,17 @@ class _LocalRelayConfigCard extends StatelessWidget {
                         : Icons.refresh),
                     label: Text(manager == null ? '连接设备' : '重新连接'),
                   ),
-                  if (manager != null &&
-                      manager?.recvStatus != CommDataRecvStatus.recving)
+                  if (manager != null && !config.localReceiving)
                     OutlinedButton.icon(
                       onPressed: onResume,
                       icon: const Icon(Icons.play_arrow),
                       label: const Text('开始接收'),
+                    ),
+                  if (manager != null && config.localReceiving)
+                    OutlinedButton.icon(
+                      onPressed: onStop,
+                      icon: const Icon(Icons.stop),
+                      label: const Text('停止接收'),
                     ),
                   if (manager != null)
                     OutlinedButton.icon(
@@ -811,7 +791,7 @@ class _LocalRelaySummaryCard extends StatelessWidget {
   final _LocalRelayConfig config;
   final String? selectedName;
   final bool connected;
-  final CommDataRecvStatus? recvStatus;
+  final bool receiving;
   final int pendingCount;
   final bool syncing;
   final String? syncError;
@@ -821,7 +801,7 @@ class _LocalRelaySummaryCard extends StatelessWidget {
     required this.config,
     required this.selectedName,
     required this.connected,
-    required this.recvStatus,
+    required this.receiving,
     required this.pendingCount,
     required this.syncing,
     required this.syncError,
@@ -844,7 +824,7 @@ class _LocalRelaySummaryCard extends StatelessWidget {
             Text('最近数据时间: ${config.lastDataTime?.toIso8601String() ?? '-'}'),
             Text('本地配置ID: ${config.id}'),
             Text('当前采集设备: ${selectedName ?? '未选择'}'),
-            Text('接收状态: ${_recvStatusText(recvStatus)}'),
+            Text('接收状态: ${receiving ? '接收中' : '已停止'}'),
             Text('服务器同步: ${config.syncToServer ? '开启' : '关闭'}'),
             if (config.syncToServer)
               Text('待同步包数: $pendingCount${syncing ? '  同步中...' : ''}'),
@@ -869,6 +849,9 @@ class _LocalRelayConfig {
   DateTime? lastDataTime;
   String? connectionId;
   String? connectionName;
+  bool localReceiving;
+  final List<_LocalRelayPacket> history;
+  final List<String> pendingPayloadHex;
 
   _LocalRelayConfig({
     required this.id,
@@ -880,7 +863,11 @@ class _LocalRelayConfig {
     this.lastDataTime,
     this.connectionId,
     this.connectionName,
-  });
+    this.localReceiving = false,
+    List<_LocalRelayPacket>? history,
+    List<String>? pendingPayloadHex,
+  })  : history = history ?? [],
+        pendingPayloadHex = pendingPayloadHex ?? [];
 
   factory _LocalRelayConfig.fromJson(Map<String, dynamic> json) {
     return _LocalRelayConfig(
@@ -894,6 +881,7 @@ class _LocalRelayConfig {
       lastDataTime: DateTime.tryParse(json['lastDataTime']?.toString() ?? ''),
       connectionId: json['connectionId'] as String?,
       connectionName: json['connectionName'] as String?,
+      localReceiving: json['localReceiving'] == true,
     );
   }
 
@@ -907,6 +895,7 @@ class _LocalRelayConfig {
         'lastDataTime': lastDataTime?.toIso8601String(),
         'connectionId': connectionId,
         'connectionName': connectionName,
+        'localReceiving': localReceiving,
       };
 }
 
