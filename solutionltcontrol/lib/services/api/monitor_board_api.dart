@@ -84,6 +84,33 @@ class MonitorBoardApi {
     return _message(response);
   }
 
+  Future<String> upsertLocalRelay(
+      {required String hardwareId, required String name}) async {
+    final response = await http.post(
+      _uri('/api/monitorBoard/upsertLocalRelay'),
+      headers: _headers,
+      body: jsonEncode({'HardwareId': hardwareId, 'Name': name}),
+    );
+    return _message(response);
+  }
+
+  Future<String> uploadLocalRelayData({
+    required String hardwareId,
+    required String name,
+    required List<String> packets,
+  }) async {
+    final response = await http.post(
+      _uri('/api/monitorBoard/uploadLocalRelayData'),
+      headers: _headers,
+      body: jsonEncode({
+        'HardwareId': hardwareId,
+        'Name': name,
+        'Packets': packets.map((e) => {'PayloadHex': e}).toList(),
+      }),
+    );
+    return _message(response);
+  }
+
   Future<String> unbind(int bindingId) async {
     final response = await http.post(
       _uri('/api/monitorBoard/unbind/$bindingId'),
