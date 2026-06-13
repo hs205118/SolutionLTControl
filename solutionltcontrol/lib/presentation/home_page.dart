@@ -7,6 +7,7 @@ import '../config/user_config_provider.dart';
 import 'collection/device_monitor_screen.dart';
 import 'scan/scan_page.dart';
 import 'inspection/inspection_page.dart';
+import 'monitor_board/monitor_board_page.dart';
 import '../config/download_language_provider.dart';
 import 'profile/profile_page.dart';
 import 'report/report_page.dart';
@@ -18,7 +19,7 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-enum _TabKey { scan, collection, inspection, report, profile }
+enum _TabKey { scan, collection, inspection, report, monitor, profile }
 
 class _HomePageState extends State<HomePage> {
   _TabKey _selectedTab = _TabKey.scan;
@@ -88,7 +89,17 @@ class _HomePageState extends State<HomePage> {
       ),
     );
 
-    // 5) 我的
+    // 5) 监听看板（新增独立模块，不改变扫描、采集、报告、个人中心内部逻辑）
+    pages.add(Center(child: MonitorBoardPage(multi: multiManager)));
+    keys.add(_TabKey.monitor);
+    navItems.add(
+      const BottomNavigationBarItem(
+        icon: Icon(Icons.monitor_heart),
+        label: '监听看板',
+      ),
+    );
+
+    // 6) 我的
     pages.add(Center(child: ProfilePage(multi: multiManager)));
     keys.add(_TabKey.profile);
     navItems.add(
