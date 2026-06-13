@@ -1,0 +1,436 @@
+import csv
+import io
+from datetime import datetime, timezone
+
+from flask import Blueprint, Response, g, jsonify, request
+
+from extensions import db
+from gateway_ingest.parser import parse_measurement
+from membership.service import (
+    extend_device_membership,
+    get_device_membership,
+    is_activation_code_enabled,
+    membership_status_payload,
+    resolve_device_for_user,
+)
+from models.device import Device, DeviceBinding, DeviceShareInvitation, DeviceStreamMeta, RelayIngressRecord
+from models.membership import ActivationCard
+from models.measurement import MeasurementData
+from models.user import User
+from utils import jwt_required
+
+
+monitor_board_bp = Blueprint('monitor_board_api', __name__)
+
+
+def _current_user():
+    return User.query.filter_by(id=g.jwt_user_id, is_deleted=False).first()
+
+
+def _parse_date_end(value: str):
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace('Z', '+00:00'))
+    except ValueError:
+        try:
+            return datetime.strptime(value + ' 23:59:59', '%Y-%m-%d %H:%M:%S')
+        except ValueError:
+            return None
+
+
+def _build_payload(user: User):
+    rows_query = (
+        db.session.query(DeviceBinding, Device, User)
+        .join(Device, DeviceBinding.device_id == Device.id)
+        .join(User, DeviceBinding.user_id == User.id)
+        .filter(DeviceBinding.is_deleted == False)
+        .filter(Device.is_deleted == False)
+        .filter(User.is_deleted == False)
+    )
+    rows = rows_query.all() if user.is_admin else rows_query.filter(DeviceBinding.user_id == user.id).all()
+    device_ids = [device.id for _binding, device, _owner in rows]
+
+    meta_by_device = {}
+    latest_by_device = {}
+    if device_ids:
+        meta_by_device = {
+            meta.device_id: meta
+            for meta in DeviceStreamMeta.query.filter(
+                DeviceStreamMeta.device_id.in_(device_ids),
+                DeviceStreamMeta.is_deleted == False,
+            ).all()
+        }
+        latest_time_subq = (
+            db.session.query(
+                MeasurementData.device_id.label('device_id'),
+                db.func.max(MeasurementData.measured_at).label('latest_time'),
+            )
+            .filter(MeasurementData.device_id.in_(device_ids), MeasurementData.is_deleted == False)
+            .group_by(MeasurementData.device_id)
+            .subquery()
+        )
+        latest_rows = (
+            db.session.query(MeasurementData)
+            .join(
+                latest_time_subq,
+                (MeasurementData.device_id == latest_time_subq.c.device_id)
+                & (MeasurementData.measured_at == latest_time_subq.c.latest_time),
+            )
+            .filter(MeasurementData.is_deleted == False)
+            .all()
+        )
+        latest_by_device = {m.device_id: m for m in latest_rows}
+
+    now = datetime.now(timezone.utc)
+    code_enabled = is_activation_code_enabled()
+    devices = []
+    for binding, device, bound_user in rows:
+        meta = meta_by_device.get(device.id)
+        latest = latest_by_device.get(device.id)
+        last_data_time = meta.last_data_time if meta else None
+        if last_data_time and last_data_time.tzinfo is None:
+            last_data_time = last_data_time.replace(tzinfo=timezone.utc)
+        latest_time = latest.measured_at if latest else None
+        if latest_time and latest_time.tzinfo is None:
+            latest_time = latest_time.replace(tzinfo=timezone.utc)
+        if latest_time and (not last_data_time or latest_time > last_data_time):
+            last_data_time = latest_time
+        activation = membership_status_payload(get_device_membership(device.id))
+        activation['ActivationCodeEnabled'] = code_enabled
+        devices.append({
+            'DeviceId': device.id,
+            'BindingId': binding.id,
+            'BusinessDeviceId': device.business_device_id,
+            'Name': device.name,
+            'HardwareId': device.hardware_id or '',
+            'SourceType': device.source_type,
+            'IsOnline': bool(last_data_time and (now - last_data_time).total_seconds() < 60),
+            'LastDataTime': last_data_time.isoformat() if last_data_time else None,
+            'ShowValue': latest.show_value if latest else None,
+            'TotalPackets': meta.total_packets if meta else 0,
+            'BindTime': binding.create_date_time.isoformat() if binding.create_date_time else None,
+            'IsOwner': bool(binding.is_owner),
+            'CanDownload': bool(binding.can_download),
+            'CanMeasure': bool(binding.can_measure),
+            'CanDelete': bool(binding.can_delete),
+            'Activation': activation,
+            'BoundUser': {
+                'LoginName': bound_user.login_name,
+                'RealName': bound_user.real_name or bound_user.login_name,
+            } if user.is_admin else None,
+        })
+    return {'Devices': devices, 'ServerTime': now.isoformat(), 'IsAdmin': bool(user.is_admin)}
+
+
+def _user_device_access(user: User, device_id: int):
+    device = Device.query.filter_by(id=device_id, is_deleted=False).first()
+    if not device:
+        return None, None
+    if user.is_admin:
+        return device, None
+    binding = DeviceBinding.query.filter_by(user_id=user.id, device_id=device_id, is_deleted=False).first()
+    if not binding:
+        return None, None
+    return device, binding
+
+
+@monitor_board_bp.route('/snapshot', methods=['GET'])
+@jwt_required
+def snapshot():
+    user = _current_user()
+    if not user:
+        return jsonify(Success=False, Message='User not found'), 401
+    db.session.expire_all()
+    return jsonify(Success=True, Data=_build_payload(user))
+
+
+@monitor_board_bp.route('/history/<int:device_id>', methods=['GET'])
+@jwt_required
+def history(device_id):
+    user = _current_user()
+    if not user:
+        return jsonify(Success=False, Message='User not found'), 401
+    device, _binding = _user_device_access(user, device_id)
+    if not device:
+        return jsonify(Success=False, Message='Device not found or no access'), 403
+
+    page = max(1, request.args.get('page', 1, type=int))
+    per_page = min(max(1, request.args.get('per_page', 100, type=int)), 500)
+    start = request.args.get('start', '').strip()
+    end = request.args.get('end', '').strip()
+
+    query = RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False, parse_ok=True)
+    if start:
+        query = query.filter(RelayIngressRecord.recv_time >= start)
+    end_dt = _parse_date_end(end)
+    if end_dt:
+        query = query.filter(RelayIngressRecord.recv_time <= end_dt)
+    pagination = query.order_by(RelayIngressRecord.recv_time.desc()).paginate(
+        page=page,
+        per_page=per_page,
+        error_out=False,
+    )
+
+    items = []
+    for rec in pagination.items:
+        m, _err = parse_measurement(rec.payload_hex)
+        if not m:
+            continue
+        items.append({
+            'Time': rec.recv_time.strftime('%Y-%m-%d %H:%M:%S') if rec.recv_time else '',
+            'TimeIso': rec.recv_time.isoformat() if rec.recv_time else '',
+            'Value': m.value,
+            'ShowValue': m.show_value,
+            'DeviceCode': m.device_code,
+            'UnitCode': m.unit_code,
+        })
+    return jsonify(
+        Success=True,
+        Data=items,
+        ChartPoints=sorted(items, key=lambda x: x['TimeIso']),
+        Total=pagination.total,
+        Pages=pagination.pages,
+        DeviceName=device.name,
+        HardwareId=device.hardware_id or '',
+    )
+
+
+@monitor_board_bp.route('/export/<int:device_id>', methods=['GET'])
+@jwt_required
+def export(device_id):
+    user = _current_user()
+    if not user:
+        return jsonify(Success=False, Message='User not found'), 401
+    device, binding = _user_device_access(user, device_id)
+    if not device:
+        return jsonify(Success=False, Message='Device not found or no access'), 403
+    if binding and not binding.can_download:
+        return jsonify(Success=False, Message='No download permission'), 403
+
+    query = RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False, parse_ok=True)
+    start = request.args.get('start', '').strip()
+    end = request.args.get('end', '').strip()
+    if start:
+        query = query.filter(RelayIngressRecord.recv_time >= start)
+    end_dt = _parse_date_end(end)
+    if end_dt:
+        query = query.filter(RelayIngressRecord.recv_time <= end_dt)
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(['序号', '设备名称', '硬件ID', '时间', '数值', '原始值', '设备码', '单位码'])
+    idx = 1
+    for rec in query.order_by(RelayIngressRecord.recv_time.asc()).all():
+        m, _err = parse_measurement(rec.payload_hex)
+        if not m:
+            continue
+        writer.writerow([
+            idx,
+            device.name,
+            device.hardware_id or '',
+            rec.recv_time.strftime('%Y-%m-%d %H:%M:%S') if rec.recv_time else '',
+            m.show_value,
+            m.value,
+            m.device_code,
+            m.unit_code,
+        ])
+        idx += 1
+    return Response(
+        output.getvalue().encode('utf-8-sig'),
+        mimetype='text/csv',
+        headers={'Content-Disposition': f'attachment; filename=monitor_{device.id}.csv'},
+    )
+
+
+@monitor_board_bp.route('/activate', methods=['POST'])
+@jwt_required
+def activate():
+    data = request.get_json(silent=True) or {}
+    business_device_id = (data.get('BusinessDeviceId') or data.get('business_device_id') or '').strip()
+    card_code = (data.get('CardCode') or data.get('card_code') or '').strip()
+    if not business_device_id:
+        return jsonify(Success=False, Message='请选择要激活的设备'), 400
+    device, err = resolve_device_for_user(g.jwt_user_id, business_device_id)
+    if err:
+        return jsonify(Success=False, Message=err), 403
+    if is_activation_code_enabled():
+        if not card_code:
+            return jsonify(Success=False, Message='请输入激活码'), 400
+        card = ActivationCard.query.filter_by(code_hash=ActivationCard.hash_code(card_code), is_deleted=False).first()
+        if not card:
+            return jsonify(Success=False, Message='激活码无效'), 400
+        if card.is_used:
+            return jsonify(Success=False, Message='该激活码已被使用'), 400
+        if getattr(card, 'is_disabled', False):
+            return jsonify(Success=False, Message='该激活码已被禁用'), 400
+        duration_days = int(card.duration_days_effective or 0)
+        if duration_days <= 0:
+            return jsonify(Success=False, Message='激活码时长无效'), 400
+        card.is_used = True
+        card.used_by_user_id = g.jwt_user_id
+        card.used_by_device_id = device.id
+        card.used_at = datetime.now(timezone.utc)
+        extend_device_membership(device.id, g.jwt_user_id, duration_days, 'card', ref_card_id=card.id)
+    else:
+        extend_device_membership(device.id, g.jwt_user_id, 365, 'free', note='mobile monitor board free activation')
+    db.session.commit()
+    return jsonify(Success=True, Message='设备已激活')
+
+
+@monitor_board_bp.route('/bindRelay', methods=['POST'])
+@jwt_required
+def bind_relay():
+    import uuid
+
+    data = request.get_json(silent=True) or {}
+    hardware_id = (data.get('HardwareId') or data.get('hardware_id') or '').strip()
+    device_name = (data.get('Name') or data.get('DeviceName') or data.get('device_name') or '').strip()
+    if not hardware_id or not device_name:
+        return jsonify(Success=False, Message='硬件ID和设备名称不能为空'), 400
+    if len(hardware_id) > 100:
+        return jsonify(Success=False, Message='硬件ID长度不能超过100字符'), 400
+    device = Device.query.filter_by(hardware_id=hardware_id, is_deleted=False).first()
+    if device:
+        existing = DeviceBinding.query.filter_by(device_id=device.id, is_deleted=False).first()
+        if existing:
+            return jsonify(Success=False, Message='该硬件ID已被绑定'), 400
+    else:
+        device = Device(
+            source_type='relay',
+            business_device_id=f"relay-{uuid.uuid4().hex[:16]}",
+            hardware_id=hardware_id,
+            name=device_name,
+            is_manual_created=False,
+            is_active=True,
+        )
+        db.session.add(device)
+        db.session.flush()
+        db.session.add(DeviceStreamMeta(device_id=device.id, stream_id=f"stream-{uuid.uuid4().hex[:24]}", total_packets=0))
+    db.session.add(DeviceBinding(
+        user_id=g.jwt_user_id,
+        device_id=device.id,
+        binding_source='relay',
+        is_owner=True,
+        can_view=True,
+        can_measure=True,
+        can_delete=False,
+        can_download=True,
+    ))
+    db.session.commit()
+    return jsonify(Success=True, Message='设备已绑定')
+
+
+@monitor_board_bp.route('/unbind/<int:binding_id>', methods=['POST'])
+@jwt_required
+def unbind(binding_id):
+    user = _current_user()
+    binding = DeviceBinding.query.filter_by(id=binding_id, is_deleted=False).first()
+    if not user or not binding:
+        return jsonify(Success=False, Message='绑定记录不存在'), 404
+    if not user.is_admin and binding.user_id != user.id:
+        return jsonify(Success=False, Message='权限不足'), 403
+    now = datetime.now(timezone.utc)
+    binding.is_deleted = True
+    binding.update_date_time = now
+    RelayIngressRecord.query.filter_by(device_id=binding.device_id, is_deleted=False).update({'is_deleted': True, 'update_date_time': now}, synchronize_session=False)
+    MeasurementData.query.filter_by(device_id=binding.device_id, is_deleted=False).update({'is_deleted': True, 'update_date_time': now}, synchronize_session=False)
+    DeviceStreamMeta.query.filter_by(device_id=binding.device_id, is_deleted=False).update({'total_packets': 0, 'last_data_time': None, 'first_data_time': None, 'update_date_time': now}, synchronize_session=False)
+    device = db.session.get(Device, binding.device_id)
+    if device:
+        device.is_active = False
+        device.update_date_time = now
+    db.session.commit()
+    return jsonify(Success=True, Message='设备已解绑，历史数据已清空')
+
+
+@monitor_board_bp.route('/share', methods=['POST'])
+@jwt_required
+def share():
+    data = request.get_json(silent=True) or {}
+    device_ids = data.get('DeviceIds') or data.get('device_ids') or []
+    to_login = (data.get('ToLogin') or data.get('to_login') or '').strip()
+    if not device_ids or not to_login:
+        return jsonify(Success=False, Message='请选择设备并填写目标账户'), 400
+    target = User.query.filter_by(login_name=to_login, is_deleted=False).first()
+    if not target:
+        return jsonify(Success=False, Message=f'账户 [{to_login}] 不存在'), 404
+    if target.id == g.jwt_user_id:
+        return jsonify(Success=False, Message='不能将设备分享给自己'), 400
+    user = _current_user()
+    created = 0
+    for raw_id in device_ids:
+        try:
+            device_id = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+        owner = DeviceBinding.query.filter_by(device_id=device_id, user_id=g.jwt_user_id, is_owner=True, is_deleted=False).first()
+        if not owner and not (user and user.is_admin):
+            continue
+        already = DeviceBinding.query.filter_by(device_id=device_id, user_id=target.id, is_deleted=False).first()
+        pending = DeviceShareInvitation.query.filter_by(device_id=device_id, to_user_id=target.id, status='pending', is_deleted=False).first()
+        if already or pending:
+            continue
+        db.session.add(DeviceShareInvitation(device_id=device_id, from_user_id=g.jwt_user_id, to_user_id=target.id, status='pending'))
+        created += 1
+    db.session.commit()
+    if created == 0:
+        return jsonify(Success=False, Message='没有可发送的新共享邀请'), 400
+    return jsonify(Success=True, Message=f'已发送 {created} 个共享邀请')
+
+
+@monitor_board_bp.route('/invitations', methods=['GET'])
+@jwt_required
+def invitations():
+    rows = (
+        db.session.query(DeviceShareInvitation, Device, User)
+        .join(Device, DeviceShareInvitation.device_id == Device.id)
+        .join(User, DeviceShareInvitation.from_user_id == User.id)
+        .filter(DeviceShareInvitation.to_user_id == g.jwt_user_id)
+        .filter(DeviceShareInvitation.is_deleted == False)
+        .filter(DeviceShareInvitation.status.in_(['pending', 'accepted', 'rejected']))
+        .order_by(DeviceShareInvitation.create_date_time.desc())
+        .all()
+    )
+    data = [{
+        'InviteId': inv.id,
+        'Status': inv.status,
+        'DeviceId': dev.id,
+        'DeviceName': dev.name,
+        'HardwareId': dev.hardware_id or '',
+        'FromLoginName': from_user.login_name,
+        'FromRealName': from_user.real_name or from_user.login_name,
+        'Time': inv.create_date_time.strftime('%Y-%m-%d %H:%M') if inv.create_date_time else '',
+    } for inv, dev, from_user in rows]
+    return jsonify(Success=True, Data=data)
+
+
+@monitor_board_bp.route('/invitations/<int:invite_id>/<action>', methods=['POST'])
+@jwt_required
+def invitation_action(invite_id, action):
+    if action not in ('accept', 'reject'):
+        return jsonify(Success=False, Message='不支持的操作'), 400
+    invite = DeviceShareInvitation.query.filter_by(id=invite_id, to_user_id=g.jwt_user_id, status='pending', is_deleted=False).first()
+    if not invite:
+        return jsonify(Success=False, Message='邀请不存在或已处理'), 404
+    if action == 'accept':
+        already = DeviceBinding.query.filter_by(device_id=invite.device_id, user_id=g.jwt_user_id, is_deleted=False).first()
+        if not already:
+            db.session.add(DeviceBinding(
+                user_id=g.jwt_user_id,
+                device_id=invite.device_id,
+                binding_source='share',
+                is_owner=False,
+                can_view=True,
+                can_measure=False,
+                can_delete=False,
+                can_download=True,
+            ))
+        invite.status = 'accepted'
+        msg = '已接受分享，设备已添加到您的列表'
+    else:
+        invite.status = 'rejected'
+        msg = '已拒绝分享邀请'
+    invite.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(Success=True, Message=msg)
