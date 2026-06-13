@@ -10,6 +10,7 @@ import 'package:solutionltcontrol/services/database/daos/data_deleted_record_dao
 import 'package:solutionltcontrol/services/database/daos/data_inspection_dao.dart';
 import 'package:solutionltcontrol/services/database/daos/database_common_dao.dart';
 import 'package:solutionltcontrol/services/database/daos/database_table_helper.dart';
+import 'package:solutionltcontrol/services/database/daos/monitor_board_local_relay_dao.dart';
 import 'package:solutionltcontrol/services/database/daos/query_helper.dart';
 import 'package:solutionltcontrol/services/database/daos/raw_data_collection_dao.dart';
 import 'package:solutionltcontrol/services/database/daos/sync_log_dao.dart';
@@ -51,6 +52,7 @@ class AppDatabase extends DatabaseBase
         DataDeletedRecordDaoMixin,
         SyncLogDaoMixin,
         SyncVersionDaoMixin,
+        MonitorBoardLocalRelayDaoMixin,
         DatabaseTableHelper {
   /// 修改：统一处理所有类型的删除记录
   Future<void> syncDeletedRecords(List<String> deletedUids) async {

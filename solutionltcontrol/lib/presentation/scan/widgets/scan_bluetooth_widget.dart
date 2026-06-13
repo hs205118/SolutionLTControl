@@ -25,7 +25,11 @@ class ScanBluetoothWidget extends ScanBaseWidget {
     super.key,
     required super.multi,
     super.showConnectedDevices,
+    super.managerUsage,
+    this.onConnected,
   });
+
+  final ValueChanged<ICommManager>? onConnected;
 
   @override
   State<ScanBluetoothWidget> createState() => _ScanBluetoothWidgetState();
@@ -844,13 +848,15 @@ class _ScanBluetoothWidgetState
           type: DeviceType.bluetoothClient,
           deviceId: deviceId,
           config: {'deviceId': device.remoteId.toString()},
-          showName: deviceName);
+          showName: deviceName,
+          usage: widget.managerUsage);
 
       //只运行，只有运行成功才添加这个对象
       bool success = await widget.multi.addManager(newManager);
 
       if (success) {
         debugPrint("连接成功");
+        widget.onConnected?.call(newManager);
         // 连接成功后立即刷新已连接设备列表
         if (mounted) {
           refreshConnectedDevices();

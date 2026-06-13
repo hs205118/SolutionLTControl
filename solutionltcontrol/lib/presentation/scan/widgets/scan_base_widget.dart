@@ -22,11 +22,13 @@ import 'package:provider/provider.dart';
 abstract class ScanBaseWidget extends StatefulWidget {
   final MultiCommManager multi;
   final bool showConnectedDevices;
+  final CommManagerUsage managerUsage;
 
   const ScanBaseWidget({
     super.key,
     required this.multi,
     this.showConnectedDevices = true,
+    this.managerUsage = CommManagerUsage.normalCollection,
   });
 }
 
@@ -962,18 +964,24 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   void refreshConnectedDevices() {
     debugPrint('[$runtimeType] refreshConnectedDevices 开始');
     try {
-      final connectedList = widget.multi.getManager(
-        deviceType,
-        CommStatus.connected,
-      );
-      final disconnectedByRemoteList = widget.multi.getManager(
-        deviceType,
-        CommStatus.disconnectByRemote,
-      );
-      final disconnectedAfterConnectedList = widget.multi.getManager(
-        deviceType,
-        CommStatus.disconnectedAfterConnected,
-      );
+      final connectedList = widget.multi
+          .getManager(
+            deviceType,
+            CommStatus.connected,
+          )
+          .where((manager) => manager.usage == widget.managerUsage);
+      final disconnectedByRemoteList = widget.multi
+          .getManager(
+            deviceType,
+            CommStatus.disconnectByRemote,
+          )
+          .where((manager) => manager.usage == widget.managerUsage);
+      final disconnectedAfterConnectedList = widget.multi
+          .getManager(
+            deviceType,
+            CommStatus.disconnectedAfterConnected,
+          )
+          .where((manager) => manager.usage == widget.managerUsage);
 
       setState(() {
         connectedDevices = [

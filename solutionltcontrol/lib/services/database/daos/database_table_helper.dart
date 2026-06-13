@@ -36,7 +36,7 @@ mixin DatabaseTableHelper {
     try {
       final db = await openDatabase(
         path,
-        version: 2,
+        version: 3,
         onCreate: _createTables,
         onUpgrade: _onUpgrade,
       );
@@ -232,7 +232,43 @@ mixin DatabaseTableHelper {
       )
     ''');
 
-    // 输出创建结果汇总
+    // Create MonitorBoardLocalRelayConfig table
+    await createTable('MonitorBoardLocalRelayConfig', '''
+      CREATE TABLE MonitorBoardLocalRelayConfig(
+        id TEXT PRIMARY KEY,
+        name TEXT,
+        serverDeviceId TEXT,
+        syncToServer INTEGER DEFAULT 0,
+        createdAt TEXT,
+        connectionName TEXT,
+        relayType TEXT DEFAULT 'local_virtual',
+        totalPackets INTEGER DEFAULT 0,
+        lastValue TEXT,
+        lastDataTime TEXT,
+        connectionId TEXT,
+        localReceiving INTEGER DEFAULT 0
+      )
+    ''');
+
+    // Create MonitorBoardLocalRelayPacket table
+    await createTable('MonitorBoardLocalRelayPacket', '''
+      CREATE TABLE MonitorBoardLocalRelayPacket(
+        id TEXT PRIMARY KEY,
+        configId TEXT,
+        rawPayloadHex TEXT,
+        parsedValue REAL,
+        showValue TEXT,
+        deviceCode INTEGER,
+        unitCode INTEGER,
+        decimalPlaces INTEGER,
+        measuredAt TEXT,
+        syncStatus TEXT DEFAULT 'pending',
+        retryCount INTEGER DEFAULT 0,
+        lastError TEXT
+      )
+    ''');
+
+    // Output creation result summary
     Log.i('[Database] 表创建完成: 成功 $successCount 个, 失败 $failCount 个');
     if (failedTables.isNotEmpty) {
       Log.e('[Database] 创建失败的表: ${failedTables.join(", ")}');
@@ -273,6 +309,8 @@ mixin DatabaseTableHelper {
         'SyncLog',
         'SyncVersion',
         'DataDeletedRecord',
+        'MonitorBoardLocalRelayConfig',
+        'MonitorBoardLocalRelayPacket',
       ];
 
       final missingTables =
@@ -387,6 +425,19 @@ mixin DatabaseTableHelper {
       CREATE INDEX IF NOT EXISTS idx_deleted_record_uid 
       ON DataDeletedRecord(recordUid)
     ''');
+    // Monitor board local relay indexes
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_monitor_local_packet_config
+      ON MonitorBoardLocalRelayPacket(configId)
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_monitor_local_packet_sync
+      ON MonitorBoardLocalRelayPacket(syncStatus)
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_monitor_local_packet_time
+      ON MonitorBoardLocalRelayPacket(measuredAt DESC)
+    ''');
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -395,6 +446,54 @@ mixin DatabaseTableHelper {
     if (oldVersion < 2) {
       // Add upgrade logic here if needed
       Log.i('[Database] 执行 v1 -> v2 升级逻辑');
+    }
+
+    if (oldVersion < 3) {
+      Log.i('[Database] 执行 v2 -> v3 监听看板本地中转表升级逻辑');
+      await db.execute("""
+        CREATE TABLE IF NOT EXISTS MonitorBoardLocalRelayConfig(
+          id TEXT PRIMARY KEY,
+          name TEXT,
+          serverDeviceId TEXT,
+          syncToServer INTEGER DEFAULT 0,
+          createdAt TEXT,
+          connectionName TEXT,
+          relayType TEXT DEFAULT 'local_virtual',
+          totalPackets INTEGER DEFAULT 0,
+          lastValue TEXT,
+          lastDataTime TEXT,
+          connectionId TEXT,
+          localReceiving INTEGER DEFAULT 0
+        )
+      """);
+      await db.execute("""
+        CREATE TABLE IF NOT EXISTS MonitorBoardLocalRelayPacket(
+          id TEXT PRIMARY KEY,
+          configId TEXT,
+          rawPayloadHex TEXT,
+          parsedValue REAL,
+          showValue TEXT,
+          deviceCode INTEGER,
+          unitCode INTEGER,
+          decimalPlaces INTEGER,
+          measuredAt TEXT,
+          syncStatus TEXT DEFAULT 'pending',
+          retryCount INTEGER DEFAULT 0,
+          lastError TEXT
+        )
+      """);
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_monitor_local_packet_config
+        ON MonitorBoardLocalRelayPacket(configId)
+      ''');
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_monitor_local_packet_sync
+        ON MonitorBoardLocalRelayPacket(syncStatus)
+      ''');
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_monitor_local_packet_time
+        ON MonitorBoardLocalRelayPacket(measuredAt DESC)
+      ''');
     }
 
     Log.i('[Database] ✅ 数据库升级完成');
