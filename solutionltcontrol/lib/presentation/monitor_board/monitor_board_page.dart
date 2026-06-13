@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
 import 'widgets/local_connection_tab.dart';
@@ -12,27 +14,28 @@ class MonitorBoardPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<UserProvider>();
+    final tabs = <Tab>[
+      if (user.isLoggedIn) const Tab(text: '服务端设备本地控件版'),
+      if (user.isLoggedIn) const Tab(text: '服务端设备网页版'),
+      const Tab(text: '本地连接'),
+    ];
+    final pages = <Widget>[
+      if (user.isLoggedIn) const ServerNativeMonitorTab(),
+      if (user.isLoggedIn) const ServerWebMonitorTab(),
+      LocalConnectionMonitorTab(multi: multi),
+    ];
     return DefaultTabController(
-      length: 3,
+      length: tabs.length,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('监听看板'),
-          bottom: const TabBar(
+          bottom: TabBar(
             isScrollable: true,
-            tabs: [
-              Tab(text: '服务端设备本地控件版'),
-              Tab(text: '服务端设备网页版'),
-              Tab(text: '本地连接'),
-            ],
+            tabs: tabs,
           ),
         ),
-        body: TabBarView(
-          children: [
-            const ServerNativeMonitorTab(),
-            const ServerWebMonitorTab(),
-            LocalConnectionMonitorTab(multi: multi),
-          ],
-        ),
+        body: TabBarView(children: pages),
       ),
     );
   }

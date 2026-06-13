@@ -1,11 +1,13 @@
 import csv
 import io
 from datetime import datetime, timezone
+import uuid
 
 from flask import Blueprint, Response, g, jsonify, request
 
 from extensions import db
 from gateway_ingest.parser import parse_measurement
+from gateway_ingest.parser import parse_payload_hex
 from membership.service import (
     extend_device_membership,
     get_device_membership,
@@ -281,8 +283,6 @@ def activate():
 @monitor_board_bp.route('/bindRelay', methods=['POST'])
 @jwt_required
 def bind_relay():
-    import uuid
-
     data = request.get_json(silent=True) or {}
     hardware_id = (data.get('HardwareId') or data.get('hardware_id') or '').strip()
     device_name = (data.get('Name') or data.get('DeviceName') or data.get('device_name') or '').strip()
@@ -319,6 +319,161 @@ def bind_relay():
     ))
     db.session.commit()
     return jsonify(Success=True, Message='设备已绑定')
+
+
+def _ensure_local_relay_device(user_id: int, hardware_id: str, name: str):
+    device = Device.query.filter_by(hardware_id=hardware_id, is_deleted=False).first()
+    if device:
+        other_owner = DeviceBinding.query.filter(
+            DeviceBinding.device_id == device.id,
+            DeviceBinding.user_id != user_id,
+            DeviceBinding.is_owner == True,
+            DeviceBinding.is_deleted == False,
+        ).first()
+        if other_owner:
+            return None, '该本地配置唯一标识已被其他账号使用'
+        binding = DeviceBinding.query.filter_by(
+            user_id=user_id,
+            device_id=device.id,
+            is_deleted=False,
+        ).first()
+        if not binding:
+            db.session.add(DeviceBinding(
+                user_id=user_id,
+                device_id=device.id,
+                binding_source='local',
+                is_owner=True,
+                can_view=True,
+                can_measure=True,
+                can_delete=False,
+                can_download=True,
+            ))
+        if name and device.name != name:
+            device.name = name
+            device.update_date_time = datetime.now(timezone.utc)
+        return device, None
+
+    device = Device(
+        source_type='local',
+        business_device_id=f"local-{uuid.uuid4().hex[:16]}",
+        hardware_id=hardware_id,
+        name=name,
+        is_manual_created=False,
+        is_active=True,
+        local_device_id=hardware_id,
+    )
+    db.session.add(device)
+    db.session.flush()
+    db.session.add(DeviceStreamMeta(
+        device_id=device.id,
+        stream_id=f"stream-{uuid.uuid4().hex[:24]}",
+        total_packets=0,
+    ))
+    db.session.add(DeviceBinding(
+        user_id=user_id,
+        device_id=device.id,
+        binding_source='local',
+        is_owner=True,
+        can_view=True,
+        can_measure=True,
+        can_delete=False,
+        can_download=True,
+    ))
+    return device, None
+
+
+@monitor_board_bp.route('/upsertLocalRelay', methods=['POST'])
+@jwt_required
+def upsert_local_relay():
+    data = request.get_json(silent=True) or {}
+    hardware_id = (data.get('HardwareId') or data.get('hardware_id') or '').strip()
+    name = (data.get('Name') or data.get('DeviceName') or data.get('device_name') or '').strip()
+    if not hardware_id or not name:
+        return jsonify(Success=False, Message='配置唯一标识和名称不能为空'), 400
+    if len(hardware_id) > 100:
+        return jsonify(Success=False, Message='配置唯一标识长度不能超过100字符'), 400
+    device, err = _ensure_local_relay_device(g.jwt_user_id, hardware_id, name)
+    if err:
+        return jsonify(Success=False, Message=err), 400
+    db.session.commit()
+    return jsonify(Success=True, Message='本地连接配置已同步', Data={
+        'DeviceId': device.id,
+        'BusinessDeviceId': device.business_device_id,
+        'HardwareId': device.hardware_id,
+        'Name': device.name,
+    })
+
+
+@monitor_board_bp.route('/uploadLocalRelayData', methods=['POST'])
+@jwt_required
+def upload_local_relay_data():
+    data = request.get_json(silent=True) or {}
+    hardware_id = (data.get('HardwareId') or data.get('hardware_id') or '').strip()
+    name = (data.get('Name') or data.get('DeviceName') or data.get('device_name') or hardware_id).strip()
+    packets = data.get('Packets') or data.get('packets') or []
+    if not hardware_id:
+        return jsonify(Success=False, Message='配置唯一标识不能为空'), 400
+    if not isinstance(packets, list):
+        return jsonify(Success=False, Message='Packets must be a list'), 400
+
+    device, err = _ensure_local_relay_device(g.jwt_user_id, hardware_id, name)
+    if err:
+        return jsonify(Success=False, Message=err), 400
+
+    stream_meta = DeviceStreamMeta.query.filter_by(device_id=device.id, is_deleted=False).first()
+    if not stream_meta:
+        stream_meta = DeviceStreamMeta(device_id=device.id, stream_id=f"stream-{uuid.uuid4().hex[:24]}", total_packets=0)
+        db.session.add(stream_meta)
+
+    now = datetime.now(timezone.utc)
+    accepted = 0
+    rejected = 0
+    for item in packets:
+        if isinstance(item, dict):
+            payload_hex = (item.get('PayloadHex') or item.get('payload_hex') or '').strip()
+        else:
+            payload_hex = str(item).strip()
+        if not payload_hex:
+            rejected += 1
+            continue
+        parsed = parse_payload_hex(payload_hex)
+        if not parsed.parse_ok:
+            rejected += 1
+            continue
+
+        record = RelayIngressRecord(
+            device_id=device.id,
+            hardware_id=hardware_id,
+            payload_hex=payload_hex,
+            recv_time=now,
+            parse_ok=True,
+            parse_message=parsed.message,
+        )
+        db.session.add(record)
+        measurement, _err = parse_measurement(payload_hex)
+        if measurement is not None:
+            db.session.add(MeasurementData(
+                device_id=device.id,
+                business_device_id=device.business_device_id,
+                device_code=measurement.device_code,
+                unit_code=measurement.unit_code,
+                value=measurement.value,
+                show_value=measurement.show_value,
+                decimal_places=measurement.decimal_places,
+                measured_at=now,
+                source='local',
+                raw_packet_hex=measurement.raw_hex,
+            ))
+        accepted += 1
+
+    if accepted:
+        if not stream_meta.first_data_time:
+            stream_meta.first_data_time = now
+        stream_meta.last_data_time = now
+        stream_meta.total_packets = (stream_meta.total_packets or 0) + accepted
+        stream_meta.update_date_time = now
+    db.session.commit()
+    return jsonify(Success=True, Message=f'已同步 {accepted} 条数据', Data={'Accepted': accepted, 'Rejected': rejected})
 
 
 @monitor_board_bp.route('/unbind/<int:binding_id>', methods=['POST'])
