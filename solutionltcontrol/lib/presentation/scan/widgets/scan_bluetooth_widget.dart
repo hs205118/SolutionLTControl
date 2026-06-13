@@ -21,7 +21,11 @@ import 'ble_device_filter.dart';
 import 'scan_base_widget.dart';
 
 class ScanBluetoothWidget extends ScanBaseWidget {
-  const ScanBluetoothWidget({super.key, required super.multi});
+  const ScanBluetoothWidget({
+    super.key,
+    required super.multi,
+    super.showConnectedDevices,
+  });
 
   @override
   State<ScanBluetoothWidget> createState() => _ScanBluetoothWidgetState();
@@ -88,7 +92,8 @@ class _ScanBluetoothWidgetState
 
       await checkBluetoothState();
 
-      _adapterStateSubscription ??= FlutterBluePlus.adapterState.listen((state) {
+      _adapterStateSubscription ??=
+          FlutterBluePlus.adapterState.listen((state) {
         if (mounted) {
           setState(() {
             bluetoothEnabled = state == BluetoothAdapterState.on;
@@ -271,7 +276,8 @@ class _ScanBluetoothWidgetState
     if (!bluetoothEnabled) {
       await checkBluetoothState();
       // 设置蓝牙状态监听（仅在尚未监听时）
-      _adapterStateSubscription ??= FlutterBluePlus.adapterState.listen((state) {
+      _adapterStateSubscription ??=
+          FlutterBluePlus.adapterState.listen((state) {
         if (mounted) {
           setState(() {
             bluetoothEnabled = state == BluetoothAdapterState.on;

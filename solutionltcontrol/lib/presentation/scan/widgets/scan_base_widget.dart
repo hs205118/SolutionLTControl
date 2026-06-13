@@ -21,8 +21,13 @@ import 'package:provider/provider.dart';
 // 基类抽象 Widget
 abstract class ScanBaseWidget extends StatefulWidget {
   final MultiCommManager multi;
+  final bool showConnectedDevices;
 
-  const ScanBaseWidget({super.key, required this.multi});
+  const ScanBaseWidget({
+    super.key,
+    required this.multi,
+    this.showConnectedDevices = true,
+  });
 }
 
 // 基类 State
@@ -145,6 +150,48 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       );
     }
 
+    final scanning = Builder(
+      builder: (context) {
+        try {
+          return buildScanningWidget(context);
+        } catch (e, stackTrace) {
+          debugPrint(
+            '[$runtimeType] Error in buildScanningWidget: $e',
+          );
+          debugPrint('[$runtimeType] StackTrace: $stackTrace');
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.warning,
+                    size: 48,
+                    color: Colors.orange,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(lang.translate('scan.ui_load_failed')),
+                  Text(
+                    '$e',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+      },
+    );
+
+    if (!widget.showConnectedDevices) {
+      return Scaffold(body: SafeArea(child: scanning));
+    }
+
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -157,43 +204,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
             // 扫描/连接界面 - 在底部
             Expanded(
               flex: 1,
-              child: Builder(
-                builder: (context) {
-                  try {
-                    return buildScanningWidget(context);
-                  } catch (e, stackTrace) {
-                    debugPrint(
-                      '[$runtimeType] Error in buildScanningWidget: $e',
-                    );
-                    debugPrint('[$runtimeType] StackTrace: $stackTrace');
-                    return Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(
-                              Icons.warning,
-                              size: 48,
-                              color: Colors.orange,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(lang.translate('scan.ui_load_failed')),
-                            Text(
-                              '$e',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }
-                },
-              ),
+              child: scanning,
             ),
           ],
         ),
