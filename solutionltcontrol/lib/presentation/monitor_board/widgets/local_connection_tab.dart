@@ -390,11 +390,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       setState(() {
         config.connectionId = manager.connectionId;
         config.connectionName = manager.getShowName();
-        config.localReceiving = true;
+        config.localReceiving = false;
       });
       await _saveConfigs();
     } catch (e) {
-      _snack('连接成功，但开始接收数据失败: $e');
+      _snack('连接成功，但保存连接设备失败: $e');
     }
   }
 
@@ -425,14 +425,25 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       if (manager.status == CommStatus.disconnectByRemote) {
         await widget.multi.restartManager(manager);
       }
+      if (manager.recvStatus == CommDataRecvStatus.stopped) {
+        await manager.resumeReceivingData();
+      } else {
+        await manager.startReceivingData();
+      }
       setState(() => config.localReceiving = true);
+      await _saveConfigs();
     } catch (e) {
       _snack('重新连接或开始接收失败: $e');
     }
   }
 
   Future<void> _stopConfig(_LocalRelayConfig config) async {
+    final manager = _managerForConfig(config);
+    if (manager != null) {
+      await manager.pauseReceivingData();
+    }
     setState(() => config.localReceiving = false);
+    await _saveConfigs();
   }
 
   ICommManager? _managerForConfig(_LocalRelayConfig config) {
@@ -545,7 +556,7 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
         _selectedConnectionId = manager.connectionId;
         widget.config.connectionId = manager.connectionId;
         widget.config.connectionName = manager.getShowName();
-        widget.config.localReceiving = true;
+        widget.config.localReceiving = false;
       });
     }
   }
@@ -570,6 +581,7 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
 
   Future<void> _pauseReceiving(ICommManager? manager) async {
     if (manager == null) return;
+    await manager.pauseReceivingData();
     if (mounted) setState(() => widget.config.localReceiving = false);
   }
 
@@ -578,6 +590,11 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
     try {
       if (manager.status == CommStatus.disconnectByRemote) {
         await widget.multi.restartManager(manager);
+      }
+      if (manager.recvStatus == CommDataRecvStatus.stopped) {
+        await manager.resumeReceivingData();
+      } else {
+        await manager.startReceivingData();
       }
       if (mounted) setState(() => widget.config.localReceiving = true);
     } catch (e) {
@@ -821,20 +838,81 @@ class _LocalRelayConfigCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final online = manager?.status == CommStatus.connected;
+    final statusColor = online ? Colors.green : Colors.red;
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: ListTile(
-          onTap: onTap,
-          leading: CircleAvatar(
-            backgroundColor: online ? Colors.green : Colors.grey,
-            child: Icon(online ? Icons.sensors : Icons.sensors_off,
-                color: Colors.white),
-          ),
-          title: Text(config.name),
-          subtitle: Column(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    backgroundColor: statusColor,
+                    child: Icon(
+                      online ? Icons.sensors : Icons.sensors_off,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      config.name,
+                      softWrap: true,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    alignment: WrapAlignment.end,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: onConnect,
+                        icon: Icon(manager == null
+                            ? Icons.bluetooth_searching
+                            : Icons.refresh),
+                        label: Text(manager == null ? '连接设备' : '重新连接'),
+                      ),
+                      if (manager != null && !config.localReceiving)
+                        OutlinedButton.icon(
+                          onPressed: onResume,
+                          icon: const Icon(Icons.play_arrow),
+                          label: const Text('开始接收'),
+                        ),
+                      if (manager != null && config.localReceiving)
+                        OutlinedButton.icon(
+                          onPressed: onStop,
+                          icon: const Icon(Icons.stop),
+                          label: const Text('停止接收'),
+                        ),
+                      if (manager != null)
+                        OutlinedButton.icon(
+                          onPressed: onDisconnect,
+                          icon: const Icon(Icons.link_off),
+                          label: const Text('断开'),
+                        ),
+                      PopupMenuButton<String>(
+                        tooltip: '配置操作',
+                        onSelected: (value) {
+                          if (value == 'edit') onEdit();
+                          if (value == 'delete') onDelete();
+                        },
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(value: 'edit', child: Text('修改配置')),
+                          PopupMenuItem(value: 'delete', child: Text('删除配置')),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
               Text(
                   '实时值: ${config.lastValue ?? '-'}  包数: ${config.totalPackets}'),
               Text(
@@ -844,48 +922,6 @@ class _LocalRelayConfigCard extends StatelessWidget {
               Text('唯一标识: ${config.id}'),
               Text(
                   '同步服务器: ${config.syncToServer ? '是' : '否'}  最近: ${config.lastDataTime?.toIso8601String() ?? '-'}'),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  FilledButton.icon(
-                    onPressed: onConnect,
-                    icon: Icon(manager == null
-                        ? Icons.bluetooth_searching
-                        : Icons.refresh),
-                    label: Text(manager == null ? '连接设备' : '重新连接'),
-                  ),
-                  if (manager != null && !config.localReceiving)
-                    OutlinedButton.icon(
-                      onPressed: onResume,
-                      icon: const Icon(Icons.play_arrow),
-                      label: const Text('开始接收'),
-                    ),
-                  if (manager != null && config.localReceiving)
-                    OutlinedButton.icon(
-                      onPressed: onStop,
-                      icon: const Icon(Icons.stop),
-                      label: const Text('停止接收'),
-                    ),
-                  if (manager != null)
-                    OutlinedButton.icon(
-                      onPressed: onDisconnect,
-                      icon: const Icon(Icons.link_off),
-                      label: const Text('断开'),
-                    ),
-                ],
-              ),
-            ],
-          ),
-          trailing: PopupMenuButton<String>(
-            onSelected: (value) {
-              if (value == 'edit') onEdit();
-              if (value == 'delete') onDelete();
-            },
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: 'edit', child: Text('修改配置')),
-              PopupMenuItem(value: 'delete', child: Text('删除配置')),
             ],
           ),
         ),
