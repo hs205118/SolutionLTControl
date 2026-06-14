@@ -27,16 +27,12 @@ class _ReportPageState extends State<ReportPage>
 
     if (userConfigProvider.getUseLiteMode()) {
       if (!userConfigProvider.getShowDataCollectionFeatures()) {
-        return Scaffold(
-          appBar: AppBar(title: Text(lang.translate('report.title'))),
-          body: const Center(child: Text('请在启用设置中开启数据采集。')),
+        return const Scaffold(
+          body: Center(child: Text('请在启用设置中开启数据采集。')),
         );
       }
       // 精简模式下不显示巡检功能
-      return Scaffold(
-        appBar: AppBar(title: Text(lang.translate('report.title'))),
-        body: const RawDataReportWidget(),
-      );
+      return const Scaffold(body: RawDataReportWidget());
     }
 
     final tabs = <Tab>[];
@@ -55,17 +51,17 @@ class _ReportPageState extends State<ReportPage>
       return DefaultTabController(
         length: pages.length,
         child: Scaffold(
-          appBar: AppBar(
-            title: Text(lang.translate('report.title')),
-            bottom: TabBar(tabs: tabs),
+          body: Column(
+            children: [
+              TabBar(tabs: tabs),
+              Expanded(child: TabBarView(children: pages)),
+            ],
           ),
-          body: TabBarView(children: pages),
         ),
       );
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(lang.translate('report.title'))),
       body: pages.isNotEmpty
           ? pages.first
           : const Center(child: Text('请在启用设置中开启数据采集或数据巡检。')),

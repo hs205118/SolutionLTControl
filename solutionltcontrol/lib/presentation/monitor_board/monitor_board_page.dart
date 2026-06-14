@@ -35,14 +35,15 @@ class MonitorBoardPage extends StatelessWidget {
     return DefaultTabController(
       length: tabs.length,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('监听看板'),
-          bottom: TabBar(
-            isScrollable: true,
-            tabs: tabs,
-          ),
+        body: Column(
+          children: [
+            TabBar(
+              isScrollable: true,
+              tabs: tabs,
+            ),
+            Expanded(child: TabBarView(children: pages)),
+          ],
         ),
-        body: TabBarView(children: pages),
       ),
     );
   }

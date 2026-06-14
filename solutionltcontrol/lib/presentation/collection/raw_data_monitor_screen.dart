@@ -72,11 +72,6 @@ class _RawDataMonitorScreenState extends State<RawDataMonitorScreen> {
 
           return Scaffold(
             backgroundColor: theme.scaffoldBackgroundColor,
-            appBar: AppBar(
-              title: Text(lang.translate('device_monitor.title')),
-              //backgroundColor: theme.scaffoldBackgroundColor,
-              elevation: 0,
-            ),
             body: viewModel.deviceList.isEmpty
                 ? Center(
                     child: Column(
