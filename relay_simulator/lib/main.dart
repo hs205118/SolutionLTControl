@@ -132,6 +132,28 @@ class _RelaySimulatorPageState extends State<RelaySimulatorPage> {
     });
   }
 
+  void _refreshUi() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  bool _isSuccessResponse(http.Response response) {
+    if (response.statusCode != 200) {
+      return false;
+    }
+    try {
+      final data = jsonDecode(response.body);
+      if (data is Map<String, dynamic>) {
+        return data['Success'] == true || data['success'] == true;
+      }
+    } catch (_) {
+      return response.body.contains('"Success":true') ||
+          response.body.contains('"success":true');
+    }
+    return false;
+  }
+
   void _addDevice() {
     final next = _devices.length + 1;
     setState(() {
@@ -170,7 +192,7 @@ class _RelaySimulatorPageState extends State<RelaySimulatorPage> {
     device.lastPayload = payloadHex;
     device.lastMessage = '发送中...';
     device.sending = true;
-    setState(() {});
+    _refreshUi();
 
     try {
       final response = await http
@@ -185,8 +207,7 @@ class _RelaySimulatorPageState extends State<RelaySimulatorPage> {
             }),
           )
           .timeout(const Duration(seconds: 12));
-      final ok = response.statusCode == 200 &&
-          response.body.contains('"Success":true');
+      final ok = _isSuccessResponse(response);
       if (ok) {
         device.sent++;
         device.lastMessage = '成功 ${response.statusCode}';
@@ -204,8 +225,8 @@ class _RelaySimulatorPageState extends State<RelaySimulatorPage> {
       _appendLog('$hardwareId 上传异常：$e');
     } finally {
       device.sending = false;
+      _refreshUi();
     }
-    setState(() {});
     _scheduleSave();
   }
 
