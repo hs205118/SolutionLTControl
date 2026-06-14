@@ -37,7 +37,9 @@ public partial class UserInfoPanel : UserControl
         // 修改时间：2026-06-15  修改原因：隐藏服务器地址显示
 
         btnLogout.IsEnabled = loggedIn;
-        btnOpenLogin.Content = loggedIn ? "切换账号" : "登录";
+        btnLogout.Visibility = loggedIn ? Visibility.Visible : Visibility.Collapsed;
+        btnOpenLogin.Content = "登录";
+        btnOpenLogin.Visibility = loggedIn ? Visibility.Collapsed : Visibility.Visible;
 
         if (loggedIn)
         {

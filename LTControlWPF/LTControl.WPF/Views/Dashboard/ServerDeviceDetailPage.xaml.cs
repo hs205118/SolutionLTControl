@@ -131,15 +131,28 @@ namespace LTControl.Views.Dashboard
 
             txtNoChartData.Visibility = Visibility.Collapsed;
 
+            // 过滤：排除时间解析失败、为空、或为 DateTime.MinValue 的无效点
+            // DateTime.MinValue (Ticks=0) 会导致 LiveCharts 坐标轴减去 MinStep 后产生负 Ticks，触发 ArgumentOutOfRangeException
+            var minStep = TimeSpan.FromMinutes(1).Ticks;
+            var validPoints = points
+                .Select(p => (Point: p, Ok: DateTime.TryParse(p.TimeIso, out var dt), Dt: dt))
+                .Where(x => x.Ok
+                    && !string.IsNullOrWhiteSpace(x.Point.TimeIso)
+                    && x.Dt > DateTime.MinValue
+                    && x.Dt.Ticks >= DateTime.MinValue.Ticks + minStep)
+                .OrderBy(x => x.Dt)
+                .ToList();
+
+            if (validPoints.Count < 1)
+            {
+                txtNoChartData.Visibility = Visibility.Visible;
+                return;
+            }
+
             var values = new ObservableCollection<DateTimePoint>();
-            foreach (var p in points.OrderBy(p =>
+            foreach (var x in validPoints)
             {
-                DateTime.TryParse(p.TimeIso, out var dt);
-                return dt;
-            }))
-            {
-                DateTime.TryParse(p.TimeIso, out var dt);
-                values.Add(new DateTimePoint(dt, p.Value));
+                values.Add(new DateTimePoint(x.Dt, x.Point.Value));
             }
 
             ChartSeries.Add(new LineSeries<DateTimePoint>
@@ -161,7 +174,7 @@ namespace LTControl.Views.Dashboard
                         var dt = new DateTime((long)value);
                         return dt.ToString("MM-dd\nHH:mm");
                     },
-                    MinStep = TimeSpan.FromMinutes(1).Ticks
+                    MinStep = minStep
                 }
             };
             YAxes = new Axis[]

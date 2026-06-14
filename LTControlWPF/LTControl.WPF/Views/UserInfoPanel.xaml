@@ -66,14 +66,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border Background="#eff6ff" CornerRadius="14" Padding="20"
-                        BorderBrush="#bfdbfe" BorderThickness="1" Margin="0,16,0,0">
-                    <StackPanel>
-                        <TextBlock Text="&#128161;" FontSize="18" Margin="0,0,0,6"/>
-                        <TextBlock Text="会员中心、设备管理、共享邀请等功能已集成到「数据看板」的云端页签中。"
-                                   TextWrapping="Wrap" FontSize="13" Foreground="#1e40af" LineHeight="22"/>
-                    </StackPanel>
-                </Border>
+
             </StackPanel>
         </ScrollViewer>
     </Grid>
