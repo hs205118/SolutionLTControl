@@ -408,31 +408,55 @@ class _DeviceCard extends StatelessWidget {
     final active = ((device['Activation'] as Map?)?['IsActive'] == true);
     final online = device['IsOnline'] == true;
     return Card(
-      child: ListTile(
+      child: InkWell(
         onTap: onTap,
-        leading: CircleAvatar(
-          backgroundColor: online ? Colors.green : Colors.grey,
-          child: Icon(online ? Icons.sensors : Icons.sensors_off,
-              color: Colors.white),
-        ),
-        title: Text(device['Name']?.toString() ?? '-'),
-        subtitle: Text(
-          '实时值: ${device['ShowValue'] ?? '-'}  包数: ${device['TotalPackets'] ?? 0}\n'
-          //'设备ID: ${device['BusinessDeviceId'] ?? '-'}\n'
-          'ID:    ${device['HardwareId'] ?? '-'} \n'
-          '最近:   ${device['LastDataTime'] ?? '-'}',
-        ),
-        isThreeLine: true,
-        trailing: PopupMenuButton<String>(
-          onSelected: (value) {
-            if (value == 'activate') onActivate();
-            if (value == 'unbind') onUnbind();
-          },
-          itemBuilder: (context) => [
-            PopupMenuItem(
-                value: 'activate', child: Text(active ? '续期/激活' : '激活')),
-            const PopupMenuItem(value: 'unbind', child: Text('解绑')),
-          ],
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    backgroundColor: online ? Colors.green : Colors.red,
+                    child: Icon(
+                      online ? Icons.sensors : Icons.sensors_off,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      device['Name']?.toString() ?? '-',
+                      softWrap: true,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  PopupMenuButton<String>(
+                    tooltip: '设备操作',
+                    onSelected: (value) {
+                      if (value == 'activate') onActivate();
+                      if (value == 'unbind') onUnbind();
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                          value: 'activate',
+                          child: Text(active ? '续期/激活' : '激活')),
+                      const PopupMenuItem(value: 'unbind', child: Text('解绑')),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                  '实时值: ${device['ShowValue'] ?? '-'}  包数: ${device['TotalPackets'] ?? 0}'),
+              Text('ID: ${device['HardwareId'] ?? '-'}'),
+              Text('最近: ${device['LastDataTime'] ?? '-'}'),
+            ],
+          ),
         ),
       ),
     );

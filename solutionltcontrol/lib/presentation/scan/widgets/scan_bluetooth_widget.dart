@@ -441,16 +441,25 @@ class _ScanBluetoothWidgetState
   }
 
   void updateDeviceList() {
+    final connectedRemoteIds = widget.multi
+        .getManagerNotDisconnect()
+        .map((manager) => manager.getDeviceId())
+        .toSet();
     for (ScanResult result in scanResults) {
+      final remoteId = result.device.remoteId.toString();
+      if (connectedRemoteIds.contains(remoteId)) {
+        devices.removeWhere((d) => d.remoteId == result.device.remoteId);
+        deviceStates.remove(remoteId);
+        continue;
+      }
       if (!devices.any((d) => d.remoteId == result.device.remoteId)) {
         devices.add(result.device);
-        deviceStates[result.device.remoteId.toString()] =
-            BluetoothConnectionState.disconnected;
+        deviceStates[remoteId] = BluetoothConnectionState.disconnected;
 
         var subscription = result.device.connectionState.listen((state) {
           if (mounted) {
             setState(() {
-              deviceStates[result.device.remoteId.toString()] = state;
+              deviceStates[remoteId] = state;
             });
           }
         });
@@ -520,15 +529,22 @@ class _ScanBluetoothWidgetState
 
     // 根据过滤设置筛选设备列表
     // 名称判断：platformName 或对应 scanResult 的 advName 有一个非空即可
+    final connectedRemoteIds = widget.multi
+        .getManagerNotDisconnect()
+        .map((manager) => manager.getDeviceId())
+        .toSet();
+    final unconnectedDevices = devices
+        .where((d) => !connectedRemoteIds.contains(d.remoteId.toString()))
+        .toList();
     final displayDevices = enableBleFilter
-        ? devices.where((d) {
+        ? unconnectedDevices.where((d) {
             if (d.platformName.isNotEmpty) return true;
             final sr = scanResults
                 .where((r) => r.device.remoteId == d.remoteId)
                 .firstOrNull;
             return sr != null && sr.advertisementData.advName.isNotEmpty;
           }).toList()
-        : devices;
+        : unconnectedDevices;
 
     return Column(
       children: [
