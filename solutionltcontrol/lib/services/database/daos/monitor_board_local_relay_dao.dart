@@ -37,6 +37,7 @@ mixin MonitorBoardLocalRelayDaoMixin on DatabaseBase
   Future<int> insertMonitorBoardLocalRelayPacket(
     Map<String, dynamic> packet,
   ) async {
+    final db = await database;
     return await db.insert(
       'MonitorBoardLocalRelayPacket',
       packet,
