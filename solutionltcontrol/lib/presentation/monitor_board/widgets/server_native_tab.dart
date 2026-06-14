@@ -19,6 +19,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
   Timer? _timer;
   bool _loading = false;
   bool _firstLoad = true;
+  int _refreshCountdown = 3;
   String? _error;
   Map<String, dynamic>? _snapshot;
 
@@ -33,8 +34,12 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
   void initState() {
     super.initState();
     _reload();
-    _timer = Timer.periodic(
-        const Duration(seconds: 3), (_) => _reload(silent: true));
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final next = _refreshCountdown - 1;
+      setState(() => _refreshCountdown = next <= 0 ? 3 : next);
+      if (next <= 0) _reload(silent: true);
+    });
   }
 
   @override
@@ -53,6 +58,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
         _snapshot = (data['Data'] as Map).cast<String, dynamic>();
         _error = null;
         _firstLoad = false;
+        _refreshCountdown = 3;
       });
     } catch (e) {
       if (!mounted) return;
@@ -355,12 +361,26 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2)),
+              Container(
+                width: 20,
+                height: 20,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                      color: Theme.of(context).colorScheme.primary, width: 1.5),
+                ),
+                child: Text(
+                  '$_refreshCountdown',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.w700,
+                        height: 1,
+                      ),
+                ),
+              ),
               const SizedBox(width: 6),
-              Text('3秒自动刷新${serverTime == null ? '' : '  $serverTime'}',
+              Text('$_refreshCountdown秒后自动刷新${serverTime == null ? '' : '  $serverTime'}',
                   style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
