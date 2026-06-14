@@ -36,39 +36,42 @@ class _HomePageState extends State<HomePage> {
     final multiManager = context.read<MultiCommManager>();
     final appConfig = context.watch<UserConfigProvider>();
 
-    final bool showInspectionFeatures = appConfig.getShowInspectionFeatures();
-
     // 动态组装页面与底部导航项
     final List<Widget> pages = [];
     final List<BottomNavigationBarItem> navItems = [];
     final List<_TabKey> keys = [];
 
     // 1) 扫码
-    pages.add(Center(child: ScanPage(multi: multiManager)));
-    keys.add(_TabKey.scan);
-    navItems.add(
-      BottomNavigationBarItem(
-        icon: const Icon(Icons.qr_code_scanner),
-        label: lang.translate('scan'),
-      ),
-    );
+    if (appConfig.getShowScanFeatures()) {
+      pages.add(Center(child: ScanPage(multi: multiManager)));
+      keys.add(_TabKey.scan);
+      navItems.add(
+        BottomNavigationBarItem(
+          icon: const Icon(Icons.qr_code_scanner),
+          label: lang.translate('scan'),
+        ),
+      );
+    }
 
     //采集
-    if (appConfig.getUseLiteMode() == true) {
-      pages.add(const Center(child: RawDataMonitorScreen()));
-    } else {
-      pages.add(const Center(child: DeviceMonitorScreen()));
+    if (appConfig.getShowDataCollectionFeatures()) {
+      if (appConfig.getUseLiteMode() == true) {
+        pages.add(const Center(child: RawDataMonitorScreen()));
+      } else {
+        pages.add(const Center(child: DeviceMonitorScreen()));
+      }
+      keys.add(_TabKey.collection);
+      navItems.add(
+        BottomNavigationBarItem(
+          icon: const Icon(Icons.sensors),
+          label: lang.translate('collection'),
+        ),
+      );
     }
-    keys.add(_TabKey.collection);
-    navItems.add(
-      BottomNavigationBarItem(
-        icon: const Icon(Icons.sensors),
-        label: lang.translate('collection'),
-      ),
-    );
 
     // 3) 巡检（仅在登录且启用巡检时展示）  并且不是精简模式
-    if (appConfig.getUseLiteMode() != true && showInspectionFeatures) {
+    if (appConfig.getUseLiteMode() != true &&
+        appConfig.getShowDataInspectionFeatures()) {
       pages.add(Center(child: InspectionPage(multi: multiManager)));
       keys.add(_TabKey.inspection);
       navItems.add(
@@ -79,25 +82,32 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-    // 4) 报表（始终显示；如需也受控，可同上处理）
-    pages.add(Center(child: ReportPage(multi: multiManager)));
-    keys.add(_TabKey.report);
-    navItems.add(
-      BottomNavigationBarItem(
-        icon: const Icon(Icons.insert_chart),
-        label: lang.translate('report'),
-      ),
-    );
+    // 4) 报表
+    final bool showReport = appConfig.getUseLiteMode()
+        ? appConfig.getShowDataCollectionFeatures()
+        : appConfig.getShowReportFeatures();
+    if (showReport) {
+      pages.add(Center(child: ReportPage(multi: multiManager)));
+      keys.add(_TabKey.report);
+      navItems.add(
+        BottomNavigationBarItem(
+          icon: const Icon(Icons.insert_chart),
+          label: lang.translate('report'),
+        ),
+      );
+    }
 
-    // 5) 监听看板（新增独立模块，不改变扫描、采集、报告、个人中心内部逻辑）
-    pages.add(Center(child: MonitorBoardPage(multi: multiManager)));
-    keys.add(_TabKey.monitor);
-    navItems.add(
-      const BottomNavigationBarItem(
-        icon: Icon(Icons.monitor_heart),
-        label: '监听看板',
-      ),
-    );
+    // 5) 监听看板
+    if (appConfig.getShowMonitorBoardFeatures()) {
+      pages.add(Center(child: MonitorBoardPage(multi: multiManager)));
+      keys.add(_TabKey.monitor);
+      navItems.add(
+        const BottomNavigationBarItem(
+          icon: Icon(Icons.monitor_heart),
+          label: '监听看板',
+        ),
+      );
+    }
 
     // 6) 我的
     pages.add(Center(child: ProfilePage(multi: multiManager)));
@@ -118,14 +128,16 @@ class _HomePageState extends State<HomePage> {
         index: currentIndex, // 只切换显示，不销毁
         children: pages,
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: currentIndex,
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor: Colors.blue,
-        unselectedItemColor: Colors.grey,
-        onTap: (i) => _onItemTappedKey(keys[i]),
-        items: navItems,
-      ),
+      bottomNavigationBar: navItems.length >= 2
+          ? BottomNavigationBar(
+              currentIndex: currentIndex,
+              type: BottomNavigationBarType.fixed,
+              selectedItemColor: Colors.blue,
+              unselectedItemColor: Colors.grey,
+              onTap: (i) => _onItemTappedKey(keys[i]),
+              items: navItems,
+            )
+          : null,
     );
   }
 }

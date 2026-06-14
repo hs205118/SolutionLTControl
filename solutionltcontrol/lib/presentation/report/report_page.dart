@@ -20,26 +20,18 @@ class ReportPage extends StatefulWidget {
 
 class _ReportPageState extends State<ReportPage>
     with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final lang = context.watch<DownloadLanguageProvider>();
     UserConfigProvider userConfigProvider = context.watch<UserConfigProvider>();
 
     if (userConfigProvider.getUseLiteMode()) {
+      if (!userConfigProvider.getShowDataCollectionFeatures()) {
+        return Scaffold(
+          appBar: AppBar(title: Text(lang.translate('report.title'))),
+          body: const Center(child: Text('请在启用设置中开启数据采集。')),
+        );
+      }
       // 精简模式下不显示巡检功能
       return Scaffold(
         appBar: AppBar(title: Text(lang.translate('report.title'))),
@@ -47,32 +39,36 @@ class _ReportPageState extends State<ReportPage>
       );
     }
 
-    //非精简模式
-    bool bShowInspection = userConfigProvider.getShowInspectionFeatures();
-    if (bShowInspection) {
+    final tabs = <Tab>[];
+    final pages = <Widget>[];
+
+    if (userConfigProvider.getShowDataCollectionFeatures()) {
+      tabs.add(Tab(text: lang.translate('report.tab.data_collection')));
+      pages.add(const DataCollectionWidget());
+    }
+    if (userConfigProvider.getShowDataInspectionFeatures()) {
+      tabs.add(Tab(text: lang.translate('report.tab.data_inspection')));
+      pages.add(const DataInspectionWidget());
+    }
+
+    if (pages.length > 1) {
       return DefaultTabController(
-        length: 2,
+        length: pages.length,
         child: Scaffold(
           appBar: AppBar(
             title: Text(lang.translate('report.title')),
-            bottom: TabBar(
-              tabs: [
-                Tab(text: lang.translate('report.tab.data_collection')),
-                Tab(text: lang.translate('report.tab.data_inspection')),
-              ],
-            ),
+            bottom: TabBar(tabs: tabs),
           ),
-          body: const TabBarView(
-            children: [DataCollectionWidget(), DataInspectionWidget()],
-          ),
+          body: TabBarView(children: pages),
         ),
       );
-    } else {
-      //如果不支持巡检则直接显示页面
-      return Scaffold(
-        appBar: AppBar(title: Text(lang.translate('report.title'))),
-        body: const DataCollectionWidget(),
-      );
     }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(lang.translate('report.title'))),
+      body: pages.isNotEmpty
+          ? pages.first
+          : const Center(child: Text('请在启用设置中开启数据采集或数据巡检。')),
+    );
   }
 }

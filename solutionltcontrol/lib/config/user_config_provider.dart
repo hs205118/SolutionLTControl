@@ -12,6 +12,25 @@ class UserConfigProvider extends UserAwareProvider {
   ///是否允许启用巡检
   static const String _enableInspectionKey = 'enable_inspection';
 
+  ///是否启用采集巡检大类
+  static const String _enableCollectionInspectionGroupKey =
+      'enable_collection_inspection_group';
+
+  ///是否启用监听看板大类
+  static const String _enableMonitorBoardGroupKey =
+      'enable_monitor_board_group';
+
+  ///是否启用数据采集小类
+  static const String _enableDataCollectionKey = 'enable_data_collection';
+
+  ///是否启用服务器设备监听小类
+  static const String _enableServerMonitorDevicesKey =
+      'enable_server_monitor_devices';
+
+  ///是否启用本地设备监听小类
+  static const String _enableLocalMonitorDevicesKey =
+      'enable_local_monitor_devices';
+
   ///允许同时连接的设备数量
   static const String _deviceQuantityKey = 'device_quantity';
 
@@ -35,6 +54,11 @@ class UserConfigProvider extends UserAwareProvider {
   //使用精简模式
   bool _useLiteMode = false;
   bool _enableInspection = true;
+  bool _enableCollectionInspectionGroup = true;
+  bool _enableMonitorBoardGroup = true;
+  bool _enableDataCollection = true;
+  bool _enableServerMonitorDevices = true;
+  bool _enableLocalMonitorDevices = true;
   //默认一个
   int _deviceQuantity = 1;
 
@@ -63,6 +87,16 @@ class UserConfigProvider extends UserAwareProvider {
   Future<void> initializeValue() async {
     //此处只是登录后的值，没登录直接返回的是false
     _enableInspection = await getValue<bool>(_enableInspectionKey) ?? true;
+    _enableCollectionInspectionGroup =
+        await getValue<bool>(_enableCollectionInspectionGroupKey) ?? true;
+    _enableMonitorBoardGroup =
+        await getValue<bool>(_enableMonitorBoardGroupKey) ?? true;
+    _enableDataCollection =
+        await getValue<bool>(_enableDataCollectionKey) ?? true;
+    _enableServerMonitorDevices =
+        await getValue<bool>(_enableServerMonitorDevicesKey) ?? true;
+    _enableLocalMonitorDevices =
+        await getValue<bool>(_enableLocalMonitorDevicesKey) ?? true;
     _useLiteMode = await getValue<bool>(_useLiteModeKey) ?? false;
     //没登录直接返回的是1
     _deviceQuantity = await getValue<int>(_deviceQuantityKey) ?? 1;
@@ -82,11 +116,97 @@ class UserConfigProvider extends UserAwareProvider {
     _enableMockDevice = await getValue<bool>(_enableMockDeviceKey) ?? false;
 
     _enableBleFilter = await getValue<bool>(_enableBleFilterKey) ?? true;
+
+    await _normalizeFeatureEnableSettings();
+  }
+
+  Future<void> _normalizeFeatureEnableSettings() async {
+    bool changed = false;
+
+    if (_useLiteMode && _enableCollectionInspectionGroup) {
+      _enableCollectionInspectionGroup = false;
+      changed = true;
+      await saveValue<bool>(
+        _enableCollectionInspectionGroupKey,
+        _enableCollectionInspectionGroup,
+      );
+    }
+
+    if (_enableCollectionInspectionGroup &&
+        !_enableDataCollection &&
+        !_enableInspection) {
+      _enableDataCollection = true;
+      changed = true;
+      await saveValue<bool>(_enableDataCollectionKey, _enableDataCollection);
+    }
+
+    if (_enableMonitorBoardGroup &&
+        !_enableServerMonitorDevices &&
+        !_enableLocalMonitorDevices) {
+      _enableLocalMonitorDevices = true;
+      changed = true;
+      await saveValue<bool>(
+        _enableLocalMonitorDevicesKey,
+        _enableLocalMonitorDevices,
+      );
+    }
+
+    if (!_enableCollectionInspectionGroup &&
+        !_enableMonitorBoardGroup &&
+        !_useLiteMode) {
+      _enableMonitorBoardGroup = true;
+      _enableLocalMonitorDevices = true;
+      changed = true;
+      await saveValue<bool>(_enableMonitorBoardGroupKey, true);
+      await saveValue<bool>(_enableLocalMonitorDevicesKey, true);
+    }
+
+    if (changed) {
+      notifyListeners();
+    }
   }
 
   Future<void> setEnableInspection(bool enableInspection) async {
     _enableInspection = enableInspection;
     await saveValue<bool>(_enableInspectionKey, _enableInspection);
+    notifyListeners();
+  }
+
+  Future<void> setEnableCollectionInspectionGroup(bool enabled) async {
+    _enableCollectionInspectionGroup = enabled;
+    await saveValue<bool>(_enableCollectionInspectionGroupKey, enabled);
+    if (enabled && _useLiteMode) {
+      _useLiteMode = false;
+      await saveValue<bool>(_useLiteModeKey, _useLiteMode);
+    }
+    notifyListeners();
+  }
+
+  Future<void> setEnableMonitorBoardGroup(bool enabled) async {
+    _enableMonitorBoardGroup = enabled;
+    await saveValue<bool>(_enableMonitorBoardGroupKey, enabled);
+    notifyListeners();
+  }
+
+  Future<void> setEnableDataCollection(bool enabled) async {
+    _enableDataCollection = enabled;
+    await saveValue<bool>(_enableDataCollectionKey, enabled);
+    notifyListeners();
+  }
+
+  Future<void> setEnableDataInspection(bool enabled) async {
+    await setEnableInspection(enabled);
+  }
+
+  Future<void> setEnableServerMonitorDevices(bool enabled) async {
+    _enableServerMonitorDevices = enabled;
+    await saveValue<bool>(_enableServerMonitorDevicesKey, enabled);
+    notifyListeners();
+  }
+
+  Future<void> setEnableLocalMonitorDevices(bool enabled) async {
+    _enableLocalMonitorDevices = enabled;
+    await saveValue<bool>(_enableLocalMonitorDevicesKey, enabled);
     notifyListeners();
   }
 
@@ -96,6 +216,13 @@ class UserConfigProvider extends UserAwareProvider {
     }
     _useLiteMode = useLiteMode;
     await saveValue<bool>(_useLiteModeKey, _useLiteMode);
+    if (useLiteMode && _enableCollectionInspectionGroup) {
+      _enableCollectionInspectionGroup = false;
+      await saveValue<bool>(
+        _enableCollectionInspectionGroupKey,
+        _enableCollectionInspectionGroup,
+      );
+    }
     notifyListeners();
   }
 
@@ -157,10 +284,64 @@ class UserConfigProvider extends UserAwareProvider {
   }
 
   bool getShowInspectionFeatures() {
-    if (!isLogin()) {
-      return false;
-    }
+    return getShowDataInspectionFeatures();
+  }
+
+  bool getEnableCollectionInspectionGroup() {
+    return _enableCollectionInspectionGroup;
+  }
+
+  bool getEnableMonitorBoardGroup() {
+    return _enableMonitorBoardGroup;
+  }
+
+  bool getEnableDataCollection() {
+    return _enableDataCollection;
+  }
+
+  bool getEnableDataInspection() {
     return _enableInspection;
+  }
+
+  bool getEnableServerMonitorDevices() {
+    return _enableServerMonitorDevices;
+  }
+
+  bool getEnableLocalMonitorDevices() {
+    return _enableLocalMonitorDevices;
+  }
+
+  bool getShowScanFeatures() {
+    return _enableCollectionInspectionGroup || _useLiteMode;
+  }
+
+  bool getShowDataCollectionFeatures() {
+    return (_enableCollectionInspectionGroup && _enableDataCollection) ||
+        _useLiteMode;
+  }
+
+  bool getShowDataInspectionFeatures() {
+    return !_useLiteMode &&
+        _enableCollectionInspectionGroup &&
+        isLogin() &&
+        _enableInspection;
+  }
+
+  bool getShowReportFeatures() {
+    return getShowDataCollectionFeatures() || getShowDataInspectionFeatures();
+  }
+
+  bool getShowMonitorBoardFeatures() {
+    return _enableMonitorBoardGroup &&
+        (getShowServerMonitorFeatures() || getShowLocalMonitorFeatures());
+  }
+
+  bool getShowServerMonitorFeatures() {
+    return _enableMonitorBoardGroup && isLogin() && _enableServerMonitorDevices;
+  }
+
+  bool getShowLocalMonitorFeatures() {
+    return _enableMonitorBoardGroup && _enableLocalMonitorDevices;
   }
 
   Future<bool> getSyncData() async {

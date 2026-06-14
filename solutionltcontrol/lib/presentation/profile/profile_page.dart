@@ -4,6 +4,7 @@ import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/presentation/common/user_utils.dart';
 import 'package:solutionltcontrol/presentation/sync/data_sync_page.dart';
+import 'feature_enable_settings_page.dart';
 import 'widgets/setting_section_current_theme_dialog.dart';
 import 'widgets/upgrade_language_page.dart';
 import 'widgets/setting_config_page.dart';
@@ -183,7 +184,7 @@ class _ProfilePageState extends State<ProfilePage> {
       child: Column(
         children: [
           // “设置”标题，也是触发隐藏功能的入口。
-          _buildSettingSectionSettings(languageProvider),
+          _buildSettingSectionSettings(languageProvider, userConfigProvider),
           const Divider(),
           // 语言切换设置。
           _buildSettingSectionLanguage(
@@ -205,19 +206,10 @@ class _ProfilePageState extends State<ProfilePage> {
             const Divider(),
           ],
 
-          // 使用精简模式设置。
-          _buildSettingSectionUseSimpleMode(
-              languageProvider, userConfigProvider, runningSectionProvider),
+          _buildSettingSectionFeatureEnableSettings(),
           const Divider(),
           // 仅在用户登录后才显示的设置项。
           if (userProvider.isLoggedIn) ...[
-            if (!userConfigProvider.getUseLiteMode()) ...[
-              // 启用巡检的功能
-              _buildSettingSectionUseInspection(
-                  languageProvider, userConfigProvider, runningSectionProvider),
-              const Divider(),
-            ],
-
             // 数据同步开关。
             _buildSettingSectionDataSync(languageProvider, userConfigProvider),
             const Divider(),
@@ -244,12 +236,14 @@ class _ProfilePageState extends State<ProfilePage> {
   /// 构建“设置”标题栏，并绑定连续点击事件。
   Widget _buildSettingSectionSettings(
     DownloadLanguageProvider languageProvider,
+    UserConfigProvider userConfigProvider,
   ) {
     return ListTile(
       leading: const Icon(Icons.language),
       title: Text(languageProvider.translate('settings')),
       onTap: () {
         _onTileTap(languageProvider);
+        _onMockDeviceTileTap(languageProvider, userConfigProvider);
       }, // 绑定点击事件处理函数。
     );
   }
@@ -347,92 +341,17 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  //使用精简模式
-  Widget _buildSettingSectionUseSimpleMode(
-      DownloadLanguageProvider languageProvider,
-      UserConfigProvider configUserProvider,
-      RunningSectionProvider runningSectionProvider) {
-    return GestureDetector(
-      onTap: () {
-        _onMockDeviceTileTap(languageProvider, configUserProvider);
-      },
-      child: ListTile(
-        title: Text(languageProvider.translate('use_lite_mode')),
-        trailing: FutureBuilder<bool>(
-          // 使用 FutureBuilder 来异步获取 `enable_inspection` 的初始值。
-          future: configUserProvider.getUseLiteModeSync(),
-          builder: (context, snapshot) {
-            // 如果 future 完成，则使用其结果；否则使用默认值 false。
-            bool enabled = snapshot.data ?? false;
-            // 使用 StatefulBuilder 来管理 Switch 的局部状态，避免整个页面重绘。
-            return StatefulBuilder(
-              builder: (context, setState) {
-                return Switch(
-                  value: enabled,
-                  onChanged: (bool value) async {
-                    // 仅当试图关闭且当前处于巡检中时拦截
-                    if (!value &&
-                        runningSectionProvider.hasConnectedDevices == true) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                            content: Text(languageProvider
-                                .translate("update_before_disconect_devices"))),
-                      );
-                      return; // 不更新状态、不持久化
-                    }
-                    // 更新局部UI状态。
-                    setState(() => enabled = value);
-                    // 将新值持久化到 AppConfig 中。
-                    await configUserProvider.setUseLiteMode(value);
-                  },
-                );
-              },
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  //启用或者不启用巡检
-  Widget _buildSettingSectionUseInspection(
-      DownloadLanguageProvider languageProvider,
-      UserConfigProvider configUserProvider,
-      RunningSectionProvider runningSectionProvider) {
+  Widget _buildSettingSectionFeatureEnableSettings() {
     return ListTile(
-      title: Text(languageProvider.translate('enable_inspection')),
-      trailing: FutureBuilder<bool>(
-        // 使用 FutureBuilder 来异步获取 `enable_inspection` 的初始值。
-        future: configUserProvider.getEnableInspection(),
-        builder: (context, snapshot) {
-          // 如果 future 完成，则使用其结果；否则使用默认值 false。
-          bool enabled = snapshot.data ?? true;
-          // 使用 StatefulBuilder 来管理 Switch 的局部状态，避免整个页面重绘。
-          return StatefulBuilder(
-            builder: (context, setState) {
-              return Switch(
-                value: enabled,
-                onChanged: (bool value) async {
-                  // 仅当试图关闭且当前处于巡检中时拦截
-                  if (!value &&
-                      runningSectionProvider.getIsInspection() == true) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                          content: Text(languageProvider
-                              .translate("limit_inspection_shutdown"))),
-                    );
-                    return; // 不更新状态、不持久化
-                  }
-                  // 更新局部UI状态。
-                  setState(() => enabled = value);
-                  // 将新值持久化到 AppConfig 中。
-                  await configUserProvider.setEnableInspection(value);
-                },
-              );
-            },
-          );
-        },
-      ),
+      title: const Text('启用设置'),
+      trailing: const Icon(Icons.arrow_forward_ios),
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => const FeatureEnableSettingsPage(),
+          ),
+        );
+      },
     );
   }
 
