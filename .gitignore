@@ -6,3 +6,11 @@
 # Runtime logs
 LTControlServerPy/logs/
 xx.txt
+LTControlWPF/LTControl.WPF/bin/*
+LTControlWPF/LTControl.WPF/obj/*
+LTControlWPF/LTCore/obj/*
+LTControlWPF/.vs/*
+LTControlWPF/LTBLL/bin/*
+LTControlWPF/LTBLL/obj/*
+LTControlWPF/LTCore/bin/*
+LTControlWPF/LTCore/obj/*
