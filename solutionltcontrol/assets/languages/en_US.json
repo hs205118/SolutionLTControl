@@ -843,6 +843,18 @@
     "sync_log.copy.details": "Details",
     "sync_log.copy.error": "Error",
     
+    "account_security": "Account Security",
+    "delete_account": "Delete Account",
+    "account_security.delete_desc": "Deleting will remove your cloud and local login data",
+    "account_security.delete_confirm_title": "Confirm Account Deletion",
+    "account_security.delete_confirm_content": "Your account and cloud data cannot be recovered after deletion. You will be signed out immediately.\n\nContinue?",
+    "account_security.delete_confirm_btn": "Delete Account",
+    "account_security.not_logged_in": "Not logged in. Unable to delete account.",
+    "account_security.delete_failed": "Failed to delete account",
+    "account_security.delete_failed_http": "Failed to delete account: HTTP",
+    "account_security.delete_success": "Account deleted and signed out",
+    "account_security.page_title": "Account & Security",
+
     "enable_mock_device": "Enable Mock Device",
     "enable_mock_device_desc": "Enable mock device",
     "word_export.signature.tester": "Tester",

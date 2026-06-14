@@ -78,6 +78,26 @@ class UserProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // 修改时间：2026-06-04  修改原因：账号删除后清理本地缓存（包含用户作用域配置与设备台账缓存）
+  /// 清理本地账号相关缓存数据，包括用户作用域配置和设备台账缓存。
+  Future<void> clearLocalAccountArtifacts({String? username}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final targetUsername = username ?? _username;
+
+    if (targetUsername != null && targetUsername.isNotEmpty) {
+      final prefix = 'user_${targetUsername}_';
+      final keysToRemove = prefs
+          .getKeys()
+          .where((key) => key.startsWith(prefix))
+          .toList(growable: false);
+      for (final key in keysToRemove) {
+        await prefs.remove(key);
+      }
+    }
+
+    await prefs.remove('device_registry_cache_v1');
+  }
+
   Future<void> tryAutoLogin() async {
     final prefs = await SharedPreferences.getInstance();
     final savedToken = prefs.getString('token');
