@@ -131,9 +131,20 @@ class _HomePageState extends State<HomePage> {
         bottom: false,
         child: Padding(
           padding: EdgeInsets.only(top: topContentGap),
-          child: IndexedStack(
-            index: currentIndex, // 只切换显示，不销毁
-            children: pages,
+          child: Column(
+            children: [
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: Theme.of(context).colorScheme.outline.withOpacity(0.16),
+              ),
+              Expanded(
+                child: IndexedStack(
+                  index: currentIndex, // 只切换显示，不销毁
+                  children: pages,
+                ),
+              ),
+            ],
           ),
         ),
       ),
