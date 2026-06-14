@@ -54,10 +54,6 @@ class _InspectionPageState extends State<InspectionPage>
       ),
       // `ChangeNotifierProvider` 的 child 是页面的实际UI
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(lang.translate('inspection.title')),
-          elevation: 0,
-        ),
         body: Consumer<InspectionViewModel>(
           builder: (context, vm, child) {
             // 使用 ViewModel 中的 currentInspection

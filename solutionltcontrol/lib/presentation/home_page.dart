@@ -43,7 +43,7 @@ class _HomePageState extends State<HomePage> {
 
     // 1) 扫码
     if (appConfig.getShowScanFeatures()) {
-      pages.add(Center(child: ScanPage(multi: multiManager)));
+      pages.add(ScanPage(multi: multiManager));
       keys.add(_TabKey.scan);
       navItems.add(
         BottomNavigationBarItem(
@@ -56,9 +56,9 @@ class _HomePageState extends State<HomePage> {
     //采集
     if (appConfig.getShowDataCollectionFeatures()) {
       if (appConfig.getUseLiteMode() == true) {
-        pages.add(const Center(child: RawDataMonitorScreen()));
+        pages.add(const RawDataMonitorScreen());
       } else {
-        pages.add(const Center(child: DeviceMonitorScreen()));
+        pages.add(const DeviceMonitorScreen());
       }
       keys.add(_TabKey.collection);
       navItems.add(
@@ -72,7 +72,7 @@ class _HomePageState extends State<HomePage> {
     // 3) 巡检（仅在登录且启用巡检时展示）  并且不是精简模式
     if (appConfig.getUseLiteMode() != true &&
         appConfig.getShowDataInspectionFeatures()) {
-      pages.add(Center(child: InspectionPage(multi: multiManager)));
+      pages.add(InspectionPage(multi: multiManager));
       keys.add(_TabKey.inspection);
       navItems.add(
         BottomNavigationBarItem(
@@ -87,7 +87,7 @@ class _HomePageState extends State<HomePage> {
         ? appConfig.getShowDataCollectionFeatures()
         : appConfig.getShowReportFeatures();
     if (showReport) {
-      pages.add(Center(child: ReportPage(multi: multiManager)));
+      pages.add(ReportPage(multi: multiManager));
       keys.add(_TabKey.report);
       navItems.add(
         BottomNavigationBarItem(
@@ -99,7 +99,7 @@ class _HomePageState extends State<HomePage> {
 
     // 5) 监听看板
     if (appConfig.getShowMonitorBoardFeatures()) {
-      pages.add(Center(child: MonitorBoardPage(multi: multiManager)));
+      pages.add(MonitorBoardPage(multi: multiManager));
       keys.add(_TabKey.monitor);
       navItems.add(
         const BottomNavigationBarItem(

@@ -45,28 +45,31 @@ class _ScanPageState extends State<ScanPage>
         final enableMockDevice = userConfig.getEnableMockDeviceSync();
         _updateTabController(enableMockDevice);
 
+        if (!enableMockDevice) {
+          return Scaffold(body: ScanBluetoothWidget(multi: widget.multi));
+        }
+
         return Scaffold(
-          appBar: AppBar(
-            title: Text(lang.translate('scanning_device')),
-            bottom: enableMockDevice
-                ? TabBar(
-                    controller: _tabController,
-                    tabs: [
-                      Tab(text: lang.translate('bluetooth')),
-                      Tab(text: lang.translate('simulation')),
-                    ],
-                  )
-                : null,
-          ),
-          body: enableMockDevice
-              ? TabBarView(
+          body: Column(
+            children: [
+              TabBar(
+                controller: _tabController,
+                tabs: [
+                  Tab(text: lang.translate('bluetooth')),
+                  Tab(text: lang.translate('simulation')),
+                ],
+              ),
+              Expanded(
+                child: TabBarView(
                   controller: _tabController,
                   children: [
                     ScanBluetoothWidget(multi: widget.multi),
                     ScanMockWidget(multi: widget.multi),
                   ],
-                )
-              : ScanBluetoothWidget(multi: widget.multi),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
