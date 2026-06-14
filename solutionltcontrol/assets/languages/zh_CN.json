@@ -834,6 +834,18 @@
     "sync_log.copy.details": "详情",
     "sync_log.copy.error": "错误",
     
+    "account_security": "账号与安全",
+    "delete_account": "删除账号",
+    "account_security.delete_desc": "删除账号后会清除账号关联的云端和本地登录数据",
+    "account_security.delete_confirm_title": "确认删除账号",
+    "account_security.delete_confirm_content": "删除后将无法恢复账号与云端数据，且会立即退出当前登录。\n\n是否继续删除？",
+    "account_security.delete_confirm_btn": "确认删除",
+    "account_security.not_logged_in": "当前未登录，无法删除账号",
+    "account_security.delete_failed": "删除账号失败",
+    "account_security.delete_failed_http": "删除账号失败：HTTP",
+    "account_security.delete_success": "账号已删除，已退出登录",
+    "account_security.page_title": "账号与安全",
+
     "enable_mock_device": "启用模拟设备",
     "enable_mock_device_desc": "启用模拟设备",
     "status": "状态",

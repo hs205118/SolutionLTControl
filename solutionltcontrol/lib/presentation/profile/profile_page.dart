@@ -5,6 +5,7 @@ import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/presentation/common/user_utils.dart';
 import 'package:solutionltcontrol/presentation/sync/data_sync_page.dart';
 import 'feature_enable_settings_page.dart';
+import 'widgets/account_security_page.dart';
 import 'widgets/setting_section_current_theme_dialog.dart';
 import 'widgets/upgrade_language_page.dart';
 import 'widgets/setting_config_page.dart';
@@ -576,6 +577,22 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  /// 构建"账号与安全"入口。
+  Widget _buildSettingSectionAccountSecurity(
+    DownloadLanguageProvider languageProvider,
+  ) {
+    return ListTile(
+      leading: const Icon(Icons.shield_outlined),
+      title: Text(languageProvider.translate('account_security')),
+      trailing: const Icon(Icons.arrow_forward_ios),
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const AccountSecurityPage()),
+        );
+      },
+    );
+  }
+
   /// 构建"其他"部分的UI，包含"关于"和"退出登录"。
   Widget _buildOtherSection(
       UserProvider userProvider,
@@ -640,6 +657,9 @@ class _ProfilePageState extends State<ProfilePage> {
           */
           // 仅在用户登录后才显示“退出登录”选项。
           if (userProvider.isLoggedIn) ...[
+            const Divider(),
+            // 修改时间：2026-06-04  修改原因：新增 Apple 审核要求的账号删除入口（我的 -> 其他 -> 账号与安全）
+            _buildSettingSectionAccountSecurity(languageProvider),
             const Divider(),
             ListTile(
                 leading: const Icon(Icons.logout, color: Colors.red),

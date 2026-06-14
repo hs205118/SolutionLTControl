@@ -62,6 +62,126 @@ class AppDatabase extends DatabaseBase
     await syncDeletedRawCollectionRecords(deletedUids);
   }
 
+  // 修改时间：2026-06-04  修改原因：账号删除后清理本地该账号关联的业务数据，避免残留数据影响合规与切换账号体验
+  /// 清除指定用户的全部本地业务数据（采集记录、巡检记录、同步日志等）。
+  Future<void> purgeUserData(String userCode) async {
+    if (userCode.trim().isEmpty) return;
+
+    final db = await database;
+    await db.transaction((txn) async {
+      // 清理 DataCollectionRecord 及其关联的 DataCollectionPacket
+      final collectionRecords = await txn.query(
+        'DataCollectionRecord',
+        columns: ['uid'],
+        where: 'userCode = ?',
+        whereArgs: [userCode],
+      );
+      final collectionUids = collectionRecords
+          .map((e) => e['uid']?.toString() ?? '')
+          .where((e) => e.isNotEmpty)
+          .toList();
+      if (collectionUids.isNotEmpty) {
+        final placeholders = List.filled(collectionUids.length, '?').join(',');
+        await txn.delete(
+          'DataCollectionPacket',
+          where: 'dataCollectionRecordUId IN ($placeholders)',
+          whereArgs: collectionUids,
+        );
+      }
+      await txn.delete(
+        'DataCollectionRecord',
+        where: 'userCode = ?',
+        whereArgs: [userCode],
+      );
+
+      // 清理 RawDataCollectionRecord 及其关联的 RawDataCollectionPacket
+      final rawRecords = await txn.query(
+        'RawDataCollectionRecord',
+        columns: ['uid'],
+        where: 'userCode = ?',
+        whereArgs: [userCode],
+      );
+      final rawUids = rawRecords
+          .map((e) => e['uid']?.toString() ?? '')
+          .where((e) => e.isNotEmpty)
+          .toList();
+      if (rawUids.isNotEmpty) {
+        final placeholders = List.filled(rawUids.length, '?').join(',');
+        await txn.delete(
+          'RawDataCollectionPacket',
+          where: 'rawDataCollectionRecordUId IN ($placeholders)',
+          whereArgs: rawUids,
+        );
+      }
+      await txn.delete(
+        'RawDataCollectionRecord',
+        where: 'userCode = ?',
+        whereArgs: [userCode],
+      );
+
+      // 清理 DataInspectionRecord 及其关联的 DataInspectionPoint / DataInspectionPacket
+      final inspectionRecords = await txn.query(
+        'DataInspectionRecord',
+        columns: ['uid'],
+        where: 'userCode = ?',
+        whereArgs: [userCode],
+      );
+      final inspectionUids = inspectionRecords
+          .map((e) => e['uid']?.toString() ?? '')
+          .where((e) => e.isNotEmpty)
+          .toList();
+      if (inspectionUids.isNotEmpty) {
+        final recordPlaceholders =
+            List.filled(inspectionUids.length, '?').join(',');
+        final points = await txn.query(
+          'DataInspectionPoint',
+          columns: ['uid'],
+          where: 'dataInspectionRecordUId IN ($recordPlaceholders)',
+          whereArgs: inspectionUids,
+        );
+        final pointUids = points
+            .map((e) => e['uid']?.toString() ?? '')
+            .where((e) => e.isNotEmpty)
+            .toList();
+        if (pointUids.isNotEmpty) {
+          final pointPlaceholders =
+              List.filled(pointUids.length, '?').join(',');
+          await txn.delete(
+            'DataInspectionPacket',
+            where: 'dataInspectionPointUId IN ($pointPlaceholders)',
+            whereArgs: pointUids,
+          );
+        }
+        await txn.delete(
+          'DataInspectionPoint',
+          where: 'dataInspectionRecordUId IN ($recordPlaceholders)',
+          whereArgs: inspectionUids,
+        );
+      }
+      await txn.delete(
+        'DataInspectionRecord',
+        where: 'userCode = ?',
+        whereArgs: [userCode],
+      );
+
+      await txn.delete(
+        'DataDeletedRecord',
+        where: 'userCode = ?',
+        whereArgs: [userCode],
+      );
+      await txn.delete(
+        'SyncVersion',
+        where: 'userCode = ?',
+        whereArgs: [userCode],
+      );
+      await txn.delete(
+        'SyncLog',
+        where: 'userCode = ?',
+        whereArgs: [userCode],
+      );
+    });
+  }
+
   /// 清理旧的同步日志
   Future<int> clearOldSyncLogs({int days = 30}) async {
     final cutoffDate = DateTime.now().subtract(Duration(days: days));
