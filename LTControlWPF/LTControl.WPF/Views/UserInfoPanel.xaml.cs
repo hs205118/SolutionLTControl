@@ -34,8 +34,7 @@ public partial class UserInfoPanel : UserControl
     private void RefreshStatus()
     {
         var loggedIn = _sessionService.IsLoggedIn;
-        var serverUrl = Config.Cfg.ServerUrl?.Trim();
-        txtServerUrl.Text = string.IsNullOrWhiteSpace(serverUrl) ? "未配置（请在服务器设置中填写）" : serverUrl;
+        // 修改时间：2026-06-15  修改原因：隐藏服务器地址显示
 
         btnLogout.IsEnabled = loggedIn;
         btnOpenLogin.Content = loggedIn ? "切换账号" : "登录";

@@ -138,7 +138,25 @@ public partial class WinSetting : Window
         ConfigAll();
     }
 
-    private void TextBlock_PointerPressed(object sender, MouseButtonEventArgs e) { }
+    // 修改时间：2026-06-15  修改原因：连续点击"设置"标题10次（5秒内）触发服务器设置窗口
+    private int _titleClickCount = 0;
+    private DateTime _lastTitleClick = DateTime.MinValue;
+
+    private void TextBlock_PointerPressed(object sender, MouseButtonEventArgs e)
+    {
+        var now = DateTime.Now;
+        if ((now - _lastTitleClick).TotalSeconds > 5)
+            _titleClickCount = 0;
+        _lastTitleClick = now;
+        _titleClickCount++;
+
+        if (_titleClickCount >= 10)
+        {
+            _titleClickCount = 0;
+            var win = new ServerSettingsWindow { Owner = this };
+            win.ShowDialog();
+        }
+    }
 
     private void btnSelectSaveDirClick(object sender, RoutedEventArgs e)
     {
