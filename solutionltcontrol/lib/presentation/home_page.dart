@@ -35,6 +35,8 @@ class _HomePageState extends State<HomePage> {
     final lang = context.watch<DownloadLanguageProvider>();
     final multiManager = context.read<MultiCommManager>();
     final appConfig = context.watch<UserConfigProvider>();
+    final topSafeInset = MediaQuery.viewPaddingOf(context).top;
+    final topContentGap = topSafeInset > 0 ? 8.0 : 0.0;
 
     // 动态组装页面与底部导航项
     final List<Widget> pages = [];
@@ -124,9 +126,16 @@ class _HomePageState extends State<HomePage> {
     final int currentIndex = idx >= 0 ? idx : 0;
 
     return Scaffold(
-      body: IndexedStack(
-        index: currentIndex, // 只切换显示，不销毁
-        children: pages,
+      body: SafeArea(
+        top: true,
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsets.only(top: topContentGap),
+          child: IndexedStack(
+            index: currentIndex, // 只切换显示，不销毁
+            children: pages,
+          ),
+        ),
       ),
       bottomNavigationBar: navItems.length >= 2
           ? BottomNavigationBar(

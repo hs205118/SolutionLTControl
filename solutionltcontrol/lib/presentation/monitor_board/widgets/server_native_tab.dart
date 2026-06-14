@@ -420,7 +420,7 @@ class _DeviceCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   CircleAvatar(
-                    backgroundColor: online ? Colors.green : Colors.red,
+                    backgroundColor: online ? Colors.green : Colors.grey,
                     child: Icon(
                       online ? Icons.sensors : Icons.sensors_off,
                       color: Colors.white,
@@ -451,10 +451,22 @@ class _DeviceCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 10),
+              _MetricGrid(
+                items: [
+                  _MetricItem('实时值', '${device['ShowValue'] ?? '-'}',
+                      emphasized: true),
+                  _MetricItem('包数', '${device['TotalPackets'] ?? 0}',
+                      emphasized: true),
+                  _MetricItem('在线状态', online ? '在线' : '离线'),
+                  _MetricItem('最近', _formatDateTimeText(device['LastDataTime']),
+                      compact: true),
+                ],
+              ),
+              const SizedBox(height: 8),
               Text(
-                  '实时值: ${device['ShowValue'] ?? '-'}  包数: ${device['TotalPackets'] ?? 0}'),
-              Text('ID: ${device['HardwareId'] ?? '-'}'),
-              Text('最近: ${device['LastDataTime'] ?? '-'}'),
+                'ID: ${device['HardwareId'] ?? '-'}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ],
           ),
         ),
@@ -568,16 +580,123 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
           children: [
             Text('实时数据', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
-            Text('当前值: ${widget.device['ShowValue'] ?? '-'}'),
-            Text('在线状态: ${widget.device['IsOnline'] == true ? '在线' : '离线'}'),
-            Text('累计包数: ${widget.device['TotalPackets'] ?? 0}'),
-            Text('最近数据时间: ${widget.device['LastDataTime'] ?? '-'}'),
-            Text('业务设备ID: ${widget.device['BusinessDeviceId'] ?? '-'}'),
+            _MetricGrid(
+              items: [
+                _MetricItem('当前值', '${widget.device['ShowValue'] ?? '-'}',
+                    emphasized: true),
+                _MetricItem('累计包数', '${widget.device['TotalPackets'] ?? 0}',
+                    emphasized: true),
+                _MetricItem(
+                    '在线状态', widget.device['IsOnline'] == true ? '在线' : '离线'),
+                _MetricItem('最近数据时间',
+                    _formatDateTimeText(widget.device['LastDataTime']),
+                    compact: true),
+                _MetricItem(
+                    '业务设备ID', '${widget.device['BusinessDeviceId'] ?? '-'}'),
+              ],
+            ),
           ],
         ),
       ),
     );
   }
+}
+
+class _MetricItem {
+  final String label;
+  final String value;
+  final bool emphasized;
+  final bool compact;
+
+  const _MetricItem(
+    this.label,
+    this.value, {
+    this.emphasized = false,
+    this.compact = false,
+  });
+}
+
+class _MetricGrid extends StatelessWidget {
+  final List<_MetricItem> items;
+
+  const _MetricGrid({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 520 ? 3 : 2;
+        const spacing = 8.0;
+        final itemWidth =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: items
+              .map(
+                (item) => SizedBox(
+                  width: itemWidth,
+                  child: Container(
+                    height: 64,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerHighest
+                          .withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color:
+                            colorScheme.outlineVariant.withValues(alpha: 0.8),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          item.value,
+                          maxLines: item.compact ? 1 : 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: (item.compact
+                                  ? Theme.of(context).textTheme.bodySmall
+                                  : Theme.of(context).textTheme.bodyMedium)
+                              ?.copyWith(
+                            fontSize: item.compact ? 11 : null,
+                            fontWeight: item.emphasized
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+              .toList(),
+        );
+      },
+    );
+  }
+}
+
+String _formatDateTimeText(dynamic value) {
+  final text = value?.toString() ?? '';
+  if (text.isEmpty) return '-';
+  final parsed = DateTime.tryParse(text);
+  if (parsed == null) {
+    return text.length > 19 ? text.substring(0, 19) : text;
+  }
+  final local = parsed.toLocal();
+  String twoDigits(int number) => number.toString().padLeft(2, '0');
+  return '${local.year}-${twoDigits(local.month)}-${twoDigits(local.day)} '
+      '${twoDigits(local.hour)}:${twoDigits(local.minute)}:${twoDigits(local.second)}';
 }
 
 class _MonitorChartPainter extends CustomPainter {

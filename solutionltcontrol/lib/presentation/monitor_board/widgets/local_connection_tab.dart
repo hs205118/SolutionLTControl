@@ -838,7 +838,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final online = manager?.status == CommStatus.connected;
-    final statusColor = online ? Colors.green : Colors.red;
+    final statusColor = online ? Colors.green : Colors.grey;
     return Card(
       child: InkWell(
         onTap: onTap,
@@ -860,68 +860,87 @@ class _LocalRelayConfigCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      config.name,
-                      softWrap: true,
-                      style: Theme.of(context).textTheme.titleMedium,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          config.name,
+                          softWrap: true,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '采集设备: ${manager?.getShowName() ?? config.connectionName ?? '-'}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    alignment: WrapAlignment.end,
-                    children: [
-                      FilledButton.icon(
-                        onPressed: onConnect,
-                        icon: Icon(manager == null
-                            ? Icons.bluetooth_searching
-                            : Icons.refresh),
-                        label: Text(manager == null ? '连接设备' : '重新连接'),
-                      ),
-                      if (manager != null && !config.localReceiving)
-                        OutlinedButton.icon(
-                          onPressed: onResume,
-                          icon: const Icon(Icons.play_arrow),
-                          label: const Text('开始接收'),
-                        ),
-                      if (manager != null && config.localReceiving)
-                        OutlinedButton.icon(
-                          onPressed: onStop,
-                          icon: const Icon(Icons.stop),
-                          label: const Text('停止接收'),
-                        ),
-                      if (manager != null)
-                        OutlinedButton.icon(
-                          onPressed: onDisconnect,
-                          icon: const Icon(Icons.link_off),
-                          label: const Text('断开'),
-                        ),
-                      PopupMenuButton<String>(
-                        tooltip: '配置操作',
-                        onSelected: (value) {
-                          if (value == 'edit') onEdit();
-                          if (value == 'delete') onDelete();
-                        },
-                        itemBuilder: (context) => const [
-                          PopupMenuItem(value: 'edit', child: Text('修改配置')),
-                          PopupMenuItem(value: 'delete', child: Text('删除配置')),
-                        ],
-                      ),
+                  PopupMenuButton<String>(
+                    tooltip: '配置操作',
+                    onSelected: (value) {
+                      if (value == 'edit') onEdit();
+                      if (value == 'delete') onDelete();
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(value: 'edit', child: Text('修改配置')),
+                      PopupMenuItem(value: 'delete', child: Text('删除配置')),
                     ],
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: onConnect,
+                    icon: Icon(manager == null
+                        ? Icons.bluetooth_searching
+                        : Icons.refresh),
+                    label: Text(manager == null ? '连接设备' : '重新连接'),
+                  ),
+                  if (manager != null && !config.localReceiving)
+                    OutlinedButton.icon(
+                      onPressed: onResume,
+                      icon: const Icon(Icons.play_arrow),
+                      label: const Text('开始接收'),
+                    ),
+                  if (manager != null && config.localReceiving)
+                    OutlinedButton.icon(
+                      onPressed: onStop,
+                      icon: const Icon(Icons.stop),
+                      label: const Text('停止接收'),
+                    ),
+                  if (manager != null)
+                    OutlinedButton.icon(
+                      onPressed: onDisconnect,
+                      icon: const Icon(Icons.link_off),
+                      label: const Text('断开'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _MetricGrid(
+                items: [
+                  _MetricItem('实时值', config.lastValue ?? '-', emphasized: true),
+                  _MetricItem('包数', '${config.totalPackets}', emphasized: true),
+                  _MetricItem('连接状态', _commStatusText(manager?.status)),
+                  _MetricItem('接收', config.localReceiving ? '接收中' : '已停止'),
+                  _MetricItem('同步服务器', config.syncToServer ? '是' : '否'),
+                  _MetricItem('最近', _formatDateTime(config.lastDataTime),
+                      compact: true),
+                ],
+              ),
+              const SizedBox(height: 8),
               Text(
-                  '实时值: ${config.lastValue ?? '-'}  包数: ${config.totalPackets}'),
-              Text(
-                  '连接状态: ${_commStatusText(manager?.status)}  接收: ${config.localReceiving ? '接收中' : '已停止'}'),
-              Text(
-                  '采集设备: ${manager?.getShowName() ?? config.connectionName ?? '-'}'),
-              Text('唯一标识: ${config.id}'),
-              Text(
-                  '同步服务器: ${config.syncToServer ? '是' : '否'}  最近: ${config.lastDataTime?.toIso8601String() ?? '-'}'),
+                '唯一标识: ${config.id}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ],
           ),
         ),
@@ -961,14 +980,21 @@ class _LocalRelaySummaryCard extends StatelessWidget {
           children: [
             Text('实时数据', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
-            Text('当前值: ${config.lastValue ?? '-'}'),
-            Text('在线状态: ${connected ? '在线' : '离线'}'),
-            Text('累计包数: ${config.totalPackets}'),
-            Text('最近数据时间: ${config.lastDataTime?.toIso8601String() ?? '-'}'),
+            _MetricGrid(
+              items: [
+                _MetricItem('当前值', config.lastValue ?? '-', emphasized: true),
+                _MetricItem('累计包数', '${config.totalPackets}', emphasized: true),
+                _MetricItem('在线状态', connected ? '在线' : '离线'),
+                _MetricItem('接收状态', receiving ? '接收中' : '已停止'),
+                _MetricItem('服务器同步', config.syncToServer ? '开启' : '关闭'),
+                _MetricItem('待同步包数', '$pendingCount'),
+                _MetricItem('最近数据时间', _formatDateTime(config.lastDataTime),
+                    compact: true),
+                _MetricItem('当前采集设备', selectedName ?? '未选择'),
+              ],
+            ),
+            const SizedBox(height: 8),
             Text('本地配置ID: ${config.id}'),
-            Text('当前采集设备: ${selectedName ?? '未选择'}'),
-            Text('接收状态: ${receiving ? '接收中' : '已停止'}'),
-            Text('服务器同步: ${config.syncToServer ? '开启' : '关闭'}'),
             if (config.syncToServer)
               Text('待同步包数: $pendingCount${syncing ? '  同步中...' : ''}'),
             if (config.syncToServer && !canSync)
@@ -1071,6 +1097,90 @@ class _LocalRelayConfig {
         'connectionId': connectionId,
         'localReceiving': localReceiving ? 1 : 0,
       };
+}
+
+class _MetricItem {
+  final String label;
+  final String value;
+  final bool emphasized;
+  final bool compact;
+
+  const _MetricItem(
+    this.label,
+    this.value, {
+    this.emphasized = false,
+    this.compact = false,
+  });
+}
+
+class _MetricGrid extends StatelessWidget {
+  final List<_MetricItem> items;
+
+  const _MetricGrid({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 520 ? 3 : 2;
+        const spacing = 8.0;
+        final itemWidth =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: items
+              .map(
+                (item) => SizedBox(
+                  width: itemWidth,
+                  child: Container(
+                    height: 64,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerHighest
+                          .withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color:
+                            colorScheme.outlineVariant.withValues(alpha: 0.8),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          item.value,
+                          maxLines: item.compact ? 1 : 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: (item.compact
+                                  ? Theme.of(context).textTheme.bodySmall
+                                  : Theme.of(context).textTheme.bodyMedium)
+                              ?.copyWith(
+                            fontSize: item.compact ? 11 : null,
+                            fontWeight: item.emphasized
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+              .toList(),
+        );
+      },
+    );
+  }
 }
 
 class _LocalRelayPacket {
@@ -1192,6 +1302,14 @@ class _LocalMonitorChartPainter extends CustomPainter {
 String _showValue(ParsedData data) {
   final unit = data.unitName.isEmpty ? '' : ' ${data.unitName}';
   return '${data.strValue}$unit';
+}
+
+String _formatDateTime(DateTime? value) {
+  if (value == null) return '-';
+  final local = value.toLocal();
+  String twoDigits(int number) => number.toString().padLeft(2, '0');
+  return '${local.year}-${twoDigits(local.month)}-${twoDigits(local.day)} '
+      '${twoDigits(local.hour)}:${twoDigits(local.minute)}:${twoDigits(local.second)}';
 }
 
 String _recvStatusText(CommDataRecvStatus? status) {
