@@ -380,7 +380,8 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
                 ),
               ),
               const SizedBox(width: 6),
-              Text('$_refreshCountdown秒后自动刷新${serverTime == null ? '' : '  $serverTime'}',
+              Text(
+                  '$_refreshCountdown秒后自动刷新${serverTime == null ? '' : '  $serverTime'}',
                   style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
@@ -417,8 +418,9 @@ class _DeviceCard extends StatelessWidget {
         title: Text(device['Name']?.toString() ?? '-'),
         subtitle: Text(
           '实时值: ${device['ShowValue'] ?? '-'}  包数: ${device['TotalPackets'] ?? 0}\n'
-          '设备ID: ${device['BusinessDeviceId'] ?? '-'}\n'
-          '硬件ID: ${device['HardwareId'] ?? '-'}  最近: ${device['LastDataTime'] ?? '-'}',
+          //'设备ID: ${device['BusinessDeviceId'] ?? '-'}\n'
+          'ID:    ${device['HardwareId'] ?? '-'} \n'
+          '最近:   ${device['LastDataTime'] ?? '-'}',
         ),
         isThreeLine: true,
         trailing: PopupMenuButton<String>(
