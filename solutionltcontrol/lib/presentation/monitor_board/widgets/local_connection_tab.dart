@@ -112,7 +112,15 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       final packets = await _database.getPendingMonitorBoardLocalRelayPayloads(
         config.id,
       );
-      if (packets.isEmpty) continue;
+      if (packets.isEmpty) {
+        // 标记为非同步中状态
+        if (config.syncing && mounted) {
+          setState(() => config.syncing = false);
+        }
+        continue;
+      }
+      // 标记同步中
+      if (mounted) setState(() => config.syncing = true);
       try {
         await _api.uploadLocalRelayData(
           hardwareId: config.id,
@@ -124,7 +132,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
           packets,
         );
         if (!mounted) return;
-        setState(() => config.pendingPayloadHex.removeWhere(packets.contains));
+        setState(() {
+          config.pendingPayloadHex.removeWhere(packets.contains);
+          config.syncing = false;
+          config.lastSyncError = null;
+        });
         await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
       } catch (e) {
         await _database.markMonitorBoardLocalRelayPacketsFailed(
@@ -132,6 +144,12 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
           packets,
           e.toString(),
         );
+        if (mounted) {
+          setState(() {
+            config.syncing = false;
+            config.lastSyncError = e.toString();
+          });
+        }
         // Keep pending packets for the next 3-second retry.
       }
     }
@@ -756,7 +774,7 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
               connected: connected,
               receiving: widget.config.localReceiving,
               pendingCount: widget.config.pendingPayloadHex.length,
-              syncing: false,
+              syncing: widget.config.syncing,
               syncError: _syncError,
               canSync: user.isLoggedIn,
             ),
@@ -855,36 +873,35 @@ class _ConnectedDeviceCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            Row(
               children: [
-                if (connected &&
-                    manager?.recvStatus == CommDataRecvStatus.recving)
+                if (connected)
                   OutlinedButton.icon(
-                    onPressed: onPause,
-                    icon: const Icon(Icons.pause),
-                    label: const Text('暂停接收'),
-                  ),
-                if (connected &&
-                    manager?.recvStatus != CommDataRecvStatus.recving)
-                  OutlinedButton.icon(
-                    onPressed: onResume,
-                    icon: const Icon(Icons.play_arrow),
-                    label: const Text('开始接收'),
-                  ),
-                if (disconnectedByRemote)
+                    onPressed: onDisconnect,
+                    icon: const Icon(Icons.link_off, color: Colors.red),
+                    label: const Text('断开', style: TextStyle(color: Colors.red)),
+                  )
+                else if (disconnectedByRemote)
                   OutlinedButton.icon(
                     onPressed: onResume,
                     icon: const Icon(Icons.link),
                     label: const Text('重新连接'),
                   ),
-                if (manager != null)
-                  OutlinedButton.icon(
-                    onPressed: onDisconnect,
-                    icon: const Icon(Icons.link_off),
-                    label: const Text('断开连接'),
-                  ),
+                if (connected) ...[
+                  const SizedBox(width: 8),
+                  if (manager?.recvStatus == CommDataRecvStatus.recving)
+                    OutlinedButton.icon(
+                      onPressed: onPause,
+                      icon: const Icon(Icons.pause),
+                      label: const Text('暂停接收'),
+                    )
+                  else
+                    OutlinedButton.icon(
+                      onPressed: onResume,
+                      icon: const Icon(Icons.play_arrow),
+                      label: const Text('开始接收'),
+                    ),
+                ],
               ],
             ),
           ],
@@ -1002,35 +1019,63 @@ class _LocalRelayConfigCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              // 同步状态指示（需求1：可视化显示是否正在与服务器同步）
+              if (config.syncToServer) ...[
+                _buildSyncIndicator(config),
+                const SizedBox(height: 8),
+              ],
+              // 按钮行：连接状态图标 + 合并后的连接控制按钮 + 接收控制按钮（需求2/3/4）
+              Row(
                 children: [
-                  FilledButton.icon(
-                    onPressed: onConnect,
-                    icon: Icon(manager == null
-                        ? Icons.bluetooth_searching
-                        : Icons.refresh),
-                    label: Text(manager == null ? '连接设备' : '重新连接'),
-                  ),
-                  if (manager != null && !config.localReceiving)
-                    OutlinedButton.icon(
-                      onPressed: onResume,
-                      icon: const Icon(Icons.play_arrow),
-                      label: const Text('开始接收'),
-                    ),
-                  if (manager != null && config.localReceiving)
-                    OutlinedButton.icon(
-                      onPressed: onStop,
-                      icon: const Icon(Icons.stop),
-                      label: const Text('停止接收'),
-                    ),
-                  if (manager != null)
+                  if (manager != null) ...[
+                    // 蓝牙连接状态图标（需求3：显眼的图标方式）
+                    _buildBtStatusIcon(manager!),
+                    const SizedBox(width: 8),
+                  ],
+                  // 合并后的连接/断开/重新连接按钮（需求2）
+                  if (manager == null)
+                    FilledButton.icon(
+                      onPressed: onConnect,
+                      icon: const Icon(Icons.bluetooth_searching),
+                      label: const Text('连接设备'),
+                    )
+                  else if (online &&
+                      manager?.recvStatus == CommDataRecvStatus.recving)
                     OutlinedButton.icon(
                       onPressed: onDisconnect,
-                      icon: const Icon(Icons.link_off),
-                      label: const Text('断开'),
+                      icon: const Icon(Icons.link_off, color: Colors.red),
+                      label: const Text('断开',
+                          style: TextStyle(color: Colors.red)),
+                    )
+                  else if (online)
+                    OutlinedButton.icon(
+                      onPressed: onDisconnect,
+                      icon: const Icon(Icons.link_off, color: Colors.red),
+                      label: const Text('断开',
+                          style: TextStyle(color: Colors.red)),
+                    )
+                  else
+                    OutlinedButton.icon(
+                      onPressed: onResume,
+                      icon: const Icon(Icons.link),
+                      label: const Text('重新连接'),
                     ),
+                  // 开始/停止接收（需求4：与断开按钮同行）
+                  if (manager != null) ...[
+                    const SizedBox(width: 8),
+                    if (!config.localReceiving)
+                      OutlinedButton.icon(
+                        onPressed: onResume,
+                        icon: const Icon(Icons.play_arrow),
+                        label: const Text('开始接收'),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        onPressed: onStop,
+                        icon: const Icon(Icons.stop),
+                        label: const Text('停止接收'),
+                      ),
+                  ],
                 ],
               ),
               const SizedBox(height: 12),
@@ -1040,7 +1085,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
                   _MetricItem('包数', '${config.totalPackets}', emphasized: true),
                   _MetricItem('连接状态', _commStatusText(manager?.status)),
                   _MetricItem('接收', config.localReceiving ? '接收中' : '已停止'),
-                  _MetricItem('同步服务器', config.syncToServer ? '是' : '否'),
+                  _MetricItem('同步服务器', _syncStatusText(config)),
                   _MetricItem('最近', _formatDateTime(config.lastDataTime),
                       compact: true),
                 ],
@@ -1053,6 +1098,129 @@ class _LocalRelayConfigCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// 构建同步状态指示器（需求1：可视化同步状态）
+  Widget _buildSyncIndicator(_LocalRelayConfig config) {
+    if (config.syncing) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.blue.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '同步中 (${config.pendingPayloadHex.length})',
+              style: const TextStyle(color: Colors.blue, fontSize: 12),
+            ),
+          ],
+        ),
+      );
+    }
+    if (config.lastSyncError != null) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.red.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.sync_problem, size: 16, color: Colors.red),
+            const SizedBox(width: 8),
+            const Flexible(
+              child: Text(
+                '同步失败',
+                style: TextStyle(color: Colors.red, fontSize: 12),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (config.pendingPayloadHex.isNotEmpty) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.orange.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_upload_outlined,
+                size: 16, color: Colors.orange),
+            const SizedBox(width: 8),
+            Text(
+              '待同步: ${config.pendingPayloadHex.length}条',
+              style: const TextStyle(color: Colors.orange, fontSize: 12),
+            ),
+          ],
+        ),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.green.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.cloud_done, size: 16, color: Colors.green),
+          SizedBox(width: 8),
+          Text(
+            '已同步',
+            style: TextStyle(color: Colors.green, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 构建蓝牙连接状态图标（需求3：显眼图标）
+  Widget _buildBtStatusIcon(ICommManager manager) {
+    final status = manager.status;
+    Color color;
+    IconData icon;
+    switch (status) {
+      case CommStatus.connected:
+        color = Colors.green;
+        icon = Icons.bluetooth_connected;
+        break;
+      case CommStatus.disconnectByRemote:
+        color = Colors.red;
+        icon = Icons.bluetooth_disabled;
+        break;
+      case CommStatus.disconnectedAfterConnected:
+        color = Colors.orange;
+        icon = Icons.bluetooth_disabled;
+        break;
+    }
+    return Tooltip(
+      message: '蓝牙: ${_commStatusText(status)}',
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.15),
+          shape: BoxShape.circle,
+          border: Border.all(color: color, width: 2),
+        ),
+        child: Icon(icon, color: color, size: 20),
       ),
     );
   }
@@ -1095,7 +1263,7 @@ class _LocalRelaySummaryCard extends StatelessWidget {
                 _MetricItem('累计包数', '${config.totalPackets}', emphasized: true),
                 _MetricItem('在线状态', connected ? '在线' : '离线'),
                 _MetricItem('接收状态', receiving ? '接收中' : '已停止'),
-                _MetricItem('服务器同步', config.syncToServer ? '开启' : '关闭'),
+                _MetricItem('服务器同步', _syncStatusText(config)),
                 _MetricItem('待同步包数', '$pendingCount'),
                 _MetricItem('最近数据时间', _formatDateTime(config.lastDataTime),
                     compact: true),
@@ -1104,12 +1272,16 @@ class _LocalRelaySummaryCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text('本地配置ID: ${config.id}'),
-            if (config.syncToServer)
-              Text('待同步包数: $pendingCount${syncing ? '  同步中...' : ''}'),
+            if (config.syncToServer && syncing)
+              const Text('同步状态: 同步中...', style: TextStyle(color: Colors.blue)),
+            if (config.syncToServer && !syncing && pendingCount > 0)
+              Text('待同步包数: $pendingCount', style: const TextStyle(color: Colors.orange)),
             if (config.syncToServer && !canSync)
               const Text('未登录，暂不提交服务器', style: TextStyle(color: Colors.orange)),
             if (syncError != null)
               Text(syncError!, style: const TextStyle(color: Colors.red)),
+            if (config.lastSyncError != null && syncError == null)
+              Text('同步错误: ${config.lastSyncError}', style: const TextStyle(color: Colors.red, fontSize: 11)),
           ],
         ),
       ),
@@ -1130,6 +1302,10 @@ class _LocalRelayConfig {
   bool localReceiving;
   /// 设备名称是否已由用户手动配置
   bool nameConfigured;
+  /// 是否正在执行服务器同步（用于UI状态指示）
+  bool syncing;
+  /// 最后一次同步失败的错误信息
+  String? lastSyncError;
   /// 同步被服务器阻止（如MAC已被其他账号绑定）
   bool syncBlocked;
   /// 同步被阻止的原因说明
@@ -1150,6 +1326,8 @@ class _LocalRelayConfig {
     this.connectionId,
     this.connectionName,
     this.localReceiving = false,
+    this.syncing = false,
+    this.lastSyncError,
     this.nameConfigured = true,
     this.syncBlocked = false,
     this.syncBlockedReason,
@@ -1485,6 +1663,17 @@ String _commStatusText(CommStatus? status) {
     case null:
       return '未连接';
   }
+}
+
+/// 获取同步服务器状态的文字描述
+String _syncStatusText(_LocalRelayConfig config) {
+  if (!config.syncToServer) return '已关闭';
+  if (config.syncing) return '同步中...';
+  if (config.lastSyncError != null) return '同步失败';
+  if (config.pendingPayloadHex.isNotEmpty) {
+    return '待同步(${config.pendingPayloadHex.length})';
+  }
+  return '已同步';
 }
 
 double _safeDouble(dynamic value) {
