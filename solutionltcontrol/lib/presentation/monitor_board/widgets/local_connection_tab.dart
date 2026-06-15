@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
@@ -99,9 +100,15 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
 
   Future<void> _flushSync() async {
     final user = context.read<UserProvider>();
+    // 必须登录且个人中心启用了"数据同步"才能同步
     if (!user.isLoggedIn) return;
+    final userConfigProvider = context.read<UserConfigProvider>();
+    final syncEnabled = await userConfigProvider.getSyncData();
+    if (!syncEnabled) return;
     for (final config in _configs) {
       if (!config.syncToServer) continue;
+      // 跳过被阻止同步的设备（如MAC已被其他账号绑定）
+      if (config.syncBlocked) continue;
       final packets = await _database.getPendingMonitorBoardLocalRelayPayloads(
         config.id,
       );
@@ -204,71 +211,172 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<void> _createConfig() async {
+  /// 连接新设备：打开蓝牙扫描页面，选择设备后自动创建或更新配置
+  Future<void> _connectNewDevice() async {
+    final connectedManager = await Navigator.push<ICommManager>(
+      context,
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => _LocalRelayConnectPage(multi: widget.multi),
+      ),
+    );
+    if (connectedManager == null || !mounted) return;
+    await _handleDeviceConnection(connectedManager);
+  }
+
+  /// 处理设备连接：根据MAC查找或创建设备配置
+  Future<void> _handleDeviceConnection(ICommManager manager) async {
+    final macAddress = manager.deviceId;
+    final deviceShowName = manager.getShowName();
+
+    // 查找是否已有该MAC的配置
+    final existingIndex = _configs.indexWhere((c) => c.id == macAddress);
+
+    if (existingIndex >= 0) {
+      // 设备已存在，更新连接信息并移到最前面
+      final config = _configs[existingIndex];
+      config.connectionId = manager.connectionId;
+      config.connectionName = deviceShowName;
+      config.connectionMac = macAddress;
+      config.localReceiving = false;
+      _configs.removeAt(existingIndex);
+      _configs.insert(0, config);
+      await _saveConfigs();
+      setState(() {});
+      _snack('已连接到 ${config.name}');
+    } else {
+      // 新设备，使用MAC作为deviceId创建配置
+      final config = _LocalRelayConfig(
+        id: macAddress,
+        name: deviceShowName,
+        syncToServer: false,
+        createdAt: DateTime.now(),
+        connectionId: manager.connectionId,
+        connectionName: deviceShowName,
+        connectionMac: macAddress,
+        nameConfigured: false, // 还没有用户设置名字
+      );
+      _configs.insert(0, config);
+      await _saveConfigs();
+      setState(() {});
+      _snack('已连接 $deviceShowName，请点击"开始接收"并设置设备名称');
+    }
+  }
+
+  /// 提示用户设置设备名称
+  Future<bool> _promptSetDeviceName(_LocalRelayConfig config) async {
     final user = context.read<UserProvider>();
-    final nameCtrl = TextEditingController(text: '本地中转 ${_configs.length + 1}');
-    var syncToServer = false;
-    final ok = await showDialog<bool>(
+    final userConfigProvider = context.read<UserConfigProvider>();
+    final nameCtrl = TextEditingController(text: config.name);
+    var syncToServer = config.syncToServer;
+    String? conflictError;
+
+    final result = await showDialog<_SetDeviceNameResult>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('创建本地连接配置'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: '配置名称'),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: syncToServer,
-                title: const Text('同步数据到服务器'),
-                subtitle: Text(
-                    user.isLoggedIn ? '开启后此配置接收的数据每3秒提交一次' : '需要先登录才能开启服务器同步'),
-                onChanged: user.isLoggedIn
-                    ? (value) => setDialogState(() => syncToServer = value)
-                    : null,
-              ),
-            ],
+          title: const Text('设置设备名称'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: '设备名称'),
+                  autofocus: true,
+                ),
+                if (config.connectionMac != null) ...[
+                  const SizedBox(height: 8),
+                  SelectableText(
+                    '设备ID(MAC): ${config.connectionMac}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: syncToServer,
+                  title: const Text('同步数据到服务器'),
+                  subtitle: Text(user.isLoggedIn
+                      ? '开启后此设备接收的数据每3秒提交一次'
+                      : '需要先登录才能开启服务器同步'),
+                  onChanged: user.isLoggedIn
+                      ? (value) => setDialogState(() {
+                            syncToServer = value;
+                            conflictError = null;
+                          })
+                      : null,
+                ),
+                if (conflictError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      conflictError!,
+                      style: const TextStyle(color: Colors.red, fontSize: 12),
+                    ),
+                  ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(context),
               child: const Text('取消'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('创建'),
+              onPressed: () => Navigator.pop(
+                context,
+                _SetDeviceNameResult(
+                  name: nameCtrl.text.trim(),
+                  syncToServer: syncToServer,
+                ),
+              ),
+              child: const Text('确认'),
             ),
           ],
         ),
       ),
     );
-    if (ok != true) return;
+    if (result == null) return false;
 
-    final name = nameCtrl.text.trim();
+    final name = result.name;
     if (name.isEmpty) {
-      _snack('请输入配置名称');
-      return;
+      _snack('请输入设备名称');
+      return false;
     }
-    final config = _LocalRelayConfig(
-      id: 'local-relay-${const Uuid().v4()}',
-      name: name,
-      syncToServer: user.isLoggedIn && syncToServer,
-      createdAt: DateTime.now(),
-    );
+
+    config.name = name;
+    config.nameConfigured = true;
+    config.syncToServer = user.isLoggedIn && result.syncToServer;
+
+    // 如果开启了同步，尝试向服务器注册
     if (config.syncToServer) {
       try {
-        await _api.upsertLocalRelay(hardwareId: config.id, name: config.name);
+        await _api.upsertLocalRelay(
+            hardwareId: config.connectionMac ?? config.id,
+            name: config.name);
+        config.syncBlocked = false;
+        config.syncBlockedReason = null;
       } catch (e) {
-        _snack('服务器同步配置创建失败，已保存为本地配置: $e');
-        config.syncToServer = false;
+        final errMsg = e.toString();
+        if (errMsg.contains('bound') || errMsg.contains('绑定') || errMsg.contains('冲突')) {
+          // MAC已被其他账号绑定
+          config.syncBlocked = true;
+          config.syncBlockedReason = '该设备已被其他账号绑定，无法同步到服务器';
+          config.syncToServer = false;
+          _snack(config.syncBlockedReason!);
+        } else {
+          _snack('服务器同步配置创建失败: $e');
+          config.syncToServer = false;
+        }
       }
     }
-    setState(() => _configs.insert(0, config));
     await _saveConfigs();
+    setState(() {});
+    return true;
   }
+
+  /// "连接设备"对话框的返回结果
+  /// 内部使用，不暴露
 
   Future<void> _editConfig(_LocalRelayConfig config) async {
     final user = context.read<UserProvider>();
@@ -421,6 +529,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       await _openConnectPage(config);
       return;
     }
+    // 检查设备名称是否已配置，如果未配置则提示用户设置
+    if (!config.nameConfigured) {
+      final nameSet = await _promptSetDeviceName(config);
+      if (!nameSet) return; // 用户取消
+    }
     try {
       if (manager.status == CommStatus.disconnectByRemote) {
         await widget.multi.restartManager(manager);
@@ -479,9 +592,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               FilledButton.icon(
-                onPressed: _createConfig,
-                icon: const Icon(Icons.add_link),
-                label: const Text('创建配置'),
+                onPressed: _connectNewDevice,
+                icon: const Icon(Icons.bluetooth_searching),
+                label: const Text('连接设备'),
               ),
               OutlinedButton.icon(
                 onPressed: _loadConfigs,
@@ -1019,6 +1132,14 @@ class _LocalRelayConfig {
   String? connectionId;
   String? connectionName;
   bool localReceiving;
+  /// 设备名称是否已由用户手动配置
+  bool nameConfigured;
+  /// 同步被服务器阻止（如MAC已被其他账号绑定）
+  bool syncBlocked;
+  /// 同步被阻止的原因说明
+  String? syncBlockedReason;
+  /// 蓝牙连接时使用的设备MAC地址（作为设备唯一标识）
+  String? connectionMac;
   final List<_LocalRelayPacket> history;
   final List<String> pendingPayloadHex;
 
@@ -1033,6 +1154,10 @@ class _LocalRelayConfig {
     this.connectionId,
     this.connectionName,
     this.localReceiving = false,
+    this.nameConfigured = true,
+    this.syncBlocked = false,
+    this.syncBlockedReason,
+    this.connectionMac,
     List<_LocalRelayPacket>? history,
     List<String>? pendingPayloadHex,
   })  : history = history ?? [],
@@ -1052,6 +1177,12 @@ class _LocalRelayConfig {
       connectionName: map['connectionName']?.toString(),
       localReceiving:
           map['localReceiving'] == 1 || map['localReceiving'] == true,
+      nameConfigured:
+          map['nameConfigured'] == 1 || map['nameConfigured'] == true || map['nameConfigured'] == null,
+      syncBlocked:
+          map['syncBlocked'] == 1 || map['syncBlocked'] == true,
+      syncBlockedReason: map['syncBlockedReason']?.toString(),
+      connectionMac: map['connectionMac']?.toString(),
     );
   }
 
@@ -1068,6 +1199,10 @@ class _LocalRelayConfig {
       connectionId: json['connectionId'] as String?,
       connectionName: json['connectionName'] as String?,
       localReceiving: json['localReceiving'] == true,
+      nameConfigured: json['nameConfigured'] ?? true,
+      syncBlocked: json['syncBlocked'] ?? false,
+      syncBlockedReason: json['syncBlockedReason'] as String?,
+      connectionMac: json['connectionMac'] as String?,
     );
   }
 
@@ -1082,6 +1217,10 @@ class _LocalRelayConfig {
         'connectionId': connectionId,
         'connectionName': connectionName,
         'localReceiving': localReceiving,
+        'nameConfigured': nameConfigured,
+        'syncBlocked': syncBlocked,
+        'syncBlockedReason': syncBlockedReason,
+        'connectionMac': connectionMac,
       };
   Map<String, dynamic> toDbMap() => {
         'id': id,
@@ -1090,12 +1229,16 @@ class _LocalRelayConfig {
         'syncToServer': syncToServer ? 1 : 0,
         'createdAt': createdAt.toIso8601String(),
         'connectionName': connectionName,
-        'relayType': 'local_virtual',
+        'relayType': connectionMac != null ? 'ble_direct' : 'local_virtual',
         'totalPackets': totalPackets,
         'lastValue': lastValue,
         'lastDataTime': lastDataTime?.toIso8601String(),
         'connectionId': connectionId,
         'localReceiving': localReceiving ? 1 : 0,
+        'nameConfigured': nameConfigured ? 1 : 0,
+        'syncBlocked': syncBlocked ? 1 : 0,
+        'syncBlockedReason': syncBlockedReason,
+        'connectionMac': connectionMac,
       };
 }
 
