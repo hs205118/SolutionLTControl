@@ -27,8 +27,8 @@ class _ReportPageState extends State<ReportPage>
 
     if (userConfigProvider.getUseLiteMode()) {
       if (!userConfigProvider.getShowDataCollectionFeatures()) {
-        return const Scaffold(
-          body: Center(child: Text('请在启用设置中开启数据采集。')),
+        return Scaffold(
+          body: Center(child: Text(lang.translate('report.enable_collection_hint'))),
         );
       }
       // 精简模式下不显示巡检功能
@@ -64,7 +64,7 @@ class _ReportPageState extends State<ReportPage>
     return Scaffold(
       body: pages.isNotEmpty
           ? pages.first
-          : const Center(child: Text('请在启用设置中开启数据采集或数据巡检。')),
+          : Center(child: Text(lang.translate('report.enable_collection_inspection_hint'))),
     );
   }
 }

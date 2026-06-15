@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import '../../../../services/communication/generic_comm_manager.dart';
@@ -42,17 +44,18 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
   }
 
   Future<void> _connect() async {
+    final lang = context.read<DownloadLanguageProvider>();
     final ip = _ipController.text.trim();
     final portStr = _portController.text.trim();
 
     if (ip.isEmpty || portStr.isEmpty) {
-      _showMessage("请输入 IP 和端口");
+      _showMessage(lang.translate('scan_network.please_enter_ip_port'));
       return;
     }
 
     final port = int.tryParse(portStr);
     if (port == null) {
-      _showMessage("端口号必须是数字");
+      _showMessage(lang.translate('scan_network.port_must_be_number'));
       return;
     }
 
@@ -69,15 +72,15 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
 
       bool bSuccess = await widget.multi.addManager(newManager);
       if (bSuccess == false) {
-        _showMessage("连接失败");
+        _showMessage(lang.translate('scan_network.connection_failed'));
       } else {
-        _showMessage("连接成功: $ip:$port");
+        _showMessage(lang.translate('scan_network.connection_success').replaceAll('{host}', '$ip:$port'));
         _ipController.clear();
         _portController.clear();
         _refreshNetworkDevices();
       }
     } catch (e) {
-      _showMessage("连接失败: $e");
+      _showMessage('${lang.translate('scan_network.connection_failed_msg').replaceAll('{error}', e.toString())}');
     } finally {
       setState(() {
         _isConnecting = false;
@@ -86,12 +89,13 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
   }
 
   Future<void> _disconnect(GenericCommManager manager) async {
+    final lang = context.read<DownloadLanguageProvider>();
     try {
       //await widget.multi.removeManager(manager);
-      _showMessage("断开连接成功");
+      _showMessage(lang.translate('scan_network.disconnected_ok'));
       _refreshNetworkDevices();
     } catch (e) {
-      _showMessage("断开连接失败: $e");
+      _showMessage('${lang.translate('scan_network.disconnect_failed_msg').replaceAll('{error}', e.toString())}');
     }
   }
 
@@ -109,8 +113,10 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.read<DownloadLanguageProvider>();
+
     return Scaffold(
-      appBar: AppBar(title: const Text("网络连接")),
+      appBar: AppBar(title: Text(lang.translate('scan_network.network_connection'))),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -119,10 +125,10 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
             TextField(
               controller: _ipController,
               enabled: !_isConnecting,
-              decoration: const InputDecoration(
-                labelText: "IP 地址",
-                border: OutlineInputBorder(),
-                hintText: "例如: 192.168.1.100",
+              decoration: InputDecoration(
+                labelText: lang.translate('scan_network.ip_address'),
+                border: const OutlineInputBorder(),
+                hintText: lang.translate('scan_network.ip_hint'),
               ),
             ),
             const SizedBox(height: 12),
@@ -130,10 +136,10 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
               controller: _portController,
               enabled: !_isConnecting,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: "端口号",
-                border: OutlineInputBorder(),
-                hintText: "例如: 8080",
+              decoration: InputDecoration(
+                labelText: lang.translate('scan_network.port'),
+                border: const OutlineInputBorder(),
+                hintText: lang.translate('scan_network.port_hint'),
               ),
             ),
             const SizedBox(height: 20),
@@ -142,19 +148,19 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
               child: ElevatedButton(
                 onPressed: _isConnecting ? null : _connect,
                 child: _isConnecting
-                    ? const Row(
+                    ? Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          SizedBox(
+                          const SizedBox(
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
-                          SizedBox(width: 8),
-                          Text("连接中..."),
+                          const SizedBox(width: 8),
+                          Text(lang.translate('scan_network.connecting')),
                         ],
                       )
-                    : const Text("连接"),
+                    : Text(lang.translate('scan_network.connect')),
               ),
             ),
 
@@ -165,14 +171,14 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  "已连接的网络设备",
+                Text(
+                  lang.translate('scan_network.connected_network_devices'),
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 IconButton(
                   icon: const Icon(Icons.refresh),
                   onPressed: _refreshNetworkDevices,
-                  tooltip: "刷新列表",
+                  tooltip: lang.translate('scan.refresh_list'),
                 ),
               ],
             ),
@@ -180,9 +186,9 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
 
             Expanded(
               child: _networkDevices.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Text(
-                        "暂无已连接的网络设备",
+                        lang.translate('scan_network.no_connected_network_devices'),
                         style: TextStyle(color: Colors.grey, fontSize: 16),
                       ),
                     )
@@ -197,8 +203,8 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
                               color: Colors.green,
                             ),
                             title: Text(_getDeviceDisplayName(device)),
-                            subtitle: const Text(
-                              "状态: ", //${device.isConnected ? '已连接' : '未连接'}",
+                            subtitle: Text(
+                              '${lang.translate('common.status')}: ', //${device.isConnected ? '已连接' : '未连接'}',
                               style: TextStyle(
                                 color: Colors.green,
                                 //color: device.isConnected

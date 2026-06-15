@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -76,30 +77,33 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
   }
 
   Future<void> _bindRelay() async {
+    final lang = context.read<DownloadLanguageProvider>();
     final nameCtrl = TextEditingController();
     final hardwareCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('绑定中转设备'),
+        title: Text(lang.translate('mb_server.bind_device')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
                 controller: nameCtrl,
-                decoration: const InputDecoration(labelText: '设备名称')),
+                decoration: InputDecoration(
+                    labelText: lang.translate('mb_server.device_name'))),
             TextField(
                 controller: hardwareCtrl,
-                decoration: const InputDecoration(labelText: '硬件ID')),
+                decoration: InputDecoration(
+                    labelText: lang.translate('mb_server.hardware_id'))),
           ],
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消')),
+              child: Text(lang.translate('common.cancel'))),
           FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('绑定')),
+              child: Text(lang.translate('mb_server.bind'))),
         ],
       ),
     );
@@ -110,11 +114,12 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
       _snack(msg);
       await _reload();
     } catch (e) {
-      _snack('绑定失败: $e');
+      _snack(lang.translate('mb_server.bind_failed').replaceAll('{error}', e.toString()));
     }
   }
 
   Future<void> _share() async {
+    final lang = context.read<DownloadLanguageProvider>();
     final shareable = _devices.where((d) => d['IsOwner'] == true).toList();
     final selected = <int>{};
     final loginCtrl = TextEditingController();
@@ -122,7 +127,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('共享设备'),
+          title: Text(lang.translate('mb_server.share_device')),
           content: SizedBox(
             width: 420,
             child: Column(
@@ -130,7 +135,8 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
               children: [
                 TextField(
                     controller: loginCtrl,
-                    decoration: const InputDecoration(labelText: '接收账号')),
+                    decoration: InputDecoration(
+                        labelText: lang.translate('mb_server.recipient_account'))),
                 const SizedBox(height: 8),
                 Flexible(
                   child: ListView(
@@ -160,10 +166,10 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消')),
+                child: Text(lang.translate('common.cancel'))),
             FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('发送邀请')),
+                child: Text(lang.translate('mb_server.send_invitation'))),
           ],
         ),
       ),
@@ -173,11 +179,12 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
       final msg = await _api.share(selected.toList(), loginCtrl.text.trim());
       _snack(msg);
     } catch (e) {
-      _snack('共享失败: $e');
+      _snack(lang.translate('mb_server.share_failed').replaceAll('{error}', e.toString()));
     }
   }
 
   Future<void> _showInvitations() async {
+    final lang = context.read<DownloadLanguageProvider>();
     try {
       final list = await _api.invitations();
       if (!mounted) return;
@@ -206,7 +213,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
                                 item['InviteId'] as int, 'accept'));
                             await _reload();
                           },
-                          child: const Text('接受'),
+                          child: Text(lang.translate('mb_server.accept')),
                         ),
                         TextButton(
                           onPressed: () async {
@@ -214,7 +221,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
                             _snack(await _api.invitationAction(
                                 item['InviteId'] as int, 'reject'));
                           },
-                          child: const Text('拒绝'),
+                          child: Text(lang.translate('mb_server.reject')),
                         ),
                       ],
                     )
@@ -224,11 +231,12 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
         ),
       );
     } catch (e) {
-      _snack('加载共享邀请失败: $e');
+      _snack(lang.translate('mb_server.load_invitation_failed').replaceAll('{error}', e.toString()));
     }
   }
 
   Future<void> _activate(Map<String, dynamic> device) async {
+    final lang = context.read<DownloadLanguageProvider>();
     final activation =
         (device['Activation'] as Map?)?.cast<String, dynamic>() ?? const {};
     final needsCode = activation['ActivationCodeEnabled'] == true;
@@ -236,19 +244,20 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('激活 ${device['Name'] ?? ''}'),
+        title: Text('${lang.translate('mb_server.activate')} ${device['Name'] ?? ''}'),
         content: needsCode
             ? TextField(
                 controller: codeCtrl,
-                decoration: const InputDecoration(labelText: '激活码'))
-            : const Text('当前服务器允许免费激活，将为设备延长服务期。'),
+                decoration: InputDecoration(
+                    labelText: lang.translate('mb_server.activation_code')))
+            : Text(lang.translate('mb_server.free_activation_hint')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消')),
+              child: Text(lang.translate('common.cancel'))),
           FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('激活')),
+              child: Text(lang.translate('mb_server.activate'))),
         ],
       ),
     );
@@ -259,23 +268,24 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
       _snack(msg);
       await _reload();
     } catch (e) {
-      _snack('激活失败: $e');
+      _snack(lang.translate('mb_server.activation_failed').replaceAll('{error}', e.toString()));
     }
   }
 
   Future<void> _unbind(Map<String, dynamic> device) async {
+    final lang = context.read<DownloadLanguageProvider>();
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('确认解绑'),
-        content: const Text('解绑会清空该设备服务器历史数据，请确认。'),
+        title: Text(lang.translate('mb_server.confirm_unbind_title')),
+        content: Text(lang.translate('mb_server.confirm_unbind_content')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消')),
+              child: Text(lang.translate('common.cancel'))),
           FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('解绑')),
+              child: Text(lang.translate('mb_server.unbind'))),
         ],
       ),
     );
@@ -285,15 +295,16 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
       _snack(msg);
       await _reload();
     } catch (e) {
-      _snack('解绑失败: $e');
+      _snack(lang.translate('mb_server.unbind_failed').replaceAll('{error}', e.toString()));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final user = context.watch<UserProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
     if (!user.isLoggedIn || (user.token ?? '').isEmpty) {
-      return const Center(child: Text('请先在个人中心登录后查看服务端设备'));
+      return Center(child: Text(lang.translate('mb_server.please_login_first')));
     }
     return Column(
       children: [
@@ -308,8 +319,11 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
           child: RefreshIndicator(
             onRefresh: _reload,
             child: _devices.isEmpty
-                ? ListView(children: const [
-                    SizedBox(height: 220, child: Center(child: Text('暂无绑定设备')))
+                ? ListView(children: [
+                    SizedBox(
+                        height: 220,
+                        child: Center(
+                            child: Text(lang.translate('mb_server.no_bound_devices'))))
                   ])
                 : ListView.separated(
                     padding: const EdgeInsets.all(12),
@@ -334,6 +348,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
   }
 
   Widget _buildToolbar() {
+    final lang = context.read<DownloadLanguageProvider>();
     final serverTime = _snapshot?['ServerTime']?.toString();
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
@@ -345,19 +360,19 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
           FilledButton.icon(
               onPressed: _bindRelay,
               icon: const Icon(Icons.add_link),
-              label: const Text('绑定设备')),
+              label: Text(lang.translate('mb_server.bind_device_btn'))),
           OutlinedButton.icon(
               onPressed: _share,
               icon: const Icon(Icons.share),
-              label: const Text('共享设备')),
+              label: Text(lang.translate('mb_server.share_device_btn'))),
           OutlinedButton.icon(
               onPressed: _showInvitations,
               icon: const Icon(Icons.mail_outline),
-              label: const Text('共享邀请')),
+              label: Text(lang.translate('mb_server.share_invitation_btn'))),
           OutlinedButton.icon(
               onPressed: _reload,
               icon: const Icon(Icons.refresh),
-              label: const Text('刷新')),
+              label: Text(lang.translate('refresh'))),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -381,7 +396,9 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
               ),
               const SizedBox(width: 6),
               Text(
-                  '$_refreshCountdown秒后自动刷新${serverTime == null ? '' : '  $serverTime'}',
+                  lang.translate('mb_server.auto_refresh_countdown').replaceAll(
+                      '{count}', '$_refreshCountdown') +
+                      (serverTime == null ? '' : '  $serverTime'),
                   style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
@@ -405,6 +422,7 @@ class _DeviceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.read<DownloadLanguageProvider>();
     final active = ((device['Activation'] as Map?)?['IsActive'] == true);
     final online = device['IsOnline'] == true;
     return Card(
@@ -436,7 +454,7 @@ class _DeviceCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   PopupMenuButton<String>(
-                    tooltip: '设备操作',
+                    tooltip: lang.translate('mb_server.device_operations'),
                     onSelected: (value) {
                       if (value == 'activate') onActivate();
                       if (value == 'unbind') onUnbind();
@@ -444,8 +462,12 @@ class _DeviceCard extends StatelessWidget {
                     itemBuilder: (context) => [
                       PopupMenuItem(
                           value: 'activate',
-                          child: Text(active ? '续期/激活' : '激活')),
-                      const PopupMenuItem(value: 'unbind', child: Text('解绑')),
+                          child: Text(active
+                              ? lang.translate('mb_server.renew_activate')
+                              : lang.translate('mb_server.activate'))),
+                      PopupMenuItem(
+                          value: 'unbind',
+                          child: Text(lang.translate('mb_server.unbind'))),
                     ],
                   ),
                 ],
@@ -453,18 +475,26 @@ class _DeviceCard extends StatelessWidget {
               const SizedBox(height: 10),
               _MetricGrid(
                 items: [
-                  _MetricItem('实时值', '${device['ShowValue'] ?? '-'}',
+                  _MetricItem(lang.translate('mb_server.realtime_value'),
+                      '${device['ShowValue'] ?? '-'}',
                       emphasized: true),
-                  _MetricItem('包数', '${device['TotalPackets'] ?? 0}',
+                  _MetricItem(lang.translate('mb_server.packets'),
+                      '${device['TotalPackets'] ?? 0}',
                       emphasized: true),
-                  _MetricItem('在线状态', online ? '在线' : '离线'),
-                  _MetricItem('最近', _formatDateTimeText(device['LastDataTime']),
+                  _MetricItem(
+                      lang.translate('mb_server.online_status'),
+                      online
+                          ? lang.translate('mb_server.online')
+                          : lang.translate('mb_server.offline')),
+                  _MetricItem(lang.translate('mb_server.recent'),
+                      _formatDateTimeText(device['LastDataTime']),
                       compact: true),
                 ],
               ),
               const SizedBox(height: 8),
               Text(
-                'ID: ${device['HardwareId'] ?? '-'}',
+                lang.translate('mb_server.business_device_id').replaceAll(
+                    '{id}', device['HardwareId']?.toString() ?? '-'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -520,19 +550,24 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
   }
 
   Future<void> _export() async {
+    final lang = context.read<DownloadLanguageProvider>();
     final uri = widget.api.exportUri(_deviceId);
     if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('无法打开导出链接')));
+          .showSnackBar(SnackBar(
+              content: Text(
+                  lang.translate('mb_server.cannot_open_export_link'))));
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.read<DownloadLanguageProvider>();
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.device['Name']?.toString() ?? '设备详情'),
+        title: Text(widget.device['Name']?.toString() ??
+            lang.translate('mb_server.device_detail')),
         actions: [
           IconButton(onPressed: _loadHistory, icon: const Icon(Icons.refresh)),
           IconButton(onPressed: _export, icon: const Icon(Icons.download)),
@@ -549,7 +584,8 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
             if (_error != null)
               Text(_error!, style: const TextStyle(color: Colors.red)),
             const SizedBox(height: 12),
-            Text('历史曲线', style: Theme.of(context).textTheme.titleMedium),
+            Text(lang.translate('mb_server.history_chart'),
+                style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             SizedBox(
                 height: 220,
@@ -557,7 +593,8 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                     painter: _MonitorChartPainter(_chart),
                     size: Size.infinite)),
             const SizedBox(height: 16),
-            Text('历史记录', style: Theme.of(context).textTheme.titleMedium),
+            Text(lang.translate('mb_server.history_records'),
+                style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             ..._rows.map((row) => ListTile(
                   dense: true,
@@ -572,27 +609,34 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
   }
 
   Widget _buildSummary() {
+    final lang = context.read<DownloadLanguageProvider>();
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('实时数据', style: Theme.of(context).textTheme.titleMedium),
+            Text(lang.translate('mb_server.realtime_data'),
+                style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             _MetricGrid(
               items: [
-                _MetricItem('当前值', '${widget.device['ShowValue'] ?? '-'}',
+                _MetricItem(lang.translate('mb_server.current_value'),
+                    '${widget.device['ShowValue'] ?? '-'}',
                     emphasized: true),
-                _MetricItem('累计包数', '${widget.device['TotalPackets'] ?? 0}',
+                _MetricItem(lang.translate('mb_server.total_packets'),
+                    '${widget.device['TotalPackets'] ?? 0}',
                     emphasized: true),
                 _MetricItem(
-                    '在线状态', widget.device['IsOnline'] == true ? '在线' : '离线'),
-                _MetricItem('最近数据时间',
+                    lang.translate('mb_server.online_status'),
+                    widget.device['IsOnline'] == true
+                        ? lang.translate('mb_server.online')
+                        : lang.translate('mb_server.offline')),
+                _MetricItem(lang.translate('mb_server.last_data_time'),
                     _formatDateTimeText(widget.device['LastDataTime']),
                     compact: true),
-                _MetricItem(
-                    '业务设备ID', '${widget.device['BusinessDeviceId'] ?? '-'}'),
+                _MetricItem(lang.translate('mb_server.business_device_id'),
+                    '${widget.device['BusinessDeviceId'] ?? '-'}'),
               ],
             ),
           ],
