@@ -208,7 +208,7 @@ class _ProfilePageState extends State<ProfilePage> {
             const Divider(),
           ],
 
-          _buildSettingSectionFeatureEnableSettings(),
+          _buildSettingSectionFeatureEnableSettings(languageProvider),
           const Divider(),
           // 仅在用户登录后才显示的设置项。
           if (userProvider.isLoggedIn) ...[
@@ -346,9 +346,11 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _buildSettingSectionFeatureEnableSettings() {
+  Widget _buildSettingSectionFeatureEnableSettings(
+    DownloadLanguageProvider languageProvider,
+  ) {
     return ListTile(
-      title: const Text('启用设置'),
+      title: Text(languageProvider.translate('feature_enable.title')),
       trailing: const Icon(Icons.arrow_forward_ios),
       onTap: () {
         Navigator.of(context).push(
@@ -437,7 +439,7 @@ class _ProfilePageState extends State<ProfilePage> {
   ) {
     return ListTile(
       leading: const Icon(Icons.bug_report),
-      title: const Text('运行日志'),
+      title: Text(languageProvider.translate('running_log')),
       trailing: const Icon(Icons.arrow_forward_ios),
       onTap: () => _navigateToRunLog(),
     );

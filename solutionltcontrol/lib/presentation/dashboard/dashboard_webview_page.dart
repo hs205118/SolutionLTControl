@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/app_config.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 class DashboardWebviewPage extends StatefulWidget {
@@ -23,9 +25,10 @@ class _DashboardWebviewPageState extends State<DashboardWebviewPage> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.read<DownloadLanguageProvider>();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('数据看板'),
+        title: Text(lang.translate('dashboard.title')),
         actions: [
           IconButton(
             onPressed: () => _controller.reload(),

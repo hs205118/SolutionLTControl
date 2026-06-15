@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/services/api/device_registry_api.dart';
 import 'package:solutionltcontrol/services/device/device_registry_cache_service.dart';
 
@@ -85,34 +87,36 @@ class _DeviceRegistryPageState extends State<DeviceRegistryPage> {
   }
 
   Future<void> _createManual() async {
+    final lang = context.read<DownloadLanguageProvider>();
     final name = _manualNameCtrl.text.trim();
     if (name.isEmpty) {
-      _showSnack('请输入手动设备名称');
+      _showSnack(lang.translate('device_ledger.enter_manual_name'));
       return;
     }
     try {
       await _api.createManualDevice(name);
       _manualNameCtrl.clear();
-      _showSnack('手动设备创建成功');
+      _showSnack(lang.translate('device_ledger.manual_created'));
       await _reload();
     } catch (e) {
-      _showSnack('创建失败: $e');
+      _showSnack(lang.translate('device_ledger.create_failed').replaceAll('{error}', e.toString()));
     }
   }
 
   Future<void> _bindRelay() async {
+    final lang = context.read<DownloadLanguageProvider>();
     final hardwareId = _relayHardwareCtrl.text.trim();
     if (hardwareId.isEmpty) {
-      _showSnack('请输入中转设备硬件ID');
+      _showSnack(lang.translate('device_ledger.enter_relay_hardware_id'));
       return;
     }
     try {
       await _api.bindRelayDevice(hardwareId);
       _relayHardwareCtrl.clear();
-      _showSnack('中转设备绑定成功');
+      _showSnack(lang.translate('device_ledger.relay_bound'));
       await _reload();
     } catch (e) {
-      _showSnack('绑定失败: $e');
+      _showSnack(lang.translate('device_ledger.bind_failed').replaceAll('{error}', e.toString()));
     }
   }
 
@@ -122,8 +126,9 @@ class _DeviceRegistryPageState extends State<DeviceRegistryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.read<DownloadLanguageProvider>();
     return Scaffold(
-      appBar: AppBar(title: const Text('设备台账')),
+      appBar: AppBar(title: Text(lang.translate('device_ledger.title'))),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -133,15 +138,15 @@ class _DeviceRegistryPageState extends State<DeviceRegistryPage> {
                 Expanded(
                   child: TextField(
                     controller: _manualNameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: '手动设备名称',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: lang.translate('device_ledger.manual_device_name'),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 ElevatedButton(
-                    onPressed: _createManual, child: const Text('创建')),
+                    onPressed: _createManual, child: Text(lang.translate('device_ledger.create'))),
               ],
             ),
             const SizedBox(height: 12),
@@ -150,14 +155,14 @@ class _DeviceRegistryPageState extends State<DeviceRegistryPage> {
                 Expanded(
                   child: TextField(
                     controller: _relayHardwareCtrl,
-                    decoration: const InputDecoration(
-                      labelText: '中转硬件ID',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: lang.translate('device_ledger.relay_hardware_id'),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                ElevatedButton(onPressed: _bindRelay, child: const Text('绑定')),
+                ElevatedButton(onPressed: _bindRelay, child: Text(lang.translate('device_ledger.bind'))),
               ],
             ),
             const SizedBox(height: 16),

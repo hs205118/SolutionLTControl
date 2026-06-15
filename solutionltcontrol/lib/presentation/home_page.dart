@@ -104,9 +104,9 @@ class _HomePageState extends State<HomePage> {
       pages.add(MonitorBoardPage(multi: multiManager));
       keys.add(_TabKey.monitor);
       navItems.add(
-        const BottomNavigationBarItem(
-          icon: Icon(Icons.monitor_heart),
-          label: '监听看板',
+        BottomNavigationBarItem(
+          icon: const Icon(Icons.monitor_heart),
+          label: lang.translate('mb.title'),
         ),
       );
     }

@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/app_initializer.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/core/utils/global_keys.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 
@@ -76,17 +78,24 @@ void _showErrorDialog(Object error) {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     final context = appNavigatorKey.currentContext;
     if (context != null) {
+      String errorTitle = 'Error';
+      String okText = 'OK';
+      try {
+        final lang = context.read<DownloadLanguageProvider>();
+        errorTitle = lang.translate('common.error');
+        okText = lang.translate('common.ok');
+      } catch (_) {}
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Error'),
+          title: Text(errorTitle),
           content: SingleChildScrollView(
             child: Text(error.toString()),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('OK'),
+              child: Text(okText),
             ),
           ],
         ),

@@ -7,6 +7,7 @@ import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
@@ -244,6 +245,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
 
   /// 处理设备连接：根据MAC查找或创建设备配置
   Future<void> _handleDeviceConnection(ICommManager manager) async {
+    final lang = context.read<DownloadLanguageProvider>();
     final macAddress = manager.getDeviceId();
     final deviceShowName = manager.getShowName();
 
@@ -261,7 +263,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       _configs.insert(0, config);
       await _saveConfigs();
       setState(() {});
-      _snack('已连接到 ${config.name}');
+      _snack(lang.translate('mb.local.connected_to').replaceAll('{name}', config.name));
     } else {
       // 新设备，使用MAC作为deviceId创建配置
       final config = _LocalRelayConfig(
@@ -277,12 +279,13 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       _configs.insert(0, config);
       await _saveConfigs();
       setState(() {});
-      _snack('已连接 $deviceShowName，请点击"开始接收"并设置设备名称');
+      _snack(lang.translate('mb.local.connected_need_start').replaceAll('{name}', deviceShowName));
     }
   }
 
   /// 提示用户设置设备名称
   Future<bool> _promptSetDeviceName(_LocalRelayConfig config) async {
+    final lang = context.read<DownloadLanguageProvider>();
     final user = context.read<UserProvider>();
     final nameCtrl = TextEditingController(text: config.name);
     var syncToServer = config.syncToServer;
@@ -292,30 +295,30 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('设置设备名称'),
+          title: Text(lang.translate('mb.local.set_device_name')),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: '设备名称'),
+                  decoration: InputDecoration(labelText: lang.translate('mb.local.device_name')),
                   autofocus: true,
                 ),
                 if (config.connectionMac != null) ...[
                   const SizedBox(height: 8),
                   SelectableText(
-                    '设备ID(MAC): ${config.connectionMac}',
+                    lang.translate('mb.local.device_id_mac').replaceAll('{mac}', config.connectionMac!),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   value: syncToServer,
-                  title: const Text('同步数据到服务器'),
+                  title: Text(lang.translate('mb.local.sync_to_server')),
                   subtitle: Text(user.isLoggedIn
-                      ? '开启后此设备接收的数据每3秒提交一次'
-                      : '需要先登录才能开启服务器同步'),
+                      ? lang.translate('mb.local.sync_desc')
+                      : lang.translate('mb.local.sync_need_login')),
                   onChanged: user.isLoggedIn
                       ? (value) => setDialogState(() {
                             syncToServer = value;
@@ -337,7 +340,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
+              child: Text(lang.translate('common.cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(
@@ -347,7 +350,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
                   syncToServer: syncToServer,
                 ),
               ),
-              child: const Text('确认'),
+              child: Text(lang.translate('common.confirm')),
             ),
           ],
         ),
@@ -357,7 +360,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
 
     final name = result.name;
     if (name.isEmpty) {
-      _snack('请输入设备名称');
+      _snack(lang.translate('mb.local.enter_device_name'));
       return false;
     }
 
@@ -378,11 +381,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         if (errMsg.contains('bound') || errMsg.contains('绑定') || errMsg.contains('冲突')) {
           // MAC已被其他账号绑定
           config.syncBlocked = true;
-          config.syncBlockedReason = '该设备已被其他账号绑定，无法同步到服务器';
+          config.syncBlockedReason = lang.translate('mb.local.device_bound_other');
           config.syncToServer = false;
           _snack(config.syncBlockedReason!);
         } else {
-          _snack('服务器同步配置创建失败: $e');
+          _snack(lang.translate('mb.local.server_sync_create_failed').replaceAll('{error}', e.toString()));
           config.syncToServer = false;
         }
       }
@@ -393,6 +396,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   }
 
   Future<void> _editConfig(_LocalRelayConfig config) async {
+    final lang = context.read<DownloadLanguageProvider>();
     final user = context.read<UserProvider>();
     final nameCtrl = TextEditingController(text: config.name);
     var syncToServer = config.syncToServer;
@@ -400,23 +404,23 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('修改本地连接配置'),
+          title: Text(lang.translate('mb.local.edit_config')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: nameCtrl,
-                decoration: const InputDecoration(labelText: '配置名称'),
+                decoration: InputDecoration(labelText: lang.translate('mb.local.config_name')),
               ),
               const SizedBox(height: 8),
-              SelectableText('唯一标识: ${config.id}'),
+              SelectableText(lang.translate('mb.local.unique_id').replaceAll('{id}', config.id)),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: syncToServer,
-                title: const Text('同步数据到服务器'),
+                title: Text(lang.translate('mb.local.sync_to_server')),
                 subtitle: Text(user.isLoggedIn
-                    ? '开启后此配置接收的数据每3秒提交一次'
-                    : '需要先登录才能开启或修改服务器同步'),
+                    ? lang.translate('mb.local.sync_desc')
+                    : lang.translate('mb.local.sync_need_login_edit')),
                 onChanged: user.isLoggedIn
                     ? (value) => setDialogState(() => syncToServer = value)
                     : null,
@@ -426,11 +430,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消'),
+              child: Text(lang.translate('common.cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('保存'),
+              child: Text(lang.translate('common.save')),
             ),
           ],
         ),
@@ -440,14 +444,14 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
 
     final name = nameCtrl.text.trim();
     if (name.isEmpty) {
-      _snack('请输入配置名称');
+      _snack(lang.translate('mb.local.enter_config_name'));
       return;
     }
     if (syncToServer) {
       try {
         await _api.upsertLocalRelay(hardwareId: config.id, name: name);
       } catch (e) {
-        _snack('服务器同步配置失败: $e');
+        _snack(lang.translate('mb.local.server_sync_config_failed').replaceAll('{error}', e.toString()));
         return;
       }
     }
@@ -459,19 +463,20 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   }
 
   Future<void> _deleteConfig(_LocalRelayConfig config) async {
+    final lang = context.read<DownloadLanguageProvider>();
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('删除本地连接配置'),
-        content: Text('确认删除 ${config.name}？本地配置会移除，服务器历史数据不会自动删除。'),
+        title: Text(lang.translate('mb.local.delete_config_title')),
+        content: Text(lang.translate('mb.local.delete_config_content').replaceAll('{name}', config.name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(lang.translate('common.cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('删除'),
+            child: Text(lang.translate('common.delete')),
           ),
         ],
       ),
@@ -504,8 +509,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
               orElse: () => null,
             );
     if (manager == null) return;
+    final lang = context.read<DownloadLanguageProvider>();
     if (manager.usage != CommManagerUsage.monitorBoardLocal) {
-      _snack('请选择监听看板本地连接专用设备');
+      _snack(lang.translate('mb.local.select_dedicated_device'));
       return;
     }
     try {
@@ -516,7 +522,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       });
       await _saveConfigs();
     } catch (e) {
-      _snack('连接成功，但保存连接设备失败: $e');
+      _snack(lang.translate('mb.local.connect_success_save_failed').replaceAll('{error}', e.toString()));
     }
   }
 
@@ -532,7 +538,8 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       });
       await _saveConfigs();
     } catch (e) {
-      _snack('断开连接失败: $e');
+      final lang = context.read<DownloadLanguageProvider>();
+      _snack('${lang.translate('scan.disconnect_failed_prefix')}$e');
     }
   }
 
@@ -560,7 +567,8 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       setState(() => config.localReceiving = true);
       await _saveConfigs();
     } catch (e) {
-      _snack('重新连接或开始接收失败: $e');
+      final lang = context.read<DownloadLanguageProvider>();
+      _snack(lang.translate('mb.local.reconnect_or_start_recv_failed').replaceAll('{error}', e.toString()));
     }
   }
 
@@ -596,6 +604,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<UserProvider>();
+    final lang = context.watch<DownloadLanguageProvider>();
     return Column(
       children: [
         Padding(
@@ -608,15 +617,15 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
               FilledButton.icon(
                 onPressed: _connectNewDevice,
                 icon: const Icon(Icons.bluetooth_searching),
-                label: const Text('连接设备'),
+                label: Text(lang.translate('mb.local.connect_device')),
               ),
               OutlinedButton.icon(
                 onPressed: _loadConfigs,
                 icon: const Icon(Icons.refresh),
-                label: const Text('刷新'),
+                label: Text(lang.translate('refresh')),
               ),
               Text(
-                user.isLoggedIn ? '已登录，可同步到服务器' : '未登录，本地配置仅保存在当前设备',
+                user.isLoggedIn ? lang.translate('mb.local.logged_in_can_sync') : lang.translate('mb.local.not_logged_in_local_only'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -626,10 +635,10 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
           child: _loading
               ? const Center(child: CircularProgressIndicator())
               : _configs.isEmpty
-                  ? ListView(children: const [
+                  ? ListView(children: [
                       SizedBox(
                         height: 220,
-                        child: Center(child: Text('暂无本地连接配置，请先创建配置')),
+                        child: Center(child: Text(lang.translate('mb.local.no_config_create_first'))),
                       )
                     ])
                   : ListView.separated(
@@ -702,7 +711,10 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _syncError = '断开连接失败: $e');
+      if (mounted) {
+        final lang = context.read<DownloadLanguageProvider>();
+        setState(() => _syncError = '${lang.translate('scan.disconnect_failed_prefix')}$e');
+      }
     }
   }
 
@@ -725,7 +737,10 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
       }
       if (mounted) setState(() => widget.config.localReceiving = true);
     } catch (e) {
-      if (mounted) setState(() => _syncError = '重新连接或恢复接收失败: $e');
+      if (mounted) {
+        final lang = context.read<DownloadLanguageProvider>();
+        setState(() => _syncError = lang.translate('mb.local.reconnect_or_start_recv_failed').replaceAll('{error}', e.toString()));
+      }
     }
   }
 
@@ -746,6 +761,7 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<DownloadLanguageProvider>();
     final user = context.watch<UserProvider>();
     final managers = widget.multi
         .getManagerNotDisconnect()
@@ -786,7 +802,7 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
               onResume: () => _resumeReceiving(selectedManager),
             ),
             const SizedBox(height: 16),
-            Text('历史曲线', style: Theme.of(context).textTheme.titleMedium),
+            Text(lang.translate('mb.local.history_chart'), style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             SizedBox(
               height: 220,
@@ -796,13 +812,13 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
               ),
             ),
             const SizedBox(height: 16),
-            Text('历史记录', style: Theme.of(context).textTheme.titleMedium),
+            Text(lang.translate('mb.local.history_records'), style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             if (widget.config.history.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 32),
                 child: Center(
-                  child: Text(connected ? '已连接，等待采集数据' : '未连接采集设备'),
+                  child: Text(connected ? lang.translate('mb.local.connected_waiting_data') : lang.translate('mb.local.not_connected')),
                 ),
               )
             else
@@ -835,6 +851,7 @@ class _ConnectedDeviceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.read<DownloadLanguageProvider>();
     final connected = manager?.status == CommStatus.connected;
     final disconnectedByRemote =
         manager?.status == CommStatus.disconnectByRemote;
@@ -860,13 +877,13 @@ class _ConnectedDeviceCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(manager?.getShowName() ?? '未连接采集设备',
+                      Text(manager?.getShowName() ?? lang.translate('mb.local.not_connected'),
                           style: Theme.of(context).textTheme.titleMedium),
                       const SizedBox(height: 4),
-                      Text('连接状态: ${_commStatusText(manager?.status)}'),
-                      Text('接收状态: ${_recvStatusText(manager?.recvStatus)}'),
+                      Text('${lang.translate('mb.local.connection_status')}: ${_commStatusText(manager?.status, lang)}'),
+                      Text('${lang.translate('mb.local.recv_status')}: ${_recvStatusText(manager?.recvStatus, lang)}'),
                       if (manager != null)
-                        Text('连接ID: ${manager!.connectionId}'),
+                        Text(lang.translate('mb.local.connection_id').replaceAll('{id}', manager!.connectionId)),
                     ],
                   ),
                 ),
@@ -879,13 +896,13 @@ class _ConnectedDeviceCard extends StatelessWidget {
                   OutlinedButton.icon(
                     onPressed: onDisconnect,
                     icon: const Icon(Icons.link_off, color: Colors.red),
-                    label: const Text('断开', style: TextStyle(color: Colors.red)),
+                    label: Text(lang.translate('mb.local.disconnect'), style: const TextStyle(color: Colors.red)),
                   )
                 else if (disconnectedByRemote)
                   OutlinedButton.icon(
                     onPressed: onResume,
                     icon: const Icon(Icons.link),
-                    label: const Text('重新连接'),
+                    label: Text(lang.translate('mb.local.reconnect')),
                   ),
                 if (connected) ...[
                   const SizedBox(width: 8),
@@ -893,13 +910,13 @@ class _ConnectedDeviceCard extends StatelessWidget {
                     OutlinedButton.icon(
                       onPressed: onPause,
                       icon: const Icon(Icons.pause),
-                      label: const Text('暂停接收'),
+                      label: Text(lang.translate('mb.local.pause_receiving')),
                     )
                   else
                     OutlinedButton.icon(
                       onPressed: onResume,
                       icon: const Icon(Icons.play_arrow),
-                      label: const Text('开始接收'),
+                      label: Text(lang.translate('mb.local.start_receiving')),
                     ),
                 ],
               ],
@@ -918,13 +935,14 @@ class _LocalRelayConnectPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.read<DownloadLanguageProvider>();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('连接采集设备'),
+        title: Text(lang.translate('mb.local.connect_collect_device')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('完成'),
+            child: Text(lang.translate('common.ok')),
           ),
         ],
       ),
@@ -963,6 +981,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.read<DownloadLanguageProvider>();
     final online = manager?.status == CommStatus.connected;
     final statusColor = online ? Colors.green : Colors.grey;
     return Card(
@@ -996,7 +1015,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '采集设备: ${manager?.getShowName() ?? config.connectionName ?? '-'}',
+                          lang.translate('mb.local.collect_device').replaceAll('{name}', manager?.getShowName() ?? config.connectionName ?? '-'),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodySmall,
@@ -1006,14 +1025,14 @@ class _LocalRelayConfigCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   PopupMenuButton<String>(
-                    tooltip: '配置操作',
+                    tooltip: lang.translate('mb.local.config_operations'),
                     onSelected: (value) {
                       if (value == 'edit') onEdit();
                       if (value == 'delete') onDelete();
                     },
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(value: 'edit', child: Text('修改配置')),
-                      PopupMenuItem(value: 'delete', child: Text('删除配置')),
+                    itemBuilder: (context) => [
+                      PopupMenuItem(value: 'edit', child: Text(lang.translate('mb.local.edit_config_menu'))),
+                      PopupMenuItem(value: 'delete', child: Text(lang.translate('mb.local.delete_config_menu'))),
                     ],
                   ),
                 ],
@@ -1021,7 +1040,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
               const SizedBox(height: 12),
               // 同步状态指示（需求1：可视化显示是否正在与服务器同步）
               if (config.syncToServer) ...[
-                _buildSyncIndicator(config),
+                _buildSyncIndicator(config, lang),
                 const SizedBox(height: 8),
               ],
               // 按钮行：连接状态图标 + 合并后的连接控制按钮 + 接收控制按钮（需求2/3/4）
@@ -1029,7 +1048,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
                 children: [
                   if (manager != null) ...[
                     // 蓝牙连接状态图标（需求3：显眼的图标方式）
-                    _buildBtStatusIcon(manager!),
+                    _buildBtStatusIcon(manager!, lang),
                     const SizedBox(width: 8),
                   ],
                   // 合并后的连接/断开/重新连接按钮（需求2）
@@ -1037,28 +1056,28 @@ class _LocalRelayConfigCard extends StatelessWidget {
                     FilledButton.icon(
                       onPressed: onConnect,
                       icon: const Icon(Icons.bluetooth_searching),
-                      label: const Text('连接设备'),
+                      label: Text(lang.translate('mb.local.connect_device')),
                     )
                   else if (online &&
                       manager?.recvStatus == CommDataRecvStatus.recving)
                     OutlinedButton.icon(
                       onPressed: onDisconnect,
                       icon: const Icon(Icons.link_off, color: Colors.red),
-                      label: const Text('断开',
-                          style: TextStyle(color: Colors.red)),
+                      label: Text(lang.translate('mb.local.disconnect'),
+                          style: const TextStyle(color: Colors.red)),
                     )
                   else if (online)
                     OutlinedButton.icon(
                       onPressed: onDisconnect,
                       icon: const Icon(Icons.link_off, color: Colors.red),
-                      label: const Text('断开',
-                          style: TextStyle(color: Colors.red)),
+                      label: Text(lang.translate('mb.local.disconnect'),
+                          style: const TextStyle(color: Colors.red)),
                     )
                   else
                     OutlinedButton.icon(
                       onPressed: onResume,
                       icon: const Icon(Icons.link),
-                      label: const Text('重新连接'),
+                      label: Text(lang.translate('mb.local.reconnect')),
                     ),
                   // 开始/停止接收（需求4：与断开按钮同行）
                   if (manager != null) ...[
@@ -1067,13 +1086,13 @@ class _LocalRelayConfigCard extends StatelessWidget {
                       OutlinedButton.icon(
                         onPressed: onResume,
                         icon: const Icon(Icons.play_arrow),
-                        label: const Text('开始接收'),
+                        label: Text(lang.translate('mb.local.start_receiving')),
                       )
                     else
                       OutlinedButton.icon(
                         onPressed: onStop,
                         icon: const Icon(Icons.stop),
-                        label: const Text('停止接收'),
+                        label: Text(lang.translate('mb.local.stop_receiving')),
                       ),
                   ],
                 ],
@@ -1081,18 +1100,18 @@ class _LocalRelayConfigCard extends StatelessWidget {
               const SizedBox(height: 12),
               _MetricGrid(
                 items: [
-                  _MetricItem('实时值', config.lastValue ?? '-', emphasized: true),
-                  _MetricItem('包数', '${config.totalPackets}', emphasized: true),
-                  _MetricItem('连接状态', _commStatusText(manager?.status)),
-                  _MetricItem('接收', config.localReceiving ? '接收中' : '已停止'),
-                  _MetricItem('同步服务器', _syncStatusText(config)),
-                  _MetricItem('最近', _formatDateTime(config.lastDataTime),
+                  _MetricItem(lang.translate('mb.local.realtime_value'), config.lastValue ?? '-', emphasized: true),
+                  _MetricItem(lang.translate('mb.local.packages'), '${config.totalPackets}', emphasized: true),
+                  _MetricItem(lang.translate('mb.local.connection_status'), _commStatusText(manager?.status, lang)),
+                  _MetricItem(lang.translate('mb.local.receiving_label'), config.localReceiving ? lang.translate('recv_status.receiving') : lang.translate('recv_status.paused')),
+                  _MetricItem(lang.translate('mb.local.sync_server_label'), _syncStatusText(config, lang)),
+                  _MetricItem(lang.translate('mb.local.recent'), _formatDateTime(config.lastDataTime),
                       compact: true),
                 ],
               ),
               const SizedBox(height: 8),
               Text(
-                '唯一标识: ${config.id}',
+                lang.translate('mb.local.unique_id').replaceAll('{id}', config.id),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -1103,7 +1122,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
   }
 
   /// 构建同步状态指示器（需求1：可视化同步状态）
-  Widget _buildSyncIndicator(_LocalRelayConfig config) {
+  Widget _buildSyncIndicator(_LocalRelayConfig config, DownloadLanguageProvider lang) {
     if (config.syncing) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1121,7 +1140,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              '同步中 (${config.pendingPayloadHex.length})',
+              lang.translate('mb.local.syncing_with_count').replaceAll('{count}', '${config.pendingPayloadHex.length}'),
               style: const TextStyle(color: Colors.blue, fontSize: 12),
             ),
           ],
@@ -1140,10 +1159,10 @@ class _LocalRelayConfigCard extends StatelessWidget {
           children: [
             const Icon(Icons.sync_problem, size: 16, color: Colors.red),
             const SizedBox(width: 8),
-            const Flexible(
+            Flexible(
               child: Text(
-                '同步失败',
-                style: TextStyle(color: Colors.red, fontSize: 12),
+                lang.translate('mb.local.sync_failed'),
+                style: const TextStyle(color: Colors.red, fontSize: 12),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -1165,7 +1184,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
                 size: 16, color: Colors.orange),
             const SizedBox(width: 8),
             Text(
-              '待同步: ${config.pendingPayloadHex.length}条',
+              lang.translate('mb.local.pending_sync_items').replaceAll('{count}', '${config.pendingPayloadHex.length}'),
               style: const TextStyle(color: Colors.orange, fontSize: 12),
             ),
           ],
@@ -1178,14 +1197,14 @@ class _LocalRelayConfigCard extends StatelessWidget {
         color: Colors.green.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.cloud_done, size: 16, color: Colors.green),
-          SizedBox(width: 8),
+          const Icon(Icons.cloud_done, size: 16, color: Colors.green),
+          const SizedBox(width: 8),
           Text(
-            '已同步',
-            style: TextStyle(color: Colors.green, fontSize: 12),
+            lang.translate('mb.local.synced'),
+            style: const TextStyle(color: Colors.green, fontSize: 12),
           ),
         ],
       ),
@@ -1193,7 +1212,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
   }
 
   /// 构建蓝牙连接状态图标（需求3：显眼图标）
-  Widget _buildBtStatusIcon(ICommManager manager) {
+  Widget _buildBtStatusIcon(ICommManager manager, DownloadLanguageProvider lang) {
     final status = manager.status;
     Color color;
     IconData icon;
@@ -1212,7 +1231,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
         break;
     }
     return Tooltip(
-      message: '蓝牙: ${_commStatusText(status)}',
+      message: '${lang.translate('mb.local.bluetooth')}: ${_commStatusText(status, lang)}',
       child: Container(
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
@@ -1249,39 +1268,40 @@ class _LocalRelaySummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.read<DownloadLanguageProvider>();
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('实时数据', style: Theme.of(context).textTheme.titleMedium),
+            Text(lang.translate('mb.local.realtime_data'), style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             _MetricGrid(
               items: [
-                _MetricItem('当前值', config.lastValue ?? '-', emphasized: true),
-                _MetricItem('累计包数', '${config.totalPackets}', emphasized: true),
-                _MetricItem('在线状态', connected ? '在线' : '离线'),
-                _MetricItem('接收状态', receiving ? '接收中' : '已停止'),
-                _MetricItem('服务器同步', _syncStatusText(config)),
-                _MetricItem('待同步包数', '$pendingCount'),
-                _MetricItem('最近数据时间', _formatDateTime(config.lastDataTime),
+                _MetricItem(lang.translate('mb.local.current_value'), config.lastValue ?? '-', emphasized: true),
+                _MetricItem(lang.translate('mb.local.total_packets'), '${config.totalPackets}', emphasized: true),
+                _MetricItem(lang.translate('mb.local.online_status'), connected ? lang.translate('mb.local.online') : lang.translate('mb.local.offline')),
+                _MetricItem(lang.translate('mb.local.receiving_status'), receiving ? lang.translate('recv_status.receiving') : lang.translate('recv_status.paused')),
+                _MetricItem(lang.translate('mb.local.sync_server_label'), _syncStatusText(config, lang)),
+                _MetricItem(lang.translate('mb.local.pending_sync_count'), '$pendingCount'),
+                _MetricItem(lang.translate('mb.local.last_data_time'), _formatDateTime(config.lastDataTime),
                     compact: true),
-                _MetricItem('当前采集设备', selectedName ?? '未选择'),
+                _MetricItem(lang.translate('mb.local.current_collect_device'), selectedName ?? lang.translate('mb.local.not_selected')),
               ],
             ),
             const SizedBox(height: 8),
-            Text('本地配置ID: ${config.id}'),
+            Text(lang.translate('mb.local.local_config_id').replaceAll('{id}', config.id)),
             if (config.syncToServer && syncing)
-              const Text('同步状态: 同步中...', style: TextStyle(color: Colors.blue)),
+              Text(lang.translate('mb.local.sync_status_syncing'), style: const TextStyle(color: Colors.blue)),
             if (config.syncToServer && !syncing && pendingCount > 0)
-              Text('待同步包数: $pendingCount', style: const TextStyle(color: Colors.orange)),
+              Text(lang.translate('mb.local.pending_sync_count_label').replaceAll('{count}', '$pendingCount'), style: const TextStyle(color: Colors.orange)),
             if (config.syncToServer && !canSync)
-              const Text('未登录，暂不提交服务器', style: TextStyle(color: Colors.orange)),
+              Text(lang.translate('mb.local.not_logged_no_submit'), style: const TextStyle(color: Colors.orange)),
             if (syncError != null)
               Text(syncError!, style: const TextStyle(color: Colors.red)),
             if (config.lastSyncError != null && syncError == null)
-              Text('同步错误: ${config.lastSyncError}', style: const TextStyle(color: Colors.red, fontSize: 11)),
+              Text(lang.translate('mb.local.sync_error').replaceAll('{error}', config.lastSyncError ?? ''), style: const TextStyle(color: Colors.red, fontSize: 11)),
           ],
         ),
       ),
@@ -1639,41 +1659,33 @@ String _formatDateTime(DateTime? value) {
       '${twoDigits(local.hour)}:${twoDigits(local.minute)}:${twoDigits(local.second)}';
 }
 
-String _recvStatusText(CommDataRecvStatus? status) {
-  switch (status) {
-    case CommDataRecvStatus.recving:
-      return '接收中';
-    case CommDataRecvStatus.stopped:
-      return '已暂停';
-    case CommDataRecvStatus.waitStart:
-      return '等待开始';
-    case null:
-      return '未连接';
-  }
+String _recvStatusText(CommDataRecvStatus? status, DownloadLanguageProvider lang) {
+  return switch (status) {
+    CommDataRecvStatus.recving => lang.translate('recv_status.receiving'),
+    CommDataRecvStatus.stopped => lang.translate('recv_status.paused'),
+    CommDataRecvStatus.waitStart => lang.translate('recv_status.wait_start'),
+    _ => lang.translate('mb.local.not_connected'),
+  };
 }
 
-String _commStatusText(CommStatus? status) {
-  switch (status) {
-    case CommStatus.connected:
-      return '已连接';
-    case CommStatus.disconnectByRemote:
-      return '蓝牙已断开';
-    case CommStatus.disconnectedAfterConnected:
-      return '已断开';
-    case null:
-      return '未连接';
-  }
+String _commStatusText(CommStatus? status, DownloadLanguageProvider lang) {
+  return switch (status) {
+    CommStatus.connected => lang.translate('status.connected'),
+    CommStatus.disconnectByRemote => lang.translate('status.disconnected_by_remote'),
+    CommStatus.disconnectedAfterConnected => lang.translate('status.disconnected'),
+    _ => lang.translate('mb.local.not_connected'),
+  };
 }
 
 /// 获取同步服务器状态的文字描述
-String _syncStatusText(_LocalRelayConfig config) {
-  if (!config.syncToServer) return '已关闭';
-  if (config.syncing) return '同步中...';
-  if (config.lastSyncError != null) return '同步失败';
+String _syncStatusText(_LocalRelayConfig config, DownloadLanguageProvider lang) {
+  if (!config.syncToServer) return lang.translate('mb.local.stop_recv_status');
+  if (config.syncing) return lang.translate('mb.local.syncing');
+  if (config.lastSyncError != null) return lang.translate('mb.local.sync_failed');
   if (config.pendingPayloadHex.isNotEmpty) {
-    return '待同步(${config.pendingPayloadHex.length})';
+    return lang.translate('mb.local.pending_sync').replaceAll('{count}', '${config.pendingPayloadHex.length}');
   }
-  return '已同步';
+  return lang.translate('mb.local.synced');
 }
 
 double _safeDouble(dynamic value) {

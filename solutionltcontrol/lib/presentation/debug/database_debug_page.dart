@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/services/database/app_database.dart';
 
 /// 数据库调试页面 - 用于查看和验证数据库内容
@@ -121,19 +123,20 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage> {
 
   Future<void> _getTableCount(String tableName) async {
     try {
+      final lang = context.read<DownloadLanguageProvider>();
       final db = await _appDb.database;
       final result =
           await db.rawQuery("SELECT COUNT(*) as count FROM $tableName");
       final count = result.first['count'];
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$tableName: $count 条记录')),
+          SnackBar(content: Text(lang.translate('database_debug.records_count').replaceAll('{table}', tableName).replaceAll('{count}', '$count'))),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('查询失败: $e')),
+          SnackBar(content: Text('${context.read<DownloadLanguageProvider>().translate('database_debug.query_failed').replaceAll('{error}', e.toString())}')),
         );
       }
     }
@@ -141,14 +144,15 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.read<DownloadLanguageProvider>();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('数据库调试'),
+        title: Text(lang.translate('database_debug.title')),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _loadTables,
-            tooltip: '刷新表列表',
+            tooltip: lang.translate('database_debug.refresh_tables'),
           ),
         ],
       ),
@@ -159,12 +163,12 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text('错误: $_error',
+                      Text('${lang.translate('common.error')}: $_error',
                           style: const TextStyle(color: Colors.red)),
                       const SizedBox(height: 16),
                       ElevatedButton(
                         onPressed: _loadTables,
-                        child: const Text('重试'),
+                        child: Text(lang.translate('common.retry')),
                       ),
                     ],
                   ),
@@ -176,7 +180,7 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage> {
                       Padding(
                         padding: const EdgeInsets.all(8.0),
                         child: SelectableText(
-                          '数据库路径: $_dbPath',
+                          _dbPath,
                           style:
                               const TextStyle(fontSize: 12, color: Colors.grey),
                         ),
@@ -184,16 +188,16 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage> {
 
                     // 自定义SQL查询区域
                     ExpansionTile(
-                      title: const Text('自定义SQL查询'),
+                      title: Text(lang.translate('database_debug.custom_sql')),
                       children: [
                         Padding(
                           padding: const EdgeInsets.all(8.0),
                           child: Column(
                             children: [
                               TextField(
-                                decoration: const InputDecoration(
-                                  hintText: '输入SQL查询语句...',
-                                  border: OutlineInputBorder(),
+                                decoration: InputDecoration(
+                                  hintText: lang.translate('database_debug.enter_sql'),
+                                  border: const OutlineInputBorder(),
                                 ),
                                 maxLines: 3,
                                 onChanged: (value) => _customQuery = value,
@@ -201,11 +205,11 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage> {
                               const SizedBox(height: 8),
                               ElevatedButton(
                                 onPressed: _executeCustomQuery,
-                                child: const Text('执行查询'),
+                                child: Text(lang.translate('database_debug.execute_query')),
                               ),
                               if (_queryResult.isNotEmpty) ...[
                                 const SizedBox(height: 8),
-                                Text('查询结果: ${_queryResult.length} 条'),
+                                Text(lang.translate('database_debug.query_result').replaceAll('{count}', '${_queryResult.length}')),
                                 SizedBox(
                                   height: 200,
                                   child: _buildDataTable(
@@ -222,7 +226,7 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage> {
                     Padding(
                       padding: const EdgeInsets.all(8.0),
                       child: Text(
-                        '数据库表 (${_tables.length}个)',
+                        lang.translate('database_debug.db_tables').replaceAll('{count}', '${_tables.length}'),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ),
@@ -260,26 +264,27 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage> {
                         padding: const EdgeInsets.all(8.0),
                         child: Row(
                           children: [
-                            Text(
-                              '$_selectedTable (${_tableData.length}条，最多显示100条)',
-                              style: Theme.of(context).textTheme.titleSmall,
+                            Expanded(
+                              child: Text(
+                                '$_selectedTable (${_tableData.length})',
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
                             ),
-                            const Spacer(),
                             TextButton(
                               onPressed: () => _loadTableData(_selectedTable!),
-                              child: const Text('刷新'),
+                              child: Text(lang.translate('refresh')),
                             ),
                           ],
                         ),
                       ),
                       Expanded(
                         child: _tableData.isEmpty
-                            ? const Center(child: Text('表中没有数据'))
+                            ? Center(child: Text(lang.translate('database_debug.no_data_in_table')))
                             : _buildDataTable(_columns, _tableData),
                       ),
                     ] else
-                      const Expanded(
-                        child: Center(child: Text('选择一个表查看数据')),
+                      Expanded(
+                        child: Center(child: Text(lang.translate('database_debug.select_table'))),
                       ),
                   ],
                 ),
@@ -288,8 +293,9 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage> {
 
   Widget _buildDataTable(
       List<String> columns, List<Map<String, dynamic>> data) {
+    final lang = context.read<DownloadLanguageProvider>();
     if (columns.isEmpty || data.isEmpty) {
-      return const Center(child: Text('无数据'));
+      return Center(child: Text(lang.translate('common.no_data')));
     }
 
     return SingleChildScrollView(
@@ -332,7 +338,7 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage> {
                               actions: [
                                 TextButton(
                                   onPressed: () => Navigator.pop(context),
-                                  child: const Text('关闭'),
+                                  child: Text(lang.translate('common.close')),
                                 ),
                               ],
                             ),

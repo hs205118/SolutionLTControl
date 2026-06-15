@@ -14,13 +14,13 @@ class FeatureEnableSettingsPage extends StatelessWidget {
     final lang = context.watch<DownloadLanguageProvider>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('启用设置')),
+      appBar: AppBar(title: Text(lang.translate('feature_enable.title'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           _buildSection(
-            title: '采集巡检',
-            subtitle: '关闭后，扫描连接、数据采集、数据巡检、数据报告页签都不显示。启用后会自动关闭精简模式。',
+            title: lang.translate('feature_enable.collection_inspection'),
+            subtitle: lang.translate('feature_enable.collection_inspection_desc'),
             value: config.getEnableCollectionInspectionGroup(),
             onChanged: (value) => _setCollectionInspectionGroup(
               context,
@@ -30,16 +30,16 @@ class FeatureEnableSettingsPage extends StatelessWidget {
             ),
             children: [
               _buildSwitchTile(
-                title: '数据采集',
-                subtitle: '关闭后，数据采集页签不显示，数据报告中的采集也不显示。',
+                title: lang.translate('feature_enable.data_collection'),
+                subtitle: lang.translate('feature_enable.data_collection_desc'),
                 value: config.getEnableDataCollection(),
                 enabled: config.getEnableCollectionInspectionGroup(),
                 onChanged: (value) =>
                     _setDataCollection(context, config, value),
               ),
               _buildSwitchTile(
-                title: '数据巡检',
-                subtitle: '关闭后，数据巡检页签不显示，数据报告中的巡检也不显示。巡检相关内容只有登录后才会显示。',
+                title: lang.translate('feature_enable.data_inspection'),
+                subtitle: lang.translate('feature_enable.data_inspection_desc'),
                 value: config.getEnableDataInspection(),
                 enabled: config.getEnableCollectionInspectionGroup(),
                 onChanged: (value) => _setDataInspection(
@@ -53,22 +53,22 @@ class FeatureEnableSettingsPage extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           _buildSection(
-            title: '监听看板',
-            subtitle: '关闭后，监听看板页签不显示。',
+            title: lang.translate('feature_enable.monitor_board'),
+            subtitle: lang.translate('feature_enable.monitor_board_desc'),
             value: config.getEnableMonitorBoardGroup(),
             onChanged: (value) => _setMonitorBoardGroup(context, config, value),
             children: [
               _buildSwitchTile(
-                title: '服务器设备',
-                subtitle: '关闭后，服务端设备相关页签不显示。服务器相关内容只有登录后才会显示。',
+                title: lang.translate('feature_enable.server_devices'),
+                subtitle: lang.translate('feature_enable.server_devices_desc'),
                 value: config.getEnableServerMonitorDevices(),
                 enabled: config.getEnableMonitorBoardGroup(),
                 onChanged: (value) =>
                     _setServerMonitorDevices(context, config, value),
               ),
               _buildSwitchTile(
-                title: '本地设备',
-                subtitle: '关闭后，本地连接页签不显示。',
+                title: lang.translate('feature_enable.local_devices'),
+                subtitle: lang.translate('feature_enable.local_devices_desc'),
                 value: config.getEnableLocalMonitorDevices(),
                 enabled: config.getEnableMonitorBoardGroup(),
                 onChanged: (value) =>
@@ -80,7 +80,7 @@ class FeatureEnableSettingsPage extends StatelessWidget {
           Card(
             child: SwitchListTile(
               title: Text(lang.translate('use_lite_mode')),
-              subtitle: const Text('启用后会自动关闭采集巡检；关闭后需要保留采集巡检、监听看板、精简模式至少一个。'),
+              subtitle: Text(lang.translate('feature_enable.lite_mode_desc')),
               value: config.getUseLiteMode(),
               onChanged: (value) => _setLiteMode(
                 context,
@@ -142,12 +142,13 @@ class FeatureEnableSettingsPage extends StatelessWidget {
     bool value,
   ) async {
     if (!value) {
+      final lang = context.read<DownloadLanguageProvider>();
       if (running.getIsInspection() == true) {
-        _showMessage(context, '正在巡检中，不能关闭采集巡检。');
+        _showMessage(context, lang.translate('feature_enable.inspection_in_progress_cannot_close'));
         return;
       }
       if (!config.getEnableMonitorBoardGroup() && !config.getUseLiteMode()) {
-        _showMessage(context, '采集巡检、监听看板、精简模式必须至少启用一个。');
+        _showMessage(context, lang.translate('feature_enable.must_keep_one_enabled'));
         return;
       }
     }
@@ -165,7 +166,8 @@ class FeatureEnableSettingsPage extends StatelessWidget {
     bool value,
   ) async {
     if (!value && !config.getEnableDataInspection()) {
-      _showMessage(context, '采集巡检启用时，数据采集和数据巡检必须至少启用一个。');
+      final lang = context.read<DownloadLanguageProvider>();
+      _showMessage(context, lang.translate('feature_enable.collection_or_inspection_must_keep'));
       return;
     }
     await config.setEnableDataCollection(value);
@@ -178,12 +180,13 @@ class FeatureEnableSettingsPage extends StatelessWidget {
     bool value,
   ) async {
     if (!value) {
+      final lang = context.read<DownloadLanguageProvider>();
       if (running.getIsInspection() == true) {
-        _showMessage(context, '正在巡检中，不能关闭数据巡检。');
+        _showMessage(context, lang.translate('feature_enable.inspection_in_progress_cannot_close_di'));
         return;
       }
       if (!config.getEnableDataCollection()) {
-        _showMessage(context, '采集巡检启用时，数据采集和数据巡检必须至少启用一个。');
+        _showMessage(context, lang.translate('feature_enable.collection_or_inspection_must_keep'));
         return;
       }
     }
@@ -198,7 +201,8 @@ class FeatureEnableSettingsPage extends StatelessWidget {
     if (!value &&
         !config.getEnableCollectionInspectionGroup() &&
         !config.getUseLiteMode()) {
-      _showMessage(context, '采集巡检、监听看板、精简模式必须至少启用一个。');
+      final lang = context.read<DownloadLanguageProvider>();
+      _showMessage(context, lang.translate('feature_enable.must_keep_one_enabled'));
       return;
     }
     if (value &&
@@ -215,7 +219,8 @@ class FeatureEnableSettingsPage extends StatelessWidget {
     bool value,
   ) async {
     if (!value && !config.getEnableLocalMonitorDevices()) {
-      _showMessage(context, '监听看板启用时，服务器设备和本地设备必须至少启用一个。');
+      final lang = context.read<DownloadLanguageProvider>();
+      _showMessage(context, lang.translate('feature_enable.mb_server_or_local_must_keep'));
       return;
     }
     await config.setEnableServerMonitorDevices(value);
@@ -227,7 +232,8 @@ class FeatureEnableSettingsPage extends StatelessWidget {
     bool value,
   ) async {
     if (!value && !config.getEnableServerMonitorDevices()) {
-      _showMessage(context, '监听看板启用时，服务器设备和本地设备必须至少启用一个。');
+      final lang = context.read<DownloadLanguageProvider>();
+      _showMessage(context, lang.translate('feature_enable.mb_server_or_local_must_keep'));
       return;
     }
     await config.setEnableLocalMonitorDevices(value);
@@ -248,7 +254,7 @@ class FeatureEnableSettingsPage extends StatelessWidget {
       }
       if (!config.getEnableCollectionInspectionGroup() &&
           !config.getEnableMonitorBoardGroup()) {
-        _showMessage(context, '采集巡检、监听看板、精简模式必须至少启用一个。');
+        _showMessage(context, lang.translate('feature_enable.must_keep_one_enabled'));
         return;
       }
     }
