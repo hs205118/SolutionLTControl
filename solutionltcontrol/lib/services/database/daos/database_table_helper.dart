@@ -36,7 +36,7 @@ mixin DatabaseTableHelper {
     try {
       final db = await openDatabase(
         path,
-        version: 3,
+        version: 4,
         onCreate: _createTables,
         onUpgrade: _onUpgrade,
       );
@@ -246,7 +246,11 @@ mixin DatabaseTableHelper {
         lastValue TEXT,
         lastDataTime TEXT,
         connectionId TEXT,
-        localReceiving INTEGER DEFAULT 0
+        localReceiving INTEGER DEFAULT 0,
+        nameConfigured INTEGER DEFAULT 1,
+        syncBlocked INTEGER DEFAULT 0,
+        syncBlockedReason TEXT,
+        connectionMac TEXT
       )
     ''');
 
@@ -494,6 +498,22 @@ mixin DatabaseTableHelper {
         CREATE INDEX IF NOT EXISTS idx_monitor_local_packet_time
         ON MonitorBoardLocalRelayPacket(measuredAt DESC)
       ''');
+    }
+
+    if (oldVersion < 4) {
+      Log.i('[Database] 执行 v3 -> v4 本地中转表新增字段升级逻辑');
+      await db.execute(
+        "ALTER TABLE MonitorBoardLocalRelayConfig ADD COLUMN nameConfigured INTEGER DEFAULT 1",
+      );
+      await db.execute(
+        "ALTER TABLE MonitorBoardLocalRelayConfig ADD COLUMN syncBlocked INTEGER DEFAULT 0",
+      );
+      await db.execute(
+        "ALTER TABLE MonitorBoardLocalRelayConfig ADD COLUMN syncBlockedReason TEXT",
+      );
+      await db.execute(
+        "ALTER TABLE MonitorBoardLocalRelayConfig ADD COLUMN connectionMac TEXT",
+      );
     }
 
     Log.i('[Database] ✅ 数据库升级完成');

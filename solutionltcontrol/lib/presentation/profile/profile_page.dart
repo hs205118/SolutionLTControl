@@ -4,6 +4,7 @@ import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/presentation/common/user_utils.dart';
 import 'package:solutionltcontrol/presentation/sync/data_sync_page.dart';
+import '../../error_app.dart';
 import 'feature_enable_settings_page.dart';
 import 'widgets/account_security_page.dart';
 import 'widgets/setting_section_current_theme_dialog.dart';
@@ -229,6 +230,9 @@ class _ProfilePageState extends State<ProfilePage> {
             languageProvider,
             userConfigProvider,
           ),
+          const Divider(),
+          // 运行日志入口。
+          _buildSettingSectionRunLog(languageProvider),
         ],
       ),
     );
@@ -423,6 +427,27 @@ class _ProfilePageState extends State<ProfilePage> {
         themeProvider,
         languageProvider,
         userConfigProvider,
+      ),
+    );
+  }
+
+  /// 构建运行日志入口。
+  Widget _buildSettingSectionRunLog(
+    DownloadLanguageProvider languageProvider,
+  ) {
+    return ListTile(
+      leading: const Icon(Icons.bug_report),
+      title: const Text('运行日志'),
+      trailing: const Icon(Icons.arrow_forward_ios),
+      onTap: () => _navigateToRunLog(),
+    );
+  }
+
+  /// 导航到运行日志页面。
+  void _navigateToRunLog() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => const ErrorApp(error: ''),
       ),
     );
   }
