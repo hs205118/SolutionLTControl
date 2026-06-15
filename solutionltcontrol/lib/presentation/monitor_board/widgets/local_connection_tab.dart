@@ -226,7 +226,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
 
   /// 处理设备连接：根据MAC查找或创建设备配置
   Future<void> _handleDeviceConnection(ICommManager manager) async {
-    final macAddress = manager.deviceId;
+    final macAddress = manager.getDeviceId();
     final deviceShowName = manager.getShowName();
 
     // 查找是否已有该MAC的配置
@@ -266,7 +266,6 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   /// 提示用户设置设备名称
   Future<bool> _promptSetDeviceName(_LocalRelayConfig config) async {
     final user = context.read<UserProvider>();
-    final userConfigProvider = context.read<UserConfigProvider>();
     final nameCtrl = TextEditingController(text: config.name);
     var syncToServer = config.syncToServer;
     String? conflictError;
@@ -374,9 +373,6 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     setState(() {});
     return true;
   }
-
-  /// "连接设备"对话框的返回结果
-  /// 内部使用，不暴露
 
   Future<void> _editConfig(_LocalRelayConfig config) async {
     final user = context.read<UserProvider>();
@@ -1240,6 +1236,16 @@ class _LocalRelayConfig {
         'syncBlockedReason': syncBlockedReason,
         'connectionMac': connectionMac,
       };
+}
+
+class _SetDeviceNameResult {
+  final String name;
+  final bool syncToServer;
+
+  const _SetDeviceNameResult({
+    required this.name,
+    required this.syncToServer,
+  });
 }
 
 class _MetricItem {
