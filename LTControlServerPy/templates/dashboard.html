@@ -54,6 +54,13 @@
         <a class="nav-link" href="{{ url_for('admin.run_log_list') }}"><i class="bi bi-file-earmark-text"></i> <span data-zh="运行日志" data-en="Runtime Logs">运行日志</span></a>
         <a class="nav-link" href="{{ url_for('admin.error_log_list') }}"><i class="bi bi-journal-text"></i> <span data-zh="错误日志" data-en="Error Logs">错误日志</span></a>
     </div>
+    <!-- 修改时间：2026-06-16  修改原因：新增程序调试→接收调试菜单，用于硬件DTU数据接收调试 -->
+    <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-debug" aria-expanded="false">
+        <span data-zh="程序调试" data-en="Debug">程序调试</span><i class="bi bi-chevron-down toggle-icon"></i>
+    </button>
+    <div class="collapse nav-group-content" id="nav-debug">
+        <a class="nav-link" href="{{ url_for('admin.debug_receiver_page') }}"><i class="bi bi-reception-4"></i> <span data-zh="接收调试" data-en="Receive Debug">接收调试</span></a>
+    </div>
     <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-system" aria-expanded="false">
         <span data-zh="系统设置" data-en="System">系统设置</span><i class="bi bi-chevron-down toggle-icon"></i>
     </button>
