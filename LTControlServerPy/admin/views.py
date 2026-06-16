@@ -1299,6 +1299,18 @@ def api_rate_limit_delete_user(user_id):
     return jsonify(flag=True, msg='用户覆盖配置已删除')
 
 
+# 修改时间：2026-06-16  修改原因：新增程序调试→接收调试页面，接收硬件DTU(银尔达)发送的LT协议帧数据
+# ─── Debug Receiver (程序调试 - 接收调试) ───────────────────────────
+
+@admin_bp.route('/debug_receiver')
+@login_required
+def debug_receiver_page():
+    """接收调试页面 — 实时展示硬件设备通过 HTTP 发送的 LT 协议帧数据。
+    硬件端只需将 URL 改为 /api/debugReceiver/upload 即可接入。
+    """
+    return render_template('debug_receiver.html')
+
+
 # 修改时间：2026-05-28  修改原因：新增监听看板页面，集成到管理后台，支持实时SSE推送
 
 # ─── Monitor Board (用户数据 - 监听看板) ──────────────────────────
