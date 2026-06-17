@@ -203,3 +203,37 @@ def can_apply_free_activation(membership: Optional[DeviceMembership]):
 def check_device_active(device_id: int) -> bool:
     membership = get_device_membership(device_id)
     return bool(membership and membership.is_active)
+
+
+def activation_type_label(activation_type: str) -> str:
+    return {
+        'card': '卡密激活',
+        'payment': '在线支付',
+        'free_grant': '免费激活',
+        'admin_grant': '管理员授予',
+    }.get(activation_type or '', activation_type or '-')
+
+
+def serialize_activation_record(record: MembershipRecord) -> dict:
+    card_type = None
+    if record.ref_card:
+        card_type = (
+            record.ref_card.card_name_snapshot
+            or (record.ref_card.category.name if record.ref_card.category else None)
+        )
+
+    return {
+        'Id': record.id,
+        'ActivationType': record.activation_type,
+        'ActivationTypeLabel': activation_type_label(record.activation_type),
+        'DurationDays': record.duration_days,
+        'StartDate': record.start_date.strftime('%Y-%m-%d %H:%M:%S') if record.start_date else '',
+        'EndDate': record.end_date.strftime('%Y-%m-%d %H:%M:%S') if record.end_date else '',
+        'ActionTime': record.create_date_time.strftime('%Y-%m-%d %H:%M:%S') if record.create_date_time else '',
+        'CardType': card_type or '-',
+        'CardId': record.ref_card.id if record.ref_card else None,
+        'User': record.user.login_name if record.user else '',
+        'UserRealName': record.user.real_name if record.user else '',
+        'Operator': record.operator.login_name if record.operator else '-',
+        'Note': record.note or '',
+    }

@@ -53,6 +53,23 @@ class MonitorBoardApi {
     return _decode(response);
   }
 
+  Future<Map<String, dynamic>> activationRecords(
+    int deviceId, {
+    int page = 1,
+    int perPage = 50,
+  }) async {
+    final response = await http
+        .get(
+          _uri('/api/monitorBoard/activationRecords/$deviceId', {
+            'page': '$page',
+            'per_page': '$perPage',
+          }),
+          headers: _headers,
+        )
+        .timeout(const Duration(seconds: 10));
+    return _decode(response);
+  }
+
   Uri exportUri(int deviceId, {String? start, String? end}) {
     return _uri('/api/monitorBoard/export/$deviceId', {
       'token': userProvider.token,

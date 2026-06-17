@@ -99,6 +99,38 @@ namespace LTBLL.Services
             public string? HardwareId { get; set; }
         }
 
+        public class MonitorActivationRecordItem
+        {
+            public string? ActionTime { get; set; }
+            public string? ActivationTypeLabel { get; set; }
+            public int DurationDays { get; set; }
+            public string? StartDate { get; set; }
+            public string? EndDate { get; set; }
+            public string? CardType { get; set; }
+            public string? User { get; set; }
+            public string? Operator { get; set; }
+            public string? Note { get; set; }
+        }
+
+        public async Task<List<MonitorActivationRecordItem>> ActivationRecordsAsync(
+            string serverUrl, string token, int deviceId)
+        {
+            var req = CreateAuthorizedRequest(
+                HttpMethod.Get,
+                serverUrl,
+                $"/api/monitorBoard/activationRecords/{deviceId}?page=1&per_page=100",
+                token);
+            var resp = await _httpClient.SendAsync(req);
+            var text = await resp.Content.ReadAsStringAsync();
+            var jObj = JObject.Parse(text);
+            if (jObj["Success"]?.Value<bool>() != true)
+            {
+                Debug.WriteLine($"MonitorBoardApi.ActivationRecords failed: {resp.StatusCode}");
+                return new List<MonitorActivationRecordItem>();
+            }
+            return jObj["Data"]?.ToObject<List<MonitorActivationRecordItem>>() ?? new();
+        }
+
         public async Task<MonitorHistoryResult?> HistoryAsync(
             string serverUrl, string token, int deviceId,
             int page = 1, int perPage = 200, string? start = null, string? end = null)

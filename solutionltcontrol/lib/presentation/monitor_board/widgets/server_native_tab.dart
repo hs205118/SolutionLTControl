@@ -535,6 +535,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
   String? _error;
   List<Map<String, dynamic>> _rows = const [];
   List<Map<String, dynamic>> _chart = const [];
+  List<Map<String, dynamic>> _activationRecords = const [];
 
   int get _deviceId => widget.device['DeviceId'] as int;
 
@@ -548,11 +549,14 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     setState(() => _loading = true);
     try {
       final data = await widget.api.history(_deviceId, perPage: 200);
+      final records = await widget.api.activationRecords(_deviceId);
       if (!mounted) return;
       setState(() {
         _rows =
             ((data['Data'] as List?) ?? const []).cast<Map<String, dynamic>>();
         _chart = ((data['ChartPoints'] as List?) ?? const [])
+            .cast<Map<String, dynamic>>();
+        _activationRecords = ((records['Data'] as List?) ?? const [])
             .cast<Map<String, dynamic>>();
         _error = null;
       });
@@ -615,6 +619,34 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                   subtitle: Text(
                       '${row['Time'] ?? ''}  设备码:${row['DeviceCode'] ?? '-'}  单位:${row['UnitCode'] ?? '-'}'),
                 )),
+            const SizedBox(height: 16),
+            Text(lang.translate('mb_server.activation_records'),
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            if (_activationRecords.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  lang.translate('mb_server.no_activation_records'),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              )
+            else
+              ..._activationRecords.map((record) => ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.key_outlined),
+                    title: Text(
+                      '${record['ActivationTypeLabel'] ?? '-'} · ${record['DurationDays'] ?? 0} ${lang.translate('mb_server.days')}',
+                    ),
+                    subtitle: Text(
+                      '${lang.translate('mb_server.activation_time')}: ${record['ActionTime'] ?? '-'}\n'
+                      '${lang.translate('mb_server.expire_before')}: ${record['StartDate'] ?? '-'}  '
+                      '${lang.translate('mb_server.expire_after')}: ${record['EndDate'] ?? '-'}\n'
+                      '${lang.translate('mb_server.card_type')}: ${record['CardType'] ?? '-'}  '
+                      '${lang.translate('mb_server.operator')}: ${record['Operator'] ?? '-'}',
+                    ),
+                    isThreeLine: true,
+                  )),
           ],
         ),
       ),

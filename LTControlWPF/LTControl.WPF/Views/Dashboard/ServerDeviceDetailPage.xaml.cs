@@ -90,6 +90,10 @@ namespace LTControl.Views.Dashboard
 
                 // 更新表格
                 dgHistory.ItemsSource = result.Data;
+                dgActivationRecords.ItemsSource = await _api.ActivationRecordsAsync(
+                    serverUrl,
+                    token,
+                    _device.DeviceId);
 
                 // 更新分页信息
                 runCurrentPage.Text = _currentPage.ToString();
