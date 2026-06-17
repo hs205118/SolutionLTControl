@@ -11,26 +11,12 @@ namespace LTBLL.Services
 
     public async Task<BillingOrderResult> CreateOrderAsync(string serverUrl, string token, string channel, int categoryId)
     {
-      var req = new HttpRequestMessage(HttpMethod.Post, $"{serverUrl.TrimEnd('/')}/api/billing/createOrder");
-      req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-      req.Content = new StringContent(JsonConvert.SerializeObject(new
-      {
-        Channel = channel,
-        CategoryId = categoryId
-      }), Encoding.UTF8, "application/json");
-
-      var resp = await _httpClient.SendAsync(req);
-      var text = await resp.Content.ReadAsStringAsync();
-      var data = JsonConvert.DeserializeObject<BillingOrderResponse>(text) ?? new BillingOrderResponse();
+      await Task.CompletedTask;
       return new BillingOrderResult
       {
-        Success = data.Success,
-        Message = data.Message ?? string.Empty,
-        OrderNo = data.Data?.OrderNo ?? string.Empty,
-        Channel = data.Data?.Channel ?? channel,
-        AmountCent = data.Data?.AmountCent ?? 0,
-        Status = data.Data?.Status ?? string.Empty,
-        PayData = data.Data?.PayData == null ? string.Empty : JsonConvert.SerializeObject(data.Data.PayData, Formatting.Indented)
+        Success = false,
+        Message = "微信/支付宝激活已停用，请使用卡密激活",
+        Channel = channel
       };
     }
 

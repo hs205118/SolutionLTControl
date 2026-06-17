@@ -5,7 +5,7 @@ import pytest
 
 from extensions import db
 from models.device import BillingOrder
-from models.membership import MembershipRecord, PaymentAccount
+from models.membership import MembershipRecord
 from billing.service import BillingService, BillingError, CallbackResult
 from tests.conftest import register_and_login
 
@@ -60,13 +60,14 @@ def test_mock_paid_is_blocked_when_disabled(client, app):
         db.session.commit()
 
     r = client.post('/api/billing/mockPaid', json={'OrderNo': order_no}, headers=_auth_header(token))
-    assert r.status_code == 403
+    assert r.status_code == 410
+    assert '卡密激活' in (r.get_json() or {}).get('Message', '')
 
     with app.app_context():
         app.config['TESTING'] = True
 
 
-def test_mock_paid_is_idempotent_and_does_not_double_activate(client, app):
+def test_mock_paid_no_longer_activates_membership(client, app):
     with app.app_context():
         _, token = register_and_login(client)
 
@@ -89,21 +90,18 @@ def test_mock_paid_is_idempotent_and_does_not_double_activate(client, app):
         db.session.commit()
 
     r1 = client.post('/api/billing/mockPaid', json={'OrderNo': order_no}, headers=_auth_header(token))
-    assert r1.status_code == 200
-
-    r2 = client.post('/api/billing/mockPaid', json={'OrderNo': order_no}, headers=_auth_header(token))
-    assert r2.status_code == 400
+    assert r1.status_code == 410
 
     with app.app_context():
         order = BillingOrder.query.filter_by(order_no=order_no, is_deleted=False).first()
         assert order is not None
-        assert order.status == 'paid'
+        assert order.status == 'created'
 
         records = MembershipRecord.query.filter_by(ref_order_id=order.id, is_deleted=False).all()
-        assert len(records) == 1
+        assert len(records) == 0
 
 
-def test_admin_payment_secret_is_encrypted_at_rest(client, app):
+def test_admin_payment_account_management_is_disabled(client, app):
     _admin_login(client)
     payload = {
         'channel': 'wechat',
@@ -122,25 +120,20 @@ def test_admin_payment_secret_is_encrypted_at_rest(client, app):
     }
     r = client.post('/api/admin/membership/payment-accounts', json=payload)
     data = r.get_json() or {}
-    assert data.get('flag'), data
-
-    with app.app_context():
-        acc = PaymentAccount.query.filter_by(id=int(data['id']), is_deleted=False).first()
-        assert acc is not None
-        assert (acc.api_v3_key or '').startswith('enc:v1:')
-        assert (acc.merchant_private_key_pem or '').startswith('enc:v1:')
+    assert r.status_code == 410
+    assert not data.get('flag')
+    assert '卡密激活' in data.get('msg', '')
 
 
-def test_notify_failures_trigger_temporary_ip_block(client):
-    for i in range(3):
-        r = client.post('/api/billing/alipay/notify', data={'notify_id': f'n-{i}'})
-        assert r.status_code in (400, 404)
+def test_payment_notify_endpoints_are_disabled(client):
+    r_alipay = client.post('/api/billing/alipay/notify', data={'notify_id': 'n-disabled'})
+    assert r_alipay.status_code == 410
 
-    r_blocked = client.post('/api/billing/alipay/notify', data={'notify_id': 'n-block'})
-    assert r_blocked.status_code == 403
+    r_wechat = client.post('/api/billing/wechat/notify', json={'id': 'n-disabled'})
+    assert r_wechat.status_code == 410
 
 
-def test_expired_order_callback_rejected_without_activation(client, app):
+def test_paid_order_service_is_disabled_without_activation(client, app):
     with app.app_context():
         _, token = register_and_login(client)
     uid = int(client.get('/api/auth/authToken', headers=_auth_header(token)).get_json()['UserId'])
@@ -170,10 +163,11 @@ def test_expired_order_callback_rejected_without_activation(client, app):
                     raw_payload={'test': True},
                 ),
             )
-        assert 'expired' in exc.value.message
+        assert exc.value.status_code == 410
+        assert '卡密激活' in exc.value.message
 
         latest = BillingOrder.query.filter_by(order_no=order_no, is_deleted=False).first()
-        assert latest.status == 'expired'
+        assert latest.status == 'created'
 
         records = MembershipRecord.query.filter_by(ref_order_id=latest.id, is_deleted=False).all()
         assert len(records) == 0

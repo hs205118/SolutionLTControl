@@ -261,6 +261,7 @@ def list_plans():
 @jwt_required
 def list_payment_accounts():
     """GET /api/membership/paymentAccounts — 返回收款账户（供用户查看）"""
+    return jsonify(Success=True, Message='微信/支付宝激活已停用，请使用卡密激活', Data=[])
     accounts = PaymentAccount.query.filter_by(is_active=True, is_deleted=False).all()
     # 修改时间：2026-05-31  修改原因：返回商户通道信息，替代旧版收款码URL展示模式
     return jsonify(Success=True, Data=[{

@@ -5,7 +5,6 @@ from extensions import db
 from models.device import Device, DeviceBinding, DeviceShareInvitation, DeviceStreamMeta
 from models.user import User
 from i18n import device_message
-from membership.service import maybe_grant_free_activation_on_bind
 from utils import jwt_required
 
 device_registry_bp = Blueprint('device_registry', __name__)
@@ -201,7 +200,6 @@ def create_manual_device():
         )
         db.session.add(binding)
         db.session.add(stream_meta)
-        maybe_grant_free_activation_on_bind(device.id, g.jwt_user_id)
         db.session.commit()
         current_app.logger.info(
             'createManualDevice success user_id=%s device_id=%s business_device_id=%s stream_id=%s',
@@ -212,7 +210,7 @@ def create_manual_device():
         )
         return jsonify(
             Success=True,
-            Message='manual device created',
+            Message='manual device created. Please activate this device before receiving data.',
             Data={
                 'BusinessDeviceId': business_device_id,
                 'StreamId': stream_id,
@@ -339,7 +337,6 @@ def bind_relay():
                     can_download=True,
                 )
             )
-        maybe_grant_free_activation_on_bind(device.id, g.jwt_user_id)
         db.session.commit()
         current_app.logger.info(
             'bindRelay success user_id=%s hardware_id=%s device_id=%s business_device_id=%s existed_binding=%s',
@@ -351,7 +348,7 @@ def bind_relay():
         )
         return jsonify(
             Success=True,
-            Message='relay bound',
+            Message='relay bound. Please activate this device before receiving data.',
             Data={
                 'BusinessDeviceId': device.business_device_id,
                 'HardwareId': device.hardware_id,
@@ -493,7 +490,6 @@ def sync_local_device():
         )
         db.session.add(binding)
         db.session.add(stream_meta)
-        maybe_grant_free_activation_on_bind(device.id, g.jwt_user_id)
         db.session.commit()
         current_app.logger.info(
             'syncLocalDevice success created user_id=%s local_device_id=%s device_id=%s business_device_id=%s stream_id=%s',
@@ -506,7 +502,7 @@ def sync_local_device():
 
         return jsonify(
             Success=True,
-            Message='local device synced',
+            Message='local device synced. Please activate this device before receiving data.',
             Data={
                 'BusinessDeviceId': business_device_id,
                 'Name': name,

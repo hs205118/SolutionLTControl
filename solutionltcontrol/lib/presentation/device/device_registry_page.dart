@@ -96,10 +96,12 @@ class _DeviceRegistryPageState extends State<DeviceRegistryPage> {
     try {
       await _api.createManualDevice(name);
       _manualNameCtrl.clear();
-      _showSnack(lang.translate('device_ledger.manual_created'));
+      _showSnack(lang.translate('device_ledger.manual_created_activate_hint'));
       await _reload();
     } catch (e) {
-      _showSnack(lang.translate('device_ledger.create_failed').replaceAll('{error}', e.toString()));
+      _showSnack(lang
+          .translate('device_ledger.create_failed')
+          .replaceAll('{error}', e.toString()));
     }
   }
 
@@ -113,10 +115,12 @@ class _DeviceRegistryPageState extends State<DeviceRegistryPage> {
     try {
       await _api.bindRelayDevice(hardwareId);
       _relayHardwareCtrl.clear();
-      _showSnack(lang.translate('device_ledger.relay_bound'));
+      _showSnack(lang.translate('device_ledger.relay_bound_activate_hint'));
       await _reload();
     } catch (e) {
-      _showSnack(lang.translate('device_ledger.bind_failed').replaceAll('{error}', e.toString()));
+      _showSnack(lang
+          .translate('device_ledger.bind_failed')
+          .replaceAll('{error}', e.toString()));
     }
   }
 
@@ -139,14 +143,16 @@ class _DeviceRegistryPageState extends State<DeviceRegistryPage> {
                   child: TextField(
                     controller: _manualNameCtrl,
                     decoration: InputDecoration(
-                      labelText: lang.translate('device_ledger.manual_device_name'),
+                      labelText:
+                          lang.translate('device_ledger.manual_device_name'),
                       border: const OutlineInputBorder(),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 ElevatedButton(
-                    onPressed: _createManual, child: Text(lang.translate('device_ledger.create'))),
+                    onPressed: _createManual,
+                    child: Text(lang.translate('device_ledger.create'))),
               ],
             ),
             const SizedBox(height: 12),
@@ -156,13 +162,16 @@ class _DeviceRegistryPageState extends State<DeviceRegistryPage> {
                   child: TextField(
                     controller: _relayHardwareCtrl,
                     decoration: InputDecoration(
-                      labelText: lang.translate('device_ledger.relay_hardware_id'),
+                      labelText:
+                          lang.translate('device_ledger.relay_hardware_id'),
                       border: const OutlineInputBorder(),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                ElevatedButton(onPressed: _bindRelay, child: Text(lang.translate('device_ledger.bind'))),
+                ElevatedButton(
+                    onPressed: _bindRelay,
+                    child: Text(lang.translate('device_ledger.bind'))),
               ],
             ),
             const SizedBox(height: 16),

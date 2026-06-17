@@ -329,19 +329,6 @@ def _migrate_schema(app, strict=False):
             db.session.commit()
             app.logger.info(f'Schema migrated: encrypted {changed} payment secret fields')
 
-        # 修改时间：2026-06-12  修改原因：恢复设备级激活后，为免费激活模式下的历史已绑定设备补齐激活状态
-        from membership.service import is_activation_code_enabled, maybe_grant_free_activation_on_bind
-        from models.device import DeviceBinding
-
-        if not is_activation_code_enabled():
-            owner_bindings = DeviceBinding.query.filter_by(
-                is_owner=True, is_deleted=False
-            ).all()
-            for binding in owner_bindings:
-                maybe_grant_free_activation_on_bind(binding.device_id, binding.user_id)
-            if db.session.new or db.session.dirty:
-                db.session.commit()
-                app.logger.info('Schema migrated: historical device memberships ensured')
     except Exception as exc:
         app.logger.warning(f'Schema migration warning: {exc}')
         if strict:
