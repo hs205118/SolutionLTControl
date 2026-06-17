@@ -38,7 +38,6 @@ from membership.service import (
     extend_device_membership,
     get_device_membership,
     is_activation_code_enabled,
-    maybe_grant_free_activation_on_bind,
     membership_status_payload,
     resolve_device_for_user,
 )
@@ -995,6 +994,41 @@ def api_test_smtp():
         return jsonify(flag=True, msg=f'测试邮件已发送至 {to_email}')
     except Exception as e:
         return jsonify(flag=False, msg=f'发送失败: {str(e)}')
+
+
+@admin_bp.route('/api/admin/system_settings/activation', methods=['GET'])
+@login_required
+def api_get_activation_settings():
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足')
+    return jsonify(flag=True, data={
+        'activation_code_enabled': is_activation_code_enabled(),
+    })
+
+
+@admin_bp.route('/api/admin/system_settings/activation', methods=['POST'])
+@login_required
+def api_save_activation_settings():
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足')
+    data = request.get_json(silent=True) or {}
+    enabled = bool(data.get('activation_code_enabled'))
+    row = SystemConfig.query.filter_by(
+        category='activation_settings',
+        key='activation_code_enabled',
+    ).first()
+    if row:
+        row.value = 'true' if enabled else 'false'
+        row.update_date_time = datetime.now(timezone.utc)
+    else:
+        db.session.add(SystemConfig(
+            category='activation_settings',
+            key='activation_code_enabled',
+            value='true' if enabled else 'false',
+            description='是否启用设备激活码',
+        ))
+    db.session.commit()
+    return jsonify(flag=True, msg='激活设置已保存')
 
 
 # 修改时间：2026-06-01  修改原因：新增数据重置功能，支持管理员一键清空所有业务数据并保留管理员账号
@@ -2081,10 +2115,9 @@ def api_device_bind_new():
         can_download=True,
     )
     db.session.add(binding)
-    maybe_grant_free_activation_on_bind(device.id, target_user_id)
     db.session.commit()
     _invalidate_monitor_snapshot_cache()
-    return jsonify(flag=True, msg=f'设备已成功绑定到账户 [{target_user.login_name}]')
+    return jsonify(flag=True, msg=f'设备已成功绑定到账户 [{target_user.login_name}]，请激活该设备后再接收数据')
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -2432,8 +2465,8 @@ def membership_payment_accounts():
     if not current_user.is_admin:
         flash('无权限访问', 'danger')
         return redirect(url_for('admin.dashboard'))
-    accounts = PaymentAccount.query.filter_by(is_deleted=False).order_by(PaymentAccount.channel).all()
-    return render_template('membership_payment_accounts.html', accounts=accounts)
+    flash('收款账户菜单已停用，请使用卡密激活。', 'warning')
+    return redirect(url_for('admin.system_settings_page'))
 
 
 @admin_bp.route('/api/admin/membership/payment-accounts', methods=['POST'])
@@ -2441,6 +2474,7 @@ def membership_payment_accounts():
 def api_payment_account_save():
     if not current_user.is_admin:
         return jsonify(flag=False, msg='无权限'), 403
+    return jsonify(flag=False, msg='收款账户已停用，请使用卡密激活'), 410
     # 修改时间：2026-05-31  修改原因：改为保存商户参数（下单+回调验签）而非收款码URL
     data = request.get_json(silent=True) or {}
     aid = data.get('id')
@@ -2520,6 +2554,7 @@ def api_payment_account_save():
 def api_payment_account_delete(aid):
     if not current_user.is_admin:
         return jsonify(flag=False, msg='无权限'), 403
+    return jsonify(flag=False, msg='收款账户已停用，请使用卡密激活'), 410
     obj = PaymentAccount.query.filter_by(id=aid, is_deleted=False).first()
     if not obj:
         return jsonify(flag=False, msg='记录不存在')

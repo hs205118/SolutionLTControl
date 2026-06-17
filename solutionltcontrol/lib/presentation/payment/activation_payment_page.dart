@@ -25,23 +25,13 @@ class _ActivationPaymentPageState extends State<ActivationPaymentPage> {
     }
     try {
       final msg = await _api.activateCode(code);
-      _setStatus(lang.translate('activation_payment.activate_success').replaceAll('{msg}', msg));
+      _setStatus(lang
+          .translate('activation_payment.activate_success')
+          .replaceAll('{msg}', msg));
     } catch (e) {
-      _setStatus(lang.translate('activation_payment.activate_failed').replaceAll('{error}', e.toString()));
-    }
-  }
-
-  Future<void> _createOrder(String channel) async {
-    final lang = context.read<DownloadLanguageProvider>();
-    try {
-      final orderNo = await _api.createOrder(
-        channel: channel,
-        amountCent: 9900,
-        subject: 'Device dashboard plan',
-      );
-      _setStatus(lang.translate('activation_payment.order_created').replaceAll('{orderNo}', orderNo).replaceAll('{channel}', channel));
-    } catch (e) {
-      _setStatus(lang.translate('activation_payment.order_failed').replaceAll('{error}', e.toString()));
+      _setStatus(lang
+          .translate('activation_payment.activate_failed')
+          .replaceAll('{error}', e.toString()));
     }
   }
 
@@ -52,7 +42,9 @@ class _ActivationPaymentPageState extends State<ActivationPaymentPage> {
   @override
   Widget build(BuildContext context) {
     final lang = context.read<DownloadLanguageProvider>();
-    final displayStatus = _status.isEmpty ? lang.translate('activation_payment.not_operated') : _status;
+    final displayStatus = _status.isEmpty
+        ? lang.translate('activation_payment.not_operated')
+        : _status;
     return Scaffold(
       appBar: AppBar(title: Text(lang.translate('activation_payment.title'))),
       body: Padding(
@@ -68,19 +60,13 @@ class _ActivationPaymentPageState extends State<ActivationPaymentPage> {
               ),
             ),
             const SizedBox(height: 10),
-            ElevatedButton(onPressed: _activate, child: Text(lang.translate('activation_payment.activate'))),
-            const SizedBox(height: 18),
             ElevatedButton(
-              onPressed: () => _createOrder('wechat'),
-              child: Text(lang.translate('activation_payment.wechat_order')),
-            ),
-            const SizedBox(height: 10),
-            ElevatedButton(
-              onPressed: () => _createOrder('alipay'),
-              child: Text(lang.translate('activation_payment.alipay_order')),
-            ),
+                onPressed: _activate,
+                child: Text(lang.translate('activation_payment.activate'))),
             const SizedBox(height: 22),
-            Text(lang.translate('activation_payment.status_label').replaceAll('{status}', displayStatus)),
+            Text(lang
+                .translate('activation_payment.status_label')
+                .replaceAll('{status}', displayStatus)),
           ],
         ),
       ),

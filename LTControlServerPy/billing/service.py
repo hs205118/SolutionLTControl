@@ -360,6 +360,7 @@ class BillingService:
 
     @staticmethod
     def complete_order_paid(order: BillingOrder, callback: CallbackResult, expected_payment_account=None):
+        raise BillingError('微信/支付宝激活已停用，请使用卡密激活', 410)
         if not order.order_no:
             raise BillingError('order invalid', 500)
         if callback.order_no and callback.order_no != order.order_no:
@@ -420,4 +421,3 @@ class BillingService:
         latest_order = BillingOrder.query.filter_by(id=order.id, is_deleted=False).first()
         BillingService._extend_membership_from_paid_order(latest_order)
         db.session.commit()
-

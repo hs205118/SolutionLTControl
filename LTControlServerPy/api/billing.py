@@ -11,6 +11,7 @@ from models.log import PaymentNotifyEvent, PaymentNotifyIpBlock
 from utils import jwt_required
 
 billing_bp = Blueprint('billing', __name__)
+PAYMENT_ACTIVATION_DISABLED_MESSAGE = '微信/支付宝激活已停用，请使用卡密激活'
 
 
 def _new_order_no() -> str:
@@ -108,6 +109,7 @@ def _record_notify_event(channel: str, event_id: str, order_no: str, external_tr
 @billing_bp.route('/createOrder', methods=['POST'])
 @jwt_required
 def create_order():
+    return jsonify(Success=False, Message=PAYMENT_ACTIVATION_DISABLED_MESSAGE), 410
     data = request.get_json(silent=True) or {}
     channel = (data.get('Channel') or '').strip().lower()
     if channel not in ('wechat', 'alipay'):
@@ -217,6 +219,7 @@ def order_status():
 @billing_bp.route('/mockPaid', methods=['POST'])
 @jwt_required
 def mock_paid():
+    return jsonify(Success=False, Message=PAYMENT_ACTIVATION_DISABLED_MESSAGE), 410
     # 修改时间：2026-05-31  修改原因：生产环境禁用 mockPaid，避免测试接口被滥用绕过真实支付
     allow_mock = bool(current_app.config.get('BILLING_ENABLE_MOCK_PAID', False)) or bool(current_app.config.get('TESTING', False))
     if not allow_mock:
@@ -250,6 +253,7 @@ def mock_paid():
 
 @billing_bp.route('/wechat/notify', methods=['POST'])
 def wechat_notify():
+    return jsonify(code='FAIL', message=PAYMENT_ACTIVATION_DISABLED_MESSAGE), 410
     raw_body = request.get_data(as_text=True) or ''
     event_id = ''
     source_ip = _source_ip()
@@ -334,6 +338,7 @@ def wechat_notify():
 
 @billing_bp.route('/alipay/notify', methods=['POST'])
 def alipay_notify():
+    return PAYMENT_ACTIVATION_DISABLED_MESSAGE, 410
     form_data = request.form.to_dict(flat=True)
     source_ip = _source_ip()
     if _is_ip_blocked('alipay', source_ip):
@@ -403,4 +408,3 @@ def alipay_notify():
         _record_notify_failure_and_maybe_block('alipay', source_ip, str(exc))
         db.session.commit()
         return 'unexpected error', 500
-

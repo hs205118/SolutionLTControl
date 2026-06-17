@@ -143,23 +143,3 @@ def can_apply_free_activation(membership: Optional[DeviceMembership]):
 def check_device_active(device_id: int) -> bool:
     membership = get_device_membership(device_id)
     return bool(membership and membership.is_active)
-
-
-def maybe_grant_free_activation_on_bind(device_id: int, user_id: int):
-    """Activation-code disabled means newly-bound devices get one free year."""
-    if is_activation_code_enabled() or check_device_active(device_id):
-        return get_device_membership(device_id)
-
-    membership = get_device_membership(device_id)
-    allowed, _ = can_apply_free_activation(membership)
-    if not allowed:
-        return membership
-
-    membership, _ = extend_device_membership(
-        device_id=device_id,
-        user_id=user_id,
-        duration_days=FREE_ACTIVATION_DAYS,
-        activation_type='free_grant',
-        note='Auto-granted on device bind',
-    )
-    return membership

@@ -109,12 +109,14 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
     );
     if (ok != true) return;
     try {
-      final msg = await _api.bindRelay(
+      await _api.bindRelay(
           hardwareId: hardwareCtrl.text.trim(), name: nameCtrl.text.trim());
-      _snack(msg);
+      _snack(lang.translate('mb_server.bind_success_activate_hint'));
       await _reload();
     } catch (e) {
-      _snack(lang.translate('mb_server.bind_failed').replaceAll('{error}', e.toString()));
+      _snack(lang
+          .translate('mb_server.bind_failed')
+          .replaceAll('{error}', e.toString()));
     }
   }
 
@@ -136,7 +138,8 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
                 TextField(
                     controller: loginCtrl,
                     decoration: InputDecoration(
-                        labelText: lang.translate('mb_server.recipient_account'))),
+                        labelText:
+                            lang.translate('mb_server.recipient_account'))),
                 const SizedBox(height: 8),
                 Flexible(
                   child: ListView(
@@ -179,7 +182,9 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
       final msg = await _api.share(selected.toList(), loginCtrl.text.trim());
       _snack(msg);
     } catch (e) {
-      _snack(lang.translate('mb_server.share_failed').replaceAll('{error}', e.toString()));
+      _snack(lang
+          .translate('mb_server.share_failed')
+          .replaceAll('{error}', e.toString()));
     }
   }
 
@@ -231,7 +236,9 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
         ),
       );
     } catch (e) {
-      _snack(lang.translate('mb_server.load_invitation_failed').replaceAll('{error}', e.toString()));
+      _snack(lang
+          .translate('mb_server.load_invitation_failed')
+          .replaceAll('{error}', e.toString()));
     }
   }
 
@@ -244,7 +251,8 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('${lang.translate('mb_server.activate')} ${device['Name'] ?? ''}'),
+        title: Text(
+            '${lang.translate('mb_server.activate')} ${device['Name'] ?? ''}'),
         content: needsCode
             ? TextField(
                 controller: codeCtrl,
@@ -268,7 +276,9 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
       _snack(msg);
       await _reload();
     } catch (e) {
-      _snack(lang.translate('mb_server.activation_failed').replaceAll('{error}', e.toString()));
+      _snack(lang
+          .translate('mb_server.activation_failed')
+          .replaceAll('{error}', e.toString()));
     }
   }
 
@@ -295,7 +305,9 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
       _snack(msg);
       await _reload();
     } catch (e) {
-      _snack(lang.translate('mb_server.unbind_failed').replaceAll('{error}', e.toString()));
+      _snack(lang
+          .translate('mb_server.unbind_failed')
+          .replaceAll('{error}', e.toString()));
     }
   }
 
@@ -304,7 +316,8 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
     final user = context.watch<UserProvider>();
     final lang = context.read<DownloadLanguageProvider>();
     if (!user.isLoggedIn || (user.token ?? '').isEmpty) {
-      return Center(child: Text(lang.translate('mb_server.please_login_first')));
+      return Center(
+          child: Text(lang.translate('mb_server.please_login_first')));
     }
     return Column(
       children: [
@@ -323,7 +336,8 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
                     SizedBox(
                         height: 220,
                         child: Center(
-                            child: Text(lang.translate('mb_server.no_bound_devices'))))
+                            child: Text(
+                                lang.translate('mb_server.no_bound_devices'))))
                   ])
                 : ListView.separated(
                     padding: const EdgeInsets.all(12),
@@ -396,8 +410,9 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
               ),
               const SizedBox(width: 6),
               Text(
-                  lang.translate('mb_server.auto_refresh_countdown').replaceAll(
-                      '{count}', '$_refreshCountdown') +
+                  lang
+                          .translate('mb_server.auto_refresh_countdown')
+                          .replaceAll('{count}', '$_refreshCountdown') +
                       (serverTime == null ? '' : '  $serverTime'),
                   style: Theme.of(context).textTheme.bodySmall),
             ],
@@ -554,10 +569,8 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     final uri = widget.api.exportUri(_deviceId);
     if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(
-              content: Text(
-                  lang.translate('mb_server.cannot_open_export_link'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(lang.translate('mb_server.cannot_open_export_link'))));
     }
   }
 

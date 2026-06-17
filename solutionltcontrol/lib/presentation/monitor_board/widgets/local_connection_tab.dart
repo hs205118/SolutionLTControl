@@ -263,7 +263,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       _configs.insert(0, config);
       await _saveConfigs();
       setState(() {});
-      _snack(lang.translate('mb.local.connected_to').replaceAll('{name}', config.name));
+      _snack(lang
+          .translate('mb.local.connected_to')
+          .replaceAll('{name}', config.name));
     } else {
       // 新设备，使用MAC作为deviceId创建配置
       final config = _LocalRelayConfig(
@@ -279,7 +281,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       _configs.insert(0, config);
       await _saveConfigs();
       setState(() {});
-      _snack(lang.translate('mb.local.connected_need_start').replaceAll('{name}', deviceShowName));
+      _snack(lang
+          .translate('mb.local.connected_need_start')
+          .replaceAll('{name}', deviceShowName));
     }
   }
 
@@ -302,13 +306,16 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
               children: [
                 TextField(
                   controller: nameCtrl,
-                  decoration: InputDecoration(labelText: lang.translate('mb.local.device_name')),
+                  decoration: InputDecoration(
+                      labelText: lang.translate('mb.local.device_name')),
                   autofocus: true,
                 ),
                 if (config.connectionMac != null) ...[
                   const SizedBox(height: 8),
                   SelectableText(
-                    lang.translate('mb.local.device_id_mac').replaceAll('{mac}', config.connectionMac!),
+                    lang
+                        .translate('mb.local.device_id_mac')
+                        .replaceAll('{mac}', config.connectionMac!),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -372,20 +379,25 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     if (config.syncToServer) {
       try {
         await _api.upsertLocalRelay(
-            hardwareId: config.connectionMac ?? config.id,
-            name: config.name);
+            hardwareId: config.connectionMac ?? config.id, name: config.name);
         config.syncBlocked = false;
         config.syncBlockedReason = null;
+        _snack(lang.translate('mb.local.sync_activate_hint'));
       } catch (e) {
         final errMsg = e.toString();
-        if (errMsg.contains('bound') || errMsg.contains('绑定') || errMsg.contains('冲突')) {
+        if (errMsg.contains('bound') ||
+            errMsg.contains('绑定') ||
+            errMsg.contains('冲突')) {
           // MAC已被其他账号绑定
           config.syncBlocked = true;
-          config.syncBlockedReason = lang.translate('mb.local.device_bound_other');
+          config.syncBlockedReason =
+              lang.translate('mb.local.device_bound_other');
           config.syncToServer = false;
           _snack(config.syncBlockedReason!);
         } else {
-          _snack(lang.translate('mb.local.server_sync_create_failed').replaceAll('{error}', e.toString()));
+          _snack(lang
+              .translate('mb.local.server_sync_create_failed')
+              .replaceAll('{error}', e.toString()));
           config.syncToServer = false;
         }
       }
@@ -410,10 +422,13 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
             children: [
               TextField(
                 controller: nameCtrl,
-                decoration: InputDecoration(labelText: lang.translate('mb.local.config_name')),
+                decoration: InputDecoration(
+                    labelText: lang.translate('mb.local.config_name')),
               ),
               const SizedBox(height: 8),
-              SelectableText(lang.translate('mb.local.unique_id').replaceAll('{id}', config.id)),
+              SelectableText(lang
+                  .translate('mb.local.unique_id')
+                  .replaceAll('{id}', config.id)),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: syncToServer,
@@ -450,8 +465,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     if (syncToServer) {
       try {
         await _api.upsertLocalRelay(hardwareId: config.id, name: name);
+        _snack(lang.translate('mb.local.sync_activate_hint'));
       } catch (e) {
-        _snack(lang.translate('mb.local.server_sync_config_failed').replaceAll('{error}', e.toString()));
+        _snack(lang
+            .translate('mb.local.server_sync_config_failed')
+            .replaceAll('{error}', e.toString()));
         return;
       }
     }
@@ -468,7 +486,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(lang.translate('mb.local.delete_config_title')),
-        content: Text(lang.translate('mb.local.delete_config_content').replaceAll('{name}', config.name)),
+        content: Text(lang
+            .translate('mb.local.delete_config_content')
+            .replaceAll('{name}', config.name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -522,7 +542,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       });
       await _saveConfigs();
     } catch (e) {
-      _snack(lang.translate('mb.local.connect_success_save_failed').replaceAll('{error}', e.toString()));
+      _snack(lang
+          .translate('mb.local.connect_success_save_failed')
+          .replaceAll('{error}', e.toString()));
     }
   }
 
@@ -568,7 +590,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       await _saveConfigs();
     } catch (e) {
       final lang = context.read<DownloadLanguageProvider>();
-      _snack(lang.translate('mb.local.reconnect_or_start_recv_failed').replaceAll('{error}', e.toString()));
+      _snack(lang
+          .translate('mb.local.reconnect_or_start_recv_failed')
+          .replaceAll('{error}', e.toString()));
     }
   }
 
@@ -625,7 +649,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
                 label: Text(lang.translate('refresh')),
               ),
               Text(
-                user.isLoggedIn ? lang.translate('mb.local.logged_in_can_sync') : lang.translate('mb.local.not_logged_in_local_only'),
+                user.isLoggedIn
+                    ? lang.translate('mb.local.logged_in_can_sync')
+                    : lang.translate('mb.local.not_logged_in_local_only'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -638,7 +664,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
                   ? ListView(children: [
                       SizedBox(
                         height: 220,
-                        child: Center(child: Text(lang.translate('mb.local.no_config_create_first'))),
+                        child: Center(
+                            child: Text(lang
+                                .translate('mb.local.no_config_create_first'))),
                       )
                     ])
                   : ListView.separated(
@@ -713,7 +741,8 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
     } catch (e) {
       if (mounted) {
         final lang = context.read<DownloadLanguageProvider>();
-        setState(() => _syncError = '${lang.translate('scan.disconnect_failed_prefix')}$e');
+        setState(() => _syncError =
+            '${lang.translate('scan.disconnect_failed_prefix')}$e');
       }
     }
   }
@@ -739,7 +768,9 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
     } catch (e) {
       if (mounted) {
         final lang = context.read<DownloadLanguageProvider>();
-        setState(() => _syncError = lang.translate('mb.local.reconnect_or_start_recv_failed').replaceAll('{error}', e.toString()));
+        setState(() => _syncError = lang
+            .translate('mb.local.reconnect_or_start_recv_failed')
+            .replaceAll('{error}', e.toString()));
       }
     }
   }
@@ -802,7 +833,8 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
               onResume: () => _resumeReceiving(selectedManager),
             ),
             const SizedBox(height: 16),
-            Text(lang.translate('mb.local.history_chart'), style: Theme.of(context).textTheme.titleMedium),
+            Text(lang.translate('mb.local.history_chart'),
+                style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             SizedBox(
               height: 220,
@@ -812,13 +844,16 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
               ),
             ),
             const SizedBox(height: 16),
-            Text(lang.translate('mb.local.history_records'), style: Theme.of(context).textTheme.titleMedium),
+            Text(lang.translate('mb.local.history_records'),
+                style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             if (widget.config.history.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 32),
                 child: Center(
-                  child: Text(connected ? lang.translate('mb.local.connected_waiting_data') : lang.translate('mb.local.not_connected')),
+                  child: Text(connected
+                      ? lang.translate('mb.local.connected_waiting_data')
+                      : lang.translate('mb.local.not_connected')),
                 ),
               )
             else
@@ -877,13 +912,19 @@ class _ConnectedDeviceCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(manager?.getShowName() ?? lang.translate('mb.local.not_connected'),
+                      Text(
+                          manager?.getShowName() ??
+                              lang.translate('mb.local.not_connected'),
                           style: Theme.of(context).textTheme.titleMedium),
                       const SizedBox(height: 4),
-                      Text('${lang.translate('mb.local.connection_status')}: ${_commStatusText(manager?.status, lang)}'),
-                      Text('${lang.translate('mb.local.recv_status')}: ${_recvStatusText(manager?.recvStatus, lang)}'),
+                      Text(
+                          '${lang.translate('mb.local.connection_status')}: ${_commStatusText(manager?.status, lang)}'),
+                      Text(
+                          '${lang.translate('mb.local.recv_status')}: ${_recvStatusText(manager?.recvStatus, lang)}'),
                       if (manager != null)
-                        Text(lang.translate('mb.local.connection_id').replaceAll('{id}', manager!.connectionId)),
+                        Text(lang
+                            .translate('mb.local.connection_id')
+                            .replaceAll('{id}', manager!.connectionId)),
                     ],
                   ),
                 ),
@@ -896,7 +937,8 @@ class _ConnectedDeviceCard extends StatelessWidget {
                   OutlinedButton.icon(
                     onPressed: onDisconnect,
                     icon: const Icon(Icons.link_off, color: Colors.red),
-                    label: Text(lang.translate('mb.local.disconnect'), style: const TextStyle(color: Colors.red)),
+                    label: Text(lang.translate('mb.local.disconnect'),
+                        style: const TextStyle(color: Colors.red)),
                   )
                 else if (disconnectedByRemote)
                   OutlinedButton.icon(
@@ -1015,7 +1057,11 @@ class _LocalRelayConfigCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          lang.translate('mb.local.collect_device').replaceAll('{name}', manager?.getShowName() ?? config.connectionName ?? '-'),
+                          lang.translate('mb.local.collect_device').replaceAll(
+                              '{name}',
+                              manager?.getShowName() ??
+                                  config.connectionName ??
+                                  '-'),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodySmall,
@@ -1031,8 +1077,14 @@ class _LocalRelayConfigCard extends StatelessWidget {
                       if (value == 'delete') onDelete();
                     },
                     itemBuilder: (context) => [
-                      PopupMenuItem(value: 'edit', child: Text(lang.translate('mb.local.edit_config_menu'))),
-                      PopupMenuItem(value: 'delete', child: Text(lang.translate('mb.local.delete_config_menu'))),
+                      PopupMenuItem(
+                          value: 'edit',
+                          child: Text(
+                              lang.translate('mb.local.edit_config_menu'))),
+                      PopupMenuItem(
+                          value: 'delete',
+                          child: Text(
+                              lang.translate('mb.local.delete_config_menu'))),
                     ],
                   ),
                 ],
@@ -1100,18 +1152,31 @@ class _LocalRelayConfigCard extends StatelessWidget {
               const SizedBox(height: 12),
               _MetricGrid(
                 items: [
-                  _MetricItem(lang.translate('mb.local.realtime_value'), config.lastValue ?? '-', emphasized: true),
-                  _MetricItem(lang.translate('mb.local.packages'), '${config.totalPackets}', emphasized: true),
-                  _MetricItem(lang.translate('mb.local.connection_status'), _commStatusText(manager?.status, lang)),
-                  _MetricItem(lang.translate('mb.local.receiving_label'), config.localReceiving ? lang.translate('recv_status.receiving') : lang.translate('recv_status.paused')),
-                  _MetricItem(lang.translate('mb.local.sync_server_label'), _syncStatusText(config, lang)),
-                  _MetricItem(lang.translate('mb.local.recent'), _formatDateTime(config.lastDataTime),
+                  _MetricItem(lang.translate('mb.local.realtime_value'),
+                      config.lastValue ?? '-',
+                      emphasized: true),
+                  _MetricItem(lang.translate('mb.local.packages'),
+                      '${config.totalPackets}',
+                      emphasized: true),
+                  _MetricItem(lang.translate('mb.local.connection_status'),
+                      _commStatusText(manager?.status, lang)),
+                  _MetricItem(
+                      lang.translate('mb.local.receiving_label'),
+                      config.localReceiving
+                          ? lang.translate('recv_status.receiving')
+                          : lang.translate('recv_status.paused')),
+                  _MetricItem(lang.translate('mb.local.sync_server_label'),
+                      _syncStatusText(config, lang)),
+                  _MetricItem(lang.translate('mb.local.recent'),
+                      _formatDateTime(config.lastDataTime),
                       compact: true),
                 ],
               ),
               const SizedBox(height: 8),
               Text(
-                lang.translate('mb.local.unique_id').replaceAll('{id}', config.id),
+                lang
+                    .translate('mb.local.unique_id')
+                    .replaceAll('{id}', config.id),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -1122,7 +1187,8 @@ class _LocalRelayConfigCard extends StatelessWidget {
   }
 
   /// 构建同步状态指示器（需求1：可视化同步状态）
-  Widget _buildSyncIndicator(_LocalRelayConfig config, DownloadLanguageProvider lang) {
+  Widget _buildSyncIndicator(
+      _LocalRelayConfig config, DownloadLanguageProvider lang) {
     if (config.syncing) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1140,7 +1206,9 @@ class _LocalRelayConfigCard extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              lang.translate('mb.local.syncing_with_count').replaceAll('{count}', '${config.pendingPayloadHex.length}'),
+              lang
+                  .translate('mb.local.syncing_with_count')
+                  .replaceAll('{count}', '${config.pendingPayloadHex.length}'),
               style: const TextStyle(color: Colors.blue, fontSize: 12),
             ),
           ],
@@ -1184,7 +1252,9 @@ class _LocalRelayConfigCard extends StatelessWidget {
                 size: 16, color: Colors.orange),
             const SizedBox(width: 8),
             Text(
-              lang.translate('mb.local.pending_sync_items').replaceAll('{count}', '${config.pendingPayloadHex.length}'),
+              lang
+                  .translate('mb.local.pending_sync_items')
+                  .replaceAll('{count}', '${config.pendingPayloadHex.length}'),
               style: const TextStyle(color: Colors.orange, fontSize: 12),
             ),
           ],
@@ -1212,7 +1282,8 @@ class _LocalRelayConfigCard extends StatelessWidget {
   }
 
   /// 构建蓝牙连接状态图标（需求3：显眼图标）
-  Widget _buildBtStatusIcon(ICommManager manager, DownloadLanguageProvider lang) {
+  Widget _buildBtStatusIcon(
+      ICommManager manager, DownloadLanguageProvider lang) {
     final status = manager.status;
     Color color;
     IconData icon;
@@ -1231,7 +1302,8 @@ class _LocalRelayConfigCard extends StatelessWidget {
         break;
     }
     return Tooltip(
-      message: '${lang.translate('mb.local.bluetooth')}: ${_commStatusText(status, lang)}',
+      message:
+          '${lang.translate('mb.local.bluetooth')}: ${_commStatusText(status, lang)}',
       child: Container(
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
@@ -1275,33 +1347,62 @@ class _LocalRelaySummaryCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(lang.translate('mb.local.realtime_data'), style: Theme.of(context).textTheme.titleMedium),
+            Text(lang.translate('mb.local.realtime_data'),
+                style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             _MetricGrid(
               items: [
-                _MetricItem(lang.translate('mb.local.current_value'), config.lastValue ?? '-', emphasized: true),
-                _MetricItem(lang.translate('mb.local.total_packets'), '${config.totalPackets}', emphasized: true),
-                _MetricItem(lang.translate('mb.local.online_status'), connected ? lang.translate('mb.local.online') : lang.translate('mb.local.offline')),
-                _MetricItem(lang.translate('mb.local.receiving_status'), receiving ? lang.translate('recv_status.receiving') : lang.translate('recv_status.paused')),
-                _MetricItem(lang.translate('mb.local.sync_server_label'), _syncStatusText(config, lang)),
-                _MetricItem(lang.translate('mb.local.pending_sync_count'), '$pendingCount'),
-                _MetricItem(lang.translate('mb.local.last_data_time'), _formatDateTime(config.lastDataTime),
+                _MetricItem(lang.translate('mb.local.current_value'),
+                    config.lastValue ?? '-',
+                    emphasized: true),
+                _MetricItem(lang.translate('mb.local.total_packets'),
+                    '${config.totalPackets}',
+                    emphasized: true),
+                _MetricItem(
+                    lang.translate('mb.local.online_status'),
+                    connected
+                        ? lang.translate('mb.local.online')
+                        : lang.translate('mb.local.offline')),
+                _MetricItem(
+                    lang.translate('mb.local.receiving_status'),
+                    receiving
+                        ? lang.translate('recv_status.receiving')
+                        : lang.translate('recv_status.paused')),
+                _MetricItem(lang.translate('mb.local.sync_server_label'),
+                    _syncStatusText(config, lang)),
+                _MetricItem(lang.translate('mb.local.pending_sync_count'),
+                    '$pendingCount'),
+                _MetricItem(lang.translate('mb.local.last_data_time'),
+                    _formatDateTime(config.lastDataTime),
                     compact: true),
-                _MetricItem(lang.translate('mb.local.current_collect_device'), selectedName ?? lang.translate('mb.local.not_selected')),
+                _MetricItem(lang.translate('mb.local.current_collect_device'),
+                    selectedName ?? lang.translate('mb.local.not_selected')),
               ],
             ),
             const SizedBox(height: 8),
-            Text(lang.translate('mb.local.local_config_id').replaceAll('{id}', config.id)),
+            Text(lang
+                .translate('mb.local.local_config_id')
+                .replaceAll('{id}', config.id)),
             if (config.syncToServer && syncing)
-              Text(lang.translate('mb.local.sync_status_syncing'), style: const TextStyle(color: Colors.blue)),
+              Text(lang.translate('mb.local.sync_status_syncing'),
+                  style: const TextStyle(color: Colors.blue)),
             if (config.syncToServer && !syncing && pendingCount > 0)
-              Text(lang.translate('mb.local.pending_sync_count_label').replaceAll('{count}', '$pendingCount'), style: const TextStyle(color: Colors.orange)),
+              Text(
+                  lang
+                      .translate('mb.local.pending_sync_count_label')
+                      .replaceAll('{count}', '$pendingCount'),
+                  style: const TextStyle(color: Colors.orange)),
             if (config.syncToServer && !canSync)
-              Text(lang.translate('mb.local.not_logged_no_submit'), style: const TextStyle(color: Colors.orange)),
+              Text(lang.translate('mb.local.not_logged_no_submit'),
+                  style: const TextStyle(color: Colors.orange)),
             if (syncError != null)
               Text(syncError!, style: const TextStyle(color: Colors.red)),
             if (config.lastSyncError != null && syncError == null)
-              Text(lang.translate('mb.local.sync_error').replaceAll('{error}', config.lastSyncError ?? ''), style: const TextStyle(color: Colors.red, fontSize: 11)),
+              Text(
+                  lang
+                      .translate('mb.local.sync_error')
+                      .replaceAll('{error}', config.lastSyncError ?? ''),
+                  style: const TextStyle(color: Colors.red, fontSize: 11)),
           ],
         ),
       ),
@@ -1320,16 +1421,22 @@ class _LocalRelayConfig {
   String? connectionId;
   String? connectionName;
   bool localReceiving;
+
   /// 设备名称是否已由用户手动配置
   bool nameConfigured;
+
   /// 是否正在执行服务器同步（用于UI状态指示）
   bool syncing;
+
   /// 最后一次同步失败的错误信息
   String? lastSyncError;
+
   /// 同步被服务器阻止（如MAC已被其他账号绑定）
   bool syncBlocked;
+
   /// 同步被阻止的原因说明
   String? syncBlockedReason;
+
   /// 蓝牙连接时使用的设备MAC地址（作为设备唯一标识）
   String? connectionMac;
   final List<_LocalRelayPacket> history;
@@ -1371,10 +1478,10 @@ class _LocalRelayConfig {
       connectionName: map['connectionName']?.toString(),
       localReceiving:
           map['localReceiving'] == 1 || map['localReceiving'] == true,
-      nameConfigured:
-          map['nameConfigured'] == 1 || map['nameConfigured'] == true || map['nameConfigured'] == null,
-      syncBlocked:
-          map['syncBlocked'] == 1 || map['syncBlocked'] == true,
+      nameConfigured: map['nameConfigured'] == 1 ||
+          map['nameConfigured'] == true ||
+          map['nameConfigured'] == null,
+      syncBlocked: map['syncBlocked'] == 1 || map['syncBlocked'] == true,
       syncBlockedReason: map['syncBlockedReason']?.toString(),
       connectionMac: map['connectionMac']?.toString(),
     );
@@ -1659,7 +1766,8 @@ String _formatDateTime(DateTime? value) {
       '${twoDigits(local.hour)}:${twoDigits(local.minute)}:${twoDigits(local.second)}';
 }
 
-String _recvStatusText(CommDataRecvStatus? status, DownloadLanguageProvider lang) {
+String _recvStatusText(
+    CommDataRecvStatus? status, DownloadLanguageProvider lang) {
   return switch (status) {
     CommDataRecvStatus.recving => lang.translate('recv_status.receiving'),
     CommDataRecvStatus.stopped => lang.translate('recv_status.paused'),
@@ -1671,19 +1779,25 @@ String _recvStatusText(CommDataRecvStatus? status, DownloadLanguageProvider lang
 String _commStatusText(CommStatus? status, DownloadLanguageProvider lang) {
   return switch (status) {
     CommStatus.connected => lang.translate('status.connected'),
-    CommStatus.disconnectByRemote => lang.translate('status.disconnected_by_remote'),
-    CommStatus.disconnectedAfterConnected => lang.translate('status.disconnected'),
+    CommStatus.disconnectByRemote =>
+      lang.translate('status.disconnected_by_remote'),
+    CommStatus.disconnectedAfterConnected =>
+      lang.translate('status.disconnected'),
     _ => lang.translate('mb.local.not_connected'),
   };
 }
 
 /// 获取同步服务器状态的文字描述
-String _syncStatusText(_LocalRelayConfig config, DownloadLanguageProvider lang) {
+String _syncStatusText(
+    _LocalRelayConfig config, DownloadLanguageProvider lang) {
   if (!config.syncToServer) return lang.translate('mb.local.stop_recv_status');
   if (config.syncing) return lang.translate('mb.local.syncing');
-  if (config.lastSyncError != null) return lang.translate('mb.local.sync_failed');
+  if (config.lastSyncError != null)
+    return lang.translate('mb.local.sync_failed');
   if (config.pendingPayloadHex.isNotEmpty) {
-    return lang.translate('mb.local.pending_sync').replaceAll('{count}', '${config.pendingPayloadHex.length}');
+    return lang
+        .translate('mb.local.pending_sync')
+        .replaceAll('{count}', '${config.pendingPayloadHex.length}');
   }
   return lang.translate('mb.local.synced');
 }

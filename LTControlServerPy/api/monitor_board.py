@@ -9,6 +9,8 @@ from extensions import db
 from gateway_ingest.parser import parse_measurement
 from gateway_ingest.parser import parse_payload_hex
 from membership.service import (
+    FREE_ACTIVATION_DAYS,
+    can_apply_free_activation,
     extend_device_membership,
     get_device_membership,
     is_activation_code_enabled,
@@ -256,6 +258,7 @@ def activate():
     device, err = resolve_device_for_user(g.jwt_user_id, business_device_id)
     if err:
         return jsonify(Success=False, Message=err), 403
+    membership = get_device_membership(device.id)
     if is_activation_code_enabled():
         if not card_code:
             return jsonify(Success=False, Message='请输入激活码'), 400
@@ -275,7 +278,18 @@ def activate():
         card.used_at = datetime.now(timezone.utc)
         extend_device_membership(device.id, g.jwt_user_id, duration_days, 'card', ref_card_id=card.id)
     else:
-        extend_device_membership(device.id, g.jwt_user_id, 365, 'free', note='mobile monitor board free activation')
+        if card_code:
+            return jsonify(Success=False, Message='当前未启用激活码，不需要输入激活码'), 400
+        allowed, reason = can_apply_free_activation(membership)
+        if not allowed:
+            return jsonify(Success=False, Message=reason), 400
+        extend_device_membership(
+            device.id,
+            g.jwt_user_id,
+            FREE_ACTIVATION_DAYS,
+            'free_grant',
+            note='Free activation via monitor board API',
+        )
     db.session.commit()
     return jsonify(Success=True, Message='设备已激活')
 
@@ -318,7 +332,7 @@ def bind_relay():
         can_download=True,
     ))
     db.session.commit()
-    return jsonify(Success=True, Message='设备已绑定')
+    return jsonify(Success=True, Message='设备已绑定，请激活该设备后再接收数据')
 
 
 def _ensure_local_relay_device(user_id: int, hardware_id: str, name: str):
@@ -396,7 +410,7 @@ def upsert_local_relay():
     if err:
         return jsonify(Success=False, Message=err), 400
     db.session.commit()
-    return jsonify(Success=True, Message='本地连接配置已同步', Data={
+    return jsonify(Success=True, Message='本地连接配置已同步，请激活该设备后再接收数据', Data={
         'DeviceId': device.id,
         'BusinessDeviceId': device.business_device_id,
         'HardwareId': device.hardware_id,

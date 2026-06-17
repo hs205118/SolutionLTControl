@@ -612,7 +612,7 @@ namespace LTControl.Views.Dashboard
             try
             {
                 var msg = await _api.BindRelayAsync(serverUrl, token, hardwareId, name);
-                Message.Show(msg);
+                Message.Show($"{msg}\n请在该设备上执行“激活设备”后再接收数据。");
                 await ReloadAsync();
             }
             catch (Exception ex)

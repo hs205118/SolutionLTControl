@@ -2,7 +2,7 @@
 {% block page_title %}<span>会员中心</span>{% endblock %}
 
 {% block content %}
-<!-- 修改时间：2026-05-31  修改原因：将卡密激活、扫码支付、记录查询统一并入左侧菜单后台 -->
+<!-- 修改时间：2026-06-17  修改原因：会员激活仅保留卡密方式，移除微信/支付宝支付激活入口 -->
 <div class="row g-3">
   <div class="col-12">
     <div id="alertBox" class="alert d-none" role="alert"></div>
@@ -25,7 +25,7 @@
     <div class="card h-100">
       <div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-2">
-          <h5 class="card-title mb-0"><i class="bi bi-box-seam me-2"></i>套餐与扫码支付</h5>
+          <h5 class="card-title mb-0"><i class="bi bi-box-seam me-2"></i>激活卡类别</h5>
           <button class="btn btn-sm btn-outline-secondary" onclick="loadPlans()"><i class="bi bi-arrow-clockwise"></i></button>
         </div>
         <div class="table-responsive mb-3" style="max-height: 260px;">
@@ -35,7 +35,7 @@
                 <th>套餐</th>
                 <th>价格</th>
                 <th>时长</th>
-                <th style="width:170px;">操作</th>
+                <th>说明</th>
               </tr>
             </thead>
             <tbody id="planTableBody">
@@ -44,25 +44,7 @@
           </table>
         </div>
 
-        <div id="payPanel" class="border rounded p-3 d-none">
-          <div class="row g-3">
-            <div class="col-md-4 text-center">
-              <img id="payQrImg" alt="支付二维码" style="width:170px;height:170px;border:1px solid #dee2e6;border-radius:8px;object-fit:contain;" />
-            </div>
-            <div class="col-md-8">
-              <div class="mb-2 small text-muted">订单号：<span id="payOrderNo" class="text-dark"></span></div>
-              <div class="mb-2 small text-muted">渠道：<span id="payChannel" class="text-dark"></span></div>
-              <label class="form-label small">支付链接</label>
-              <input id="payUrl" type="text" class="form-control form-control-sm mb-2" readonly>
-              <div class="d-flex gap-2 flex-wrap">
-                <button class="btn btn-sm btn-primary" onclick="copyPayUrl()">复制链接</button>
-                <button class="btn btn-sm btn-success" onclick="checkOrderStatus(true)">我已支付，检查状态</button>
-                <button class="btn btn-sm btn-danger" onclick="mockPay()">测试 Mock 支付</button>
-              </div>
-              <div class="mt-2 small text-muted">支付后系统每 4 秒自动轮询一次，成功后自动停止。</div>
-            </div>
-          </div>
-        </div>
+        <div class="text-muted small">请联系管理员获取卡密后激活。</div>
       </div>
     </div>
   </div>
@@ -104,8 +86,6 @@
 <script>
 // 修改时间：2026-05-31  修改原因：复用现有 JWT 接口能力，同时保持页面集成在左侧菜单后台中
 const SESSION_JWT = {{ session_jwt|tojson }};
-let currentOrderNo = '';
-let pollingTimer = null;
 
 function escHtml(v) {
   if (v === null || v === undefined) return '-';
@@ -163,123 +143,13 @@ function loadPlans() {
           '<td>' + escHtml(p.Name || '-') + '</td>' +
           '<td>¥ ' + Number(p.PriceYuan || p.AmountYuan || 0).toFixed(2) + '</td>' +
           '<td>' + escHtml(p.DurationLabel || ((p.DurationDays || 0) + ' day(s)')) + '</td>' +
-          '<td>' +
-            '<button class="btn btn-sm btn-success me-1" onclick="createOrder(' + Number(p.Id) + ',\'wechat\')">微信</button>' +
-            '<button class="btn btn-sm btn-primary" onclick="createOrder(' + Number(p.Id) + ',\'alipay\')">支付宝</button>' +
-          '</td>' +
+          '<td class="text-muted small">请使用卡密激活</td>' +
         '</tr>';
       }).join('');
     })
     .catch(() => {
       document.getElementById('planTableBody').innerHTML = '<tr><td colspan="4" class="text-center text-danger py-3">网络异常</td></tr>';
     });
-}
-
-function createOrder(categoryId, channel) {
-  const body = {
-    CategoryId: Number(categoryId),
-    Channel: channel,
-    Subject: '会员充值'
-  };
-  apiFetch('/api/billing/createOrder', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  })
-    .then(r => r.json())
-    .then(d => {
-      if (!d.Success) {
-        showAlert(d.Message || '创建订单失败', true);
-        return;
-      }
-      const data = d.Data || {};
-      const payData = data.PayData || {};
-      const url = payData.code_url || payData.qr_code || payData.pay_url || payData.qrCode || '';
-      currentOrderNo = data.OrderNo || '';
-      if (!url || !currentOrderNo) {
-        showAlert('订单创建成功但缺少支付链接', true);
-        return;
-      }
-
-      document.getElementById('payPanel').classList.remove('d-none');
-      document.getElementById('payOrderNo').textContent = currentOrderNo;
-      document.getElementById('payChannel').textContent = channel === 'wechat' ? '微信支付' : '支付宝支付';
-      document.getElementById('payUrl').value = url;
-      document.getElementById('payQrImg').src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(url);
-      showAlert('订单创建成功，请扫码支付');
-
-      if (pollingTimer) {
-        clearInterval(pollingTimer);
-      }
-      pollingTimer = setInterval(function() {
-        checkOrderStatus(false);
-      }, 4000);
-    })
-    .catch(() => {
-      showAlert('创建订单失败：网络异常', true);
-    });
-}
-
-function copyPayUrl() {
-  const text = document.getElementById('payUrl').value.trim();
-  if (!text) {
-    showAlert('暂无支付链接', true);
-    return;
-  }
-  navigator.clipboard.writeText(text)
-    .then(() => showAlert('支付链接已复制'))
-    .catch(() => showAlert('复制失败，请手动复制', true));
-}
-
-function checkOrderStatus(showTip) {
-  if (!currentOrderNo) {
-    if (showTip) showAlert('请先创建订单', true);
-    return;
-  }
-  apiFetch('/api/billing/orderStatus?OrderNo=' + encodeURIComponent(currentOrderNo))
-    .then(r => r.json())
-    .then(d => {
-      if (!d.Success) {
-        if (showTip) showAlert(d.Message || '查询订单状态失败', true);
-        return;
-      }
-      const s = (d.Data || {}).Status || '';
-      if (s === 'paid') {
-        if (pollingTimer) {
-          clearInterval(pollingTimer);
-          pollingTimer = null;
-        }
-        showAlert('支付成功，会员已自动激活');
-        loadRecords();
-      } else if (showTip) {
-        showAlert('订单状态：' + s);
-      }
-    })
-    .catch(() => {
-      if (showTip) showAlert('查询订单状态失败：网络异常', true);
-    });
-}
-
-function mockPay() {
-  if (!currentOrderNo) {
-    showAlert('请先创建订单', true);
-    return;
-  }
-  apiFetch('/api/billing/mockPaid', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ OrderNo: currentOrderNo })
-  })
-    .then(r => r.json())
-    .then(d => {
-      if (!d.Success) {
-        showAlert(d.Message || 'Mock 支付失败', true);
-        return;
-      }
-      showAlert('Mock 支付成功');
-      checkOrderStatus(false);
-    })
-    .catch(() => showAlert('Mock 支付失败：网络异常', true));
 }
 
 function activateCard() {
