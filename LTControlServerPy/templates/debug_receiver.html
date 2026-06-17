@@ -17,20 +17,20 @@
   .msg-table { table-layout: fixed; }
   .msg-table th { position: sticky; top: 0; background: #f8f9fa; z-index: 1; }
   .msg-table th:nth-child(1) { width: 95px; }
-  .msg-table th:nth-child(2) { width: 140px; }
-  .msg-table th:nth-child(3) { width: 150px; }
-  .msg-table th:nth-child(4) { width: auto; }
-  .msg-table th:nth-child(5) { width: 80px; }
+  .msg-table th:nth-child(2) { width: 70px; }
+  .msg-table th:nth-child(3) { width: 80px; }
+  .msg-table th:nth-child(4) { width: 34%; }
+  .msg-table th:nth-child(5) { width: auto; }
   .msg-table th:nth-child(6) { width: 130px; }
-  .msg-table td { vertical-align: middle; word-break: break-all; }
+  .msg-table th:nth-child(7) { width: 130px; }
+  .msg-table td { vertical-align: top; word-break: break-all; }
   #msgContainer { max-height: calc(100vh - 260px); overflow-y: auto; border: 1px solid #dee2e6; border-radius: 6px; }
   .paused-overlay { position: absolute; top: 4px; right: 10px; z-index: 10; }
   .empty-state { padding: 60px 20px; text-align: center; color: #9ca3af; }
   .empty-state i { font-size: 3rem; display: block; margin-bottom: 12px; }
   .info-banner { background: #f0f4ff; border: 1px solid #c7d2fe; padding: 10px 16px; border-radius: 6px; margin-bottom: 14px; font-size: .82rem; }
   .info-banner code { background: #e0e7ff; padding: 2px 6px; border-radius: 3px; font-size: .78rem; }
-  .checksum-ok { color: #22c55e; }
-  .checksum-err { color: #ef4444; }
+  .raw-text-cell { white-space: pre-wrap; max-height: 90px; overflow: auto; color: #334155; }
 </style>
 {% endblock %}
 
@@ -54,9 +54,12 @@
 
 <div class="info-banner">
   <i class="bi bi-info-circle-fill text-primary me-1"></i>
-  <strong data-zh="API 地址:" data-en="API URL:">API 地址:</strong>
+  <strong data-zh="HTTP 地址:" data-en="HTTP URL:">HTTP 地址:</strong>
   <code>{{ request.host_url }}api/debugReceiver/upload</code>
-  &nbsp;&nbsp;<span class="text-muted" data-zh="硬件DTU将数据 POST 到此地址即可，格式与 relay_ingest 兼容" data-en="Hardware DTU POSTs data here, format compatible with relay_ingest">硬件DTU将数据 POST 到此地址即可，格式与 relay_ingest 兼容</span>
+  &nbsp;&nbsp;
+  <strong data-zh="TCP 地址:" data-en="TCP:">TCP 地址:</strong>
+  <code>{{ request.host.split(':')[0] }}:{{ config.get('DEBUG_RECEIVER_TCP_PORT', 5002) }}</code>
+  &nbsp;&nbsp;<span class="text-muted" data-zh="接收调试只展示原始数据，不校验、不解析、不入库" data-en="Debug receiver displays raw data only, without validation, parsing, or storage into business tables">接收调试只展示原始数据，不校验、不解析、不入库</span>
 </div>
 
 <div class="position-relative">
@@ -67,16 +70,17 @@
     <div class="empty-state" id="emptyState">
       <i class="bi bi-inbox"></i>
       <p class="mb-1" data-zh="等待硬件设备发送数据..." data-en="Waiting for hardware device data...">等待硬件设备发送数据...</p>
-      <small class="text-muted" data-zh="将 DTU 配置为 POST 到上方 API 地址即可" data-en="Configure DTU to POST to the API URL above">将 DTU 配置为 POST 到上方 API 地址即可</small>
+      <small class="text-muted" data-zh="通过 HTTP 或 TCP 发送任意数据，页面会显示原始内容" data-en="Send any data via HTTP or TCP; this page shows the raw content">通过 HTTP 或 TCP 发送任意数据，页面会显示原始内容</small>
     </div>
     <table class="table table-sm table-hover msg-table mb-0 d-none" id="msgTable">
       <thead>
         <tr>
           <th data-zh="时间" data-en="Time">时间</th>
-          <th data-zh="硬件ID" data-en="Hardware ID">硬件ID</th>
-          <th data-zh="载荷(HEX)" data-en="Payload(HEX)">载荷(HEX)</th>
-          <th data-zh="解析值" data-en="Parsed Value">解析值</th>
-          <th data-zh="校验" data-en="Checksum">校验</th>
+          <th data-zh="来源" data-en="Source">来源</th>
+          <th data-zh="字节" data-en="Bytes">字节</th>
+          <th data-zh="原始HEX" data-en="Raw HEX">原始HEX</th>
+          <th data-zh="文本预览" data-en="Text Preview">文本预览</th>
+          <th data-zh="类型" data-en="Type">类型</th>
           <th data-zh="来源IP" data-en="Source IP">来源IP</th>
         </tr>
       </thead>
@@ -175,27 +179,19 @@ function appendRow(msg) {
   msgCount++;
   msgCountEl.textContent = msgCount;
 
-  const parsed = msg.parsed;
-  const checksumHtml = parsed
-    ? (parsed.checksumValid
-      ? '<span class="checksum-ok"><i class="bi bi-check-circle-fill"></i></span>'
-      : '<span class="checksum-err"><i class="bi bi-x-circle-fill"></i> 错误</span>')
-    : '<span class="text-muted">-</span>';
-
-  const valueHtml = parsed
-    ? '<span class="val-badge text-primary">' + escapeHtml(parsed.displayValue) + '</span>'
-      + ' <small class="text-muted">DC=' + parsed.deviceCode + ' UC=' + parsed.unitCode + '</small>'
-    : '<span class="text-muted">解析失败</span>';
-
   const timeStr = formatTime(msg.receivedAt);
+  const rawHex = (msg.rawHex || msg.payloadHex || '').toUpperCase();
+  const rawText = msg.rawText || '';
+  const rawLength = msg.rawLength ?? Math.floor(rawHex.length / 2);
   const row = document.createElement('tr');
   row.className = 'msg-row new-row';
   row.innerHTML =
     '<td><small>' + escapeHtml(timeStr) + '</small></td>'
-    + '<td><code>' + escapeHtml(msg.hardwareId) + '</code></td>'
-    + '<td class="payload-mono">' + escapeHtml(msg.payloadHex.toUpperCase()) + '</td>'
-    + '<td>' + valueHtml + '</td>'
-    + '<td>' + checksumHtml + '</td>'
+    + '<td><span class="badge bg-' + (msg.source === 'TCP' ? 'success' : 'primary') + '">' + escapeHtml(msg.source || 'HTTP') + '</span></td>'
+    + '<td><strong>' + escapeHtml(String(rawLength)) + '</strong></td>'
+    + '<td class="payload-mono">' + escapeHtml(rawHex) + '</td>'
+    + '<td><div class="raw-text-cell">' + escapeHtml(rawText) + '</div></td>'
+    + '<td><small class="text-muted">' + escapeHtml(msg.contentType || '-') + '</small></td>'
     + '<td><small class="text-muted">' + escapeHtml(msg.clientIp) + '</small></td>';
 
   msgBody.insertBefore(row, msgBody.firstChild);
@@ -239,11 +235,16 @@ async function clearMessages() {
     const resp = await fetch('/api/debugReceiver/messages', { method: 'DELETE' });
     const data = await resp.json();
     if (data.Success) {
+      if (eventSource) {
+        eventSource.close();
+        eventSource = null;
+      }
       msgBody.innerHTML = '';
       msgCount = 0;
       msgCountEl.textContent = '0';
       emptyState.classList.remove('d-none');
       msgTable.classList.add('d-none');
+      connectSSE();
     }
   } catch (e) {
     alert('清空失败: ' + e.message);

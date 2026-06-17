@@ -266,7 +266,8 @@ class _RelaySimulatorPageState extends State<RelaySimulatorPage> {
                 final messenger = ScaffoldMessenger.of(context);
                 await _saveState();
                 if (mounted) {
-                  messenger.showSnackBar(const SnackBar(content: Text('配置已保存')));
+                  messenger
+                      .showSnackBar(const SnackBar(content: Text('配置已保存')));
                 }
               },
               icon: const Icon(Icons.save_outlined),
@@ -922,13 +923,14 @@ class _TcpRelayTabState extends State<TcpRelayTab> {
 
   bool _loading = true;
   bool _saving = false;
+  bool _normalizingHost = false;
   Timer? _saveDebounce;
 
   @override
   void initState() {
     super.initState();
     _loadState();
-    _hostController.addListener(_scheduleSave);
+    _hostController.addListener(_handleTcpHostChanged);
     _portController.addListener(_scheduleSave);
   }
 
@@ -949,11 +951,17 @@ class _TcpRelayTabState extends State<TcpRelayTab> {
     if (raw != null && raw.isNotEmpty) {
       try {
         final data = jsonDecode(raw) as Map<String, dynamic>;
-        _hostController.text = ((data['host'] as String?)?.trim() ?? '').isNotEmpty
-                ? data['host'] as String
+        final savedHost = (data['host'] as String?)?.trim() ?? '';
+        final normalizedHost = _normalizeTcpHost(savedHost);
+        final inferredPort = _extractTcpPort(savedHost);
+        final savedPort = data['port'] as int?;
+        _hostController.text = normalizedHost.isNotEmpty
+            ? normalizedHost
+            : savedHost.isNotEmpty
+                ? savedHost
                 : _defaultHost;
         _portController.text =
-            (data['port'] as int? ?? _defaultPort).toString();
+            (inferredPort ?? savedPort ?? _defaultPort).toString();
         _devices.addAll(
           (data['devices'] as List<dynamic>? ?? [])
               .whereType<Map<String, dynamic>>()
@@ -976,7 +984,7 @@ class _TcpRelayTabState extends State<TcpRelayTab> {
     await prefs.setString(
       _prefsKey,
       jsonEncode({
-        'host': _hostController.text.trim(),
+        'host': _normalizeTcpHost(_hostController.text),
         'port': int.tryParse(_portController.text.trim()) ?? _defaultPort,
         'devices': _devices.map((e) => e.toJson()).toList(),
       }),
@@ -987,6 +995,12 @@ class _TcpRelayTabState extends State<TcpRelayTab> {
   void _scheduleSave() {
     _saveDebounce?.cancel();
     _saveDebounce = Timer(const Duration(milliseconds: 350), _saveState);
+  }
+
+  void _handleTcpHostChanged() {
+    if (_normalizingHost) return;
+    _applyNormalizedTcpEndpoint();
+    _scheduleSave();
   }
 
   void _appendLog(String message) {
@@ -1001,6 +1015,100 @@ class _TcpRelayTabState extends State<TcpRelayTab> {
 
   void _refreshUi() {
     if (mounted) setState(() {});
+  }
+
+  String _normalizeTcpHost(String input) {
+    var value = input.trim();
+    if (value.isEmpty) return value;
+
+    final parsed = Uri.tryParse(value);
+    if (parsed != null && parsed.hasScheme && parsed.host.isNotEmpty) {
+      return parsed.host;
+    }
+
+    value = value.replaceFirst(RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://'), '');
+    final slashIndex = value.indexOf('/');
+    if (slashIndex >= 0) {
+      value = value.substring(0, slashIndex);
+    }
+    final atIndex = value.lastIndexOf('@');
+    if (atIndex >= 0) {
+      value = value.substring(atIndex + 1);
+    }
+    if (value.startsWith('[')) {
+      final end = value.indexOf(']');
+      if (end > 0) {
+        return value.substring(1, end);
+      }
+    }
+    final colonCount = ':'.allMatches(value).length;
+    if (colonCount == 1) {
+      value = value.split(':').first;
+    }
+    return value.trim();
+  }
+
+  int? _extractTcpPort(String input) {
+    final value = input.trim();
+    if (value.isEmpty) return null;
+
+    final parsed = Uri.tryParse(value);
+    if (parsed != null &&
+        parsed.hasScheme &&
+        parsed.hasPort &&
+        parsed.port > 0 &&
+        parsed.port <= 65535) {
+      return parsed.port;
+    }
+
+    var hostPort =
+        value.replaceFirst(RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://'), '');
+    final slashIndex = hostPort.indexOf('/');
+    if (slashIndex >= 0) {
+      hostPort = hostPort.substring(0, slashIndex);
+    }
+    final atIndex = hostPort.lastIndexOf('@');
+    if (atIndex >= 0) {
+      hostPort = hostPort.substring(atIndex + 1);
+    }
+    if (hostPort.startsWith('[')) {
+      final end = hostPort.indexOf(']');
+      if (end > 0 && hostPort.length > end + 2 && hostPort[end + 1] == ':') {
+        final port = int.tryParse(hostPort.substring(end + 2));
+        if (port != null && port > 0 && port <= 65535) return port;
+      }
+      return null;
+    }
+    if (':'.allMatches(hostPort).length == 1) {
+      final port = int.tryParse(hostPort.split(':').last);
+      if (port != null && port > 0 && port <= 65535) return port;
+    }
+    return null;
+  }
+
+  void _applyNormalizedTcpEndpoint() {
+    final rawHost = _hostController.text;
+    final normalizedHost = _normalizeTcpHost(rawHost);
+    final inferredPort = _extractTcpPort(rawHost);
+    if (normalizedHost.isEmpty ||
+        (normalizedHost == rawHost.trim() && inferredPort == null)) {
+      return;
+    }
+
+    _normalizingHost = true;
+    try {
+      if (normalizedHost != rawHost.trim()) {
+        _hostController.value = TextEditingValue(
+          text: normalizedHost,
+          selection: TextSelection.collapsed(offset: normalizedHost.length),
+        );
+      }
+      if (inferredPort != null) {
+        _portController.text = inferredPort.toString();
+      }
+    } finally {
+      _normalizingHost = false;
+    }
   }
 
   void _addDevice() {
@@ -1030,7 +1138,9 @@ class _TcpRelayTabState extends State<TcpRelayTab> {
   Future<void> _sendOnce(TcpDeviceConfig device) async {
     if (device.sending) return;
 
-    final host = _hostController.text.trim();
+    _applyNormalizedTcpEndpoint();
+    final rawHost = _hostController.text.trim();
+    final host = _normalizeTcpHost(rawHost);
     final portText = _portController.text.trim();
     final imei = device.imeiController.text.trim();
     if (host.isEmpty || portText.isEmpty || imei.isEmpty) {
@@ -1058,6 +1168,9 @@ class _TcpRelayTabState extends State<TcpRelayTab> {
 
     Socket? sock;
     try {
+      if (host != rawHost) {
+        _appendLog('TCP 地址已自动转换：$rawHost -> $host');
+      }
       sock = await Socket.connect(
         host,
         port,
@@ -1190,8 +1303,7 @@ class _TcpServerPanel extends StatelessWidget {
                 child: TextField(
                   controller: hostController,
                   decoration: const InputDecoration(
-                      labelText: '服务器 IP/域名',
-                      prefixIcon: Icon(Icons.computer)),
+                      labelText: '服务器 IP/域名', prefixIcon: Icon(Icons.computer)),
                   keyboardType: TextInputType.url,
                   onChanged: (_) => onChanged(),
                 ),
@@ -1446,8 +1558,8 @@ class _TcpDeviceCard extends StatelessWidget {
                 ),
                 SizedBox(
                     width: 78,
-                    child: Text(
-                        '${device.intervalSeconds.toStringAsFixed(1)} 秒')),
+                    child:
+                        Text('${device.intervalSeconds.toStringAsFixed(1)} 秒')),
               ],
             ),
             Container(
@@ -1470,8 +1582,8 @@ class _TcpDeviceCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     '值=${device.displayValue}  已发=${device.sent}  错误=${device.errors}',
-                    style: const TextStyle(
-                        color: Color(0xffcbd5e1), fontSize: 12),
+                    style:
+                        const TextStyle(color: Color(0xffcbd5e1), fontSize: 12),
                   ),
                   if (device.lastPayload.isNotEmpty)
                     Text(
@@ -1499,8 +1611,7 @@ class _TcpDeviceCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: FilledButton.icon(
-                    onPressed:
-                        device.sending ? null : () => onSendOnce(device),
+                    onPressed: device.sending ? null : () => onSendOnce(device),
                     icon: const Icon(Icons.send),
                     label: Text(device.sending ? '发送中' : '发送一帧'),
                   ),
@@ -1509,8 +1620,7 @@ class _TcpDeviceCard extends StatelessWidget {
                 Expanded(
                   child: FilledButton.tonalIcon(
                     onPressed: () => onToggleAuto(device),
-                    icon:
-                        Icon(device.running ? Icons.stop : Icons.play_arrow),
+                    icon: Icon(device.running ? Icons.stop : Icons.play_arrow),
                     label: Text(device.running ? '停止' : '启动'),
                   ),
                 ),

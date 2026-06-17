@@ -85,6 +85,14 @@ def create_app(test_config=None):
             host=app.config.get('RELAY_TCP_HOST', '0.0.0.0'),
             port=app.config['RELAY_TCP_PORT'],
         )
+    # 修改时间：2026-06-17  修改原因：启动程序调试→接收调试 TCP 监听服务（默认 5002）
+    if app.config.get('DEBUG_RECEIVER_TCP_PORT'):
+        from api.debug_receiver import start_debug_tcp_receiver_server
+        start_debug_tcp_receiver_server(
+            app,
+            host=app.config.get('DEBUG_RECEIVER_TCP_HOST', '0.0.0.0'),
+            port=app.config['DEBUG_RECEIVER_TCP_PORT'],
+        )
 
     return app
 
