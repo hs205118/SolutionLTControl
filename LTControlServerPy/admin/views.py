@@ -544,7 +544,7 @@ def _safe_run_log_path(file_name: str):
     safe_name = os.path.basename(file_name or '')
     if not safe_name or safe_name != file_name:
         return None
-    if not (safe_name == 'server.log' or safe_name.startswith('server.log.')):
+    if not re.match(r'^[A-Za-z0-9_.-]+\.log(\.[A-Za-z0-9_.-]+)?$', safe_name):
         return None
     file_path = os.path.abspath(os.path.join(_run_log_dir(), safe_name))
     log_dir = os.path.abspath(_run_log_dir())
@@ -555,6 +555,41 @@ def _safe_run_log_path(file_name: str):
 
 def _format_file_time(ts: float) -> str:
     return datetime.fromtimestamp(ts).strftime('%Y-%m-%d %H:%M:%S')
+
+
+def _list_run_log_files():
+    log_dir = _run_log_dir()
+    files = []
+    if os.path.isdir(log_dir):
+        for file_name in os.listdir(log_dir):
+            file_path = _safe_run_log_path(file_name)
+            if not file_path or not os.path.isfile(file_path):
+                continue
+            stat = os.stat(file_path)
+            files.append({
+                'file_name': file_name,
+                'file_size': stat.st_size,
+                'modified_time': _format_file_time(stat.st_mtime),
+                'modified_timestamp': stat.st_mtime,
+            })
+    files.sort(key=lambda item: item['modified_timestamp'], reverse=True)
+    return files
+
+
+def _delete_run_log_files(file_names):
+    deleted = []
+    failed = []
+    for file_name in file_names:
+        file_path = _safe_run_log_path(file_name)
+        if not file_path or not os.path.isfile(file_path):
+            failed.append({'file_name': file_name, 'msg': '文件不存在'})
+            continue
+        try:
+            os.remove(file_path)
+            deleted.append(file_name)
+        except OSError as exc:
+            failed.append({'file_name': file_name, 'msg': str(exc)})
+    return deleted, failed
 
 @admin_bp.route('/error_logs')
 @login_required
@@ -660,20 +695,27 @@ def api_run_log_list():
         return denied
 
     log_dir = _run_log_dir()
-    files = []
-    if os.path.isdir(log_dir):
-        for file_name in os.listdir(log_dir):
-            file_path = _safe_run_log_path(file_name)
-            if not file_path or not os.path.isfile(file_path):
-                continue
-            stat = os.stat(file_path)
-            files.append({
-                'file_name': file_name,
-                'file_size': stat.st_size,
-                'modified_time': _format_file_time(stat.st_mtime),
-            })
-    files.sort(key=lambda item: item['modified_time'], reverse=True)
-    return jsonify(flag=True, data=files, log_dir=log_dir)
+    page = max(request.args.get('page', 1, type=int) or 1, 1)
+    per_page = request.args.get('per_page', 20, type=int) or 20
+    per_page = min(max(per_page, 1), 100)
+    files = _list_run_log_files()
+    total = len(files)
+    pages = (total + per_page - 1) // per_page if total else 0
+    if pages and page > pages:
+        page = pages
+    start = (page - 1) * per_page
+    items = files[start:start + per_page]
+    for item in items:
+        item.pop('modified_timestamp', None)
+    return jsonify(
+        flag=True,
+        data=items,
+        total=total,
+        pages=pages,
+        page=page,
+        per_page=per_page,
+        log_dir=log_dir,
+    )
 
 
 @admin_bp.route('/api/admin/run_logs/<path:file_name>/download')
@@ -693,6 +735,58 @@ def api_run_log_download(file_name):
         file_name,
     )
     return send_file(file_path, as_attachment=True, download_name=file_name)
+
+
+@admin_bp.route('/api/admin/run_logs/<path:file_name>/delete', methods=['POST'])
+@login_required
+def api_run_log_delete(file_name):
+    denied = _admin_required_response(json_response=True)
+    if denied:
+        return denied
+
+    deleted, failed = _delete_run_log_files([file_name])
+    if not deleted:
+        status = 404 if failed and failed[0].get('msg') == '文件不存在' else 400
+        return jsonify(flag=False, msg=failed[0]['msg'] if failed else '删除失败', failed=failed), status
+    current_app.logger.info(
+        'run log deleted admin_user_id=%s login_name=%s file_name=%s',
+        current_user.id,
+        current_user.login_name,
+        file_name,
+    )
+    return jsonify(flag=True, msg='删除成功', deleted=deleted, failed=failed)
+
+
+@admin_bp.route('/api/admin/run_logs/batch_delete', methods=['POST'])
+@login_required
+def api_run_log_batch_delete():
+    denied = _admin_required_response(json_response=True)
+    if denied:
+        return denied
+
+    data = request.get_json(silent=True) or {}
+    file_names = data.get('file_names') or []
+    if not isinstance(file_names, list):
+        return jsonify(flag=False, msg='参数错误'), 400
+    file_names = list(dict.fromkeys(str(name).strip() for name in file_names if str(name).strip()))
+    if not file_names:
+        return jsonify(flag=False, msg='请选择要删除的日志文件'), 400
+
+    deleted, failed = _delete_run_log_files(file_names)
+    if deleted:
+        current_app.logger.info(
+            'run logs batch deleted admin_user_id=%s login_name=%s count=%s files=%s',
+            current_user.id,
+            current_user.login_name,
+            len(deleted),
+            ','.join(deleted),
+        )
+    return jsonify(
+        flag=bool(deleted) and not failed,
+        msg='删除完成' if deleted else '删除失败',
+        deleted=deleted,
+        failed=failed,
+    ), (200 if deleted else 400)
 
 
 # ─── User Data - Collection Records ──────────────────────────

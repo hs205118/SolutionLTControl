@@ -9,10 +9,20 @@
                 <div class="text-muted small" data-zh="用于排查绑定设备失败、接口异常、数据库迁移等问题。" data-en="Use these logs to diagnose binding failures, API exceptions, and database migration issues.">用于排查绑定设备失败、接口异常、数据库迁移等问题。</div>
                 <div class="text-muted small mt-1">Log Dir: <code id="logDir">-</code></div>
             </div>
-            <button class="btn btn-outline-secondary btn-sm" onclick="loadList()"><i class="bi bi-arrow-clockwise"></i> <span data-zh="刷新" data-en="Refresh">刷新</span></button>
+            <div class="d-flex align-items-center gap-2">
+                <select id="perPageSelect" class="form-select form-select-sm" style="width: 96px;" onchange="changePerPage()">
+                    <option value="10">10 / 页</option>
+                    <option value="20" selected>20 / 页</option>
+                    <option value="50">50 / 页</option>
+                    <option value="100">100 / 页</option>
+                </select>
+                <button class="btn btn-outline-danger btn-sm" onclick="deleteSelected()"><i class="bi bi-trash3"></i> <span data-zh="批量删除" data-en="Batch Delete">批量删除</span></button>
+                <button class="btn btn-outline-secondary btn-sm" onclick="loadList()"><i class="bi bi-arrow-clockwise"></i> <span data-zh="刷新" data-en="Refresh">刷新</span></button>
+            </div>
         </div>
         <table class="table table-hover table-sm align-middle">
             <thead><tr>
+                <th style="width: 36px;"><input class="form-check-input" type="checkbox" id="selectAll" onchange="toggleSelectAll(this.checked)"></th>
                 <th data-zh="文件名" data-en="File Name">文件名</th>
                 <th data-zh="大小" data-en="Size">大小</th>
                 <th data-zh="更新时间" data-en="Modified Time">更新时间</th>
@@ -22,6 +32,16 @@
             <tbody id="tableBody"></tbody>
         </table>
         <div id="emptyTip" class="text-muted small d-none" data-zh="暂无运行日志文件。" data-en="No runtime log files found.">暂无运行日志文件。</div>
+        <div class="d-flex justify-content-between align-items-center mt-3">
+            <div class="text-muted small">
+                <span data-zh="共" data-en="Total">共</span> <span id="totalCount">0</span> <span data-zh="个文件" data-en="files">个文件</span>
+            </div>
+            <div class="btn-group btn-group-sm">
+                <button class="btn btn-outline-secondary" id="prevPageBtn" onclick="changePage(currentPage - 1)"><i class="bi bi-chevron-left"></i></button>
+                <button class="btn btn-outline-secondary disabled"><span id="pageInfo">1 / 1</span></button>
+                <button class="btn btn-outline-secondary" id="nextPageBtn" onclick="changePage(currentPage + 1)"><i class="bi bi-chevron-right"></i></button>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -32,7 +52,15 @@
 {% endblock %}
 {% block extra_js %}
 <script>
+let currentPage = 1;
+let totalPages = 0;
+let currentItems = [];
+
 function getLang() { return localStorage.getItem('adminLang') || 'zh'; }
+function t(zh, en) { return getLang() === 'en' ? en : zh; }
+function escapeHtml(v) {
+    return String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
 function formatSize(b) {
     if (b < 1024) return b + ' B';
     if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
@@ -41,28 +69,96 @@ function formatSize(b) {
 function descriptionFor(fileName) {
     const lang = getLang();
     if (fileName === 'server.log') return lang === 'en' ? 'Current runtime log' : '当前运行日志';
+    if (fileName.endsWith('.log')) return lang === 'en' ? 'Current log' : '当前日志';
     return lang === 'en' ? 'Rotated backup log' : '轮转备份日志';
 }
+function selectedFileNames() {
+    return Array.from(document.querySelectorAll('.log-select:checked')).map(el => el.value);
+}
+function toggleSelectAll(checked) {
+    document.querySelectorAll('.log-select').forEach(el => { el.checked = checked; });
+}
+function updateSelectAllState() {
+    const selectAll = document.getElementById('selectAll');
+    const boxes = Array.from(document.querySelectorAll('.log-select'));
+    const checkedCount = boxes.filter(el => el.checked).length;
+    selectAll.checked = boxes.length > 0 && checkedCount === boxes.length;
+    selectAll.indeterminate = checkedCount > 0 && checkedCount < boxes.length;
+}
+function changePage(page) {
+    if (page < 1 || (totalPages && page > totalPages)) return;
+    currentPage = page;
+    loadList();
+}
+function changePerPage() {
+    currentPage = 1;
+    loadList();
+}
 function loadList() {
-    fetch('/api/admin/run_logs')
+    const perPage = document.getElementById('perPageSelect').value;
+    fetch(`/api/admin/run_logs?page=${currentPage}&per_page=${perPage}`)
     .then(r => r.json())
     .then(d => {
         if (!d.flag) { alert(d.msg || 'load failed'); return; }
         document.getElementById('logDir').textContent = d.log_dir || '-';
         const tbody = document.getElementById('tableBody');
         const emptyTip = document.getElementById('emptyTip');
+        currentItems = d.data || [];
+        currentPage = d.page || 1;
+        totalPages = d.pages || 0;
         tbody.innerHTML = '';
-        emptyTip.classList.toggle('d-none', d.data.length > 0);
-        d.data.forEach(e => {
+        document.getElementById('selectAll').checked = false;
+        document.getElementById('selectAll').indeterminate = false;
+        emptyTip.classList.toggle('d-none', currentItems.length > 0);
+        currentItems.forEach(e => {
+            const fileName = escapeHtml(e.file_name);
+            const fileNameAttr = escapeHtml(e.file_name);
             tbody.innerHTML += `<tr>
-                <td><code>${e.file_name}</code></td>
+                <td><input class="form-check-input log-select" type="checkbox" value="${fileNameAttr}" onchange="updateSelectAllState()"></td>
+                <td><code>${fileName}</code></td>
                 <td>${formatSize(e.file_size)}</td>
-                <td>${e.modified_time}</td>
-                <td>${descriptionFor(e.file_name)}</td>
-                <td><a class="btn btn-outline-primary btn-sm" href="/api/admin/run_logs/${encodeURIComponent(e.file_name)}/download"><i class="bi bi-download"></i> <span data-zh="下载" data-en="Download">下载</span></a></td>
+                <td>${escapeHtml(e.modified_time)}</td>
+                <td>${escapeHtml(descriptionFor(e.file_name))}</td>
+                <td>
+                    <div class="btn-group btn-group-sm">
+                        <a class="btn btn-outline-primary" href="/api/admin/run_logs/${encodeURIComponent(e.file_name)}/download"><i class="bi bi-download"></i> <span data-zh="下载" data-en="Download">下载</span></a>
+                        <button class="btn btn-outline-danger" onclick="deleteOne('${encodeURIComponent(e.file_name)}', '${fileNameAttr}')"><i class="bi bi-trash3"></i> <span data-zh="删除" data-en="Delete">删除</span></button>
+                    </div>
+                </td>
             </tr>`;
         });
+        document.getElementById('totalCount').textContent = d.total || 0;
+        document.getElementById('pageInfo').textContent = `${currentPage} / ${totalPages || 1}`;
+        document.getElementById('prevPageBtn').disabled = currentPage <= 1;
+        document.getElementById('nextPageBtn').disabled = !totalPages || currentPage >= totalPages;
         if (typeof applyLang === 'function') applyLang(getLang());
+    });
+}
+function deleteOne(encodedFileName, fileName) {
+    if (!confirm(t(`确定删除 ${fileName} 吗？`, `Delete ${fileName}?`))) return;
+    fetch(`/api/admin/run_logs/${encodedFileName}/delete`, { method: 'POST' })
+    .then(r => r.json().then(d => ({ ok: r.ok, data: d })))
+    .then(({ ok, data }) => {
+        if (!ok || !data.flag) { alert(data.msg || t('删除失败', 'Delete failed')); return; }
+        loadList();
+    });
+}
+function deleteSelected() {
+    const fileNames = selectedFileNames();
+    if (!fileNames.length) { alert(t('请选择要删除的日志文件', 'Select log files to delete')); return; }
+    if (!confirm(t(`确定删除选中的 ${fileNames.length} 个日志文件吗？`, `Delete ${fileNames.length} selected log file(s)?`))) return;
+    fetch('/api/admin/run_logs/batch_delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file_names: fileNames })
+    })
+    .then(r => r.json().then(d => ({ ok: r.ok, data: d })))
+    .then(({ ok, data }) => {
+        if (!ok && !data.deleted?.length) { alert(data.msg || t('删除失败', 'Delete failed')); return; }
+        if (data.failed && data.failed.length) {
+            alert(t(`已删除 ${data.deleted.length} 个，${data.failed.length} 个失败`, `Deleted ${data.deleted.length}, ${data.failed.length} failed`));
+        }
+        loadList();
     });
 }
 loadList();
