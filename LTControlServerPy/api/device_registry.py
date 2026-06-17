@@ -5,6 +5,7 @@ from extensions import db
 from models.device import Device, DeviceBinding, DeviceShareInvitation, DeviceStreamMeta
 from models.user import User
 from i18n import device_message
+from membership.service import revoke_stale_auto_bind_grants
 from utils import jwt_required
 
 device_registry_bp = Blueprint('device_registry', __name__)
@@ -200,6 +201,7 @@ def create_manual_device():
         )
         db.session.add(binding)
         db.session.add(stream_meta)
+        revoke_stale_auto_bind_grants(device.id)
         db.session.commit()
         current_app.logger.info(
             'createManualDevice success user_id=%s device_id=%s business_device_id=%s stream_id=%s',
@@ -337,6 +339,7 @@ def bind_relay():
                     can_download=True,
                 )
             )
+        revoke_stale_auto_bind_grants(device.id)
         db.session.commit()
         current_app.logger.info(
             'bindRelay success user_id=%s hardware_id=%s device_id=%s business_device_id=%s existed_binding=%s',
@@ -490,6 +493,7 @@ def sync_local_device():
         )
         db.session.add(binding)
         db.session.add(stream_meta)
+        revoke_stale_auto_bind_grants(device.id)
         db.session.commit()
         current_app.logger.info(
             'syncLocalDevice success created user_id=%s local_device_id=%s device_id=%s business_device_id=%s stream_id=%s',

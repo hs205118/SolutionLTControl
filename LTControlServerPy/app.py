@@ -329,6 +329,13 @@ def _migrate_schema(app, strict=False):
             db.session.commit()
             app.logger.info(f'Schema migrated: encrypted {changed} payment secret fields')
 
+        # 修改时间：2026-06-17  修改原因：撤销旧版“绑定设备自动赠送一年”的历史激活状态，恢复必须手动点击激活
+        from membership.service import revoke_stale_auto_bind_grants
+        revoked = revoke_stale_auto_bind_grants()
+        if revoked:
+            db.session.commit()
+            app.logger.info(f'Schema migrated: revoked {revoked} auto bind activation grants')
+
     except Exception as exc:
         app.logger.warning(f'Schema migration warning: {exc}')
         if strict:
