@@ -20,6 +20,9 @@ class Config:
     # 修改时间：2026-06-16  修改原因：新增 TCP 中转设备接入端口配置
     RELAY_TCP_PORT = int(os.getenv('RELAY_TCP_PORT', '5001'))
     RELAY_TCP_HOST = os.getenv('RELAY_TCP_HOST', '0.0.0.0')
+    # 修改时间：2026-06-17  修改原因：新增接收调试 TCP 监听端口，独立于正式 TCP 入库端口
+    DEBUG_RECEIVER_TCP_PORT = int(os.getenv('DEBUG_RECEIVER_TCP_PORT', '5002'))
+    DEBUG_RECEIVER_TCP_HOST = os.getenv('DEBUG_RECEIVER_TCP_HOST', '0.0.0.0')
     DASHBOARD_BASE_URL = os.getenv('DASHBOARD_BASE_URL', '/api/dashboard/board')
     # 修改时间：2026-05-31  修改原因：增加卡密防暴力与支付回调安全控制配置
     CARD_ACTIVATE_FAIL_LIMIT = int(os.getenv('CARD_ACTIVATE_FAIL_LIMIT', '15'))

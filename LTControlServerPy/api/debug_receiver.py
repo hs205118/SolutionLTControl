@@ -1,18 +1,19 @@
 """
 程序调试 — 接收调试 API
-支持 HTTP POST 接收硬件 DTU (银尔达) 发送的 LT 协议帧数据，
-并通过 SSE 实时推送到管理后台页面。
-接口格式兼容 relay_ingest，硬件只需将 URL 改为 /api/debugReceiver/upload 即可。
+支持 HTTP/TCP 接收硬件或模拟器发送的原始数据，并通过 SSE 实时推送到管理后台页面。
+该调试接口不校验、不解析、不入库，只用于判断服务器是否收到数据以及收到的原始内容。
 
 修改时间：2026-06-16
 修改原因：新增程序调试→接收调试功能，支持硬件设备数据实时接收与展示
 """
+from __future__ import annotations
+
+import os
 import queue
+import socket
 import threading
 import json
 import time
-import hashlib
-import hmac
 from datetime import datetime, timezone
 
 from flask import Blueprint, request, jsonify, Response, current_app
@@ -23,44 +24,78 @@ debug_receiver_bp = Blueprint('debug_receiver', __name__)
 _debug_max_messages = 500
 _debug_messages: list[dict] = []
 _debug_messages_lock = threading.Lock()
+_debug_store_lock = threading.Lock()
 
 # SSE 客户端队列注册表
 _debug_clients: list[queue.Queue] = []
 _debug_clients_lock = threading.Lock()
 
+_debug_tcp_state: dict = {
+    'running': False,
+    'server_socket': None,
+    'server_thread': None,
+    'active_connections': 0,
+    'host': None,
+    'port': None,
+    'start_time': None,
+}
 
-def _parse_lt_frame(payload_hex: str) -> dict | None:
-    """解析 11 字节 LT 协议帧，返回可读字段；解析失败返回 None"""
+
+def _get_app_config(app=None) -> dict:
+    if app is not None:
+        return app.config
     try:
-        raw = bytes.fromhex(payload_hex)
-    except (ValueError, TypeError):
-        return None
-    if len(raw) < 11 or raw[0] != 0x10 or raw[1] != 0x08:
-        return None
-    device_code = raw[2]
-    unit_code = raw[3]
-    digits = [raw[4], raw[5], raw[6], raw[7], raw[8]]
-    value = digits[0] * 10000 + digits[1] * 1000 + digits[2] * 100 + digits[3] * 10 + digits[4]
-    flag = raw[9]
-    decimal_places = flag % 5
-    negative = flag >= 5
-    sign = '-' if negative else ''
-    divisor = 10 ** decimal_places
-    display_value = f'{sign}{value / divisor:.{decimal_places}f}'
+        return current_app.config
+    except RuntimeError:
+        return {}
 
-    # Verify checksum
-    checksum_calc = sum(raw[1:10]) & 0xff
-    checksum_ok = raw[10] == checksum_calc
 
-    return {
-        'deviceCode': device_code,
-        'unitCode': unit_code,
-        'integerValue': value,
-        'decimalPlaces': decimal_places,
-        'negative': negative,
-        'displayValue': display_value,
-        'checksumValid': checksum_ok,
-    }
+def _message_store_path(app=None) -> str:
+    config = _get_app_config(app)
+    base_dir = config.get('BASE_DIR') or os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+    log_dir = os.path.join(base_dir, 'logs')
+    os.makedirs(log_dir, exist_ok=True)
+    return os.path.join(log_dir, 'debug_receiver_messages.jsonl')
+
+
+def _read_stored_messages(after_id: int = 0, limit: int = 200, app=None) -> list[dict]:
+    path = _message_store_path(app)
+    if not os.path.exists(path):
+        return []
+    rows: list[dict] = []
+    with _debug_store_lock:
+        with open(path, 'r', encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    msg = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if int(msg.get('id') or 0) > after_id:
+                    rows.append(msg)
+    return rows[-limit:]
+
+
+def _append_stored_message(message: dict, app=None) -> None:
+    path = _message_store_path(app)
+    with _debug_store_lock:
+        with open(path, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(message, ensure_ascii=False) + '\n')
+
+
+def _clear_stored_messages(app=None) -> None:
+    path = _message_store_path(app)
+    with _debug_store_lock:
+        with open(path, 'w', encoding='utf-8'):
+            pass
+
+
+def _safe_text(raw: bytes) -> str:
+    if not raw:
+        return ''
+    return raw.decode('utf-8', errors='replace')
 
 
 def _broadcast_to_sse_clients(message: dict) -> None:
@@ -79,65 +114,80 @@ def _broadcast_to_sse_clients(message: dict) -> None:
                 pass
 
 
+def _remember_and_broadcast(message: dict, app=None) -> None:
+    """保存接收记录并推送到页面。"""
+    with _debug_messages_lock:
+        _debug_messages.append(message)
+        if len(_debug_messages) > _debug_max_messages:
+            del _debug_messages[:-_debug_max_messages]
+    _append_stored_message(message, app)
+    _broadcast_to_sse_clients(message)
+
+
+def _make_debug_message(
+    *,
+    raw_bytes: bytes,
+    client_ip: str,
+    content_type: str,
+    user_agent: str,
+    source: str,
+    hardware_id: str = '',
+) -> dict:
+    received_at = datetime.now(timezone.utc).isoformat()
+    raw_hex = raw_bytes.hex()
+    raw_text = _safe_text(raw_bytes)
+    return {
+        'id': int(time.time() * 1000000),
+        'receivedAt': received_at,
+        'hardwareId': hardware_id,
+        'payloadHex': raw_hex,
+        'rawHex': raw_hex,
+        'rawText': raw_text,
+        'rawLength': len(raw_bytes),
+        'clientIp': client_ip,
+        'contentType': content_type,
+        'userAgent': user_agent,
+        'source': source,
+        'parsed': None,
+    }
+
+
 # ── API 路由 ────────────────────────────────────────────────────────────────
 
 @debug_receiver_bp.route('/upload', methods=['POST'])
 def upload():
     """
-    接收硬件设备上传的 LT 协议帧数据。
-    请求格式（JSON）：
-        HardwareId   - 硬件标识
-        PayloadHex   - 11 字节 LT 帧的十六进制字符串
-        Timestamp    - ISO 8601 UTC 时间戳 (可选签名校验)
-        Signature    - HMAC-SHA256(timestamp.payload, shared_secret) (可选)
+    接收硬件设备上传的原始 HTTP 数据。
+    调试接口不校验、不解析、不入库，只记录请求 body 的原始内容。
     """
+    raw_body = request.get_data(cache=True) or b''
     data = request.get_json(silent=True) or {}
-    hardware_id = (data.get('HardwareId') or '').strip()
-    payload_hex = (data.get('PayloadHex') or '').strip()
-
-    if not hardware_id or not payload_hex:
-        return jsonify(Success=False, Message='HardwareId and PayloadHex are required'), 400
-
-    # 记录接收时间
-    received_at = datetime.now(timezone.utc).isoformat()
-
-    # 获取客户端 IP 和来源信息
+    hardware_id = ''
+    if isinstance(data, dict):
+        hardware_id = str(data.get('HardwareId') or data.get('hardwareId') or '').strip()
     client_ip = request.headers.get('X-Forwarded-For', request.remote_addr) or 'unknown'
     content_type = request.headers.get('Content-Type', 'unknown')
     user_agent = request.headers.get('User-Agent', 'unknown')
 
-    # 解析帧
-    parsed = _parse_lt_frame(payload_hex)
-
-    message = {
-        'id': int(time.time() * 1000000),  # 微秒级 ID
-        'receivedAt': received_at,
-        'hardwareId': hardware_id,
-        'payloadHex': payload_hex,
-        'clientIp': client_ip,
-        'contentType': content_type,
-        'userAgent': user_agent,
-        'parsed': parsed,
-    }
-
-    # 存入消息列表
-    with _debug_messages_lock:
-        _debug_messages.append(message)
-        if len(_debug_messages) > _debug_max_messages:
-            _debug_messages = _debug_messages[-_debug_max_messages:]
-
-    # 广播到 SSE 客户端
-    _broadcast_to_sse_clients(message)
+    message = _make_debug_message(
+        raw_bytes=raw_body,
+        client_ip=client_ip,
+        content_type=content_type,
+        user_agent=user_agent,
+        source='HTTP',
+        hardware_id=hardware_id,
+    )
+    _remember_and_broadcast(message)
 
     current_app.logger.info(
-        'debug_receiver: hardware_id=%s payload=%s parsed=%s client_ip=%s',
-        hardware_id, payload_hex,
-        json.dumps(parsed, ensure_ascii=False) if parsed else 'parse_failed',
+        'debug_receiver: source=HTTP bytes=%s hex=%s client_ip=%s',
+        message['rawLength'],
+        message['rawHex'],
         client_ip,
     )
 
     return jsonify(Success=True, Message='Received',
-                   Data={'parsed': parsed, 'receivedAt': received_at})
+                   Data={'receivedAt': message['receivedAt'], 'rawLength': message['rawLength']})
 
 
 @debug_receiver_bp.route('/messages', methods=['GET'])
@@ -151,10 +201,7 @@ def messages():
     after_id = request.args.get('afterId', type=int, default=0)
     limit = request.args.get('limit', type=int, default=200)
 
-    with _debug_messages_lock:
-        result = [m for m in _debug_messages if m['id'] > after_id]
-        result = result[-limit:]
-
+    result = _read_stored_messages(after_id=after_id, limit=limit)
     return jsonify(Success=True, Data=result, Count=len(result))
 
 
@@ -164,8 +211,22 @@ def clear_messages():
     with _debug_messages_lock:
         count = len(_debug_messages)
         _debug_messages.clear()
+    stored_count = len(_read_stored_messages(limit=_debug_max_messages))
+    _clear_stored_messages()
     current_app.logger.info('debug_receiver: cleared %d messages', count)
-    return jsonify(Success=True, Message=f'Cleared {count} messages')
+    return jsonify(Success=True, Message=f'Cleared {max(count, stored_count)} messages')
+
+
+@debug_receiver_bp.route('/tcpStatus', methods=['GET'])
+def tcp_status():
+    """返回接收调试 TCP 监听状态。"""
+    return jsonify(Success=True, Data={
+        'running': _debug_tcp_state['running'],
+        'host': _debug_tcp_state['host'],
+        'port': _debug_tcp_state['port'],
+        'activeConnections': _debug_tcp_state['active_connections'],
+        'startTime': _debug_tcp_state['start_time'],
+    })
 
 
 @debug_receiver_bp.route('/stream')
@@ -182,8 +243,7 @@ def stream():
 
         try:
             # 首先发送已有的最近消息
-            with _debug_messages_lock:
-                recent = list(_debug_messages[-50:])  # 最近 50 条
+            recent = _read_stored_messages(limit=50)
 
             for msg in recent:
                 yield f'data: {json.dumps(msg, ensure_ascii=False)}\n\n'
@@ -223,3 +283,113 @@ def stream():
             'Access-Control-Allow-Origin': '*',
         },
     )
+
+
+def _handle_debug_tcp_client(conn: socket.socket, addr: tuple, app) -> None:
+    log = app.logger
+    conn.settimeout(30.0)
+    log.info('debug_receiver_tcp: connection established addr=%s', addr)
+
+    def _record_chunk(chunk: bytes) -> None:
+        message = _make_debug_message(
+            raw_bytes=chunk,
+            client_ip=addr[0],
+            content_type='tcp/raw',
+            user_agent=f'tcp:{addr[0]}:{addr[1]}',
+            source='TCP',
+        )
+        _remember_and_broadcast(message, app)
+        log.info(
+            'debug_receiver_tcp: bytes=%s hex=%s addr=%s',
+            message['rawLength'],
+            message['rawHex'],
+            addr,
+        )
+
+    try:
+        while True:
+            try:
+                chunk = conn.recv(4096)
+            except socket.timeout:
+                log.info('debug_receiver_tcp: connection timeout addr=%s', addr)
+                break
+            except ConnectionResetError:
+                log.info('debug_receiver_tcp: connection reset addr=%s', addr)
+                break
+
+            if not chunk:
+                break
+
+            _record_chunk(chunk)
+    except Exception as e:
+        log.exception('debug_receiver_tcp: connection error addr=%s error=%s', addr, e)
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+        _debug_tcp_state['active_connections'] = max(0, _debug_tcp_state['active_connections'] - 1)
+        log.info(
+            'debug_receiver_tcp: connection closed addr=%s active=%s',
+            addr,
+            _debug_tcp_state['active_connections'],
+        )
+
+
+def start_debug_tcp_receiver_server(app, host: str = '0.0.0.0', port: int = 5002) -> None:
+    """启动程序调试→接收调试 TCP 监听服务。"""
+    if _debug_tcp_state['running']:
+        app.logger.warning('debug_receiver_tcp: server is already running')
+        return
+
+    try:
+        server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        server_socket.bind((host, port))
+        server_socket.listen(64)
+        server_socket.settimeout(1.0)
+    except OSError as e:
+        app.logger.error('debug_receiver_tcp: failed to bind %s:%s: %s', host, port, e)
+        return
+
+    _debug_tcp_state.update({
+        'running': True,
+        'server_socket': server_socket,
+        'host': host,
+        'port': port,
+        'start_time': datetime.now(timezone.utc).isoformat(),
+    })
+
+    def _accept_loop() -> None:
+        app.logger.info('debug_receiver_tcp: server started on %s:%s', host, port)
+        while _debug_tcp_state['running']:
+            try:
+                conn, addr = server_socket.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                if _debug_tcp_state['running']:
+                    app.logger.exception('debug_receiver_tcp: accept error')
+                break
+
+            _debug_tcp_state['active_connections'] += 1
+            threading.Thread(
+                target=_handle_debug_tcp_client,
+                args=(conn, addr, app),
+                daemon=True,
+                name=f'debug-tcp-{addr}',
+            ).start()
+
+        try:
+            server_socket.close()
+        except Exception:
+            pass
+        app.logger.info('debug_receiver_tcp: server stopped')
+
+    server_thread = threading.Thread(
+        target=_accept_loop,
+        daemon=True,
+        name='debug-tcp-accept',
+    )
+    server_thread.start()
+    _debug_tcp_state['server_thread'] = server_thread

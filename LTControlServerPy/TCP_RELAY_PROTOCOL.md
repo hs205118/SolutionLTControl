@@ -245,12 +245,18 @@ IMEI 不一致时：
 # TCP 中转设备接入端口
 RELAY_TCP_PORT = int(os.getenv('RELAY_TCP_PORT', '5001'))
 RELAY_TCP_HOST = os.getenv('RELAY_TCP_HOST', '0.0.0.0')
+
+# 程序调试 → 接收调试 TCP 端口（只展示，不入库）
+DEBUG_RECEIVER_TCP_PORT = int(os.getenv('DEBUG_RECEIVER_TCP_PORT', '5002'))
+DEBUG_RECEIVER_TCP_HOST = os.getenv('DEBUG_RECEIVER_TCP_HOST', '0.0.0.0')
 ```
 
 环境变量配置（`.env` 文件或系统环境变量）：
 ```
 RELAY_TCP_HOST=0.0.0.0
 RELAY_TCP_PORT=5001
+DEBUG_RECEIVER_TCP_HOST=0.0.0.0
+DEBUG_RECEIVER_TCP_PORT=5002
 ```
 
 ### 6.2 模拟器端
@@ -275,7 +281,18 @@ RELAY_TCP_PORT=5001
 6. 配置测量参数
 7. 点击 "发送一帧" 测试单次发送，或点击 "启动" 开始自动发送
 
-### 7.2 预期行为
+### 7.2 使用接收调试 TCP 端口
+
+管理后台进入 **程序调试 → 接收调试**，页面会显示：
+
+- HTTP 调试地址：`/api/debugReceiver/upload`
+- TCP 调试地址：`服务器域名:5002`（默认）
+
+TCP 调试端口只展示收到的原始数据（HEX、文本预览、字节数），不检查帧头、不检查校验和、不解析 IMEI、不检查注册/激活状态，也不写入正式测量数据。它适合先判断公网端口和 TCP 链路是否能收到数据，以及收到的原始内容是什么。确认无误后，再把模拟器或硬件切换到正式端口 `5001` 做入库测试。
+
+注意：原始 TCP 连接的服务器地址必须填写纯域名或 IP，例如 `meterhelper.cn`，不能填写 `https://meterhelper.cn`。新版 `relay_simulator` 会自动把带协议的 URL 转换为纯主机名。
+
+### 7.3 预期行为
 
 | 场景 | 预期服务器行为 | 预期模拟器显示 |
 |------|---------------|---------------|
@@ -285,7 +302,7 @@ RELAY_TCP_PORT=5001
 | 数据库写入失败 | 返回 `0xAA 0xFF` | "错误: 其他错误(数据库写入失败等)" |
 | 服务器不可达 | 连接超时 | "连接失败" |
 
-### 7.3 查看日志
+### 7.4 查看日志
 
 - **服务器日志**：`LTControlServerPy/logs/server.log`
 - **IMEI 警告日志**：`LTControlServerPy/logs/imei_warning.log`
