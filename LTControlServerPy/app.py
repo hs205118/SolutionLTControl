@@ -4,6 +4,7 @@ from werkzeug.exceptions import HTTPException
 from config import Config
 from extensions import db, login_manager
 from logging_config import setup_logging
+from gateway_ingest.tcp_server import start_tcp_relay_server, setup_imei_warning_logger, tcp_server_state
 
 
 def create_app(test_config=None):
@@ -75,6 +76,16 @@ def create_app(test_config=None):
         _seed_data(app)
 
     app.logger.info('=== Meter Helper Server ready ===')
+
+    # 修改时间：2026-06-16  修改原因：启动 TCP 中转设备接入服务和 IMEI 警告日志
+    setup_imei_warning_logger(app)
+    if app.config.get('RELAY_TCP_PORT'):
+        start_tcp_relay_server(
+            app,
+            host=app.config.get('RELAY_TCP_HOST', '0.0.0.0'),
+            port=app.config['RELAY_TCP_PORT'],
+        )
+
     return app
 
 

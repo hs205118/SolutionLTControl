@@ -17,6 +17,9 @@ class Config:
     JWT_AUDIENCE = os.getenv('JWT_AUDIENCE', 'LTControlServerUsers')
     JWT_EXPIRY_MINUTES = int(os.getenv('JWT_EXPIRY_MINUTES', '60'))
     RELAY_SHARED_SECRET = os.getenv('RELAY_SHARED_SECRET', 'replace-this-relay-secret')
+    # 修改时间：2026-06-16  修改原因：新增 TCP 中转设备接入端口配置
+    RELAY_TCP_PORT = int(os.getenv('RELAY_TCP_PORT', '5001'))
+    RELAY_TCP_HOST = os.getenv('RELAY_TCP_HOST', '0.0.0.0')
     DASHBOARD_BASE_URL = os.getenv('DASHBOARD_BASE_URL', '/api/dashboard/board')
     # 修改时间：2026-05-31  修改原因：增加卡密防暴力与支付回调安全控制配置
     CARD_ACTIVATE_FAIL_LIMIT = int(os.getenv('CARD_ACTIVATE_FAIL_LIMIT', '15'))
