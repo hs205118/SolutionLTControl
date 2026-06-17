@@ -16,6 +16,7 @@ from membership.service import (
     is_activation_code_enabled,
     membership_status_payload,
     resolve_device_for_user,
+    revoke_stale_auto_bind_grants,
 )
 from models.device import Device, DeviceBinding, DeviceShareInvitation, DeviceStreamMeta, RelayIngressRecord
 from models.membership import ActivationCard
@@ -331,6 +332,7 @@ def bind_relay():
         can_delete=False,
         can_download=True,
     ))
+    revoke_stale_auto_bind_grants(device.id)
     db.session.commit()
     return jsonify(Success=True, Message='设备已绑定，请激活该设备后再接收数据')
 
@@ -362,6 +364,7 @@ def _ensure_local_relay_device(user_id: int, hardware_id: str, name: str):
                 can_delete=False,
                 can_download=True,
             ))
+        revoke_stale_auto_bind_grants(device.id)
         if name and device.name != name:
             device.name = name
             device.update_date_time = datetime.now(timezone.utc)
@@ -393,6 +396,7 @@ def _ensure_local_relay_device(user_id: int, hardware_id: str, name: str):
         can_delete=False,
         can_download=True,
     ))
+    revoke_stale_auto_bind_grants(device.id)
     return device, None
 
 

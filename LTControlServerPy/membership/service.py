@@ -13,6 +13,7 @@ from models.membership import DeviceMembership, MembershipRecord
 FREE_ACTIVATION_DAYS = 365
 REAPPLY_THRESHOLD_DAYS = 30
 ACTIVATION_SETTINGS_CATEGORY = 'activation_settings'
+AUTO_BIND_GRANT_NOTE = 'Auto-granted on device bind'
 
 
 def _utc_now() -> datetime:
@@ -41,6 +42,67 @@ def get_device_membership(device_id: int) -> Optional[DeviceMembership]:
     return DeviceMembership.query.filter_by(device_id=device_id, is_deleted=False).first()
 
 
+def _inactive_status_payload() -> dict:
+    return {
+        'IsActive': False,
+        'EverActivated': False,
+        'ExpireAt': None,
+        'DaysRemaining': 0,
+        'CanRequestFreeActivation': True,
+    }
+
+
+def _is_auto_bind_grant_record(record: MembershipRecord) -> bool:
+    return (
+        record.activation_type == 'free_grant'
+        and (record.note or '').strip() == AUTO_BIND_GRANT_NOTE
+        and record.ref_card_id is None
+        and record.ref_order_id is None
+    )
+
+
+def has_only_auto_bind_grant_records(device_id: int) -> bool:
+    records = MembershipRecord.query.filter_by(
+        device_id=device_id,
+        is_deleted=False,
+    ).all()
+    if not records:
+        return False
+    return all(_is_auto_bind_grant_record(record) for record in records)
+
+
+def is_stale_auto_bind_membership(membership: Optional[DeviceMembership]) -> bool:
+    return bool(
+        membership
+        and membership.expire_at
+        and membership.device_id
+        and has_only_auto_bind_grant_records(membership.device_id)
+    )
+
+
+def revoke_stale_auto_bind_grants(device_id: Optional[int] = None) -> int:
+    query = DeviceMembership.query.filter_by(is_deleted=False)
+    if device_id is not None:
+        query = query.filter(DeviceMembership.device_id == device_id)
+
+    now = _utc_now()
+    changed = 0
+    for membership in query.all():
+        if not is_stale_auto_bind_membership(membership):
+            continue
+        membership.expire_at = None
+        membership.update_date_time = now
+        for record in MembershipRecord.query.filter_by(
+            device_id=membership.device_id,
+            is_deleted=False,
+        ).all():
+            if _is_auto_bind_grant_record(record):
+                record.is_deleted = True
+                record.update_date_time = now
+        changed += 1
+    return changed
+
+
 def user_owns_device(user_id: int, device_id: int) -> bool:
     binding = DeviceBinding.query.filter_by(
         user_id=user_id, device_id=device_id, is_owner=True, is_deleted=False
@@ -60,14 +122,8 @@ def resolve_device_for_user(user_id: int, business_device_id: str):
 
 
 def membership_status_payload(membership: Optional[DeviceMembership]) -> dict:
-    if not membership or not membership.expire_at:
-        return {
-            'IsActive': False,
-            'EverActivated': False,
-            'ExpireAt': None,
-            'DaysRemaining': 0,
-            'CanRequestFreeActivation': True,
-        }
+    if not membership or not membership.expire_at or is_stale_auto_bind_membership(membership):
+        return _inactive_status_payload()
 
     expire_at = _ensure_utc(membership.expire_at)
     now = _utc_now()
@@ -101,6 +157,8 @@ def extend_device_membership(
     if not membership:
         membership = DeviceMembership(device_id=device_id)
         db.session.add(membership)
+    elif is_stale_auto_bind_membership(membership):
+        membership.expire_at = None
 
     current_expire = _ensure_utc(membership.expire_at)
     start_date = current_expire if current_expire and current_expire > now else now
@@ -126,6 +184,8 @@ def extend_device_membership(
 def can_apply_free_activation(membership: Optional[DeviceMembership]):
     if is_activation_code_enabled():
         return False, '当前启用激活码，不能免费激活'
+    if is_stale_auto_bind_membership(membership):
+        return True, None
     if not membership or not membership.expire_at:
         return True, None
 

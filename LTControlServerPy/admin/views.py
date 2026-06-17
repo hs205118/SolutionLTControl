@@ -40,6 +40,7 @@ from membership.service import (
     is_activation_code_enabled,
     membership_status_payload,
     resolve_device_for_user,
+    revoke_stale_auto_bind_grants,
 )
 from utils import md5_hash
 
@@ -2209,6 +2210,7 @@ def api_device_bind_new():
         can_download=True,
     )
     db.session.add(binding)
+    revoke_stale_auto_bind_grants(device.id)
     db.session.commit()
     _invalidate_monitor_snapshot_cache()
     return jsonify(flag=True, msg=f'设备已成功绑定到账户 [{target_user.login_name}]，请激活该设备后再接收数据')
