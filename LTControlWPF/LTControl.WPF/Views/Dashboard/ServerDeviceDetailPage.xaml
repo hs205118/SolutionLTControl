@@ -48,14 +48,17 @@
             </Grid>
         </Border>
 
-        <!-- 主内容区：历史曲线 + 历史记录 -->
+        <!-- 主内容区：历史曲线 + 历史记录 + 激活记录 -->
         <Grid Grid.Row="1" Margin="12,0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="2*"/>
                 <RowDefinition Height="8"/>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="3*"/>
+                <RowDefinition Height="2*"/>
+                <RowDefinition Height="8"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="2*"/>
             </Grid.RowDefinitions>
 
             <!-- 加载/错误提示 -->
@@ -115,6 +118,32 @@
                     <DataGridTextColumn Header="设备码" Binding="{Binding DeviceCode}" Width="80"/>
                     <DataGridTextColumn Header="单位码" Binding="{Binding UnitCode}" Width="80"/>
                     <DataGridTextColumn Header="原始值" Binding="{Binding Value}" Width="100"/>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- 激活记录列表标题 -->
+            <StackPanel Grid.Row="6" Orientation="Horizontal" Margin="0,10,0,6">
+                <TextBlock Text="激活记录" FontWeight="SemiBold" FontSize="14"
+                           Foreground="{StaticResource Gray800}" VerticalAlignment="Center"/>
+                <TextBlock Text="（卡密、免费激活、管理员授予记录）" FontSize="12"
+                           Foreground="{StaticResource Gray500}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+            </StackPanel>
+
+            <!-- 激活记录表格 -->
+            <DataGrid Grid.Row="7" x:Name="dgActivationRecords"
+                      AutoGenerateColumns="False" IsReadOnly="True"
+                      HeadersVisibility="Column" FontSize="13"
+                      GridLinesVisibility="Horizontal"
+                      HorizontalScrollBarVisibility="Auto">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="激活时间" Binding="{Binding ActionTime}" Width="150"/>
+                    <DataGridTextColumn Header="类型" Binding="{Binding ActivationTypeLabel}" Width="100"/>
+                    <DataGridTextColumn Header="时长(天)" Binding="{Binding DurationDays}" Width="80"/>
+                    <DataGridTextColumn Header="激活前到期" Binding="{Binding StartDate}" Width="150"/>
+                    <DataGridTextColumn Header="激活后到期" Binding="{Binding EndDate}" Width="150"/>
+                    <DataGridTextColumn Header="卡密类型" Binding="{Binding CardType}" Width="120"/>
+                    <DataGridTextColumn Header="激活人" Binding="{Binding User}" Width="100"/>
+                    <DataGridTextColumn Header="操作人" Binding="{Binding Operator}" Width="100"/>
                 </DataGrid.Columns>
             </DataGrid>
         </Grid>

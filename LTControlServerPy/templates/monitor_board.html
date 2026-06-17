@@ -267,6 +267,7 @@
           <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tabLive"><i class="bi bi-broadcast me-1"></i>实时数据</a></li>
           <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabChart"><i class="bi bi-graph-up me-1"></i>历史曲线</a></li>
           <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabHistory"><i class="bi bi-table me-1"></i>历史记录</a></li>
+          <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabActivation"><i class="bi bi-key me-1"></i>激活记录</a></li>
         </ul>
         <div class="tab-content px-3 py-3">
           <div class="tab-pane fade show active" id="tabLive">
@@ -341,6 +342,22 @@
             <div class="d-flex justify-content-between align-items-center mt-2">
               <span class="text-muted small">共 <strong id="histTotal">0</strong> 条记录</span>
               <nav><ul class="pagination pagination-sm mb-0" id="histPagination"></ul></nav>
+            </div>
+          </div>
+          <div class="tab-pane fade" id="tabActivation">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <div class="text-muted small">展示该设备的卡密激活、免费激活和管理员授予记录。</div>
+              <button class="btn btn-sm btn-primary" onclick="loadActivationRecords()"><i class="bi bi-arrow-clockwise me-1"></i>刷新</button>
+            </div>
+            <div class="table-responsive" style="max-height:300px; overflow-y:auto;">
+              <table class="table table-sm table-hover mb-0">
+                <thead class="table-light sticky-top">
+                  <tr><th>激活时间</th><th>类型</th><th>时长</th><th>激活前到期</th><th>激活后到期</th><th>卡密类型</th><th>激活人</th><th>操作人</th></tr>
+                </thead>
+                <tbody id="activationRecordsBody">
+                  <tr><td colspan="8" class="text-center text-muted py-3">点击"刷新"加载数据</td></tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
@@ -622,6 +639,7 @@
   let myChart = null;
   let histPage = 1;
   let chartLoaded = false;
+  let activationLoaded = false;
 
   // 修改时间：2026-06-12  修改原因：监听看板恢复单页详情弹窗，不再跳转到独立设备页
   window.openDetail = function(devJsonOrStr) {
@@ -629,6 +647,7 @@
     currentDeviceId = dev.deviceId;
     currentBindingId = dev.bindingId;
     chartLoaded = false;
+    activationLoaded = false;
     histPage = 1;
     document.getElementById('dlDeviceName').textContent = dev.name || '设备详情';
     document.getElementById('dlName').textContent = dev.name || '--';
@@ -743,6 +762,10 @@
     if (!chartLoaded && currentDeviceId) { loadChart(); chartLoaded = true; }
   });
 
+  document.querySelector('a[href="#tabActivation"]').addEventListener('shown.bs.tab', function() {
+    if (!activationLoaded && currentDeviceId) { loadActivationRecords(); activationLoaded = true; }
+  });
+
   // History table
   function setHistRange(days) {
     document.getElementById('histStart').value = new Date(Date.now()-days*86400000).toISOString().slice(0,10);
@@ -794,6 +817,40 @@
       end:   document.getElementById('histEnd').value
     });
     window.location.href = '/api/admin/device_export/' + currentDeviceId + '?' + params;
+  };
+
+  window.loadActivationRecords = function() {
+    if (!currentDeviceId) return;
+    const tb = document.getElementById('activationRecordsBody');
+    tb.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3">加载中...</td></tr>';
+    fetch('/api/admin/device_activation_records/' + currentDeviceId + '?page=1&per_page=100')
+      .then(r => r.json())
+      .then(json => {
+        if (!json.flag) {
+          tb.innerHTML = '<tr><td colspan="8" class="text-center text-danger py-3">' + esc(json.msg || '加载失败') + '</td></tr>';
+          return;
+        }
+        const rows = json.data || [];
+        if (!rows.length) {
+          tb.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3">暂无激活记录</td></tr>';
+          return;
+        }
+        tb.innerHTML = rows.map(r =>
+          '<tr>'
+          + '<td>' + esc(r.ActionTime || '-') + '</td>'
+          + '<td>' + esc(r.ActivationTypeLabel || '-') + '</td>'
+          + '<td>' + esc(String(r.DurationDays || 0)) + ' 天</td>'
+          + '<td>' + esc(r.StartDate || '-') + '</td>'
+          + '<td>' + esc(r.EndDate || '-') + '</td>'
+          + '<td>' + esc(r.CardType || '-') + '</td>'
+          + '<td>' + esc(r.User || '-') + '</td>'
+          + '<td>' + esc(r.Operator || '-') + '</td>'
+          + '</tr>'
+        ).join('');
+      })
+      .catch(() => {
+        tb.innerHTML = '<tr><td colspan="8" class="text-center text-danger py-3">网络异常</td></tr>';
+      });
   };
 
   function refreshSoon() {
