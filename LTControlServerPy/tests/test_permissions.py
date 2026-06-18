@@ -1,7 +1,7 @@
 # 修改时间：2026-06-01  修改原因：补充设备授权 CRUD 与导出权限回归测试，覆盖测试计划 TS-PERM/TS-DASH 关键场景
 from datetime import datetime, timezone
 
-from tests.conftest import register_and_login, activate_membership
+from tests.conftest import register_and_login, activate_device
 
 
 def _auth_header(token: str) -> dict:
@@ -96,8 +96,8 @@ class TestDevicePermissions:
             _, owner_token = register_and_login(client)
             guest_code, guest_token = register_and_login(client)
 
-        activate_membership(client, app, owner_token)
         business_device_id = _create_manual_device(client, owner_token, name='View Device')
+        activate_device(client, owner_token, business_device_id)
         _upload_measurement(client, owner_token, business_device_id, value=45.6)
 
         client.post(
@@ -124,8 +124,8 @@ class TestDevicePermissions:
             _, owner_token = register_and_login(client)
             guest_code, guest_token = register_and_login(client)
 
-        activate_membership(client, app, owner_token)
         business_device_id = _create_manual_device(client, owner_token, name='Export Permission Device')
+        activate_device(client, owner_token, business_device_id)
         _upload_measurement(client, owner_token, business_device_id, value=88.8)
 
         client.post(

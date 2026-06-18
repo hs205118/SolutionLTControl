@@ -103,7 +103,7 @@ def register_and_login(client, user_code: str = None, pwd: str = 'TestPass1234!'
 # Helper: activate membership through legacy activation-code API
 # ---------------------------------------------------------------------------
 def activate_membership(client, app, token: str, duration_days: int = 30, plan: str = 'pytest') -> str:
-    # 修改时间：2026-05-31  修改原因：统一测试中的会员激活步骤，覆盖“充值后才能同步”业务流程
+    # 修改时间：2026-06-17  修改原因：保留旧账号会员接口测试；数据上传同步应改用 activate_device
     code = f'ACT-{uuid.uuid4().hex[:12].upper()}'
     with app.app_context():
         ac = ActivationCode(code=code, plan=plan, duration_days=duration_days)
@@ -118,6 +118,20 @@ def activate_membership(client, app, token: str, duration_days: int = 30, plan: 
     data = r.get_json() or {}
     assert r.status_code == 200 and data.get('Success'), f'activate membership failed: {data}'
     return code
+
+
+# ---------------------------------------------------------------------------
+# Helper: activate one concrete device for sync/upload paths
+# ---------------------------------------------------------------------------
+def activate_device(client, token: str, business_device_id: str) -> dict:
+    r = client.post(
+        '/api/monitorBoard/activate',
+        json={'BusinessDeviceId': business_device_id},
+        headers={'Authorization': f'Bearer {token}'},
+    )
+    data = r.get_json() or {}
+    assert r.status_code == 200 and data.get('Success'), f'activate device failed: {data}'
+    return data
 
 
 # ---------------------------------------------------------------------------

@@ -937,6 +937,7 @@
     "mb.title": "Monitor Board",
     "mb.server_connection": "Server Connection",
     "mb.local_connection": "Local Connection",
+    "mb.no_enabled_features": "No monitor board features are enabled",
 
     "mb.local.connect_device": "Connect Device",
     "mb.local.set_device_name": "Set Device Name",
@@ -1062,6 +1063,8 @@
     "mb_server.last_data_time": "Last Data Time",
     "mb_server.business_device_id": "Device ID: {id}",
     "mb_server.cannot_open_export_link": "Cannot open export link",
+    "mb_server.sync_disabled_title": "Data sync is disabled",
+    "mb_server.sync_disabled_message": "Server monitor data will not be requested until data sync is enabled in Profile.",
 
     "mb_server_web.please_login_first": "Please login in Profile to view server monitor board",
     "mb_server_web.open_server_board": "Open Server Monitor Board",

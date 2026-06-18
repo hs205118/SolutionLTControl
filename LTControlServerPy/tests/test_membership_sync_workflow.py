@@ -14,7 +14,7 @@ import io
 import uuid
 from datetime import datetime, timezone
 
-from tests.conftest import build_frame, make_relay_body, register_and_login
+from tests.conftest import build_frame, make_relay_body, register_and_login, activate_device
 
 
 def _auth_header(token: str) -> dict:
@@ -85,7 +85,7 @@ class TestMembershipSyncWorkflow:
 
         data = r_upload.get_json() or {}
         assert r_upload.status_code == 403
-        assert data.get('Code') == 'MEMBERSHIP_REQUIRED'
+        assert data.get('Code') == 'DEVICE_MEMBERSHIP_REQUIRED'
 
     def test_no_membership_blocks_relay_upload(self, client, app):
         with app.app_context():
@@ -100,7 +100,7 @@ class TestMembershipSyncWorkflow:
 
         data = r_upload.get_json() or {}
         assert r_upload.status_code == 403
-        assert data.get('Code') == 'MEMBERSHIP_REQUIRED'
+        assert data.get('Code') == 'DEVICE_MEMBERSHIP_REQUIRED'
 
     def test_admin_can_create_category_and_generate_card(self, client):
         _admin_login(client)
@@ -271,6 +271,7 @@ class TestMembershipSyncWorkflow:
 
         r_dev = client.post('/api/deviceRegistry/createManualDevice', json={'Name': 'M-Activated'}, headers=_auth_header(token))
         bid = r_dev.get_json()['Data']['BusinessDeviceId']
+        activate_device(client, token, bid)
 
         r_upload = client.post('/api/measurement/upload', json={
             'BusinessDeviceId': bid,
@@ -301,6 +302,7 @@ class TestMembershipSyncWorkflow:
         hw_id = f'IMEI_{uuid.uuid4().hex[:12]}'
         r_bind = client.post('/api/deviceRegistry/bindRelay', json={'HardwareId': hw_id, 'Name': 'Relay-Activated'}, headers=_auth_header(token))
         bid = r_bind.get_json()['Data']['BusinessDeviceId']
+        activate_device(client, token, bid)
 
         frame = build_frame(device_code=0x01, unit_code=0x01, integer_value=456, decimal_places=2)
         body = make_relay_body(hw_id, frame)
@@ -330,6 +332,8 @@ class TestMembershipSyncWorkflow:
         r2 = client.post('/api/deviceRegistry/bindRelay', json={'HardwareId': hw_2, 'Name': 'R2'}, headers=_auth_header(token_b))
         bid1 = r1.get_json()['Data']['BusinessDeviceId']
         bid2 = r2.get_json()['Data']['BusinessDeviceId']
+        activate_device(client, token_a, bid1)
+        activate_device(client, token_b, bid2)
 
         # 交错上传，模拟“同时刷新”
         for iv in (100, 101, 102):
@@ -362,6 +366,7 @@ class TestMembershipSyncWorkflow:
 
         r_dev = client.post('/api/deviceRegistry/createManualDevice', json={'Name': 'PermissionDevice'}, headers=_auth_header(token_owner))
         bid = r_dev.get_json()['Data']['BusinessDeviceId']
+        activate_device(client, token_owner, bid)
 
         client.post('/api/entitlement/grantDeviceAccess', json={
             'BusinessDeviceId': bid,
@@ -396,6 +401,7 @@ class TestMembershipSyncWorkflow:
 
         r_dev = client.post('/api/deviceRegistry/createManualDevice', json={'Name': 'ExportDevice'}, headers=_auth_header(token))
         bid = r_dev.get_json()['Data']['BusinessDeviceId']
+        activate_device(client, token, bid)
         client.post('/api/measurement/upload', json={
             'BusinessDeviceId': bid,
             'Measurements': [{

@@ -7,7 +7,7 @@
 """
 import uuid
 import pytest
-from tests.conftest import register_and_login, build_frame, make_relay_body, activate_membership
+from tests.conftest import register_and_login, build_frame, make_relay_body, activate_device
 from api.dashboard import _build_user_stream_payload
 
 
@@ -39,10 +39,11 @@ class TestDashboardLatest:
         # Ingest some data first
         hw_id = f'HW_{uuid.uuid4().hex[:8]}'
         _, token = register_and_login(client)
-        activate_membership(client, app, token)
-        client.post('/api/deviceRegistry/bindRelay',
-                    json={'HardwareId': hw_id, 'Name': 'DashRelay'},
-                    headers=_auth_header(token))
+        r_bind = client.post('/api/deviceRegistry/bindRelay',
+                             json={'HardwareId': hw_id, 'Name': 'DashRelay'},
+                             headers=_auth_header(token))
+        bid = r_bind.get_json()['Data']['BusinessDeviceId']
+        activate_device(client, token, bid)
         frame = build_frame(integer_value=789, decimal_places=2)
         body = make_relay_body(hw_id, frame)
         client.post('/api/relayIngest/upload', json=body)
@@ -58,10 +59,11 @@ class TestDashboardLatest:
     def test_latest_hardware_id_present(self, client, app):
         hw_id = f'HW_{uuid.uuid4().hex[:8]}'
         _, token = register_and_login(client)
-        activate_membership(client, app, token)
-        client.post('/api/deviceRegistry/bindRelay',
-                    json={'HardwareId': hw_id, 'Name': 'DashRelay2'},
-                    headers=_auth_header(token))
+        r_bind = client.post('/api/deviceRegistry/bindRelay',
+                             json={'HardwareId': hw_id, 'Name': 'DashRelay2'},
+                             headers=_auth_header(token))
+        bid = r_bind.get_json()['Data']['BusinessDeviceId']
+        activate_device(client, token, bid)
         frame = build_frame()
         body = make_relay_body(hw_id, frame)
         client.post('/api/relayIngest/upload', json=body)
@@ -206,11 +208,11 @@ class TestDashboardUserStream:
     def test_userstream_returns_direct_measurement_latest_value(self, client, app):
         with app.app_context():
             _, token = register_and_login(client)
-        activate_membership(client, app, token)
         r_dev = client.post('/api/deviceRegistry/createManualDevice',
                             json={'Name': 'WPF Direct Stream'},
                             headers=_auth_header(token))
         bid = r_dev.get_json()['Data']['BusinessDeviceId']
+        activate_device(client, token, bid)
 
         r_upload = client.post('/api/measurement/upload', json={
             'BusinessDeviceId': bid,

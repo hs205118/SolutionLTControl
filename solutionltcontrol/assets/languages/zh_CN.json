@@ -929,6 +929,7 @@
     "mb.title": "监听看板",
     "mb.server_connection": "服务端连接",
     "mb.local_connection": "本地连接",
+    "mb.no_enabled_features": "当前未启用监听看板功能",
 
     "mb.local.connect_device": "连接设备",
     "mb.local.set_device_name": "设置设备名称",
@@ -1054,6 +1055,8 @@
     "mb_server.last_data_time": "最近数据时间",
     "mb_server.business_device_id": "设备ID: {id}",
     "mb_server.cannot_open_export_link": "无法打开导出链接",
+    "mb_server.sync_disabled_title": "当前未启用同步功能",
+    "mb_server.sync_disabled_message": "将不会获取服务器数据。请在个人中心启用数据同步后再查看服务端监听。",
 
     "mb_server_web.please_login_first": "请先在个人中心登录后查看服务端监听看板",
     "mb_server_web.open_server_board": "打开服务端监听看板",

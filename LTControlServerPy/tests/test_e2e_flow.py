@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import pytest
 from tests.conftest import (
     register_and_login, build_frame, make_relay_body,
-    make_user_code, TEST_CONFIG, activate_membership
+    make_user_code, activate_device
 )
 
 
@@ -36,8 +36,8 @@ class TestE2ERelayFlow:
         assert r_bind.get_json()['Success'], r_bind.get_json()
         bid = r_bind.get_json()['Data']['BusinessDeviceId']
 
-        # Step 2.5: activate membership (no recharge => no sync)
-        activate_membership(client, app, token)
+        # Step 2.5: activate this concrete device (no activation => no sync)
+        activate_device(client, token, bid)
 
         # Step 3: Relay ingests 5 packets with known values
         ingested_values = [123, 456, 789, 100, 250]  # integer_value with 2 decimal places
@@ -84,8 +84,6 @@ class TestE2EManualDeviceFlow:
         with app.app_context():
             user_code, token = register_and_login(client)
 
-        activate_membership(client, app, token)
-
         # Create manual device
         r_dev = client.post('/api/deviceRegistry/createManualDevice',
                              json={'Name': 'PC Direct Connect', 'Description': 'WPF direct measurement'},
@@ -93,6 +91,7 @@ class TestE2EManualDeviceFlow:
         assert r_dev.get_json()['Success']
         bid = r_dev.get_json()['Data']['BusinessDeviceId']
         assert bid.startswith('manual-')
+        activate_device(client, token, bid)
 
         # Upload measurements directly (simulates WPF or mobile)
         measurements = [
@@ -132,8 +131,6 @@ class TestE2EDeviceSharingFlow:
             _, token_b = register_and_login(client)
             _, token_c = register_and_login(client)
 
-        activate_membership(client, app, token_a)
-
         # Get user B and C IDs
         uid_b = client.get('/api/auth/authToken',
                            headers=_auth_header(token_b)).get_json()['UserId']
@@ -143,6 +140,7 @@ class TestE2EDeviceSharingFlow:
                              json={'Name': 'Shared Device'},
                              headers=_auth_header(token_a))
         bid = r_dev.get_json()['Data']['BusinessDeviceId']
+        activate_device(client, token_a, bid)
         client.post('/api/measurement/upload', json={
             'BusinessDeviceId': bid,
             'Measurements': [{'DeviceCode': 1, 'UnitCode': 1, 'Value': 9.9,
@@ -187,12 +185,11 @@ class TestE2EDeviceReinstall:
         with app.app_context():
             _, token1 = register_and_login(client, user_code=code)
 
-        activate_membership(client, app, token1)
-
         r_dev = client.post('/api/deviceRegistry/createManualDevice',
                              json={'Name': 'Reinstall Device'},
                              headers=_auth_header(token1))
         bid = r_dev.get_json()['Data']['BusinessDeviceId']
+        activate_device(client, token1, bid)
 
         # Simulate upload
         client.post('/api/measurement/upload', json={
