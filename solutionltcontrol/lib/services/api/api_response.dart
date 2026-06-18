@@ -14,13 +14,15 @@ class ApiResponse<T> {
 
   factory ApiResponse.fromJson(
       Map<String, dynamic> json, T Function(dynamic)? dataParser) {
+    final success = json['success'] ?? json['Success'];
+    final message = json['message'] ?? json['Message'];
+    final data = json['data'] ?? json['Data'];
+    final errorMessage = json['errorMessage'] ?? json['ErrorMessage'];
     return ApiResponse<T>(
-      success: json['success'] as bool? ?? false,
-      message: json['message'] as String? ?? '',
-      data: json['data'] != null && dataParser != null
-          ? dataParser(json['data'])
-          : null,
-      errorMessage: json['errorMessage'] as String?,
+      success: success as bool? ?? false,
+      message: message?.toString() ?? '',
+      data: data != null && dataParser != null ? dataParser(data) : null,
+      errorMessage: errorMessage?.toString(),
     );
   }
 

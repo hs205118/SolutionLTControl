@@ -119,9 +119,9 @@ namespace LTBLL.Services
         {
           break;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-          // 忽略，退避后重试
+          LogWriter.W("ServerDashboard SSE error: " + ex.Message);
         }
 
         if (ct.IsCancellationRequested) break;
@@ -170,7 +170,10 @@ namespace LTBLL.Services
           DevicesUpdated?.Invoke(this, EventArgs.Empty);
         });
       }
-      catch { /* ignore malformed event */ }
+      catch (Exception ex)
+      {
+        LogWriter.W("ServerDashboard malformed event: " + ex.Message);
+      }
     }
 
     private ServerDeviceItemModel? FindById(string id)

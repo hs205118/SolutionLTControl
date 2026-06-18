@@ -14,15 +14,16 @@ namespace LTBLL.Services
         // 修改时间：2026-06-01  修改原因：支持注入 HttpClient，便于 WPF 侧设备服务的自动化测试
         public DeviceRegistryService(HttpClient? httpClient = null)
         {
-            _httpClient = httpClient ?? new HttpClient();
+            _httpClient = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
         }
 
         public async Task<List<DeviceRegistryItem>> GetMyDevicesAsync(string serverUrl, string token)
         {
             var req = CreateAuthorizedRequest(HttpMethod.Get, serverUrl, "/api/deviceRegistry/myDevices", token);
             var resp = await _httpClient.SendAsync(req);
-            var text = await resp.Content.ReadAsStringAsync();
-            var data = JsonConvert.DeserializeObject<DeviceListResponse>(text) ?? new DeviceListResponse();
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var data = HttpJsonHelper.DeserializeObject<DeviceListResponse>(text, "DeviceRegistry.GetMyDevices")
+                       ?? new DeviceListResponse();
             if (!resp.IsSuccessStatusCode || !data.Success)
             {
                 return new List<DeviceRegistryItem>();
@@ -35,8 +36,9 @@ namespace LTBLL.Services
         {
             var req = CreateAuthorizedRequest(HttpMethod.Get, serverUrl, "/api/deviceRegistry/shareInvitations", token);
             var resp = await _httpClient.SendAsync(req);
-            var text = await resp.Content.ReadAsStringAsync();
-            var data = JsonConvert.DeserializeObject<ShareInvitationListResponse>(text) ?? new ShareInvitationListResponse();
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var data = HttpJsonHelper.DeserializeObject<ShareInvitationListResponse>(text, "DeviceRegistry.GetShareInvitations")
+                       ?? new ShareInvitationListResponse();
             if (!resp.IsSuccessStatusCode || !data.Success)
             {
                 return new List<DeviceShareInvitationItem>();
@@ -53,8 +55,9 @@ namespace LTBLL.Services
                 $"/api/deviceRegistry/deviceShareRelations/{ownerDevice.BusinessDeviceId}",
                 token);
             var resp = await _httpClient.SendAsync(req);
-            var text = await resp.Content.ReadAsStringAsync();
-            var data = JsonConvert.DeserializeObject<DeviceShareRelationsResponse>(text) ?? new DeviceShareRelationsResponse();
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var data = HttpJsonHelper.DeserializeObject<DeviceShareRelationsResponse>(text, "DeviceRegistry.GetDeviceShareRelations")
+                       ?? new DeviceShareRelationsResponse();
             if (!resp.IsSuccessStatusCode || !data.Success || data.Data is null)
             {
                 return null;
@@ -110,8 +113,9 @@ namespace LTBLL.Services
                 $"/api/deviceRegistry/deviceShareRelations/{businessDeviceId}/sharedUsers/{targetUserId}",
                 token);
             var resp = await _httpClient.SendAsync(req);
-            var text = await resp.Content.ReadAsStringAsync();
-            var data = JsonConvert.DeserializeObject<CommonResponse>(text) ?? new CommonResponse();
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var data = HttpJsonHelper.DeserializeObject<CommonResponse>(text, "DeviceRegistry.RevokeSharedUser")
+                       ?? new CommonResponse { Message = HttpJsonHelper.ExtractMessage(text, $"HTTP {(int)resp.StatusCode}") };
             return new ServiceActionResult
             {
                 Success = resp.IsSuccessStatusCode && data.Success,
@@ -128,8 +132,9 @@ namespace LTBLL.Services
                 $"/api/deviceRegistry/deviceShareRelations/{businessDeviceId}/pendingInvitations/{inviteId}/cancel",
                 token);
             var resp = await _httpClient.SendAsync(req);
-            var text = await resp.Content.ReadAsStringAsync();
-            var data = JsonConvert.DeserializeObject<CommonResponse>(text) ?? new CommonResponse();
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var data = HttpJsonHelper.DeserializeObject<CommonResponse>(text, "DeviceRegistry.CancelPendingInvitation")
+                       ?? new CommonResponse { Message = HttpJsonHelper.ExtractMessage(text, $"HTTP {(int)resp.StatusCode}") };
             return new ServiceActionResult
             {
                 Success = resp.IsSuccessStatusCode && data.Success,
@@ -148,8 +153,9 @@ namespace LTBLL.Services
                 Description = description
             }), Encoding.UTF8, "application/json");
             var resp = await _httpClient.SendAsync(req);
-            var text = await resp.Content.ReadAsStringAsync();
-            var data = JsonConvert.DeserializeObject<CommonResponse>(text) ?? new CommonResponse();
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var data = HttpJsonHelper.DeserializeObject<CommonResponse>(text, "DeviceRegistry.CreateManualDevice")
+                       ?? new CommonResponse { Message = HttpJsonHelper.ExtractMessage(text, $"HTTP {(int)resp.StatusCode}") };
             if (!resp.IsSuccessStatusCode || !data.Success)
             {
                 return data.Message ?? $"HTTP {(int)resp.StatusCode}";
@@ -168,8 +174,9 @@ namespace LTBLL.Services
                 Name = name
             }), Encoding.UTF8, "application/json");
             var resp = await _httpClient.SendAsync(req);
-            var text = await resp.Content.ReadAsStringAsync();
-            var data = JsonConvert.DeserializeObject<CommonResponse>(text) ?? new CommonResponse();
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var data = HttpJsonHelper.DeserializeObject<CommonResponse>(text, "DeviceRegistry.BindRelay")
+                       ?? new CommonResponse { Message = HttpJsonHelper.ExtractMessage(text, $"HTTP {(int)resp.StatusCode}") };
             if (!resp.IsSuccessStatusCode || !data.Success)
             {
                 return data.Message ?? $"HTTP {(int)resp.StatusCode}";
@@ -256,9 +263,9 @@ namespace LTBLL.Services
             try
             {
                 var resp = await _httpClient.SendAsync(req);
-                var text = await resp.Content.ReadAsStringAsync();
-                var data = JsonConvert.DeserializeObject<SyncLocalDeviceResponse>(text);
-                if (data?.Success == true && !string.IsNullOrWhiteSpace(data.Data?.BusinessDeviceId))
+                var text = await HttpJsonHelper.ReadTextAsync(resp);
+                var data = HttpJsonHelper.DeserializeObject<SyncLocalDeviceResponse>(text, "DeviceRegistry.SyncLocalDevice");
+                if (resp.IsSuccessStatusCode && data?.Success == true && !string.IsNullOrWhiteSpace(data.Data?.BusinessDeviceId))
                 {
                     return data.Data!.BusinessDeviceId;
                 }
@@ -278,8 +285,9 @@ namespace LTBLL.Services
                 $"/api/deviceRegistry/shareInvitations/{inviteId}/{action}",
                 token);
             var resp = await _httpClient.SendAsync(req);
-            var text = await resp.Content.ReadAsStringAsync();
-            var data = JsonConvert.DeserializeObject<CommonResponse>(text) ?? new CommonResponse();
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var data = HttpJsonHelper.DeserializeObject<CommonResponse>(text, "DeviceRegistry.ShareInvitationAction")
+                       ?? new CommonResponse { Message = HttpJsonHelper.ExtractMessage(text, $"HTTP {(int)resp.StatusCode}") };
             return new ServiceActionResult
             {
                 Success = resp.IsSuccessStatusCode && data.Success,

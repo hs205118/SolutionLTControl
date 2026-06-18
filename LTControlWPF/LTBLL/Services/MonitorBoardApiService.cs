@@ -20,7 +20,7 @@ namespace LTBLL.Services
 
         public MonitorBoardApiService(HttpClient? httpClient = null)
         {
-            _httpClient = httpClient ?? new HttpClient();
+            _httpClient = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
         }
 
         // ── 快照（设备列表 + 实时值） ────────────────────────────────
@@ -67,9 +67,9 @@ namespace LTBLL.Services
         {
             var req = CreateAuthorizedRequest(HttpMethod.Get, serverUrl, "/api/monitorBoard/snapshot", token);
             var resp = await _httpClient.SendAsync(req);
-            var text = await resp.Content.ReadAsStringAsync();
-            var wrapper = JsonConvert.DeserializeObject<SnapshotResponse>(text);
-            if (wrapper?.Success != true || wrapper.Data == null)
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var wrapper = HttpJsonHelper.DeserializeObject<SnapshotResponse>(text, "MonitorBoard.Snapshot");
+            if (!resp.IsSuccessStatusCode || wrapper?.Success != true || wrapper.Data == null)
             {
                 Debug.WriteLine($"MonitorBoardApi.Snapshot failed: {resp.StatusCode} {wrapper?.Message}");
                 return null;
@@ -121,9 +121,9 @@ namespace LTBLL.Services
                 $"/api/monitorBoard/activationRecords/{deviceId}?page=1&per_page=100",
                 token);
             var resp = await _httpClient.SendAsync(req);
-            var text = await resp.Content.ReadAsStringAsync();
-            var jObj = JObject.Parse(text);
-            if (jObj["Success"]?.Value<bool>() != true)
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var jObj = HttpJsonHelper.ParseObject(text, "MonitorBoard.ActivationRecords");
+            if (!resp.IsSuccessStatusCode || jObj?["Success"]?.Value<bool>() != true)
             {
                 Debug.WriteLine($"MonitorBoardApi.ActivationRecords failed: {resp.StatusCode}");
                 return new List<MonitorActivationRecordItem>();
@@ -141,9 +141,9 @@ namespace LTBLL.Services
 
             var req = CreateAuthorizedRequest(HttpMethod.Get, serverUrl, path, token);
             var resp = await _httpClient.SendAsync(req);
-            var text = await resp.Content.ReadAsStringAsync();
-            var jObj = JObject.Parse(text);
-            if (jObj["Success"]?.Value<bool>() != true)
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var jObj = HttpJsonHelper.ParseObject(text, "MonitorBoard.History");
+            if (!resp.IsSuccessStatusCode || jObj?["Success"]?.Value<bool>() != true)
             {
                 Debug.WriteLine($"MonitorBoardApi.History failed: {resp.StatusCode}");
                 return null;
@@ -180,8 +180,8 @@ namespace LTBLL.Services
                 CardCode = cardCode
             }), Encoding.UTF8, "application/json");
             var resp = await _httpClient.SendAsync(req);
-            var text = await resp.Content.ReadAsStringAsync();
-            var data = JsonConvert.DeserializeObject<CommonResponse>(text);
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var data = HttpJsonHelper.DeserializeObject<CommonResponse>(text, "MonitorBoard.Activate");
             return data?.Message ?? $"HTTP {(int)resp.StatusCode}";
         }
 
@@ -196,8 +196,8 @@ namespace LTBLL.Services
                 Name = name
             }), Encoding.UTF8, "application/json");
             var resp = await _httpClient.SendAsync(req);
-            var text = await resp.Content.ReadAsStringAsync();
-            var data = JsonConvert.DeserializeObject<CommonResponse>(text);
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var data = HttpJsonHelper.DeserializeObject<CommonResponse>(text, "MonitorBoard.BindRelay");
             return data?.Message ?? $"HTTP {(int)resp.StatusCode}";
         }
 
@@ -212,8 +212,8 @@ namespace LTBLL.Services
                 ToLogin = toLogin
             }), Encoding.UTF8, "application/json");
             var resp = await _httpClient.SendAsync(req);
-            var text = await resp.Content.ReadAsStringAsync();
-            var data = JsonConvert.DeserializeObject<CommonResponse>(text);
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var data = HttpJsonHelper.DeserializeObject<CommonResponse>(text, "MonitorBoard.Share");
             return data?.Message ?? $"HTTP {(int)resp.StatusCode}";
         }
 
@@ -236,9 +236,9 @@ namespace LTBLL.Services
         {
             var req = CreateAuthorizedRequest(HttpMethod.Get, serverUrl, "/api/monitorBoard/invitations", token);
             var resp = await _httpClient.SendAsync(req);
-            var text = await resp.Content.ReadAsStringAsync();
-            var jObj = JObject.Parse(text);
-            if (jObj["Success"]?.Value<bool>() != true) return new();
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var jObj = HttpJsonHelper.ParseObject(text, "MonitorBoard.Invitations");
+            if (!resp.IsSuccessStatusCode || jObj?["Success"]?.Value<bool>() != true) return new();
             return jObj["Data"]?.ToObject<List<MonitorInvitationItem>>() ?? new();
         }
 
@@ -246,8 +246,8 @@ namespace LTBLL.Services
         {
             var req = CreateAuthorizedRequest(HttpMethod.Post, serverUrl, $"/api/monitorBoard/invitations/{inviteId}/{action}", token);
             var resp = await _httpClient.SendAsync(req);
-            var text = await resp.Content.ReadAsStringAsync();
-            var data = JsonConvert.DeserializeObject<CommonResponse>(text);
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var data = HttpJsonHelper.DeserializeObject<CommonResponse>(text, "MonitorBoard.InvitationAction");
             return data?.Message ?? $"HTTP {(int)resp.StatusCode}";
         }
 
@@ -257,8 +257,8 @@ namespace LTBLL.Services
         {
             var req = CreateAuthorizedRequest(HttpMethod.Post, serverUrl, $"/api/monitorBoard/unbind/{bindingId}", token);
             var resp = await _httpClient.SendAsync(req);
-            var text = await resp.Content.ReadAsStringAsync();
-            var data = JsonConvert.DeserializeObject<CommonResponse>(text);
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var data = HttpJsonHelper.DeserializeObject<CommonResponse>(text, "MonitorBoard.Unbind");
             return data?.Message ?? $"HTTP {(int)resp.StatusCode}";
         }
 

@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 
 /// 分页数据响应
 class PagedResponse<T> {
@@ -9,6 +9,8 @@ class PagedResponse<T> {
   final int page;
   final int pageSize;
   final bool hasMore;
+  final String? lastRecordTime;
+  final String? lastRecordUid;
 
   PagedResponse({
     required this.success,
@@ -18,6 +20,8 @@ class PagedResponse<T> {
     this.page = 0,
     this.pageSize = 100,
     this.hasMore = false,
+    this.lastRecordTime,
+    this.lastRecordUid,
   });
 
   factory PagedResponse.fromJson(
@@ -40,18 +44,20 @@ class PagedResponse<T> {
             final safeMap = Map<String, dynamic>.from(item);
             records.add(fromJsonT(safeMap));
           } else {
-            debugPrint('[PagedResponse] 跳过非Map元素: ${item.runtimeType}');
+            Log.i('[PagedResponse] 跳过非Map元素: ${item.runtimeType}');
           }
         } catch (e, stackTrace) {
-          debugPrint('[PagedResponse] 转换记录失败: $e');
-          debugPrint('[PagedResponse] 错误的数据: $item');
-          debugPrint('[PagedResponse] 堆栈: $stackTrace');
+          Log.e(
+            '[PagedResponse] 转换记录失败，data=$item',
+            error: e,
+            stackTrace: stackTrace,
+          );
           // 可以选择继续或抛出异常
           // rethrow; // 如果需要中断
         }
       }
     } else {
-      debugPrint('[PagedResponse] Data 字段不是List: ${dataRecords?.runtimeType}');
+      Log.i('[PagedResponse] Data 字段不是List: ${dataRecords?.runtimeType}');
     }
     return PagedResponse<T>(
       success: json['Success'] as bool? ?? false,
@@ -59,6 +65,9 @@ class PagedResponse<T> {
       records: records,
       totalCount: json['TotalCount'] as int? ?? 0,
       hasMore: json['HasMore'] as bool? ?? false,
+      lastRecordTime: json['LastRecordTime']?.toString(),
+      lastRecordUid:
+          (json['LastRecordUId'] ?? json['LastRecordUid'])?.toString(),
     );
   }
 }

@@ -7,14 +7,18 @@ namespace LTBLL.Services
 {
   public class MembershipService
   {
-    private readonly HttpClient _httpClient = new HttpClient();
+    private readonly HttpClient _httpClient = new HttpClient
+    {
+      Timeout = TimeSpan.FromSeconds(15)
+    };
 
     public async Task<MembershipStatusResult> GetStatusAsync(string serverUrl, string token)
     {
       var req = CreateRequest(HttpMethod.Get, serverUrl, "/api/membership/status", token);
       var resp = await _httpClient.SendAsync(req);
-      var text = await resp.Content.ReadAsStringAsync();
-      var data = JsonConvert.DeserializeObject<MembershipStatusResponse>(text) ?? new MembershipStatusResponse();
+      var text = await HttpJsonHelper.ReadTextAsync(resp);
+      var data = HttpJsonHelper.DeserializeObject<MembershipStatusResponse>(text, "Membership.Status")
+                 ?? new MembershipStatusResponse();
       return data.Data ?? new MembershipStatusResult();
     }
 
@@ -26,11 +30,15 @@ namespace LTBLL.Services
         CardCode = cardCode
       }), Encoding.UTF8, "application/json");
       var resp = await _httpClient.SendAsync(req);
-      var text = await resp.Content.ReadAsStringAsync();
-      var data = JsonConvert.DeserializeObject<MembershipActivationResponse>(text) ?? new MembershipActivationResponse();
+      var text = await HttpJsonHelper.ReadTextAsync(resp);
+      var data = HttpJsonHelper.DeserializeObject<MembershipActivationResponse>(text, "Membership.ActivateCard")
+                 ?? new MembershipActivationResponse
+                 {
+                   Message = HttpJsonHelper.ExtractMessage(text, $"HTTP {(int)resp.StatusCode}")
+                 };
       return new MembershipActivationResult
       {
-        Success = data.Success,
+        Success = resp.IsSuccessStatusCode && data.Success,
         Message = data.Message ?? string.Empty,
         ExpireAt = data.Data?.ExpireAt,
         DurationDays = data.Data?.DurationDays ?? 0
@@ -41,8 +49,9 @@ namespace LTBLL.Services
     {
       var req = CreateRequest(HttpMethod.Get, serverUrl, "/api/membership/plans", token);
       var resp = await _httpClient.SendAsync(req);
-      var text = await resp.Content.ReadAsStringAsync();
-      var data = JsonConvert.DeserializeObject<MembershipPlansResponse>(text) ?? new MembershipPlansResponse();
+      var text = await HttpJsonHelper.ReadTextAsync(resp);
+      var data = HttpJsonHelper.DeserializeObject<MembershipPlansResponse>(text, "Membership.Plans")
+                 ?? new MembershipPlansResponse();
       return data.Data ?? new List<MembershipPlanItem>();
     }
 
@@ -50,8 +59,9 @@ namespace LTBLL.Services
     {
       var req = CreateRequest(HttpMethod.Get, serverUrl, "/api/membership/records?page=1&per_page=20", token);
       var resp = await _httpClient.SendAsync(req);
-      var text = await resp.Content.ReadAsStringAsync();
-      var data = JsonConvert.DeserializeObject<MembershipRecordsResponse>(text) ?? new MembershipRecordsResponse();
+      var text = await HttpJsonHelper.ReadTextAsync(resp);
+      var data = HttpJsonHelper.DeserializeObject<MembershipRecordsResponse>(text, "Membership.Records")
+                 ?? new MembershipRecordsResponse();
       return data.Data ?? new List<MembershipRecordItem>();
     }
 

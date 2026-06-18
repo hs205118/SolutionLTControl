@@ -7,7 +7,10 @@ namespace LTBLL.Services
 {
     public class AuthService : IAuthService
     {
-        private readonly HttpClient _httpClient = new HttpClient();
+        private readonly HttpClient _httpClient = new HttpClient
+        {
+            Timeout = TimeSpan.FromSeconds(15)
+        };
 
         public async Task<AuthLoginResult> LoginAsync(string serverUrl, string userCode, string userPwd)
         {
@@ -19,12 +22,17 @@ namespace LTBLL.Services
             };
             var body = new StringContent(JsonConvert.SerializeObject(payload), Encoding.UTF8, "application/json");
             var response = await _httpClient.PostAsync(url, body);
-            var text = await response.Content.ReadAsStringAsync();
-            var data = JsonConvert.DeserializeObject<AuthLoginResponse>(text) ?? new AuthLoginResponse();
+            var text = await HttpJsonHelper.ReadTextAsync(response);
+            var data = HttpJsonHelper.DeserializeObject<AuthLoginResponse>(text, "Auth.Login")
+                       ?? new AuthLoginResponse
+                       {
+                           Success = false,
+                           Message = HttpJsonHelper.ExtractMessage(text, $"HTTP {(int)response.StatusCode}")
+                       };
 
             return new AuthLoginResult
             {
-                Success = data.Success,
+                Success = response.IsSuccessStatusCode && data.Success,
                 Message = data.Message ?? string.Empty,
                 Token = data.Token ?? string.Empty,
                 UserCode = data.UserCode ?? userCode,
@@ -41,9 +49,9 @@ namespace LTBLL.Services
             var req = new HttpRequestMessage(HttpMethod.Get, BuildUrl(serverUrl, "/api/auth/authToken"));
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             var response = await _httpClient.SendAsync(req);
-            var text = await response.Content.ReadAsStringAsync();
-            var data = JsonConvert.DeserializeObject<AuthTokenResponse>(text);
-            return data?.Success == true;
+            var text = await HttpJsonHelper.ReadTextAsync(response);
+            var data = HttpJsonHelper.DeserializeObject<AuthTokenResponse>(text, "Auth.ValidateToken");
+            return response.IsSuccessStatusCode && data?.Success == true;
         }
 
         public async Task<AuthRegisterResult> RegisterAsync(string serverUrl, string userCode, string userName, string email, string userPwd)
@@ -58,11 +66,16 @@ namespace LTBLL.Services
             };
             var body = new StringContent(JsonConvert.SerializeObject(payload), Encoding.UTF8, "application/json");
             var response = await _httpClient.PostAsync(url, body);
-            var text = await response.Content.ReadAsStringAsync();
-            var data = JsonConvert.DeserializeObject<AuthRegisterResponse>(text) ?? new AuthRegisterResponse();
+            var text = await HttpJsonHelper.ReadTextAsync(response);
+            var data = HttpJsonHelper.DeserializeObject<AuthRegisterResponse>(text, "Auth.Register")
+                       ?? new AuthRegisterResponse
+                       {
+                           Success = false,
+                           Message = HttpJsonHelper.ExtractMessage(text, $"HTTP {(int)response.StatusCode}")
+                       };
             return new AuthRegisterResult
             {
-                Success = data.Success,
+                Success = response.IsSuccessStatusCode && data.Success,
                 Message = data.Message ?? string.Empty
             };
         }
@@ -73,11 +86,16 @@ namespace LTBLL.Services
             var payload = new { Email = email };
             var body = new StringContent(JsonConvert.SerializeObject(payload), Encoding.UTF8, "application/json");
             var response = await _httpClient.PostAsync(url, body);
-            var text = await response.Content.ReadAsStringAsync();
-            var data = JsonConvert.DeserializeObject<AuthSimpleResponse>(text) ?? new AuthSimpleResponse();
+            var text = await HttpJsonHelper.ReadTextAsync(response);
+            var data = HttpJsonHelper.DeserializeObject<AuthSimpleResponse>(text, "Auth.SendForgotPasswordCode")
+                       ?? new AuthSimpleResponse
+                       {
+                           Success = false,
+                           Message = HttpJsonHelper.ExtractMessage(text, $"HTTP {(int)response.StatusCode}")
+                       };
             return new AuthSimpleResult
             {
-                Success = data.Success,
+                Success = response.IsSuccessStatusCode && data.Success,
                 Message = data.Message ?? string.Empty
             };
         }
@@ -93,11 +111,16 @@ namespace LTBLL.Services
             };
             var body = new StringContent(JsonConvert.SerializeObject(payload), Encoding.UTF8, "application/json");
             var response = await _httpClient.PostAsync(url, body);
-            var text = await response.Content.ReadAsStringAsync();
-            var data = JsonConvert.DeserializeObject<AuthSimpleResponse>(text) ?? new AuthSimpleResponse();
+            var text = await HttpJsonHelper.ReadTextAsync(response);
+            var data = HttpJsonHelper.DeserializeObject<AuthSimpleResponse>(text, "Auth.ResetPassword")
+                       ?? new AuthSimpleResponse
+                       {
+                           Success = false,
+                           Message = HttpJsonHelper.ExtractMessage(text, $"HTTP {(int)response.StatusCode}")
+                       };
             return new AuthSimpleResult
             {
-                Success = data.Success,
+                Success = response.IsSuccessStatusCode && data.Success,
                 Message = data.Message ?? string.Empty
             };
         }

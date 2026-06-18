@@ -7,7 +7,10 @@ namespace LTBLL.Services
 {
   public class BillingService
   {
-    private readonly HttpClient _httpClient = new HttpClient();
+    private readonly HttpClient _httpClient = new HttpClient
+    {
+      Timeout = TimeSpan.FromSeconds(15)
+    };
 
     public async Task<BillingOrderResult> CreateOrderAsync(string serverUrl, string token, string channel, int categoryId)
     {
@@ -25,8 +28,9 @@ namespace LTBLL.Services
       var req = new HttpRequestMessage(HttpMethod.Get, $"{serverUrl.TrimEnd('/')}/api/billing/orderStatus?OrderNo={Uri.EscapeDataString(orderNo)}");
       req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
       var resp = await _httpClient.SendAsync(req);
-      var text = await resp.Content.ReadAsStringAsync();
-      var data = JsonConvert.DeserializeObject<BillingOrderStatusResponse>(text) ?? new BillingOrderStatusResponse();
+      var text = await HttpJsonHelper.ReadTextAsync(resp);
+      var data = HttpJsonHelper.DeserializeObject<BillingOrderStatusResponse>(text, "Billing.OrderStatus")
+                 ?? new BillingOrderStatusResponse();
       return data.Data ?? new BillingOrderStatusResult();
     }
   }

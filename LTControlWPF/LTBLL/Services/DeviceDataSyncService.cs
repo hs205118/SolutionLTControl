@@ -16,7 +16,13 @@ namespace LTBLL.Services
   /// </summary>
   public class DeviceDataSyncService : IDisposable
   {
-    private readonly HttpClient _httpClient = new HttpClient();
+    private const int MaxQueueSize = 5000;
+    private const int MaxFlushPerTick = 200;
+    private const int MaxRetryCount = 3;
+    private readonly HttpClient _httpClient = new HttpClient
+    {
+      Timeout = TimeSpan.FromSeconds(15)
+    };
     private readonly ConcurrentQueue<SyncPayload> _queue = new();
     private readonly Timer _flushTimer;
     private int _flushing;
@@ -44,6 +50,12 @@ namespace LTBLL.Services
         return;
       }
 
+      if (_queue.Count >= MaxQueueSize)
+      {
+        LogWriter.W($"DeviceDataSync queue full, drop packet. queue={_queue.Count}");
+        return;
+      }
+
       _queue.Enqueue(new SyncPayload
       {
         ServerDeviceId = config.ServerDeviceId!,
@@ -62,9 +74,17 @@ namespace LTBLL.Services
 
       try
       {
-        while (_queue.TryDequeue(out var payload))
+        var processed = 0;
+        while (processed < MaxFlushPerTick && _queue.TryDequeue(out var payload))
         {
-          await UploadOneAsync(payload);
+          processed++;
+          var ok = await UploadOneAsync(payload);
+          if (!ok && payload.RetryCount < MaxRetryCount)
+          {
+            payload.RetryCount++;
+            _queue.Enqueue(payload);
+            break;
+          }
         }
       }
       finally
@@ -73,12 +93,12 @@ namespace LTBLL.Services
       }
     }
 
-    private async Task UploadOneAsync(SyncPayload payload)
+    private async Task<bool> UploadOneAsync(SyncPayload payload)
     {
       var serverUrl = Config.Cfg.ServerUrl?.Trim();
       if (string.IsNullOrWhiteSpace(serverUrl) || string.IsNullOrWhiteSpace(Config.Cfg.UserToken))
       {
-        return;
+        return false;
       }
 
       var url = $"{serverUrl.TrimEnd('/')}/api/measurement/upload";
@@ -106,14 +126,24 @@ namespace LTBLL.Services
       try
       {
         var resp = await _httpClient.SendAsync(req);
+        var text = await HttpJsonHelper.ReadTextAsync(resp);
         if (!resp.IsSuccessStatusCode)
         {
-          LogWriter.W($"DeviceDataSync HTTP {(int)resp.StatusCode}");
+          LogWriter.W($"DeviceDataSync HTTP {(int)resp.StatusCode}: {HttpJsonHelper.Summarize(text)}");
+          return false;
         }
+        var data = HttpJsonHelper.DeserializeObject<CommonResponse>(text, "DeviceDataSync.Upload");
+        if (data?.Success != true)
+        {
+          LogWriter.W($"DeviceDataSync failed: {data?.Message ?? HttpJsonHelper.Summarize(text)}");
+          return false;
+        }
+        return true;
       }
       catch (Exception ex)
       {
         LogWriter.W("DeviceDataSync: " + ex.Message);
+        return false;
       }
     }
 
@@ -130,6 +160,16 @@ namespace LTBLL.Services
       public string LocalDeviceName { get; set; } = string.Empty;
       public string UserCode { get; set; } = string.Empty;
       public LocalDirectDataUpdate Update { get; set; } = new();
+      public int RetryCount { get; set; }
+    }
+
+    private class CommonResponse
+    {
+      [JsonProperty("Success")]
+      public bool Success { get; set; }
+
+      [JsonProperty("Message")]
+      public string? Message { get; set; }
     }
   }
 }

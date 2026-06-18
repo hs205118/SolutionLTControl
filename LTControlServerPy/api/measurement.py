@@ -11,6 +11,7 @@ from membership.service import get_device_membership
 from utils import jwt_required
 
 measurement_bp = Blueprint('measurement', __name__)
+MAX_MEASUREMENT_UPLOAD_RECORDS = 1000
 
 
 def _user_has_access(business_device_id: str, user_id: int):
@@ -52,6 +53,12 @@ def upload():
         return jsonify(Success=False, Message='BusinessDeviceId is required'), 400
     if not measurements or not isinstance(measurements, list):
         return jsonify(Success=False, Message='Measurements array is required'), 400
+    if len(measurements) > MAX_MEASUREMENT_UPLOAD_RECORDS:
+        return jsonify(
+            Success=False,
+            Message=f'Measurements exceeds maximum batch size {MAX_MEASUREMENT_UPLOAD_RECORDS}',
+            Code='BATCH_TOO_LARGE',
+        ), 413
 
     device, binding = _user_has_access(business_device_id, g.jwt_user_id)
     if not device:

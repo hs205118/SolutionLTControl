@@ -107,7 +107,7 @@ class SimpleDataProcessor extends ChangeNotifier {
       // 如果数据列表不为空，则清空
       if (listDeviceGroupData.isNotEmpty) {
         listDeviceGroupData.clear();
-        debugPrint(
+        Log.i(
             '[SimpleDataProcessor] Lite Mode state changed. Clearing device group data.');
         // 通知UI更新
         notifyListeners();
@@ -224,7 +224,7 @@ class SimpleDataProcessor extends ChangeNotifier {
             if (strInspectionTestPointUId !=
                 strInspectionSaveMTCodeTestPointUId) {
               //去存储MTCode相关信息
-              debugPrint(
+              Log.i(
                   '[Inspection] Updating TestPoint with mtCode=${parseData.mtypeCode}, '
                   'deviceName=${parseData.deviceName}, uniteCode=${parseData.dtypeCode}, '
                   'uniteName=${parseData.unitName}, showName=${parseData.showName}');
@@ -232,9 +232,9 @@ class SimpleDataProcessor extends ChangeNotifier {
                   strInspectionTestPointUId, parseData)) {
                 runningSectionProvider.setInspectionSaveMTCodeTestPointUId(
                     strInspectionTestPointUId);
-                debugPrint('[Inspection] TestPoint updated successfully');
+                Log.i('[Inspection] TestPoint updated successfully');
               } else {
-                debugPrint('[Inspection] TestPoint update failed');
+                Log.e('[Inspection] TestPoint update failed');
               }
             }
             //5. 去存储当前数据到巡检的packet

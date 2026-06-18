@@ -1,0 +1,153 @@
+# 修改时间：2026-06-17  修改原因：补充数据同步接口输入健壮性回归测试
+"""
+数据同步接口健壮性测试：
+- Records 必须是数组
+- 上传批次过大时返回明确 JSON 错误
+- PageSize 非法时返回 400 而不是 500
+"""
+
+from tests.conftest import register_and_login
+from extensions import db
+from models.data import DataCollectionRecord
+
+
+def _auth_header(token: str) -> dict:
+    return {'Authorization': f'Bearer {token}'}
+
+
+class TestDataSyncRobustness:
+    def test_upload_records_must_be_array(self, client, app):
+        with app.app_context():
+            _, token = register_and_login(client)
+
+        response = client.post(
+            '/api/dataSync/collection/upload',
+            json={'Records': 'not-a-list'},
+            headers=_auth_header(token),
+        )
+        data = response.get_json() or {}
+        assert response.status_code == 400
+        assert data.get('Success') is False
+        assert 'Records' in data.get('Message', '')
+
+    def test_upload_batch_too_large_returns_json_413(self, client, app):
+        with app.app_context():
+            _, token = register_and_login(client)
+
+        records = [{'UId': f'uid-{i}', 'Version': 1} for i in range(501)]
+        response = client.post(
+            '/api/dataSync/collection/upload',
+            json={'Records': records},
+            headers=_auth_header(token),
+        )
+        data = response.get_json() or {}
+        assert response.status_code == 413
+        assert data.get('Success') is False
+        assert data.get('Code') == 'BATCH_TOO_LARGE'
+
+    def test_download_invalid_page_size_returns_400(self, client, app):
+        with app.app_context():
+            _, token = register_and_login(client)
+
+        response = client.post(
+            '/api/dataSync/collectionRecords/download',
+            json={'PageSize': 'abc'},
+            headers=_auth_header(token),
+        )
+        data = response.get_json() or {}
+        assert response.status_code == 400
+        assert data.get('Success') is False
+        assert 'PageSize' in data.get('Message', '')
+
+    def test_download_cursor_does_not_skip_same_timestamp_records(self, client, app):
+        with app.app_context():
+            user_code, token = register_and_login(client)
+            from datetime import datetime
+
+            same_time = datetime(2026, 1, 1, 12, 0, 0)
+            for uid in ('cursor-a', 'cursor-b', 'cursor-c'):
+                db.session.add(DataCollectionRecord(
+                    uid=uid,
+                    user_code=user_code,
+                    server_update_time=same_time,
+                    data_status=1,
+                    sync_status=1,
+                    version=1,
+                ))
+            db.session.commit()
+
+        first = client.post(
+            '/api/dataSync/collectionRecords/download',
+            json={'PageSize': 2},
+            headers=_auth_header(token),
+        )
+        first_data = first.get_json() or {}
+        assert first.status_code == 200
+        assert [x['UId'] for x in first_data['Data']] == ['cursor-a', 'cursor-b']
+        assert first_data['HasMore'] is True
+
+        second = client.post(
+            '/api/dataSync/collectionRecords/download',
+            json={
+                'PageSize': 2,
+                'LastSyncTime': first_data['LastRecordTime'],
+                'LastRecordUId': first_data['LastRecordUId'],
+            },
+            headers=_auth_header(token),
+        )
+        second_data = second.get_json() or {}
+        assert second.status_code == 200
+        assert [x['UId'] for x in second_data['Data']] == ['cursor-c']
+
+    def test_inspection_photo_too_large_rejected(self, client, app):
+        with app.app_context():
+            _, token = register_and_login(client)
+
+        oversized_photo = 'A' * (22 * 1024 * 1024)
+        response = client.post(
+            '/api/dataSync/inspection/upload',
+            json={'Records': [{'UId': 'inspection-big-photo', 'Photo': oversized_photo}]},
+            headers=_auth_header(token),
+        )
+        data = response.get_json() or {}
+        assert response.status_code == 413
+        assert data.get('Code') == 'PHOTO_TOO_LARGE'
+
+    def test_upload_is_idempotent_and_higher_version_updates(self, client, app):
+        with app.app_context():
+            user_code, token = register_and_login(client)
+
+        first = client.post(
+            '/api/dataSync/collection/upload',
+            json={'Records': [{'UId': 'idem-1', 'Version': 1, 'MtName': 'old'}]},
+            headers=_auth_header(token),
+        )
+        first_data = first.get_json() or {}
+        assert first.status_code == 200
+        assert first_data['NewCount'] == 1
+
+        duplicate = client.post(
+            '/api/dataSync/collection/upload',
+            json={'Records': [{'UId': 'idem-1', 'Version': 1, 'MtName': 'same'}]},
+            headers=_auth_header(token),
+        )
+        duplicate_data = duplicate.get_json() or {}
+        assert duplicate.status_code == 200
+        assert duplicate_data['SkippedCount'] == 1
+
+        newer = client.post(
+            '/api/dataSync/collection/upload',
+            json={'Records': [{'UId': 'idem-1', 'Version': 2, 'MtName': 'new'}]},
+            headers=_auth_header(token),
+        )
+        newer_data = newer.get_json() or {}
+        assert newer.status_code == 200
+        assert newer_data['UpdatedCount'] == 1
+
+        with app.app_context():
+            row = DataCollectionRecord.query.filter_by(
+                uid='idem-1',
+                user_code=user_code,
+            ).first()
+            assert row.mt_name == 'new'
+            assert row.version == 2
