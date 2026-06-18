@@ -34,12 +34,16 @@ class MonitorBoardApi {
     int deviceId, {
     int page = 1,
     int perPage = 100,
+    int? offset,
+    int? limit,
     String? start,
     String? end,
   }) async {
     return _getJson('/api/monitorBoard/history/$deviceId', {
       'page': '$page',
       'per_page': '$perPage',
+      'offset': offset == null ? null : '$offset',
+      'limit': limit == null ? null : '$limit',
       'start': start,
       'end': end,
     });

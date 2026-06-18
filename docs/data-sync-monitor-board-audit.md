@@ -466,3 +466,76 @@
 - 继续把 `data_database_storage.dart`、巡检 ViewModel、扫描页面中的关键 `debugPrint` 分批迁移到 `Log`，优先处理 catch 分支和数据丢弃分支。
 - 针对巡检照片，后续可做真正的分块上传或对象存储化；当前修复是服务端保护和小批次降载。
 - 为同步下载增加“中途失败后重复拉取但不漏数据”的集成测试，覆盖客户端本地同步版本延迟提交策略。
+
+### 2026-06-18 第六轮修复：三端横向排查与监听详情分页改造
+
+- 范围：
+  - 手机端 `solutionltcontrol`
+  - 电脑端 `LTControlWPF`
+  - 服务端 `LTControlServerPy`
+- 新发现风险：
+  - 手机端监听看板设备详情一次加载较多历史记录，并同时展示曲线和激活记录；历史数据大时容易卡顿或请求过大。
+  - 设备激活记录放在详情页，会让“实时数据/历史数据”页面承担不相关数据，且每次进详情都会多请求一次激活记录。
+  - 服务端 `/api/monitorBoard/history` 只支持 page/per_page，不支持“先 20 条，再从第 21 条开始取 50 条”的精确懒加载。
+  - WPF 多个 HTTP 服务直接 `ReadAsStringAsync + JsonConvert.DeserializeObject`，遇到反向代理 HTML/非 JSON 错误页时会出现与手机端类似的裸解析异常。
+  - 手机端采集/通信底层仍有关键 `debugPrint`，采集丢包、连接断开、巡检测试点更新等问题不一定进入文件日志。
+- 修改文件：
+  - `LTControlServerPy/api/monitor_board.py`
+  - `LTControlServerPy/tests/test_monitor_board_api.py`
+  - `solutionltcontrol/lib/services/api/monitor_board_api.dart`
+  - `solutionltcontrol/lib/presentation/monitor_board/widgets/server_native_tab.dart`
+  - `solutionltcontrol/assets/languages/zh_CN.json`
+  - `solutionltcontrol/assets/languages/en_US.json`
+  - `solutionltcontrol/lib/services/communication/generic_comm_manager.dart`
+  - `solutionltcontrol/lib/services/communication/multi_comm_manager.dart`
+  - `solutionltcontrol/lib/services/data/data_processor.dart`
+  - `solutionltcontrol/lib/services/data/data_database_storage.dart`
+  - `solutionltcontrol/lib/app_initializer.dart`
+  - `solutionltcontrol/lib/config/user_provider.dart`
+  - `solutionltcontrol/lib/presentation/profile/widgets/account_security_page.dart`
+  - `LTControlWPF/LTBLL/Services/HttpJsonHelper.cs`
+  - `LTControlWPF/LTBLL/Services/AuthService.cs`
+  - `LTControlWPF/LTBLL/Services/MonitorBoardApiService.cs`
+  - `LTControlWPF/LTBLL/Services/DeviceRegistryService.cs`
+  - `LTControlWPF/LTBLL/Services/DeviceDataSyncService.cs`
+  - `LTControlWPF/LTBLL/Services/LocalDirectDeviceStore.cs`
+  - `LTControlWPF/LTBLL/Services/MembershipService.cs`
+  - `LTControlWPF/LTBLL/Services/BillingService.cs`
+  - `LTControlWPF/LTBLL/Services/ServerDashboardService.cs`
+- 修复项：
+  - `/api/monitorBoard/history` 新增 `offset/limit` 参数，按 `recv_time desc, id desc` 稳定排序；保留原有 `page/per_page` 兼容。
+  - 手机端设备详情历史记录改为横向表格，首次只加载最近 20 条；滚动到底部后每次追加 50 条。
+  - 设备详情移除激活记录请求和展示。
+  - 设备卡片操作菜单新增“激活记录”按钮，点击进入独立激活记录页面。
+  - WPF 新增 `HttpJsonHelper`，集中处理非 JSON 响应、JSON 解析失败和响应摘要日志。
+  - WPF 认证、监听看板、设备注册、直连测量上传、会员、支付状态等 HTTP 服务接入安全 JSON 解析和 15 秒超时。
+  - WPF 直连测量上传增加队列上限 5000、每轮最多发送 200、失败最多重试 3 次，并记录服务端错误正文摘要。
+  - WPF 本地直连设备配置 JSON 读取失败时写入日志。
+  - WPF SSE 连接/事件解析失败写入日志，不再完全吞异常。
+  - 手机端通信/采集底层部分关键 `debugPrint` 迁移到 `Log` 文件日志。
+  - 手机端隐私版本检查、自动登录 token 校验、注销账号接口增加非 JSON 响应保护；遇到 HTML/网关错误页时写入日志并给出可控失败提示，避免裸 `FormatException`。
+- 测试命令：
+  - `dart format lib/presentation/monitor_board/widgets/server_native_tab.dart lib/services/api/monitor_board_api.dart`
+  - `dart analyze lib/presentation/monitor_board/widgets/server_native_tab.dart lib/services/api/monitor_board_api.dart`
+  - `dart analyze lib/services/communication/generic_comm_manager.dart lib/services/communication/multi_comm_manager.dart lib/services/data/data_processor.dart lib/services/data/data_database_storage.dart lib/services/data/data_pipeline.dart lib/services/api/paged_response.dart lib/services/sync/sync_service.dart`
+  - `dart analyze lib/app_initializer.dart lib/config/user_provider.dart lib/presentation/profile/widgets/account_security_page.dart lib/presentation/monitor_board/widgets/server_native_tab.dart lib/services/api/monitor_board_api.dart lib/services/communication/generic_comm_manager.dart lib/services/communication/multi_comm_manager.dart lib/services/data/data_processor.dart lib/services/data/data_database_storage.dart lib/services/data/data_pipeline.dart lib/services/api/paged_response.dart lib/services/sync/sync_service.dart`
+  - `python3 -m json.tool assets/languages/zh_CN.json >/dev/null && python3 -m json.tool assets/languages/en_US.json >/dev/null`
+  - `./venv/bin/python -m py_compile api/monitor_board.py`
+  - `./venv/bin/python -m pytest tests/test_monitor_board_api.py -q`
+  - `./venv/bin/python -m pytest -q`
+  - `dotnet build LTControl.sln`
+  - `git diff --check`
+- 测试结果：
+  - 监听看板 API 测试通过：4 passed。
+  - 全量后端测试通过：148 passed。
+  - Flutter 局部分析通过，无 issue。
+  - 语言 JSON 校验通过。
+  - Python 编译检查通过。
+  - `git diff --check` 通过。
+  - WPF 构建未能执行：当前环境仅有 .NET SDK 6/7，项目目标为 `net8.0-windows`，`dotnet build` 报 `NETSDK1045`。需要在安装 .NET 8 SDK 的 Windows/.NET 环境中再跑一次完整构建。
+
+## 当前剩余风险
+
+- WPF 代码已做静态层面的网络解析收敛，但本机无法执行 .NET 8 构建验证。
+- 手机端页面层仍有较多 `debugPrint`，但采集/同步/通信底层关键链路已开始进入文件日志；后续可继续迁移页面级日志。
+- 监听看板历史表格当前仍在单页面累积已加载行；如果单设备历史极大且用户一直下滑，后续可加“只保留最近 N 页”的虚拟列表策略。
