@@ -1,4 +1,5 @@
 import os
+import time
 from flask import Flask
 from werkzeug.exceptions import HTTPException
 from config import Config
@@ -41,7 +42,8 @@ def create_app(test_config=None):
     # Request logging middleware
     @app.before_request
     def log_request():
-        from flask import request
+        from flask import g, request
+        g.request_start_monotonic = time.monotonic()
         # 2026-04-16: Enhanced logging - include content length for upload debugging
         extra = ''
         if request.content_length and request.content_length > 0:
@@ -50,11 +52,24 @@ def create_app(test_config=None):
 
     @app.after_request
     def log_response(response):
-        from flask import request
+        from flask import g, request
         level = 'WARNING' if response.status_code >= 400 else 'DEBUG'
         getattr(app.logger, level.lower())(
             f'<<< {request.method} {request.path} -> {response.status_code}'
         )
+        if request.path.startswith(('/api/monitorBoard', '/api/dataSync', '/api/measurement')):
+            start = getattr(g, 'request_start_monotonic', None)
+            duration_ms = int((time.monotonic() - start) * 1000) if start else -1
+            user_id = getattr(g, 'jwt_user_id', '-')
+            app.logger.info(
+                'api_request path=%s method=%s status=%s duration_ms=%s user_id=%s content_type=%s',
+                request.path,
+                request.method,
+                response.status_code,
+                duration_ms,
+                user_id,
+                response.content_type,
+            )
         return response
 
     @app.errorhandler(Exception)
@@ -62,6 +77,16 @@ def create_app(test_config=None):
         from flask import request as req
         # 修改时间：2026-05-31  修改原因：保留 Flask/Werkzeug 的标准 HTTP 状态码，避免 404/405 被错误包装成 500
         if isinstance(e, HTTPException):
+            if req.path.startswith('/api/'):
+                from flask import jsonify
+                app.logger.warning(
+                    f'HTTP exception on {req.method} {req.path}: {e.code} {e.description}'
+                )
+                return jsonify(
+                    Success=False,
+                    Message=e.description,
+                    Code=e.name,
+                ), e.code
             return e
         # 2026-04-16: Include request path in error log for better debugging
         app.logger.exception(f'Unhandled exception on {req.method} {req.path}: {e}')

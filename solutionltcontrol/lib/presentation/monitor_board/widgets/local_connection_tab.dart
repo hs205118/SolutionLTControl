@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'package:solutionltcontrol/presentation/scan/widgets/scan_bluetooth_widget.dart';
@@ -30,6 +31,8 @@ class LocalConnectionMonitorTab extends StatefulWidget {
 
 class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   static const _storageKey = 'monitor_board_local_relay_configs';
+  static const int _syncBatchSize = 200;
+  static const int _maxSyncBackoffSeconds = 300;
   final List<_LocalRelayConfig> _configs = [];
   final ProtocolParser _parser = SimpleProtocolParser();
   StreamSubscription? _connectionSub;
@@ -110,6 +113,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       if (!config.syncToServer) continue;
       // 跳过被阻止同步的设备（如MAC已被其他账号绑定）
       if (config.syncBlocked) continue;
+      final now = DateTime.now();
+      final nextRetryAt = config.nextSyncRetryAt;
+      if (nextRetryAt != null && now.isBefore(nextRetryAt)) {
+        continue;
+      }
       final packets = await _database.getPendingMonitorBoardLocalRelayPayloads(
         config.id,
       );
@@ -120,38 +128,52 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         }
         continue;
       }
+      final batch = packets.take(_syncBatchSize).toList();
       // 标记同步中
       if (mounted) setState(() => config.syncing = true);
       try {
         await _api.uploadLocalRelayData(
           hardwareId: config.id,
           name: config.name,
-          packets: packets,
+          packets: batch,
         );
         await _database.markMonitorBoardLocalRelayPacketsSynced(
           config.id,
-          packets,
+          batch,
         );
         if (!mounted) return;
         setState(() {
-          config.pendingPayloadHex.removeWhere(packets.contains);
+          config.pendingPayloadHex.removeWhere(batch.contains);
           config.syncing = false;
           config.lastSyncError = null;
+          config.syncFailureCount = 0;
+          config.nextSyncRetryAt = null;
         });
         await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
       } catch (e) {
         await _database.markMonitorBoardLocalRelayPacketsFailed(
           config.id,
-          packets,
+          batch,
           e.toString(),
+        );
+        config.syncFailureCount += 1;
+        final backoffSeconds = math.min(
+          _maxSyncBackoffSeconds,
+          5 * math.pow(2, config.syncFailureCount - 1).toInt(),
+        );
+        final retryAt = DateTime.now().add(Duration(seconds: backoffSeconds));
+        Log.e(
+          '[MonitorBoardLocal] 同步本地监听数据失败: config=${config.id}, batch=${batch.length}, pending=${packets.length}, retryAfter=${backoffSeconds}s',
+          error: e,
         );
         if (mounted) {
           setState(() {
             config.syncing = false;
-            config.lastSyncError = e.toString();
+            config.nextSyncRetryAt = retryAt;
+            config.lastSyncError = '${e.toString()} (${backoffSeconds}s后重试)';
           });
         }
-        // Keep pending packets for the next 3-second retry.
+        await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
       }
     }
   }
@@ -560,6 +582,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       });
       await _saveConfigs();
     } catch (e) {
+      if (!mounted) return;
       final lang = context.read<DownloadLanguageProvider>();
       _snack('${lang.translate('scan.disconnect_failed_prefix')}$e');
     }
@@ -589,6 +612,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       setState(() => config.localReceiving = true);
       await _saveConfigs();
     } catch (e) {
+      if (!mounted) return;
       final lang = context.read<DownloadLanguageProvider>();
       _snack(lang
           .translate('mb.local.reconnect_or_start_recv_failed')
@@ -1431,6 +1455,12 @@ class _LocalRelayConfig {
   /// 最后一次同步失败的错误信息
   String? lastSyncError;
 
+  /// 连续同步失败次数（运行期状态，用于指数退避）
+  int syncFailureCount;
+
+  /// 下次允许自动重试的时间（运行期状态）
+  DateTime? nextSyncRetryAt;
+
   /// 同步被服务器阻止（如MAC已被其他账号绑定）
   bool syncBlocked;
 
@@ -1453,15 +1483,17 @@ class _LocalRelayConfig {
     this.connectionId,
     this.connectionName,
     this.localReceiving = false,
-    this.syncing = false,
-    this.lastSyncError,
     this.nameConfigured = true,
     this.syncBlocked = false,
     this.syncBlockedReason,
     this.connectionMac,
     List<_LocalRelayPacket>? history,
     List<String>? pendingPayloadHex,
-  })  : history = history ?? [],
+  })  : syncing = false,
+        lastSyncError = null,
+        syncFailureCount = 0,
+        nextSyncRetryAt = null,
+        history = history ?? [],
         pendingPayloadHex = pendingPayloadHex ?? [];
 
   factory _LocalRelayConfig.fromDbMap(Map<String, dynamic> map) {
@@ -1792,8 +1824,9 @@ String _syncStatusText(
     _LocalRelayConfig config, DownloadLanguageProvider lang) {
   if (!config.syncToServer) return lang.translate('mb.local.stop_recv_status');
   if (config.syncing) return lang.translate('mb.local.syncing');
-  if (config.lastSyncError != null)
+  if (config.lastSyncError != null) {
     return lang.translate('mb.local.sync_failed');
+  }
   if (config.pendingPayloadHex.isNotEmpty) {
     return lang
         .translate('mb.local.pending_sync')

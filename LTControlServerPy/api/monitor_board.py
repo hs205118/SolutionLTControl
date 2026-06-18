@@ -179,6 +179,29 @@ def history(device_id):
         error_out=False,
     )
 
+    items = []
+    for rec in pagination.items:
+        m, _err = parse_measurement(rec.payload_hex)
+        if not m:
+            continue
+        items.append({
+            'Time': rec.recv_time.strftime('%Y-%m-%d %H:%M:%S') if rec.recv_time else '',
+            'TimeIso': rec.recv_time.isoformat() if rec.recv_time else '',
+            'Value': m.value,
+            'ShowValue': m.show_value,
+            'DeviceCode': m.device_code,
+            'UnitCode': m.unit_code,
+        })
+    return jsonify(
+        Success=True,
+        Data=items,
+        ChartPoints=sorted(items, key=lambda x: x['TimeIso']),
+        Total=pagination.total,
+        Pages=pagination.pages,
+        DeviceName=device.name,
+        HardwareId=device.hardware_id or '',
+    )
+
 
 @monitor_board_bp.route('/activationRecords/<int:device_id>', methods=['GET'])
 @jwt_required
@@ -204,29 +227,6 @@ def activation_records(device_id):
     return jsonify(
         Success=True,
         Data=[serialize_activation_record(record) for record in pagination.items],
-        Total=pagination.total,
-        Pages=pagination.pages,
-        DeviceName=device.name,
-        HardwareId=device.hardware_id or '',
-    )
-
-    items = []
-    for rec in pagination.items:
-        m, _err = parse_measurement(rec.payload_hex)
-        if not m:
-            continue
-        items.append({
-            'Time': rec.recv_time.strftime('%Y-%m-%d %H:%M:%S') if rec.recv_time else '',
-            'TimeIso': rec.recv_time.isoformat() if rec.recv_time else '',
-            'Value': m.value,
-            'ShowValue': m.show_value,
-            'DeviceCode': m.device_code,
-            'UnitCode': m.unit_code,
-        })
-    return jsonify(
-        Success=True,
-        Data=items,
-        ChartPoints=sorted(items, key=lambda x: x['TimeIso']),
         Total=pagination.total,
         Pages=pagination.pages,
         DeviceName=device.name,

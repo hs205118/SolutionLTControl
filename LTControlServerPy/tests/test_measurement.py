@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime, timezone, timedelta
 
 import pytest
-from tests.conftest import register_and_login, make_user_code, activate_membership
+from tests.conftest import register_and_login, activate_device
 
 
 def _auth_header(token: str) -> dict:
@@ -47,8 +47,8 @@ class TestMeasurementUpload:
 
     def test_upload_single_measurement(self, auth_client, app):
         client, token, _ = auth_client
-        activate_membership(client, app, token)
         bid = _create_device(client, token)
+        activate_device(client, token, bid)
         r = client.post('/api/measurement/upload', json={
             'BusinessDeviceId': bid,
             'Measurements': [_make_measurement(1.23)],
@@ -59,8 +59,8 @@ class TestMeasurementUpload:
 
     def test_upload_multiple_measurements(self, auth_client, app):
         client, token, _ = auth_client
-        activate_membership(client, app, token)
         bid = _create_device(client, token)
+        activate_device(client, token, bid)
         measurements = [_make_measurement(float(i)) for i in range(10)]
         r = client.post('/api/measurement/upload', json={
             'BusinessDeviceId': bid,
@@ -116,8 +116,8 @@ class TestMeasurementStream:
 
     def test_query_returns_uploaded_data(self, auth_client, app):
         client, token, _ = auth_client
-        activate_membership(client, app, token)
         bid = _create_device(client, token)
+        activate_device(client, token, bid)
         # Upload 3 measurements
         measurements = [_make_measurement(float(i + 1)) for i in range(3)]
         client.post('/api/measurement/upload',
@@ -132,8 +132,8 @@ class TestMeasurementStream:
 
     def test_query_pagination(self, auth_client, app):
         client, token, _ = auth_client
-        activate_membership(client, app, token)
         bid = _create_device(client, token)
+        activate_device(client, token, bid)
         measurements = [_make_measurement(float(i)) for i in range(20)]
         client.post('/api/measurement/upload',
                     json={'BusinessDeviceId': bid, 'Measurements': measurements},
@@ -146,8 +146,8 @@ class TestMeasurementStream:
 
     def test_query_time_range_filter(self, auth_client, app):
         client, token, _ = auth_client
-        activate_membership(client, app, token)
         bid = _create_device(client, token)
+        activate_device(client, token, bid)
         now = datetime.now(timezone.utc)
         old_time = (now - timedelta(hours=2)).isoformat()
         # One old measurement and one recent
@@ -197,8 +197,8 @@ class TestMeasurementExport:
 
     def test_csv_export_returns_data(self, auth_client, app):
         client, token, _ = auth_client
-        activate_membership(client, app, token)
         bid = _create_device(client, token)
+        activate_device(client, token, bid)
         measurements = [_make_measurement(float(i)) for i in range(5)]
         client.post('/api/measurement/upload',
                     json={'BusinessDeviceId': bid, 'Measurements': measurements},

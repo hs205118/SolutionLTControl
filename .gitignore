@@ -5,6 +5,9 @@
 
 # Runtime logs
 LTControlServerPy/logs/
+LTControlServerPy/venv/
+.pytest_cache/
+LTControlServerPy/.pytest_cache/
 xx.txt
 LTControlWPF/LTControl.WPF/bin/*
 LTControlWPF/LTControl.WPF/obj/*

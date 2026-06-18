@@ -20,7 +20,7 @@ class TestRegister:
         assert r.status_code == 200
         data = r.get_json()
         assert data['Success'], data
-        assert '注册成功' in data.get('Message', '')
+        assert data.get('Message') in ('注册成功。', 'Registration successful.')
 
     def test_register_duplicate_username(self, client):
         code = make_user_code()
@@ -29,7 +29,7 @@ class TestRegister:
         assert r1.get_json()['Success']
         r2 = client.post('/api/auth/register', json=body)
         assert not r2.get_json()['Success']
-        assert '已存在' in r2.get_json().get('Message', '')
+        assert r2.get_json().get('Message') in ('用户名已存在。', 'Username already exists.')
 
     def test_register_duplicate_email(self, client):
         email = f'{make_user_code()}@test.com'
@@ -91,7 +91,8 @@ class TestLogin:
         r = client.post('/api/auth/login', json={'UserCode': code, 'UserPwd': 'WRONGPASS'})
         data = r.get_json()
         assert not data['Success']
-        assert '密码' in data.get('Message', '')
+        message = data.get('Message', '')
+        assert '密码' in message or 'password' in message.lower()
 
     def test_login_nonexistent_user(self, client):
         r = client.post('/api/auth/login', json={'UserCode': 'no_such_user_xyz', 'UserPwd': 'any'})

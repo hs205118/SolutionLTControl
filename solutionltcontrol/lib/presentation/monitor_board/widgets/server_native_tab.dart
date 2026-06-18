@@ -531,8 +531,10 @@ class DeviceDetailPage extends StatefulWidget {
 }
 
 class _DeviceDetailPageState extends State<DeviceDetailPage> {
+  Timer? _summaryTimer;
   bool _loading = false;
   String? _error;
+  late Map<String, dynamic> _device;
   List<Map<String, dynamic>> _rows = const [];
   List<Map<String, dynamic>> _chart = const [];
   List<Map<String, dynamic>> _activationRecords = const [];
@@ -542,12 +544,42 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
   @override
   void initState() {
     super.initState();
+    _device = Map<String, dynamic>.from(widget.device);
     _loadHistory();
+    _summaryTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (mounted) _refreshDeviceSummary();
+    });
+  }
+
+  @override
+  void dispose() {
+    _summaryTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshDeviceSummary() async {
+    try {
+      final data = await widget.api.snapshot();
+      final snapshot = (data['Data'] as Map).cast<String, dynamic>();
+      final devices = ((snapshot['Devices'] as List?) ?? const [])
+          .cast<Map<String, dynamic>>();
+      final current = devices.cast<Map<String, dynamic>?>().firstWhere(
+            (device) => device?['DeviceId'] == _deviceId,
+            orElse: () => null,
+          );
+      if (current == null || !mounted) return;
+      setState(() {
+        _device = Map<String, dynamic>.from(current);
+      });
+    } catch (_) {
+      // The API layer writes detailed diagnostics; keep the detail page stable.
+    }
   }
 
   Future<void> _loadHistory() async {
     setState(() => _loading = true);
     try {
+      await _refreshDeviceSummary();
       final data = await widget.api.history(_deviceId, perPage: 200);
       final records = await widget.api.activationRecords(_deviceId);
       if (!mounted) return;
@@ -583,7 +615,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     final lang = context.read<DownloadLanguageProvider>();
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.device['Name']?.toString() ??
+        title: Text(_device['Name']?.toString() ??
             lang.translate('mb_server.device_detail')),
         actions: [
           IconButton(onPressed: _loadHistory, icon: const Icon(Icons.refresh)),
@@ -667,21 +699,21 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
             _MetricGrid(
               items: [
                 _MetricItem(lang.translate('mb_server.current_value'),
-                    '${widget.device['ShowValue'] ?? '-'}',
+                    '${_device['ShowValue'] ?? '-'}',
                     emphasized: true),
                 _MetricItem(lang.translate('mb_server.total_packets'),
-                    '${widget.device['TotalPackets'] ?? 0}',
+                    '${_device['TotalPackets'] ?? 0}',
                     emphasized: true),
                 _MetricItem(
                     lang.translate('mb_server.online_status'),
-                    widget.device['IsOnline'] == true
+                    _device['IsOnline'] == true
                         ? lang.translate('mb_server.online')
                         : lang.translate('mb_server.offline')),
                 _MetricItem(lang.translate('mb_server.last_data_time'),
-                    _formatDateTimeText(widget.device['LastDataTime']),
+                    _formatDateTimeText(_device['LastDataTime']),
                     compact: true),
                 _MetricItem(lang.translate('mb_server.business_device_id'),
-                    '${widget.device['BusinessDeviceId'] ?? '-'}'),
+                    '${_device['BusinessDeviceId'] ?? '-'}'),
               ],
             ),
           ],
