@@ -203,6 +203,28 @@ def _migrate_schema(app, strict=False):
                     if 'ix_device_stream_meta_stream_id' not in existing_stream_indexes:
                         _exec("CREATE UNIQUE INDEX ix_device_stream_meta_stream_id ON device_stream_meta(stream_id)")
 
+            relay_cols = _get_cols('relay_ingress_records')
+            if 'relay_ingress_records' in table_names and 'session_id' not in relay_cols:
+                _exec("ALTER TABLE relay_ingress_records ADD COLUMN session_id INTEGER")
+                if dialect == 'sqlite':
+                    _exec("CREATE INDEX IF NOT EXISTS ix_relay_ingress_records_session_id ON relay_ingress_records(session_id)")
+                else:
+                    existing_indexes = {idx.get('name') for idx in inspector.get_indexes('relay_ingress_records')}
+                    if 'ix_relay_ingress_records_session_id' not in existing_indexes:
+                        _exec("CREATE INDEX ix_relay_ingress_records_session_id ON relay_ingress_records(session_id)")
+                app.logger.info('Schema migrated: relay_ingress_records.session_id added')
+
+            measurement_cols = _get_cols('measurement_data')
+            if 'measurement_data' in table_names and 'session_id' not in measurement_cols:
+                _exec("ALTER TABLE measurement_data ADD COLUMN session_id INTEGER")
+                if dialect == 'sqlite':
+                    _exec("CREATE INDEX IF NOT EXISTS ix_measurement_data_session_id ON measurement_data(session_id)")
+                else:
+                    existing_indexes = {idx.get('name') for idx in inspector.get_indexes('measurement_data')}
+                    if 'ix_measurement_data_session_id' not in existing_indexes:
+                        _exec("CREATE INDEX ix_measurement_data_session_id ON measurement_data(session_id)")
+                app.logger.info('Schema migrated: measurement_data.session_id added')
+
             cat_cols = _get_cols('activation_card_categories')
             if 'activation_card_categories' in table_names:
                 if 'duration_value' not in cat_cols:

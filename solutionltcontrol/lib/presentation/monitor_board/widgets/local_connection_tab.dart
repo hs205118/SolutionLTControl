@@ -1,14 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/core/utils/share_utils.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
@@ -66,6 +70,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     final config = _configs.cast<_LocalRelayConfig?>().firstWhere(
           (item) =>
               item?.localReceiving == true &&
+              item?.activeReportId != null &&
               item?.connectionId == connectionId,
           orElse: () => null,
         );
@@ -80,8 +85,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       for (final data in packets) {
         final packet = _LocalRelayPacket(data);
         config.history.insert(0, packet);
-        config.pendingPayloadHex.add(packet.payloadHex);
-        config.totalPackets += 1;
+        config.totalPackets = config.history.length;
         config.lastValue = _showValue(data);
         config.lastDataTime = data.timestamp;
         unawaited(_persistPacket(config, packet));
@@ -95,8 +99,13 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   ) async {
     try {
       await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
-      await _database
-          .insertMonitorBoardLocalRelayPacket(packet.toDbMap(config.id));
+      await _database.insertMonitorBoardLocalRelayPacket(
+        packet.toDbMap(
+          config.id,
+          reportId: config.activeReportId,
+          syncStatus: 'draft',
+        ),
+      );
     } catch (e) {
       debugPrint('[MonitorBoardLocal] 持久化本地监听数据失败: $e');
     }
@@ -118,28 +127,35 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       if (nextRetryAt != null && now.isBefore(nextRetryAt)) {
         continue;
       }
-      final packets = await _database.getPendingMonitorBoardLocalRelayPayloads(
-        config.id,
-      );
-      if (packets.isEmpty) {
+      final pendingReports =
+          await _database.getPendingMonitorBoardLocalRelayReports(config.id);
+      if (pendingReports.isEmpty) {
         // 标记为非同步中状态
         if (config.syncing && mounted) {
           setState(() => config.syncing = false);
         }
         continue;
       }
+      final report = pendingReports.first;
+      final reportId = report['id']?.toString() ?? '';
+      final reportName = report['reportName']?.toString() ?? config.name;
+      final packets =
+          await _database.getMonitorBoardLocalRelayReportPayloads(reportId);
       final batch = packets.take(_syncBatchSize).toList();
+      if (reportId.isEmpty || batch.isEmpty) continue;
       // 标记同步中
       if (mounted) setState(() => config.syncing = true);
       try {
         await _api.uploadLocalRelayData(
           hardwareId: config.id,
           name: config.name,
+          reportName: reportName,
           packets: batch,
         );
-        await _database.markMonitorBoardLocalRelayPacketsSynced(
-          config.id,
-          batch,
+        await _database.markMonitorBoardLocalRelayReportSynced(reportId);
+        await _database.markMonitorBoardLocalRelayReportPacketsStatus(
+          reportId,
+          'synced',
         );
         if (!mounted) return;
         setState(() {
@@ -151,9 +167,8 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         });
         await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
       } catch (e) {
-        await _database.markMonitorBoardLocalRelayPacketsFailed(
-          config.id,
-          batch,
+        await _database.markMonitorBoardLocalRelayReportFailed(
+          reportId,
           e.toString(),
         );
         config.syncFailureCount += 1;
@@ -604,12 +619,25 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       if (manager.status == CommStatus.disconnectByRemote) {
         await widget.multi.restartManager(manager);
       }
+      config.activeReportId ??= const Uuid().v4();
+      config.activeStartedAt ??= DateTime.now();
+      if (config.measurementStatus == 'idle' ||
+          config.measurementStatus == 'ended') {
+        config.history.clear();
+        config.pendingPayloadHex.clear();
+        config.totalPackets = 0;
+        config.lastValue = null;
+        config.lastDataTime = null;
+      }
       if (manager.recvStatus == CommDataRecvStatus.stopped) {
         await manager.resumeReceivingData();
       } else {
         await manager.startReceivingData();
       }
-      setState(() => config.localReceiving = true);
+      setState(() {
+        config.localReceiving = true;
+        config.measurementStatus = 'running';
+      });
       await _saveConfigs();
     } catch (e) {
       if (!mounted) return;
@@ -625,8 +653,131 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     if (manager != null) {
       await manager.pauseReceivingData();
     }
-    setState(() => config.localReceiving = false);
+    setState(() {
+      config.localReceiving = false;
+      config.measurementStatus = 'paused';
+    });
     await _saveConfigs();
+  }
+
+  Future<void> _finishConfig(_LocalRelayConfig config) async {
+    final manager = _managerForConfig(config);
+    if (manager != null) {
+      await manager.pauseReceivingData();
+    }
+    setState(() {
+      config.localReceiving = false;
+      config.measurementStatus = 'ended';
+    });
+    await _saveConfigs();
+    await _promptSaveMeasurement(config);
+  }
+
+  Future<void> _promptSaveMeasurement(_LocalRelayConfig config) async {
+    final reportId = config.activeReportId;
+    if (reportId == null || reportId.isEmpty) return;
+    final nameCtrl = TextEditingController(
+      text: '${config.name}-${_formatDateTime(DateTime.now())}',
+    );
+    final action = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('保存测量报告'),
+        content: TextField(
+          controller: nameCtrl,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: '报告名称'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'discard'),
+            child: const Text('放弃保存'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'cancel'),
+            child: const Text('稍后处理'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, 'save'),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    if (action == 'discard') {
+      if (!mounted) return;
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('确认放弃保存'),
+          content: const Text('确认不保存将丢失这次测量的数据。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('确认放弃'),
+            ),
+          ],
+        ),
+      );
+      if (confirm == true) {
+        await _database.deleteMonitorBoardLocalRelayReport(reportId);
+        await _database.markMonitorBoardLocalRelayReportPacketsStatus(
+          reportId,
+          'discarded',
+        );
+        setState(() => config.resetMeasurement());
+        await _saveConfigs();
+      }
+      return;
+    }
+    if (action != 'save') return;
+    final reportName = nameCtrl.text.trim();
+    if (reportName.isEmpty) {
+      _snack('请输入报告名称');
+      await _promptSaveMeasurement(config);
+      return;
+    }
+    final values = config.history.map((e) => e.data.dValue).toList();
+    final packetCount = values.length;
+    final minValue = values.isEmpty ? null : values.reduce(math.min);
+    final maxValue = values.isEmpty ? null : values.reduce(math.max);
+    final avgValue =
+        values.isEmpty ? null : values.reduce((a, b) => a + b) / values.length;
+    final syncStatus = config.syncToServer ? 'pending' : 'local';
+    await _database.insertMonitorBoardLocalRelayReport({
+      'id': reportId,
+      'configId': config.id,
+      'reportName': reportName,
+      'startedAt': config.activeStartedAt?.toIso8601String(),
+      'endedAt': DateTime.now().toIso8601String(),
+      'packetCount': packetCount,
+      'minValue': minValue,
+      'maxValue': maxValue,
+      'avgValue': avgValue,
+      'syncStatus': syncStatus,
+      'lastError': null,
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+    await _database.markMonitorBoardLocalRelayReportPacketsStatus(
+      reportId,
+      syncStatus,
+    );
+    if (config.syncToServer) {
+      config.pendingPayloadHex
+        ..clear()
+        ..addAll(await _database.getMonitorBoardLocalRelayReportPayloads(
+          reportId,
+        ));
+      unawaited(_flushSync());
+    }
+    setState(() => config.resetMeasurement());
+    await _saveConfigs();
+    _snack('测量报告已保存');
   }
 
   ICommManager? _managerForConfig(_LocalRelayConfig config) {
@@ -707,6 +858,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
                           onDisconnect: () => _disconnectConfig(config),
                           onResume: () => _resumeConfig(config),
                           onStop: () => _stopConfig(config),
+                          onFinish: () => _finishConfig(config),
                           onEdit: () => _editConfig(config),
                           onDelete: () => _deleteConfig(config),
                         );
@@ -731,6 +883,9 @@ class _LocalRelayDetailPage extends StatefulWidget {
 class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
   String? _selectedConnectionId;
   String? _syncError;
+
+  MonitorBoardApi get _api => MonitorBoardApi(GetIt.I<UserProvider>());
+  AppDatabase get _database => GetIt.I<AppDatabase>();
 
   @override
   void initState() {
@@ -774,7 +929,12 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
   Future<void> _pauseReceiving(ICommManager? manager) async {
     if (manager == null) return;
     await manager.pauseReceivingData();
-    if (mounted) setState(() => widget.config.localReceiving = false);
+    if (mounted) {
+      setState(() {
+        widget.config.localReceiving = false;
+        widget.config.measurementStatus = 'paused';
+      });
+    }
   }
 
   Future<void> _resumeReceiving(ICommManager? manager) async {
@@ -783,12 +943,27 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
       if (manager.status == CommStatus.disconnectByRemote) {
         await widget.multi.restartManager(manager);
       }
+      widget.config.activeReportId ??= const Uuid().v4();
+      widget.config.activeStartedAt ??= DateTime.now();
+      if (widget.config.measurementStatus == 'idle' ||
+          widget.config.measurementStatus == 'ended') {
+        widget.config.history.clear();
+        widget.config.pendingPayloadHex.clear();
+        widget.config.totalPackets = 0;
+        widget.config.lastValue = null;
+        widget.config.lastDataTime = null;
+      }
       if (manager.recvStatus == CommDataRecvStatus.stopped) {
         await manager.resumeReceivingData();
       } else {
         await manager.startReceivingData();
       }
-      if (mounted) setState(() => widget.config.localReceiving = true);
+      if (mounted) {
+        setState(() {
+          widget.config.localReceiving = true;
+          widget.config.measurementStatus = 'running';
+        });
+      }
     } catch (e) {
       if (mounted) {
         final lang = context.read<DownloadLanguageProvider>();
@@ -797,6 +972,128 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
             .replaceAll('{error}', e.toString()));
       }
     }
+  }
+
+  Future<void> _finishReceiving(ICommManager? manager) async {
+    if (manager != null) {
+      await manager.pauseReceivingData();
+    }
+    if (mounted) {
+      setState(() {
+        widget.config.localReceiving = false;
+        widget.config.measurementStatus = 'ended';
+      });
+    }
+    await _promptSaveMeasurement();
+  }
+
+  Future<void> _promptSaveMeasurement() async {
+    final config = widget.config;
+    final reportId = config.activeReportId;
+    if (reportId == null || reportId.isEmpty) return;
+    final nameCtrl = TextEditingController(
+      text: '${config.name}-${_formatDateTime(DateTime.now())}',
+    );
+    final action = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('保存测量报告'),
+        content: TextField(
+          controller: nameCtrl,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: '报告名称'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'discard'),
+            child: const Text('放弃保存'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'cancel'),
+            child: const Text('稍后处理'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, 'save'),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    if (action == 'discard') {
+      if (!mounted) return;
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('确认放弃保存'),
+          content: const Text('确认不保存将丢失这次测量的数据。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('确认放弃'),
+            ),
+          ],
+        ),
+      );
+      if (confirm == true) {
+        await _database.deleteMonitorBoardLocalRelayReport(reportId);
+        if (mounted) setState(() => config.resetMeasurement());
+      }
+      return;
+    }
+    if (action != 'save') return;
+    final reportName = nameCtrl.text.trim();
+    if (reportName.isEmpty) return;
+    final values = config.history.map((e) => e.data.dValue).toList();
+    final syncStatus = config.syncToServer ? 'pending' : 'local';
+    await _database.insertMonitorBoardLocalRelayReport({
+      'id': reportId,
+      'configId': config.id,
+      'reportName': reportName,
+      'startedAt': config.activeStartedAt?.toIso8601String(),
+      'endedAt': DateTime.now().toIso8601String(),
+      'packetCount': values.length,
+      'minValue': values.isEmpty ? null : values.reduce(math.min),
+      'maxValue': values.isEmpty ? null : values.reduce(math.max),
+      'avgValue': values.isEmpty
+          ? null
+          : values.reduce((a, b) => a + b) / values.length,
+      'syncStatus': syncStatus,
+      'lastError': null,
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+    await _database.markMonitorBoardLocalRelayReportPacketsStatus(
+      reportId,
+      syncStatus,
+    );
+    if (config.syncToServer) {
+      try {
+        await _api.uploadLocalRelayData(
+          hardwareId: config.id,
+          name: config.name,
+          reportName: reportName,
+          packets: await _database.getMonitorBoardLocalRelayReportPayloads(
+            reportId,
+          ),
+        );
+        await _database.markMonitorBoardLocalRelayReportSynced(reportId);
+        await _database.markMonitorBoardLocalRelayReportPacketsStatus(
+          reportId,
+          'synced',
+        );
+      } catch (e) {
+        await _database.markMonitorBoardLocalRelayReportFailed(
+          reportId,
+          e.toString(),
+        );
+        if (mounted) setState(() => _syncError = e.toString());
+      }
+    }
+    if (mounted) setState(() => config.resetMeasurement());
   }
 
   ICommManager? _resolveCurrentManager(List<ICommManager> managers) {
@@ -830,6 +1127,9 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
         title: Text(widget.config.name),
         actions: [
           IconButton(
+              onPressed: _showReports,
+              icon: const Icon(Icons.assignment_outlined)),
+          IconButton(
               onPressed: () => setState(() {}),
               icon: const Icon(Icons.refresh)),
         ],
@@ -855,6 +1155,7 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
               onDisconnect: () => _disconnectDevice(selectedManager),
               onPause: () => _pauseReceiving(selectedManager),
               onResume: () => _resumeReceiving(selectedManager),
+              onFinish: () => _finishReceiving(selectedManager),
             ),
             const SizedBox(height: 16),
             Text(lang.translate('mb.local.history_chart'),
@@ -893,6 +1194,56 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
       ),
     );
   }
+
+  Future<void> _showReports() async {
+    final reports =
+        await _database.getMonitorBoardLocalRelayReports(widget.config.id);
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => ListView.separated(
+        padding: const EdgeInsets.all(16),
+        itemCount: reports.length,
+        separatorBuilder: (_, __) => const Divider(),
+        itemBuilder: (context, index) {
+          final report = reports[index];
+          return ListTile(
+            leading: const Icon(Icons.description_outlined),
+            title: Text(report['reportName']?.toString() ?? '-'),
+            subtitle: Text(
+              '记录数: ${report['packetCount'] ?? 0}  状态: ${report['syncStatus'] ?? '-'}\n${report['endedAt'] ?? ''}',
+            ),
+            isThreeLine: true,
+            onTap: () async {
+              Navigator.pop(context);
+              await _openLocalReport(report);
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openLocalReport(Map<String, dynamic> report) async {
+    final reportId = report['id']?.toString() ?? '';
+    final rows = await _database.getMonitorBoardLocalRelayPackets(
+      widget.config.id,
+      reportId: reportId,
+      limit: 1000,
+    );
+    final packets = rows.map(_LocalRelayPacket.fromDbMap).toList();
+    if (!mounted) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _LocalReportDetailPage(
+          title: report['reportName']?.toString() ?? '-',
+          packets: packets,
+        ),
+      ),
+    );
+  }
 }
 
 class _ConnectedDeviceCard extends StatelessWidget {
@@ -900,12 +1251,14 @@ class _ConnectedDeviceCard extends StatelessWidget {
   final VoidCallback onDisconnect;
   final VoidCallback onPause;
   final VoidCallback onResume;
+  final VoidCallback onFinish;
 
   const _ConnectedDeviceCard({
     required this.manager,
     required this.onDisconnect,
     required this.onPause,
     required this.onResume,
+    required this.onFinish,
   });
 
   @override
@@ -976,7 +1329,7 @@ class _ConnectedDeviceCard extends StatelessWidget {
                     OutlinedButton.icon(
                       onPressed: onPause,
                       icon: const Icon(Icons.pause),
-                      label: Text(lang.translate('mb.local.pause_receiving')),
+                      label: const Text('暂停'),
                     )
                   else
                     OutlinedButton.icon(
@@ -984,12 +1337,112 @@ class _ConnectedDeviceCard extends StatelessWidget {
                       icon: const Icon(Icons.play_arrow),
                       label: Text(lang.translate('mb.local.start_receiving')),
                     ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: onFinish,
+                    icon: const Icon(Icons.stop_circle_outlined),
+                    label: const Text('结束'),
+                  ),
                 ],
               ],
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _LocalReportDetailPage extends StatelessWidget {
+  final String title;
+  final List<_LocalRelayPacket> packets;
+
+  const _LocalReportDetailPage({
+    required this.title,
+    required this.packets,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final values = packets.map((e) => e.data.dValue).toList();
+    final minValue = values.isEmpty ? '-' : values.reduce(math.min).toString();
+    final maxValue = values.isEmpty ? '-' : values.reduce(math.max).toString();
+    final avgValue = values.isEmpty
+        ? '-'
+        : (values.reduce((a, b) => a + b) / values.length).toStringAsFixed(2);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(title),
+        actions: [
+          IconButton(
+            onPressed: () => _exportCsv(context),
+            icon: const Icon(Icons.download),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _MetricGrid(
+            items: [
+              _MetricItem('记录数', '${packets.length}', emphasized: true),
+              _MetricItem('最大值', maxValue),
+              _MetricItem('最小值', minValue),
+              _MetricItem('平均值', avgValue),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 260,
+            child: CustomPaint(
+              painter: _LocalMonitorChartPainter(packets),
+              size: Size.infinite,
+            ),
+          ),
+          const SizedBox(height: 16),
+          ...packets.map(
+            (item) => ListTile(
+              dense: true,
+              title: Text(_showValue(item.data)),
+              subtitle: Text(
+                '${item.data.timestamp.toIso8601String()}  设备码:${item.data.mtypeCode}  单位:${item.data.dtypeCode}',
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _exportCsv(BuildContext context) async {
+    String cell(String value) {
+      final escaped = value.replaceAll('"', '""');
+      return '"$escaped"';
+    }
+
+    final buffer = StringBuffer()..writeln('序号,报告名称,时间,数值,原始值,设备码,单位码');
+    for (var i = 0; i < packets.length; i++) {
+      final item = packets[i];
+      buffer.writeln([
+        '${i + 1}',
+        cell(title),
+        cell(item.data.timestamp.toIso8601String()),
+        cell(_showValue(item.data)),
+        '${item.data.dValue}',
+        '${item.data.mtypeCode}',
+        '${item.data.dtypeCode}',
+      ].join(','));
+    }
+    final dir = await getTemporaryDirectory();
+    final safeName = title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    final file = File('${dir.path}/$safeName.csv');
+    await file.writeAsString('\uFEFF${buffer.toString()}');
+    if (!context.mounted) return;
+    await ShareUtils.shareXFiles(
+      context,
+      [XFile(file.path)],
+      subject: title,
+      text: title,
     );
   }
 }
@@ -1030,6 +1483,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
   final VoidCallback onDisconnect;
   final VoidCallback onResume;
   final VoidCallback onStop;
+  final VoidCallback onFinish;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -1041,6 +1495,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
     required this.onDisconnect,
     required this.onResume,
     required this.onStop,
+    required this.onFinish,
     required this.onEdit,
     required this.onDelete,
   });
@@ -1162,14 +1617,24 @@ class _LocalRelayConfigCard extends StatelessWidget {
                       OutlinedButton.icon(
                         onPressed: onResume,
                         icon: const Icon(Icons.play_arrow),
-                        label: Text(lang.translate('mb.local.start_receiving')),
+                        label: Text(config.measurementStatus == 'paused'
+                            ? '继续'
+                            : lang.translate('mb.local.start_receiving')),
                       )
                     else
                       OutlinedButton.icon(
                         onPressed: onStop,
-                        icon: const Icon(Icons.stop),
-                        label: Text(lang.translate('mb.local.stop_receiving')),
+                        icon: const Icon(Icons.pause),
+                        label: const Text('暂停'),
                       ),
+                    if (config.activeReportId != null) ...[
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: onFinish,
+                        icon: const Icon(Icons.stop_circle_outlined),
+                        label: const Text('结束'),
+                      ),
+                    ],
                   ],
                 ],
               ),
@@ -1469,6 +1934,9 @@ class _LocalRelayConfig {
 
   /// 蓝牙连接时使用的设备MAC地址（作为设备唯一标识）
   String? connectionMac;
+  String measurementStatus = 'idle';
+  String? activeReportId;
+  DateTime? activeStartedAt;
   final List<_LocalRelayPacket> history;
   final List<String> pendingPayloadHex;
 
@@ -1495,6 +1963,18 @@ class _LocalRelayConfig {
         nextSyncRetryAt = null,
         history = history ?? [],
         pendingPayloadHex = pendingPayloadHex ?? [];
+
+  void resetMeasurement() {
+    measurementStatus = 'idle';
+    localReceiving = false;
+    activeReportId = null;
+    activeStartedAt = null;
+    history.clear();
+    pendingPayloadHex.clear();
+    totalPackets = 0;
+    lastValue = null;
+    lastDataTime = null;
+  }
 
   factory _LocalRelayConfig.fromDbMap(Map<String, dynamic> map) {
     return _LocalRelayConfig(
@@ -1672,8 +2152,9 @@ class _MetricGrid extends StatelessWidget {
 class _LocalRelayPacket {
   final ParsedData data;
   final String? storedPayloadHex;
+  final String? reportId;
 
-  _LocalRelayPacket(this.data, {this.storedPayloadHex});
+  _LocalRelayPacket(this.data, {this.storedPayloadHex, this.reportId});
 
   factory _LocalRelayPacket.fromDbMap(Map<String, dynamic> map) {
     final measuredAt = DateTime.tryParse(map['measuredAt']?.toString() ?? '') ??
@@ -1694,10 +2175,16 @@ class _LocalRelayPacket {
     return _LocalRelayPacket(
       data,
       storedPayloadHex: map['rawPayloadHex']?.toString(),
+      reportId: map['reportId']?.toString(),
     );
   }
 
-  Map<String, dynamic> toDbMap(String configId) => {
+  Map<String, dynamic> toDbMap(
+    String configId, {
+    String? reportId,
+    String syncStatus = 'draft',
+  }) =>
+      {
         'id':
             '${configId}_${payloadHex}_${data.timestamp.microsecondsSinceEpoch}',
         'configId': configId,
@@ -1708,9 +2195,10 @@ class _LocalRelayPacket {
         'unitCode': data.dtypeCode,
         'decimalPlaces': data.nDecimalPlaces,
         'measuredAt': data.timestamp.toIso8601String(),
-        'syncStatus': 'pending',
+        'syncStatus': syncStatus,
         'retryCount': 0,
         'lastError': null,
+        'reportId': reportId ?? this.reportId,
       };
 
   String get payloadHex {

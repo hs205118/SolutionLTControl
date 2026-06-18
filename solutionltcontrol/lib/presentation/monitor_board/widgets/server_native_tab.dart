@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
@@ -310,6 +311,158 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
     }
   }
 
+  Future<void> _startMeasurement(Map<String, dynamic> device) async {
+    try {
+      await _api.startMeasurement(device['DeviceId'] as int);
+      await _reload();
+    } catch (e) {
+      _snack(e.toString());
+    }
+  }
+
+  Future<void> _pauseMeasurement(Map<String, dynamic> device) async {
+    final sessionId =
+        ((device['ActiveMeasurement'] as Map?)?['SessionId'] as num?)?.toInt();
+    if (sessionId == null) return;
+    try {
+      await _api.pauseMeasurement(sessionId);
+      await _reload();
+    } catch (e) {
+      _snack(e.toString());
+    }
+  }
+
+  Future<void> _resumeMeasurement(Map<String, dynamic> device) async {
+    final sessionId =
+        ((device['ActiveMeasurement'] as Map?)?['SessionId'] as num?)?.toInt();
+    if (sessionId == null) return;
+    try {
+      await _api.resumeMeasurement(sessionId);
+      await _reload();
+    } catch (e) {
+      _snack(e.toString());
+    }
+  }
+
+  Future<void> _finishMeasurement(Map<String, dynamic> device) async {
+    final active =
+        (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
+    final sessionId = (active?['SessionId'] as num?)?.toInt();
+    if (sessionId == null) return;
+    try {
+      if (active?['Status'] != 'ended') {
+        await _api.finishMeasurement(sessionId);
+        await _reload();
+      }
+      if (!mounted) return;
+      await _saveOrDiscardMeasurement(sessionId);
+    } catch (e) {
+      _snack(e.toString());
+    }
+  }
+
+  Future<void> _saveOrDiscardMeasurement(int sessionId) async {
+    final nameCtrl = TextEditingController();
+    final action = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('保存测量报告'),
+        content: TextField(
+          controller: nameCtrl,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: '报告名称'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'discard'),
+            child: const Text('放弃保存'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, 'save'),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    if (action == 'discard') {
+      if (!mounted) return;
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('确认放弃保存'),
+          content: const Text('确认不保存将丢失这次测量的数据。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('确认放弃'),
+            ),
+          ],
+        ),
+      );
+      if (confirm == true) {
+        _snack(await _api.discardMeasurement(sessionId));
+        await _reload();
+      }
+      return;
+    }
+    if (action == 'save') {
+      final reportName = nameCtrl.text.trim();
+      if (reportName.isEmpty) {
+        _snack('请输入报告名称');
+        return;
+      }
+      await _api.saveMeasurement(sessionId, reportName);
+      _snack('报告已保存');
+      await _reload();
+    }
+  }
+
+  Future<void> _showReports(Map<String, dynamic> device) async {
+    try {
+      final list = await _api.reports(device['DeviceId'] as int);
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (context) => ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: list.length,
+          separatorBuilder: (_, __) => const Divider(),
+          itemBuilder: (context, index) {
+            final item = list[index];
+            return ListTile(
+              leading: const Icon(Icons.description_outlined),
+              title: Text(item['ReportName']?.toString() ?? '-'),
+              subtitle: Text(
+                '记录数: ${item['PacketCount'] ?? 0}  ${item['SavedAt'] ?? ''}',
+              ),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ServerReportDetailPage(
+                      report: item,
+                      api: _api,
+                      deviceId: device['DeviceId'] as int,
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      );
+    } catch (e) {
+      _snack(e.toString());
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = context.watch<UserProvider>();
@@ -347,11 +500,20 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                            builder: (_) => DeviceDetailPage(
+                            builder: (_) => DeviceReportsPage(
                                 device: _devices[index], api: _api)),
                       ),
                       onActivate: () => _activate(_devices[index]),
                       onUnbind: () => _unbind(_devices[index]),
+                      onStartMeasurement: () =>
+                          _startMeasurement(_devices[index]),
+                      onPauseMeasurement: () =>
+                          _pauseMeasurement(_devices[index]),
+                      onResumeMeasurement: () =>
+                          _resumeMeasurement(_devices[index]),
+                      onFinishMeasurement: () =>
+                          _finishMeasurement(_devices[index]),
+                      onReports: () => _showReports(_devices[index]),
                       onActivationRecords: () => Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -435,19 +597,32 @@ class _DeviceCard extends StatelessWidget {
   final VoidCallback onActivate;
   final VoidCallback onUnbind;
   final VoidCallback onActivationRecords;
+  final VoidCallback onStartMeasurement;
+  final VoidCallback onPauseMeasurement;
+  final VoidCallback onResumeMeasurement;
+  final VoidCallback onFinishMeasurement;
+  final VoidCallback onReports;
 
   const _DeviceCard(
       {required this.device,
       required this.onTap,
       required this.onActivate,
       required this.onUnbind,
-      required this.onActivationRecords});
+      required this.onActivationRecords,
+      required this.onStartMeasurement,
+      required this.onPauseMeasurement,
+      required this.onResumeMeasurement,
+      required this.onFinishMeasurement,
+      required this.onReports});
 
   @override
   Widget build(BuildContext context) {
     final lang = context.read<DownloadLanguageProvider>();
     final active = ((device['Activation'] as Map?)?['IsActive'] == true);
     final online = device['IsOnline'] == true;
+    final measurement =
+        (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
+    final measurementStatus = measurement?['Status']?.toString() ?? 'idle';
     return Card(
       child: InkWell(
         onTap: onTap,
@@ -481,6 +656,7 @@ class _DeviceCard extends StatelessWidget {
                     onSelected: (value) {
                       if (value == 'activate') onActivate();
                       if (value == 'activationRecords') onActivationRecords();
+                      if (value == 'reports') onReports();
                       if (value == 'unbind') onUnbind();
                     },
                     itemBuilder: (context) => [
@@ -493,10 +669,58 @@ class _DeviceCard extends StatelessWidget {
                           value: 'activationRecords',
                           child: Text(
                               lang.translate('mb_server.activation_records'))),
+                      const PopupMenuItem(
+                          value: 'reports', child: Text('测量报告')),
                       PopupMenuItem(
                           value: 'unbind',
                           child: Text(lang.translate('mb_server.unbind'))),
                     ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (measurementStatus == 'idle')
+                    OutlinedButton.icon(
+                      onPressed: onStartMeasurement,
+                      icon: const Icon(Icons.play_arrow),
+                      label: const Text('开始测量'),
+                    )
+                  else if (measurementStatus == 'running') ...[
+                    OutlinedButton.icon(
+                      onPressed: onPauseMeasurement,
+                      icon: const Icon(Icons.pause),
+                      label: const Text('暂停'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: onFinishMeasurement,
+                      icon: const Icon(Icons.stop_circle_outlined),
+                      label: const Text('结束'),
+                    ),
+                  ] else if (measurementStatus == 'paused') ...[
+                    OutlinedButton.icon(
+                      onPressed: onResumeMeasurement,
+                      icon: const Icon(Icons.play_arrow),
+                      label: const Text('继续'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: onFinishMeasurement,
+                      icon: const Icon(Icons.stop_circle_outlined),
+                      label: const Text('结束'),
+                    ),
+                  ] else if (measurementStatus == 'ended')
+                    OutlinedButton.icon(
+                      onPressed: onFinishMeasurement,
+                      icon: const Icon(Icons.save_outlined),
+                      label: const Text('保存/放弃'),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: onReports,
+                    icon: const Icon(Icons.assignment_outlined),
+                    label: const Text('报告'),
                   ),
                 ],
               ),
@@ -541,6 +765,290 @@ class DeviceDetailPage extends StatefulWidget {
 
   @override
   State<DeviceDetailPage> createState() => _DeviceDetailPageState();
+}
+
+class DeviceReportsPage extends StatefulWidget {
+  final Map<String, dynamic> device;
+  final MonitorBoardApi api;
+
+  const DeviceReportsPage({super.key, required this.device, required this.api});
+
+  @override
+  State<DeviceReportsPage> createState() => _DeviceReportsPageState();
+}
+
+class _DeviceReportsPageState extends State<DeviceReportsPage> {
+  bool _loading = true;
+  String? _error;
+  late Map<String, dynamic> _device;
+  List<Map<String, dynamic>> _reports = const [];
+
+  int get _deviceId => widget.device['DeviceId'] as int;
+
+  @override
+  void initState() {
+    super.initState();
+    _device = Map<String, dynamic>.from(widget.device);
+    _reload();
+  }
+
+  Future<void> _reload() async {
+    setState(() => _loading = true);
+    try {
+      final snapshotData = await widget.api.snapshot();
+      final snapshot = (snapshotData['Data'] as Map).cast<String, dynamic>();
+      final devices = ((snapshot['Devices'] as List?) ?? const [])
+          .cast<Map<String, dynamic>>();
+      final current = devices.cast<Map<String, dynamic>?>().firstWhere(
+            (item) => item?['DeviceId'] == _deviceId,
+            orElse: () => null,
+          );
+      final reports = await widget.api.reports(_deviceId);
+      if (!mounted) return;
+      setState(() {
+        if (current != null) _device = Map<String, dynamic>.from(current);
+        _reports = reports;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _openCurrentMeasurement() async {
+    final active =
+        (_device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
+    final sessionId = (active?['SessionId'] as num?)?.toInt();
+    if (active == null || sessionId == null) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ServerReportDetailPage(
+          report: active,
+          api: widget.api,
+          saved: false,
+          deviceId: _deviceId,
+        ),
+      ),
+    );
+    await _reload();
+  }
+
+  Future<void> _openReport(Map<String, dynamic> report) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ServerReportDetailPage(
+          report: report,
+          api: widget.api,
+          saved: true,
+          deviceId: _deviceId,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _exportReport(Map<String, dynamic> report) async {
+    final sessionId = (report['SessionId'] as num?)?.toInt();
+    if (sessionId == null) return;
+    final uri = widget.api.exportUri(_deviceId, sessionId: sessionId);
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active =
+        (_device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_device['Name']?.toString() ?? '测量报告'),
+        actions: [
+          IconButton(onPressed: _reload, icon: const Icon(Icons.refresh)),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _reload,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            _MetricGrid(
+              items: [
+                _MetricItem('实时值', '${_device['ShowValue'] ?? '-'}',
+                    emphasized: true),
+                _MetricItem('总包数', '${_device['TotalPackets'] ?? 0}'),
+                _MetricItem('状态', _device['IsOnline'] == true ? '在线' : '离线'),
+                _MetricItem(
+                    '最近数据', _formatDateTimeText(_device['LastDataTime']),
+                    compact: true),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (_loading) const LinearProgressIndicator(),
+            if (_error != null)
+              Text(_error!, style: const TextStyle(color: Colors.red)),
+            if (active != null) ...[
+              const SizedBox(height: 12),
+              ListTile(
+                leading: const Icon(Icons.monitor_heart_outlined),
+                title: const Text('当前测量详情'),
+                subtitle: Text(
+                    '状态: ${active['Status'] ?? '-'}  记录数: ${active['PacketCount'] ?? 0}'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _openCurrentMeasurement,
+              ),
+            ],
+            const SizedBox(height: 12),
+            Text('已保存测量报告', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            if (_reports.isEmpty && !_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: Text('暂无测量报告')),
+              )
+            else
+              ..._reports.map(
+                (report) => Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.description_outlined),
+                    title: Text(report['ReportName']?.toString() ?? '-'),
+                    subtitle: Text(
+                      '记录数: ${report['PacketCount'] ?? 0}  保存: ${_formatDateTimeText(report['SavedAt'])}',
+                    ),
+                    trailing: Wrap(
+                      spacing: 4,
+                      children: [
+                        IconButton(
+                          onPressed: () => _exportReport(report),
+                          icon: const Icon(Icons.download),
+                        ),
+                        const Icon(Icons.chevron_right),
+                      ],
+                    ),
+                    onTap: () => _openReport(report),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ServerReportDetailPage extends StatefulWidget {
+  final Map<String, dynamic> report;
+  final MonitorBoardApi api;
+  final bool saved;
+  final int deviceId;
+
+  const ServerReportDetailPage({
+    super.key,
+    required this.report,
+    required this.api,
+    this.saved = true,
+    required this.deviceId,
+  });
+
+  @override
+  State<ServerReportDetailPage> createState() => _ServerReportDetailPageState();
+}
+
+class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
+  bool _loading = true;
+  String? _error;
+  Map<String, dynamic>? _detail;
+
+  int get _sessionId => (widget.report['SessionId'] as num).toInt();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final data = widget.saved
+          ? await widget.api.reportDetail(_sessionId)
+          : await widget.api.measurementDetail(_sessionId);
+      if (!mounted) return;
+      setState(() {
+        _detail = data;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final report =
+        (_detail?['Report'] as Map?)?.cast<String, dynamic>() ?? widget.report;
+    final rows =
+        ((_detail?['Data'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    final points = ((_detail?['ChartPoints'] as List?) ?? const [])
+        .cast<Map<String, dynamic>>();
+    final reportName = report['ReportName']?.toString() ?? '';
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(reportName.isNotEmpty
+            ? reportName
+            : (widget.saved ? '测量报告' : '当前测量')),
+        actions: [
+          if (widget.saved)
+            IconButton(
+              onPressed: () => launchUrl(
+                widget.api.exportUri(widget.deviceId, sessionId: _sessionId),
+                mode: LaunchMode.externalApplication,
+              ),
+              icon: const Icon(Icons.download),
+            ),
+          IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (_loading) const LinearProgressIndicator(),
+          if (_error != null)
+            Text(_error!, style: const TextStyle(color: Colors.red)),
+          _MetricGrid(
+            items: [
+              _MetricItem('记录数', '${report['PacketCount'] ?? 0}',
+                  emphasized: true),
+              _MetricItem('最大值', '${report['MaxValue'] ?? '-'}'),
+              _MetricItem('最小值', '${report['MinValue'] ?? '-'}'),
+              _MetricItem('平均值', '${report['AvgValue'] ?? '-'}'),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 260,
+            child: CustomPaint(
+              painter: _ChartPainter(points),
+              size: Size.infinite,
+            ),
+          ),
+          const SizedBox(height: 16),
+          ...rows.map((row) => ListTile(
+                dense: true,
+                title: Text(row['ShowValue']?.toString() ?? '-'),
+                subtitle: Text(
+                  '${row['Time'] ?? ''}  设备码:${row['DeviceCode'] ?? '-'}  单位:${row['UnitCode'] ?? '-'}',
+                ),
+              )),
+        ],
+      ),
+    );
+  }
 }
 
 class _DeviceDetailPageState extends State<DeviceDetailPage> {
@@ -1055,6 +1563,58 @@ class _MetricGrid extends StatelessWidget {
       },
     );
   }
+}
+
+class _ChartPainter extends CustomPainter {
+  final List<Map<String, dynamic>> points;
+
+  _ChartPainter(this.points);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bg = Paint()..color = const Color(0xFFF8FAFC);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12)),
+      bg,
+    );
+    final grid = Paint()
+      ..color = const Color(0xFFE2E8F0)
+      ..strokeWidth = 1;
+    for (var i = 1; i < 4; i++) {
+      final y = size.height * i / 4;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+    final values = points
+        .map((p) => double.tryParse('${p['Value'] ?? ''}'))
+        .whereType<double>()
+        .toList();
+    if (values.length < 2) return;
+    final minValue = values.reduce(math.min);
+    final maxValue = values.reduce(math.max);
+    final range = maxValue == minValue ? 1 : maxValue - minValue;
+    final path = Path();
+    for (var i = 0; i < values.length; i++) {
+      final x = size.width * i / (values.length - 1);
+      final y = size.height -
+          ((values[i] - minValue) / range * (size.height - 24) + 12);
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = Colors.blue
+        ..strokeWidth = 2.5
+        ..style = PaintingStyle.stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ChartPainter oldDelegate) =>
+      oldDelegate.points != points;
 }
 
 String _formatDateTimeText(dynamic value) {

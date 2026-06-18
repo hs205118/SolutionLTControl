@@ -60,9 +60,10 @@ class MonitorBoardApi {
     });
   }
 
-  Uri exportUri(int deviceId, {String? start, String? end}) {
+  Uri exportUri(int deviceId, {int? sessionId, String? start, String? end}) {
     return _uri('/api/monitorBoard/export/$deviceId', {
       'token': userProvider.token,
+      'SessionId': sessionId == null ? null : '$sessionId',
       'start': start,
       'end': end,
     });
@@ -98,14 +99,87 @@ class MonitorBoardApi {
   Future<String> uploadLocalRelayData({
     required String hardwareId,
     required String name,
+    required String reportName,
     required List<String> packets,
   }) async {
     final data = await _postJson('/api/monitorBoard/uploadLocalRelayData', {
       'HardwareId': hardwareId,
       'Name': name,
+      'ReportName': reportName,
       'Packets': packets.map((e) => {'PayloadHex': e}).toList(),
     });
     return _message(data);
+  }
+
+  Future<Map<String, dynamic>?> activeMeasurement(int deviceId) async {
+    final data =
+        await _getJson('/api/monitorBoard/measurement/active/$deviceId');
+    return (data['Data'] as Map?)?.cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> measurementDetail(int sessionId) async {
+    return _getJson('/api/monitorBoard/measurement/detail/$sessionId');
+  }
+
+  Future<Map<String, dynamic>> startMeasurement(int deviceId) async {
+    final data = await _postJson(
+      '/api/monitorBoard/measurement/start',
+      {'DeviceId': deviceId},
+    );
+    return (data['Data'] as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> pauseMeasurement(int sessionId) async {
+    final data = await _postJson(
+      '/api/monitorBoard/measurement/pause',
+      {'SessionId': sessionId},
+    );
+    return (data['Data'] as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> resumeMeasurement(int sessionId) async {
+    final data = await _postJson(
+      '/api/monitorBoard/measurement/resume',
+      {'SessionId': sessionId},
+    );
+    return (data['Data'] as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> finishMeasurement(int sessionId) async {
+    final data = await _postJson(
+      '/api/monitorBoard/measurement/finish',
+      {'SessionId': sessionId},
+    );
+    return (data['Data'] as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> saveMeasurement(
+    int sessionId,
+    String reportName,
+  ) async {
+    final data = await _postJson(
+      '/api/monitorBoard/measurement/save',
+      {'SessionId': sessionId, 'ReportName': reportName},
+    );
+    return (data['Data'] as Map).cast<String, dynamic>();
+  }
+
+  Future<String> discardMeasurement(int sessionId) async {
+    final data = await _postJson(
+      '/api/monitorBoard/measurement/discard',
+      {'SessionId': sessionId},
+    );
+    return _message(data);
+  }
+
+  Future<List<Map<String, dynamic>>> reports(int deviceId) async {
+    final data = await _getJson('/api/monitorBoard/reports/$deviceId');
+    final list = data['Data'] as List? ?? const [];
+    return list.cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> reportDetail(int sessionId) async {
+    return _getJson('/api/monitorBoard/report/$sessionId');
   }
 
   Future<String> unbind(int bindingId) async {

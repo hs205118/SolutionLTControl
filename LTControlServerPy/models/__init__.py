@@ -23,7 +23,7 @@ from .device import (
     ActivationCode,
     BillingOrder,
 )
-from .measurement import MeasurementData
+from .measurement import MeasurementData, MonitorMeasurementSession
 # 修改时间：2026-05-30  修改原因：新增会员系统模型
 from .membership import (
     PaymentAccount,

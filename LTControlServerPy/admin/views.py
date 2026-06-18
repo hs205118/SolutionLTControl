@@ -1458,6 +1458,7 @@ def monitor_board_page():
 def _build_monitor_payload(user_id: int, is_admin: bool) -> dict:
     from models.device import Device, DeviceBinding, DeviceStreamMeta
     from models.measurement import MeasurementData
+    from dashboard.measurement_session import get_open_session, serialize_session
 
     db.session.expire_all()
     now = datetime.now(timezone.utc)
@@ -1557,7 +1558,9 @@ def _build_monitor_payload(user_id: int, is_admin: bool) -> dict:
             'bindTime': binding.create_date_time.isoformat() if binding.create_date_time else None,
             'boundUser': user_info,
             'isOwner': bool(binding.is_owner),
+            'canMeasure': bool(binding.can_measure),
             'activation': activation,
+            'activeMeasurement': serialize_session(get_open_session(device.id)),
         })
 
     payload = {
@@ -1580,6 +1583,216 @@ def api_monitor_snapshot():
     # 修改时间：2026-06-01  修改原因：新增监听看板快照接口，页面聚焦时立即补拉最新数据
     payload = _build_monitor_payload(current_user.id, current_user.is_admin)
     return jsonify(flag=True, data=payload)
+
+
+def _admin_device_access(device_id: int):
+    from models.device import Device, DeviceBinding
+
+    device = Device.query.filter_by(id=device_id, is_deleted=False).first()
+    if not device:
+        return None, None
+    if current_user.is_admin:
+        return device, None
+    binding = DeviceBinding.query.filter_by(
+        device_id=device_id,
+        user_id=current_user.id,
+        is_deleted=False,
+    ).first()
+    if not binding:
+        return None, None
+    return device, binding
+
+
+@admin_bp.route('/api/admin/monitor_measurement/start', methods=['POST'])
+@login_required
+def api_admin_measurement_start():
+    from dashboard.measurement_session import get_open_session, serialize_session
+    from models.measurement import MonitorMeasurementSession
+
+    data = request.get_json(silent=True) or {}
+    device_id = data.get('DeviceId') or data.get('deviceId')
+    device, binding = _admin_device_access(int(device_id or 0))
+    if not device:
+        return jsonify(flag=False, msg='设备不存在或无权限'), 403
+    if binding and not binding.can_measure:
+        return jsonify(flag=False, msg='无测量权限'), 403
+    if device.source_type != 'relay':
+        return jsonify(flag=False, msg='本地连接同步设备只能在本地连接页签进行测量'), 400
+    open_session = get_open_session(device.id)
+    now = datetime.now(timezone.utc)
+    if open_session:
+        if open_session.status == 'ended':
+            return jsonify(flag=False, msg='上一次测量已结束，请先保存或放弃'), 400
+        open_session.status = 'running'
+        open_session.paused_at = None
+        open_session.update_date_time = now
+        db.session.commit()
+        _invalidate_monitor_snapshot_cache()
+        return jsonify(flag=True, data=serialize_session(open_session))
+    session = MonitorMeasurementSession(
+        device_id=device.id,
+        user_id=current_user.id,
+        source_type='relay',
+        status='running',
+        started_at=now,
+    )
+    db.session.add(session)
+    db.session.commit()
+    _invalidate_monitor_snapshot_cache()
+    return jsonify(flag=True, data=serialize_session(session))
+
+
+@admin_bp.route('/api/admin/monitor_measurement/<action>', methods=['POST'])
+@login_required
+def api_admin_measurement_action(action):
+    from dashboard.measurement_session import recalculate_session_stats, serialize_report, serialize_session
+    from models.device import RelayIngressRecord
+    from models.measurement import MeasurementData, MonitorMeasurementSession
+
+    if action not in ('pause', 'resume', 'finish', 'save', 'discard'):
+        return jsonify(flag=False, msg='不支持的操作'), 400
+    data = request.get_json(silent=True) or {}
+    session_id = int(data.get('SessionId') or data.get('sessionId') or 0)
+    session = MonitorMeasurementSession.query.filter_by(id=session_id, is_deleted=False).first()
+    if not session:
+        return jsonify(flag=False, msg='会话不存在'), 404
+    device, binding = _admin_device_access(session.device_id)
+    if not device:
+        return jsonify(flag=False, msg='无权限'), 403
+    if binding and not binding.can_measure:
+        return jsonify(flag=False, msg='无测量权限'), 403
+    now = datetime.now(timezone.utc)
+    if action == 'pause':
+        if session.status != 'running':
+            return jsonify(flag=False, msg='只有运行中的测量可以暂停'), 400
+        session.status = 'paused'
+        session.paused_at = now
+    elif action == 'resume':
+        if session.status != 'paused':
+            return jsonify(flag=False, msg='只有暂停中的测量可以继续'), 400
+        session.status = 'running'
+        session.paused_at = None
+    elif action == 'finish':
+        if session.status not in ('running', 'paused'):
+            return jsonify(flag=False, msg='当前测量不能结束'), 400
+        session.status = 'ended'
+        session.ended_at = now
+        recalculate_session_stats(session)
+    elif action == 'save':
+        report_name = (data.get('ReportName') or data.get('reportName') or '').strip()
+        if not report_name:
+            return jsonify(flag=False, msg='请输入报告名称'), 400
+        if session.status in ('running', 'paused'):
+            session.ended_at = now
+        session.status = 'saved'
+        session.report_name = report_name[:120]
+        session.saved_at = now
+        recalculate_session_stats(session)
+        session.update_date_time = now
+        db.session.commit()
+        _invalidate_monitor_snapshot_cache()
+        return jsonify(flag=True, data=serialize_report(session))
+    elif action == 'discard':
+        RelayIngressRecord.query.filter_by(session_id=session.id, is_deleted=False).update(
+            {'is_deleted': True, 'update_date_time': now},
+            synchronize_session=False,
+        )
+        MeasurementData.query.filter_by(session_id=session.id, is_deleted=False).update(
+            {'is_deleted': True, 'update_date_time': now},
+            synchronize_session=False,
+        )
+        session.status = 'discarded'
+        session.is_deleted = True
+    session.update_date_time = now
+    db.session.commit()
+    _invalidate_monitor_snapshot_cache()
+    return jsonify(flag=True, data=serialize_session(session))
+
+
+@admin_bp.route('/api/admin/monitor_reports/<int:device_id>', methods=['GET'])
+@login_required
+def api_admin_monitor_reports(device_id):
+    from dashboard.measurement_session import serialize_report
+    from models.measurement import MonitorMeasurementSession
+
+    device, _binding = _admin_device_access(device_id)
+    if not device:
+        return jsonify(flag=False, msg='设备不存在或无权限'), 403
+    rows = MonitorMeasurementSession.query.filter_by(
+        device_id=device_id,
+        status='saved',
+        is_deleted=False,
+    ).order_by(MonitorMeasurementSession.saved_at.desc(), MonitorMeasurementSession.id.desc()).all()
+    return jsonify(flag=True, data=[serialize_report(row) for row in rows])
+
+
+@admin_bp.route('/api/admin/monitor_session_detail/<int:session_id>', methods=['GET'])
+@login_required
+def api_admin_monitor_session_detail(session_id):
+    from dashboard.measurement_session import build_session_detail
+    from models.measurement import MonitorMeasurementSession
+
+    session = MonitorMeasurementSession.query.filter_by(id=session_id, is_deleted=False).first()
+    if not session:
+        return jsonify(flag=False, msg='测量不存在'), 404
+    device, _binding = _admin_device_access(session.device_id)
+    if not device:
+        return jsonify(flag=False, msg='无权限'), 403
+    detail = build_session_detail(session)
+    return jsonify(flag=True, **{
+        'report': detail['Report'],
+        'data': detail['Data'],
+        'chartPoints': detail['ChartPoints'],
+        'total': detail['Total'],
+        'deviceName': detail['DeviceName'],
+        'hardwareId': detail['HardwareId'],
+    })
+
+
+@admin_bp.route('/api/admin/monitor_report_export/<int:session_id>', methods=['GET'])
+@login_required
+def api_admin_monitor_report_export(session_id):
+    import csv, io
+    from flask import send_file
+    from models.device import RelayIngressRecord
+    from models.measurement import MonitorMeasurementSession
+    from gateway_ingest.parser import parse_measurement
+
+    session = MonitorMeasurementSession.query.filter_by(id=session_id, status='saved', is_deleted=False).first()
+    if not session:
+        return jsonify(flag=False, msg='报告不存在'), 404
+    device, _binding = _admin_device_access(session.device_id)
+    if not device:
+        return jsonify(flag=False, msg='无权限'), 403
+    records = RelayIngressRecord.query.filter_by(
+        session_id=session_id,
+        is_deleted=False,
+        parse_ok=True,
+    ).order_by(RelayIngressRecord.recv_time.asc(), RelayIngressRecord.id.asc()).all()
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(['序号', '报告名称', '设备名称', '硬件ID', '时间', '数值', '原始值', '设备码', '单位码'])
+    idx = 1
+    for rec in records:
+        m, _ = parse_measurement(rec.payload_hex)
+        if not m:
+            continue
+        writer.writerow([
+            idx,
+            session.report_name or '',
+            device.name,
+            device.hardware_id or '',
+            rec.recv_time.strftime('%Y-%m-%d %H:%M:%S') if rec.recv_time else '',
+            m.show_value,
+            m.value,
+            m.device_code,
+            m.unit_code,
+        ])
+        idx += 1
+    output.seek(0)
+    buf = io.BytesIO(output.getvalue().encode('utf-8-sig'))
+    safe_name = (session.report_name or device.name or 'report').replace('/', '_').replace('\\', '_')
+    return send_file(buf, mimetype='text/csv', as_attachment=True, download_name=f'{safe_name}.csv')
 
 
 @admin_bp.route('/api/admin/monitor_stream')
@@ -1934,6 +2147,7 @@ def api_device_binding_migrate(binding_id):
 def api_device_history(device_id):
     """Return paginated parsed relay records for a device within a time range."""
     from models.device import Device, DeviceBinding, RelayIngressRecord
+    from models.measurement import MonitorMeasurementSession
     from gateway_ingest.parser import parse_measurement
 
     device = Device.query.filter_by(id=device_id, is_deleted=False).first()
@@ -1953,7 +2167,16 @@ def api_device_history(device_id):
     start = request.args.get('start', '').strip()
     end = request.args.get('end', '').strip()
 
-    query = RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False, parse_ok=True)
+    saved_session_ids = db.session.query(MonitorMeasurementSession.id).filter(
+        MonitorMeasurementSession.device_id == device_id,
+        MonitorMeasurementSession.status == 'saved',
+        MonitorMeasurementSession.is_deleted == False,
+    )
+    query = RelayIngressRecord.query.filter_by(
+        device_id=device_id,
+        is_deleted=False,
+        parse_ok=True,
+    ).filter(RelayIngressRecord.session_id.in_(saved_session_ids))
     if start:
         query = query.filter(RelayIngressRecord.recv_time >= start)
     if end:

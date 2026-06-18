@@ -6,6 +6,14 @@ import uuid
 from flask import Blueprint, Response, g, jsonify, request
 
 from extensions import db
+from dashboard.measurement_session import (
+    apply_measurement_to_session,
+    build_session_detail,
+    get_open_session,
+    recalculate_session_stats,
+    serialize_report,
+    serialize_session,
+)
 from gateway_ingest.parser import parse_measurement
 from gateway_ingest.parser import parse_payload_hex
 from membership.service import (
@@ -22,7 +30,7 @@ from membership.service import (
 )
 from models.device import Device, DeviceBinding, DeviceShareInvitation, DeviceStreamMeta, RelayIngressRecord
 from models.membership import ActivationCard, MembershipRecord
-from models.measurement import MeasurementData
+from models.measurement import MeasurementData, MonitorMeasurementSession
 from models.user import User
 from utils import jwt_required
 
@@ -105,6 +113,7 @@ def _build_payload(user: User):
             last_data_time = latest_time
         activation = membership_status_payload(get_device_membership(device.id))
         activation['ActivationCodeEnabled'] = code_enabled
+        active_session = get_open_session(device.id)
         devices.append({
             'DeviceId': device.id,
             'BindingId': binding.id,
@@ -122,6 +131,7 @@ def _build_payload(user: User):
             'CanMeasure': bool(binding.can_measure),
             'CanDelete': bool(binding.can_delete),
             'Activation': activation,
+            'ActiveMeasurement': serialize_session(active_session),
             'BoundUser': {
                 'LoginName': bound_user.login_name,
                 'RealName': bound_user.real_name or bound_user.login_name,
@@ -142,6 +152,32 @@ def _user_device_access(user: User, device_id: int):
     return device, binding
 
 
+def _resolve_device_from_request(user: User, data: dict):
+    device_id = data.get('DeviceId') or data.get('device_id')
+    business_device_id = (data.get('BusinessDeviceId') or data.get('business_device_id') or '').strip()
+    if device_id:
+        try:
+            return (*_user_device_access(user, int(device_id)), None)
+        except (TypeError, ValueError):
+            return None, None, '设备ID无效'
+    if business_device_id:
+        device = Device.query.filter_by(business_device_id=business_device_id, is_deleted=False).first()
+        if not device:
+            return None, None, '设备不存在或无权限'
+        return (*_user_device_access(user, device.id), None)
+    return None, None, '请选择设备'
+
+
+def _session_access(user: User, session_id: int):
+    session = MonitorMeasurementSession.query.filter_by(id=session_id, is_deleted=False).first()
+    if not session:
+        return None, None, None
+    device, binding = _user_device_access(user, session.device_id)
+    if not device:
+        return None, None, None
+    return session, device, binding
+
+
 @monitor_board_bp.route('/snapshot', methods=['GET'])
 @jwt_required
 def snapshot():
@@ -150,6 +186,227 @@ def snapshot():
         return jsonify(Success=False, Message='User not found'), 401
     db.session.expire_all()
     return jsonify(Success=True, Data=_build_payload(user))
+
+
+@monitor_board_bp.route('/measurement/active/<int:device_id>', methods=['GET'])
+@jwt_required
+def measurement_active(device_id):
+    user = _current_user()
+    if not user:
+        return jsonify(Success=False, Message='User not found'), 401
+    device, _binding = _user_device_access(user, device_id)
+    if not device:
+        return jsonify(Success=False, Message='Device not found or no access'), 403
+    return jsonify(Success=True, Data=serialize_session(get_open_session(device_id)))
+
+
+@monitor_board_bp.route('/measurement/detail/<int:session_id>', methods=['GET'])
+@jwt_required
+def measurement_detail(session_id):
+    user = _current_user()
+    if not user:
+        return jsonify(Success=False, Message='User not found'), 401
+    session, device, _binding = _session_access(user, session_id)
+    if not session or not device or session.status == 'discarded':
+        return jsonify(Success=False, Message='测量不存在或无权限'), 404
+    detail = build_session_detail(session)
+    return jsonify(Success=True, **detail)
+
+
+@monitor_board_bp.route('/measurement/start', methods=['POST'])
+@jwt_required
+def measurement_start():
+    user = _current_user()
+    if not user:
+        return jsonify(Success=False, Message='User not found'), 401
+    data = request.get_json(silent=True) or {}
+    device, binding, err = _resolve_device_from_request(user, data)
+    if err or not device:
+        return jsonify(Success=False, Message=err or '设备不存在或无权限'), 403
+    if binding and not binding.can_measure:
+        return jsonify(Success=False, Message='无测量权限'), 403
+    if device.source_type != 'relay':
+        return jsonify(Success=False, Message='本地连接同步设备只能在本地连接页签进行测量'), 400
+
+    open_session = get_open_session(device.id)
+    if open_session:
+        if open_session.status == 'ended':
+            return jsonify(Success=False, Message='上一次测量已结束，请先保存或放弃'), 400
+        if open_session.status == 'paused':
+            open_session.status = 'running'
+            open_session.paused_at = None
+            open_session.update_date_time = datetime.now(timezone.utc)
+            db.session.commit()
+        return jsonify(Success=True, Message='测量已启动', Data=serialize_session(open_session))
+
+    now = datetime.now(timezone.utc)
+    session = MonitorMeasurementSession(
+        device_id=device.id,
+        user_id=user.id,
+        source_type='relay',
+        status='running',
+        started_at=now,
+    )
+    db.session.add(session)
+    db.session.commit()
+    return jsonify(Success=True, Message='测量已启动', Data=serialize_session(session))
+
+
+@monitor_board_bp.route('/measurement/pause', methods=['POST'])
+@jwt_required
+def measurement_pause():
+    user = _current_user()
+    data = request.get_json(silent=True) or {}
+    session_id = data.get('SessionId') or data.get('session_id')
+    if not user or not session_id:
+        return jsonify(Success=False, Message='会话不存在'), 400
+    session, _device, binding = _session_access(user, int(session_id))
+    if not session:
+        return jsonify(Success=False, Message='会话不存在或无权限'), 404
+    if binding and not binding.can_measure:
+        return jsonify(Success=False, Message='无测量权限'), 403
+    if session.status != 'running':
+        return jsonify(Success=False, Message='只有运行中的测量可以暂停'), 400
+    session.status = 'paused'
+    session.paused_at = datetime.now(timezone.utc)
+    session.update_date_time = session.paused_at
+    db.session.commit()
+    return jsonify(Success=True, Message='测量已暂停', Data=serialize_session(session))
+
+
+@monitor_board_bp.route('/measurement/resume', methods=['POST'])
+@jwt_required
+def measurement_resume():
+    user = _current_user()
+    data = request.get_json(silent=True) or {}
+    session_id = data.get('SessionId') or data.get('session_id')
+    if not user or not session_id:
+        return jsonify(Success=False, Message='会话不存在'), 400
+    session, _device, binding = _session_access(user, int(session_id))
+    if not session:
+        return jsonify(Success=False, Message='会话不存在或无权限'), 404
+    if binding and not binding.can_measure:
+        return jsonify(Success=False, Message='无测量权限'), 403
+    if session.status != 'paused':
+        return jsonify(Success=False, Message='只有暂停中的测量可以继续'), 400
+    session.status = 'running'
+    session.paused_at = None
+    session.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(Success=True, Message='测量已继续', Data=serialize_session(session))
+
+
+@monitor_board_bp.route('/measurement/finish', methods=['POST'])
+@jwt_required
+def measurement_finish():
+    user = _current_user()
+    data = request.get_json(silent=True) or {}
+    session_id = data.get('SessionId') or data.get('session_id')
+    if not user or not session_id:
+        return jsonify(Success=False, Message='会话不存在'), 400
+    session, _device, binding = _session_access(user, int(session_id))
+    if not session:
+        return jsonify(Success=False, Message='会话不存在或无权限'), 404
+    if binding and not binding.can_measure:
+        return jsonify(Success=False, Message='无测量权限'), 403
+    if session.status not in ('running', 'paused'):
+        return jsonify(Success=False, Message='当前测量不能结束'), 400
+    now = datetime.now(timezone.utc)
+    session.status = 'ended'
+    session.ended_at = now
+    session.update_date_time = now
+    recalculate_session_stats(session)
+    db.session.commit()
+    return jsonify(Success=True, Message='测量已结束', Data=serialize_session(session))
+
+
+@monitor_board_bp.route('/measurement/save', methods=['POST'])
+@jwt_required
+def measurement_save():
+    user = _current_user()
+    data = request.get_json(silent=True) or {}
+    session_id = data.get('SessionId') or data.get('session_id')
+    report_name = (data.get('ReportName') or data.get('report_name') or '').strip()
+    if not user or not session_id:
+        return jsonify(Success=False, Message='会话不存在'), 400
+    if not report_name:
+        return jsonify(Success=False, Message='请输入报告名称'), 400
+    session, _device, binding = _session_access(user, int(session_id))
+    if not session:
+        return jsonify(Success=False, Message='会话不存在或无权限'), 404
+    if binding and not binding.can_measure:
+        return jsonify(Success=False, Message='无测量权限'), 403
+    if session.status not in ('ended', 'running', 'paused'):
+        return jsonify(Success=False, Message='当前测量不能保存'), 400
+    now = datetime.now(timezone.utc)
+    if session.status in ('running', 'paused'):
+        session.ended_at = now
+    session.status = 'saved'
+    session.report_name = report_name[:120]
+    session.saved_at = now
+    session.update_date_time = now
+    recalculate_session_stats(session)
+    db.session.commit()
+    return jsonify(Success=True, Message='报告已保存', Data=serialize_report(session))
+
+
+@monitor_board_bp.route('/measurement/discard', methods=['POST'])
+@jwt_required
+def measurement_discard():
+    user = _current_user()
+    data = request.get_json(silent=True) or {}
+    session_id = data.get('SessionId') or data.get('session_id')
+    if not user or not session_id:
+        return jsonify(Success=False, Message='会话不存在'), 400
+    session, _device, binding = _session_access(user, int(session_id))
+    if not session:
+        return jsonify(Success=False, Message='会话不存在或无权限'), 404
+    if binding and not binding.can_measure:
+        return jsonify(Success=False, Message='无测量权限'), 403
+    now = datetime.now(timezone.utc)
+    RelayIngressRecord.query.filter_by(session_id=session.id, is_deleted=False).update(
+        {'is_deleted': True, 'update_date_time': now},
+        synchronize_session=False,
+    )
+    MeasurementData.query.filter_by(session_id=session.id, is_deleted=False).update(
+        {'is_deleted': True, 'update_date_time': now},
+        synchronize_session=False,
+    )
+    session.status = 'discarded'
+    session.is_deleted = True
+    session.update_date_time = now
+    db.session.commit()
+    return jsonify(Success=True, Message='本次测量数据已放弃')
+
+
+@monitor_board_bp.route('/reports/<int:device_id>', methods=['GET'])
+@jwt_required
+def reports(device_id):
+    user = _current_user()
+    if not user:
+        return jsonify(Success=False, Message='User not found'), 401
+    device, _binding = _user_device_access(user, device_id)
+    if not device:
+        return jsonify(Success=False, Message='Device not found or no access'), 403
+    rows = MonitorMeasurementSession.query.filter_by(
+        device_id=device_id,
+        status='saved',
+        is_deleted=False,
+    ).order_by(MonitorMeasurementSession.saved_at.desc(), MonitorMeasurementSession.id.desc()).all()
+    return jsonify(Success=True, Data=[serialize_report(row) for row in rows])
+
+
+@monitor_board_bp.route('/report/<int:session_id>', methods=['GET'])
+@jwt_required
+def report_detail(session_id):
+    user = _current_user()
+    if not user:
+        return jsonify(Success=False, Message='User not found'), 401
+    session, device, _binding = _session_access(user, session_id)
+    if not session or not device or session.status != 'saved':
+        return jsonify(Success=False, Message='报告不存在或无权限'), 404
+
+    return jsonify(Success=True, **build_session_detail(session))
 
 
 @monitor_board_bp.route('/history/<int:device_id>', methods=['GET'])
@@ -166,10 +423,28 @@ def history(device_id):
     per_page = min(max(1, request.args.get('per_page', 100, type=int)), 500)
     offset_arg = request.args.get('offset', type=int)
     limit_arg = request.args.get('limit', type=int)
+    session_id = request.args.get('SessionId', request.args.get('session_id', type=int), type=int)
     start = request.args.get('start', '').strip()
     end = request.args.get('end', '').strip()
 
     query = RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False, parse_ok=True)
+    if session_id:
+        session = MonitorMeasurementSession.query.filter_by(
+            id=session_id,
+            device_id=device_id,
+            status='saved',
+            is_deleted=False,
+        ).first()
+        if not session:
+            return jsonify(Success=False, Message='报告不存在或未保存'), 404
+        query = query.filter(RelayIngressRecord.session_id == session_id)
+    else:
+        saved_session_ids = db.session.query(MonitorMeasurementSession.id).filter(
+            MonitorMeasurementSession.device_id == device_id,
+            MonitorMeasurementSession.status == 'saved',
+            MonitorMeasurementSession.is_deleted == False,
+        )
+        query = query.filter(RelayIngressRecord.session_id.in_(saved_session_ids))
     if start:
         query = query.filter(RelayIngressRecord.recv_time >= start)
     end_dt = _parse_date_end(end)
@@ -261,6 +536,24 @@ def export(device_id):
         return jsonify(Success=False, Message='No download permission'), 403
 
     query = RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False, parse_ok=True)
+    session_id = request.args.get('SessionId', request.args.get('session_id', type=int), type=int)
+    if session_id:
+        session = MonitorMeasurementSession.query.filter_by(
+            id=session_id,
+            device_id=device_id,
+            status='saved',
+            is_deleted=False,
+        ).first()
+        if not session:
+            return jsonify(Success=False, Message='报告不存在或未保存'), 404
+        query = query.filter(RelayIngressRecord.session_id == session_id)
+    else:
+        saved_session_ids = db.session.query(MonitorMeasurementSession.id).filter(
+            MonitorMeasurementSession.device_id == device_id,
+            MonitorMeasurementSession.status == 'saved',
+            MonitorMeasurementSession.is_deleted == False,
+        )
+        query = query.filter(RelayIngressRecord.session_id.in_(saved_session_ids))
     start = request.args.get('start', '').strip()
     end = request.args.get('end', '').strip()
     if start:
@@ -475,11 +768,18 @@ def upload_local_relay_data():
     data = request.get_json(silent=True) or {}
     hardware_id = (data.get('HardwareId') or data.get('hardware_id') or '').strip()
     name = (data.get('Name') or data.get('DeviceName') or data.get('device_name') or hardware_id).strip()
+    report_name = (data.get('ReportName') or data.get('report_name') or '').strip()
     packets = data.get('Packets') or data.get('packets') or []
     if not hardware_id:
         return jsonify(Success=False, Message='配置唯一标识不能为空'), 400
     if not isinstance(packets, list):
         return jsonify(Success=False, Message='Packets must be a list'), 400
+    if not report_name:
+        return jsonify(
+            Success=True,
+            Message='未提供报告名称，本次本地监听数据未保存',
+            Data={'Accepted': 0, 'Rejected': len(packets), 'Discarded': len(packets)},
+        )
 
     device, err = _ensure_local_relay_device(g.jwt_user_id, hardware_id, name)
     if err:
@@ -491,6 +791,18 @@ def upload_local_relay_data():
         db.session.add(stream_meta)
 
     now = datetime.now(timezone.utc)
+    session = MonitorMeasurementSession(
+        device_id=device.id,
+        user_id=g.jwt_user_id,
+        source_type='local',
+        report_name=report_name[:120],
+        status='saved',
+        started_at=now,
+        ended_at=now,
+        saved_at=now,
+    )
+    db.session.add(session)
+    db.session.flush()
     accepted = 0
     rejected = 0
     for item in packets:
@@ -508,6 +820,7 @@ def upload_local_relay_data():
 
         record = RelayIngressRecord(
             device_id=device.id,
+            session_id=session.id,
             hardware_id=hardware_id,
             payload_hex=payload_hex,
             recv_time=now,
@@ -519,6 +832,7 @@ def upload_local_relay_data():
         if measurement is not None:
             db.session.add(MeasurementData(
                 device_id=device.id,
+                session_id=session.id,
                 business_device_id=device.business_device_id,
                 device_code=measurement.device_code,
                 unit_code=measurement.unit_code,
@@ -529,8 +843,10 @@ def upload_local_relay_data():
                 source='local',
                 raw_packet_hex=measurement.raw_hex,
             ))
+            apply_measurement_to_session(session, measurement.value)
         accepted += 1
 
+    recalculate_session_stats(session)
     if accepted:
         if not stream_meta.first_data_time:
             stream_meta.first_data_time = now

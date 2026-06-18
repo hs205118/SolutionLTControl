@@ -5,6 +5,7 @@ from models.device import Device, DeviceBinding, DeviceStreamMeta, RelayIngressR
 from models.measurement import MeasurementData
 from models.user import User
 from dashboard.realtime import notify_dashboard_users
+from dashboard.measurement_session import apply_measurement_to_session, get_running_session
 from i18n import device_message
 from membership.service import get_device_membership
 from .parser import parse_payload_hex, parse_measurement
@@ -75,8 +76,13 @@ class RelayIngestService:
         if not _allowed:
             return False, device_message('device.rate_limited', retry_ms=_retry_ms), None
 
+        active_session = get_running_session(device.id)
+        if not active_session:
+            return True, 'discarded: measurement is not running', None
+
         record = RelayIngressRecord(
             device_id=device.id,
+            session_id=active_session.id,
             hardware_id=hardware_id,
             payload_hex=payload_hex,
             parse_ok=parsed.parse_ok,
@@ -97,6 +103,7 @@ class RelayIngestService:
             if measurement is not None:
                 md = MeasurementData(
                     device_id=device.id,
+                    session_id=active_session.id,
                     business_device_id=device.business_device_id,
                     device_code=measurement.device_code,
                     unit_code=measurement.unit_code,
@@ -108,6 +115,7 @@ class RelayIngestService:
                     raw_packet_hex=measurement.raw_hex,
                 )
                 db.session.add(md)
+                apply_measurement_to_session(active_session, measurement.value)
 
         db.session.commit()
         # 修改时间：2026-06-01  修改原因：中转数据入库后通知所有绑定用户看板，改为事件驱动实时推送
