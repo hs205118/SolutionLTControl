@@ -86,7 +86,14 @@ class _AppInitializerState extends State<AppInitializer> {
           await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
-        final json = jsonDecode(response.body);
+        final text = utf8.decode(response.bodyBytes, allowMalformed: true);
+        final trimmed = text.trimLeft();
+        if (!trimmed.startsWith('{')) {
+          Log.w(
+              '[PrivacyCheck] Non-JSON response: ${_summarizeResponse(text)}');
+          return localVersion == null ? 'unknown' : null;
+        }
+        final json = jsonDecode(text);
         if (json['Success'] == true && json['Version'] != null) {
           serverVersion = json['Version'].toString();
           Log.i(
@@ -119,6 +126,12 @@ class _AppInitializerState extends State<AppInitializer> {
     return 'unknown';
   }
 
+  String _summarizeResponse(String text) {
+    final normalized = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (normalized.length <= 240) return normalized;
+    return '${normalized.substring(0, 240)}...';
+  }
+
   /// 执行所有应用启动前的异步任务。
   Future<void> _initializeApp() async {
     try {
@@ -132,6 +145,7 @@ class _AppInitializerState extends State<AppInitializer> {
       // 2. 检查隐私政策版本
       if (mounted) {
         final shouldShowPrivacy = await _checkPrivacyPolicy();
+        if (!mounted) return;
         if (shouldShowPrivacy != null) {
           Log.i('应用初始化: 需要用户同意隐私政策，版本: $shouldShowPrivacy');
           final langProvider = GetIt.I<DownloadLanguageProvider>();

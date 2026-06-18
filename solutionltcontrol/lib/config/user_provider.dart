@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:solutionltcontrol/config/app_config.dart';
 import 'package:solutionltcontrol/config/user_aware_provider.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 
 class UserProvider extends ChangeNotifier {
   String? _username = "";
@@ -118,7 +119,13 @@ class UserProvider extends ChangeNotifier {
       ).timeout(const Duration(seconds: 8));
 
       if (resp.statusCode == 200) {
-        final Map<String, dynamic> body = jsonDecode(resp.body);
+        final text = utf8.decode(resp.bodyBytes, allowMalformed: true);
+        if (!text.trimLeft().startsWith('{')) {
+          Log.w('[UserProvider] authToken returned non-JSON response');
+          return;
+        }
+        final Map<String, dynamic> body =
+            (jsonDecode(text) as Map).cast<String, dynamic>();
         final bool ok = (body['Success'] == true);
         if (ok) {
           final serverUserName = body['UserName'] as String?;

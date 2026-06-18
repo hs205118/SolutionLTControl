@@ -164,6 +164,8 @@ def history(device_id):
 
     page = max(1, request.args.get('page', 1, type=int))
     per_page = min(max(1, request.args.get('per_page', 100, type=int)), 500)
+    offset_arg = request.args.get('offset', type=int)
+    limit_arg = request.args.get('limit', type=int)
     start = request.args.get('start', '').strip()
     end = request.args.get('end', '').strip()
 
@@ -173,14 +175,26 @@ def history(device_id):
     end_dt = _parse_date_end(end)
     if end_dt:
         query = query.filter(RelayIngressRecord.recv_time <= end_dt)
-    pagination = query.order_by(RelayIngressRecord.recv_time.desc()).paginate(
-        page=page,
-        per_page=per_page,
-        error_out=False,
-    )
+    ordered = query.order_by(RelayIngressRecord.recv_time.desc(), RelayIngressRecord.id.desc())
+
+    if offset_arg is not None or limit_arg is not None:
+        offset = max(0, offset_arg or 0)
+        limit = min(max(1, limit_arg or per_page), 500)
+        total = ordered.count()
+        records = ordered.offset(offset).limit(limit).all()
+        pages = (total + limit - 1) // limit if limit else 1
+    else:
+        pagination = ordered.paginate(
+            page=page,
+            per_page=per_page,
+            error_out=False,
+        )
+        records = pagination.items
+        total = pagination.total
+        pages = pagination.pages
 
     items = []
-    for rec in pagination.items:
+    for rec in records:
         m, _err = parse_measurement(rec.payload_hex)
         if not m:
             continue
@@ -196,8 +210,8 @@ def history(device_id):
         Success=True,
         Data=items,
         ChartPoints=sorted(items, key=lambda x: x['TimeIso']),
-        Total=pagination.total,
-        Pages=pagination.pages,
+        Total=total,
+        Pages=pages,
         DeviceName=device.name,
         HardwareId=device.hardware_id or '',
     )

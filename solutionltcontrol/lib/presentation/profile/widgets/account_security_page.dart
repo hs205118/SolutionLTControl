@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/app_config.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/presentation/common/login_page.dart';
 import 'package:solutionltcontrol/presentation/common/user_utils.dart';
 import 'package:solutionltcontrol/services/database/app_database.dart';
@@ -35,7 +36,8 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
     final bool confirmed = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: Text(lang.translate('account_security.delete_confirm_title')),
+            title:
+                Text(lang.translate('account_security.delete_confirm_title')),
             content: Text(
               lang.translate('account_security.delete_confirm_content'),
             ),
@@ -47,7 +49,8 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
               ElevatedButton(
                 onPressed: () => Navigator.of(dialogContext).pop(true),
                 style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                child: Text(lang.translate('account_security.delete_confirm_btn')),
+                child:
+                    Text(lang.translate('account_security.delete_confirm_btn')),
               ),
             ],
           ),
@@ -92,7 +95,17 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
       if (!mounted) return;
 
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final text = utf8.decode(response.bodyBytes, allowMalformed: true);
+        if (!text.trimLeft().startsWith('{')) {
+          Log.e('[AccountSecurity] deleteAccount returned non-JSON response');
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(lang.translate('account_security.delete_failed')),
+            ),
+          );
+          return;
+        }
+        final data = (jsonDecode(text) as Map).cast<String, dynamic>();
         final success = data['Success'] == true;
         if (!success) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -146,7 +159,8 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${lang.translate('account_security.delete_failed')}: $e'),
+          content:
+              Text('${lang.translate('account_security.delete_failed')}: $e'),
         ),
       );
     } finally {

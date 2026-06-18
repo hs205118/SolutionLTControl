@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
@@ -353,6 +352,13 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
                       ),
                       onActivate: () => _activate(_devices[index]),
                       onUnbind: () => _unbind(_devices[index]),
+                      onActivationRecords: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ActivationRecordsPage(
+                              device: _devices[index], api: _api),
+                        ),
+                      ),
                     ),
                   ),
           ),
@@ -428,12 +434,14 @@ class _DeviceCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onActivate;
   final VoidCallback onUnbind;
+  final VoidCallback onActivationRecords;
 
   const _DeviceCard(
       {required this.device,
       required this.onTap,
       required this.onActivate,
-      required this.onUnbind});
+      required this.onUnbind,
+      required this.onActivationRecords});
 
   @override
   Widget build(BuildContext context) {
@@ -472,6 +480,7 @@ class _DeviceCard extends StatelessWidget {
                     tooltip: lang.translate('mb_server.device_operations'),
                     onSelected: (value) {
                       if (value == 'activate') onActivate();
+                      if (value == 'activationRecords') onActivationRecords();
                       if (value == 'unbind') onUnbind();
                     },
                     itemBuilder: (context) => [
@@ -480,6 +489,10 @@ class _DeviceCard extends StatelessWidget {
                           child: Text(active
                               ? lang.translate('mb_server.renew_activate')
                               : lang.translate('mb_server.activate'))),
+                      PopupMenuItem(
+                          value: 'activationRecords',
+                          child: Text(
+                              lang.translate('mb_server.activation_records'))),
                       PopupMenuItem(
                           value: 'unbind',
                           child: Text(lang.translate('mb_server.unbind'))),
@@ -531,13 +544,19 @@ class DeviceDetailPage extends StatefulWidget {
 }
 
 class _DeviceDetailPageState extends State<DeviceDetailPage> {
+  static const int _initialHistoryLimit = 20;
+  static const int _nextHistoryLimit = 50;
+
   Timer? _summaryTimer;
+  late final ScrollController _scrollController;
   bool _loading = false;
+  bool _loadingMore = false;
+  bool _hasMoreHistory = true;
   String? _error;
   late Map<String, dynamic> _device;
   List<Map<String, dynamic>> _rows = const [];
-  List<Map<String, dynamic>> _chart = const [];
-  List<Map<String, dynamic>> _activationRecords = const [];
+  int _historyTotal = 0;
+  int _historyOffset = 0;
 
   int get _deviceId => widget.device['DeviceId'] as int;
 
@@ -545,7 +564,8 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
   void initState() {
     super.initState();
     _device = Map<String, dynamic>.from(widget.device);
-    _loadHistory();
+    _scrollController = ScrollController()..addListener(_maybeLoadMoreHistory);
+    _reloadHistory();
     _summaryTimer = Timer.periodic(const Duration(seconds: 3), (_) {
       if (mounted) _refreshDeviceSummary();
     });
@@ -554,6 +574,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
   @override
   void dispose() {
     _summaryTimer?.cancel();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -576,20 +597,33 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     }
   }
 
-  Future<void> _loadHistory() async {
+  void _maybeLoadMoreHistory() {
+    if (!_scrollController.hasClients || _loading || _loadingMore) return;
+    if (!_hasMoreHistory) return;
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 240) {
+      _loadMoreHistory();
+    }
+  }
+
+  Future<void> _reloadHistory() async {
     setState(() => _loading = true);
     try {
       await _refreshDeviceSummary();
-      final data = await widget.api.history(_deviceId, perPage: 200);
-      final records = await widget.api.activationRecords(_deviceId);
+      final data = await widget.api.history(
+        _deviceId,
+        offset: 0,
+        limit: _initialHistoryLimit,
+      );
       if (!mounted) return;
+      final rows =
+          ((data['Data'] as List?) ?? const []).cast<Map<String, dynamic>>();
+      final total = int.tryParse('${data['Total'] ?? 0}') ?? rows.length;
       setState(() {
-        _rows =
-            ((data['Data'] as List?) ?? const []).cast<Map<String, dynamic>>();
-        _chart = ((data['ChartPoints'] as List?) ?? const [])
-            .cast<Map<String, dynamic>>();
-        _activationRecords = ((records['Data'] as List?) ?? const [])
-            .cast<Map<String, dynamic>>();
+        _rows = rows;
+        _historyTotal = total;
+        _historyOffset = rows.length;
+        _hasMoreHistory = _historyOffset < _historyTotal;
         _error = null;
       });
     } catch (e) {
@@ -597,6 +631,37 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
       setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadMoreHistory() async {
+    if (!_hasMoreHistory || _loadingMore) return;
+    setState(() => _loadingMore = true);
+    try {
+      final data = await widget.api.history(
+        _deviceId,
+        offset: _historyOffset,
+        limit: _nextHistoryLimit,
+      );
+      if (!mounted) return;
+      final newRows =
+          ((data['Data'] as List?) ?? const []).cast<Map<String, dynamic>>();
+      final total = int.tryParse('${data['Total'] ?? _historyTotal}') ??
+          (_historyTotal == 0
+              ? _historyOffset + newRows.length
+              : _historyTotal);
+      setState(() {
+        _rows = [..._rows, ...newRows];
+        _historyTotal = total;
+        _historyOffset = _rows.length;
+        _hasMoreHistory = newRows.isNotEmpty && _historyOffset < _historyTotal;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
     }
   }
 
@@ -618,13 +683,15 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
         title: Text(_device['Name']?.toString() ??
             lang.translate('mb_server.device_detail')),
         actions: [
-          IconButton(onPressed: _loadHistory, icon: const Icon(Icons.refresh)),
+          IconButton(
+              onPressed: _reloadHistory, icon: const Icon(Icons.refresh)),
           IconButton(onPressed: _export, icon: const Icon(Icons.download)),
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: _loadHistory,
+        onRefresh: _reloadHistory,
         child: ListView(
+          controller: _scrollController,
           padding: const EdgeInsets.all(16),
           children: [
             _buildSummary(),
@@ -633,52 +700,24 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
             if (_error != null)
               Text(_error!, style: const TextStyle(color: Colors.red)),
             const SizedBox(height: 12),
-            Text(lang.translate('mb_server.history_chart'),
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            SizedBox(
-                height: 220,
-                child: CustomPaint(
-                    painter: _MonitorChartPainter(_chart),
-                    size: Size.infinite)),
-            const SizedBox(height: 16),
             Text(lang.translate('mb_server.history_records'),
                 style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
-            ..._rows.map((row) => ListTile(
-                  dense: true,
-                  title: Text(row['ShowValue']?.toString() ?? '-'),
-                  subtitle: Text(
-                      '${row['Time'] ?? ''}  设备码:${row['DeviceCode'] ?? '-'}  单位:${row['UnitCode'] ?? '-'}'),
-                )),
-            const SizedBox(height: 16),
-            Text(lang.translate('mb_server.activation_records'),
-                style: Theme.of(context).textTheme.titleMedium),
+            _buildHistoryTable(),
             const SizedBox(height: 8),
-            if (_activationRecords.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  lang.translate('mb_server.no_activation_records'),
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+            if (_loadingMore)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Center(child: CircularProgressIndicator()),
               )
-            else
-              ..._activationRecords.map((record) => ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.key_outlined),
-                    title: Text(
-                      '${record['ActivationTypeLabel'] ?? '-'} · ${record['DurationDays'] ?? 0} ${lang.translate('mb_server.days')}',
-                    ),
-                    subtitle: Text(
-                      '${lang.translate('mb_server.activation_time')}: ${record['ActionTime'] ?? '-'}\n'
-                      '${lang.translate('mb_server.expire_before')}: ${record['StartDate'] ?? '-'}  '
-                      '${lang.translate('mb_server.expire_after')}: ${record['EndDate'] ?? '-'}\n'
-                      '${lang.translate('mb_server.card_type')}: ${record['CardType'] ?? '-'}  '
-                      '${lang.translate('mb_server.operator')}: ${record['Operator'] ?? '-'}',
-                    ),
-                    isThreeLine: true,
-                  )),
+            else if (_hasMoreHistory)
+              Center(
+                child: TextButton.icon(
+                  onPressed: _loadMoreHistory,
+                  icon: const Icon(Icons.expand_more),
+                  label: Text(lang.translate('mb_server.load_more')),
+                ),
+              ),
           ],
         ),
       ),
@@ -717,6 +756,217 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHistoryTable() {
+    final lang = context.read<DownloadLanguageProvider>();
+    if (_rows.isEmpty && !_loading) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Text(
+          lang.translate('mb_server.no_history_records'),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      );
+    }
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          headingRowHeight: 42,
+          dataRowMinHeight: 40,
+          dataRowMaxHeight: 48,
+          columns: [
+            DataColumn(label: Text(lang.translate('mb_server.history_time'))),
+            DataColumn(label: Text(lang.translate('mb_server.history_value'))),
+            DataColumn(label: Text(lang.translate('mb_server.device_code'))),
+            DataColumn(label: Text(lang.translate('mb_server.unit_code'))),
+          ],
+          rows: _rows
+              .map(
+                (row) => DataRow(
+                  cells: [
+                    DataCell(Text(
+                        _formatDateTimeText(row['TimeIso'] ?? row['Time']))),
+                    DataCell(Text(row['ShowValue']?.toString() ?? '-')),
+                    DataCell(Text(row['DeviceCode']?.toString() ?? '-')),
+                    DataCell(Text(row['UnitCode']?.toString() ?? '-')),
+                  ],
+                ),
+              )
+              .toList(),
+        ),
+      ),
+    );
+  }
+}
+
+class ActivationRecordsPage extends StatefulWidget {
+  final Map<String, dynamic> device;
+  final MonitorBoardApi api;
+
+  const ActivationRecordsPage({
+    super.key,
+    required this.device,
+    required this.api,
+  });
+
+  @override
+  State<ActivationRecordsPage> createState() => _ActivationRecordsPageState();
+}
+
+class _ActivationRecordsPageState extends State<ActivationRecordsPage> {
+  bool _loading = false;
+  bool _loadingMore = false;
+  String? _error;
+  final List<Map<String, dynamic>> _records = [];
+  int _page = 1;
+  int _pages = 1;
+
+  int get _deviceId => widget.device['DeviceId'] as int;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  Future<void> _reload() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await widget.api.activationRecords(_deviceId, page: 1);
+      if (!mounted) return;
+      final records =
+          ((data['Data'] as List?) ?? const []).cast<Map<String, dynamic>>();
+      setState(() {
+        _records
+          ..clear()
+          ..addAll(records);
+        _page = 1;
+        _pages = int.tryParse('${data['Pages'] ?? 1}') ?? 1;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || _page >= _pages) return;
+    setState(() => _loadingMore = true);
+    try {
+      final nextPage = _page + 1;
+      final data =
+          await widget.api.activationRecords(_deviceId, page: nextPage);
+      if (!mounted) return;
+      final records =
+          ((data['Data'] as List?) ?? const []).cast<Map<String, dynamic>>();
+      setState(() {
+        _records.addAll(records);
+        _page = nextPage;
+        _pages = int.tryParse('${data['Pages'] ?? _pages}') ?? _pages;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.read<DownloadLanguageProvider>();
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(lang.translate('mb_server.activation_records')),
+        actions: [
+          IconButton(onPressed: _reload, icon: const Icon(Icons.refresh)),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _reload,
+        child: ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: _records.length + 2,
+          separatorBuilder: (_, __) => const Divider(height: 1),
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.device['Name']?.toString() ?? '-',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.device['BusinessDeviceId']?.toString() ?? '',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  if (_loading) const LinearProgressIndicator(),
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(_error!,
+                          style: const TextStyle(color: Colors.red)),
+                    ),
+                  if (!_loading && _records.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: Text(
+                          lang.translate('mb_server.no_activation_records')),
+                    ),
+                ],
+              );
+            }
+
+            final recordIndex = index - 1;
+            if (recordIndex >= _records.length) {
+              if (_page < _pages) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Center(
+                    child: _loadingMore
+                        ? const CircularProgressIndicator()
+                        : TextButton.icon(
+                            onPressed: _loadMore,
+                            icon: const Icon(Icons.expand_more),
+                            label: Text(lang.translate('mb_server.load_more')),
+                          ),
+                  ),
+                );
+              }
+              return const SizedBox(height: 16);
+            }
+
+            final record = _records[recordIndex];
+            return ListTile(
+              dense: true,
+              leading: const Icon(Icons.key_outlined),
+              title: Text(
+                '${record['ActivationTypeLabel'] ?? '-'} · ${record['DurationDays'] ?? 0} ${lang.translate('mb_server.days')}',
+              ),
+              subtitle: Text(
+                '${lang.translate('mb_server.activation_time')}: ${record['ActionTime'] ?? '-'}\n'
+                '${lang.translate('mb_server.expire_before')}: ${record['StartDate'] ?? '-'}  '
+                '${lang.translate('mb_server.expire_after')}: ${record['EndDate'] ?? '-'}\n'
+                '${lang.translate('mb_server.card_type')}: ${record['CardType'] ?? '-'}  '
+                '${lang.translate('mb_server.operator')}: ${record['Operator'] ?? '-'}',
+              ),
+              isThreeLine: true,
+            );
+          },
         ),
       ),
     );
@@ -818,51 +1068,4 @@ String _formatDateTimeText(dynamic value) {
   String twoDigits(int number) => number.toString().padLeft(2, '0');
   return '${local.year}-${twoDigits(local.month)}-${twoDigits(local.day)} '
       '${twoDigits(local.hour)}:${twoDigits(local.minute)}:${twoDigits(local.second)}';
-}
-
-class _MonitorChartPainter extends CustomPainter {
-  final List<Map<String, dynamic>> points;
-
-  _MonitorChartPainter(this.points);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final bg = Paint()..color = const Color(0xFFF8FAFC);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12)),
-        bg);
-    final grid = Paint()
-      ..color = const Color(0xFFE2E8F0)
-      ..strokeWidth = 1;
-    for (var i = 1; i < 4; i++) {
-      final y = size.height * i / 4;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
-    if (points.length < 2) return;
-    final values =
-        points.map((p) => double.tryParse('${p['Value']}') ?? 0).toList();
-    final minValue = values.reduce(math.min);
-    final maxValue = values.reduce(math.max);
-    final range = maxValue == minValue ? 1 : maxValue - minValue;
-    final path = Path();
-    for (var i = 0; i < values.length; i++) {
-      final x = size.width * i / (values.length - 1);
-      final y = size.height -
-          ((values[i] - minValue) / range * (size.height - 24) + 12);
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-    }
-    final line = Paint()
-      ..color = Colors.blue
-      ..strokeWidth = 2.5
-      ..style = PaintingStyle.stroke;
-    canvas.drawPath(path, line);
-  }
-
-  @override
-  bool shouldRepaint(covariant _MonitorChartPainter oldDelegate) =>
-      oldDelegate.points != points;
 }
