@@ -13,7 +13,7 @@
         <cvrt:Str2Color x:Key="str2color"/>
         <vm:BaseModel x:Key="vmb"/>
     </UserControl.Resources>
-    <Grid Name="grdMain" Background="{StaticResource Gray50}">
+    <Grid Name="grdMain" Background="{StaticResource PanelBgBrush}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="2"/>
@@ -317,7 +317,7 @@
                         Margin="6,3,0,2"
                         loc:LocToolTip.Key="提示_手动连接"
                         MouseLeftButtonDown="labRecontent_Click">
-                    <TextBlock Text="…" Foreground="White"/>
+                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE839;" Foreground="White" FontSize="11"/>
                 </Border>
             </WrapPanel>
 

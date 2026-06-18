@@ -6,12 +6,15 @@
              mc:Ignorable="d"
              d:DesignHeight="720" d:DesignWidth="1040"
              Loaded="UserInfoPanel_Loaded" Unloaded="UserInfoPanel_Unloaded">
-    <Grid Background="#f8fafc">
+    <Grid Background="{StaticResource PanelBgBrush}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="32" MaxWidth="720" HorizontalAlignment="Center">
-                <!-- 修改时间：2026-06-03  修改原因：精简个人信息页，仅保留基本账号信息与登录操作 -->
-                <Border Background="White" CornerRadius="14" Padding="28"
-                        BorderBrush="#e2e8f0" BorderThickness="1">
+            <StackPanel Margin="32" MaxWidth="760" HorizontalAlignment="Center">
+                <Border Background="{StaticResource CardBgBrush}"
+                        CornerRadius="8"
+                        Padding="28"
+                        BorderBrush="{StaticResource Gray200}"
+                        BorderThickness="1"
+                        Effect="{StaticResource CardShadow}">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -19,54 +22,55 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <Border Width="72" Height="72" CornerRadius="36" Background="#2563eb">
+                        <Border Width="72" Height="72" CornerRadius="36" Background="{StaticResource PrimaryBrush}">
                             <TextBlock x:Name="txtAvatar" Text="U" FontSize="30" FontWeight="Bold"
                                        Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
 
                         <StackPanel Grid.Column="1" Margin="20,0,16,0" VerticalAlignment="Center">
                             <TextBlock x:Name="txtUserNameDisplay" Text="尚未登录" FontSize="24"
-                                       FontWeight="SemiBold" Foreground="#0f172a"/>
+                                       FontWeight="SemiBold" Foreground="{StaticResource Gray800}"/>
                             <TextBlock x:Name="txtUserCodeDisplay" Text="请登录服务器账号" FontSize="14"
-                                       Foreground="#64748b" Margin="0,6,0,0"/>
-                            <Border Background="#f1f5f9" CornerRadius="8" Padding="10,6" Margin="0,12,0,0"
+                                       Foreground="{StaticResource Gray500}" Margin="0,6,0,0"/>
+                            <Border Background="{StaticResource PanelBgBrush}" CornerRadius="8" Padding="10,6" Margin="0,12,0,0"
                                     HorizontalAlignment="Left">
-                                <TextBlock x:Name="txtLoginStatus" Text="状态：未登录" FontSize="13" Foreground="#475569"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE946;" FontSize="13"
+                                               Foreground="{StaticResource PrimaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock x:Name="txtLoginStatus" Text="状态: 未登录" FontSize="13" Foreground="{StaticResource Gray600}"/>
+                                </StackPanel>
                             </Border>
                         </StackPanel>
 
                         <StackPanel Grid.Column="2" VerticalAlignment="Center">
                             <Button x:Name="btnOpenLogin" Content="登录" Width="88" Height="36"
                                     Margin="0,0,0,8" Click="btnOpenLogin_Click"
-                                    Background="#2563eb" Foreground="White" BorderThickness="0"/>
+                                    Style="{StaticResource SolidButtonSuccess}"/>
                             <Button x:Name="btnLogout" Content="退出" Width="88" Height="36"
                                     Click="btnLogout_Click"/>
                         </StackPanel>
                     </Grid>
                 </Border>
 
-                <Border Background="White" CornerRadius="14" Padding="24,20"
-                        BorderBrush="#e2e8f0" BorderThickness="1" Margin="0,16,0,0">
+                <Border Background="{StaticResource CardBgBrush}"
+                        CornerRadius="8"
+                        Padding="24,20"
+                        BorderBrush="{StaticResource Gray200}"
+                        BorderThickness="1"
+                        Margin="0,16,0,0">
                     <StackPanel>
-                        <TextBlock Text="账号信息" FontSize="17" FontWeight="SemiBold" Foreground="#0f172a"/>
+                        <TextBlock Text="账号信息" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource Gray800}"/>
                         <Grid Margin="0,16,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="100"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <!-- 修改时间：2026-06-15  修改原因：隐藏服务器地址，不向用户显示 -->
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="显示名称" Foreground="#64748b"
-                                       FontSize="13"/>
-                            <TextBlock Grid.Row="0" Grid.Column="1" x:Name="txtDisplayName" Text="--"
-                                       FontSize="13" Foreground="#0f172a"/>
+                            <TextBlock Grid.Column="0" Text="显示名称" Foreground="{StaticResource Gray500}" FontSize="13"/>
+                            <TextBlock Grid.Column="1" x:Name="txtDisplayName" Text="--"
+                                       FontSize="13" Foreground="{StaticResource Gray800}"/>
                         </Grid>
                     </StackPanel>
                 </Border>
-
-
             </StackPanel>
         </ScrollViewer>
     </Grid>

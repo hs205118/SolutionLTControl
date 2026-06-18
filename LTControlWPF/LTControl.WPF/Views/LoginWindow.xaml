@@ -6,53 +6,70 @@
         Width="440"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
-        Background="#f8fafc">
-    <Border Margin="24" Background="White" CornerRadius="12"
-            BorderBrush="#e2e8f0" BorderThickness="1" Padding="28,26">
-        <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
+        Background="{StaticResource WindowBgBrush}">
+    <Grid Margin="24">
+        <Border Background="{StaticResource CardBgBrush}"
+                CornerRadius="10"
+                BorderBrush="{StaticResource Gray200}"
+                BorderThickness="1"
+                Padding="28,26"
+                Effect="{StaticResource CardShadow}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
 
-            <StackPanel Grid.Row="0" Margin="0,0,0,22">
-                <TextBlock Text="欢迎回来" FontSize="24" FontWeight="Bold" Foreground="#0f172a"/>
-                <TextBlock Text="登录 MeterHelper 云端账号" FontSize="13" Foreground="#64748b" Margin="0,6,0,0"/>
-            </StackPanel>
-
-            <TextBlock Grid.Row="1" Text="账号或邮箱" FontSize="13" Foreground="#334155" Margin="0,0,0,6"/>
-            <TextBox Grid.Row="2" x:Name="txtUserCode" Height="38" FontSize="14"
-                     VerticalContentAlignment="Center" Padding="10,0"
-                     BorderBrush="#cbd5e1" Margin="0,0,0,14"/>
-
-            <TextBlock Grid.Row="3" Text="密码" FontSize="13" Foreground="#334155" Margin="0,0,0,6"/>
-            <PasswordBox Grid.Row="4" x:Name="txtPassword" Height="38" FontSize="14"
-                         Padding="10,0" BorderBrush="#cbd5e1" Margin="0,0,0,8"/>
-
-            <DockPanel Grid.Row="5" Margin="0,0,0,18">
-                <Button DockPanel.Dock="Right" Content="忘记密码？" Background="Transparent" BorderThickness="0"
-                        Foreground="#2563eb" FontSize="12" Cursor="Hand" Padding="0"
-                        Click="btnForgotPassword_Click"/>
-            </DockPanel>
-
-            <StackPanel Grid.Row="6">
-                <Button Content="登 录" Height="40" Click="btnLogin_Click"
-                        Background="#2563eb" Foreground="White" BorderThickness="0"
-                        FontSize="15" FontWeight="SemiBold" Cursor="Hand"/>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
-                    <TextBlock Text="还没有账号？" FontSize="13" Foreground="#64748b" VerticalAlignment="Center"/>
-                    <Button Content="立即注册" Background="Transparent" BorderThickness="0"
-                            Foreground="#2563eb" FontSize="13" FontWeight="SemiBold"
-                            Cursor="Hand" Padding="6,0,0,0" Click="btnOpenRegister_Click"/>
+                <StackPanel Grid.Row="0" Margin="0,0,0,22">
+                    <Border Width="42" Height="42" CornerRadius="12"
+                            Background="{StaticResource PrimaryLight}"
+                            HorizontalAlignment="Left"
+                            Margin="0,0,0,14">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE77B;" FontSize="20"
+                                   Foreground="{StaticResource PrimaryBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="欢迎回来" FontSize="24" FontWeight="Bold" Foreground="{StaticResource Gray800}"/>
+                    <TextBlock Text="登录 LTControl 云端账号" FontSize="13" Foreground="{StaticResource Gray500}" Margin="0,6,0,0"/>
                 </StackPanel>
-                <Button Content="取消" Height="34" Margin="0,12,0,0" Click="btnCancel_Click"
-                        Background="Transparent" BorderBrush="#cbd5e1"/>
-            </StackPanel>
-        </Grid>
-    </Border>
+
+                <TextBlock Grid.Row="1" Text="账号或邮箱" FontSize="13" Foreground="{StaticResource Gray700}" Margin="0,0,0,6"/>
+                <TextBox Grid.Row="2" x:Name="txtUserCode" Height="38" FontSize="14"
+                         VerticalContentAlignment="Center" Padding="10,0" Margin="0,0,0,14"/>
+
+                <TextBlock Grid.Row="3" Text="密码" FontSize="13" Foreground="{StaticResource Gray700}" Margin="0,0,0,6"/>
+                <PasswordBox Grid.Row="4" x:Name="txtPassword" Height="38" FontSize="14"
+                             Padding="10,0" Margin="0,0,0,8"/>
+
+                <DockPanel Grid.Row="5" Margin="0,0,0,18">
+                    <Button DockPanel.Dock="Right" Content="忘记密码?"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Foreground="{StaticResource PrimaryBrush}"
+                            FontSize="12"
+                            Cursor="Hand"
+                            Padding="0"
+                            Click="btnForgotPassword_Click"/>
+                </DockPanel>
+
+                <StackPanel Grid.Row="6">
+                    <Button Content="登录" Height="40" Click="btnLogin_Click"
+                            Style="{StaticResource SolidButtonSuccess}"
+                            FontSize="15" FontWeight="SemiBold"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
+                        <TextBlock Text="还没有账号?" FontSize="13" Foreground="{StaticResource Gray500}" VerticalAlignment="Center"/>
+                        <Button Content="立即注册" Background="Transparent" BorderThickness="0"
+                                Foreground="{StaticResource PrimaryBrush}" FontSize="13" FontWeight="SemiBold"
+                                Cursor="Hand" Padding="6,0,0,0" Click="btnOpenRegister_Click"/>
+                    </StackPanel>
+                    <Button Content="取消" Height="34" Margin="0,12,0,0" Click="btnCancel_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
 </Window>
