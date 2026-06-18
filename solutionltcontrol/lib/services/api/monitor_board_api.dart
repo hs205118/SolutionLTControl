@@ -172,10 +172,46 @@ class MonitorBoardApi {
     return _message(data);
   }
 
-  Future<List<Map<String, dynamic>>> reports(int deviceId) async {
-    final data = await _getJson('/api/monitorBoard/reports/$deviceId');
+  Future<List<Map<String, dynamic>>> reports(
+    int deviceId, {
+    int? page,
+    int? perPage,
+    String? keyword,
+    String? start,
+    String? end,
+  }) async {
+    final data = await reportsPaged(
+      deviceId,
+      page: page ?? 1,
+      perPage: perPage ?? 100,
+      keyword: keyword,
+      start: start,
+      end: end,
+    );
     final list = data['Data'] as List? ?? const [];
     return list.cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> reportsPaged(
+    int deviceId, {
+    int page = 1,
+    int perPage = 20,
+    String? keyword,
+    String? start,
+    String? end,
+  }) async {
+    final data = await _getJson('/api/monitorBoard/reports/$deviceId', {
+      'page': '$page',
+      'per_page': '$perPage',
+      'q': keyword,
+      'start': start,
+      'end': end,
+    });
+    final list = data['Data'] as List? ?? const [];
+    return {
+      ...data,
+      'Data': list.cast<Map<String, dynamic>>(),
+    };
   }
 
   Future<Map<String, dynamic>> reportDetail(int sessionId) async {

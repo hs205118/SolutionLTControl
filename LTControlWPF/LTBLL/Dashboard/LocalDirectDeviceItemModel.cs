@@ -71,6 +71,7 @@ namespace LTBLL.Dashboard
     private LocalDirectConnectionStatus _status = LocalDirectConnectionStatus.Disconnected;
     private string _statusText = "未绑定";
     private bool _isRecording;
+    private bool _isRecordChanging;
     private bool _hasLiveData;
     private bool _enableDataSync;
     private bool _isSelected;
@@ -108,7 +109,7 @@ namespace LTBLL.Dashboard
         Status == LocalDirectConnectionStatus.Connecting
         && !string.IsNullOrWhiteSpace(Config.PortName);
 
-    public string RecordActionText => IsRecording ? "停止记录" : "开始记录";
+    public string RecordActionText => IsRecordChanging ? "处理中..." : IsRecording ? "停止记录" : "开始记录";
 
     public bool IsSelected
     {
@@ -143,6 +144,21 @@ namespace LTBLL.Dashboard
       }
     }
 
+    public bool IsRecordChanging
+    {
+      get => _isRecordChanging;
+      set
+      {
+        if (SetProperty(ref _isRecordChanging, value))
+        {
+          OnPropertyChanged(nameof(CanStartRecording));
+          OnPropertyChanged(nameof(CanStopRecording));
+          OnPropertyChanged(nameof(CanUseRecordButton));
+          OnPropertyChanged(nameof(RecordActionText));
+        }
+      }
+    }
+
     public bool HasLiveData
     {
       get => _hasLiveData;
@@ -155,12 +171,12 @@ namespace LTBLL.Dashboard
       }
     }
 
-    public bool CanStartRecording => IsBound && !IsRecording;
+    public bool CanStartRecording => IsBound && !IsRecording && !IsRecordChanging;
 
-    public bool CanStopRecording => IsRecording;
+    public bool CanStopRecording => IsRecording && !IsRecordChanging;
 
     /// <summary>开始记录可点（已连接）；停止记录可点（记录中）</summary>
-    public bool CanUseRecordButton => IsRecording || CanStartRecording;
+    public bool CanUseRecordButton => !IsRecordChanging && (IsRecording || CanStartRecording);
 
     public bool ShowRecordChart => IsRecording;
 

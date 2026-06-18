@@ -23,6 +23,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
   int _refreshCountdown = 3;
   String? _error;
   Map<String, dynamic>? _snapshot;
+  final Set<int> _pendingDeviceIds = {};
 
   MonitorBoardApi get _api => MonitorBoardApi(GetIt.I<UserProvider>());
 
@@ -312,52 +313,84 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
   }
 
   Future<void> _startMeasurement(Map<String, dynamic> device) async {
+    final deviceId = device['DeviceId'] as int;
+    final activation =
+        (device['Activation'] as Map?)?.cast<String, dynamic>() ?? const {};
+    if (activation['IsActive'] != true) {
+      _snack('请先执行激活操作');
+      return;
+    }
+    if (_pendingDeviceIds.contains(deviceId)) return;
+    setState(() => _pendingDeviceIds.add(deviceId));
     try {
-      await _api.startMeasurement(device['DeviceId'] as int);
+      await _api.startMeasurement(deviceId);
       await _reload();
     } catch (e) {
       _snack(e.toString());
+    } finally {
+      if (mounted) setState(() => _pendingDeviceIds.remove(deviceId));
     }
   }
 
   Future<void> _pauseMeasurement(Map<String, dynamic> device) async {
+    final deviceId = device['DeviceId'] as int;
     final sessionId =
         ((device['ActiveMeasurement'] as Map?)?['SessionId'] as num?)?.toInt();
     if (sessionId == null) return;
+    if (_pendingDeviceIds.contains(deviceId)) return;
+    setState(() => _pendingDeviceIds.add(deviceId));
     try {
       await _api.pauseMeasurement(sessionId);
       await _reload();
     } catch (e) {
       _snack(e.toString());
+    } finally {
+      if (mounted) setState(() => _pendingDeviceIds.remove(deviceId));
     }
   }
 
   Future<void> _resumeMeasurement(Map<String, dynamic> device) async {
+    final deviceId = device['DeviceId'] as int;
     final sessionId =
         ((device['ActiveMeasurement'] as Map?)?['SessionId'] as num?)?.toInt();
     if (sessionId == null) return;
+    if (_pendingDeviceIds.contains(deviceId)) return;
+    setState(() => _pendingDeviceIds.add(deviceId));
     try {
       await _api.resumeMeasurement(sessionId);
       await _reload();
     } catch (e) {
       _snack(e.toString());
+    } finally {
+      if (mounted) setState(() => _pendingDeviceIds.remove(deviceId));
     }
   }
 
   Future<void> _finishMeasurement(Map<String, dynamic> device) async {
+    final deviceId = device['DeviceId'] as int;
     final active =
         (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
     final sessionId = (active?['SessionId'] as num?)?.toInt();
     if (sessionId == null) return;
+    if (_pendingDeviceIds.contains(deviceId)) return;
+    setState(() => _pendingDeviceIds.add(deviceId));
     try {
       if (active?['Status'] != 'ended') {
-        await _api.finishMeasurement(sessionId);
+        final result = await _api.finishMeasurement(sessionId);
+        if (result['NoData'] == true || result['Status'] == 'discarded') {
+          _snack('当前没有数据，不生产报告');
+          await _reload();
+          return;
+        }
         await _reload();
       }
       if (!mounted) return;
       await _saveOrDiscardMeasurement(sessionId);
     } catch (e) {
       _snack(e.toString());
+      await _reload(silent: true);
+    } finally {
+      if (mounted) setState(() => _pendingDeviceIds.remove(deviceId));
     }
   }
 
@@ -423,44 +456,13 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
   }
 
   Future<void> _showReports(Map<String, dynamic> device) async {
-    try {
-      final list = await _api.reports(device['DeviceId'] as int);
-      if (!mounted) return;
-      await showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        builder: (context) => ListView.separated(
-          padding: const EdgeInsets.all(16),
-          itemCount: list.length,
-          separatorBuilder: (_, __) => const Divider(),
-          itemBuilder: (context, index) {
-            final item = list[index];
-            return ListTile(
-              leading: const Icon(Icons.description_outlined),
-              title: Text(item['ReportName']?.toString() ?? '-'),
-              subtitle: Text(
-                '记录数: ${item['PacketCount'] ?? 0}  ${item['SavedAt'] ?? ''}',
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ServerReportDetailPage(
-                      report: item,
-                      api: _api,
-                      deviceId: device['DeviceId'] as int,
-                    ),
-                  ),
-                );
-              },
-            );
-          },
-        ),
-      );
-    } catch (e) {
-      _snack(e.toString());
-    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DeviceReportsPage(device: device, api: _api),
+      ),
+    );
+    await _reload();
   }
 
   @override
@@ -514,6 +516,8 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
                       onFinishMeasurement: () =>
                           _finishMeasurement(_devices[index]),
                       onReports: () => _showReports(_devices[index]),
+                      isBusy: _pendingDeviceIds
+                          .contains(_devices[index]['DeviceId'] as int),
                       onActivationRecords: () => Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -602,6 +606,7 @@ class _DeviceCard extends StatelessWidget {
   final VoidCallback onResumeMeasurement;
   final VoidCallback onFinishMeasurement;
   final VoidCallback onReports;
+  final bool isBusy;
 
   const _DeviceCard(
       {required this.device,
@@ -613,7 +618,8 @@ class _DeviceCard extends StatelessWidget {
       required this.onPauseMeasurement,
       required this.onResumeMeasurement,
       required this.onFinishMeasurement,
-      required this.onReports});
+      required this.onReports,
+      this.isBusy = false});
 
   @override
   Widget build(BuildContext context) {
@@ -685,35 +691,41 @@ class _DeviceCard extends StatelessWidget {
                 children: [
                   if (measurementStatus == 'idle')
                     OutlinedButton.icon(
-                      onPressed: onStartMeasurement,
-                      icon: const Icon(Icons.play_arrow),
+                      onPressed: isBusy ? null : onStartMeasurement,
+                      icon: isBusy
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.play_arrow),
                       label: const Text('开始测量'),
                     )
                   else if (measurementStatus == 'running') ...[
                     OutlinedButton.icon(
-                      onPressed: onPauseMeasurement,
+                      onPressed: isBusy ? null : onPauseMeasurement,
                       icon: const Icon(Icons.pause),
                       label: const Text('暂停'),
                     ),
                     OutlinedButton.icon(
-                      onPressed: onFinishMeasurement,
+                      onPressed: isBusy ? null : onFinishMeasurement,
                       icon: const Icon(Icons.stop_circle_outlined),
                       label: const Text('结束'),
                     ),
                   ] else if (measurementStatus == 'paused') ...[
                     OutlinedButton.icon(
-                      onPressed: onResumeMeasurement,
+                      onPressed: isBusy ? null : onResumeMeasurement,
                       icon: const Icon(Icons.play_arrow),
                       label: const Text('继续'),
                     ),
                     OutlinedButton.icon(
-                      onPressed: onFinishMeasurement,
+                      onPressed: isBusy ? null : onFinishMeasurement,
                       icon: const Icon(Icons.stop_circle_outlined),
                       label: const Text('结束'),
                     ),
                   ] else if (measurementStatus == 'ended')
                     OutlinedButton.icon(
-                      onPressed: onFinishMeasurement,
+                      onPressed: isBusy ? null : onFinishMeasurement,
                       icon: const Icon(Icons.save_outlined),
                       label: const Text('保存/放弃'),
                     ),
@@ -730,14 +742,12 @@ class _DeviceCard extends StatelessWidget {
                   _MetricItem(lang.translate('mb_server.realtime_value'),
                       '${device['ShowValue'] ?? '-'}',
                       emphasized: true),
+                  _MetricItem('最大值', _valueText(device['MaxValue'])),
+                  _MetricItem('最小值', _valueText(device['MinValue'])),
+                  _MetricItem('平均值', _valueText(device['AvgValue'])),
                   _MetricItem(lang.translate('mb_server.packets'),
                       '${device['TotalPackets'] ?? 0}',
                       emphasized: true),
-                  _MetricItem(
-                      lang.translate('mb_server.online_status'),
-                      online
-                          ? lang.translate('mb_server.online')
-                          : lang.translate('mb_server.offline')),
                   _MetricItem(lang.translate('mb_server.recent'),
                       _formatDateTimeText(device['LastDataTime']),
                       compact: true),
@@ -778,10 +788,19 @@ class DeviceReportsPage extends StatefulWidget {
 }
 
 class _DeviceReportsPageState extends State<DeviceReportsPage> {
+  static const int _perPage = 20;
+
   bool _loading = true;
+  bool _loadingMore = false;
   String? _error;
   late Map<String, dynamic> _device;
   List<Map<String, dynamic>> _reports = const [];
+  int _page = 1;
+  int _pages = 1;
+  int _total = 0;
+  final TextEditingController _keywordCtrl = TextEditingController();
+  final TextEditingController _startCtrl = TextEditingController();
+  final TextEditingController _endCtrl = TextEditingController();
 
   int get _deviceId => widget.device['DeviceId'] as int;
 
@@ -792,8 +811,21 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
     _reload();
   }
 
-  Future<void> _reload() async {
-    setState(() => _loading = true);
+  @override
+  void dispose() {
+    _keywordCtrl.dispose();
+    _startCtrl.dispose();
+    _endCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _reload({bool reset = true}) async {
+    if (reset) {
+      setState(() {
+        _loading = true;
+        _page = 1;
+      });
+    }
     try {
       final snapshotData = await widget.api.snapshot();
       final snapshot = (snapshotData['Data'] as Map).cast<String, dynamic>();
@@ -803,11 +835,22 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
             (item) => item?['DeviceId'] == _deviceId,
             orElse: () => null,
           );
-      final reports = await widget.api.reports(_deviceId);
+      final reports = await widget.api.reportsPaged(
+        _deviceId,
+        page: 1,
+        perPage: _perPage,
+        keyword: _keywordCtrl.text.trim(),
+        start: _startCtrl.text.trim(),
+        end: _endCtrl.text.trim(),
+      );
       if (!mounted) return;
+      final rows =
+          ((reports['Data'] as List?) ?? const []).cast<Map<String, dynamic>>();
       setState(() {
         if (current != null) _device = Map<String, dynamic>.from(current);
-        _reports = reports;
+        _reports = rows;
+        _total = int.tryParse('${reports['Total'] ?? rows.length}') ?? rows.length;
+        _pages = int.tryParse('${reports['Pages'] ?? 1}') ?? 1;
         _error = null;
       });
     } catch (e) {
@@ -816,6 +859,51 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || _page >= _pages) return;
+    setState(() => _loadingMore = true);
+    try {
+      final nextPage = _page + 1;
+      final reports = await widget.api.reportsPaged(
+        _deviceId,
+        page: nextPage,
+        perPage: _perPage,
+        keyword: _keywordCtrl.text.trim(),
+        start: _startCtrl.text.trim(),
+        end: _endCtrl.text.trim(),
+      );
+      if (!mounted) return;
+      final rows =
+          ((reports['Data'] as List?) ?? const []).cast<Map<String, dynamic>>();
+      setState(() {
+        _reports = [..._reports, ...rows];
+        _page = nextPage;
+        _total = int.tryParse('${reports['Total'] ?? _total}') ?? _total;
+        _pages = int.tryParse('${reports['Pages'] ?? _pages}') ?? _pages;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
+  }
+
+  Future<void> _pickDate(TextEditingController controller) async {
+    final now = DateTime.now();
+    final initial = DateTime.tryParse(controller.text) ?? now;
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(now.year - 5),
+      lastDate: DateTime(now.year + 1),
+    );
+    if (selected == null) return;
+    controller.text =
+        '${selected.year.toString().padLeft(4, '0')}-${selected.month.toString().padLeft(2, '0')}-${selected.day.toString().padLeft(2, '0')}';
   }
 
   Future<void> _openCurrentMeasurement() async {
@@ -870,38 +958,40 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: _reload,
+        onRefresh: () => _reload(),
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            _MetricGrid(
-              items: [
-                _MetricItem('实时值', '${_device['ShowValue'] ?? '-'}',
-                    emphasized: true),
-                _MetricItem('总包数', '${_device['TotalPackets'] ?? 0}'),
-                _MetricItem('状态', _device['IsOnline'] == true ? '在线' : '离线'),
-                _MetricItem(
-                    '最近数据', _formatDateTimeText(_device['LastDataTime']),
-                    compact: true),
-              ],
-            ),
-            const SizedBox(height: 12),
+            _buildFilters(context),
             if (_loading) const LinearProgressIndicator(),
             if (_error != null)
               Text(_error!, style: const TextStyle(color: Colors.red)),
             if (active != null) ...[
               const SizedBox(height: 12),
-              ListTile(
-                leading: const Icon(Icons.monitor_heart_outlined),
-                title: const Text('当前测量详情'),
-                subtitle: Text(
-                    '状态: ${active['Status'] ?? '-'}  记录数: ${active['PacketCount'] ?? 0}'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _openCurrentMeasurement,
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.monitor_heart_outlined),
+                  title: const Text('当前测量详情'),
+                  subtitle: Text(
+                      '状态: ${active['Status'] ?? '-'}  记录数: ${active['PacketCount'] ?? 0}'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _openCurrentMeasurement,
+                ),
               ),
             ],
             const SizedBox(height: 12),
-            Text('已保存测量报告', style: Theme.of(context).textTheme.titleMedium),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '测量报告',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                Text('共 $_total 条',
+                    style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
             const SizedBox(height: 8),
             if (_reports.isEmpty && !_loading)
               const Padding(
@@ -931,6 +1021,99 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
                   ),
                 ),
               ),
+            if (_loadingMore)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_page < _pages)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Center(
+                  child: TextButton.icon(
+                    onPressed: _loadMore,
+                    icon: const Icon(Icons.expand_more),
+                    label: const Text('加载更多'),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilters(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          children: [
+            TextField(
+              controller: _keywordCtrl,
+              textInputAction: TextInputAction.search,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                labelText: '报告名称',
+                isDense: true,
+              ),
+              onSubmitted: (_) => _reload(),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _startCtrl,
+                    readOnly: true,
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.date_range),
+                      labelText: '开始时间',
+                      isDense: true,
+                    ),
+                    onTap: () => _pickDate(_startCtrl),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _endCtrl,
+                    readOnly: true,
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.event_available),
+                      labelText: '结束时间',
+                      isDense: true,
+                    ),
+                    onTap: () => _pickDate(_endCtrl),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      _keywordCtrl.clear();
+                      _startCtrl.clear();
+                      _endCtrl.clear();
+                      _reload();
+                    },
+                    icon: const Icon(Icons.clear),
+                    label: const Text('清空'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => _reload(),
+                    icon: const Icon(Icons.search),
+                    label: const Text('搜索'),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -1020,32 +1203,204 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
           if (_loading) const LinearProgressIndicator(),
           if (_error != null)
             Text(_error!, style: const TextStyle(color: Colors.red)),
+          Text(
+            reportName.isNotEmpty
+                ? reportName
+                : (widget.saved ? '测量报告' : '当前测量'),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${_formatDateTimeText(report['StartedAt'])} - ${_formatDateTimeText(report['EndedAt'] ?? report['SavedAt'])}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
           _MetricGrid(
             items: [
               _MetricItem('记录数', '${report['PacketCount'] ?? 0}',
                   emphasized: true),
-              _MetricItem('最大值', '${report['MaxValue'] ?? '-'}'),
-              _MetricItem('最小值', '${report['MinValue'] ?? '-'}'),
-              _MetricItem('平均值', '${report['AvgValue'] ?? '-'}'),
+              _MetricItem('最大值', _valueText(report['MaxValue'])),
+              _MetricItem('最小值', _valueText(report['MinValue'])),
+              _MetricItem('平均值', _valueText(report['AvgValue'])),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _ReportSectionCard(
+            title: '曲线图',
+            trailing: const Icon(Icons.chevron_right),
+            onTap: points.isEmpty
+                ? null
+                : () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ServerReportChartPage(
+                          title: reportName.isNotEmpty ? reportName : '曲线图',
+                          points: points,
+                        ),
+                      ),
+                    ),
+            child: SizedBox(
+              height: 240,
+              child: CustomPaint(
+                painter: _ChartPainter(points),
+                size: Size.infinite,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _ReportSectionCard(
+            title: '历史记录',
+            trailing: const Icon(Icons.chevron_right),
+            onTap: rows.isEmpty
+                ? null
+                : () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ServerReportRecordsPage(rows: rows),
+                      ),
+                    ),
+            child: Column(
+              children: rows.take(8).map((row) => _ReportRecordTile(row)).toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReportSectionCard extends StatelessWidget {
+  final String title;
+  final Widget child;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  const _ReportSectionCard({
+    required this.title,
+    required this.child,
+    this.trailing,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  if (trailing != null) trailing!,
+                ],
+              ),
+              const SizedBox(height: 12),
+              child,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReportRecordTile extends StatelessWidget {
+  final Map<String, dynamic> row;
+
+  const _ReportRecordTile(this.row);
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        _valueText(row['ShowValue']),
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      subtitle: Text(
+        '${_formatDateTimeText(row['TimeIso'] ?? row['Time'])}  设备码:${row['DeviceCode'] ?? '-'}  单位:${row['UnitCode'] ?? '-'}',
+      ),
+    );
+  }
+}
+
+class ServerReportChartPage extends StatelessWidget {
+  final String title;
+  final List<Map<String, dynamic>> points;
+
+  const ServerReportChartPage({
+    super.key,
+    required this.title,
+    required this.points,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final values = points
+        .map((p) => double.tryParse('${p['Value'] ?? ''}'))
+        .whereType<double>()
+        .toList();
+    final minValue = values.isEmpty ? null : values.reduce(math.min);
+    final maxValue = values.isEmpty ? null : values.reduce(math.max);
+    final avgValue = values.isEmpty
+        ? null
+        : values.reduce((a, b) => a + b) / values.length;
+    final decimalPlaces = _decimalPlacesFromRows(points);
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _MetricGrid(
+            items: [
+              _MetricItem('记录数', '${points.length}', emphasized: true),
+              _MetricItem('最大值',
+                  _valueText(maxValue?.toStringAsFixed(decimalPlaces))),
+              _MetricItem('最小值',
+                  _valueText(minValue?.toStringAsFixed(decimalPlaces))),
+              _MetricItem('平均值',
+                  _valueText(avgValue?.toStringAsFixed(decimalPlaces))),
             ],
           ),
           const SizedBox(height: 16),
           SizedBox(
-            height: 260,
+            height: 420,
             child: CustomPaint(
               painter: _ChartPainter(points),
               size: Size.infinite,
             ),
           ),
-          const SizedBox(height: 16),
-          ...rows.map((row) => ListTile(
-                dense: true,
-                title: Text(row['ShowValue']?.toString() ?? '-'),
-                subtitle: Text(
-                  '${row['Time'] ?? ''}  设备码:${row['DeviceCode'] ?? '-'}  单位:${row['UnitCode'] ?? '-'}',
-                ),
-              )),
         ],
+      ),
+    );
+  }
+}
+
+class ServerReportRecordsPage extends StatelessWidget {
+  final List<Map<String, dynamic>> rows;
+
+  const ServerReportRecordsPage({super.key, required this.rows});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('历史记录 (${rows.length})')),
+      body: ListView.separated(
+        padding: const EdgeInsets.all(16),
+        itemCount: rows.length,
+        separatorBuilder: (_, __) => const Divider(height: 1),
+        itemBuilder: (context, index) => _ReportRecordTile(rows[index]),
       ),
     );
   }
@@ -1246,21 +1601,17 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
             _MetricGrid(
               items: [
                 _MetricItem(lang.translate('mb_server.current_value'),
-                    '${_device['ShowValue'] ?? '-'}',
+                    _valueText(_device['ShowValue']),
                     emphasized: true),
+                _MetricItem('最大值', _valueText(_device['MaxValue'])),
+                _MetricItem('最小值', _valueText(_device['MinValue'])),
+                _MetricItem('平均值', _valueText(_device['AvgValue'])),
                 _MetricItem(lang.translate('mb_server.total_packets'),
                     '${_device['TotalPackets'] ?? 0}',
                     emphasized: true),
-                _MetricItem(
-                    lang.translate('mb_server.online_status'),
-                    _device['IsOnline'] == true
-                        ? lang.translate('mb_server.online')
-                        : lang.translate('mb_server.offline')),
                 _MetricItem(lang.translate('mb_server.last_data_time'),
                     _formatDateTimeText(_device['LastDataTime']),
                     compact: true),
-                _MetricItem(lang.translate('mb_server.business_device_id'),
-                    '${_device['BusinessDeviceId'] ?? '-'}'),
               ],
             ),
           ],
@@ -1588,10 +1939,18 @@ class _ChartPainter extends CustomPainter {
         .map((p) => double.tryParse('${p['Value'] ?? ''}'))
         .whereType<double>()
         .toList();
-    if (values.length < 2) return;
+    if (values.isEmpty) return;
     final minValue = values.reduce(math.min);
     final maxValue = values.reduce(math.max);
     final range = maxValue == minValue ? 1 : maxValue - minValue;
+    if (values.length == 1) {
+      canvas.drawCircle(
+        Offset(size.width / 2, size.height / 2),
+        4,
+        Paint()..color = Colors.blue,
+      );
+      return;
+    }
     final path = Path();
     for (var i = 0; i < values.length; i++) {
       final x = size.width * i / (values.length - 1);
@@ -1628,4 +1987,21 @@ String _formatDateTimeText(dynamic value) {
   String twoDigits(int number) => number.toString().padLeft(2, '0');
   return '${local.year}-${twoDigits(local.month)}-${twoDigits(local.day)} '
       '${twoDigits(local.hour)}:${twoDigits(local.minute)}:${twoDigits(local.second)}';
+}
+
+String _valueText(dynamic value) {
+  final text = value?.toString() ?? '';
+  return text.isEmpty || text == 'null' ? '-' : text;
+}
+
+int _decimalPlacesFromRows(List<Map<String, dynamic>> rows) {
+  var places = 0;
+  for (final row in rows) {
+    final text = row['ShowValue']?.toString() ?? '';
+    final dot = text.indexOf('.');
+    if (dot >= 0) {
+      places = math.max(places, text.length - dot - 1);
+    }
+  }
+  return places;
 }

@@ -186,16 +186,54 @@ public partial class DashboardLocalPage : UserControl
 
     public void StartRecording(LocalDirectDeviceItemModel device)
     {
-        var err = _model?.StartRecording(device.Id);
-        if (!string.IsNullOrEmpty(err))
+        _ = StartRecordingAsync(device);
+    }
+
+    private async System.Threading.Tasks.Task StartRecordingAsync(LocalDirectDeviceItemModel device)
+    {
+        if (device.IsRecordChanging)
         {
-            Message.Show(err!);
+            return;
+        }
+
+        device.IsRecordChanging = true;
+        try
+        {
+            await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+            var err = _model?.StartRecording(device.Id);
+            if (!string.IsNullOrEmpty(err))
+            {
+                Message.Show(err!);
+            }
+        }
+        finally
+        {
+            device.IsRecordChanging = false;
         }
     }
 
     public void StopRecording(LocalDirectDeviceItemModel device)
     {
-        _model?.StopRecording(device.Id);
+        _ = StopRecordingAsync(device);
+    }
+
+    private async System.Threading.Tasks.Task StopRecordingAsync(LocalDirectDeviceItemModel device)
+    {
+        if (device.IsRecordChanging)
+        {
+            return;
+        }
+
+        device.IsRecordChanging = true;
+        try
+        {
+            await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+            _model?.StopRecording(device.Id);
+        }
+        finally
+        {
+            device.IsRecordChanging = false;
+        }
     }
 
     public void ExpandDevice(LocalDirectDeviceItemModel device)
