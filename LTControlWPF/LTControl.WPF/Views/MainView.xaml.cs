@@ -187,7 +187,7 @@ public partial class MainView : UserControl
         dashboardPanel.Visibility = panel == "dashboard" ? Visibility.Visible : Visibility.Collapsed;
         userPanel.Visibility = panel == "user" ? Visibility.Visible : Visibility.Collapsed;
 
-        var active = new SolidColorBrush(Color.FromArgb(0x66, 0xFA, 0xF0, 0xE6));
+        var active = (Brush)FindResource("PrimaryLight");
         btnMain.Background = panel == "main" ? active : Brushes.Transparent;
         btnData.Background = panel == "data" ? active : Brushes.Transparent;
         btnDashboard.Background = panel == "dashboard" ? active : Brushes.Transparent;
@@ -234,7 +234,7 @@ public partial class MainView : UserControl
         }
         else
         {
-            btnLoginStatus.ToolTip = "未登录 — 点击登录账号";
+            btnLoginStatus.ToolTip = "未登录 - 点击登录账号";
         }
     }
 

@@ -167,7 +167,7 @@ public partial class MainWindow : Window
         if (e.ChangedButton != MouseButton.Left || e.ButtonState != MouseButtonState.Pressed)
             return;
 
-        if (e.GetPosition(this).Y > 30 || HasInteractiveAncestor(e.OriginalSource as DependencyObject))
+        if (e.GetPosition(this).Y > 34 || HasInteractiveAncestor(e.OriginalSource as DependencyObject))
             return;
 
         DragMove();
@@ -213,7 +213,7 @@ public partial class MainWindow : Window
         }
 
         if (btnMaximize != null)
-            btnMaximize.Content = WindowState == WindowState.Maximized ? "❐" : "□";
+            btnMaximize.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
     }
 
     private void btnClose_Click(object sender, RoutedEventArgs e)

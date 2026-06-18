@@ -34,7 +34,6 @@ public partial class UserInfoPanel : UserControl
     private void RefreshStatus()
     {
         var loggedIn = _sessionService.IsLoggedIn;
-        // 修改时间：2026-06-15  修改原因：隐藏服务器地址显示
 
         btnLogout.IsEnabled = loggedIn;
         btnLogout.Visibility = loggedIn ? Visibility.Visible : Visibility.Collapsed;
@@ -46,17 +45,17 @@ public partial class UserInfoPanel : UserControl
             var name = Config.Cfg.UserName ?? string.Empty;
             var code = Config.Cfg.UserCode ?? string.Empty;
             txtUserNameDisplay.Text = string.IsNullOrWhiteSpace(name) ? code : name;
-            txtUserCodeDisplay.Text = $"账号：{code}";
+            txtUserCodeDisplay.Text = $"账号: {code}";
             txtDisplayName.Text = string.IsNullOrWhiteSpace(name) ? code : name;
-            txtLoginStatus.Text = "状态：已登录";
+            txtLoginStatus.Text = "状态: 已登录";
             txtAvatar.Text = (name.Length > 0 ? name[0] : (code.Length > 0 ? code[0] : 'U')).ToString().ToUpper();
         }
         else
         {
             txtUserNameDisplay.Text = "尚未登录";
-            txtUserCodeDisplay.Text = "登录后可同步设备与查看云端数据";
+            txtUserCodeDisplay.Text = "登录后可同步设备并查看云端数据";
             txtDisplayName.Text = "--";
-            txtLoginStatus.Text = "状态：未登录";
+            txtLoginStatus.Text = "状态: 未登录";
             txtAvatar.Text = "U";
         }
     }
