@@ -18,6 +18,7 @@ from tests.conftest import (
     build_frame, sign_frame, make_relay_body,
     register_and_login, TEST_CONFIG, activate_device
 )
+from gateway_ingest.service import _is_replay, _recent_signatures
 
 RELAY_SECRET = TEST_CONFIG['RELAY_SHARED_SECRET']
 
@@ -188,6 +189,15 @@ class TestRelayIngestSecurity:
         }
         r = client.post('/api/relayIngest/upload', json=body)
         assert not r.get_json()['Success']
+
+    def test_replay_cache_has_capacity_limit(self):
+        _recent_signatures.clear()
+        assert _is_replay('HW_CACHE', 'sig-1', max_entries=2) is False
+        assert _is_replay('HW_CACHE', 'sig-2', max_entries=2) is False
+        assert _is_replay('HW_CACHE', 'sig-3', max_entries=2) is False
+        assert len(_recent_signatures) == 2
+        assert _is_replay('HW_CACHE', 'sig-1', max_entries=2) is False
+        assert len(_recent_signatures) == 2
 
 
 class TestRelayIngestValidation:

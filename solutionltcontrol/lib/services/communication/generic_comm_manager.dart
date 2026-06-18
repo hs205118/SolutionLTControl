@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 
 import '../../data/datasources/communication/connection.dart';
 import '../../data/datasources/communication/datasource_communication_base.dart';
@@ -83,7 +84,7 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
     _client = CommunicationFactory.create(type);
 
     if (_client == null) {
-      debugPrint('创建通信数据源失败');
+      Log.e('创建通信数据源失败: type=$type');
       return false;
     }
 
@@ -98,11 +99,12 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
 
           if (ev.connected == false) {
             if (ev.disconnectByRemote == true) {
-              debugPrint("收到远程断开消息");
+              Log.i("收到远程断开消息: deviceId=$deviceId connectionId=$connectionId");
               //状态标记为停止，可以再去连接
               status = CommStatus.disconnectByRemote;
             } else {
-              debugPrint("收到用户主动断开消息");
+              Log.i(
+                  "收到用户主动断开消息: deviceId=$deviceId connectionId=$connectionId");
               //主动断开
               status = CommStatus.disconnectedAfterConnected;
             }
@@ -118,24 +120,23 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
             //其他资源先不释放
           } else if (ev.connected == true) {
             //连接成功
-            debugPrint("收到连接成功消息");
+            Log.i("收到连接成功消息: deviceId=$deviceId connectionId=$connectionId");
             status = CommStatus.connected;
           }
           //其他的都是主动状态则暂时不在此处处理
         },
         onError: (e) {
-          debugPrint('[GenericCommManager] connectionEventStream error: $e');
+          Log.e('[GenericCommManager] connectionEventStream error', error: e);
         },
       );
     } catch (e) {
-      debugPrint(
-        '[GenericCommManager] subscribe connectionEventStream failed: $e',
-      );
+      Log.e('[GenericCommManager] subscribe connectionEventStream failed',
+          error: e);
     }
 
     bool ok = await _client!.connect(_config);
     if (!ok) {
-      debugPrint('GenericCommManager 启动失败');
+      Log.e('GenericCommManager 启动失败: type=$type deviceId=$deviceId');
       return false;
     }
 

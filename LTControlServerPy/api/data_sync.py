@@ -3,6 +3,7 @@ import json
 import logging
 from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify, g
+from sqlalchemy import and_, or_
 from extensions import db
 from models.data import (
     DataCollectionRecord, DataCollectionPacket,
@@ -14,6 +15,9 @@ from utils import jwt_required, get_monotonic_timestamp
 
 data_sync_bp = Blueprint('data_sync', __name__)
 logger = logging.getLogger(__name__)
+MAX_SYNC_UPLOAD_RECORDS = 500
+MAX_SYNC_DOWNLOAD_PAGE_SIZE = 500
+MAX_INSPECTION_PHOTO_BYTES = 16 * 1024 * 1024
 
 FIELD_MAP = {
     'UId': 'uid', 'CreateDateTime': 'create_date_time', 'UpdateDateTime': 'update_date_time',
@@ -43,6 +47,45 @@ TABLE_MODEL_MAP = {
     'DataInspectionPoint': DataInspectionPoint,
     'DataInspectionPacket': DataInspectionPacket,
 }
+
+
+def _read_records_payload():
+    data = request.get_json(silent=True) or {}
+    records = data.get('Records', [])
+    if not isinstance(records, list):
+        return data, None, (jsonify(Success=False, Message='Records must be an array'), 400)
+    if len(records) > MAX_SYNC_UPLOAD_RECORDS:
+        return data, None, (
+            jsonify(
+                Success=False,
+                Message=f'Records exceeds maximum batch size {MAX_SYNC_UPLOAD_RECORDS}',
+                Code='BATCH_TOO_LARGE',
+            ),
+            413,
+        )
+    return data, records, None
+
+
+def _base64_decoded_size(value):
+    if not value or not isinstance(value, str):
+        return 0
+    stripped = value.split(',', 1)[-1].strip()
+    padding = stripped.count('=')
+    return max(0, (len(stripped) * 3 // 4) - padding)
+
+
+def _validate_inspection_photo_size(record):
+    photo = record.get('Photo') or record.get('photo')
+    if _base64_decoded_size(photo) > MAX_INSPECTION_PHOTO_BYTES:
+        return (
+            jsonify(
+                Success=False,
+                Message=f'Photo exceeds maximum size {MAX_INSPECTION_PHOTO_BYTES} bytes',
+                Code='PHOTO_TOO_LARGE',
+            ),
+            413,
+        )
+    return None
 
 
 def _normalize_key(d):
@@ -98,6 +141,14 @@ def _parse_datetime(val):
         return None
     if isinstance(val, datetime):
         return val
+    if isinstance(val, str):
+        try:
+            dt = datetime.fromisoformat(val.replace('Z', '+00:00'))
+            if dt.tzinfo is not None:
+                return dt.astimezone(timezone.utc).replace(tzinfo=None)
+            return dt
+        except ValueError:
+            pass
     try:
         for fmt in ('%Y-%m-%dT%H:%M:%S.%fZ', '%Y-%m-%dT%H:%M:%S.%f', '%Y-%m-%dT%H:%M:%SZ', '%Y-%m-%dT%H:%M:%S', '%Y-%m-%d %H:%M:%S'):
             try:
@@ -200,8 +251,14 @@ def upload_raw_collection():
 @jwt_required
 def upload_inspection():
     """2026-04-16: Added detailed logging for inspection sync debugging"""
-    data = request.get_json(silent=True) or {}
-    records = data.get('Records', [])
+    data, records, error_response = _read_records_payload()
+    if error_response:
+        return error_response
+    for rec in records:
+        if isinstance(rec, dict):
+            photo_error = _validate_inspection_photo_size(rec)
+            if photo_error:
+                return photo_error
     device_id = data.get('DeviceId', '')
     user_code = g.jwt_user_code
 
@@ -279,8 +336,9 @@ def upload_inspection():
 @data_sync_bp.route('/deletedRecords/upload', methods=['POST'])
 @jwt_required
 def upload_deleted_records():
-    data = request.get_json(silent=True) or {}
-    records = data.get('Records', [])
+    data, records, error_response = _read_records_payload()
+    if error_response:
+        return error_response
     device_id = data.get('DeviceId', '')
     user_code = g.jwt_user_code
 
@@ -381,8 +439,17 @@ def download_deleted_records():
 def get_deleted_ids():
     data = request.get_json(silent=True) or {}
     user_code = data.get('userCode') or g.jwt_user_code
-    page = data.get('Page', 0)
-    page_size = data.get('PageSize', 100)
+    try:
+        page = max(0, int(data.get('Page', 0)))
+    except (TypeError, ValueError):
+        return jsonify(Success=False, Message='Invalid Page'), 400
+    try:
+        page_size = min(
+            max(1, int(data.get('PageSize', 100))),
+            MAX_SYNC_DOWNLOAD_PAGE_SIZE,
+        )
+    except (TypeError, ValueError):
+        return jsonify(Success=False, Message='Invalid PageSize'), 400
 
     all_uids = []
     for model in TABLE_MODEL_MAP.values():
@@ -432,8 +499,9 @@ def notify_deletions():
 # ─── Helpers ───────────────────────────────────────────────────
 
 def _handle_upload(record_model, packet_model, child_key, child_fk_field, table_name):
-    data = request.get_json(silent=True) or {}
-    records = data.get('Records', [])
+    data, records, error_response = _read_records_payload()
+    if error_response:
+        return error_response
     device_id = data.get('DeviceId', '')
     user_code = g.jwt_user_code
 
@@ -489,32 +557,50 @@ def _handle_upload(record_model, packet_model, child_key, child_fk_field, table_
 def _handle_download(model_cls, table_name):
     data = request.get_json(silent=True) or {}
     last_sync_time = _parse_datetime(data.get('LastSyncTime'))
+    last_record_uid = data.get('LastRecordUId') or data.get('LastSyncUId') or data.get('CursorUId')
     user_code = data.get('UserName') or data.get('userCode') or g.jwt_user_code
-    # 2026-04-16: Cap PageSize to prevent huge responses (especially with base64 photos)
-    page_size = min(data.get('PageSize', 100), 500)
+    try:
+        page_size = min(
+            max(1, int(data.get('PageSize', 100))),
+            MAX_SYNC_DOWNLOAD_PAGE_SIZE,
+        )
+    except (TypeError, ValueError):
+        return jsonify(Success=False, Message='Invalid PageSize'), 400
 
     query = model_cls.query.filter_by(is_deleted=False, user_code=user_code)
     if last_sync_time:
-        query = query.filter(model_cls.server_update_time > last_sync_time)
-    query = query.order_by(model_cls.server_update_time.asc()).limit(page_size)
+        if last_record_uid:
+            query = query.filter(or_(
+                model_cls.server_update_time > last_sync_time,
+                and_(
+                    model_cls.server_update_time == last_sync_time,
+                    model_cls.uid > last_record_uid,
+                ),
+            ))
+        else:
+            query = query.filter(model_cls.server_update_time > last_sync_time)
+    total = query.count()
+    page_query = query.order_by(model_cls.server_update_time.asc(), model_cls.uid.asc()).limit(page_size)
 
-    rows = query.all()
+    rows = page_query.all()
     result = [_model_to_dict(r, model_cls) for r in rows]
 
     last_record_time = None
+    last_record_uid = None
     if rows:
         last_record_time = rows[-1].server_update_time
+        last_record_uid = rows[-1].uid
         if last_record_time:
             last_record_time = last_record_time.isoformat()
 
-    total = model_cls.query.filter_by(is_deleted=False, user_code=user_code).count()
-    has_more = len(rows) >= page_size
+    has_more = len(rows) < total
 
     logger.info(f'Download {table_name}: user=[{user_code}] returned={len(rows)} total={total} has_more={has_more}')
     return jsonify(
         Success=True, TotalCount=total, Data=result,
         ServerTime=datetime.now(timezone.utc).isoformat(),
-        LastRecordTime=last_record_time, HasMore=has_more, Message='OK',
+        LastRecordTime=last_record_time, LastRecordUId=last_record_uid,
+        HasMore=has_more, Message='OK',
     )
 
 

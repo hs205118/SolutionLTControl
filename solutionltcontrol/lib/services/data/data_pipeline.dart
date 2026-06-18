@@ -1,5 +1,5 @@
-import 'package:flutter/foundation.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 
 import '../../config/download_config_provider.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
@@ -32,21 +32,21 @@ class DataPipeline {
     multiManager.connectionDataStream.listen((cd) {
       var vCurMgr = multiManager.getManagerByConnectionId(cd.connectionId);
       if (vCurMgr == null) {
-        debugPrint("没有管理对象直接丢弃这个数据包");
+        Log.i("[DataPipeline] 没有管理对象，丢弃数据包: connectionId=${cd.connectionId}");
         return;
       }
       if (vCurMgr.usage != CommManagerUsage.normalCollection) {
-        debugPrint("非普通采集用途的连接数据由专用页面处理，DataPipeline 丢弃");
+        Log.i("[DataPipeline] 非普通采集用途，交由专用页面处理: usage=${vCurMgr.usage}");
         return;
       }
       if (vCurMgr.status != CommStatus.connected) {
         //只有连接了的设备才继续处理这个数据包
-        debugPrint("不是连接状态丢弃数据包");
+        Log.i("[DataPipeline] 连接未就绪，丢弃数据包: status=${vCurMgr.status}");
         return;
       }
       if (vCurMgr.recvStatus != CommDataRecvStatus.recving) {
         //只有接收状态才接收这个数据包
-        debugPrint("不是接收状态丢弃数据包");
+        Log.i("[DataPipeline] 接收状态未开启，丢弃数据包: recvStatus=${vCurMgr.recvStatus}");
         return;
       }
       cd.showName = vCurMgr.getShowName();
@@ -56,7 +56,7 @@ class DataPipeline {
 
         // 精简模式：直接将原始 ConnectionData 交给 processor 的新通道处理
         // 注意：精简模式下不支持巡检功能，因为没有解析的设备信息
-        debugPrint(
+        Log.i(
             '[DataPipeline] Lite mode - skipping parsing, inspection not supported');
         processor.processRawData(cd);
       } else {
@@ -70,7 +70,7 @@ class DataPipeline {
               .where((device) => device.deviceCode == p.mtypeCode);
 
           if (matchingDevices.isEmpty) {
-            debugPrint("未找到设备: ${p.mtypeCode}");
+            Log.i("[DataPipeline] 未找到设备: ${p.mtypeCode}");
             // 未找到设备，跳过
             continue;
           }
@@ -84,7 +84,7 @@ class DataPipeline {
           var vUnit = vUnits.isNotEmpty ? vUnits.first : null;
           if (vUnit == null) {
             // 未找到单位，跳过
-            debugPrint(
+            Log.i(
               "未找到单位: ${p.mtypeCode} - ${p.dtypeCode} in device ${vDevice.deviceName}",
             );
             continue;

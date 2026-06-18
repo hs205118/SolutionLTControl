@@ -378,3 +378,91 @@
   - 全量后端测试通过：139 passed。
   - Dart 局部分析通过，无 issue。
   - Python 编译检查通过。
+
+### 2026-06-17 第四轮修复：采集/巡检/同步链路健壮性
+
+- 范围：
+  - 不再局限监听看板，扩展到数据采集、巡检数据同步、删除同步、设备注册和通用 API 客户端。
+- 新发现风险：
+  - 通用同步 API 客户端仍直接 `jsonDecode`，服务端/反代返回 HTML 时会再次出现裸 `FormatException`。
+  - 设备注册 API 缺少超时和非 JSON 响应诊断，绑定/创建设备失败时不利于定位。
+  - 同步上传遇到整批 HTTP/API 失败时，旧逻辑会把本批每条业务记录累计失败次数并继续翻页，短暂网络故障可能导致大量本地记录被错误排除。
+  - `/api/dataSync/*/upload` 未校验 `Records` 类型，字符串等非法输入会进入循环并产生不可预测错误。
+  - 同步上传和直连测量上传缺少批次上限，异常客户端可能一次提交超大数组拖慢服务。
+  - 同步下载 `PageSize` 非数字时可能触发服务端异常。
+  - `ApiResponse` 只读取小写 `success/message/data`，而部分服务端接口返回 `Success/Message/Data`，会导致误判失败。
+- 修改文件：
+  - `solutionltcontrol/lib/services/api/api_client_http.dart`
+  - `solutionltcontrol/lib/services/api/api_response.dart`
+  - `solutionltcontrol/lib/services/api/device_registry_api.dart`
+  - `solutionltcontrol/lib/services/sync/sync_service.dart`
+  - `LTControlServerPy/api/data_sync.py`
+  - `LTControlServerPy/api/measurement.py`
+  - `LTControlServerPy/tests/test_data_sync_robustness.py`
+  - `LTControlServerPy/tests/test_measurement.py`
+- 修复项：
+  - 通用 API 客户端增加 content-type/正文形态检查、响应摘要日志和 JSON 根节点校验。
+  - 删除 ID 下载、删除通知响应兼容大小写字段。
+  - 设备注册 API 增加 10 秒超时、非 JSON 检测和错误摘要日志。
+  - 同步批处理遇到整批失败时停止本轮同步，等待下一轮重试；只有服务端明确返回失败记录 ID 时才累计业务记录失败次数。
+  - `Records` 必须是数组，上传批次限制为 500 条，超限返回 `BATCH_TOO_LARGE`/413。
+  - 直连测量上传批次限制为 1000 条，超限返回 `BATCH_TOO_LARGE`/413。
+  - 同步下载 `PageSize` 必须可转整数，并限制在 1 到 500。
+- 测试命令：
+  - `dart format lib/services/api/api_client_http.dart lib/services/api/api_response.dart lib/services/api/device_registry_api.dart lib/services/sync/sync_service.dart`
+  - `dart analyze lib/services/api/api_client_http.dart lib/services/api/api_response.dart lib/services/api/device_registry_api.dart lib/services/sync/sync_service.dart lib/services/api/monitor_board_api.dart lib/presentation/monitor_board/widgets/local_connection_tab.dart`
+  - `./venv/bin/python -m py_compile api/data_sync.py api/measurement.py app.py`
+  - `./venv/bin/python -m pytest tests/test_data_sync_robustness.py tests/test_measurement.py -q`
+  - `./venv/bin/python -m pytest -q`
+- 测试结果：
+  - Dart 格式化完成。
+  - Dart 局部分析通过，无 issue。
+  - Python 编译检查通过。
+  - 新增/相关测试通过：17 passed。
+  - 全量后端测试通过：143 passed。
+
+## 仍建议继续排查的风险清单
+
+- 采集入库：本地 `DataProcessor`/DAO 中部分异常只打印 `debugPrint`，建议逐步改为 `Log.e`，并带上用户、巡检 ID、测试点 ID、连接类型。
+- 巡检数据体积：照片/原始包可能让单条巡检记录过大，建议增加客户端分包或服务端请求体大小限制与友好提示。
+- 下载分页：当前同步下载主要依赖 `LastSyncTime`，建议确认同一时间戳多条记录时不会漏同步，可考虑增加稳定排序键或游标。
+- 上传幂等：服务端按 `UId + Version` upsert，建议补充同 UID 低版本、高版本、同版本重复上传测试。
+- 中转 TCP：重放缓存按请求清理，极端高并发下可能有 O(n) 清理成本，后续可改为定期清理或容量上限。
+- 日志一致性：服务端部分 `logger.error` 还未带 `exc_info=True`，客户端部分页面仍直接 `debugPrint`，建议逐步统一到文件日志。
+
+### 2026-06-17 第五轮修复：分页游标/大照片/幂等/重放缓存/日志
+
+- 修改文件：
+  - `LTControlServerPy/api/data_sync.py`
+  - `LTControlServerPy/gateway_ingest/service.py`
+  - `LTControlServerPy/tests/test_data_sync_robustness.py`
+  - `LTControlServerPy/tests/test_relay_ingest.py`
+  - `solutionltcontrol/lib/services/api/api_client_http.dart`
+  - `solutionltcontrol/lib/services/api/paged_response.dart`
+  - `solutionltcontrol/lib/services/sync/sync_service.dart`
+  - `solutionltcontrol/lib/services/data/data_pipeline.dart`
+- 修复项：
+  - 下载分页从单一 `LastSyncTime` 改为 `LastSyncTime + LastRecordUId` 稳定游标，服务端按 `server_update_time, uid` 排序，避免同一时间戳超过一页时漏同步。
+  - 客户端下载过程中只使用临时游标推进，整张表本轮下载完成后才写入本地同步版本；中途断网会重复拉取部分已保存数据，但不会漏数据。
+  - `_parse_datetime` 支持 `+00:00`/`Z` 等标准 ISO 格式，避免客户端时间字符串无法被服务端正确解析。
+  - 巡检照片增加单条 16MB 解码大小校验，超限返回 `PHOTO_TOO_LARGE`/413；客户端巡检上传批次从 50 降到 5。
+  - 补充上传幂等测试：同 UID 同版本重复上传跳过，高版本上传更新。
+  - 中转重放缓存增加 `MAX_REPLAY_SIGNATURES=10000` 容量上限，超过后淘汰最早签名，防止 TTL 内有效签名堆积。
+  - `PagedResponse`、`DataPipeline` 的底层采集/同步日志从 `debugPrint` 迁移到 `Log`，便于进入文件日志定位。
+- 测试命令：
+  - `./venv/bin/python -m pytest tests/test_data_sync_robustness.py tests/test_relay_ingest.py -q`
+  - `./venv/bin/python -m pytest -q`
+  - `./venv/bin/python -m py_compile api/data_sync.py gateway_ingest/service.py`
+  - `dart format lib/services/api/api_client_http.dart lib/services/api/paged_response.dart lib/services/sync/sync_service.dart lib/services/data/data_pipeline.dart`
+  - `dart analyze lib/services/api/api_client_http.dart lib/services/api/api_response.dart lib/services/api/device_registry_api.dart lib/services/api/paged_response.dart lib/services/sync/sync_service.dart lib/services/data/data_pipeline.dart lib/presentation/monitor_board/widgets/local_connection_tab.dart`
+- 测试结果：
+  - 分页/照片/幂等/中转相关测试通过：24 passed。
+  - 全量后端测试通过：147 passed。
+  - Python 编译检查通过。
+  - Dart 局部分析通过，无 issue。
+
+## 下一步建议
+
+- 继续把 `data_database_storage.dart`、巡检 ViewModel、扫描页面中的关键 `debugPrint` 分批迁移到 `Log`，优先处理 catch 分支和数据丢弃分支。
+- 针对巡检照片，后续可做真正的分块上传或对象存储化；当前修复是服务端保护和小批次降载。
+- 为同步下载增加“中途失败后重复拉取但不漏数据”的集成测试，覆盖客户端本地同步版本延迟提交策略。

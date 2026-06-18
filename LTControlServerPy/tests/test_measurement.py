@@ -88,6 +88,18 @@ class TestMeasurementUpload:
         }, headers=_auth_header(token))
         assert not r.get_json()['Success']
 
+    def test_upload_too_many_measurements_rejected(self, auth_client):
+        client, token, _ = auth_client
+        bid = _create_device(client, token)
+        measurements = [_make_measurement(float(i)) for i in range(1001)]
+        r = client.post('/api/measurement/upload', json={
+            'BusinessDeviceId': bid,
+            'Measurements': measurements,
+        }, headers=_auth_header(token))
+        data = r.get_json() or {}
+        assert r.status_code == 413
+        assert data.get('Code') == 'BATCH_TOO_LARGE'
+
     def test_upload_no_access(self, client, app):
         """User B should not be able to upload to User A's device."""
         with app.app_context():

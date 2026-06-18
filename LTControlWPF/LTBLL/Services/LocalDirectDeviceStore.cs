@@ -1,4 +1,5 @@
 using LTBLL.Models;
+using LTBLL.Utils;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
@@ -37,8 +38,9 @@ namespace LTBLL.Services
                      ?? new LocalDirectDeviceStoreFile();
           return data.Devices.OrderBy(d => d.CreatedAt).ToList();
         }
-        catch
+        catch (Exception ex)
         {
+          LogWriter.W($"LocalDirectDeviceStore load failed: {ex.Message}; path={_filePath}");
           return new List<LocalDirectDeviceConfig>();
         }
       }

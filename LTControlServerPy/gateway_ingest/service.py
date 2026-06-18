@@ -12,6 +12,7 @@ from .security import verify_signature
 
 _replay_lock = threading.Lock()
 _recent_signatures = {}
+MAX_REPLAY_SIGNATURES = 10000
 
 
 class RelayIngestService:
@@ -130,7 +131,8 @@ def _validate_timestamp(timestamp: str, tolerance_sec: int = 120):
         return False
 
 
-def _is_replay(hardware_id: str, signature: str, ttl_sec: int = 300):
+def _is_replay(hardware_id: str, signature: str, ttl_sec: int = 300,
+               max_entries: int = MAX_REPLAY_SIGNATURES):
     now = datetime.now(timezone.utc).timestamp()
     key = f'{hardware_id}:{signature}'
     with _replay_lock:
@@ -140,5 +142,7 @@ def _is_replay(hardware_id: str, signature: str, ttl_sec: int = 300):
         if key in _recent_signatures:
             return True
         _recent_signatures[key] = now
+        while len(_recent_signatures) > max_entries:
+            oldest_key = next(iter(_recent_signatures))
+            _recent_signatures.pop(oldest_key, None)
     return False
-

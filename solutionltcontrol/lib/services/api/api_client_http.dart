@@ -81,15 +81,12 @@ class ApiClientHttp {
                   .timeout(timeout);
 
               if (response.statusCode == 200) {
-                final json = jsonDecode(utf8.decode(response.bodyBytes));
+                final json = _decodeJsonObjectResponse(response, endpoint);
                 Log.i("API上传成功: $endpoint");
                 return UploadResponse.fromJson(json);
               } else {
-                Log.e(
-                  'API上传失败: HTTP ${response.statusCode}',
-                  error: Exception(response.body),
-                );
-                throw Exception('上传失败: HTTP ${response.statusCode}');
+                final message = _extractErrorMessage(response, endpoint);
+                throw Exception(message);
               }
             } on http.ClientException catch (e, stackTrace) {
               Log.e('HTTP客户端错误', error: e, stackTrace: stackTrace);
@@ -119,6 +116,7 @@ class ApiClientHttp {
     required String endpoint,
     required T Function(Map<String, dynamic>) fromJson,
     String? lastSyncTime,
+    String? lastRecordUid,
     int page = 0,
     int pageSize = 100,
     Duration timeout = const Duration(seconds: 30),
@@ -140,6 +138,7 @@ class ApiClientHttp {
                     },
                     body: jsonEncode({
                       'LastSyncTime': lastSyncTime,
+                      'LastRecordUId': lastRecordUid,
                       'Page': page,
                       'PageSize': pageSize,
                       'userCode': _userProvider.userCode,
@@ -150,15 +149,12 @@ class ApiClientHttp {
 
               if (response.statusCode == 200) {
                 //debugPrint(utf8.decode(response.bodyBytes));
-                final json = jsonDecode(utf8.decode(response.bodyBytes));
+                final json = _decodeJsonObjectResponse(response, endpoint);
                 Log.i("（$endpoint） API下载成功: $endpoint");
                 return PagedResponse<T>.fromJson(json, fromJson);
               } else {
-                Log.e(
-                  'API下载失败: HTTP ${response.statusCode}',
-                  error: Exception(response.body),
-                );
-                throw Exception('下载失败: HTTP ${response.statusCode}');
+                final message = _extractErrorMessage(response, endpoint);
+                throw Exception(message);
               }
             } on http.ClientException catch (e, stackTrace) {
               Log.e('HTTP客户端错误', error: e, stackTrace: stackTrace);
@@ -226,12 +222,14 @@ class ApiClientHttp {
 
   Future<PagedResponse<T>> downloadData<T extends BaseSyncEntity>(
       {String? lastSyncTime,
+      String? lastRecordUid,
       required String strEndPoint,
       required T Function(Map<String, dynamic>) fromJson}) {
     return downloadRecords<T>(
         endpoint: '/api/dataSync/$strEndPoint/download',
         fromJson: fromJson,
-        lastSyncTime: lastSyncTime);
+        lastSyncTime: lastSyncTime,
+        lastRecordUid: lastRecordUid);
   }
 
   /// 下载删除记录
@@ -274,24 +272,28 @@ class ApiClientHttp {
           .timeout(const Duration(seconds: 30));
 
       if (response.statusCode == 200) {
-        final json = jsonDecode(utf8.decode(response.bodyBytes));
-        final data = json['data'] as Map<String, dynamic>?;
-        final uidsList = data?['uids'] as List?;
+        final json =
+            _decodeJsonObjectResponse(response, '/api/dataSync/getDeletedIds');
+        final data =
+            (_value(json, 'data', 'Data') as Map?)?.cast<String, dynamic>();
+        final uidsList = _value(data ?? const {}, 'uids', 'Uids') as List?;
 
         return PagedResponse<String>(
-          success: json['success'] as bool? ?? false,
-          message: json['message'] as String? ?? '',
+          success: _boolValue(json, 'success', 'Success'),
+          message: _stringValue(json, 'message', 'Message'),
           records: uidsList?.map((e) => e.toString()).toList() ?? [],
-          totalCount: data?['totalCount'] as int? ?? 0,
-          page: data?['page'] as int? ?? 0,
-          pageSize: data?['pageSize'] as int? ?? 100,
-          hasMore: data?['hasMore'] as bool? ?? false,
+          totalCount: _intValue(data ?? const {}, 'totalCount', 'TotalCount'),
+          page: _intValue(data ?? const {}, 'page', 'Page'),
+          pageSize: _intValue(data ?? const {}, 'pageSize', 'PageSize',
+              fallback: 100),
+          hasMore: _boolValue(data ?? const {}, 'hasMore', 'HasMore'),
         );
       } else {
-        throw Exception('下载删除记录失败: HTTP ${response.statusCode}');
+        throw Exception(
+            _extractErrorMessage(response, '/api/dataSync/getDeletedIds'));
       }
-    } catch (e) {
-      debugPrint('下载删除记录失败: $e');
+    } catch (e, stackTrace) {
+      Log.e('下载删除记录失败', error: e, stackTrace: stackTrace);
       return PagedResponse<String>(
         success: false,
         message: '下载失败: $e',
@@ -322,13 +324,15 @@ class ApiClientHttp {
           .timeout(const Duration(seconds: 30));
 
       if (response.statusCode == 200) {
-        final json = jsonDecode(utf8.decode(response.bodyBytes));
+        final json = _decodeJsonObjectResponse(
+            response, '/api/dataSync/notifyDeletions');
         return ApiResponse<void>.fromJson(json, null);
       } else {
-        throw Exception('通知删除失败: HTTP ${response.statusCode}');
+        throw Exception(
+            _extractErrorMessage(response, '/api/dataSync/notifyDeletions'));
       }
-    } catch (e) {
-      debugPrint('通知删除失败: $e');
+    } catch (e, stackTrace) {
+      Log.e('通知删除失败', error: e, stackTrace: stackTrace);
       return ApiResponse<void>(
         success: false,
         message: '通知删除失败: $e',
@@ -358,4 +362,95 @@ class ApiClientHttp {
     });
     return result;
   }
+
+  Map<String, dynamic> _decodeJsonObjectResponse(
+    http.Response response,
+    String endpoint,
+  ) {
+    final text = utf8.decode(response.bodyBytes);
+    final contentType = response.headers['content-type'] ?? '';
+    final trimmed = text.trimLeft();
+    final looksJson = trimmed.startsWith('{') || trimmed.startsWith('[');
+
+    if (!contentType.toLowerCase().contains('json') && !looksJson) {
+      final summary = _summarizeBody(text);
+      Log.e(
+        'API响应不是JSON: endpoint=$endpoint, status=${response.statusCode}, '
+        'contentType=$contentType, body=$summary',
+      );
+      throw FormatException(
+        '服务器返回了非JSON响应: HTTP ${response.statusCode}, $contentType',
+      );
+    }
+
+    try {
+      final decoded = jsonDecode(text);
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+      if (decoded is Map) {
+        return decoded.cast<String, dynamic>();
+      }
+      Log.e(
+        'API响应JSON根节点不是对象: endpoint=$endpoint, '
+        'type=${decoded.runtimeType}, body=${_summarizeBody(text)}',
+      );
+      throw const FormatException('服务器返回JSON格式不符合预期');
+    } on FormatException catch (e, stackTrace) {
+      Log.e(
+        'API响应JSON解析失败: endpoint=$endpoint, status=${response.statusCode}, '
+        'contentType=$contentType, body=${_summarizeBody(text)}',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  String _extractErrorMessage(http.Response response, String endpoint) {
+    try {
+      final json = _decodeJsonObjectResponse(response, endpoint);
+      final message = _stringValue(json, 'Message', 'message');
+      if (message.isNotEmpty) {
+        Log.e(
+          'API请求失败: endpoint=$endpoint, status=${response.statusCode}, '
+          'message=$message',
+        );
+        return message;
+      }
+    } catch (_) {
+      // The decode helper already logs the response summary.
+    }
+
+    final contentType = response.headers['content-type'] ?? '';
+    final summary = _summarizeBody(utf8.decode(response.bodyBytes));
+    Log.e(
+      'API请求失败: endpoint=$endpoint, status=${response.statusCode}, '
+      'contentType=$contentType, body=$summary',
+    );
+    return '请求失败: HTTP ${response.statusCode}';
+  }
+
+  String _summarizeBody(String text, {int maxLength = 300}) {
+    final normalized = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (normalized.length <= maxLength) return normalized;
+    return '${normalized.substring(0, maxLength)}...';
+  }
+
+  dynamic _value(Map<String, dynamic> json, String lower, String upper) =>
+      json[lower] ?? json[upper];
+
+  bool _boolValue(Map<String, dynamic> json, String lower, String upper) =>
+      _value(json, lower, upper) as bool? ?? false;
+
+  int _intValue(
+    Map<String, dynamic> json,
+    String lower,
+    String upper, {
+    int fallback = 0,
+  }) =>
+      _value(json, lower, upper) as int? ?? fallback;
+
+  String _stringValue(Map<String, dynamic> json, String lower, String upper) =>
+      _value(json, lower, upper)?.toString() ?? '';
 }

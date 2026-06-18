@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/datasources/communication/connection.dart';
 import 'package:solutionltcontrol/data/entity/data_collection_packet_entity.dart';
 import 'package:solutionltcontrol/data/entity/data_inspection_record_entity.dart';
@@ -188,8 +189,8 @@ class DatabaseDataStorage implements BaseDataStorage {
         return maps.first;
       }
       return null;
-    } catch (e) {
-      debugPrint("获取未完成巡检记录失败: $e");
+    } catch (e, stackTrace) {
+      Log.e("获取未完成巡检记录失败", error: e, stackTrace: stackTrace);
       return null;
     }
   }
@@ -212,13 +213,13 @@ class DatabaseDataStorage implements BaseDataStorage {
       );
 
       if (maps.isNotEmpty) {
-        debugPrint("查询到未完成巡检实体");
+        Log.i("查询到未完成巡检实体");
         // 将查询到的 Map 转换为 DataInspectionRecordEntity 对象
         return DataInspectionRecordEntity.fromMap(maps.first);
       }
       return null;
-    } catch (e) {
-      debugPrint("获取未完成巡检实体失败: $e");
+    } catch (e, stackTrace) {
+      Log.e("获取未完成巡检实体失败", error: e, stackTrace: stackTrace);
       return null;
     }
   }
@@ -238,7 +239,7 @@ class DatabaseDataStorage implements BaseDataStorage {
         listEntities.add(curRecordEntity);
       }
 
-      debugPrint(
+      Log.i(
         "获取导入测试点名字成功, 数量: ${listEntities.length}, 内容: $listEntities",
       );
 
@@ -374,8 +375,8 @@ class DatabaseDataStorage implements BaseDataStorage {
         ''',
         [...updateData.values, inspectionId],
       );
-    } catch (e) {
-      debugPrint("更新巡检信息失败: $e");
+    } catch (e, stackTrace) {
+      Log.e("更新巡检信息失败", error: e, stackTrace: stackTrace);
       throw Exception("更新巡检信息失败: $e");
     }
   }
@@ -399,8 +400,8 @@ class DatabaseDataStorage implements BaseDataStorage {
         return testPointId;
       }
       return '';
-    } catch (e) {
-      debugPrint("创建测试点失败: $e");
+    } catch (e, stackTrace) {
+      Log.e("创建测试点失败", error: e, stackTrace: stackTrace);
       return '';
     }
   }
@@ -429,8 +430,8 @@ class DatabaseDataStorage implements BaseDataStorage {
         [...updateData.values, testPointId],
       );
       return true;
-    } catch (e) {
-      debugPrint("更新检测点信息失败: $e");
+    } catch (e, stackTrace) {
+      Log.e("更新检测点信息失败", error: e, stackTrace: stackTrace);
       return false;
     }
   }
@@ -449,8 +450,8 @@ class DatabaseDataStorage implements BaseDataStorage {
         return entity.uid;
       }
       return "";
-    } catch (e) {
-      debugPrint("添加测试点数据失败: $e");
+    } catch (e, stackTrace) {
+      Log.e("添加测试点数据失败", error: e, stackTrace: stackTrace);
       return "";
     }
   }

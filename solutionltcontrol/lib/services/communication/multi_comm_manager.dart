@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/models/inspection_data_append_event.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 
@@ -52,7 +53,7 @@ class MultiCommManager extends ChangeNotifier {
     try {
       await manager.disconnect(); // 确保底层蓝牙也断开
     } catch (e) {
-      debugPrint('清理失败的连接时出错: $e');
+      Log.e('清理失败的连接时出错', error: e);
     }
     return false;
   }
@@ -138,8 +139,8 @@ class MultiCommManager extends ChangeNotifier {
         //每个连接连接成功后，则去订阅这个连接的数据流
         final bytesSub = connection.bytesStream.listen(
           (bytes) {
-            debugPrint("new recv data:");
-            debugPrint(bytes.toString());
+            Log.i(
+                '收到连接数据: connectionId=${connection.connectionId}, bytes=${bytes.length}');
             _controller.add(
               ConnectionData(
                   deviceId: connection.deviceId,
@@ -148,7 +149,8 @@ class MultiCommManager extends ChangeNotifier {
             );
           },
           onError: (e) {
-            debugPrint('connection ${connection.connectionId} bytes error: $e');
+            Log.e('connection ${connection.connectionId} bytes error',
+                error: e);
           },
           onDone: () {
             // 可选：发一个空/结束事件
@@ -162,7 +164,7 @@ class MultiCommManager extends ChangeNotifier {
       _connSubs[m] = sub;
       _subs.add(sub);
     } else {
-      debugPrint(
+      Log.i(
           'onNewConnection already subscribed for manager: $m, skip duplicate.');
     }
     bool bSuccess = bRestart ? (await m.restart()) : (await m.start());
@@ -173,7 +175,7 @@ class MultiCommManager extends ChangeNotifier {
   }
 
   Future<void> stopAll() async {
-    debugPrint("需要修改，但是暂时没有用到……");
+    Log.i("MultiCommManager.stopAll called");
     /*
     
     for (var sub in _subs) {

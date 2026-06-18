@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
@@ -43,6 +42,7 @@ class SyncResult {
 /// 上传配置
 class UploadConfig {
   static const int pageSize = 50; // 每批上传数量
+  static const int inspectionPageSize = 5; // 巡检可能包含照片和大量点位，使用小批次
   static const int maxRetryCount = 2; // 最大重试次数
 }
 
@@ -294,6 +294,7 @@ class SyncService extends UserAwareProvider {
         uploadRecords: (records) => _apiClient.uploadInspectionRecords(records),
         batchMarkAsSynced: (uids) =>
             _db.batchMarkInspectionRecordsAsSynced(uids),
+        pageSize: UploadConfig.inspectionPageSize,
       );
       totalUploaded += inspectionResult;
 
@@ -446,8 +447,9 @@ class SyncService extends UserAwareProvider {
     await _downloadData<T>(
       userCode: userCode,
       tableName: tableName,
-      downloadRecords: (lastSyncTime) => _apiClient.downloadData(
+      downloadRecords: (lastSyncTime, lastRecordUid) => _apiClient.downloadData(
         lastSyncTime: lastSyncTime,
+        lastRecordUid: lastRecordUid,
         strEndPoint: endPoint,
         fromJson: fromJson,
       ),
@@ -461,7 +463,9 @@ class SyncService extends UserAwareProvider {
   Future<void> _downloadData<T>({
     required String userCode,
     required String tableName,
-    required Future<dynamic> Function(String? lastSyncTime) downloadRecords,
+    required Future<dynamic> Function(
+            String? lastSyncTime, String? lastRecordUid)
+        downloadRecords,
     required Future<DateTime?> Function(List<T>) saveRecords,
   }) async {
     try {
@@ -469,16 +473,20 @@ class SyncService extends UserAwareProvider {
         return;
       }
 
-      var lastSyncTime = await _db.getLastSyncTime(
+      final persistedSyncTime = await _db.getLastSyncTime(
           _userProvider.userCode!, tableName, 'Download');
+      var cursorTime = persistedSyncTime;
+      String? cursorUid;
+      DateTime? completedSyncTime;
 
       int totalDownloaded = 0;
 
       while (true) {
         Log.i(
-            "[$tableName]  Last Download Time:${(lastSyncTime == null) ? "" : lastSyncTime.toIso8601String()}");
+            "[$tableName]  Download Cursor:${(cursorTime == null) ? "" : cursorTime.toIso8601String()} uid=${cursorUid ?? ""}");
         //下载数据
-        final response = await downloadRecords(lastSyncTime?.toIso8601String());
+        final response =
+            await downloadRecords(cursorTime?.toIso8601String(), cursorUid);
 
         if (response is! PagedResponse<T> || !response.success) {
           Log.i('[SyncService] $tableName: 下载失败');
@@ -494,25 +502,29 @@ class SyncService extends UserAwareProvider {
 
         DateTime? recordTime = await saveRecords(response.records);
 
-        if (recordTime != null) {
-          await _db.updateSyncVersion(
-            tableName: tableName,
-            syncType: 'Download',
-            syncTime: recordTime,
-            userCode: _userProvider.userCode!,
-          );
-          lastSyncTime = recordTime;
-        }
+        final responseTime = response.lastRecordTime == null
+            ? null
+            : DateTime.tryParse(response.lastRecordTime!);
+        cursorTime = responseTime ?? recordTime;
+        cursorUid = response.lastRecordUid;
+        completedSyncTime = cursorTime;
 
-        // 修改时间：2026-03-27  修改原因：修复recordTime为null时若hasMore=true会无限循环请求同一批数据的问题
-        if (recordTime == null) {
-          Log.i('[SyncService] $tableName: 保存记录返回null，终止下载循环避免无限请求');
+        if (cursorTime == null || cursorUid == null || cursorUid.isEmpty) {
+          Log.i('[SyncService] $tableName: 响应游标为空，终止下载循环避免无限请求');
           break;
         }
 
         totalDownloaded += response.records.length;
 
         if (!response.hasMore) {
+          if (completedSyncTime != null) {
+            await _db.updateSyncVersion(
+              tableName: tableName,
+              syncType: 'Download',
+              syncTime: completedSyncTime,
+              userCode: _userProvider.userCode!,
+            );
+          }
           break;
         }
       }
@@ -594,6 +606,7 @@ class SyncService extends UserAwareProvider {
     required Future<UploadResponse> Function(List<T>) uploadRecords,
     required Future<int> Function(List<UploadResponseId> successRecordUIds)
         batchMarkAsSynced,
+    int pageSize = UploadConfig.pageSize,
   }) async {
     int totalUploaded = 0;
     int page = 0;
@@ -613,7 +626,7 @@ class SyncService extends UserAwareProvider {
         // 分页获取未同步记录，排除已失败多次的记录
         final records = await getUnsyncedRecords(
           page,
-          UploadConfig.pageSize,
+          pageSize,
           excludeUids,
         );
 
@@ -673,16 +686,13 @@ class SyncService extends UserAwareProvider {
           if (response.successRecordUIds.isEmpty &&
               response.failedRecordUIds.isEmpty &&
               records.isNotEmpty) {
-            Log.i('[SyncService] $tableName: API返回空结果（可能是请求失败），跳到下一页');
-
-            // 为本批次所有记录增加失败计数
-            for (final record in records) {
-              final uid = _getRecordUid(record);
-              if (uid != null) {
-                _incrementFailureCount(tableName, uid);
-              }
+            if (!response.success) {
+              Log.i(
+                  '[SyncService] $tableName: 批次整体上传失败，停止本轮同步: ${response.message}');
+              break;
             }
-            excludeUids = _getExcludedUids(tableName);
+
+            Log.i('[SyncService] $tableName: API返回空成功结果，跳到下一页');
             page++;
             continue;
           }
@@ -700,21 +710,13 @@ class SyncService extends UserAwareProvider {
           if (response.failedRecordUIds.isNotEmpty) {
             page++;
           }
-        } catch (e) {
-          Log.i('[SyncService] $tableName 批次上传异常: $e');
-
-          // 为本批次所有记录增加失败计数
-          for (final record in records) {
-            final uid = _getRecordUid(record);
-            if (uid != null) {
-              _incrementFailureCount(tableName, uid);
-            }
-          }
-
-          // 更新排除列表
-          excludeUids = _getExcludedUids(tableName);
-          page++;
-          continue;
+        } catch (e, stackTrace) {
+          Log.e(
+            '[SyncService] $tableName 批次上传异常，停止本轮同步',
+            error: e,
+            stackTrace: stackTrace,
+          );
+          break;
         }
       }
 
@@ -728,21 +730,6 @@ class SyncService extends UserAwareProvider {
       Log.i('[SyncService] $tableName 上传失败: $e');
       return totalUploaded;
     }
-  }
-
-  // 修改时间：2026-03-28  修改原因：DataDeletedRecordEntity返回recordUid以匹配服务器返回的ID格式，保持失败追踪一致性
-  /// 获取记录的 UID
-  String? _getRecordUid<T>(T record) {
-    if (record is DataCollectionRecordEntity) {
-      return record.uid;
-    } else if (record is RawDataCollectionRecordEntity) {
-      return record.uid;
-    } else if (record is DataInspectionRecordEntity) {
-      return record.uid;
-    } else if (record is DataDeletedRecordEntity) {
-      return record.recordUid;
-    }
-    return null;
   }
 
   /// 增加失败计数
