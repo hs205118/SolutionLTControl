@@ -1607,6 +1607,8 @@ def _admin_device_access(device_id: int):
 @login_required
 def api_admin_measurement_start():
     from dashboard.measurement_session import get_open_session, serialize_session
+    from membership.service import get_device_membership
+    from models.device import DeviceStreamMeta
     from models.measurement import MonitorMeasurementSession
 
     data = request.get_json(silent=True) or {}
@@ -1618,6 +1620,9 @@ def api_admin_measurement_start():
         return jsonify(flag=False, msg='无测量权限'), 403
     if device.source_type != 'relay':
         return jsonify(flag=False, msg='本地连接同步设备只能在本地连接页签进行测量'), 400
+    membership = get_device_membership(device.id)
+    if not current_user.is_admin and (not membership or not membership.is_active):
+        return jsonify(flag=False, msg='请先执行激活操作'), 400
     open_session = get_open_session(device.id)
     now = datetime.now(timezone.utc)
     if open_session:
@@ -1629,6 +1634,16 @@ def api_admin_measurement_start():
         db.session.commit()
         _invalidate_monitor_snapshot_cache()
         return jsonify(flag=True, data=serialize_session(open_session))
+    stream_meta = DeviceStreamMeta.query.filter_by(device_id=device.id, is_deleted=False).first()
+    if not stream_meta:
+        stream_meta = DeviceStreamMeta(
+            device_id=device.id,
+            stream_id=f"stream-{uuid.uuid4().hex[:24]}",
+            total_packets=0,
+        )
+        db.session.add(stream_meta)
+    stream_meta.total_packets = 0
+    stream_meta.update_date_time = now
     session = MonitorMeasurementSession(
         device_id=device.id,
         user_id=current_user.id,
@@ -1675,19 +1690,40 @@ def api_admin_measurement_action(action):
     elif action == 'finish':
         if session.status not in ('running', 'paused'):
             return jsonify(flag=False, msg='当前测量不能结束'), 400
+        recalculate_session_stats(session)
+        if int(session.packet_count or 0) <= 0:
+            session.status = 'discarded'
+            session.ended_at = now
+            session.is_deleted = True
+            session.update_date_time = now
+            db.session.commit()
+            _invalidate_monitor_snapshot_cache()
+            return jsonify(flag=True, msg='当前没有数据，不生产报告', data={
+                'SessionId': session.id,
+                'Status': 'discarded',
+                'PacketCount': 0,
+                'NoData': True,
+            })
         session.status = 'ended'
         session.ended_at = now
-        recalculate_session_stats(session)
     elif action == 'save':
         report_name = (data.get('ReportName') or data.get('reportName') or '').strip()
         if not report_name:
             return jsonify(flag=False, msg='请输入报告名称'), 400
+        recalculate_session_stats(session)
+        if int(session.packet_count or 0) <= 0:
+            session.status = 'discarded'
+            session.is_deleted = True
+            session.ended_at = now
+            session.update_date_time = now
+            db.session.commit()
+            _invalidate_monitor_snapshot_cache()
+            return jsonify(flag=False, msg='当前没有数据，不生产报告'), 400
         if session.status in ('running', 'paused'):
             session.ended_at = now
         session.status = 'saved'
         session.report_name = report_name[:120]
         session.saved_at = now
-        recalculate_session_stats(session)
         session.update_date_time = now
         db.session.commit()
         _invalidate_monitor_snapshot_cache()

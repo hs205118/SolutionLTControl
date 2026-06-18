@@ -10,6 +10,38 @@ from models.measurement import MeasurementData, MonitorMeasurementSession
 OPEN_STATUSES = ('running', 'paused', 'ended')
 
 
+def _decimal_places_for_session(session_id: int) -> int:
+    value = (
+        db.session.query(db.func.max(MeasurementData.decimal_places))
+        .filter(
+            MeasurementData.session_id == session_id,
+            MeasurementData.is_deleted == False,
+        )
+        .scalar()
+    )
+    return int(value or 0)
+
+
+def format_measurement_value(value, decimal_places: int):
+    if value is None:
+        return None
+    places = max(0, int(decimal_places or 0))
+    if places == 0:
+        return str(int(round(float(value))))
+    return f'{float(value):.{places}f}'
+
+
+def format_stat_values(count: int, min_value, max_value, avg_value, decimal_places: int):
+    if not count:
+        return None, None, None
+    places = max(0, int(decimal_places or 0))
+    return (
+        format_measurement_value(min_value, places),
+        format_measurement_value(max_value, places),
+        format_measurement_value(avg_value, places),
+    )
+
+
 def get_open_session(device_id: int):
     return (
         MonitorMeasurementSession.query.filter(
@@ -33,6 +65,14 @@ def get_running_session(device_id: int):
 def serialize_session(session: Optional[MonitorMeasurementSession]):
     if session is None:
         return None
+    decimal_places = _decimal_places_for_session(session.id)
+    min_value, max_value, avg_value = format_stat_values(
+        int(session.packet_count or 0),
+        session.min_value,
+        session.max_value,
+        session.avg_value,
+        decimal_places,
+    )
     return {
         'SessionId': session.id,
         'SessionUid': session.uid,
@@ -46,9 +86,10 @@ def serialize_session(session: Optional[MonitorMeasurementSession]):
         'EndedAt': session.ended_at.isoformat() if session.ended_at else None,
         'SavedAt': session.saved_at.isoformat() if session.saved_at else None,
         'PacketCount': session.packet_count or 0,
-        'MinValue': session.min_value,
-        'MaxValue': session.max_value,
-        'AvgValue': session.avg_value,
+        'MinValue': min_value,
+        'MaxValue': max_value,
+        'AvgValue': avg_value,
+        'DecimalPlaces': decimal_places,
     }
 
 

@@ -541,46 +541,47 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       // 数据接收控制按钮
       if (recvStatus == CommDataRecvStatus.waitStart)
         _buildCompactButton(
-          onPressed:
-              hasOtherOperation ? null : () => _startReceivingData(device),
+          onPressed: hasActiveOperation ? null : () => _startReceivingData(device),
           backgroundColor: Colors.green,
           icon: Icons.play_arrow,
           label: lang.translate('action.start_receiving'),
+          isLoading: isThisDeviceOperating,
         )
       else if (recvStatus == CommDataRecvStatus.recving)
         _buildCompactButton(
-          onPressed:
-              hasOtherOperation ? null : () => _pauseReceivingData(device),
+          onPressed: hasActiveOperation ? null : () => _pauseReceivingData(device),
           backgroundColor: Colors.orange,
           icon: Icons.pause,
           label: lang.translate('action.pause_receiving'),
+          isLoading: isThisDeviceOperating,
         )
       else if (recvStatus == CommDataRecvStatus.stopped)
         _buildCompactButton(
-          onPressed:
-              hasOtherOperation ? null : () => _resumeReceivingData(device),
+          onPressed: hasActiveOperation ? null : () => _resumeReceivingData(device),
           backgroundColor: Colors.blue,
           icon: Icons.play_arrow,
           label: lang.translate('action.resume_receiving'),
+          isLoading: isThisDeviceOperating,
         ),
 
       // 保存数据按钮（仅在暂停或接收中时显示）
       if (recvStatus == CommDataRecvStatus.recving ||
           recvStatus == CommDataRecvStatus.stopped)
         _buildCompactButton(
-          onPressed: hasOtherOperation ? null : () => _saveData(device),
+          onPressed: hasActiveOperation ? null : () => _saveData(device),
           backgroundColor: Colors.teal,
           icon: Icons.save,
           label: lang.translate('action.save_data'),
+          isLoading: isThisDeviceOperating,
         ),
 
       // 断开连接按钮
       _buildCompactButton(
-        onPressed:
-            hasOtherOperation ? null : () => _showDisconnectDialog(device),
+        onPressed: hasActiveOperation ? null : () => _showDisconnectDialog(device),
         backgroundColor: Colors.red,
         icon: Icons.link_off,
         label: lang.translate('scan.disconnect'),
+        isLoading: isThisDeviceOperating,
       ),
     ];
 

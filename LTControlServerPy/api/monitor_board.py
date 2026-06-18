@@ -9,6 +9,7 @@ from extensions import db
 from dashboard.measurement_session import (
     apply_measurement_to_session,
     build_session_detail,
+    format_stat_values,
     get_open_session,
     recalculate_session_stats,
     serialize_report,
@@ -68,6 +69,7 @@ def _build_payload(user: User):
 
     meta_by_device = {}
     latest_by_device = {}
+    stats_by_device = {}
     if device_ids:
         meta_by_device = {
             meta.device_id: meta
@@ -96,6 +98,20 @@ def _build_payload(user: User):
             .all()
         )
         latest_by_device = {m.device_id: m for m in latest_rows}
+        stats_rows = (
+            db.session.query(
+                MeasurementData.device_id.label('device_id'),
+                db.func.count(MeasurementData.id).label('packet_count'),
+                db.func.min(MeasurementData.value).label('min_value'),
+                db.func.max(MeasurementData.value).label('max_value'),
+                db.func.avg(MeasurementData.value).label('avg_value'),
+                db.func.max(MeasurementData.decimal_places).label('decimal_places'),
+            )
+            .filter(MeasurementData.device_id.in_(device_ids), MeasurementData.is_deleted == False)
+            .group_by(MeasurementData.device_id)
+            .all()
+        )
+        stats_by_device = {row.device_id: row for row in stats_rows}
 
     now = datetime.now(timezone.utc)
     code_enabled = is_activation_code_enabled()
@@ -114,6 +130,24 @@ def _build_payload(user: User):
         activation = membership_status_payload(get_device_membership(device.id))
         activation['ActivationCodeEnabled'] = code_enabled
         active_session = get_open_session(device.id)
+        if active_session:
+            active_payload = serialize_session(active_session)
+            stat_count = int(active_payload['PacketCount'] or 0)
+            stat_min = active_payload['MinValue']
+            stat_max = active_payload['MaxValue']
+            stat_avg = active_payload['AvgValue']
+            stat_decimal_places = int(active_payload.get('DecimalPlaces') or 0)
+        else:
+            stat_row = stats_by_device.get(device.id)
+            stat_count = int(stat_row.packet_count or 0) if stat_row else 0
+            stat_decimal_places = int(stat_row.decimal_places or 0) if stat_row else 0
+            stat_min, stat_max, stat_avg = format_stat_values(
+                stat_count,
+                stat_row.min_value if stat_row else None,
+                stat_row.max_value if stat_row else None,
+                stat_row.avg_value if stat_row else None,
+                stat_decimal_places,
+            )
         devices.append({
             'DeviceId': device.id,
             'BindingId': binding.id,
@@ -125,13 +159,18 @@ def _build_payload(user: User):
             'LastDataTime': last_data_time.isoformat() if last_data_time else None,
             'ShowValue': latest.show_value if latest else None,
             'TotalPackets': meta.total_packets if meta else 0,
+            'PacketCount': stat_count,
+            'MinValue': stat_min,
+            'MaxValue': stat_max,
+            'AvgValue': stat_avg,
+            'DecimalPlaces': stat_decimal_places,
             'BindTime': binding.create_date_time.isoformat() if binding.create_date_time else None,
             'IsOwner': bool(binding.is_owner),
             'CanDownload': bool(binding.can_download),
             'CanMeasure': bool(binding.can_measure),
             'CanDelete': bool(binding.can_delete),
             'Activation': activation,
-            'ActiveMeasurement': serialize_session(active_session),
+            'ActiveMeasurement': active_payload if active_session else None,
             'BoundUser': {
                 'LoginName': bound_user.login_name,
                 'RealName': bound_user.real_name or bound_user.login_name,
@@ -227,6 +266,9 @@ def measurement_start():
         return jsonify(Success=False, Message='无测量权限'), 403
     if device.source_type != 'relay':
         return jsonify(Success=False, Message='本地连接同步设备只能在本地连接页签进行测量'), 400
+    membership = get_device_membership(device.id)
+    if not user.is_admin and (not membership or not membership.is_active):
+        return jsonify(Success=False, Message='请先执行激活操作'), 400
 
     open_session = get_open_session(device.id)
     if open_session:
@@ -240,6 +282,16 @@ def measurement_start():
         return jsonify(Success=True, Message='测量已启动', Data=serialize_session(open_session))
 
     now = datetime.now(timezone.utc)
+    stream_meta = DeviceStreamMeta.query.filter_by(device_id=device.id, is_deleted=False).first()
+    if not stream_meta:
+        stream_meta = DeviceStreamMeta(
+            device_id=device.id,
+            stream_id=f"stream-{uuid.uuid4().hex[:24]}",
+            total_packets=0,
+        )
+        db.session.add(stream_meta)
+    stream_meta.total_packets = 0
+    stream_meta.update_date_time = now
     session = MonitorMeasurementSession(
         device_id=device.id,
         user_id=user.id,
@@ -312,10 +364,21 @@ def measurement_finish():
     if session.status not in ('running', 'paused'):
         return jsonify(Success=False, Message='当前测量不能结束'), 400
     now = datetime.now(timezone.utc)
+    recalculate_session_stats(session)
+    if int(session.packet_count or 0) <= 0:
+        session.status = 'discarded'
+        session.ended_at = now
+        session.is_deleted = True
+        session.update_date_time = now
+        db.session.commit()
+        return jsonify(
+            Success=True,
+            Message='当前没有数据，不生产报告',
+            Data={'SessionId': session.id, 'Status': 'discarded', 'PacketCount': 0, 'NoData': True},
+        )
     session.status = 'ended'
     session.ended_at = now
     session.update_date_time = now
-    recalculate_session_stats(session)
     db.session.commit()
     return jsonify(Success=True, Message='测量已结束', Data=serialize_session(session))
 
@@ -339,6 +402,14 @@ def measurement_save():
     if session.status not in ('ended', 'running', 'paused'):
         return jsonify(Success=False, Message='当前测量不能保存'), 400
     now = datetime.now(timezone.utc)
+    recalculate_session_stats(session)
+    if int(session.packet_count or 0) <= 0:
+        session.status = 'discarded'
+        session.is_deleted = True
+        session.ended_at = now
+        session.update_date_time = now
+        db.session.commit()
+        return jsonify(Success=False, Message='当前没有数据，不生产报告'), 400
     if session.status in ('running', 'paused'):
         session.ended_at = now
     session.status = 'saved'
@@ -388,12 +459,36 @@ def reports(device_id):
     device, _binding = _user_device_access(user, device_id)
     if not device:
         return jsonify(Success=False, Message='Device not found or no access'), 403
-    rows = MonitorMeasurementSession.query.filter_by(
+    page = max(1, request.args.get('page', 1, type=int))
+    per_page = min(max(1, request.args.get('per_page', 20, type=int)), 100)
+    keyword = (request.args.get('q') or request.args.get('keyword') or '').strip()
+    start = request.args.get('start', '').strip()
+    end = request.args.get('end', '').strip()
+
+    query = MonitorMeasurementSession.query.filter_by(
         device_id=device_id,
         status='saved',
         is_deleted=False,
-    ).order_by(MonitorMeasurementSession.saved_at.desc(), MonitorMeasurementSession.id.desc()).all()
-    return jsonify(Success=True, Data=[serialize_report(row) for row in rows])
+    )
+    if keyword:
+        query = query.filter(MonitorMeasurementSession.report_name.ilike(f'%{keyword}%'))
+    if start:
+        query = query.filter(MonitorMeasurementSession.saved_at >= start)
+    end_dt = _parse_date_end(end)
+    if end_dt:
+        query = query.filter(MonitorMeasurementSession.saved_at <= end_dt)
+    pagination = query.order_by(
+        MonitorMeasurementSession.saved_at.desc(),
+        MonitorMeasurementSession.id.desc(),
+    ).paginate(page=page, per_page=per_page, error_out=False)
+    return jsonify(
+        Success=True,
+        Data=[serialize_report(row) for row in pagination.items],
+        Total=pagination.total,
+        Page=page,
+        PerPage=per_page,
+        Pages=pagination.pages,
+    )
 
 
 @monitor_board_bp.route('/report/<int:session_id>', methods=['GET'])
