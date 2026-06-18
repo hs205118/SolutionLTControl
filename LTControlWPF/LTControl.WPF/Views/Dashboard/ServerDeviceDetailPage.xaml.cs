@@ -7,6 +7,7 @@ using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using SkiaSharp;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Linq;
@@ -28,8 +29,8 @@ namespace LTControl.Views.Dashboard
         private bool _loading;
 
         public ObservableCollection<ISeries> ChartSeries { get; } = new();
-        public Axis[] XAxes { get; set; } = new Axis[0];
-        public Axis[] YAxes { get; set; } = new Axis[0];
+        public Axis[] XAxes { get; set; } = CreateDefaultXAxes();
+        public Axis[] YAxes { get; set; } = CreateDefaultYAxes();
 
         public ServerDeviceDetailPage(MonitorBoardApiService.MonitorDeviceItem device, MonitorBoardApiService api)
         {
@@ -89,7 +90,10 @@ namespace LTControl.Views.Dashboard
                 _currentPage = Math.Min(_currentPage, _totalPages);
 
                 // 更新表格
-                dgHistory.ItemsSource = result.Data;
+                var displayHistory = result.Data
+                    .Where(p => TryCreateChartPoint(p, out _, out _))
+                    .ToList();
+                dgHistory.ItemsSource = displayHistory;
                 dgActivationRecords.ItemsSource = await _api.ActivationRecordsAsync(
                     serverUrl,
                     token,
@@ -99,7 +103,7 @@ namespace LTControl.Views.Dashboard
                 runCurrentPage.Text = _currentPage.ToString();
                 runTotalPages.Text = _totalPages.ToString();
                 runTotalItems.Text = result.Total.ToString();
-                txtHistoryTotal.Text = $"（共 {result.Total} 条）";
+                txtHistoryTotal.Text = $"（显示 {displayHistory.Count} / 共 {result.Total} 条）";
 
                 // 更新图表
                 RenderChart(result.ChartPoints);
@@ -123,12 +127,14 @@ namespace LTControl.Views.Dashboard
 
         // ── 图表渲染 ─────────────────────────────────────────────────
 
-        private void RenderChart(System.Collections.Generic.List<MonitorBoardApiService.MonitorHistoryItem> points)
+        private void RenderChart(List<MonitorBoardApiService.MonitorHistoryItem> points)
         {
             ChartSeries.Clear();
 
+            points ??= new List<MonitorBoardApiService.MonitorHistoryItem>();
             if (points.Count < 1)
             {
+                ResetChartToNoData();
                 txtNoChartData.Visibility = Visibility.Visible;
                 return;
             }
@@ -137,19 +143,28 @@ namespace LTControl.Views.Dashboard
 
             // 过滤：排除时间解析失败、为空、或为 DateTime.MinValue 的无效点
             // DateTime.MinValue (Ticks=0) 会导致 LiveCharts 坐标轴减去 MinStep 后产生负 Ticks，触发 ArgumentOutOfRangeException
-            var minStep = TimeSpan.FromMinutes(1).Ticks;
-            var validPoints = points
-                .Select(p => (Point: p, Ok: DateTime.TryParse(p.TimeIso, out var dt), Dt: dt))
-                .Where(x => x.Ok
-                    && !string.IsNullOrWhiteSpace(x.Point.TimeIso)
-                    && x.Dt > DateTime.MinValue
-                    && x.Dt.Ticks >= DateTime.MinValue.Ticks + minStep)
+            var invalidMessages = new List<string>();
+            var validPoints = new List<(MonitorBoardApiService.MonitorHistoryItem Point, DateTime Dt)>();
+            foreach (var point in points)
+            {
+                if (!TryCreateChartPoint(point, out var dt, out var reason))
+                {
+                    invalidMessages.Add(reason);
+                    continue;
+                }
+
+                validPoints.Add((point, dt));
+            }
+
+            validPoints = validPoints
                 .OrderBy(x => x.Dt)
                 .ToList();
 
             if (validPoints.Count < 1)
             {
+                ResetChartToNoData();
                 txtNoChartData.Visibility = Visibility.Visible;
+                ShowInvalidChartDataNotice(invalidMessages);
                 return;
             }
 
@@ -169,16 +184,23 @@ namespace LTControl.Views.Dashboard
                 Name = "监测值"
             });
 
+            var minStep = TimeSpan.FromMinutes(1).Ticks;
+            var minTicks = validPoints.First().Dt.Ticks;
+            var maxTicks = validPoints.Last().Dt.Ticks;
+            if (minTicks == maxTicks)
+            {
+                minTicks = Math.Max(DateTime.MinValue.Ticks, minTicks - minStep);
+                maxTicks = Math.Min(DateTime.MaxValue.Ticks, maxTicks + minStep);
+            }
+
             XAxes = new Axis[]
             {
                 new Axis
                 {
-                    Labeler = value =>
-                    {
-                        var dt = new DateTime((long)value);
-                        return dt.ToString("MM-dd\nHH:mm");
-                    },
-                    MinStep = minStep
+                    Labeler = FormatChartAxisLabel,
+                    MinStep = minStep,
+                    MinLimit = minTicks,
+                    MaxLimit = maxTicks
                 }
             };
             YAxes = new Axis[]
@@ -193,6 +215,123 @@ namespace LTControl.Views.Dashboard
             chartHistory.Series = ChartSeries;
             chartHistory.XAxes = XAxes;
             chartHistory.YAxes = YAxes;
+            ShowInvalidChartDataNotice(invalidMessages);
+        }
+
+        private void ResetChartToNoData()
+        {
+            ChartSeries.Clear();
+            XAxes = CreateDefaultXAxes();
+            YAxes = CreateDefaultYAxes();
+            chartHistory.Series = ChartSeries;
+            chartHistory.XAxes = XAxes;
+            chartHistory.YAxes = YAxes;
+        }
+
+        private static Axis[] CreateDefaultXAxes()
+        {
+            return new[]
+            {
+                new Axis
+                {
+                    Labeler = FormatChartAxisLabel,
+                    MinStep = TimeSpan.FromMinutes(1).Ticks
+                }
+            };
+        }
+
+        private static Axis[] CreateDefaultYAxes()
+        {
+            return new[]
+            {
+                new Axis
+                {
+                    Name = "Value"
+                }
+            };
+        }
+
+        private static bool TryCreateChartPoint(
+            MonitorBoardApiService.MonitorHistoryItem? point,
+            out DateTime dt,
+            out string reason)
+        {
+            dt = default;
+            reason = "空数据";
+            if (point == null)
+            {
+                return false;
+            }
+
+            if (double.IsNaN(point.Value) || double.IsInfinity(point.Value))
+            {
+                reason = $"数值异常: {point.Value}";
+                return false;
+            }
+
+            if (!TryParseChartTime(point.TimeIso, out dt))
+            {
+                reason = $"时间异常: {point.TimeIso ?? "(空)"}";
+                return false;
+            }
+
+            return true;
+        }
+
+        private static bool TryParseChartTime(string? value, out DateTime dt)
+        {
+            dt = default;
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return false;
+            }
+
+            if (DateTimeOffset.TryParse(value, out var dto))
+            {
+                dt = dto.LocalDateTime;
+                return IsSafeChartTime(dt);
+            }
+
+            return DateTime.TryParse(value, out dt) && IsSafeChartTime(dt);
+        }
+
+        private static bool IsSafeChartTime(DateTime dt)
+        {
+            return dt.Ticks > DateTime.MinValue.Ticks
+                && dt.Ticks < DateTime.MaxValue.Ticks;
+        }
+
+        private static string FormatChartAxisLabel(double value)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value))
+            {
+                return string.Empty;
+            }
+
+            var ticks = (long)Math.Round(value);
+            if (ticks < DateTime.MinValue.Ticks || ticks > DateTime.MaxValue.Ticks)
+            {
+                return string.Empty;
+            }
+
+            return new DateTime(ticks).ToString("MM-dd\nHH:mm");
+        }
+
+        private void ShowInvalidChartDataNotice(IReadOnlyCollection<string> invalidMessages)
+        {
+            if (invalidMessages.Count < 1)
+            {
+                pnlHistoryError.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            var sample = invalidMessages
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Take(3)
+                .ToArray();
+            var suffix = sample.Length > 0 ? $"：{string.Join("；", sample)}" : string.Empty;
+            pnlHistoryError.Visibility = Visibility.Visible;
+            txtHistoryError.Text = $"已忽略 {invalidMessages.Count} 条异常历史数据，其他数据继续显示{suffix}";
         }
 
         // ── 分页 ─────────────────────────────────────────────────────
