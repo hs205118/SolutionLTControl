@@ -34,6 +34,7 @@ from models.device import Device, DeviceBinding, DeviceStreamMeta, RelayIngressR
 from models.measurement import MeasurementData
 from models.user import User
 from dashboard.realtime import notify_dashboard_users
+from dashboard.measurement_session import apply_measurement_to_session, get_running_session
 from gateway_ingest.parser import parse_measurement
 from membership.service import get_device_membership
 
@@ -259,9 +260,17 @@ def _write_measurement(device_id: int, imei: str, packet: ParsedTcpPacket) -> Op
             )
             return None  # 频率限制：静默忽略
 
+        active_session = get_running_session(device_id)
+        if not active_session:
+            logging.getLogger(__name__).debug(
+                f'TCP relay discarded because measurement is not running: IMEI={imei}, device_id={device_id}'
+            )
+            return None
+
         # 写入 RelayIngressRecord
         record = RelayIngressRecord(
             device_id=device_id,
+            session_id=active_session.id,
             hardware_id=imei,
             payload_hex=packet.measurement_hex,
             parse_ok=True,
@@ -281,6 +290,7 @@ def _write_measurement(device_id: int, imei: str, packet: ParsedTcpPacket) -> Op
         # 写入 MeasurementData
         md = MeasurementData(
             device_id=device_id,
+            session_id=active_session.id,
             business_device_id=Device.query.get(device_id).business_device_id,
             device_code=measurement.device_code,
             unit_code=measurement.unit_code,
@@ -292,6 +302,7 @@ def _write_measurement(device_id: int, imei: str, packet: ParsedTcpPacket) -> Op
             raw_packet_hex=measurement.raw_hex,
         )
         db.session.add(md)
+        apply_measurement_to_session(active_session, measurement.value)
 
         db.session.commit()
 

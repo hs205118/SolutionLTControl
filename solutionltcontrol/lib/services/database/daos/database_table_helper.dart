@@ -36,7 +36,7 @@ mixin DatabaseTableHelper {
     try {
       final db = await openDatabase(
         path,
-        version: 4,
+        version: 5,
         onCreate: _createTables,
         onUpgrade: _onUpgrade,
       );
@@ -268,7 +268,25 @@ mixin DatabaseTableHelper {
         measuredAt TEXT,
         syncStatus TEXT DEFAULT 'pending',
         retryCount INTEGER DEFAULT 0,
-        lastError TEXT
+        lastError TEXT,
+        reportId TEXT
+      )
+    ''');
+
+    await createTable('MonitorBoardLocalRelayReport', '''
+      CREATE TABLE MonitorBoardLocalRelayReport(
+        id TEXT PRIMARY KEY,
+        configId TEXT,
+        reportName TEXT,
+        startedAt TEXT,
+        endedAt TEXT,
+        packetCount INTEGER DEFAULT 0,
+        minValue REAL,
+        maxValue REAL,
+        avgValue REAL,
+        syncStatus TEXT DEFAULT 'local',
+        lastError TEXT,
+        createdAt TEXT
       )
     ''');
 
@@ -315,6 +333,7 @@ mixin DatabaseTableHelper {
         'DataDeletedRecord',
         'MonitorBoardLocalRelayConfig',
         'MonitorBoardLocalRelayPacket',
+        'MonitorBoardLocalRelayReport',
       ];
 
       final missingTables =
@@ -442,6 +461,18 @@ mixin DatabaseTableHelper {
       CREATE INDEX IF NOT EXISTS idx_monitor_local_packet_time
       ON MonitorBoardLocalRelayPacket(measuredAt DESC)
     ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_monitor_local_packet_report
+      ON MonitorBoardLocalRelayPacket(reportId)
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_monitor_local_report_config
+      ON MonitorBoardLocalRelayReport(configId)
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_monitor_local_report_sync
+      ON MonitorBoardLocalRelayReport(syncStatus)
+    ''');
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -481,9 +512,26 @@ mixin DatabaseTableHelper {
           unitCode INTEGER,
           decimalPlaces INTEGER,
           measuredAt TEXT,
-          syncStatus TEXT DEFAULT 'pending',
-          retryCount INTEGER DEFAULT 0,
-          lastError TEXT
+        syncStatus TEXT DEFAULT 'pending',
+        retryCount INTEGER DEFAULT 0,
+        lastError TEXT,
+        reportId TEXT
+      )
+    """);
+      await db.execute("""
+        CREATE TABLE IF NOT EXISTS MonitorBoardLocalRelayReport(
+          id TEXT PRIMARY KEY,
+          configId TEXT,
+          reportName TEXT,
+          startedAt TEXT,
+          endedAt TEXT,
+          packetCount INTEGER DEFAULT 0,
+          minValue REAL,
+          maxValue REAL,
+          avgValue REAL,
+          syncStatus TEXT DEFAULT 'local',
+          lastError TEXT,
+          createdAt TEXT
         )
       """);
       await db.execute('''
@@ -514,6 +562,43 @@ mixin DatabaseTableHelper {
       await db.execute(
         "ALTER TABLE MonitorBoardLocalRelayConfig ADD COLUMN connectionMac TEXT",
       );
+    }
+
+    if (oldVersion < 5) {
+      Log.i('[Database] 执行 v4 -> v5 监听看板测量报告升级逻辑');
+      await db.execute("""
+        CREATE TABLE IF NOT EXISTS MonitorBoardLocalRelayReport(
+          id TEXT PRIMARY KEY,
+          configId TEXT,
+          reportName TEXT,
+          startedAt TEXT,
+          endedAt TEXT,
+          packetCount INTEGER DEFAULT 0,
+          minValue REAL,
+          maxValue REAL,
+          avgValue REAL,
+          syncStatus TEXT DEFAULT 'local',
+          lastError TEXT,
+          createdAt TEXT
+        )
+      """);
+      try {
+        await db.execute(
+          "ALTER TABLE MonitorBoardLocalRelayPacket ADD COLUMN reportId TEXT",
+        );
+      } catch (_) {}
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_monitor_local_packet_report
+        ON MonitorBoardLocalRelayPacket(reportId)
+      ''');
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_monitor_local_report_config
+        ON MonitorBoardLocalRelayReport(configId)
+      ''');
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_monitor_local_report_sync
+        ON MonitorBoardLocalRelayReport(syncStatus)
+      ''');
     }
 
     Log.i('[Database] ✅ 数据库升级完成');

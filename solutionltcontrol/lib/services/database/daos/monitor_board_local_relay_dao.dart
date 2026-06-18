@@ -48,12 +48,14 @@ mixin MonitorBoardLocalRelayDaoMixin on DatabaseBase
   Future<List<Map<String, dynamic>>> getMonitorBoardLocalRelayPackets(
     String configId, {
     int limit = 500,
+    String? reportId,
   }) async {
     final db = await database;
     return await db.query(
       'MonitorBoardLocalRelayPacket',
-      where: 'configId = ?',
-      whereArgs: [configId],
+      where:
+          reportId == null ? 'configId = ?' : 'configId = ? AND reportId = ?',
+      whereArgs: reportId == null ? [configId] : [configId, reportId],
       orderBy: 'measuredAt DESC',
       limit: limit,
     );
@@ -74,6 +76,110 @@ mixin MonitorBoardLocalRelayDaoMixin on DatabaseBase
         .map((row) => row['rawPayloadHex']?.toString() ?? '')
         .where((value) => value.isNotEmpty)
         .toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getPendingMonitorBoardLocalRelayReports(
+    String configId,
+  ) async {
+    final db = await database;
+    return await db.query(
+      'MonitorBoardLocalRelayReport',
+      where: 'configId = ? AND syncStatus IN (?, ?)',
+      whereArgs: [configId, 'pending', 'failed'],
+      orderBy: 'createdAt ASC',
+    );
+  }
+
+  Future<List<String>> getMonitorBoardLocalRelayReportPayloads(
+    String reportId,
+  ) async {
+    final db = await database;
+    final rows = await db.query(
+      'MonitorBoardLocalRelayPacket',
+      columns: ['rawPayloadHex'],
+      where: 'reportId = ?',
+      whereArgs: [reportId],
+      orderBy: 'measuredAt ASC',
+    );
+    return rows
+        .map((row) => row['rawPayloadHex']?.toString() ?? '')
+        .where((value) => value.isNotEmpty)
+        .toList();
+  }
+
+  Future<int> insertMonitorBoardLocalRelayReport(
+    Map<String, dynamic> report,
+  ) async {
+    final databaseClient = await database;
+    return await databaseClient.insert(
+      'MonitorBoardLocalRelayReport',
+      report,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getMonitorBoardLocalRelayReports(
+    String configId,
+  ) async {
+    final db = await database;
+    return await db.query(
+      'MonitorBoardLocalRelayReport',
+      where: 'configId = ?',
+      whereArgs: [configId],
+      orderBy: 'endedAt DESC',
+    );
+  }
+
+  Future<int> markMonitorBoardLocalRelayReportSynced(String reportId) async {
+    final db = await database;
+    return await db.update(
+      'MonitorBoardLocalRelayReport',
+      {'syncStatus': 'synced', 'lastError': null},
+      where: 'id = ?',
+      whereArgs: [reportId],
+    );
+  }
+
+  Future<int> markMonitorBoardLocalRelayReportFailed(
+    String reportId,
+    String error,
+  ) async {
+    final db = await database;
+    return await db.update(
+      'MonitorBoardLocalRelayReport',
+      {'syncStatus': 'failed', 'lastError': error},
+      where: 'id = ?',
+      whereArgs: [reportId],
+    );
+  }
+
+  Future<int> markMonitorBoardLocalRelayReportPacketsStatus(
+    String reportId,
+    String status,
+  ) async {
+    final db = await database;
+    return await db.update(
+      'MonitorBoardLocalRelayPacket',
+      {'syncStatus': status, 'lastError': null},
+      where: 'reportId = ?',
+      whereArgs: [reportId],
+    );
+  }
+
+  Future<int> deleteMonitorBoardLocalRelayReport(String reportId) async {
+    final db = await database;
+    return await db.transaction((txn) async {
+      await txn.delete(
+        'MonitorBoardLocalRelayPacket',
+        where: 'reportId = ?',
+        whereArgs: [reportId],
+      );
+      return await txn.delete(
+        'MonitorBoardLocalRelayReport',
+        where: 'id = ?',
+        whereArgs: [reportId],
+      );
+    });
   }
 
   Future<int> markMonitorBoardLocalRelayPacketsSynced(

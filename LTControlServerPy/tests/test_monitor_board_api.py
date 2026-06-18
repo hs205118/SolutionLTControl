@@ -1,6 +1,6 @@
 """Regression tests for native monitor board API endpoints."""
 
-from tests.conftest import build_frame
+from tests.conftest import activate_device, build_frame, make_relay_body
 
 
 def _auth_header(token: str) -> dict:
@@ -17,6 +17,7 @@ class TestMonitorBoardApi:
             json={
                 'HardwareId': hardware_id,
                 'Name': 'History Device',
+                'ReportName': 'History Report',
                 'Packets': [{'PayloadHex': build_frame().hex()}],
             },
             headers=_auth_header(token),
@@ -85,6 +86,7 @@ class TestMonitorBoardApi:
             json={
                 'HardwareId': hardware_id,
                 'Name': 'Paged History Device',
+                'ReportName': 'Paged History Report',
                 'Packets': packets,
             },
             headers=_auth_header(token),
@@ -128,3 +130,111 @@ class TestMonitorBoardApi:
         assert response.is_json
         assert data.get('Success') is False
         assert data.get('Code') == 'Not Found'
+
+    def test_local_upload_without_report_name_is_discarded(self, auth_client):
+        client, token, _ = auth_client
+        hardware_id = 'MB-NO-REPORT-001'
+
+        response = client.post(
+            '/api/monitorBoard/uploadLocalRelayData',
+            json={
+                'HardwareId': hardware_id,
+                'Name': 'No Report Device',
+                'Packets': [{'PayloadHex': build_frame().hex()}],
+            },
+            headers=_auth_header(token),
+        )
+        data = response.get_json() or {}
+        assert response.status_code == 200
+        assert data.get('Success'), data
+        assert data['Data']['Accepted'] == 0
+
+    def test_report_list_and_detail_for_saved_local_measurement(self, auth_client):
+        client, token, _ = auth_client
+        hardware_id = 'MB-REPORT-001'
+
+        response = client.post(
+            '/api/monitorBoard/uploadLocalRelayData',
+            json={
+                'HardwareId': hardware_id,
+                'Name': 'Report Device',
+                'ReportName': 'Report A',
+                'Packets': [{'PayloadHex': build_frame().hex()}],
+            },
+            headers=_auth_header(token),
+        )
+        assert response.status_code == 200
+
+        snapshot = client.get('/api/monitorBoard/snapshot', headers=_auth_header(token)).get_json()
+        device = next(item for item in snapshot['Data']['Devices'] if item['HardwareId'] == hardware_id)
+
+        reports = client.get(
+            f"/api/monitorBoard/reports/{device['DeviceId']}",
+            headers=_auth_header(token),
+        )
+        report_data = reports.get_json() or {}
+        assert reports.status_code == 200
+        assert len(report_data['Data']) == 1
+        assert report_data['Data'][0]['ReportName'] == 'Report A'
+
+        session_id = report_data['Data'][0]['SessionId']
+        detail = client.get(
+            f'/api/monitorBoard/report/{session_id}',
+            headers=_auth_header(token),
+        )
+        detail_data = detail.get_json() or {}
+        assert detail.status_code == 200
+        assert detail_data['Total'] == 1
+
+    def test_relay_measurement_requires_running_session(self, auth_client):
+        client, token, _ = auth_client
+        hardware_id = 'MB-RELAY-SESSION-001'
+
+        bind = client.post(
+            '/api/monitorBoard/bindRelay',
+            json={'HardwareId': hardware_id, 'Name': 'Relay Session Device'},
+            headers=_auth_header(token),
+        )
+        assert bind.status_code == 200
+        snapshot = client.get('/api/monitorBoard/snapshot', headers=_auth_header(token)).get_json()
+        device = next(item for item in snapshot['Data']['Devices'] if item['HardwareId'] == hardware_id)
+        activate_device(client, token, device['BusinessDeviceId'])
+
+        frame = build_frame(integer_value=321)
+        discarded = client.post('/api/relayIngest/upload', json=make_relay_body(hardware_id, frame))
+        assert discarded.status_code == 200
+        assert discarded.get_json()['Success'] is True
+
+        history = client.get(
+            f"/api/monitorBoard/history/{device['DeviceId']}",
+            headers=_auth_header(token),
+        ).get_json()
+        assert history['Total'] == 0
+
+        started = client.post(
+            '/api/monitorBoard/measurement/start',
+            json={'DeviceId': device['DeviceId']},
+            headers=_auth_header(token),
+        )
+        session_id = started.get_json()['Data']['SessionId']
+        accepted = client.post('/api/relayIngest/upload', json=make_relay_body(hardware_id, build_frame(integer_value=322)))
+        assert accepted.status_code == 200
+
+        finished = client.post(
+            '/api/monitorBoard/measurement/finish',
+            json={'SessionId': session_id},
+            headers=_auth_header(token),
+        )
+        assert finished.status_code == 200
+        saved = client.post(
+            '/api/monitorBoard/measurement/save',
+            json={'SessionId': session_id, 'ReportName': 'Relay Report'},
+            headers=_auth_header(token),
+        )
+        assert saved.status_code == 200
+
+        detail = client.get(
+            f'/api/monitorBoard/report/{session_id}',
+            headers=_auth_header(token),
+        ).get_json()
+        assert detail['Total'] == 1

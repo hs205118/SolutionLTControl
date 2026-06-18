@@ -46,6 +46,7 @@ namespace LTBLL.Services
             public bool CanMeasure { get; set; }
             public bool CanDelete { get; set; }
             public MonitorActivationInfo? Activation { get; set; }
+            public MonitorMeasurementSessionItem? ActiveMeasurement { get; set; }
         }
 
         public class MonitorActivationInfo
@@ -61,6 +62,27 @@ namespace LTBLL.Services
             public List<MonitorDeviceItem> Devices { get; set; } = new();
             public string? ServerTime { get; set; }
             public bool IsAdmin { get; set; }
+        }
+
+        public class MonitorMeasurementSessionItem
+        {
+            public int SessionId { get; set; }
+            public string? SessionUid { get; set; }
+            public int DeviceId { get; set; }
+            public int UserId { get; set; }
+            public string? SourceType { get; set; }
+            public string? ReportName { get; set; }
+            public string? Status { get; set; }
+            public string? StartedAt { get; set; }
+            public string? PausedAt { get; set; }
+            public string? EndedAt { get; set; }
+            public string? SavedAt { get; set; }
+            public int PacketCount { get; set; }
+            public double? MinValue { get; set; }
+            public double? MaxValue { get; set; }
+            public double? AvgValue { get; set; }
+            public string? DeviceName { get; set; }
+            public string? HardwareId { get; set; }
         }
 
         public async Task<MonitorSnapshotData?> SnapshotAsync(string serverUrl, string token)
@@ -161,9 +183,10 @@ namespace LTBLL.Services
 
         // ── 导出 ──────────────────────────────────────────────────────
 
-        public string ExportUri(string serverUrl, string token, int deviceId, string? start = null, string? end = null)
+        public string ExportUri(string serverUrl, string token, int deviceId, int? sessionId = null, string? start = null, string? end = null)
         {
             var uri = $"{serverUrl.TrimEnd('/')}/api/monitorBoard/export/{deviceId}?token={Uri.EscapeDataString(token)}";
+            if (sessionId.HasValue) uri += $"&SessionId={sessionId.Value}";
             if (!string.IsNullOrWhiteSpace(start)) uri += $"&start={Uri.EscapeDataString(start)}";
             if (!string.IsNullOrWhiteSpace(end)) uri += $"&end={Uri.EscapeDataString(end)}";
             return uri;
@@ -260,6 +283,118 @@ namespace LTBLL.Services
             var text = await HttpJsonHelper.ReadTextAsync(resp);
             var data = HttpJsonHelper.DeserializeObject<CommonResponse>(text, "MonitorBoard.Unbind");
             return data?.Message ?? $"HTTP {(int)resp.StatusCode}";
+        }
+
+        // ── 测量会话与报告 ────────────────────────────────────────────
+
+        public async Task<MonitorMeasurementSessionItem?> ActiveMeasurementAsync(string serverUrl, string token, int deviceId)
+        {
+            var req = CreateAuthorizedRequest(HttpMethod.Get, serverUrl, $"/api/monitorBoard/measurement/active/{deviceId}", token);
+            var resp = await _httpClient.SendAsync(req);
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var jObj = HttpJsonHelper.ParseObject(text, "MonitorBoard.Measurement.Active");
+            if (!resp.IsSuccessStatusCode || jObj?["Success"]?.Value<bool>() != true) return null;
+            return jObj["Data"]?.ToObject<MonitorMeasurementSessionItem>();
+        }
+
+        public Task<MonitorMeasurementSessionItem?> StartMeasurementAsync(string serverUrl, string token, int deviceId)
+        {
+            return PostMeasurementActionAsync(serverUrl, token, "/api/monitorBoard/measurement/start", new { DeviceId = deviceId }, "Start");
+        }
+
+        public Task<MonitorMeasurementSessionItem?> PauseMeasurementAsync(string serverUrl, string token, int sessionId)
+        {
+            return PostMeasurementActionAsync(serverUrl, token, "/api/monitorBoard/measurement/pause", new { SessionId = sessionId }, "Pause");
+        }
+
+        public Task<MonitorMeasurementSessionItem?> ResumeMeasurementAsync(string serverUrl, string token, int sessionId)
+        {
+            return PostMeasurementActionAsync(serverUrl, token, "/api/monitorBoard/measurement/resume", new { SessionId = sessionId }, "Resume");
+        }
+
+        public Task<MonitorMeasurementSessionItem?> FinishMeasurementAsync(string serverUrl, string token, int sessionId)
+        {
+            return PostMeasurementActionAsync(serverUrl, token, "/api/monitorBoard/measurement/finish", new { SessionId = sessionId }, "Finish");
+        }
+
+        public async Task<MonitorMeasurementSessionItem?> SaveMeasurementAsync(string serverUrl, string token, int sessionId, string reportName)
+        {
+            return await PostMeasurementActionAsync(
+                serverUrl,
+                token,
+                "/api/monitorBoard/measurement/save",
+                new { SessionId = sessionId, ReportName = reportName },
+                "Save");
+        }
+
+        public async Task<string> DiscardMeasurementAsync(string serverUrl, string token, int sessionId)
+        {
+            var req = CreateAuthorizedRequest(HttpMethod.Post, serverUrl, "/api/monitorBoard/measurement/discard", token);
+            req.Content = new StringContent(JsonConvert.SerializeObject(new { SessionId = sessionId }), Encoding.UTF8, "application/json");
+            var resp = await _httpClient.SendAsync(req);
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var data = HttpJsonHelper.DeserializeObject<CommonResponse>(text, "MonitorBoard.Measurement.Discard");
+            return data?.Message ?? $"HTTP {(int)resp.StatusCode}";
+        }
+
+        public async Task<List<MonitorMeasurementSessionItem>> ReportsAsync(string serverUrl, string token, int deviceId)
+        {
+            var req = CreateAuthorizedRequest(HttpMethod.Get, serverUrl, $"/api/monitorBoard/reports/{deviceId}", token);
+            var resp = await _httpClient.SendAsync(req);
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var jObj = HttpJsonHelper.ParseObject(text, "MonitorBoard.Reports");
+            if (!resp.IsSuccessStatusCode || jObj?["Success"]?.Value<bool>() != true) return new();
+            return jObj["Data"]?.ToObject<List<MonitorMeasurementSessionItem>>() ?? new();
+        }
+
+        public async Task<MonitorHistoryResult?> ReportDetailAsync(string serverUrl, string token, int sessionId)
+        {
+            var req = CreateAuthorizedRequest(HttpMethod.Get, serverUrl, $"/api/monitorBoard/report/{sessionId}", token);
+            var resp = await _httpClient.SendAsync(req);
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var jObj = HttpJsonHelper.ParseObject(text, "MonitorBoard.ReportDetail");
+            if (!resp.IsSuccessStatusCode || jObj?["Success"]?.Value<bool>() != true) return null;
+            return new MonitorHistoryResult
+            {
+                Data = jObj["Data"]?.ToObject<List<MonitorHistoryItem>>() ?? new(),
+                ChartPoints = jObj["ChartPoints"]?.ToObject<List<MonitorHistoryItem>>() ?? new(),
+                Total = jObj["Total"]?.Value<int>() ?? 0,
+                DeviceName = jObj["DeviceName"]?.Value<string>(),
+                HardwareId = jObj["HardwareId"]?.Value<string>(),
+            };
+        }
+
+        public async Task<MonitorHistoryResult?> MeasurementDetailAsync(string serverUrl, string token, int sessionId)
+        {
+            var req = CreateAuthorizedRequest(HttpMethod.Get, serverUrl, $"/api/monitorBoard/measurement/detail/{sessionId}", token);
+            var resp = await _httpClient.SendAsync(req);
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var jObj = HttpJsonHelper.ParseObject(text, "MonitorBoard.MeasurementDetail");
+            if (!resp.IsSuccessStatusCode || jObj?["Success"]?.Value<bool>() != true) return null;
+            return new MonitorHistoryResult
+            {
+                Data = jObj["Data"]?.ToObject<List<MonitorHistoryItem>>() ?? new(),
+                ChartPoints = jObj["ChartPoints"]?.ToObject<List<MonitorHistoryItem>>() ?? new(),
+                Total = jObj["Total"]?.Value<int>() ?? 0,
+                DeviceName = jObj["DeviceName"]?.Value<string>(),
+                HardwareId = jObj["HardwareId"]?.Value<string>(),
+            };
+        }
+
+        private async Task<MonitorMeasurementSessionItem?> PostMeasurementActionAsync(
+            string serverUrl,
+            string token,
+            string path,
+            object payload,
+            string actionName)
+        {
+            var req = CreateAuthorizedRequest(HttpMethod.Post, serverUrl, path, token);
+            req.Content = new StringContent(JsonConvert.SerializeObject(payload), Encoding.UTF8, "application/json");
+            var resp = await _httpClient.SendAsync(req);
+            var text = await HttpJsonHelper.ReadTextAsync(resp);
+            var jObj = HttpJsonHelper.ParseObject(text, $"MonitorBoard.Measurement.{actionName}");
+            if (!resp.IsSuccessStatusCode || jObj?["Success"]?.Value<bool>() != true) return null;
+            return jObj["Data"]?.ToObject<MonitorMeasurementSessionItem>();
         }
 
         // ── 辅助方法 ──────────────────────────────────────────────────

@@ -264,16 +264,35 @@
       </div>
       <div class="modal-body p-0">
         <ul class="nav nav-tabs px-3 pt-2" id="detailTabs">
-          <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tabLive"><i class="bi bi-broadcast me-1"></i>实时数据</a></li>
-          <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabChart"><i class="bi bi-graph-up me-1"></i>历史曲线</a></li>
+          <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tabReports"><i class="bi bi-files me-1"></i>测量报告</a></li>
+          <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabLive"><i class="bi bi-broadcast me-1"></i>测量详情</a></li>
+          <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabChart"><i class="bi bi-graph-up me-1"></i>曲线图</a></li>
           <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabHistory"><i class="bi bi-table me-1"></i>历史记录</a></li>
           <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabActivation"><i class="bi bi-key me-1"></i>激活记录</a></li>
         </ul>
         <div class="tab-content px-3 py-3">
-          <div class="tab-pane fade show active" id="tabLive">
+          <div class="tab-pane fade show active" id="tabReports">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <div class="text-muted small">点击报告查看详情；测量过程中可查看当前测量详情。</div>
+              <button class="btn btn-sm btn-outline-primary" id="btnCurrentMeasurementDetail" onclick="openCurrentMeasurementDetail()" style="display:none;">
+                <i class="bi bi-activity me-1"></i>当前测量详情
+              </button>
+            </div>
+            <div class="table-responsive" style="max-height:360px; overflow-y:auto;">
+              <table class="table table-sm table-hover mb-0">
+                <thead class="table-light sticky-top">
+                  <tr><th>报告名称</th><th>保存时间</th><th>记录数</th><th>最大值</th><th>最小值</th><th>平均值</th><th>操作</th></tr>
+                </thead>
+                <tbody id="reportTableBody">
+                  <tr><td colspan="7" class="text-center text-muted py-3">加载中...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="tab-pane fade" id="tabLive">
             <div class="row g-3 align-items-center">
               <div class="col-md-5 text-center">
-                <div class="text-muted small mb-1">当前数值</div>
+                <div class="text-muted small mb-1" id="detailValueLabel">当前/最新数值</div>
                 <div id="liveValue" class="text-secondary">--</div>
                 <div class="text-muted small mt-1" id="liveTime">--</div>
               </div>
@@ -284,6 +303,9 @@
                   <tr><td class="text-muted">业务ID</td><td><code id="dlBizId">--</code></td></tr>
                   <tr><td class="text-muted">类型</td><td id="dlType">--</td></tr>
                   <tr><td class="text-muted">总包数</td><td id="dlPackets">--</td></tr>
+                  <tr><td class="text-muted">最大值</td><td id="dlMaxValue">--</td></tr>
+                  <tr><td class="text-muted">最小值</td><td id="dlMinValue">--</td></tr>
+                  <tr><td class="text-muted">平均值</td><td id="dlAvgValue">--</td></tr>
                   {% if current_user.is_admin %}<tr><td class="text-muted">绑定账户</td><td id="dlUser">--</td></tr>{% endif %}
                 </table>
               </div>
@@ -518,8 +540,27 @@
         ? '<span class="badge bg-success">已激活 ' + days + '天</span>'
         : '<span class="badge bg-warning text-dark">未激活</span>';
       const checked = selectedDevices.has(dev.deviceId) ? ' checked' : '';
+      const measurement = dev.activeMeasurement || {};
+      const mStatus = measurement.Status || 'idle';
+      const mId = measurement.SessionId || 0;
+      let measureActions = '';
+      if (dev.sourceType === 'relay' && (dev.canMeasure || dev.isOwner || isAdmin)) {
+        if (mStatus === 'idle') {
+          measureActions = '<button class="btn btn-sm btn-outline-success me-1" onclick="event.stopPropagation();startMeasurement(' + dev.deviceId + ')"><i class="bi bi-play"></i> 开始测量</button>';
+        } else if (mStatus === 'running') {
+          measureActions = '<button class="btn btn-sm btn-outline-warning me-1" onclick="event.stopPropagation();measurementAction(\'pause\',' + mId + ')"><i class="bi bi-pause"></i> 暂停</button>'
+            + '<button class="btn btn-sm btn-outline-dark me-1" onclick="event.stopPropagation();finishMeasurement(' + mId + ')"><i class="bi bi-stop-circle"></i> 结束</button>';
+        } else if (mStatus === 'paused') {
+          measureActions = '<button class="btn btn-sm btn-outline-success me-1" onclick="event.stopPropagation();measurementAction(\'resume\',' + mId + ')"><i class="bi bi-play"></i> 继续</button>'
+            + '<button class="btn btn-sm btn-outline-dark me-1" onclick="event.stopPropagation();finishMeasurement(' + mId + ')"><i class="bi bi-stop-circle"></i> 结束</button>';
+        } else if (mStatus === 'ended') {
+          measureActions = '<button class="btn btn-sm btn-outline-primary me-1" onclick="event.stopPropagation();saveOrDiscardMeasurement(' + mId + ')"><i class="bi bi-save"></i> 保存/放弃</button>';
+        }
+      }
       const ownerActions = dev.isOwner || isAdmin
-        ? '<button class="btn btn-sm btn-outline-primary me-1" onclick="event.stopPropagation();openActivateModal(decodeURIComponent(\'' + devJson + '\'))"><i class="bi bi-key"></i> 激活</button>'
+        ? measureActions
+          + '<button class="btn btn-sm btn-outline-primary me-1" onclick="event.stopPropagation();openActivateModal(decodeURIComponent(\'' + devJson + '\'))"><i class="bi bi-key"></i> 激活</button>'
+          + '<button class="btn btn-sm btn-outline-dark me-1" onclick="event.stopPropagation();openActivationRecordsOnly(decodeURIComponent(\'' + devJson + '\'))"><i class="bi bi-clock-history"></i> 激活记录</button>'
           + '<button class="btn btn-sm btn-outline-secondary me-1" onclick="event.stopPropagation();openShareModal([' + dev.deviceId + '], \'' + escAttr(dev.name) + '\')"><i class="bi bi-share"></i> 共享</button>'
           + (isAdmin ? '<button class="btn btn-sm btn-outline-info me-1" onclick="event.stopPropagation();openMigrateModal(decodeURIComponent(\'' + devJson + '\'))"><i class="bi bi-arrow-left-right"></i> 迁移</button>' : '')
           + '<button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation();openUnbindModal(' + dev.bindingId + ', \'' + escAttr(dev.name) + '\')"><i class="bi bi-x-circle"></i> 解绑</button>'
@@ -635,6 +676,11 @@
   // 修改时间：2026-05-31  修改原因：修复注释误吞变量声明，避免严格模式下访问未声明变量
   let currentDeviceId = null;
   let currentBindingId = null;
+  let currentActiveSessionId = null;
+  let currentSelectedSessionId = null;
+  let currentSelectedSessionSaved = false;
+  let currentDetailRows = [];
+  let currentDetailPoints = [];
   let liveEs = null;
   let myChart = null;
   let histPage = 1;
@@ -646,6 +692,11 @@
     const dev = typeof devJsonOrStr === 'string' ? JSON.parse(devJsonOrStr) : devJsonOrStr;
     currentDeviceId = dev.deviceId;
     currentBindingId = dev.bindingId;
+    currentActiveSessionId = dev.activeMeasurement ? dev.activeMeasurement.SessionId : null;
+    currentSelectedSessionId = null;
+    currentSelectedSessionSaved = false;
+    currentDetailRows = [];
+    currentDetailPoints = [];
     chartLoaded = false;
     activationLoaded = false;
     histPage = 1;
@@ -661,10 +712,21 @@
       : '--';
     {% endif %}
     setLiveValue(dev.showValue, dev.isOnline, dev.lastDataTime, dev.totalPackets);
+    document.getElementById('btnCurrentMeasurementDetail').style.display = currentActiveSessionId ? '' : 'none';
+    loadReports();
+    bootstrap.Tab.getOrCreateInstance(document.querySelector('a[href="#tabReports"]')).show();
     const btnUnbind = document.getElementById('btnUnbind');
     btnUnbind.style.display = (dev.isOwner || isAdmin) ? '' : 'none';
     startLiveSse();
     bootstrap.Modal.getOrCreateInstance(document.getElementById('detailModal')).show();
+  };
+
+  window.openActivationRecordsOnly = function(devJsonOrStr) {
+    openDetail(devJsonOrStr);
+    setTimeout(function() {
+      bootstrap.Tab.getOrCreateInstance(document.querySelector('a[href="#tabActivation"]')).show();
+      loadActivationRecords();
+    }, 100);
   };
 
   document.getElementById('detailModal').addEventListener('hidden.bs.modal', function() {
@@ -704,6 +766,95 @@
     if (liveEs) { liveEs.close(); liveEs = null; }
   }
 
+  window.loadReports = function() {
+    if (!currentDeviceId) return;
+    const tb = document.getElementById('reportTableBody');
+    tb.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">加载中...</td></tr>';
+    fetch('/api/admin/monitor_reports/' + currentDeviceId)
+      .then(r => r.json())
+      .then(json => {
+        if (!json.flag) {
+          tb.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-3">' + esc(json.msg || '加载失败') + '</td></tr>';
+          return;
+        }
+        const rows = json.data || [];
+        if (!rows.length) {
+          tb.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">暂无已保存测量报告</td></tr>';
+          return;
+        }
+        tb.innerHTML = rows.map(r =>
+          '<tr>'
+          + '<td>' + esc(r.ReportName || '-') + '</td>'
+          + '<td>' + fmt(r.SavedAt) + '</td>'
+          + '<td>' + esc(String(r.PacketCount || 0)) + '</td>'
+          + '<td>' + esc(String(r.MaxValue ?? '-')) + '</td>'
+          + '<td>' + esc(String(r.MinValue ?? '-')) + '</td>'
+          + '<td>' + esc(String(r.AvgValue ?? '-')) + '</td>'
+          + '<td><button class="btn btn-sm btn-outline-primary me-1" onclick="openSessionDetail(' + r.SessionId + ', true)">详情</button>'
+          + '<a class="btn btn-sm btn-outline-success" href="/api/admin/monitor_report_export/' + r.SessionId + '">下载</a></td>'
+          + '</tr>'
+        ).join('');
+      });
+  };
+
+  window.openCurrentMeasurementDetail = function() {
+    if (!currentActiveSessionId) return;
+    openSessionDetail(currentActiveSessionId, false);
+  };
+
+  window.openSessionDetail = function(sessionId, saved) {
+    fetch('/api/admin/monitor_session_detail/' + sessionId)
+      .then(r => r.json())
+      .then(json => {
+        if (!json.flag) { alert(json.msg || '加载失败'); return; }
+        currentSelectedSessionId = sessionId;
+        currentSelectedSessionSaved = !!saved;
+        currentDetailRows = json.data || [];
+        currentDetailPoints = json.chartPoints || [];
+        const rep = json.report || {};
+        document.getElementById('detailValueLabel').textContent = saved ? '报告最新数值' : '当前测量最新数值';
+        document.getElementById('dlPackets').textContent = rep.PacketCount || json.total || 0;
+        document.getElementById('dlMaxValue').textContent = rep.MaxValue ?? '--';
+        document.getElementById('dlMinValue').textContent = rep.MinValue ?? '--';
+        document.getElementById('dlAvgValue').textContent = rep.AvgValue ?? '--';
+        const latest = currentDetailPoints.length ? currentDetailPoints[currentDetailPoints.length - 1] : null;
+        if (latest) setLiveValue(latest.ShowValue, true, latest.TimeIso, rep.PacketCount || json.total || 0);
+        renderHistoryRows(1);
+        drawChart(currentDetailPoints);
+        document.getElementById('chartInfo').textContent = '共 ' + (json.total || 0) + ' 条，图表显示 ' + currentDetailPoints.length + ' 条';
+        bootstrap.Tab.getOrCreateInstance(document.querySelector('a[href="#tabLive"]')).show();
+      });
+  };
+
+  function renderHistoryRows(page) {
+    const perPage = 50;
+    const start = (page - 1) * perPage;
+    const rows = currentDetailRows.slice(start, start + perPage);
+    document.getElementById('histTotal').textContent = currentDetailRows.length;
+    const tb = document.getElementById('histTableBody');
+    if (!rows.length) {
+      tb.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">无数据</td></tr>';
+    } else {
+      tb.innerHTML = rows.map((r,i) =>
+        '<tr><td class="text-muted">' + (start+i+1) + '</td>'
+        + '<td>' + esc(r.Time || r.time || '') + '</td>'
+        + '<td><strong>' + esc(String(r.ShowValue || r.showValue || '-')) + '</strong></td>'
+        + '<td class="text-muted">' + (r.Value ?? r.value ?? '-') + '</td>'
+        + '<td class="text-muted">' + (r.DeviceCode ?? r.deviceCode ?? '-') + '</td>'
+        + '<td class="text-muted">' + (r.UnitCode ?? r.unitCode ?? '-') + '</td></tr>'
+      ).join('');
+    }
+    const pages = Math.ceil(currentDetailRows.length / perPage);
+    const ul = document.getElementById('histPagination');
+    if (pages <= 1) { ul.innerHTML=''; return; }
+    let h = '<li class="page-item ' + (page<=1?'disabled':'') + '"><a class="page-link" href="#" onclick="renderHistoryRows(' + (page-1) + ');return false;">&laquo;</a></li>';
+    const s=Math.max(1,page-2), e=Math.min(pages,page+2);
+    for(let p=s;p<=e;p++) h += '<li class="page-item ' + (p===page?'active':'') + '"><a class="page-link" href="#" onclick="renderHistoryRows(' + p + ');return false;">' + p + '</a></li>';
+    h += '<li class="page-item ' + (page>=pages?'disabled':'') + '"><a class="page-link" href="#" onclick="renderHistoryRows(' + (page+1) + ');return false;">&raquo;</a></li>';
+    ul.innerHTML = h;
+  }
+  window.renderHistoryRows = renderHistoryRows;
+
   // Chart
   function setChartRange(days) {
     document.getElementById('chartStart').value = new Date(Date.now()-days*86400000).toISOString().slice(0,10);
@@ -714,6 +865,11 @@
 
   window.loadChart = function() {
     if (!currentDeviceId) return;
+    if (currentSelectedSessionId) {
+      drawChart(currentDetailPoints);
+      document.getElementById('chartInfo').textContent = '共 ' + currentDetailRows.length + ' 条，图表显示 ' + currentDetailPoints.length + ' 条';
+      return;
+    }
     const params = new URLSearchParams({
       start: document.getElementById('chartStart').value,
       end:   document.getElementById('chartEnd').value,
@@ -736,11 +892,11 @@
       type: 'line',
       data: {
         labels: pts.map(p => {
-          const d = new Date(p.timeIso);
+          const d = new Date(p.TimeIso || p.timeIso);
           return d.toLocaleDateString('zh-CN') + ' ' + d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
         }),
         datasets: [{
-          label: '数值', data: pts.map(p => p.value),
+          label: '数值', data: pts.map(p => p.Value ?? p.value),
           borderColor: '#4f7ef8', backgroundColor: 'rgba(79,126,248,.1)',
           borderWidth: 1.5, pointRadius: pts.length > 200 ? 0 : 3,
           tension: 0.3, fill: true,
@@ -776,6 +932,10 @@
 
   window.loadHistory = function(page) {
     if (!currentDeviceId) return;
+    if (currentSelectedSessionId) {
+      renderHistoryRows(page || 1);
+      return;
+    }
     histPage = page;
     const params = new URLSearchParams({
       start: document.getElementById('histStart').value,
@@ -811,6 +971,10 @@
   };
 
   window.exportData = function() {
+    if (currentSelectedSessionId && currentSelectedSessionSaved) {
+      window.location.href = '/api/admin/monitor_report_export/' + currentSelectedSessionId;
+      return;
+    }
     if (!currentDeviceId) return;
     const params = new URLSearchParams({
       start: document.getElementById('histStart').value,
@@ -859,6 +1023,51 @@
   }
 
   // ─── Device operations merged into monitor board ─────────────────────────
+  window.startMeasurement = function(deviceId) {
+    apiPost('/api/admin/monitor_measurement/start', { DeviceId: deviceId })
+      .then(r => {
+        if (!r.flag) { alert(r.msg || '启动失败'); return; }
+        doFetch();
+      });
+  };
+
+  window.measurementAction = function(action, sessionId) {
+    apiPost('/api/admin/monitor_measurement/' + action, { SessionId: sessionId })
+      .then(r => {
+        if (!r.flag) { alert(r.msg || '操作失败'); return; }
+        doFetch();
+      });
+  };
+
+  window.finishMeasurement = function(sessionId) {
+    apiPost('/api/admin/monitor_measurement/finish', { SessionId: sessionId })
+      .then(r => {
+        if (!r.flag) { alert(r.msg || '结束失败'); return; }
+        doFetch();
+        saveOrDiscardMeasurement(sessionId);
+      });
+  };
+
+  window.saveOrDiscardMeasurement = function(sessionId) {
+    const name = prompt('请输入报告名称；留空并确认下一步可放弃保存。', '');
+    if (name && name.trim()) {
+      apiPost('/api/admin/monitor_measurement/save', {
+        SessionId: sessionId,
+        ReportName: name.trim()
+      }).then(r => {
+        if (!r.flag) { alert(r.msg || '保存失败'); return; }
+        doFetch();
+      });
+      return;
+    }
+    if (!confirm('确认不保存将丢失这次测量的数据，是否放弃保存？')) return;
+    apiPost('/api/admin/monitor_measurement/discard', { SessionId: sessionId })
+      .then(r => {
+        if (!r.flag) { alert(r.msg || '放弃失败'); return; }
+        doFetch();
+      });
+  };
+
   window.openBindNewModal = function() {
     document.getElementById('bindNewHwId').value = '';
     document.getElementById('bindNewName').value = '';
