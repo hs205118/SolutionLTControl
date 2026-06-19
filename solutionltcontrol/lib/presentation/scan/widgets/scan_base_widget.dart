@@ -541,7 +541,8 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       // 数据接收控制按钮
       if (recvStatus == CommDataRecvStatus.waitStart)
         _buildCompactButton(
-          onPressed: hasActiveOperation ? null : () => _startReceivingData(device),
+          onPressed:
+              hasActiveOperation ? null : () => _startReceivingData(device),
           backgroundColor: Colors.green,
           icon: Icons.play_arrow,
           label: lang.translate('action.start_receiving'),
@@ -549,7 +550,8 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
         )
       else if (recvStatus == CommDataRecvStatus.recving)
         _buildCompactButton(
-          onPressed: hasActiveOperation ? null : () => _pauseReceivingData(device),
+          onPressed:
+              hasActiveOperation ? null : () => _pauseReceivingData(device),
           backgroundColor: Colors.orange,
           icon: Icons.pause,
           label: lang.translate('action.pause_receiving'),
@@ -557,7 +559,8 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
         )
       else if (recvStatus == CommDataRecvStatus.stopped)
         _buildCompactButton(
-          onPressed: hasActiveOperation ? null : () => _resumeReceivingData(device),
+          onPressed:
+              hasActiveOperation ? null : () => _resumeReceivingData(device),
           backgroundColor: Colors.blue,
           icon: Icons.play_arrow,
           label: lang.translate('action.resume_receiving'),
@@ -577,7 +580,8 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
       // 断开连接按钮
       _buildCompactButton(
-        onPressed: hasActiveOperation ? null : () => _showDisconnectDialog(device),
+        onPressed:
+            hasActiveOperation ? null : () => _showDisconnectDialog(device),
         backgroundColor: Colors.red,
         icon: Icons.link_off,
         label: lang.translate('scan.disconnect'),
@@ -1010,12 +1014,14 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
 
   /// 新增：更新全局的设备连接状态
   void _updateConnectionStatusProvider() {
-    // 检查是否存在任何“活动”连接（已连接或可重连的远程断开）
-    final hasActiveConnections = getConnectedDevicesQty() > 0;
-    // 从 context 中读取 Provider 并更新状态
-    context
-        .read<RunningSectionProvider>()
-        .setHasConnectedDevices(hasActiveConnections);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // 检查是否存在任何“活动”连接（已连接或可重连的远程断开）
+      final hasActiveConnections = getConnectedDevicesQty() > 0;
+      context
+          .read<RunningSectionProvider>()
+          .setHasConnectedDevices(hasActiveConnections);
+    });
   }
 
   @protected

@@ -967,6 +967,7 @@
     "mb.local.reconnect": "重新连接",
     "mb.local.pause_receiving": "暂停接收",
     "mb.local.start_receiving": "开始接收",
+    "mb.local.finish_receiving_before_disconnect": "请先点击“结束”完成当前接收后，再断开连接",
     "mb.local.connect_collect_device": "连接采集设备",
     "mb.local.collect_device": "采集设备: {name}",
     "mb.local.config_operations": "配置操作",

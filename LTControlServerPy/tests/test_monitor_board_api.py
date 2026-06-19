@@ -7,10 +7,24 @@ def _auth_header(token: str) -> dict:
     return {'Authorization': f'Bearer {token}'}
 
 
+def _upsert_and_activate_local(client, token: str, hardware_id: str, name: str) -> dict:
+    response = client.post(
+        '/api/monitorBoard/upsertLocalRelay',
+        json={'HardwareId': hardware_id, 'Name': name},
+        headers=_auth_header(token),
+    )
+    data = response.get_json() or {}
+    assert response.status_code == 200
+    assert data.get('Success'), data
+    activate_device(client, token, data['Data']['BusinessDeviceId'])
+    return data['Data']
+
+
 class TestMonitorBoardApi:
     def test_history_returns_json_with_chart_points(self, auth_client):
         client, token, _ = auth_client
         hardware_id = 'MB-HIST-001'
+        _upsert_and_activate_local(client, token, hardware_id, 'History Device')
 
         response = client.post(
             '/api/monitorBoard/uploadLocalRelayData',
@@ -73,9 +87,76 @@ class TestMonitorBoardApi:
         assert history['Data'] == []
         assert history['ChartPoints'] == []
 
+    def test_unbind_clears_saved_sessions_before_rebind(self, auth_client):
+        client, token, _ = auth_client
+        hardware_id = 'MB-UNBIND-SESSION-001'
+
+        created = client.post(
+            '/api/monitorBoard/upsertLocalRelay',
+            json={'HardwareId': hardware_id, 'Name': 'Unbind Session Device'},
+            headers=_auth_header(token),
+        )
+        created_data = created.get_json() or {}
+        assert created.status_code == 200
+        assert created_data.get('Success'), created_data
+        device_id = created_data['Data']['DeviceId']
+        business_device_id = created_data['Data']['BusinessDeviceId']
+        activate_device(client, token, business_device_id)
+
+        uploaded = client.post(
+            '/api/monitorBoard/uploadLocalRelayData',
+            json={
+                'HardwareId': hardware_id,
+                'Name': 'Unbind Session Device',
+                'ReportName': 'Report Before Unbind',
+                'Packets': [{'PayloadHex': build_frame().hex()}],
+            },
+            headers=_auth_header(token),
+        )
+        uploaded_data = uploaded.get_json() or {}
+        assert uploaded.status_code == 200
+        assert uploaded_data.get('Success'), uploaded_data
+
+        before = client.get(
+            f'/api/monitorBoard/reports/{device_id}',
+            headers=_auth_header(token),
+        )
+        before_data = before.get_json() or {}
+        assert before.status_code == 200
+        assert before_data['Total'] == 1
+
+        snapshot = client.get('/api/monitorBoard/snapshot', headers=_auth_header(token)).get_json()
+        device = next(item for item in snapshot['Data']['Devices'] if item['HardwareId'] == hardware_id)
+        unbound = client.post(
+            f"/api/monitorBoard/unbind/{device['BindingId']}",
+            headers=_auth_header(token),
+        )
+        unbound_data = unbound.get_json() or {}
+        assert unbound.status_code == 200
+        assert unbound_data.get('Success'), unbound_data
+
+        rebound = client.post(
+            '/api/monitorBoard/upsertLocalRelay',
+            json={'HardwareId': hardware_id, 'Name': 'Unbind Session Device'},
+            headers=_auth_header(token),
+        )
+        rebound_data = rebound.get_json() or {}
+        assert rebound.status_code == 200
+        assert rebound_data.get('Success'), rebound_data
+        assert rebound_data['Data']['DeviceId'] == device_id
+
+        after = client.get(
+            f'/api/monitorBoard/reports/{device_id}',
+            headers=_auth_header(token),
+        )
+        after_data = after.get_json() or {}
+        assert after.status_code == 200
+        assert after_data['Total'] == 0
+
     def test_history_supports_offset_limit_for_lazy_table(self, auth_client):
         client, token, _ = auth_client
         hardware_id = 'MB-HIST-PAGED-001'
+        _upsert_and_activate_local(client, token, hardware_id, 'Paged History Device')
         packets = [
             {'PayloadHex': build_frame(integer_value=100 + i).hex()}
             for i in range(75)
@@ -152,6 +233,7 @@ class TestMonitorBoardApi:
     def test_report_list_and_detail_for_saved_local_measurement(self, auth_client):
         client, token, _ = auth_client
         hardware_id = 'MB-REPORT-001'
+        _upsert_and_activate_local(client, token, hardware_id, 'Report Device')
 
         response = client.post(
             '/api/monitorBoard/uploadLocalRelayData',

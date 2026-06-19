@@ -1023,6 +1023,7 @@ def unbind(binding_id):
     binding.update_date_time = now
     RelayIngressRecord.query.filter_by(device_id=binding.device_id, is_deleted=False).update({'is_deleted': True, 'update_date_time': now}, synchronize_session=False)
     MeasurementData.query.filter_by(device_id=binding.device_id, is_deleted=False).update({'is_deleted': True, 'update_date_time': now}, synchronize_session=False)
+    MonitorMeasurementSession.query.filter_by(device_id=binding.device_id, is_deleted=False).update({'is_deleted': True, 'update_date_time': now}, synchronize_session=False)
     DeviceStreamMeta.query.filter_by(device_id=binding.device_id, is_deleted=False).update({'total_packets': 0, 'last_data_time': None, 'first_data_time': None, 'update_date_time': now}, synchronize_session=False)
     device = db.session.get(Device, binding.device_id)
     if device:
