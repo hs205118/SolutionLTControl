@@ -102,8 +102,8 @@ mixin MonitorBoardLocalRelayDaoMixin on DatabaseBase
     final rows = await db.query(
       'MonitorBoardLocalRelayPacket',
       columns: ['rawPayloadHex'],
-      where: 'reportId = ?',
-      whereArgs: [reportId],
+      where: 'reportId = ? AND syncStatus = ?',
+      whereArgs: [reportId, 'pending'],
       orderBy: 'measuredAt ASC',
     );
     return rows
@@ -145,6 +145,16 @@ mixin MonitorBoardLocalRelayDaoMixin on DatabaseBase
     );
   }
 
+  Future<int> markMonitorBoardLocalRelayReportLocal(String reportId) async {
+    final db = await database;
+    return await db.update(
+      'MonitorBoardLocalRelayReport',
+      {'syncStatus': 'local', 'lastError': null},
+      where: 'id = ?',
+      whereArgs: [reportId],
+    );
+  }
+
   Future<int> markMonitorBoardLocalRelayReportFailed(
     String reportId,
     String error,
@@ -171,6 +181,25 @@ mixin MonitorBoardLocalRelayDaoMixin on DatabaseBase
     );
   }
 
+  Future<int> markMonitorBoardLocalRelayReportPacketsForSync(
+    String reportId,
+  ) async {
+    final db = await database;
+    return await db.rawUpdate(
+      '''
+      UPDATE MonitorBoardLocalRelayPacket
+      SET syncStatus = CASE
+            WHEN syncStatus = 'draft_pending' THEN 'pending'
+            ELSE 'local'
+          END,
+          lastError = NULL
+      WHERE reportId = ?
+        AND syncStatus IN ('draft_pending', 'draft_local', 'draft')
+      ''',
+      [reportId],
+    );
+  }
+
   Future<int> assignMonitorBoardLocalRelayDraftPacketsToReport(
     String configId,
     String reportId,
@@ -180,8 +209,8 @@ mixin MonitorBoardLocalRelayDaoMixin on DatabaseBase
       'MonitorBoardLocalRelayPacket',
       {'reportId': reportId},
       where:
-          "configId = ? AND syncStatus = ? AND (reportId IS NULL OR reportId = '')",
-      whereArgs: [configId, 'draft'],
+          "configId = ? AND syncStatus IN (?, ?, ?) AND (reportId IS NULL OR reportId = '')",
+      whereArgs: [configId, 'draft', 'draft_pending', 'draft_local'],
     );
   }
 

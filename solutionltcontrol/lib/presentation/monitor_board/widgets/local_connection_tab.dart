@@ -101,12 +101,20 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     _LocalRelayPacket packet,
   ) async {
     try {
+      final user = context.read<UserProvider>();
+      final userConfigProvider = context.read<UserConfigProvider>();
+      bool globalSyncEnabled = _globalSyncEnabled;
+      try {
+        globalSyncEnabled = await userConfigProvider.getSyncData();
+      } catch (_) {}
+      final shouldSyncAtCapture =
+          user.isLoggedIn && config.syncToServer && globalSyncEnabled;
       await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
       await _database.insertMonitorBoardLocalRelayPacket(
         packet.toDbMap(
           config.id,
           reportId: config.activeReportId,
-          syncStatus: 'draft',
+          syncStatus: shouldSyncAtCapture ? 'draft_pending' : 'draft_local',
         ),
       );
     } catch (e) {
@@ -157,7 +165,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       final packets =
           await _database.getMonitorBoardLocalRelayReportPayloads(reportId);
       final batch = packets.take(_syncBatchSize).toList();
-      if (reportId.isEmpty || batch.isEmpty) continue;
+      if (reportId.isEmpty) continue;
+      if (batch.isEmpty) {
+        await _database.markMonitorBoardLocalRelayReportLocal(reportId);
+        continue;
+      }
       // 标记同步中
       if (mounted) setState(() => config.syncing = true);
       try {
@@ -687,7 +699,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     if (config.syncToServer) {
       final synced = await _syncLocalDeviceInfoIfNeeded(config, force: true);
       if (synced) {
-        _snack('设备配置已同步，请到服务端连接先激活设备后同步数据');
+        _snack('配置已同步，请到服务器激活');
       } else {
         _snack(config.syncBlockedReason ??
             lang
@@ -771,7 +783,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       final synced =
           await _syncLocalDeviceInfoIfNeeded(config, name: name, force: true);
       if (synced) {
-        _snack('设备配置已同步，请到服务端连接先激活设备后同步数据');
+        _snack('配置已同步，请到服务器激活');
       } else {
         config.name = oldName;
         config.syncToServer = oldSyncToServer;
@@ -1093,17 +1105,26 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       'lastError': null,
       'createdAt': DateTime.now().toIso8601String(),
     });
-    await _database.markMonitorBoardLocalRelayReportPacketsStatus(
-      reportId,
-      syncStatus,
-    );
     if (shouldSyncToServer) {
+      await _database.markMonitorBoardLocalRelayReportPacketsForSync(reportId);
+    } else {
+      await _database.markMonitorBoardLocalRelayReportPacketsStatus(
+        reportId,
+        syncStatus,
+      );
+    }
+    if (shouldSyncToServer) {
+      final pendingPayloads =
+          await _database.getMonitorBoardLocalRelayReportPayloads(reportId);
+      if (pendingPayloads.isEmpty) {
+        await _database.markMonitorBoardLocalRelayReportLocal(reportId);
+      }
       config.pendingPayloadHex
         ..clear()
-        ..addAll(await _database.getMonitorBoardLocalRelayReportPayloads(
-          reportId,
-        ));
-      unawaited(_flushSync());
+        ..addAll(pendingPayloads);
+      if (pendingPayloads.isNotEmpty) {
+        unawaited(_flushSync());
+      }
     }
     setState(() => config.resetMeasurement());
     await _saveConfigs();
@@ -1421,18 +1442,25 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
       'lastError': null,
       'createdAt': DateTime.now().toIso8601String(),
     });
-    await _database.markMonitorBoardLocalRelayReportPacketsStatus(
-      reportId,
-      syncStatus,
-    );
     if (shouldSyncToServer) {
+      await _database.markMonitorBoardLocalRelayReportPacketsForSync(reportId);
+    } else {
+      await _database.markMonitorBoardLocalRelayReportPacketsStatus(
+        reportId,
+        syncStatus,
+      );
+    }
+    if (shouldSyncToServer) {
+      final pendingPayloads =
+          await _database.getMonitorBoardLocalRelayReportPayloads(reportId);
+      if (pendingPayloads.isEmpty) {
+        await _database.markMonitorBoardLocalRelayReportLocal(reportId);
+      }
       config.pendingPayloadHex
         ..clear()
-        ..addAll(await _database.getMonitorBoardLocalRelayReportPayloads(
-          reportId,
-        ));
+        ..addAll(pendingPayloads);
       if (!config.serverActivated && mounted) {
-        setState(() => _syncError = '设备配置已同步，请到服务端连接先激活设备后同步数据');
+        setState(() => _syncError = '配置已同步，请到服务器激活');
       }
     }
     if (mounted) setState(() => config.resetMeasurement());
@@ -2366,7 +2394,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
             SizedBox(width: 8),
             Flexible(
               child: Text(
-                '设备配置已同步，请到服务端连接先激活设备后同步数据',
+                '配置已同步，请到服务器激活',
                 style: TextStyle(color: Colors.orange, fontSize: 12),
                 overflow: TextOverflow.ellipsis,
               ),
