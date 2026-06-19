@@ -9,7 +9,7 @@ import 'package:solutionltcontrol/presentation/monitor_board/widgets/server_nati
 import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
 import 'package:solutionltcontrol/services/database/app_database.dart';
 
-enum _BoardReportSource { all, local, server }
+enum _BoardReportSource { local, server }
 
 class MonitorBoardReportWidget extends StatefulWidget {
   const MonitorBoardReportWidget({super.key});
@@ -26,7 +26,7 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
   bool _filtersExpanded = false;
   bool _loading = false;
   String? _error;
-  _BoardReportSource _source = _BoardReportSource.all;
+  _BoardReportSource _source = _BoardReportSource.local;
   List<_BoardReportItem> _items = const [];
 
   AppDatabase get _database => GetIt.I<AppDatabase>();
@@ -50,10 +50,10 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
     setState(() => _loading = true);
     try {
       final results = <_BoardReportItem>[];
-      if (_source != _BoardReportSource.server) {
+      if (_source == _BoardReportSource.local) {
         results.addAll(await _loadLocalReports());
       }
-      if (_source != _BoardReportSource.local) {
+      if (_source == _BoardReportSource.server) {
         results.addAll(await _loadServerReports());
       }
       results.sort((a, b) {
@@ -68,7 +68,10 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() {
+        _items = const [];
+        _error = e.toString().replaceFirst('Exception: ', '');
+      });
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -114,18 +117,16 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
 
   Future<List<_BoardReportItem>> _loadServerReports() async {
     final user = context.read<UserProvider>();
-    final syncEnabled = await context.read<UserConfigProvider>().getSyncData();
-    if (!syncEnabled) {
-      if (_source == _BoardReportSource.server) {
-        throw Exception('请先在个人中心启用数据同步后再查询服务器看板报告');
-      }
-      return const [];
-    }
+    final config = context.read<UserConfigProvider>();
     if (!user.isLoggedIn || (user.token ?? '').isEmpty) {
-      if (_source == _BoardReportSource.server) {
-        throw Exception('请先登录后再查询服务器看板报告');
-      }
-      return const [];
+      throw Exception('请先登录后再查询服务器看板报告');
+    }
+    if (!config.getEnableServerMonitorDevices()) {
+      throw Exception('请先在启用设置里面启用服务器');
+    }
+    final syncEnabled = await config.getSyncData();
+    if (!syncEnabled) {
+      throw Exception('请先启用数据同步后再查询服务器看板报告');
     }
     final snapshotData = await _api.snapshot();
     final snapshot = (snapshotData['Data'] as Map).cast<String, dynamic>();
@@ -279,6 +280,14 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<UserProvider>();
+    if (!user.isLoggedIn && _source != _BoardReportSource.local) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() => _source = _BoardReportSource.local);
+        _reload();
+      });
+    }
     return Column(
       children: [
         _buildFilters(),
@@ -311,6 +320,7 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
   }
 
   Widget _buildFilters() {
+    final user = context.watch<UserProvider>();
     return Card(
       margin: const EdgeInsets.all(8),
       child: Column(
@@ -330,31 +340,39 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Column(
                 children: [
-                  SegmentedButton<_BoardReportSource>(
-                    segments: const [
-                      ButtonSegment(
-                        value: _BoardReportSource.all,
-                        icon: Icon(Icons.all_inbox),
-                        label: Text('全部'),
-                      ),
-                      ButtonSegment(
-                        value: _BoardReportSource.local,
-                        icon: Icon(Icons.bluetooth),
-                        label: Text('本地'),
-                      ),
-                      ButtonSegment(
-                        value: _BoardReportSource.server,
-                        icon: Icon(Icons.cloud_queue),
-                        label: Text('服务器'),
-                      ),
-                    ],
-                    selected: {_source},
-                    onSelectionChanged: (value) {
-                      setState(() => _source = value.first);
-                      _reload();
-                    },
-                  ),
-                  const SizedBox(height: 12),
+                  if (user.isLoggedIn) ...[
+                    SegmentedButton<_BoardReportSource>(
+                      segments: const [
+                        ButtonSegment(
+                          value: _BoardReportSource.local,
+                          icon: Icon(Icons.bluetooth),
+                          label: Text('本地'),
+                        ),
+                        ButtonSegment(
+                          value: _BoardReportSource.server,
+                          icon: Icon(Icons.cloud_queue),
+                          label: Text('服务器'),
+                        ),
+                      ],
+                      selected: {_source},
+                      onSelectionChanged: (value) {
+                        final next = value.first;
+                        setState(() => _source = next);
+                        if (next == _BoardReportSource.server &&
+                            !context
+                                .read<UserConfigProvider>()
+                                .getEnableServerMonitorDevices()) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('请先在启用设置里面启用服务器'),
+                            ),
+                          );
+                        }
+                        _reload();
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   TextField(
                     controller: _keywordCtrl,
                     decoration: const InputDecoration(
