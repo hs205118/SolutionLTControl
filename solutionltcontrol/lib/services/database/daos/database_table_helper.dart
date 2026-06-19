@@ -36,7 +36,7 @@ mixin DatabaseTableHelper {
     try {
       final db = await openDatabase(
         path,
-        version: 6,
+        version: 7,
         onCreate: _createTables,
         onUpgrade: _onUpgrade,
       );
@@ -251,7 +251,10 @@ mixin DatabaseTableHelper {
         syncBlocked INTEGER DEFAULT 0,
         syncBlockedReason TEXT,
         connectionMac TEXT,
-        serverActivated INTEGER DEFAULT 0
+        serverActivated INTEGER DEFAULT 0,
+        measurementStatus TEXT DEFAULT 'idle',
+        activeReportId TEXT,
+        activeStartedAt TEXT
       )
     ''');
 
@@ -589,6 +592,28 @@ mixin DatabaseTableHelper {
         'MonitorBoardLocalRelayConfig',
         'serverActivated',
         'INTEGER DEFAULT 0',
+      );
+    }
+
+    if (oldVersion < 7) {
+      Log.i('[Database] 执行 v6 -> v7 本地连接测量会话状态字段升级逻辑');
+      await _addColumnIfNotExists(
+        db,
+        'MonitorBoardLocalRelayConfig',
+        'measurementStatus',
+        "TEXT DEFAULT 'idle'",
+      );
+      await _addColumnIfNotExists(
+        db,
+        'MonitorBoardLocalRelayConfig',
+        'activeReportId',
+        'TEXT',
+      );
+      await _addColumnIfNotExists(
+        db,
+        'MonitorBoardLocalRelayConfig',
+        'activeStartedAt',
+        'TEXT',
       );
     }
 

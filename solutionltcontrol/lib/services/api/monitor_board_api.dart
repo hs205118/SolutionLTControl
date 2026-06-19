@@ -244,6 +244,21 @@ class MonitorBoardApi {
     return _message(data);
   }
 
+  Future<String> deleteLocalRelayConfig({
+    String? businessDeviceId,
+    String? hardwareId,
+  }) async {
+    final data = await _postJson(
+      '/api/monitorBoard/deleteLocalRelayConfig',
+      {
+        if (businessDeviceId?.isNotEmpty == true)
+          'BusinessDeviceId': businessDeviceId,
+        if (hardwareId?.isNotEmpty == true) 'HardwareId': hardwareId,
+      },
+    );
+    return _message(data);
+  }
+
   Future<String> share(List<int> deviceIds, String toLogin) async {
     final data = await _postJson(
       '/api/monitorBoard/share',
