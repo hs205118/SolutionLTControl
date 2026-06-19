@@ -89,11 +89,16 @@ class MonitorBoardApi {
 
   Future<String> upsertLocalRelay(
       {required String hardwareId, required String name}) async {
-    final data = await _postJson(
+    final data = await upsertLocalRelayInfo(hardwareId: hardwareId, name: name);
+    return data['Message']?.toString() ?? 'OK';
+  }
+
+  Future<Map<String, dynamic>> upsertLocalRelayInfo(
+      {required String hardwareId, required String name}) async {
+    return await _postJson(
       '/api/monitorBoard/upsertLocalRelay',
       {'HardwareId': hardwareId, 'Name': name},
     );
-    return _message(data);
   }
 
   Future<String> uploadLocalRelayData({
@@ -216,6 +221,22 @@ class MonitorBoardApi {
 
   Future<Map<String, dynamic>> reportDetail(int sessionId) async {
     return _getJson('/api/monitorBoard/report/$sessionId');
+  }
+
+  Future<Map<String, dynamic>> updateReport(
+    int sessionId,
+    String reportName,
+  ) async {
+    final data = await _postJson(
+      '/api/monitorBoard/report/$sessionId',
+      {'ReportName': reportName},
+    );
+    return (data['Data'] as Map).cast<String, dynamic>();
+  }
+
+  Future<String> deleteReport(int sessionId) async {
+    final data = await _postJson('/api/monitorBoard/report/$sessionId/delete');
+    return _message(data);
   }
 
   Future<String> unbind(int bindingId) async {

@@ -533,18 +533,20 @@ class _ScanBluetoothWidgetState
         .getManagerNotDisconnect()
         .map((manager) => manager.getDeviceId())
         .toSet();
-    final unconnectedDevices = devices
-        .where((d) => !connectedRemoteIds.contains(d.remoteId.toString()))
-        .toList();
+    final visibleByConnectionMode = widget.showConnectedDevices
+        ? devices
+        : devices
+            .where((d) => !connectedRemoteIds.contains(d.remoteId.toString()))
+            .toList();
     final displayDevices = enableBleFilter
-        ? unconnectedDevices.where((d) {
+        ? visibleByConnectionMode.where((d) {
             if (d.platformName.isNotEmpty) return true;
             final sr = scanResults
                 .where((r) => r.device.remoteId == d.remoteId)
                 .firstOrNull;
             return sr != null && sr.advertisementData.advName.isNotEmpty;
           }).toList()
-        : unconnectedDevices;
+        : visibleByConnectionMode;
 
     return Column(
       children: [

@@ -23,6 +23,8 @@ import 'package:solutionltcontrol/services/communication/parsers/protocol_parser
 import 'package:solutionltcontrol/services/database/app_database.dart';
 import 'package:uuid/uuid.dart';
 
+import 'monitor_board_data_card.dart';
+
 class LocalConnectionMonitorTab extends StatefulWidget {
   final MultiCommManager multi;
 
@@ -42,6 +44,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   StreamSubscription? _connectionSub;
   Timer? _syncTimer;
   bool _loading = true;
+  bool _globalSyncEnabled = false;
 
   MonitorBoardApi get _api => MonitorBoardApi(GetIt.I<UserProvider>());
   AppDatabase get _database => GetIt.I<AppDatabase>();
@@ -136,6 +139,15 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         }
         continue;
       }
+      if (!await _ensureServerActivatedForDataSync(config)) {
+        if (mounted) {
+          setState(() {
+            config.syncing = false;
+            config.lastSyncError = null;
+          });
+        }
+        continue;
+      }
       final report = pendingReports.first;
       final reportId = report['id']?.toString() ?? '';
       final reportName = report['reportName']?.toString() ?? config.name;
@@ -167,6 +179,12 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         });
         await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
       } catch (e) {
+        final errText = e.toString();
+        if (errText.contains('DEVICE_MEMBERSHIP_REQUIRED') ||
+            errText.contains('DEVICE_MEMBERSHIP_EXPIRED') ||
+            errText.contains('激活')) {
+          config.serverActivated = false;
+        }
         await _database.markMonitorBoardLocalRelayReportFailed(
           reportId,
           e.toString(),
@@ -193,8 +211,72 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     }
   }
 
+  Future<bool> _ensureServerActivatedForDataSync(
+    _LocalRelayConfig config,
+  ) async {
+    if (!config.syncToServer) return false;
+    if (config.serverActivated) return true;
+    await _refreshServerStateForConfig(config);
+    if (config.serverActivated) return true;
+    if ((config.serverDeviceId ?? '').isEmpty) {
+      try {
+        final response = await _api.upsertLocalRelayInfo(
+          hardwareId: config.connectionMac ?? config.id,
+          name: config.name,
+        );
+        final data = (response['Data'] as Map?)?.cast<String, dynamic>();
+        config.serverDeviceId = data?['BusinessDeviceId']?.toString();
+        config.serverActivated = false;
+        config.syncBlocked = false;
+        config.syncBlockedReason = null;
+        await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+      } catch (e) {
+        config.lastSyncError = e.toString();
+        await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+      }
+    }
+    return config.serverActivated;
+  }
+
+  Future<void> _refreshServerStateForConfig(_LocalRelayConfig config) async {
+    final user = context.read<UserProvider>();
+    if (!user.isLoggedIn || (user.token ?? '').isEmpty) return;
+    final data = await _api.snapshot();
+    final snapshot = (data['Data'] as Map).cast<String, dynamic>();
+    final devices = ((snapshot['Devices'] as List?) ?? const [])
+        .cast<Map<String, dynamic>>();
+    final hardwareId = config.connectionMac ?? config.id;
+    final serverDevice = devices.cast<Map<String, dynamic>?>().firstWhere(
+          (device) =>
+              device?['SourceType']?.toString() == 'local' &&
+              (device?['HardwareId']?.toString() == hardwareId ||
+                  device?['BusinessDeviceId']?.toString() ==
+                      config.serverDeviceId),
+          orElse: () => null,
+        );
+    if (serverDevice == null) return;
+    final activation =
+        (serverDevice['Activation'] as Map?)?.cast<String, dynamic>() ??
+            const {};
+    config.serverDeviceId = serverDevice['BusinessDeviceId']?.toString();
+    config.serverActivated = activation['IsActive'] == true;
+    config.name = serverDevice['Name']?.toString() ?? config.name;
+    config.lastValue =
+        serverDevice['ShowValue']?.toString() ?? config.lastValue;
+    config.lastDataTime =
+        DateTime.tryParse(serverDevice['LastDataTime']?.toString() ?? '') ??
+            config.lastDataTime;
+    config.totalPackets = math.max(
+      config.totalPackets,
+      _safeInt(serverDevice['TotalPackets'] ?? serverDevice['PacketCount']),
+    );
+    await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+  }
+
   Future<void> _loadConfigs() async {
     try {
+      final globalSyncEnabled =
+          await context.read<UserConfigProvider>().getSyncData();
       final rows = await _database.getMonitorBoardLocalRelayConfigs();
       final configs = <_LocalRelayConfig>[];
       for (final row in rows) {
@@ -227,8 +309,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         }
       }
 
+      await _mergeServerLocalRelayConfigs(configs);
+
       if (!mounted) return;
       setState(() {
+        _globalSyncEnabled = globalSyncEnabled;
         _configs
           ..clear()
           ..addAll(configs);
@@ -239,6 +324,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       final configs = await _loadLegacyConfigs();
       if (!mounted) return;
       setState(() {
+        _globalSyncEnabled = false;
         _configs
           ..clear()
           ..addAll(configs);
@@ -255,6 +341,86 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         .map((e) =>
             _LocalRelayConfig.fromJson((e as Map).cast<String, dynamic>()))
         .toList();
+  }
+
+  Future<void> _mergeServerLocalRelayConfigs(
+    List<_LocalRelayConfig> configs,
+  ) async {
+    if (!mounted) return;
+    final user = context.read<UserProvider>();
+    if (!user.isLoggedIn || (user.token ?? '').isEmpty) return;
+    final syncEnabled = await context.read<UserConfigProvider>().getSyncData();
+    if (!syncEnabled) return;
+
+    try {
+      final data = await _api.snapshot();
+      final snapshot = (data['Data'] as Map).cast<String, dynamic>();
+      final devices = ((snapshot['Devices'] as List?) ?? const [])
+          .cast<Map<String, dynamic>>();
+      final serverLocalDevices = devices.where((device) {
+        final sourceType = device['SourceType']?.toString();
+        final hardwareId = device['HardwareId']?.toString() ?? '';
+        return sourceType == 'local' && hardwareId.isNotEmpty;
+      });
+
+      for (final device in serverLocalDevices) {
+        final hardwareId = device['HardwareId']?.toString() ?? '';
+        final businessDeviceId = device['BusinessDeviceId']?.toString();
+        final index = configs.indexWhere(
+          (config) =>
+              config.id == hardwareId ||
+              config.connectionMac == hardwareId ||
+              (businessDeviceId != null &&
+                  businessDeviceId.isNotEmpty &&
+                  config.serverDeviceId == businessDeviceId),
+        );
+        final activation =
+            (device['Activation'] as Map?)?.cast<String, dynamic>() ?? const {};
+        if (index >= 0) {
+          final config = configs[index];
+          config.syncToServer = true;
+          config.syncBlocked = false;
+          config.syncBlockedReason = null;
+          config.serverDeviceId = businessDeviceId;
+          config.serverActivated = activation['IsActive'] == true;
+          config.connectionMac ??= hardwareId;
+          config.name = device['Name']?.toString() ?? config.name;
+          config.lastValue =
+              device['ShowValue']?.toString() ?? config.lastValue;
+          config.lastDataTime =
+              DateTime.tryParse(device['LastDataTime']?.toString() ?? '') ??
+                  config.lastDataTime;
+          config.totalPackets = math.max(
+            config.totalPackets,
+            _safeInt(device['TotalPackets'] ?? device['PacketCount']),
+          );
+          await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+        } else {
+          final config = _LocalRelayConfig(
+            id: hardwareId,
+            name: device['Name']?.toString() ?? '本地连接',
+            syncToServer: true,
+            createdAt: DateTime.tryParse(
+                  device['BindTime']?.toString() ?? '',
+                ) ??
+                DateTime.now(),
+            totalPackets: _safeInt(device['TotalPackets']),
+            lastValue: device['ShowValue']?.toString(),
+            lastDataTime:
+                DateTime.tryParse(device['LastDataTime']?.toString() ?? ''),
+            connectionMac: hardwareId,
+            nameConfigured: true,
+            serverDeviceId: businessDeviceId,
+            serverActivated: activation['IsActive'] == true,
+          );
+          configs.add(config);
+          await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+        }
+      }
+    } catch (e, stackTrace) {
+      Log.e('[MonitorBoardLocal] 从服务器恢复本地连接配置失败',
+          error: e, stackTrace: stackTrace);
+    }
   }
 
   Future<void> _saveConfigs() async {
@@ -328,8 +494,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   Future<bool> _promptSetDeviceName(_LocalRelayConfig config) async {
     final lang = context.read<DownloadLanguageProvider>();
     final user = context.read<UserProvider>();
+    final userConfigProvider = context.read<UserConfigProvider>();
+    final globalSyncEnabled = await userConfigProvider.getSyncData();
+    if (!mounted) return false;
     final nameCtrl = TextEditingController(text: config.name);
-    var syncToServer = config.syncToServer;
+    var syncToServer = globalSyncEnabled && config.syncToServer;
     String? conflictError;
 
     final result = await showDialog<_SetDeviceNameResult>(
@@ -360,10 +529,12 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
                   contentPadding: EdgeInsets.zero,
                   value: syncToServer,
                   title: Text(lang.translate('mb.local.sync_to_server')),
-                  subtitle: Text(user.isLoggedIn
-                      ? lang.translate('mb.local.sync_desc')
-                      : lang.translate('mb.local.sync_need_login')),
-                  onChanged: user.isLoggedIn
+                  subtitle: Text(!user.isLoggedIn
+                      ? lang.translate('mb.local.sync_need_login')
+                      : globalSyncEnabled
+                          ? lang.translate('mb.local.sync_desc')
+                          : '请先在个人中心启用数据同步'),
+                  onChanged: user.isLoggedIn && globalSyncEnabled
                       ? (value) => setDialogState(() {
                             syncToServer = value;
                             conflictError = null;
@@ -410,16 +581,20 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
 
     config.name = name;
     config.nameConfigured = true;
-    config.syncToServer = user.isLoggedIn && result.syncToServer;
+    config.syncToServer =
+        user.isLoggedIn && globalSyncEnabled && result.syncToServer;
 
     // 如果开启了同步，尝试向服务器注册
     if (config.syncToServer) {
       try {
-        await _api.upsertLocalRelay(
+        final response = await _api.upsertLocalRelayInfo(
             hardwareId: config.connectionMac ?? config.id, name: config.name);
+        final data = (response['Data'] as Map?)?.cast<String, dynamic>();
+        config.serverDeviceId = data?['BusinessDeviceId']?.toString();
+        config.serverActivated = false;
         config.syncBlocked = false;
         config.syncBlockedReason = null;
-        _snack(lang.translate('mb.local.sync_activate_hint'));
+        _snack('设备配置已同步，请到服务端连接先激活设备后同步数据');
       } catch (e) {
         final errMsg = e.toString();
         if (errMsg.contains('bound') ||
@@ -447,8 +622,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   Future<void> _editConfig(_LocalRelayConfig config) async {
     final lang = context.read<DownloadLanguageProvider>();
     final user = context.read<UserProvider>();
+    final userConfigProvider = context.read<UserConfigProvider>();
+    final globalSyncEnabled = await userConfigProvider.getSyncData();
+    if (!mounted) return;
     final nameCtrl = TextEditingController(text: config.name);
-    var syncToServer = config.syncToServer;
+    var syncToServer = globalSyncEnabled && config.syncToServer;
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -470,10 +648,12 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
                 contentPadding: EdgeInsets.zero,
                 value: syncToServer,
                 title: Text(lang.translate('mb.local.sync_to_server')),
-                subtitle: Text(user.isLoggedIn
-                    ? lang.translate('mb.local.sync_desc')
-                    : lang.translate('mb.local.sync_need_login_edit')),
-                onChanged: user.isLoggedIn
+                subtitle: Text(!user.isLoggedIn
+                    ? lang.translate('mb.local.sync_need_login_edit')
+                    : globalSyncEnabled
+                        ? lang.translate('mb.local.sync_desc')
+                        : '请先在个人中心启用数据同步'),
+                onChanged: user.isLoggedIn && globalSyncEnabled
                     ? (value) => setDialogState(() => syncToServer = value)
                     : null,
               ),
@@ -501,8 +681,14 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     }
     if (syncToServer) {
       try {
-        await _api.upsertLocalRelay(hardwareId: config.id, name: name);
-        _snack(lang.translate('mb.local.sync_activate_hint'));
+        final response = await _api.upsertLocalRelayInfo(
+          hardwareId: config.connectionMac ?? config.id,
+          name: name,
+        );
+        final data = (response['Data'] as Map?)?.cast<String, dynamic>();
+        config.serverDeviceId = data?['BusinessDeviceId']?.toString();
+        config.serverActivated = false;
+        _snack('设备配置已同步，请到服务端连接先激活设备后同步数据');
       } catch (e) {
         _snack(lang
             .translate('mb.local.server_sync_config_failed')
@@ -512,20 +698,31 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     }
     setState(() {
       config.name = name;
-      config.syncToServer = user.isLoggedIn && syncToServer;
+      config.syncToServer =
+          user.isLoggedIn && globalSyncEnabled && syncToServer;
     });
     await _saveConfigs();
   }
 
   Future<void> _deleteConfig(_LocalRelayConfig config) async {
     final lang = context.read<DownloadLanguageProvider>();
+    final manager = _managerForConfig(config);
+    if (manager != null &&
+        manager.status != CommStatus.disconnectedAfterConnected) {
+      _snack('请先断开当前蓝牙连接，再删除本地连接配置');
+      return;
+    }
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(lang.translate('mb.local.delete_config_title')),
-        content: Text(lang
-            .translate('mb.local.delete_config_content')
-            .replaceAll('{name}', config.name)),
+        content: Text(
+          config.syncToServer || (config.serverDeviceId ?? '').isNotEmpty
+              ? '${lang.translate('mb.local.delete_config_content').replaceAll('{name}', config.name)}\n\n该配置已同步到服务器，本次只删除本地配置。只要同步开关开启，进入页面时仍会从服务器恢复；如需彻底删除，请到服务器连接中解绑/删除该设备配置。'
+              : lang
+                  .translate('mb.local.delete_config_content')
+                  .replaceAll('{name}', config.name),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -676,6 +873,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   Future<void> _promptSaveMeasurement(_LocalRelayConfig config) async {
     final reportId = config.activeReportId;
     if (reportId == null || reportId.isEmpty) return;
+    final userConfigProvider = context.read<UserConfigProvider>();
     final nameCtrl = TextEditingController(
       text: '${config.name}-${_formatDateTime(DateTime.now())}',
     );
@@ -748,7 +946,10 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     final maxValue = values.isEmpty ? null : values.reduce(math.max);
     final avgValue =
         values.isEmpty ? null : values.reduce((a, b) => a + b) / values.length;
-    final syncStatus = config.syncToServer ? 'pending' : 'local';
+    final globalSyncEnabled = await userConfigProvider.getSyncData();
+    if (!mounted) return;
+    final shouldSyncToServer = config.syncToServer && globalSyncEnabled;
+    final syncStatus = shouldSyncToServer ? 'pending' : 'local';
     await _database.insertMonitorBoardLocalRelayReport({
       'id': reportId,
       'configId': config.id,
@@ -767,7 +968,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       reportId,
       syncStatus,
     );
-    if (config.syncToServer) {
+    if (shouldSyncToServer) {
       config.pendingPayloadHex
         ..clear()
         ..addAll(await _database.getMonitorBoardLocalRelayReportPayloads(
@@ -792,8 +993,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            _LocalRelayDetailPage(config: config, multi: widget.multi),
+        builder: (_) => _LocalRelayReportsPage(config: config),
       ),
     );
     await _saveConfigs();
@@ -861,6 +1061,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
                           onFinish: () => _finishConfig(config),
                           onEdit: () => _editConfig(config),
                           onDelete: () => _deleteConfig(config),
+                          globalSyncEnabled: _globalSyncEnabled,
                         );
                       },
                     ),
@@ -884,7 +1085,6 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
   String? _selectedConnectionId;
   String? _syncError;
 
-  MonitorBoardApi get _api => MonitorBoardApi(GetIt.I<UserProvider>());
   AppDatabase get _database => GetIt.I<AppDatabase>();
 
   @override
@@ -991,6 +1191,7 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
     final config = widget.config;
     final reportId = config.activeReportId;
     if (reportId == null || reportId.isEmpty) return;
+    final userConfigProvider = context.read<UserConfigProvider>();
     final nameCtrl = TextEditingController(
       text: '${config.name}-${_formatDateTime(DateTime.now())}',
     );
@@ -1049,7 +1250,10 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
     final reportName = nameCtrl.text.trim();
     if (reportName.isEmpty) return;
     final values = config.history.map((e) => e.data.dValue).toList();
-    final syncStatus = config.syncToServer ? 'pending' : 'local';
+    final globalSyncEnabled = await userConfigProvider.getSyncData();
+    if (!mounted) return;
+    final shouldSyncToServer = config.syncToServer && globalSyncEnabled;
+    final syncStatus = shouldSyncToServer ? 'pending' : 'local';
     await _database.insertMonitorBoardLocalRelayReport({
       'id': reportId,
       'configId': config.id,
@@ -1070,27 +1274,14 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
       reportId,
       syncStatus,
     );
-    if (config.syncToServer) {
-      try {
-        await _api.uploadLocalRelayData(
-          hardwareId: config.id,
-          name: config.name,
-          reportName: reportName,
-          packets: await _database.getMonitorBoardLocalRelayReportPayloads(
-            reportId,
-          ),
-        );
-        await _database.markMonitorBoardLocalRelayReportSynced(reportId);
-        await _database.markMonitorBoardLocalRelayReportPacketsStatus(
+    if (shouldSyncToServer) {
+      config.pendingPayloadHex
+        ..clear()
+        ..addAll(await _database.getMonitorBoardLocalRelayReportPayloads(
           reportId,
-          'synced',
-        );
-      } catch (e) {
-        await _database.markMonitorBoardLocalRelayReportFailed(
-          reportId,
-          e.toString(),
-        );
-        if (mounted) setState(() => _syncError = e.toString());
+        ));
+      if (!config.serverActivated && mounted) {
+        setState(() => _syncError = '设备配置已同步，请到服务端连接先激活设备后同步数据');
       }
     }
     if (mounted) setState(() => config.resetMeasurement());
@@ -1164,7 +1355,11 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
             SizedBox(
               height: 220,
               child: CustomPaint(
-                painter: _LocalMonitorChartPainter(widget.config.history),
+                painter: _LocalMonitorChartPainter(
+                  widget.config.history,
+                  colorScheme: Theme.of(context).colorScheme,
+                  gridColor: Theme.of(context).dividerColor,
+                ),
                 size: Size.infinite,
               ),
             ),
@@ -1353,6 +1548,337 @@ class _ConnectedDeviceCard extends StatelessWidget {
   }
 }
 
+class _LocalRelayReportsPage extends StatefulWidget {
+  final _LocalRelayConfig config;
+
+  const _LocalRelayReportsPage({required this.config});
+
+  @override
+  State<_LocalRelayReportsPage> createState() => _LocalRelayReportsPageState();
+}
+
+class _LocalRelayReportsPageState extends State<_LocalRelayReportsPage> {
+  final TextEditingController _keywordCtrl = TextEditingController();
+  final TextEditingController _startCtrl = TextEditingController();
+  final TextEditingController _endCtrl = TextEditingController();
+  bool _loading = true;
+  bool _filtersExpanded = false;
+  String? _error;
+  List<Map<String, dynamic>> _reports = const [];
+
+  AppDatabase get _database => GetIt.I<AppDatabase>();
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    _keywordCtrl.dispose();
+    _startCtrl.dispose();
+    _endCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _reload() async {
+    setState(() => _loading = true);
+    try {
+      final rows =
+          await _database.getMonitorBoardLocalRelayReports(widget.config.id);
+      final keyword = _keywordCtrl.text.trim();
+      final start = DateTime.tryParse(_startCtrl.text);
+      final end = DateTime.tryParse(_endCtrl.text)
+          ?.add(const Duration(days: 1))
+          .subtract(const Duration(seconds: 1));
+      final filtered = rows.where((row) {
+        final name = row['reportName']?.toString() ?? '';
+        final endedAt = DateTime.tryParse(row['endedAt']?.toString() ?? '') ??
+            DateTime.tryParse(row['createdAt']?.toString() ?? '');
+        if (keyword.isNotEmpty && !name.contains(keyword)) return false;
+        if (start != null && endedAt != null && endedAt.isBefore(start)) {
+          return false;
+        }
+        if (end != null && endedAt != null && endedAt.isAfter(end)) {
+          return false;
+        }
+        return true;
+      }).toList();
+      if (!mounted) return;
+      setState(() {
+        _reports = filtered;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _pickDate(TextEditingController controller) async {
+    final now = DateTime.now();
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: DateTime.tryParse(controller.text) ?? now,
+      firstDate: DateTime(now.year - 5),
+      lastDate: DateTime(now.year + 1),
+    );
+    if (selected == null) return;
+    controller.text =
+        '${selected.year.toString().padLeft(4, '0')}-${selected.month.toString().padLeft(2, '0')}-${selected.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _openReport(Map<String, dynamic> report) async {
+    final reportId = report['id']?.toString() ?? '';
+    final rows = await _database.getMonitorBoardLocalRelayPackets(
+      widget.config.id,
+      reportId: reportId,
+      limit: 5000,
+    );
+    final packets = rows.map(_LocalRelayPacket.fromDbMap).toList();
+    if (!mounted) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _LocalReportDetailPage(
+          title: report['reportName']?.toString() ?? '-',
+          packets: packets,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _renameReport(Map<String, dynamic> report) async {
+    final ctrl =
+        TextEditingController(text: report['reportName']?.toString() ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('编辑报告'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: '报告名称'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final name = ctrl.text.trim();
+    if (name.isEmpty) return;
+    await _database.insertMonitorBoardLocalRelayReport({
+      ...report,
+      'reportName': name,
+    });
+    await _reload();
+  }
+
+  Future<void> _deleteReport(Map<String, dynamic> report) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('确认删除'),
+        content: const Text('确认删除该看板报告及其历史数据？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _database.deleteMonitorBoardLocalRelayReport(
+      report['id']?.toString() ?? '',
+    );
+    await _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('${widget.config.name} 报告'),
+        actions: [
+          IconButton(onPressed: _reload, icon: const Icon(Icons.refresh)),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _reload,
+        child: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            _buildFilters(),
+            if (_loading) const LinearProgressIndicator(),
+            if (_error != null)
+              Text(_error!, style: const TextStyle(color: Colors.red)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '报告列表',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                Text(
+                  '共 ${_reports.length} 条',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (!_loading && _reports.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 36),
+                child: Center(child: Text('暂无测量报告')),
+              )
+            else
+              ..._reports.map(_buildReportTile),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilters() {
+    return Card(
+      child: Column(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.filter_list),
+            title: const Text('查询条件'),
+            trailing: Icon(
+              _filtersExpanded
+                  ? Icons.keyboard_arrow_up
+                  : Icons.keyboard_arrow_down,
+            ),
+            onTap: () => setState(() => _filtersExpanded = !_filtersExpanded),
+          ),
+          if (_filtersExpanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: Column(
+                children: [
+                  TextField(
+                    controller: _keywordCtrl,
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      labelText: '报告名称',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onSubmitted: (_) => _reload(),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _startCtrl,
+                          readOnly: true,
+                          decoration: const InputDecoration(
+                            prefixIcon: Icon(Icons.date_range),
+                            labelText: '开始时间',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          onTap: () => _pickDate(_startCtrl),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _endCtrl,
+                          readOnly: true,
+                          decoration: const InputDecoration(
+                            prefixIcon: Icon(Icons.event_available),
+                            labelText: '结束时间',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          onTap: () => _pickDate(_endCtrl),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            _keywordCtrl.clear();
+                            _startCtrl.clear();
+                            _endCtrl.clear();
+                            _reload();
+                          },
+                          icon: const Icon(Icons.clear),
+                          label: const Text('清空'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _reload,
+                          icon: const Icon(Icons.search),
+                          label: const Text('搜索'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReportTile(Map<String, dynamic> report) {
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.description_outlined),
+        title: Text(report['reportName']?.toString() ?? '-'),
+        subtitle: Text(
+          '记录数: ${report['packetCount'] ?? 0}  状态: ${report['syncStatus'] ?? '-'}\n${_formatDateTime(DateTime.tryParse(report['endedAt']?.toString() ?? ''))}',
+        ),
+        isThreeLine: true,
+        onTap: () => _openReport(report),
+        trailing: PopupMenuButton<String>(
+          onSelected: (value) {
+            if (value == 'edit') _renameReport(report);
+            if (value == 'delete') _deleteReport(report);
+            if (value == 'open') _openReport(report);
+          },
+          itemBuilder: (context) => const [
+            PopupMenuItem(value: 'open', child: Text('查看')),
+            PopupMenuItem(value: 'edit', child: Text('编辑')),
+            PopupMenuItem(value: 'delete', child: Text('删除')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _LocalReportDetailPage extends StatelessWidget {
   final String title;
   final List<_LocalRelayPacket> packets;
@@ -1395,7 +1921,11 @@ class _LocalReportDetailPage extends StatelessWidget {
           SizedBox(
             height: 260,
             child: CustomPaint(
-              painter: _LocalMonitorChartPainter(packets),
+              painter: _LocalMonitorChartPainter(
+                packets,
+                colorScheme: Theme.of(context).colorScheme,
+                gridColor: Theme.of(context).dividerColor,
+              ),
               size: Size.infinite,
             ),
           ),
@@ -1467,7 +1997,7 @@ class _LocalRelayConnectPage extends StatelessWidget {
       ),
       body: ScanBluetoothWidget(
         multi: multi,
-        showConnectedDevices: false,
+        showConnectedDevices: true,
         managerUsage: CommManagerUsage.monitorBoardLocal,
         onConnected: (manager) => Navigator.pop(context, manager),
       ),
@@ -1486,6 +2016,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
   final VoidCallback onFinish;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final bool globalSyncEnabled;
 
   const _LocalRelayConfigCard({
     required this.config,
@@ -1498,186 +2029,129 @@ class _LocalRelayConfigCard extends StatelessWidget {
     required this.onFinish,
     required this.onEdit,
     required this.onDelete,
+    required this.globalSyncEnabled,
   });
 
   @override
   Widget build(BuildContext context) {
     final lang = context.read<DownloadLanguageProvider>();
     final online = manager?.status == CommStatus.connected;
-    final statusColor = online ? Colors.green : Colors.grey;
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CircleAvatar(
-                    backgroundColor: statusColor,
-                    child: Icon(
-                      online ? Icons.sensors : Icons.sensors_off,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          config.name,
-                          softWrap: true,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          lang.translate('mb.local.collect_device').replaceAll(
-                              '{name}',
-                              manager?.getShowName() ??
-                                  config.connectionName ??
-                                  '-'),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  PopupMenuButton<String>(
-                    tooltip: lang.translate('mb.local.config_operations'),
-                    onSelected: (value) {
-                      if (value == 'edit') onEdit();
-                      if (value == 'delete') onDelete();
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                          value: 'edit',
-                          child: Text(
-                              lang.translate('mb.local.edit_config_menu'))),
-                      PopupMenuItem(
-                          value: 'delete',
-                          child: Text(
-                              lang.translate('mb.local.delete_config_menu'))),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              // 同步状态指示（需求1：可视化显示是否正在与服务器同步）
-              if (config.syncToServer) ...[
-                _buildSyncIndicator(config, lang),
-                const SizedBox(height: 8),
-              ],
-              // 按钮行：连接状态图标 + 合并后的连接控制按钮 + 接收控制按钮（需求2/3/4）
-              Row(
-                children: [
-                  if (manager != null) ...[
-                    // 蓝牙连接状态图标（需求3：显眼的图标方式）
-                    _buildBtStatusIcon(manager!, lang),
-                    const SizedBox(width: 8),
-                  ],
-                  // 合并后的连接/断开/重新连接按钮（需求2）
-                  if (manager == null)
-                    FilledButton.icon(
-                      onPressed: onConnect,
-                      icon: const Icon(Icons.bluetooth_searching),
-                      label: Text(lang.translate('mb.local.connect_device')),
-                    )
-                  else if (online &&
-                      manager?.recvStatus == CommDataRecvStatus.recving)
-                    OutlinedButton.icon(
-                      onPressed: onDisconnect,
-                      icon: const Icon(Icons.link_off, color: Colors.red),
-                      label: Text(lang.translate('mb.local.disconnect'),
-                          style: const TextStyle(color: Colors.red)),
-                    )
-                  else if (online)
-                    OutlinedButton.icon(
-                      onPressed: onDisconnect,
-                      icon: const Icon(Icons.link_off, color: Colors.red),
-                      label: Text(lang.translate('mb.local.disconnect'),
-                          style: const TextStyle(color: Colors.red)),
-                    )
-                  else
-                    OutlinedButton.icon(
-                      onPressed: onResume,
-                      icon: const Icon(Icons.link),
-                      label: Text(lang.translate('mb.local.reconnect')),
-                    ),
-                  // 开始/停止接收（需求4：与断开按钮同行）
-                  if (manager != null) ...[
-                    const SizedBox(width: 8),
-                    if (!config.localReceiving)
-                      OutlinedButton.icon(
-                        onPressed: onResume,
-                        icon: const Icon(Icons.play_arrow),
-                        label: Text(config.measurementStatus == 'paused'
-                            ? '继续'
-                            : lang.translate('mb.local.start_receiving')),
-                      )
-                    else
-                      OutlinedButton.icon(
-                        onPressed: onStop,
-                        icon: const Icon(Icons.pause),
-                        label: const Text('暂停'),
-                      ),
-                    if (config.activeReportId != null) ...[
-                      const SizedBox(width: 8),
-                      OutlinedButton.icon(
-                        onPressed: onFinish,
-                        icon: const Icon(Icons.stop_circle_outlined),
-                        label: const Text('结束'),
-                      ),
-                    ],
-                  ],
-                ],
-              ),
-              const SizedBox(height: 12),
-              _MetricGrid(
-                items: [
-                  _MetricItem(lang.translate('mb.local.realtime_value'),
-                      config.lastValue ?? '-',
-                      emphasized: true),
-                  _MetricItem(lang.translate('mb.local.packages'),
-                      '${config.totalPackets}',
-                      emphasized: true),
-                  _MetricItem(lang.translate('mb.local.connection_status'),
-                      _commStatusText(manager?.status, lang)),
-                  _MetricItem(
-                      lang.translate('mb.local.receiving_label'),
-                      config.localReceiving
-                          ? lang.translate('recv_status.receiving')
-                          : lang.translate('recv_status.paused')),
-                  _MetricItem(lang.translate('mb.local.sync_server_label'),
-                      _syncStatusText(config, lang)),
-                  _MetricItem(lang.translate('mb.local.recent'),
-                      _formatDateTime(config.lastDataTime),
-                      compact: true),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                lang
-                    .translate('mb.local.unique_id')
-                    .replaceAll('{id}', config.id),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+    return MonitorBoardDataCard(
+      id: 'local_${config.id}',
+      title: config.name,
+      subtitle: lang.translate('mb.local.collect_device').replaceAll(
+            '{name}',
+            manager?.getShowName() ?? config.connectionName ?? '-',
           ),
-        ),
+      online: online,
+      data: _localConfigParsedData(config),
+      stats: _localConfigStats(config),
+      loadHistory: () async => _localConfigParsedData(config),
+      onTap: onTap,
+      trailing: PopupMenuButton<String>(
+        tooltip: lang.translate('mb.local.config_operations'),
+        onSelected: (value) {
+          if (value == 'edit') onEdit();
+          if (value == 'delete') onDelete();
+        },
+        itemBuilder: (context) => [
+          PopupMenuItem(
+            value: 'edit',
+            child: Text(lang.translate('mb.local.edit_config_menu')),
+          ),
+          PopupMenuItem(
+            value: 'delete',
+            child: Text(lang.translate('mb.local.delete_config_menu')),
+          ),
+        ],
       ),
+      statusBanner: config.syncToServer
+          ? _buildSyncIndicator(config, lang, globalSyncEnabled)
+          : null,
+      actions: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (manager != null) _buildBtStatusIcon(manager!, lang),
+          if (manager == null)
+            FilledButton.icon(
+              onPressed: onConnect,
+              icon: const Icon(Icons.bluetooth_searching),
+              label: Text(lang.translate('mb.local.connect_device')),
+            )
+          else if (online)
+            OutlinedButton.icon(
+              onPressed: onDisconnect,
+              icon: const Icon(Icons.link_off, color: Colors.red),
+              label: Text(
+                lang.translate('mb.local.disconnect'),
+                style: const TextStyle(color: Colors.red),
+              ),
+            )
+          else
+            OutlinedButton.icon(
+              onPressed: onResume,
+              icon: const Icon(Icons.link),
+              label: Text(lang.translate('mb.local.reconnect')),
+            ),
+          if (manager != null)
+            if (!config.localReceiving)
+              OutlinedButton.icon(
+                onPressed: onResume,
+                icon: const Icon(Icons.play_arrow),
+                label: Text(config.measurementStatus == 'paused'
+                    ? '继续'
+                    : lang.translate('mb.local.start_receiving')),
+              )
+            else
+              OutlinedButton.icon(
+                onPressed: onStop,
+                icon: const Icon(Icons.pause),
+                label: const Text('暂停'),
+              ),
+          if (manager != null && config.activeReportId != null)
+            OutlinedButton.icon(
+              onPressed: onFinish,
+              icon: const Icon(Icons.stop_circle_outlined),
+              label: const Text('结束'),
+            ),
+        ],
+      ),
+      footer:
+          lang.translate('mb.local.unique_id').replaceAll('{id}', config.id),
     );
   }
 
   /// 构建同步状态指示器（需求1：可视化同步状态）
   Widget _buildSyncIndicator(
-      _LocalRelayConfig config, DownloadLanguageProvider lang) {
+    _LocalRelayConfig config,
+    DownloadLanguageProvider lang,
+    bool globalSyncEnabled,
+  ) {
+    if (!globalSyncEnabled) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.orange.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.sync_disabled, size: 16, color: Colors.orange),
+            SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                '个人中心未启用数据同步，不会同步配置和数据',
+                style: TextStyle(color: Colors.orange, fontSize: 12),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     if (config.syncing) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1720,6 +2194,29 @@ class _LocalRelayConfigCard extends StatelessWidget {
               child: Text(
                 lang.translate('mb.local.sync_failed'),
                 style: const TextStyle(color: Colors.red, fontSize: 12),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (!config.serverActivated) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.orange.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.lock_clock, size: 16, color: Colors.orange),
+            SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                '设备配置已同步，请到服务端连接先激活设备后同步数据',
+                style: TextStyle(color: Colors.orange, fontSize: 12),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -1934,6 +2431,8 @@ class _LocalRelayConfig {
 
   /// 蓝牙连接时使用的设备MAC地址（作为设备唯一标识）
   String? connectionMac;
+  String? serverDeviceId;
+  bool serverActivated;
   String measurementStatus = 'idle';
   String? activeReportId;
   DateTime? activeStartedAt;
@@ -1955,6 +2454,8 @@ class _LocalRelayConfig {
     this.syncBlocked = false,
     this.syncBlockedReason,
     this.connectionMac,
+    this.serverDeviceId,
+    this.serverActivated = false,
     List<_LocalRelayPacket>? history,
     List<String>? pendingPayloadHex,
   })  : syncing = false,
@@ -1996,6 +2497,9 @@ class _LocalRelayConfig {
       syncBlocked: map['syncBlocked'] == 1 || map['syncBlocked'] == true,
       syncBlockedReason: map['syncBlockedReason']?.toString(),
       connectionMac: map['connectionMac']?.toString(),
+      serverDeviceId: map['serverDeviceId']?.toString(),
+      serverActivated:
+          map['serverActivated'] == 1 || map['serverActivated'] == true,
     );
   }
 
@@ -2016,6 +2520,8 @@ class _LocalRelayConfig {
       syncBlocked: json['syncBlocked'] ?? false,
       syncBlockedReason: json['syncBlockedReason'] as String?,
       connectionMac: json['connectionMac'] as String?,
+      serverDeviceId: json['serverDeviceId'] as String?,
+      serverActivated: json['serverActivated'] == true,
     );
   }
 
@@ -2034,11 +2540,13 @@ class _LocalRelayConfig {
         'syncBlocked': syncBlocked,
         'syncBlockedReason': syncBlockedReason,
         'connectionMac': connectionMac,
+        'serverDeviceId': serverDeviceId,
+        'serverActivated': serverActivated,
       };
   Map<String, dynamic> toDbMap() => {
         'id': id,
         'name': name,
-        'serverDeviceId': null,
+        'serverDeviceId': serverDeviceId,
         'syncToServer': syncToServer ? 1 : 0,
         'createdAt': createdAt.toIso8601String(),
         'connectionName': connectionName,
@@ -2052,6 +2560,7 @@ class _LocalRelayConfig {
         'syncBlocked': syncBlocked ? 1 : 0,
         'syncBlockedReason': syncBlockedReason,
         'connectionMac': connectionMac,
+        'serverActivated': serverActivated ? 1 : 0,
       };
 }
 
@@ -2227,45 +2736,144 @@ class _LocalRelayPacket {
 
 class _LocalMonitorChartPainter extends CustomPainter {
   final List<_LocalRelayPacket> packets;
+  final ColorScheme colorScheme;
+  final Color gridColor;
 
-  _LocalMonitorChartPainter(this.packets);
+  _LocalMonitorChartPainter(
+    this.packets, {
+    required this.colorScheme,
+    required this.gridColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bg = Paint()..color = const Color(0xFFF8FAFC);
+    final bg = Paint()..color = colorScheme.surface;
     canvas.drawRRect(
       RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12)),
       bg,
     );
-    final grid = Paint()
-      ..color = const Color(0xFFE2E8F0)
-      ..strokeWidth = 1;
-    for (var i = 1; i < 4; i++) {
-      final y = size.height * i / 4;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
     final points = packets.reversed.take(200).toList();
-    if (points.length < 2) return;
     final values = points.map((p) => p.data.dValue).toList();
+    if (values.isEmpty) return;
+
+    const leftPadding = 60.0;
+    const rightPadding = 20.0;
+    const topPadding = 20.0;
+    const bottomPadding = 24.0;
+    final drawRect = Rect.fromLTWH(
+      leftPadding,
+      topPadding,
+      math.max(1, size.width - leftPadding - rightPadding),
+      math.max(1, size.height - topPadding - bottomPadding),
+    );
+
     final minValue = values.reduce(math.min);
     final maxValue = values.reduce(math.max);
-    final range = maxValue == minValue ? 1 : maxValue - minValue;
+    var range = maxValue - minValue;
+    if (range == 0) range = 1;
+    final padding = range * 0.1;
+    final paddedMin = minValue - padding;
+    final paddedRange = (maxValue + padding) - paddedMin;
+
+    final grid = Paint()
+      ..color = gridColor
+      ..strokeWidth = 0.5;
+    for (var i = 0; i <= 10; i++) {
+      final y = drawRect.top + (i / 10) * drawRect.height;
+      canvas.drawLine(
+        Offset(drawRect.left, y),
+        Offset(drawRect.right, y),
+        grid,
+      );
+    }
+    for (var i = 0; i <= 8; i++) {
+      final x = drawRect.left + (i / 8) * drawRect.width;
+      canvas.drawLine(
+        Offset(x, drawRect.top),
+        Offset(x, drawRect.bottom),
+        grid,
+      );
+    }
+
+    final decimalPlaces = points.isEmpty
+        ? 1
+        : points.last.data.nDecimalPlaces.clamp(0, 6).toInt();
+    final textPainter = TextPainter(textDirection: TextDirection.ltr);
+    for (var i = 0; i <= 10; i++) {
+      final value = paddedMin + (paddedRange * (10 - i) / 10);
+      final y = drawRect.top + (i / 10) * drawRect.height;
+      textPainter.text = TextSpan(
+        text: value.toStringAsFixed(decimalPlaces),
+        style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 11),
+      );
+      textPainter.layout();
+      textPainter.paint(
+        canvas,
+        Offset(
+          drawRect.left - textPainter.width - 10,
+          y - textPainter.height / 2,
+        ),
+      );
+    }
+
+    if (values.length == 1) {
+      canvas.drawCircle(
+        drawRect.center,
+        4,
+        Paint()..color = colorScheme.secondary,
+      );
+      return;
+    }
+
     final path = Path();
+    final fillPath = Path();
     for (var i = 0; i < values.length; i++) {
-      final x = size.width * i / (values.length - 1);
-      final y = size.height -
-          ((values[i] - minValue) / range * (size.height - 24) + 12);
+      final x = drawRect.left + drawRect.width * i / (values.length - 1);
+      final y = drawRect.bottom -
+          ((values[i] - paddedMin) / paddedRange * drawRect.height);
       if (i == 0) {
         path.moveTo(x, y);
+        fillPath.moveTo(x, drawRect.bottom);
+        fillPath.lineTo(x, y);
       } else {
         path.lineTo(x, y);
+        fillPath.lineTo(x, y);
       }
     }
-    final line = Paint()
-      ..color = Colors.blue
-      ..strokeWidth = 2.5
-      ..style = PaintingStyle.stroke;
-    canvas.drawPath(path, line);
+    fillPath.lineTo(drawRect.right, drawRect.bottom);
+    fillPath.close();
+
+    canvas.save();
+    canvas.clipRect(drawRect);
+    canvas.drawPath(
+      fillPath,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            colorScheme.primary.withValues(alpha: 0.3),
+            Colors.transparent,
+          ],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(drawRect),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = colorScheme.primary
+        ..strokeWidth = 2.5
+        ..style = PaintingStyle.stroke,
+    );
+    final pointPaint = Paint()
+      ..color = colorScheme.secondary
+      ..style = PaintingStyle.fill;
+    for (var i = 0; i < values.length; i++) {
+      final x = drawRect.left + drawRect.width * i / (values.length - 1);
+      final y = drawRect.bottom -
+          ((values[i] - paddedMin) / paddedRange * drawRect.height);
+      canvas.drawCircle(Offset(x, y), 3, pointPaint);
+    }
+    canvas.restore();
   }
 
   @override
@@ -2276,6 +2884,44 @@ class _LocalMonitorChartPainter extends CustomPainter {
 String _showValue(ParsedData data) {
   final unit = data.unitName.isEmpty ? '' : ' ${data.unitName}';
   return '${data.strValue}$unit';
+}
+
+List<ParsedData> _localConfigParsedData(_LocalRelayConfig config) {
+  return config.history.reversed
+      .map((packet) => _decorateLocalParsedData(config, packet.data))
+      .toList();
+}
+
+ParsedData _decorateLocalParsedData(
+  _LocalRelayConfig config,
+  ParsedData data,
+) {
+  data.deviceId = config.connectionMac ?? config.id;
+  data.connectionId = config.connectionId ?? 'local_${config.id}';
+  data.deviceName = config.name;
+  data.showName = config.name;
+  if (data.unitName.isEmpty) {
+    data.unitName = data.dtypeCode == 0 ? '' : 'U${data.dtypeCode}';
+  }
+  if (data.material.isEmpty) {
+    data.material = data.unitName.isEmpty ? '本地数据' : data.unitName;
+  }
+  data.deviceGroupId =
+      '${data.connectionId}_${data.mtypeCode}_${data.dtypeCode}';
+  return data;
+}
+
+MonitorBoardStats? _localConfigStats(_LocalRelayConfig config) {
+  if (config.history.isEmpty) return null;
+  final values = config.history.map((item) => item.data.dValue).toList();
+  final decimalPlaces = config.history.first.data.nDecimalPlaces;
+  return MonitorBoardStats(
+    min: values.reduce(math.min),
+    max: values.reduce(math.max),
+    avg: values.reduce((a, b) => a + b) / values.length,
+    count: values.length,
+    decimalPlaces: decimalPlaces,
+  );
 }
 
 String _formatDateTime(DateTime? value) {
@@ -2309,12 +2955,17 @@ String _commStatusText(CommStatus? status, DownloadLanguageProvider lang) {
 
 /// 获取同步服务器状态的文字描述
 String _syncStatusText(
-    _LocalRelayConfig config, DownloadLanguageProvider lang) {
+  _LocalRelayConfig config,
+  DownloadLanguageProvider lang, [
+  bool globalSyncEnabled = true,
+]) {
   if (!config.syncToServer) return lang.translate('mb.local.stop_recv_status');
+  if (!globalSyncEnabled) return '未启用数据同步';
   if (config.syncing) return lang.translate('mb.local.syncing');
   if (config.lastSyncError != null) {
     return lang.translate('mb.local.sync_failed');
   }
+  if (!config.serverActivated) return '待激活';
   if (config.pendingPayloadHex.isNotEmpty) {
     return lang
         .translate('mb.local.pending_sync')

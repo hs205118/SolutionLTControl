@@ -1,0 +1,614 @@
+import 'package:flutter/material.dart';
+import 'package:get_it/get_it.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/user_config_provider.dart';
+import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/data/models/parsed_data.dart';
+import 'package:solutionltcontrol/presentation/monitor_board/widgets/monitor_board_data_card.dart';
+import 'package:solutionltcontrol/presentation/monitor_board/widgets/server_native_tab.dart';
+import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
+import 'package:solutionltcontrol/services/database/app_database.dart';
+
+enum _BoardReportSource { all, local, server }
+
+class MonitorBoardReportWidget extends StatefulWidget {
+  const MonitorBoardReportWidget({super.key});
+
+  @override
+  State<MonitorBoardReportWidget> createState() =>
+      _MonitorBoardReportWidgetState();
+}
+
+class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
+  final TextEditingController _keywordCtrl = TextEditingController();
+  final TextEditingController _startCtrl = TextEditingController();
+  final TextEditingController _endCtrl = TextEditingController();
+  bool _filtersExpanded = false;
+  bool _loading = false;
+  String? _error;
+  _BoardReportSource _source = _BoardReportSource.all;
+  List<_BoardReportItem> _items = const [];
+
+  AppDatabase get _database => GetIt.I<AppDatabase>();
+  MonitorBoardApi get _api => MonitorBoardApi(GetIt.I<UserProvider>());
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    _keywordCtrl.dispose();
+    _startCtrl.dispose();
+    _endCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _reload() async {
+    setState(() => _loading = true);
+    try {
+      final results = <_BoardReportItem>[];
+      if (_source != _BoardReportSource.server) {
+        results.addAll(await _loadLocalReports());
+      }
+      if (_source != _BoardReportSource.local) {
+        results.addAll(await _loadServerReports());
+      }
+      results.sort((a, b) {
+        final at = a.time ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final bt = b.time ?? DateTime.fromMillisecondsSinceEpoch(0);
+        return bt.compareTo(at);
+      });
+      if (!mounted) return;
+      setState(() {
+        _items = results;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<List<_BoardReportItem>> _loadLocalReports() async {
+    final configs = await _database.getMonitorBoardLocalRelayConfigs();
+    final names = {
+      for (final row in configs)
+        row['id']?.toString() ?? '': row['name']?.toString() ?? '本地连接'
+    };
+    final keyword = _keywordCtrl.text.trim();
+    final start = DateTime.tryParse(_startCtrl.text);
+    final end = DateTime.tryParse(_endCtrl.text)
+        ?.add(const Duration(days: 1))
+        .subtract(const Duration(seconds: 1));
+    final items = <_BoardReportItem>[];
+    for (final config in configs) {
+      final configId = config['id']?.toString() ?? '';
+      if (configId.isEmpty) continue;
+      final reports =
+          await _database.getMonitorBoardLocalRelayReports(configId);
+      for (final report in reports) {
+        final title = report['reportName']?.toString() ?? '-';
+        final time = DateTime.tryParse(report['endedAt']?.toString() ?? '') ??
+            DateTime.tryParse(report['createdAt']?.toString() ?? '');
+        if (keyword.isNotEmpty && !title.contains(keyword)) continue;
+        if (start != null && time != null && time.isBefore(start)) continue;
+        if (end != null && time != null && time.isAfter(end)) continue;
+        items.add(
+          _BoardReportItem.local(
+            report: report,
+            configId: configId,
+            deviceName: names[configId] ?? '本地连接',
+            title: title,
+            time: time,
+          ),
+        );
+      }
+    }
+    return items;
+  }
+
+  Future<List<_BoardReportItem>> _loadServerReports() async {
+    final user = context.read<UserProvider>();
+    final syncEnabled = await context.read<UserConfigProvider>().getSyncData();
+    if (!syncEnabled) {
+      if (_source == _BoardReportSource.server) {
+        throw Exception('请先在个人中心启用数据同步后再查询服务器看板报告');
+      }
+      return const [];
+    }
+    if (!user.isLoggedIn || (user.token ?? '').isEmpty) {
+      if (_source == _BoardReportSource.server) {
+        throw Exception('请先登录后再查询服务器看板报告');
+      }
+      return const [];
+    }
+    final snapshotData = await _api.snapshot();
+    final snapshot = (snapshotData['Data'] as Map).cast<String, dynamic>();
+    final devices = ((snapshot['Devices'] as List?) ?? const [])
+        .cast<Map<String, dynamic>>();
+    final items = <_BoardReportItem>[];
+    for (final device in devices) {
+      final deviceId = (device['DeviceId'] as num?)?.toInt();
+      if (deviceId == null) continue;
+      final reports = await _api.reportsPaged(
+        deviceId,
+        page: 1,
+        perPage: 100,
+        keyword: _keywordCtrl.text.trim(),
+        start: _startCtrl.text.trim(),
+        end: _endCtrl.text.trim(),
+      );
+      final rows =
+          ((reports['Data'] as List?) ?? const []).cast<Map<String, dynamic>>();
+      for (final report in rows) {
+        final title = report['ReportName']?.toString() ?? '-';
+        items.add(
+          _BoardReportItem.server(
+            report: report,
+            device: device,
+            title: title,
+            time: DateTime.tryParse(report['SavedAt']?.toString() ?? '') ??
+                DateTime.tryParse(report['EndedAt']?.toString() ?? ''),
+          ),
+        );
+      }
+    }
+    return items;
+  }
+
+  Future<void> _pickDate(TextEditingController controller) async {
+    final now = DateTime.now();
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: DateTime.tryParse(controller.text) ?? now,
+      firstDate: DateTime(now.year - 5),
+      lastDate: DateTime(now.year + 1),
+    );
+    if (selected == null) return;
+    controller.text =
+        '${selected.year.toString().padLeft(4, '0')}-${selected.month.toString().padLeft(2, '0')}-${selected.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _openItem(_BoardReportItem item) async {
+    if (item.source == _BoardReportSource.server) {
+      final deviceId = (item.device?['DeviceId'] as num?)?.toInt();
+      if (deviceId == null) return;
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ServerReportDetailPage(
+            report: item.report,
+            api: _api,
+            saved: true,
+            deviceId: deviceId,
+          ),
+        ),
+      );
+      return;
+    }
+    final rows = await _database.getMonitorBoardLocalRelayPackets(
+      item.configId!,
+      reportId: item.id,
+      limit: 5000,
+    );
+    final data = rows
+        .map((row) => _localPacketRowToParsed(row, item.deviceName))
+        .toList();
+    if (!mounted) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _LocalBoardReportDetailPage(
+          title: item.title,
+          deviceName: item.deviceName,
+          data: data,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _renameItem(_BoardReportItem item) async {
+    final ctrl = TextEditingController(text: item.title);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('编辑报告'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: '报告名称'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final name = ctrl.text.trim();
+    if (name.isEmpty) return;
+    if (item.source == _BoardReportSource.server) {
+      await _api.updateReport(int.parse(item.id), name);
+    } else {
+      await _database.insertMonitorBoardLocalRelayReport({
+        ...item.report,
+        'reportName': name,
+      });
+    }
+    await _reload();
+  }
+
+  Future<void> _deleteItem(_BoardReportItem item) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('确认删除'),
+        content: const Text('确认删除该看板报告及其历史数据？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (item.source == _BoardReportSource.server) {
+      await _api.deleteReport(int.parse(item.id));
+    } else {
+      await _database.deleteMonitorBoardLocalRelayReport(item.id);
+    }
+    await _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _buildFilters(),
+        if (_loading) const LinearProgressIndicator(),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Text(_error!, style: const TextStyle(color: Colors.red)),
+          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              Expanded(child: Text('共 ${_items.length} 条')),
+              IconButton(onPressed: _reload, icon: const Icon(Icons.refresh)),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _items.isEmpty && !_loading
+              ? const Center(child: Text('暂无看板报告'))
+              : ListView.builder(
+                  padding: const EdgeInsets.all(8),
+                  itemCount: _items.length,
+                  itemBuilder: (context, index) => _buildItem(_items[index]),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFilters() {
+    return Card(
+      margin: const EdgeInsets.all(8),
+      child: Column(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.filter_list),
+            title: const Text('查询条件'),
+            trailing: Icon(
+              _filtersExpanded
+                  ? Icons.keyboard_arrow_up
+                  : Icons.keyboard_arrow_down,
+            ),
+            onTap: () => setState(() => _filtersExpanded = !_filtersExpanded),
+          ),
+          if (_filtersExpanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Column(
+                children: [
+                  SegmentedButton<_BoardReportSource>(
+                    segments: const [
+                      ButtonSegment(
+                        value: _BoardReportSource.all,
+                        icon: Icon(Icons.all_inbox),
+                        label: Text('全部'),
+                      ),
+                      ButtonSegment(
+                        value: _BoardReportSource.local,
+                        icon: Icon(Icons.bluetooth),
+                        label: Text('本地'),
+                      ),
+                      ButtonSegment(
+                        value: _BoardReportSource.server,
+                        icon: Icon(Icons.cloud_queue),
+                        label: Text('服务器'),
+                      ),
+                    ],
+                    selected: {_source},
+                    onSelectionChanged: (value) {
+                      setState(() => _source = value.first);
+                      _reload();
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _keywordCtrl,
+                    decoration: const InputDecoration(
+                      labelText: '报告名称',
+                      prefixIcon: Icon(Icons.search),
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onSubmitted: (_) => _reload(),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _startCtrl,
+                          readOnly: true,
+                          decoration: const InputDecoration(
+                            labelText: '开始时间',
+                            prefixIcon: Icon(Icons.date_range),
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          onTap: () => _pickDate(_startCtrl),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _endCtrl,
+                          readOnly: true,
+                          decoration: const InputDecoration(
+                            labelText: '结束时间',
+                            prefixIcon: Icon(Icons.event_available),
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          onTap: () => _pickDate(_endCtrl),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            _keywordCtrl.clear();
+                            _startCtrl.clear();
+                            _endCtrl.clear();
+                            _reload();
+                          },
+                          icon: const Icon(Icons.clear),
+                          label: const Text('清空'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _reload,
+                          icon: const Icon(Icons.search),
+                          label: const Text('搜索'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildItem(_BoardReportItem item) {
+    return Card(
+      child: ListTile(
+        leading: Icon(
+          item.source == _BoardReportSource.server
+              ? Icons.cloud_queue
+              : Icons.bluetooth,
+        ),
+        title: Text(item.title),
+        subtitle: Text(
+          '${item.deviceName}  记录数: ${item.packetCount}\n${_formatTime(item.time)}  ${item.sourceText}',
+        ),
+        isThreeLine: true,
+        onTap: () => _openItem(item),
+        trailing: PopupMenuButton<String>(
+          onSelected: (value) {
+            if (value == 'open') _openItem(item);
+            if (value == 'edit') _renameItem(item);
+            if (value == 'delete') _deleteItem(item);
+          },
+          itemBuilder: (context) => const [
+            PopupMenuItem(value: 'open', child: Text('查看')),
+            PopupMenuItem(value: 'edit', child: Text('编辑')),
+            PopupMenuItem(value: 'delete', child: Text('删除')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BoardReportItem {
+  final _BoardReportSource source;
+  final String id;
+  final String title;
+  final String deviceName;
+  final DateTime? time;
+  final int packetCount;
+  final String? configId;
+  final Map<String, dynamic> report;
+  final Map<String, dynamic>? device;
+
+  const _BoardReportItem({
+    required this.source,
+    required this.id,
+    required this.title,
+    required this.deviceName,
+    required this.time,
+    required this.packetCount,
+    required this.report,
+    this.configId,
+    this.device,
+  });
+
+  factory _BoardReportItem.local({
+    required Map<String, dynamic> report,
+    required String configId,
+    required String deviceName,
+    required String title,
+    required DateTime? time,
+  }) {
+    return _BoardReportItem(
+      source: _BoardReportSource.local,
+      id: report['id']?.toString() ?? '',
+      title: title,
+      deviceName: deviceName,
+      time: time,
+      packetCount: _safeInt(report['packetCount']),
+      report: report,
+      configId: configId,
+    );
+  }
+
+  factory _BoardReportItem.server({
+    required Map<String, dynamic> report,
+    required Map<String, dynamic> device,
+    required String title,
+    required DateTime? time,
+  }) {
+    return _BoardReportItem(
+      source: _BoardReportSource.server,
+      id: '${report['SessionId']}',
+      title: title,
+      deviceName: device['Name']?.toString() ?? '服务端连接',
+      time: time,
+      packetCount: _safeInt(report['PacketCount']),
+      report: report,
+      device: device,
+    );
+  }
+
+  String get sourceText => source == _BoardReportSource.server ? '服务器' : '本地';
+}
+
+class _LocalBoardReportDetailPage extends StatelessWidget {
+  final String title;
+  final String deviceName;
+  final List<ParsedData> data;
+
+  const _LocalBoardReportDetailPage({
+    required this.title,
+    required this.deviceName,
+    required this.data,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: ListView(
+        children: [
+          MonitorBoardDataCard(
+            id: 'report_$title',
+            title: title,
+            subtitle: deviceName,
+            online: false,
+            data: data,
+            stats: _statsForData(data),
+            loadHistory: () async => data,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+ParsedData _localPacketRowToParsed(
+    Map<String, dynamic> row, String deviceName) {
+  final value = _safeDouble(row['parsedValue']) ?? 0;
+  final decimalPlaces = _safeInt(row['decimalPlaces']);
+  final parsed = ParsedData(
+    deviceId: row['configId']?.toString() ?? '',
+    connectionId: 'local_${row['configId'] ?? ''}',
+    mtypeCode: _safeInt(row['deviceCode']),
+    dtypeCode: _safeInt(row['unitCode']),
+    dValue: value,
+    strValue: row['showValue']?.toString() ??
+        value.toStringAsFixed(decimalPlaces.clamp(0, 6)),
+    nDecimalPlaces: decimalPlaces,
+    timestamp: DateTime.tryParse(row['measuredAt']?.toString() ?? '') ??
+        DateTime.now(),
+  );
+  parsed.deviceName = deviceName;
+  parsed.showName = deviceName;
+  parsed.unitName = parsed.dtypeCode == 0 ? '' : 'U${parsed.dtypeCode}';
+  parsed.material = parsed.unitName.isEmpty ? '本地数据' : parsed.unitName;
+  parsed.deviceGroupId =
+      '${parsed.connectionId}_${parsed.mtypeCode}_${parsed.dtypeCode}';
+  return parsed;
+}
+
+MonitorBoardStats? _statsForData(List<ParsedData> data) {
+  if (data.isEmpty) return null;
+  final values = data.map((item) => item.dValue).toList();
+  return MonitorBoardStats(
+    min: values.reduce((a, b) => a < b ? a : b),
+    max: values.reduce((a, b) => a > b ? a : b),
+    avg: values.reduce((a, b) => a + b) / values.length,
+    count: values.length,
+    decimalPlaces: data.last.nDecimalPlaces,
+  );
+}
+
+String _formatTime(DateTime? time) {
+  if (time == null) return '-';
+  final local = time.toLocal();
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${local.year}-${two(local.month)}-${two(local.day)} '
+      '${two(local.hour)}:${two(local.minute)}:${two(local.second)}';
+}
+
+int _safeInt(dynamic value) {
+  if (value == null) return 0;
+  if (value is num) return value.toInt();
+  return int.tryParse(value.toString()) ?? 0;
+}
+
+double? _safeDouble(dynamic value) {
+  if (value == null) return null;
+  if (value is num) return value.toDouble();
+  return double.tryParse(value.toString());
+}
