@@ -504,6 +504,53 @@ def report_detail(session_id):
     return jsonify(Success=True, **build_session_detail(session))
 
 
+@monitor_board_bp.route('/report/<int:session_id>', methods=['PATCH', 'POST'])
+@jwt_required
+def report_update(session_id):
+    user = _current_user()
+    if not user:
+        return jsonify(Success=False, Message='User not found'), 401
+    session, device, binding = _session_access(user, session_id)
+    if not session or not device or session.status != 'saved':
+        return jsonify(Success=False, Message='报告不存在或无权限'), 404
+    if binding and not (binding.is_owner or binding.can_measure):
+        return jsonify(Success=False, Message='无权编辑该报告'), 403
+    data = request.get_json(silent=True) or {}
+    report_name = (data.get('ReportName') or data.get('report_name') or '').strip()
+    if not report_name:
+        return jsonify(Success=False, Message='报告名称不能为空'), 400
+    session.report_name = report_name[:120]
+    session.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(Success=True, Message='报告已更新', Data=serialize_report(session))
+
+
+@monitor_board_bp.route('/report/<int:session_id>/delete', methods=['POST', 'DELETE'])
+@jwt_required
+def report_delete(session_id):
+    user = _current_user()
+    if not user:
+        return jsonify(Success=False, Message='User not found'), 401
+    session, device, binding = _session_access(user, session_id)
+    if not session or not device or session.status != 'saved':
+        return jsonify(Success=False, Message='报告不存在或无权限'), 404
+    if binding and not (binding.is_owner or binding.can_delete):
+        return jsonify(Success=False, Message='无权删除该报告'), 403
+    now = datetime.now(timezone.utc)
+    session.is_deleted = True
+    session.update_date_time = now
+    RelayIngressRecord.query.filter_by(
+        session_id=session.id,
+        is_deleted=False,
+    ).update({'is_deleted': True, 'update_date_time': now}, synchronize_session=False)
+    MeasurementData.query.filter_by(
+        session_id=session.id,
+        is_deleted=False,
+    ).update({'is_deleted': True, 'update_date_time': now}, synchronize_session=False)
+    db.session.commit()
+    return jsonify(Success=True, Message='报告已删除')
+
+
 @monitor_board_bp.route('/history/<int:device_id>', methods=['GET'])
 @jwt_required
 def history(device_id):
@@ -879,6 +926,16 @@ def upload_local_relay_data():
     device, err = _ensure_local_relay_device(g.jwt_user_id, hardware_id, name)
     if err:
         return jsonify(Success=False, Message=err), 400
+    current_user = db.session.get(User, g.jwt_user_id)
+    if not (current_user and current_user.is_admin):
+        membership = get_device_membership(device.id)
+        if not membership or not membership.is_active:
+            ever_activated = membership and membership.ever_activated
+            return jsonify(
+                Success=False,
+                Message='请先激活该设备后再同步本地连接数据',
+                Code='DEVICE_MEMBERSHIP_EXPIRED' if ever_activated else 'DEVICE_MEMBERSHIP_REQUIRED',
+            ), 403
 
     stream_meta = DeviceStreamMeta.query.filter_by(device_id=device.id, is_deleted=False).first()
     if not stream_meta:

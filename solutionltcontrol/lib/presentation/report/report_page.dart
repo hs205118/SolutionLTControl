@@ -6,6 +6,7 @@ import 'package:solutionltcontrol/presentation/report/widgets/raw_data_report_wi
 
 import 'widgets/data_collection_widget.dart';
 import 'widgets/data_inspection_widget.dart';
+import 'widgets/monitor_board_report_widget.dart';
 
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
@@ -28,7 +29,8 @@ class _ReportPageState extends State<ReportPage>
     if (userConfigProvider.getUseLiteMode()) {
       if (!userConfigProvider.getShowDataCollectionFeatures()) {
         return Scaffold(
-          body: Center(child: Text(lang.translate('report.enable_collection_hint'))),
+          body: Center(
+              child: Text(lang.translate('report.enable_collection_hint'))),
         );
       }
       // 精简模式下不显示巡检功能
@@ -45,6 +47,10 @@ class _ReportPageState extends State<ReportPage>
     if (userConfigProvider.getShowDataInspectionFeatures()) {
       tabs.add(Tab(text: lang.translate('report.tab.data_inspection')));
       pages.add(const DataInspectionWidget());
+    }
+    if (userConfigProvider.getShowMonitorBoardFeatures()) {
+      tabs.add(const Tab(text: '看板'));
+      pages.add(const MonitorBoardReportWidget());
     }
 
     if (pages.length > 1) {
@@ -64,7 +70,9 @@ class _ReportPageState extends State<ReportPage>
     return Scaffold(
       body: pages.isNotEmpty
           ? pages.first
-          : Center(child: Text(lang.translate('report.enable_collection_inspection_hint'))),
+          : Center(
+              child: Text(
+                  lang.translate('report.enable_collection_inspection_hint'))),
     );
   }
 }

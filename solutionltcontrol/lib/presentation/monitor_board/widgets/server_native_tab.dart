@@ -6,8 +6,11 @@ import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import 'monitor_board_data_card.dart';
 
 class ServerNativeMonitorTab extends StatefulWidget {
   const ServerNativeMonitorTab({super.key});
@@ -499,6 +502,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (context, index) => _DeviceCard(
                       device: _devices[index],
+                      api: _api,
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -597,6 +601,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
 
 class _DeviceCard extends StatelessWidget {
   final Map<String, dynamic> device;
+  final MonitorBoardApi api;
   final VoidCallback onTap;
   final VoidCallback onActivate;
   final VoidCallback onUnbind;
@@ -610,6 +615,7 @@ class _DeviceCard extends StatelessWidget {
 
   const _DeviceCard(
       {required this.device,
+      required this.api,
       required this.onTap,
       required this.onActivate,
       required this.onUnbind,
@@ -629,140 +635,113 @@ class _DeviceCard extends StatelessWidget {
     final measurement =
         (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
     final measurementStatus = measurement?['Status']?.toString() ?? 'idle';
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CircleAvatar(
-                    backgroundColor: online ? Colors.green : Colors.grey,
-                    child: Icon(
-                      online ? Icons.sensors : Icons.sensors_off,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      device['Name']?.toString() ?? '-',
-                      softWrap: true,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  PopupMenuButton<String>(
-                    tooltip: lang.translate('mb_server.device_operations'),
-                    onSelected: (value) {
-                      if (value == 'activate') onActivate();
-                      if (value == 'activationRecords') onActivationRecords();
-                      if (value == 'reports') onReports();
-                      if (value == 'unbind') onUnbind();
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                          value: 'activate',
-                          child: Text(active
-                              ? lang.translate('mb_server.renew_activate')
-                              : lang.translate('mb_server.activate'))),
-                      PopupMenuItem(
-                          value: 'activationRecords',
-                          child: Text(
-                              lang.translate('mb_server.activation_records'))),
-                      const PopupMenuItem(
-                          value: 'reports', child: Text('测量报告')),
-                      PopupMenuItem(
-                          value: 'unbind',
-                          child: Text(lang.translate('mb_server.unbind'))),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (measurementStatus == 'idle')
-                    OutlinedButton.icon(
-                      onPressed: isBusy ? null : onStartMeasurement,
-                      icon: isBusy
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.play_arrow),
-                      label: const Text('开始测量'),
-                    )
-                  else if (measurementStatus == 'running') ...[
-                    OutlinedButton.icon(
-                      onPressed: isBusy ? null : onPauseMeasurement,
-                      icon: const Icon(Icons.pause),
-                      label: const Text('暂停'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: isBusy ? null : onFinishMeasurement,
-                      icon: const Icon(Icons.stop_circle_outlined),
-                      label: const Text('结束'),
-                    ),
-                  ] else if (measurementStatus == 'paused') ...[
-                    OutlinedButton.icon(
-                      onPressed: isBusy ? null : onResumeMeasurement,
-                      icon: const Icon(Icons.play_arrow),
-                      label: const Text('继续'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: isBusy ? null : onFinishMeasurement,
-                      icon: const Icon(Icons.stop_circle_outlined),
-                      label: const Text('结束'),
-                    ),
-                  ] else if (measurementStatus == 'ended')
-                    OutlinedButton.icon(
-                      onPressed: isBusy ? null : onFinishMeasurement,
-                      icon: const Icon(Icons.save_outlined),
-                      label: const Text('保存/放弃'),
-                    ),
-                  OutlinedButton.icon(
-                    onPressed: onReports,
-                    icon: const Icon(Icons.assignment_outlined),
-                    label: const Text('报告'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              _MetricGrid(
-                items: [
-                  _MetricItem(lang.translate('mb_server.realtime_value'),
-                      '${device['ShowValue'] ?? '-'}',
-                      emphasized: true),
-                  _MetricItem('最大值', _valueText(device['MaxValue'])),
-                  _MetricItem('最小值', _valueText(device['MinValue'])),
-                  _MetricItem('平均值', _valueText(device['AvgValue'])),
-                  _MetricItem(lang.translate('mb_server.packets'),
-                      '${device['TotalPackets'] ?? 0}',
-                      emphasized: true),
-                  _MetricItem(lang.translate('mb_server.recent'),
-                      _formatDateTimeText(device['LastDataTime']),
-                      compact: true),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                lang.translate('mb_server.business_device_id').replaceAll(
-                    '{id}', device['HardwareId']?.toString() ?? '-'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
+    return MonitorBoardDataCard(
+      id: 'server_${device['DeviceId']}',
+      title: device['Name']?.toString() ?? '-',
+      subtitle:
+          '${lang.translate('mb_server.business_device_id').replaceAll('{id}', device['HardwareId']?.toString() ?? '-')}  ${lang.translate('mb_server.recent')}: ${_formatDateTimeText(device['LastDataTime'])}',
+      online: online,
+      data: _serverDeviceCurrentData(device),
+      stats: MonitorBoardStats(
+        min: _safeDouble(device['MinValue']),
+        max: _safeDouble(device['MaxValue']),
+        avg: _safeDouble(device['AvgValue']),
+        count: _safeInt(device['TotalPackets'] ?? device['PacketCount']),
+        decimalPlaces: 2,
       ),
+      onTap: onTap,
+      loadHistory: () async {
+        final deviceId = (device['DeviceId'] as num).toInt();
+        final data = await api.history(deviceId, offset: 0, limit: 200);
+        final rows = ((data['ChartPoints'] as List?) ??
+                (data['Data'] as List?) ??
+                const [])
+            .cast<Map<String, dynamic>>();
+        return rows
+            .map((row) => _serverHistoryRowToParsed(device, row))
+            .whereType<ParsedData>()
+            .toList();
+      },
+      trailing: PopupMenuButton<String>(
+        tooltip: lang.translate('mb_server.device_operations'),
+        onSelected: (value) {
+          if (value == 'activate') onActivate();
+          if (value == 'activationRecords') onActivationRecords();
+          if (value == 'reports') onReports();
+          if (value == 'unbind') onUnbind();
+        },
+        itemBuilder: (context) => [
+          PopupMenuItem(
+            value: 'activate',
+            child: Text(active
+                ? lang.translate('mb_server.renew_activate')
+                : lang.translate('mb_server.activate')),
+          ),
+          PopupMenuItem(
+            value: 'activationRecords',
+            child: Text(lang.translate('mb_server.activation_records')),
+          ),
+          const PopupMenuItem(value: 'reports', child: Text('测量报告')),
+          PopupMenuItem(
+            value: 'unbind',
+            child: Text(lang.translate('mb_server.unbind')),
+          ),
+        ],
+      ),
+      actions: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          if (measurementStatus == 'idle')
+            OutlinedButton.icon(
+              onPressed: isBusy ? null : onStartMeasurement,
+              icon: isBusy
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.play_arrow),
+              label: const Text('开始测量'),
+            )
+          else if (measurementStatus == 'running') ...[
+            OutlinedButton.icon(
+              onPressed: isBusy ? null : onPauseMeasurement,
+              icon: const Icon(Icons.pause),
+              label: const Text('暂停'),
+            ),
+            OutlinedButton.icon(
+              onPressed: isBusy ? null : onFinishMeasurement,
+              icon: const Icon(Icons.stop_circle_outlined),
+              label: const Text('结束'),
+            ),
+          ] else if (measurementStatus == 'paused') ...[
+            OutlinedButton.icon(
+              onPressed: isBusy ? null : onResumeMeasurement,
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('继续'),
+            ),
+            OutlinedButton.icon(
+              onPressed: isBusy ? null : onFinishMeasurement,
+              icon: const Icon(Icons.stop_circle_outlined),
+              label: const Text('结束'),
+            ),
+          ] else if (measurementStatus == 'ended')
+            OutlinedButton.icon(
+              onPressed: isBusy ? null : onFinishMeasurement,
+              icon: const Icon(Icons.save_outlined),
+              label: const Text('保存/放弃'),
+            ),
+          OutlinedButton.icon(
+            onPressed: onReports,
+            icon: const Icon(Icons.assignment_outlined),
+            label: const Text('报告'),
+          ),
+        ],
+      ),
+      footer: lang
+          .translate('mb_server.business_device_id')
+          .replaceAll('{id}', device['HardwareId']?.toString() ?? '-'),
     );
   }
 }
@@ -798,6 +777,7 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
   int _page = 1;
   int _pages = 1;
   int _total = 0;
+  bool _filtersExpanded = false;
   final TextEditingController _keywordCtrl = TextEditingController();
   final TextEditingController _startCtrl = TextEditingController();
   final TextEditingController _endCtrl = TextEditingController();
@@ -849,7 +829,8 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
       setState(() {
         if (current != null) _device = Map<String, dynamic>.from(current);
         _reports = rows;
-        _total = int.tryParse('${reports['Total'] ?? rows.length}') ?? rows.length;
+        _total =
+            int.tryParse('${reports['Total'] ?? rows.length}') ?? rows.length;
         _pages = int.tryParse('${reports['Pages'] ?? 1}') ?? 1;
         _error = null;
       });
@@ -946,6 +927,65 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  Future<void> _renameReport(Map<String, dynamic> report) async {
+    final sessionId = (report['SessionId'] as num?)?.toInt();
+    if (sessionId == null) return;
+    final ctrl =
+        TextEditingController(text: report['ReportName']?.toString() ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('编辑报告'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: '报告名称'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final name = ctrl.text.trim();
+    if (name.isEmpty) return;
+    await widget.api.updateReport(sessionId, name);
+    await _reload();
+  }
+
+  Future<void> _deleteReport(Map<String, dynamic> report) async {
+    final sessionId = (report['SessionId'] as num?)?.toInt();
+    if (sessionId == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('确认删除'),
+        content: const Text('确认删除该服务端看板报告及其历史数据？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await widget.api.deleteReport(sessionId);
+    await _reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     final active =
@@ -1007,14 +1047,18 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
                     subtitle: Text(
                       '记录数: ${report['PacketCount'] ?? 0}  保存: ${_formatDateTimeText(report['SavedAt'])}',
                     ),
-                    trailing: Wrap(
-                      spacing: 4,
-                      children: [
-                        IconButton(
-                          onPressed: () => _exportReport(report),
-                          icon: const Icon(Icons.download),
-                        ),
-                        const Icon(Icons.chevron_right),
+                    trailing: PopupMenuButton<String>(
+                      onSelected: (value) {
+                        if (value == 'open') _openReport(report);
+                        if (value == 'export') _exportReport(report);
+                        if (value == 'edit') _renameReport(report);
+                        if (value == 'delete') _deleteReport(report);
+                      },
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(value: 'open', child: Text('查看')),
+                        PopupMenuItem(value: 'export', child: Text('导出')),
+                        PopupMenuItem(value: 'edit', child: Text('编辑')),
+                        PopupMenuItem(value: 'delete', child: Text('删除')),
                       ],
                     ),
                     onTap: () => _openReport(report),
@@ -1045,77 +1089,95 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
 
   Widget _buildFilters(BuildContext context) {
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          children: [
-            TextField(
-              controller: _keywordCtrl,
-              textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                labelText: '报告名称',
-                isDense: true,
+      child: Column(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.filter_list),
+            title: const Text('查询条件'),
+            trailing: Icon(
+              _filtersExpanded
+                  ? Icons.keyboard_arrow_up
+                  : Icons.keyboard_arrow_down,
+            ),
+            onTap: () => setState(() => _filtersExpanded = !_filtersExpanded),
+          ),
+          if (_filtersExpanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: Column(
+                children: [
+                  TextField(
+                    controller: _keywordCtrl,
+                    textInputAction: TextInputAction.search,
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      labelText: '报告名称',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onSubmitted: (_) => _reload(),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _startCtrl,
+                          readOnly: true,
+                          decoration: const InputDecoration(
+                            prefixIcon: Icon(Icons.date_range),
+                            labelText: '开始时间',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          onTap: () => _pickDate(_startCtrl),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _endCtrl,
+                          readOnly: true,
+                          decoration: const InputDecoration(
+                            prefixIcon: Icon(Icons.event_available),
+                            labelText: '结束时间',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          onTap: () => _pickDate(_endCtrl),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            _keywordCtrl.clear();
+                            _startCtrl.clear();
+                            _endCtrl.clear();
+                            _reload();
+                          },
+                          icon: const Icon(Icons.clear),
+                          label: const Text('清空'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () => _reload(),
+                          icon: const Icon(Icons.search),
+                          label: const Text('搜索'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              onSubmitted: (_) => _reload(),
             ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _startCtrl,
-                    readOnly: true,
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.date_range),
-                      labelText: '开始时间',
-                      isDense: true,
-                    ),
-                    onTap: () => _pickDate(_startCtrl),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _endCtrl,
-                    readOnly: true,
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.event_available),
-                      labelText: '结束时间',
-                      isDense: true,
-                    ),
-                    onTap: () => _pickDate(_endCtrl),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      _keywordCtrl.clear();
-                      _startCtrl.clear();
-                      _endCtrl.clear();
-                      _reload();
-                    },
-                    icon: const Icon(Icons.clear),
-                    label: const Text('清空'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () => _reload(),
-                    icon: const Icon(Icons.search),
-                    label: const Text('搜索'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -1242,7 +1304,11 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
             child: SizedBox(
               height: 240,
               child: CustomPaint(
-                painter: _ChartPainter(points),
+                painter: _ChartPainter(
+                  points,
+                  colorScheme: Theme.of(context).colorScheme,
+                  gridColor: Theme.of(context).dividerColor,
+                ),
                 size: Size.infinite,
               ),
             ),
@@ -1260,7 +1326,8 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
                       ),
                     ),
             child: Column(
-              children: rows.take(8).map((row) => _ReportRecordTile(row)).toList(),
+              children:
+                  rows.take(8).map((row) => _ReportRecordTile(row)).toList(),
             ),
           ),
         ],
@@ -1353,9 +1420,8 @@ class ServerReportChartPage extends StatelessWidget {
         .toList();
     final minValue = values.isEmpty ? null : values.reduce(math.min);
     final maxValue = values.isEmpty ? null : values.reduce(math.max);
-    final avgValue = values.isEmpty
-        ? null
-        : values.reduce((a, b) => a + b) / values.length;
+    final avgValue =
+        values.isEmpty ? null : values.reduce((a, b) => a + b) / values.length;
     final decimalPlaces = _decimalPlacesFromRows(points);
     return Scaffold(
       appBar: AppBar(title: Text(title)),
@@ -1365,19 +1431,23 @@ class ServerReportChartPage extends StatelessWidget {
           _MetricGrid(
             items: [
               _MetricItem('记录数', '${points.length}', emphasized: true),
-              _MetricItem('最大值',
-                  _valueText(maxValue?.toStringAsFixed(decimalPlaces))),
-              _MetricItem('最小值',
-                  _valueText(minValue?.toStringAsFixed(decimalPlaces))),
-              _MetricItem('平均值',
-                  _valueText(avgValue?.toStringAsFixed(decimalPlaces))),
+              _MetricItem(
+                  '最大值', _valueText(maxValue?.toStringAsFixed(decimalPlaces))),
+              _MetricItem(
+                  '最小值', _valueText(minValue?.toStringAsFixed(decimalPlaces))),
+              _MetricItem(
+                  '平均值', _valueText(avgValue?.toStringAsFixed(decimalPlaces))),
             ],
           ),
           const SizedBox(height: 16),
           SizedBox(
             height: 420,
             child: CustomPaint(
-              painter: _ChartPainter(points),
+              painter: _ChartPainter(
+                points,
+                colorScheme: Theme.of(context).colorScheme,
+                gridColor: Theme.of(context).dividerColor,
+              ),
               size: Size.infinite,
             ),
           ),
@@ -1918,57 +1988,145 @@ class _MetricGrid extends StatelessWidget {
 
 class _ChartPainter extends CustomPainter {
   final List<Map<String, dynamic>> points;
+  final ColorScheme colorScheme;
+  final Color gridColor;
 
-  _ChartPainter(this.points);
+  _ChartPainter(
+    this.points, {
+    required this.colorScheme,
+    required this.gridColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bg = Paint()..color = const Color(0xFFF8FAFC);
+    final bg = Paint()..color = colorScheme.surface;
     canvas.drawRRect(
       RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12)),
       bg,
     );
-    final grid = Paint()
-      ..color = const Color(0xFFE2E8F0)
-      ..strokeWidth = 1;
-    for (var i = 1; i < 4; i++) {
-      final y = size.height * i / 4;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
     final values = points
         .map((p) => double.tryParse('${p['Value'] ?? ''}'))
         .whereType<double>()
         .toList();
     if (values.isEmpty) return;
-    final minValue = values.reduce(math.min);
-    final maxValue = values.reduce(math.max);
-    final range = maxValue == minValue ? 1 : maxValue - minValue;
+
+    const leftPadding = 60.0;
+    const rightPadding = 20.0;
+    const topPadding = 20.0;
+    const bottomPadding = 24.0;
+    final drawRect = Rect.fromLTWH(
+      leftPadding,
+      topPadding,
+      math.max(1, size.width - leftPadding - rightPadding),
+      math.max(1, size.height - topPadding - bottomPadding),
+    );
+
+    var minValue = values.reduce(math.min);
+    var maxValue = values.reduce(math.max);
+    var range = maxValue - minValue;
+    if (range == 0) range = 1;
+    final padding = range * 0.1;
+    minValue -= padding;
+    maxValue += padding;
+    range = maxValue - minValue;
+
+    final grid = Paint()
+      ..color = gridColor
+      ..strokeWidth = 0.5;
+    for (var i = 0; i <= 10; i++) {
+      final y = drawRect.top + (i / 10) * drawRect.height;
+      canvas.drawLine(
+        Offset(drawRect.left, y),
+        Offset(drawRect.right, y),
+        grid,
+      );
+    }
+    for (var i = 0; i <= 8; i++) {
+      final x = drawRect.left + (i / 8) * drawRect.width;
+      canvas.drawLine(
+        Offset(x, drawRect.top),
+        Offset(x, drawRect.bottom),
+        grid,
+      );
+    }
+
+    final decimalPlaces = _decimalPlacesFromRows(points);
+    final textPainter = TextPainter(textDirection: TextDirection.ltr);
+    for (var i = 0; i <= 10; i++) {
+      final value = minValue + (range * (10 - i) / 10);
+      final y = drawRect.top + (i / 10) * drawRect.height;
+      textPainter.text = TextSpan(
+        text: value.toStringAsFixed(decimalPlaces),
+        style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 11),
+      );
+      textPainter.layout();
+      textPainter.paint(
+        canvas,
+        Offset(
+          drawRect.left - textPainter.width - 10,
+          y - textPainter.height / 2,
+        ),
+      );
+    }
+
     if (values.length == 1) {
       canvas.drawCircle(
-        Offset(size.width / 2, size.height / 2),
+        drawRect.center,
         4,
-        Paint()..color = Colors.blue,
+        Paint()..color = colorScheme.secondary,
       );
       return;
     }
+
     final path = Path();
+    final fillPath = Path();
     for (var i = 0; i < values.length; i++) {
-      final x = size.width * i / (values.length - 1);
-      final y = size.height -
-          ((values[i] - minValue) / range * (size.height - 24) + 12);
+      final x = drawRect.left + drawRect.width * i / (values.length - 1);
+      final y =
+          drawRect.bottom - ((values[i] - minValue) / range * drawRect.height);
       if (i == 0) {
         path.moveTo(x, y);
+        fillPath.moveTo(x, drawRect.bottom);
+        fillPath.lineTo(x, y);
       } else {
         path.lineTo(x, y);
+        fillPath.lineTo(x, y);
       }
     }
+    fillPath.lineTo(drawRect.right, drawRect.bottom);
+    fillPath.close();
+
+    canvas.save();
+    canvas.clipRect(drawRect);
+    canvas.drawPath(
+      fillPath,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            colorScheme.primary.withValues(alpha: 0.3),
+            Colors.transparent,
+          ],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(drawRect),
+    );
     canvas.drawPath(
       path,
       Paint()
-        ..color = Colors.blue
+        ..color = colorScheme.primary
         ..strokeWidth = 2.5
         ..style = PaintingStyle.stroke,
     );
+    final pointPaint = Paint()
+      ..color = colorScheme.secondary
+      ..style = PaintingStyle.fill;
+    for (var i = 0; i < values.length; i++) {
+      final x = drawRect.left + drawRect.width * i / (values.length - 1);
+      final y =
+          drawRect.bottom - ((values[i] - minValue) / range * drawRect.height);
+      canvas.drawCircle(Offset(x, y), 3, pointPaint);
+    }
+    canvas.restore();
   }
 
   @override
@@ -1992,6 +2150,106 @@ String _formatDateTimeText(dynamic value) {
 String _valueText(dynamic value) {
   final text = value?.toString() ?? '';
   return text.isEmpty || text == 'null' ? '-' : text;
+}
+
+double? _safeDouble(dynamic value) {
+  if (value == null) return null;
+  if (value is num) return value.toDouble();
+  final text = value.toString().trim();
+  if (text.isEmpty || text == 'null' || text == '-') return null;
+  final match = RegExp(r'-?\d+(?:\.\d+)?').firstMatch(text);
+  return match == null ? null : double.tryParse(match.group(0)!);
+}
+
+int _safeInt(dynamic value) {
+  if (value == null) return 0;
+  if (value is num) return value.toInt();
+  return int.tryParse(value.toString()) ?? 0;
+}
+
+List<ParsedData> _serverDeviceCurrentData(Map<String, dynamic> device) {
+  final value = _safeDouble(device['Value'] ?? device['ShowValue']);
+  if (value == null) return const [];
+  final timestamp =
+      DateTime.tryParse(device['LastDataTime']?.toString() ?? '') ??
+          DateTime.now();
+  final parsed = ParsedData(
+    deviceId: device['HardwareId']?.toString() ??
+        device['BusinessDeviceId']?.toString() ??
+        '${device['DeviceId']}',
+    connectionId: 'server_${device['DeviceId']}',
+    mtypeCode: _safeInt(device['DeviceCode']),
+    dtypeCode: _safeInt(device['UnitCode']),
+    dValue: value,
+    strValue: _displayNumberText(device['ShowValue'], value),
+    nDecimalPlaces: _decimalPlacesFromText(device['ShowValue']) ?? 2,
+    timestamp: timestamp,
+  );
+  _decorateParsedFromServer(parsed, device, device['ShowValue']);
+  return [parsed];
+}
+
+ParsedData? _serverHistoryRowToParsed(
+  Map<String, dynamic> device,
+  Map<String, dynamic> row,
+) {
+  final value = _safeDouble(row['Value'] ?? row['ShowValue']);
+  if (value == null) return null;
+  final timestamp = DateTime.tryParse(
+        row['TimeIso']?.toString() ?? row['Time']?.toString() ?? '',
+      ) ??
+      DateTime.now();
+  final parsed = ParsedData(
+    deviceId: device['HardwareId']?.toString() ??
+        device['BusinessDeviceId']?.toString() ??
+        '${device['DeviceId']}',
+    connectionId: 'server_${device['DeviceId']}',
+    mtypeCode: _safeInt(row['DeviceCode']),
+    dtypeCode: _safeInt(row['UnitCode']),
+    dValue: value,
+    strValue: _displayNumberText(row['ShowValue'], value),
+    nDecimalPlaces: _decimalPlacesFromText(row['ShowValue']) ?? 2,
+    timestamp: timestamp,
+  );
+  _decorateParsedFromServer(parsed, device, row['ShowValue']);
+  return parsed;
+}
+
+void _decorateParsedFromServer(
+  ParsedData parsed,
+  Map<String, dynamic> device,
+  dynamic showValue,
+) {
+  final unit = _unitFromShowValue(showValue);
+  parsed.deviceName = device['Name']?.toString() ?? '服务端连接';
+  parsed.showName = parsed.deviceName;
+  parsed.unitName = unit;
+  parsed.material = unit.isEmpty ? '服务端数据' : unit;
+  parsed.deviceGroupId =
+      '${parsed.connectionId}_${parsed.mtypeCode}_${parsed.dtypeCode}';
+}
+
+String _displayNumberText(dynamic showValue, double value) {
+  final text = showValue?.toString().trim() ?? '';
+  final match = RegExp(r'-?\d+(?:\.\d+)?').firstMatch(text);
+  return match?.group(0) ?? value.toString();
+}
+
+String _unitFromShowValue(dynamic showValue) {
+  final text = showValue?.toString().trim() ?? '';
+  if (text.isEmpty) return '';
+  final numeric = RegExp(r'-?\d+(?:\.\d+)?').firstMatch(text);
+  if (numeric == null) return '';
+  return text.substring(numeric.end).trim();
+}
+
+int? _decimalPlacesFromText(dynamic value) {
+  final text = value?.toString() ?? '';
+  final match = RegExp(r'-?\d+(?:\.\d+)?').firstMatch(text);
+  if (match == null) return null;
+  final number = match.group(0)!;
+  final dot = number.indexOf('.');
+  return dot < 0 ? 0 : number.length - dot - 1;
 }
 
 int _decimalPlacesFromRows(List<Map<String, dynamic>> rows) {

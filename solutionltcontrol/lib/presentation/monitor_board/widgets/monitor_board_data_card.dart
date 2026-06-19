@@ -1,0 +1,758 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/data/models/parsed_data.dart';
+import 'package:solutionltcontrol/presentation/collection/device_monitor_view_model.dart';
+import 'package:solutionltcontrol/presentation/collection/widgets/chart_widget.dart';
+import 'package:solutionltcontrol/presentation/collection/widgets/data_table_widget.dart';
+import 'package:solutionltcontrol/presentation/collection/widgets/realtime_data_widget.dart';
+import 'package:solutionltcontrol/services/data/data_processor.dart';
+
+class MonitorBoardStats {
+  final double? min;
+  final double? max;
+  final double? avg;
+  final int? count;
+  final int decimalPlaces;
+
+  const MonitorBoardStats({
+    this.min,
+    this.max,
+    this.avg,
+    this.count,
+    this.decimalPlaces = 2,
+  });
+}
+
+class MonitorBoardDataCard extends StatefulWidget {
+  final String id;
+  final String title;
+  final String? subtitle;
+  final bool online;
+  final List<ParsedData> data;
+  final MonitorBoardStats? stats;
+  final Widget? actions;
+  final Widget? trailing;
+  final Widget? statusBanner;
+  final String? footer;
+  final VoidCallback? onTap;
+  final Future<List<ParsedData>> Function()? loadHistory;
+
+  const MonitorBoardDataCard({
+    super.key,
+    required this.id,
+    required this.title,
+    this.subtitle,
+    required this.online,
+    required this.data,
+    this.stats,
+    this.actions,
+    this.trailing,
+    this.statusBanner,
+    this.footer,
+    this.onTap,
+    this.loadHistory,
+  });
+
+  @override
+  State<MonitorBoardDataCard> createState() => _MonitorBoardDataCardState();
+}
+
+class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
+  bool _collapsed = false;
+  bool _chartExpanded = false;
+  bool _loadingHistory = false;
+  String? _historyError;
+  List<ParsedData>? _loadedHistory;
+  final Map<String, ChartViewState> _chartStates = {};
+
+  List<ParsedData> get _displayData {
+    final history = _loadedHistory;
+    final merged = <ParsedData>[
+      if (history != null) ...history,
+      ...widget.data,
+    ];
+    final seen = <String>{};
+    final unique = <ParsedData>[];
+    for (final item in merged) {
+      final key =
+          '${item.timestamp.microsecondsSinceEpoch}_${item.mtypeCode}_${item.dtypeCode}_${item.dValue}';
+      if (seen.add(key)) unique.add(item);
+    }
+    unique.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    return unique;
+  }
+
+  Future<void> _ensureHistoryLoaded() async {
+    if (widget.loadHistory == null || _loadedHistory != null) return;
+    setState(() {
+      _loadingHistory = true;
+      _historyError = null;
+    });
+    try {
+      final rows = await widget.loadHistory!();
+      if (!mounted) return;
+      setState(() => _loadedHistory = rows);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _historyError = e.toString());
+    } finally {
+      if (mounted) setState(() => _loadingHistory = false);
+    }
+  }
+
+  DeviceGroupData? _buildGroup(List<ParsedData> data) {
+    if (data.isEmpty) return null;
+    final stats = DataStatistics();
+    for (final item in data) {
+      stats.add(item.dValue, item.nDecimalPlaces);
+    }
+    final override = widget.stats;
+    if (override != null && (override.count ?? data.length) > 0) {
+      stats.count = override.count ?? stats.count;
+      stats.min = override.min ?? stats.min;
+      stats.max = override.max ?? stats.max;
+      stats.nDecimalPlaces = override.decimalPlaces;
+      if (override.avg != null && stats.count > 0) {
+        stats.sum = override.avg! * stats.count;
+      }
+    }
+    return DeviceGroupData(
+      connectionId: data.last.connectionId,
+      deviceGroupId: widget.id,
+      data: data,
+      stats: stats,
+    );
+  }
+
+  List<LineGroupData> _buildLineGroups(List<ParsedData> data) {
+    final groups = <String, LineGroupData>{};
+    for (final item in data) {
+      final key = '${item.connectionId}_${item.mtypeCode}_${item.dtypeCode}';
+      groups.putIfAbsent(
+        key,
+        () => LineGroupData(
+          lineGroupId: key,
+          unitName: item.material.isNotEmpty ? item.material : item.unitName,
+        ),
+      );
+      groups[key]!.addData(item);
+    }
+    return groups.values.toList().reversed.toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final lang = context.watch<DownloadLanguageProvider>();
+    final data = _displayData;
+    final group = _buildGroup(data);
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            scheme.surface.withValues(alpha: 0.4),
+            (theme.brightness == Brightness.dark
+                    ? scheme.surfaceContainerHighest
+                    : scheme.secondaryContainer)
+                .withValues(alpha: 0.2),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.6)),
+        boxShadow: [
+          BoxShadow(
+            color: theme.shadowColor.withValues(alpha: 0.22),
+            blurRadius: 10,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          InkWell(
+            onTap: widget.onTap,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  _LiveDot(online: widget.online),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.title,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: scheme.onSurface,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        if ((widget.subtitle ?? '').isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.subtitle!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (widget.trailing != null) ...[
+                    const SizedBox(width: 8),
+                    widget.trailing!,
+                  ],
+                  IconButton(
+                    onPressed: () => setState(() => _collapsed = !_collapsed),
+                    icon: AnimatedRotation(
+                      turns: _collapsed ? -0.5 : 0,
+                      duration: const Duration(milliseconds: 300),
+                      child: Icon(Icons.expand_less, color: scheme.primary),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedCrossFade(
+            duration: const Duration(milliseconds: 240),
+            crossFadeState: _collapsed
+                ? CrossFadeState.showFirst
+                : CrossFadeState.showSecond,
+            firstChild: const SizedBox.shrink(),
+            secondChild: Column(
+              children: [
+                if (widget.statusBanner != null) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: widget.statusBanner!,
+                  ),
+                ],
+                if (widget.actions != null) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: widget.actions!,
+                    ),
+                  ),
+                ],
+                if (group == null)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Center(
+                      child: Text(
+                        lang.translate('device_monitor.no_data'),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  )
+                else ...[
+                  RealtimeDataWidget(device: group),
+                  if (_loadingHistory) const LinearProgressIndicator(),
+                  if (_historyError != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Text(
+                        _historyError!,
+                        style: const TextStyle(color: Colors.red),
+                      ),
+                    ),
+                  DataTableWidget(device: group),
+                  _buildChartToggle(context, data.isNotEmpty),
+                  AnimatedCrossFade(
+                    duration: const Duration(milliseconds: 240),
+                    crossFadeState: _chartExpanded
+                        ? CrossFadeState.showSecond
+                        : CrossFadeState.showFirst,
+                    firstChild: const SizedBox.shrink(),
+                    secondChild: Column(
+                      children: _buildLineGroups(data)
+                          .map(
+                            (lineGroup) => _MonitorBoardLineChart(
+                              lineGroup: lineGroup,
+                              chartState: _chartStates.putIfAbsent(
+                                lineGroup.lineGroupId,
+                                () => ChartViewState(),
+                              ),
+                              onChartStateChanged: (state) {
+                                setState(() {
+                                  _chartStates[lineGroup.lineGroupId] = state;
+                                });
+                              },
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ),
+                ],
+                if ((widget.footer ?? '').isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        widget.footer!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChartToggle(BuildContext context, bool hasData) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final lang = context.watch<DownloadLanguageProvider>();
+    return InkWell(
+      onTap: !hasData
+          ? null
+          : () async {
+              await _ensureHistoryLoaded();
+              if (mounted) setState(() => _chartExpanded = !_chartExpanded);
+            },
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: theme.dividerColor)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              _chartExpanded
+                  ? lang.translate('device_card.collapse_chart')
+                  : lang.translate('device_card.view_chart'),
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: hasData ? scheme.primary : scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: 8),
+            AnimatedRotation(
+              turns: _chartExpanded ? 0.5 : 0,
+              duration: const Duration(milliseconds: 300),
+              child: Icon(
+                Icons.expand_more,
+                color: hasData ? scheme.primary : scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LiveDot extends StatefulWidget {
+  final bool online;
+
+  const _LiveDot({required this.online});
+
+  @override
+  State<_LiveDot> createState() => _LiveDotState();
+}
+
+class _LiveDotState extends State<_LiveDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat(reverse: true);
+    _scale = Tween<double>(begin: 0.9, end: 1.2).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = widget.online ? scheme.tertiary : scheme.onSurfaceVariant;
+    return AnimatedBuilder(
+      animation: _scale,
+      builder: (context, child) => Transform.scale(
+        scale: widget.online ? _scale.value : 1,
+        child: Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: color.withValues(alpha: widget.online ? 0.5 : 0.2),
+                blurRadius: widget.online ? 8 : 3,
+                spreadRadius: widget.online ? 2 : 0,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MonitorBoardLineChart extends StatefulWidget {
+  final LineGroupData lineGroup;
+  final ChartViewState chartState;
+  final ValueChanged<ChartViewState> onChartStateChanged;
+
+  const _MonitorBoardLineChart({
+    required this.lineGroup,
+    required this.chartState,
+    required this.onChartStateChanged,
+  });
+
+  @override
+  State<_MonitorBoardLineChart> createState() => _MonitorBoardLineChartState();
+}
+
+class _MonitorBoardLineChartState extends State<_MonitorBoardLineChart> {
+  double _baseScale = 1.0;
+  double _baseOffset = 0.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final lang = context.watch<DownloadLanguageProvider>();
+    final data = widget.lineGroup.data;
+    if (data.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  widget.lineGroup.displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${lang.translate('chart.latest')}${data.length}${lang.translate('table.records')}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => _MonitorBoardChartDetailPage(
+                          lineGroup: widget.lineGroup,
+                        ),
+                      ),
+                    ),
+                    icon: Icon(Icons.fullscreen, color: scheme.primary),
+                    tooltip: lang.translate('chart.fullscreen'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                lang.translate('chart.gesture_hint'),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => widget.onChartStateChanged(ChartViewState()),
+                icon: Icon(Icons.refresh, size: 14, color: scheme.primary),
+                label: Text(
+                  lang.translate('chart.reset'),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          GestureDetector(
+            onScaleStart: (_) {
+              _baseScale = widget.chartState.scale;
+              _baseOffset = widget.chartState.offset;
+            },
+            onScaleUpdate: (details) {
+              final newScale = (_baseScale * details.scale).clamp(0.5, 5.0);
+              final totalWidth = data.length * 10.0 * newScale;
+              final viewWidth = MediaQuery.of(context).size.width - 100;
+              final minOffset = math.min(
+                0.0,
+                math.max(-(totalWidth - viewWidth), -totalWidth),
+              );
+              final newOffset = (_baseOffset + details.focalPointDelta.dx)
+                  .clamp(minOffset, 0.0);
+              widget.onChartStateChanged(
+                widget.chartState.copyWith(
+                  scale: newScale,
+                  offset: newOffset,
+                ),
+              );
+            },
+            child: _ChartBox(
+              data: data,
+              unit: widget.lineGroup.unitName,
+              chartState: widget.chartState,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _TimeLabels(data: data),
+        ],
+      ),
+    );
+  }
+}
+
+class _MonitorBoardChartDetailPage extends StatelessWidget {
+  final LineGroupData lineGroup;
+
+  const _MonitorBoardChartDetailPage({required this.lineGroup});
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.watch<DownloadLanguageProvider>();
+    final stats = lineGroup.stats;
+    final decimalPlaces = stats.nDecimalPlaces.clamp(0, 6).toInt();
+    return Scaffold(
+      appBar: AppBar(title: Text(lineGroup.displayName)),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _StatsGrid(
+            items: [
+              _StatsItem(
+                lang.translate('table.stat.max'),
+                stats.count == 0
+                    ? '-'
+                    : stats.max.toStringAsFixed(decimalPlaces),
+              ),
+              _StatsItem(
+                lang.translate('table.stat.min'),
+                stats.count == 0
+                    ? '-'
+                    : stats.min.toStringAsFixed(decimalPlaces),
+              ),
+              _StatsItem(
+                lang.translate('table.stat.avg'),
+                stats.count == 0
+                    ? '-'
+                    : stats.avg.toStringAsFixed(decimalPlaces),
+              ),
+              _StatsItem(
+                lang.translate('table.stat.total_records'),
+                '${stats.count}',
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 360,
+            child: _ChartBox(
+              data: lineGroup.data,
+              unit: lineGroup.unitName,
+              chartState: ChartViewState(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _TimeLabels(data: lineGroup.data),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChartBox extends StatelessWidget {
+  final List<ParsedData> data;
+  final String unit;
+  final ChartViewState chartState;
+
+  const _ChartBox({
+    required this.data,
+    required this.unit,
+    required this.chartState,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      height: 220,
+      decoration: BoxDecoration(
+        color: scheme.surface.withValues(
+          alpha: theme.brightness == Brightness.dark ? 0.5 : 1.0,
+        ),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: CustomPaint(
+          size: Size.infinite,
+          painter: InteractiveLineChartPainter(
+            data,
+            unit,
+            chartState: chartState,
+            lineColor: scheme.primary,
+            fillTopColor: scheme.primary.withValues(alpha: 0.3),
+            gridColor: theme.dividerColor,
+            pointColor: scheme.secondary,
+            textColor: scheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TimeLabels extends StatelessWidget {
+  final List<ParsedData> data;
+
+  const _TimeLabels({required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    if (data.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final lang = context.read<DownloadLanguageProvider>();
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          _formatTime(data.first.timestamp),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        Text(
+          lang.translate('table.header.time'),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        Text(
+          _formatTime(data.last.timestamp),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _formatTime(DateTime time) {
+    return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+  }
+}
+
+class _StatsItem {
+  final String label;
+  final String value;
+
+  const _StatsItem(this.label, this.value);
+}
+
+class _StatsGrid extends StatelessWidget {
+  final List<_StatsItem> items;
+
+  const _StatsGrid({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: GridView.count(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        childAspectRatio: 2.8,
+        children: items
+            .map(
+              (item) => Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    item.label,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    item.value,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: scheme.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            )
+            .toList(),
+      ),
+    );
+  }
+}

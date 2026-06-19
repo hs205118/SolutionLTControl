@@ -36,7 +36,7 @@ mixin DatabaseTableHelper {
     try {
       final db = await openDatabase(
         path,
-        version: 5,
+        version: 6,
         onCreate: _createTables,
         onUpgrade: _onUpgrade,
       );
@@ -250,7 +250,8 @@ mixin DatabaseTableHelper {
         nameConfigured INTEGER DEFAULT 1,
         syncBlocked INTEGER DEFAULT 0,
         syncBlockedReason TEXT,
-        connectionMac TEXT
+        connectionMac TEXT,
+        serverActivated INTEGER DEFAULT 0
       )
     ''');
 
@@ -475,6 +476,20 @@ mixin DatabaseTableHelper {
     ''');
   }
 
+  Future<void> _addColumnIfNotExists(
+    Database db,
+    String tableName,
+    String columnName,
+    String columnDefinition,
+  ) async {
+    final columns = await db.rawQuery('PRAGMA table_info($tableName)');
+    final exists = columns.any((column) => column['name'] == columnName);
+    if (exists) return;
+    await db.execute(
+      'ALTER TABLE $tableName ADD COLUMN $columnName $columnDefinition',
+    );
+  }
+
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     Log.i('[Database] 升级数据库: v$oldVersion -> v$newVersion');
 
@@ -561,6 +576,19 @@ mixin DatabaseTableHelper {
       );
       await db.execute(
         "ALTER TABLE MonitorBoardLocalRelayConfig ADD COLUMN connectionMac TEXT",
+      );
+      await db.execute(
+        "ALTER TABLE MonitorBoardLocalRelayConfig ADD COLUMN serverActivated INTEGER DEFAULT 0",
+      );
+    }
+
+    if (oldVersion < 6) {
+      Log.i('[Database] 执行 v5 -> v6 本地中转服务端激活状态字段升级逻辑');
+      await _addColumnIfNotExists(
+        db,
+        'MonitorBoardLocalRelayConfig',
+        'serverActivated',
+        'INTEGER DEFAULT 0',
       );
     }
 
