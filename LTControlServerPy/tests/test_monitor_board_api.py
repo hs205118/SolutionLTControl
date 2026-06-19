@@ -1,6 +1,8 @@
 """Regression tests for native monitor board API endpoints."""
 
 from tests.conftest import activate_device, build_frame, make_relay_body
+from extensions import db
+from models.device import Device
 
 
 def _auth_header(token: str) -> dict:
@@ -144,6 +146,8 @@ class TestMonitorBoardApi:
         assert rebound.status_code == 200
         assert rebound_data.get('Success'), rebound_data
         assert rebound_data['Data']['DeviceId'] == device_id
+        with client.application.app_context():
+            assert db.session.get(Device, device_id).is_active is True
 
         after = client.get(
             f'/api/monitorBoard/reports/{device_id}',

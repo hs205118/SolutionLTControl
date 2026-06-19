@@ -229,14 +229,54 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     String? name,
     bool force = false,
   }) async {
-    if (!config.syncToServer || config.syncBlocked) return false;
-    final deviceName = (name ?? config.name).trim();
-    if (deviceName.isEmpty) return false;
-    if (!force && (config.serverDeviceId ?? '').isNotEmpty) return true;
     final lang = context.read<DownloadLanguageProvider>();
+    final hardwareId = config.connectionMac ?? config.id;
+
+    // 这里的早退会直接影响“服务器同步配置失败: {error}”的展示。
+    // 每个失败分支都要写入 lastSyncError，并打日志，避免 UI 只显示空错误。
+    if (!config.syncToServer) {
+      config.lastSyncError = '同步开关未开启，已跳过服务器同步';
+      Log.w(
+        '[MonitorBoardLocal] 跳过同步本地连接配置: syncToServer=false, '
+        'config=${config.id}, hardwareId=$hardwareId, force=$force',
+      );
+      await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+      return false;
+    }
+    if (config.syncBlocked) {
+      config.lastSyncError = config.syncBlockedReason ??
+          lang.translate('mb.local.device_bound_other');
+      Log.w(
+        '[MonitorBoardLocal] 跳过同步本地连接配置: syncBlocked=true, '
+        'config=${config.id}, hardwareId=$hardwareId, reason=${config.lastSyncError}',
+      );
+      await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+      return false;
+    }
+    final deviceName = (name ?? config.name).trim();
+    if (deviceName.isEmpty) {
+      config.lastSyncError = lang.translate('mb.local.enter_device_name');
+      Log.w(
+        '[MonitorBoardLocal] 跳过同步本地连接配置: name empty, '
+        'config=${config.id}, hardwareId=$hardwareId, force=$force',
+      );
+      await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+      return false;
+    }
+    if (!force && (config.serverDeviceId ?? '').isNotEmpty) {
+      Log.d(
+        '[MonitorBoardLocal] 本地连接配置已有关联服务端设备，跳过重复同步: '
+        'config=${config.id}, hardwareId=$hardwareId, serverDeviceId=${config.serverDeviceId}',
+      );
+      return true;
+    }
     try {
+      Log.i(
+        '[MonitorBoardLocal] 开始同步本地连接配置: '
+        'config=${config.id}, hardwareId=$hardwareId, name=$deviceName, force=$force',
+      );
       final response = await _api.upsertLocalRelayInfo(
-        hardwareId: config.connectionMac ?? config.id,
+        hardwareId: hardwareId,
         name: deviceName,
       );
       final data = (response['Data'] as Map?)?.cast<String, dynamic>();
@@ -246,8 +286,12 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       config.syncBlockedReason = null;
       config.lastSyncError = null;
       await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+      Log.i(
+        '[MonitorBoardLocal] 本地连接配置同步成功: '
+        'config=${config.id}, hardwareId=$hardwareId, serverDeviceId=${config.serverDeviceId}',
+      );
       return true;
-    } catch (e) {
+    } catch (e, stackTrace) {
       final errMsg = e.toString();
       if (errMsg.contains('bound') ||
           errMsg.contains('绑定') ||
@@ -257,7 +301,14 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
             lang.translate('mb.local.device_bound_other');
         config.syncToServer = false;
       }
-      config.lastSyncError = e.toString();
+      config.lastSyncError = errMsg.trim().isEmpty ? '未知错误，请查看客户端日志' : errMsg;
+      Log.e(
+        '[MonitorBoardLocal] 同步本地连接配置失败: '
+        'config=${config.id}, hardwareId=$hardwareId, name=$deviceName, '
+        'force=$force, syncBlocked=${config.syncBlocked}, error=${config.lastSyncError}',
+        error: e,
+        stackTrace: stackTrace,
+      );
       await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
       return false;
     }
@@ -689,13 +740,18 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     }
     if (syncToServer) {
       final oldName = config.name;
+      final oldSyncToServer = config.syncToServer;
       config.name = name;
+      // 用户在编辑弹窗里可能是“刚刚打开同步开关”。先把配置状态同步到内存，
+      // 否则 _syncLocalDeviceInfoIfNeeded 会因 syncToServer=false 直接早退。
+      config.syncToServer = user.isLoggedIn && globalSyncEnabled;
       final synced =
           await _syncLocalDeviceInfoIfNeeded(config, name: name, force: true);
       if (synced) {
         _snack('设备配置已同步，请到服务端连接先激活设备后同步数据');
       } else {
         config.name = oldName;
+        config.syncToServer = oldSyncToServer;
         _snack(lang
             .translate('mb.local.server_sync_config_failed')
             .replaceAll('{error}', config.lastSyncError ?? ''));

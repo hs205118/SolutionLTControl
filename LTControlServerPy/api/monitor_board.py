@@ -3,7 +3,7 @@ import io
 from datetime import datetime, timezone
 import uuid
 
-from flask import Blueprint, Response, g, jsonify, request
+from flask import Blueprint, Response, current_app, g, jsonify, request
 
 from extensions import db
 from dashboard.measurement_session import (
@@ -822,6 +822,7 @@ def bind_relay():
 def _ensure_local_relay_device(user_id: int, hardware_id: str, name: str):
     device = Device.query.filter_by(hardware_id=hardware_id, is_deleted=False).first()
     if device:
+        changed = False
         other_owner = DeviceBinding.query.filter(
             DeviceBinding.device_id == device.id,
             DeviceBinding.user_id != user_id,
@@ -846,9 +847,15 @@ def _ensure_local_relay_device(user_id: int, hardware_id: str, name: str):
                 can_delete=False,
                 can_download=True,
             ))
+            changed = True
         revoke_stale_auto_bind_grants(device.id)
         if name and device.name != name:
             device.name = name
+            changed = True
+        if not device.is_active:
+            device.is_active = True
+            changed = True
+        if changed:
             device.update_date_time = datetime.now(timezone.utc)
         return device, None
 
@@ -892,16 +899,28 @@ def upsert_local_relay():
         return jsonify(Success=False, Message='配置唯一标识和名称不能为空'), 400
     if len(hardware_id) > 100:
         return jsonify(Success=False, Message='配置唯一标识长度不能超过100字符'), 400
-    device, err = _ensure_local_relay_device(g.jwt_user_id, hardware_id, name)
-    if err:
-        return jsonify(Success=False, Message=err), 400
-    db.session.commit()
-    return jsonify(Success=True, Message='本地连接配置已同步，请激活该设备后再接收数据', Data={
-        'DeviceId': device.id,
-        'BusinessDeviceId': device.business_device_id,
-        'HardwareId': device.hardware_id,
-        'Name': device.name,
-    })
+    try:
+        device, err = _ensure_local_relay_device(g.jwt_user_id, hardware_id, name)
+        if err:
+            return jsonify(Success=False, Message=err), 400
+        db.session.commit()
+        return jsonify(Success=True, Message='本地连接配置已同步，请激活该设备后再接收数据', Data={
+            'DeviceId': device.id,
+            'BusinessDeviceId': device.business_device_id,
+            'HardwareId': device.hardware_id,
+            'Name': device.name,
+        })
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.exception(
+            'upsertLocalRelay failed user_id=%s remote=%s hardware_id=%s name=%s error=%s',
+            getattr(g, 'jwt_user_id', None),
+            request.remote_addr,
+            hardware_id,
+            name,
+            exc,
+        )
+        return jsonify(Success=False, Message=f'本地连接配置同步失败: {exc}'), 500
 
 
 @monitor_board_bp.route('/uploadLocalRelayData', methods=['POST'])
