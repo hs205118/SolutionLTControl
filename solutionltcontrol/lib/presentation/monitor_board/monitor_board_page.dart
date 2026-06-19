@@ -18,8 +18,9 @@ class MonitorBoardPage extends StatelessWidget {
     final lang = context.read<DownloadLanguageProvider>();
     final user = context.watch<UserProvider>();
     final config = context.watch<UserConfigProvider>();
-    final showServerFeature =
-        user.isLoggedIn && config.getShowServerMonitorFeatures();
+    final showServerFeature = user.isLoggedIn &&
+        config.getEnableMonitorBoardGroup() &&
+        config.getEnableServerMonitorDevices();
     final showServerTab = showServerFeature;
     final tabs = <Tab>[
       if (showServerTab) Tab(text: lang.translate('mb.server_connection')),

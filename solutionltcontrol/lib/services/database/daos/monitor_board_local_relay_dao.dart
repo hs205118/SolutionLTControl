@@ -26,6 +26,11 @@ mixin MonitorBoardLocalRelayDaoMixin on DatabaseBase
         where: 'configId = ?',
         whereArgs: [id],
       );
+      await txn.delete(
+        'MonitorBoardLocalRelayReport',
+        where: 'configId = ?',
+        whereArgs: [id],
+      );
       return await txn.delete(
         'MonitorBoardLocalRelayConfig',
         where: 'id = ?',
@@ -163,6 +168,20 @@ mixin MonitorBoardLocalRelayDaoMixin on DatabaseBase
       {'syncStatus': status, 'lastError': null},
       where: 'reportId = ?',
       whereArgs: [reportId],
+    );
+  }
+
+  Future<int> assignMonitorBoardLocalRelayDraftPacketsToReport(
+    String configId,
+    String reportId,
+  ) async {
+    final db = await database;
+    return await db.update(
+      'MonitorBoardLocalRelayPacket',
+      {'reportId': reportId},
+      where:
+          "configId = ? AND syncStatus = ? AND (reportId IS NULL OR reportId = '')",
+      whereArgs: [configId, 'draft'],
     );
   }
 

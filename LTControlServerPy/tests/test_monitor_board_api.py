@@ -1,8 +1,12 @@
 """Regression tests for native monitor board API endpoints."""
 
+from datetime import datetime, timedelta, timezone
+
 from tests.conftest import activate_device, build_frame, make_relay_body
 from extensions import db
-from models.device import Device
+from models.device import Device, DeviceBinding, RelayIngressRecord
+from models.membership import DeviceMembership, MembershipRecord
+from models.measurement import MeasurementData, MonitorMeasurementSession
 
 
 def _auth_header(token: str) -> dict:
@@ -23,6 +27,72 @@ def _upsert_and_activate_local(client, token: str, hardware_id: str, name: str) 
 
 
 class TestMonitorBoardApi:
+    def test_upsert_local_device_does_not_activate_device(self, auth_client):
+        client, token, _ = auth_client
+        hardware_id = 'MB-UPsert-NOT-ACTIVE-001'
+
+        response = client.post(
+            '/api/monitorBoard/upsertLocalRelay',
+            json={'HardwareId': hardware_id, 'Name': 'Not Active Device'},
+            headers=_auth_header(token),
+        )
+        data = response.get_json() or {}
+        assert response.status_code == 200
+        assert data.get('Success'), data
+        assert data['Data']['Activation']['IsActive'] is False
+
+        snapshot = client.get(
+            '/api/monitorBoard/snapshot',
+            headers=_auth_header(token),
+        )
+        snapshot_data = snapshot.get_json() or {}
+        device = next(
+            item
+            for item in snapshot_data['Data']['Devices']
+            if item['HardwareId'] == hardware_id
+        )
+        assert device['Activation']['IsActive'] is False
+
+        upload = client.post(
+            '/api/monitorBoard/uploadLocalRelayData',
+            json={
+                'HardwareId': hardware_id,
+                'Name': 'Not Active Device',
+                'ReportName': 'Should Not Upload',
+                'Packets': [{'PayloadHex': build_frame().hex()}],
+            },
+            headers=_auth_header(token),
+        )
+        upload_data = upload.get_json() or {}
+        assert upload.status_code == 403
+        assert upload_data.get('Code') == 'DEVICE_MEMBERSHIP_REQUIRED'
+
+    def test_local_device_free_activation_is_idempotent(self, auth_client):
+        client, token, _ = auth_client
+        hardware_id = 'MB-ACT-IDEMPOTENT-001'
+
+        response = client.post(
+            '/api/monitorBoard/upsertLocalRelay',
+            json={'HardwareId': hardware_id, 'Name': 'Activation Device'},
+            headers=_auth_header(token),
+        )
+        data = response.get_json() or {}
+        assert response.status_code == 200
+        assert data.get('Success'), data
+
+        first = activate_device(client, token, data['Data']['BusinessDeviceId'])
+        second = client.post(
+            '/api/monitorBoard/activate',
+            json={'BusinessDeviceId': data['Data']['BusinessDeviceId']},
+            headers=_auth_header(token),
+        )
+        second_data = second.get_json() or {}
+
+        assert first.get('Success') is True
+        assert second.status_code == 200
+        assert second_data.get('Success') is True
+        assert second_data.get('Message') == '设备已激活'
+
     def test_history_returns_json_with_chart_points(self, auth_client):
         client, token, _ = auth_client
         hardware_id = 'MB-HIST-001'
@@ -146,8 +216,18 @@ class TestMonitorBoardApi:
         assert rebound.status_code == 200
         assert rebound_data.get('Success'), rebound_data
         assert rebound_data['Data']['DeviceId'] == device_id
+        assert rebound_data['Data']['Activation']['IsActive'] is False
         with client.application.app_context():
             assert db.session.get(Device, device_id).is_active is True
+            membership = DeviceMembership.query.filter_by(
+                device_id=device_id,
+                is_deleted=False,
+            ).first()
+            assert membership is None or membership.expire_at is None
+            assert MembershipRecord.query.filter_by(
+                device_id=device_id,
+                is_deleted=False,
+            ).count() == 0
 
         after = client.get(
             f'/api/monitorBoard/reports/{device_id}',
@@ -156,6 +236,168 @@ class TestMonitorBoardApi:
         after_data = after.get_json() or {}
         assert after.status_code == 200
         assert after_data['Total'] == 0
+
+        activation_records = client.get(
+            f'/api/monitorBoard/activationRecords/{device_id}',
+            headers=_auth_header(token),
+        )
+        activation_records_data = activation_records.get_json() or {}
+        assert activation_records.status_code == 200
+        assert activation_records_data['Total'] == 0
+
+        upload_after_rebind = client.post(
+            '/api/monitorBoard/uploadLocalRelayData',
+            json={
+                'HardwareId': hardware_id,
+                'Name': 'Unbind Session Device',
+                'ReportName': 'Report After Rebind',
+                'Packets': [{'PayloadHex': build_frame().hex()}],
+            },
+            headers=_auth_header(token),
+        )
+        upload_after_rebind_data = upload_after_rebind.get_json() or {}
+        assert upload_after_rebind.status_code == 403
+        assert upload_after_rebind_data.get('Code') == 'DEVICE_MEMBERSHIP_REQUIRED'
+
+    def test_rebind_repairs_legacy_unbind_activation_residue(self, auth_client):
+        client, token, _ = auth_client
+        hardware_id = 'MB-LEGACY-UNBIND-ACTIVE-001'
+
+        created = client.post(
+            '/api/monitorBoard/upsertLocalRelay',
+            json={'HardwareId': hardware_id, 'Name': 'Legacy Dirty Device'},
+            headers=_auth_header(token),
+        )
+        created_data = created.get_json() or {}
+        assert created.status_code == 200
+        assert created_data.get('Success'), created_data
+        device_id = created_data['Data']['DeviceId']
+        activate_device(client, token, created_data['Data']['BusinessDeviceId'])
+
+        with client.application.app_context():
+            old_time = datetime.now(timezone.utc) - timedelta(days=1)
+            for binding in DeviceBinding.query.filter_by(device_id=device_id):
+                binding.is_deleted = True
+                binding.update_date_time = old_time
+            for record in MembershipRecord.query.filter_by(device_id=device_id):
+                record.create_date_time = old_time
+                record.start_date = old_time
+                record.update_date_time = old_time
+            db.session.commit()
+
+        rebound = client.post(
+            '/api/monitorBoard/upsertLocalRelay',
+            json={'HardwareId': hardware_id, 'Name': 'Legacy Dirty Device'},
+            headers=_auth_header(token),
+        )
+        rebound_data = rebound.get_json() or {}
+        assert rebound.status_code == 200
+        assert rebound_data.get('Success'), rebound_data
+        assert rebound_data['Data']['Activation']['IsActive'] is False
+
+        with client.application.app_context():
+            membership = DeviceMembership.query.filter_by(
+                device_id=device_id,
+                is_deleted=False,
+            ).first()
+            assert membership is None or membership.expire_at is None
+            assert MembershipRecord.query.filter_by(
+                device_id=device_id,
+                is_deleted=False,
+            ).count() == 0
+
+    def test_delete_local_relay_config_clears_server_state(self, auth_client):
+        client, token, _ = auth_client
+        hardware_id = 'MB-DELETE-LOCAL-CONFIG-001'
+
+        created = client.post(
+            '/api/monitorBoard/upsertLocalRelay',
+            json={'HardwareId': hardware_id, 'Name': 'Delete Local Config'},
+            headers=_auth_header(token),
+        )
+        created_data = created.get_json() or {}
+        assert created.status_code == 200
+        assert created_data.get('Success'), created_data
+        device_id = created_data['Data']['DeviceId']
+        business_device_id = created_data['Data']['BusinessDeviceId']
+        activate_device(client, token, business_device_id)
+
+        uploaded = client.post(
+            '/api/monitorBoard/uploadLocalRelayData',
+            json={
+                'HardwareId': hardware_id,
+                'Name': 'Delete Local Config',
+                'ReportName': 'Delete Me',
+                'Packets': [{'PayloadHex': build_frame().hex()}],
+            },
+            headers=_auth_header(token),
+        )
+        uploaded_data = uploaded.get_json() or {}
+        assert uploaded.status_code == 200
+        assert uploaded_data.get('Success'), uploaded_data
+
+        deleted = client.post(
+            '/api/monitorBoard/deleteLocalRelayConfig',
+            json={
+                'BusinessDeviceId': business_device_id,
+                'HardwareId': hardware_id,
+            },
+            headers=_auth_header(token),
+        )
+        deleted_data = deleted.get_json() or {}
+        assert deleted.status_code == 200
+        assert deleted_data.get('Success'), deleted_data
+
+        snapshot = client.get(
+            '/api/monitorBoard/snapshot',
+            headers=_auth_header(token),
+        )
+        snapshot_data = snapshot.get_json() or {}
+        assert snapshot.status_code == 200
+        assert all(
+            item['HardwareId'] != hardware_id
+            for item in snapshot_data['Data']['Devices']
+        )
+
+        with client.application.app_context():
+            assert db.session.get(Device, device_id).is_active is False
+            assert DeviceBinding.query.filter_by(
+                device_id=device_id,
+                is_deleted=False,
+            ).count() == 0
+            assert RelayIngressRecord.query.filter_by(
+                device_id=device_id,
+                is_deleted=False,
+            ).count() == 0
+            assert MeasurementData.query.filter_by(
+                device_id=device_id,
+                is_deleted=False,
+            ).count() == 0
+            assert MonitorMeasurementSession.query.filter_by(
+                device_id=device_id,
+                is_deleted=False,
+            ).count() == 0
+            membership = DeviceMembership.query.filter_by(
+                device_id=device_id,
+                is_deleted=False,
+            ).first()
+            assert membership is None or membership.expire_at is None
+            assert MembershipRecord.query.filter_by(
+                device_id=device_id,
+                is_deleted=False,
+            ).count() == 0
+
+        deleted_again = client.post(
+            '/api/monitorBoard/deleteLocalRelayConfig',
+            json={
+                'BusinessDeviceId': business_device_id,
+                'HardwareId': hardware_id,
+            },
+            headers=_auth_header(token),
+        )
+        deleted_again_data = deleted_again.get_json() or {}
+        assert deleted_again.status_code == 200
+        assert deleted_again_data.get('Success'), deleted_again_data
 
     def test_history_supports_offset_limit_for_lazy_table(self, auth_client):
         client, token, _ = auth_client

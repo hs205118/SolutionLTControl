@@ -44,6 +44,7 @@ from membership.service import (
     revoke_stale_auto_bind_grants,
     serialize_activation_record,
 )
+from monitor_board_cleanup import unbind_monitor_device_binding
 from utils import md5_hash
 
 
@@ -2073,43 +2074,16 @@ def api_device_bindings():
 def api_device_binding_unbind(binding_id):
     if not current_user.is_admin:
         return jsonify(flag=False, msg='权限不足'), 403
-
-    from models.device import Device, DeviceBinding, DeviceStreamMeta, RelayIngressRecord
-    from models.measurement import MeasurementData
+    from models.device import DeviceBinding
 
     binding = DeviceBinding.query.filter_by(id=binding_id, is_deleted=False).first()
     if not binding:
         return jsonify(flag=False, msg='绑定记录不存在')
 
-    device_id = binding.device_id
-    now_utc = datetime.now(timezone.utc)
-
-    # Soft-delete binding
-    binding.is_deleted = True
-    binding.update_date_time = now_utc
-
-    # Clear all relay records for this device
-    RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False).update(
-        {'is_deleted': True, 'update_date_time': now_utc}, synchronize_session=False
-    )
-    # Clear all measurement data for this device
-    MeasurementData.query.filter_by(device_id=device_id, is_deleted=False).update(
-        {'is_deleted': True, 'update_date_time': now_utc}, synchronize_session=False
-    )
-    # Reset stream meta counters
-    DeviceStreamMeta.query.filter_by(device_id=device_id, is_deleted=False).update(
-        {'total_packets': 0, 'last_data_time': None, 'first_data_time': None,
-         'update_date_time': now_utc}, synchronize_session=False
-    )
-    # Mark device inactive
-    device = Device.query.get(device_id)
-    if device:
-        device.is_active = False
-        device.update_date_time = now_utc
-
+    unbind_monitor_device_binding(binding, actor_is_admin=True)
     db.session.commit()
     _invalidate_monitor_snapshot_cache()
-    return jsonify(flag=True, msg='设备已解绑，历史数据已清空')
+    return jsonify(flag=True, msg='设备已解绑，设备状态已重置')
 
 
 @admin_bp.route('/api/admin/device_bindings/<int:binding_id>/migrate', methods=['POST'])
@@ -2402,8 +2376,7 @@ def api_device_live(device_id):
 @admin_bp.route('/api/admin/device_self_unbind/<int:binding_id>', methods=['POST'])
 @login_required
 def api_device_self_unbind(binding_id):
-    from models.device import Device, DeviceBinding, DeviceStreamMeta, RelayIngressRecord
-    from models.measurement import MeasurementData
+    from models.device import DeviceBinding
 
     binding = DeviceBinding.query.filter_by(id=binding_id, is_deleted=False).first()
     if not binding:
@@ -2413,30 +2386,10 @@ def api_device_self_unbind(binding_id):
     if not current_user.is_admin and binding.user_id != current_user.id:
         return jsonify(flag=False, msg='权限不足'), 403
 
-    device_id = binding.device_id
-    now_utc = datetime.now(timezone.utc)
-
-    binding.is_deleted = True
-    binding.update_date_time = now_utc
-
-    RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False).update(
-        {'is_deleted': True, 'update_date_time': now_utc}, synchronize_session=False
-    )
-    MeasurementData.query.filter_by(device_id=device_id, is_deleted=False).update(
-        {'is_deleted': True, 'update_date_time': now_utc}, synchronize_session=False
-    )
-    DeviceStreamMeta.query.filter_by(device_id=device_id, is_deleted=False).update(
-        {'total_packets': 0, 'last_data_time': None, 'first_data_time': None,
-         'update_date_time': now_utc}, synchronize_session=False
-    )
-    device = Device.query.get(device_id)
-    if device:
-        device.is_active = False
-        device.update_date_time = now_utc
-
+    unbind_monitor_device_binding(binding, actor_is_admin=bool(current_user.is_admin))
     db.session.commit()
     _invalidate_monitor_snapshot_cache()
-    return jsonify(flag=True, msg='设备已解绑，历史数据已清空')
+    return jsonify(flag=True, msg='设备已解绑，设备状态已重置')
 
 
 # ─── Bind New Device (admin or regular user) ────────────────────────────────

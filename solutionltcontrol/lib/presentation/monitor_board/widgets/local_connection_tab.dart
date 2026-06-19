@@ -219,8 +219,19 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   ) async {
     if (!config.syncToServer) return false;
     if (!await _syncLocalDeviceInfoIfNeeded(config)) return false;
-    if (config.serverActivated) return true;
-    await _refreshServerStateForConfig(config);
+    try {
+      await _refreshServerStateForConfig(config);
+    } catch (e, stackTrace) {
+      config.serverActivated = false;
+      config.lastSyncError = e.toString();
+      Log.e(
+        '[MonitorBoardLocal] 刷新服务端激活状态失败: config=${config.id}',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+      return false;
+    }
     return config.serverActivated;
   }
 
@@ -280,8 +291,10 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         name: deviceName,
       );
       final data = (response['Data'] as Map?)?.cast<String, dynamic>();
+      final activation =
+          (data?['Activation'] as Map?)?.cast<String, dynamic>() ?? const {};
       config.serverDeviceId = data?['BusinessDeviceId']?.toString();
-      config.serverActivated = false;
+      config.serverActivated = activation['IsActive'] == true;
       config.syncBlocked = false;
       config.syncBlockedReason = null;
       config.lastSyncError = null;
@@ -368,6 +381,18 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
           ..addAll(await _database.getPendingMonitorBoardLocalRelayPayloads(
             config.id,
           ));
+        if ((config.localReceiving ||
+                config.measurementStatus == 'running' ||
+                config.measurementStatus == 'paused') &&
+            (config.activeReportId == null || config.activeReportId!.isEmpty)) {
+          config.activeReportId = const Uuid().v4();
+          config.activeStartedAt ??= DateTime.now();
+          await _database.assignMonitorBoardLocalRelayDraftPacketsToReport(
+            config.id,
+            config.activeReportId!,
+          );
+          await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+        }
         configs.add(config);
       }
 
@@ -595,9 +620,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
                 if (config.connectionMac != null) ...[
                   const SizedBox(height: 8),
                   SelectableText(
-                    lang
-                        .translate('mb.local.device_id_mac')
-                        .replaceAll('{mac}', config.connectionMac!),
+                    _formatDeviceIdMacText(lang, config.connectionMac!),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -768,6 +791,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
 
   Future<void> _deleteConfig(_LocalRelayConfig config) async {
     final lang = context.read<DownloadLanguageProvider>();
+    final user = context.read<UserProvider>();
     final manager = _managerForConfig(config);
     if (manager != null &&
         manager.status != CommStatus.disconnectedAfterConnected) {
@@ -780,7 +804,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         title: Text(lang.translate('mb.local.delete_config_title')),
         content: Text(
           config.syncToServer || (config.serverDeviceId ?? '').isNotEmpty
-              ? '${lang.translate('mb.local.delete_config_content').replaceAll('{name}', config.name)}\n\n该配置已同步到服务器，本次只删除本地配置。只要同步开关开启，进入页面时仍会从服务器恢复；如需彻底删除，请到服务器连接中解绑/删除该设备配置。'
+              ? '${lang.translate('mb.local.delete_config_content').replaceAll('{name}', config.name)}\n\n该配置已同步到服务器，本次会同时删除服务器绑定、历史数据、测量报告和激活记录。'
               : lang
                   .translate('mb.local.delete_config_content')
                   .replaceAll('{name}', config.name),
@@ -798,6 +822,32 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       ),
     );
     if (ok != true) return;
+
+    final hasServerState =
+        config.syncToServer || (config.serverDeviceId ?? '').isNotEmpty;
+    if (hasServerState && !user.isLoggedIn) {
+      _snack('该配置已同步到服务器，请先登录后再删除');
+      return;
+    }
+    if (hasServerState) {
+      try {
+        await _api.deleteLocalRelayConfig(
+          businessDeviceId: config.serverDeviceId,
+          hardwareId: config.connectionMac ?? config.id,
+        );
+      } catch (e, stackTrace) {
+        Log.e(
+          '[MonitorBoardLocal] 删除服务端本地连接配置失败: '
+          'config=${config.id}, serverDeviceId=${config.serverDeviceId}',
+          error: e,
+          stackTrace: stackTrace,
+        );
+        if (!mounted) return;
+        _snack('服务器配置删除失败，本地配置已保留: $e');
+        return;
+      }
+    }
+
     setState(() => _configs.removeWhere((e) => e.id == config.id));
     await _database.deleteMonitorBoardLocalRelayConfig(config.id);
     await _saveConfigs();
@@ -935,6 +985,12 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     if (manager != null) {
       await manager.pauseReceivingData();
     }
+    config.activeReportId ??= const Uuid().v4();
+    config.activeStartedAt ??= DateTime.now();
+    await _database.assignMonitorBoardLocalRelayDraftPacketsToReport(
+      config.id,
+      config.activeReportId!,
+    );
     setState(() {
       config.localReceiving = false;
       config.measurementStatus = 'ended';
@@ -1267,6 +1323,12 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
     if (manager != null) {
       await manager.pauseReceivingData();
     }
+    widget.config.activeReportId ??= const Uuid().v4();
+    widget.config.activeStartedAt ??= DateTime.now();
+    await _database.assignMonitorBoardLocalRelayDraftPacketsToReport(
+      widget.config.id,
+      widget.config.activeReportId!,
+    );
     if (mounted) {
       setState(() {
         widget.config.localReceiving = false;
@@ -1613,7 +1675,7 @@ class _ConnectedDeviceCard extends StatelessWidget {
                     OutlinedButton.icon(
                       onPressed: onPause,
                       icon: const Icon(Icons.pause),
-                      label: const Text('暂停'),
+                      label: Text(lang.translate('mb.local.pause_receiving')),
                     )
                   else
                     OutlinedButton.icon(
@@ -1625,7 +1687,7 @@ class _ConnectedDeviceCard extends StatelessWidget {
                   OutlinedButton.icon(
                     onPressed: onFinish,
                     icon: const Icon(Icons.stop_circle_outlined),
-                    label: const Text('结束'),
+                    label: Text(lang.translate('mb.local.finish_receiving')),
                   ),
                 ],
               ],
@@ -2190,20 +2252,20 @@ class _LocalRelayConfigCard extends StatelessWidget {
                 onPressed: onResume,
                 icon: const Icon(Icons.play_arrow),
                 label: Text(config.measurementStatus == 'paused'
-                    ? '继续'
+                    ? lang.translate('mb.local.resume_receiving')
                     : lang.translate('mb.local.start_receiving')),
               )
             else
               OutlinedButton.icon(
                 onPressed: onStop,
                 icon: const Icon(Icons.pause),
-                label: const Text('暂停'),
+                label: Text(lang.translate('mb.local.pause_receiving')),
               ),
-          if (manager != null && config.activeReportId != null)
+          if (manager != null && _hasActiveMeasurement(config, manager))
             OutlinedButton.icon(
               onPressed: onFinish,
               icon: const Icon(Icons.stop_circle_outlined),
-              label: const Text('结束'),
+              label: Text(lang.translate('mb.local.finish_receiving')),
             ),
         ],
       ),
@@ -2545,6 +2607,9 @@ class _LocalRelayConfig {
     this.connectionMac,
     this.serverDeviceId,
     this.serverActivated = false,
+    this.measurementStatus = 'idle',
+    this.activeReportId,
+    this.activeStartedAt,
     List<_LocalRelayPacket>? history,
     List<String>? pendingPayloadHex,
   })  : syncing = false,
@@ -2589,6 +2654,10 @@ class _LocalRelayConfig {
       serverDeviceId: map['serverDeviceId']?.toString(),
       serverActivated:
           map['serverActivated'] == 1 || map['serverActivated'] == true,
+      measurementStatus: map['measurementStatus']?.toString() ?? 'idle',
+      activeReportId: map['activeReportId']?.toString(),
+      activeStartedAt:
+          DateTime.tryParse(map['activeStartedAt']?.toString() ?? ''),
     );
   }
 
@@ -2611,6 +2680,10 @@ class _LocalRelayConfig {
       connectionMac: json['connectionMac'] as String?,
       serverDeviceId: json['serverDeviceId'] as String?,
       serverActivated: json['serverActivated'] == true,
+      measurementStatus: json['measurementStatus'] as String? ?? 'idle',
+      activeReportId: json['activeReportId'] as String?,
+      activeStartedAt:
+          DateTime.tryParse(json['activeStartedAt']?.toString() ?? ''),
     );
   }
 
@@ -2631,6 +2704,9 @@ class _LocalRelayConfig {
         'connectionMac': connectionMac,
         'serverDeviceId': serverDeviceId,
         'serverActivated': serverActivated,
+        'measurementStatus': measurementStatus,
+        'activeReportId': activeReportId,
+        'activeStartedAt': activeStartedAt?.toIso8601String(),
       };
   Map<String, dynamic> toDbMap() => {
         'id': id,
@@ -2650,6 +2726,9 @@ class _LocalRelayConfig {
         'syncBlockedReason': syncBlockedReason,
         'connectionMac': connectionMac,
         'serverActivated': serverActivated ? 1 : 0,
+        'measurementStatus': measurementStatus,
+        'activeReportId': activeReportId,
+        'activeStartedAt': activeStartedAt?.toIso8601String(),
       };
 }
 
@@ -3029,6 +3108,25 @@ String _recvStatusText(
     CommDataRecvStatus.waitStart => lang.translate('recv_status.wait_start'),
     _ => lang.translate('mb.local.not_connected'),
   };
+}
+
+String _formatDeviceIdMacText(DownloadLanguageProvider lang, String mac) {
+  final template = lang.translate('mb.local.device_id_mac');
+  if (template == 'mb.local.device_id_mac') {
+    return '设备ID/MAC: $mac';
+  }
+  return template
+      .replaceAll('{mac}', mac)
+      .replaceAll('{id}', mac)
+      .replaceAll('{device_id}', mac);
+}
+
+bool _hasActiveMeasurement(_LocalRelayConfig config, ICommManager? manager) {
+  return config.activeReportId?.isNotEmpty == true ||
+      config.localReceiving ||
+      config.measurementStatus == 'running' ||
+      config.measurementStatus == 'paused' ||
+      manager?.recvStatus == CommDataRecvStatus.recving;
 }
 
 String _commStatusText(CommStatus? status, DownloadLanguageProvider lang) {

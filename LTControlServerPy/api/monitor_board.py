@@ -29,6 +29,10 @@ from membership.service import (
     revoke_stale_auto_bind_grants,
     serialize_activation_record,
 )
+from monitor_board_cleanup import (
+    clear_rebound_activation_if_stale,
+    unbind_monitor_device_binding,
+)
 from models.device import Device, DeviceBinding, DeviceShareInvitation, DeviceStreamMeta, RelayIngressRecord
 from models.membership import ActivationCard, MembershipRecord
 from models.measurement import MeasurementData, MonitorMeasurementSession
@@ -205,6 +209,33 @@ def _resolve_device_from_request(user: User, data: dict):
             return None, None, '设备不存在或无权限'
         return (*_user_device_access(user, device.id), None)
     return None, None, '请选择设备'
+
+
+def _resolve_local_binding_from_request(user: User, data: dict):
+    business_device_id = (
+        data.get('BusinessDeviceId') or data.get('business_device_id') or ''
+    ).strip()
+    hardware_id = (
+        data.get('HardwareId') or data.get('hardware_id') or ''
+    ).strip()
+
+    query = Device.query.filter_by(source_type='local', is_deleted=False)
+    device = None
+    if business_device_id:
+        device = query.filter_by(business_device_id=business_device_id).first()
+    if not device and hardware_id:
+        device = query.filter_by(hardware_id=hardware_id).first()
+    if not device:
+        return None, None
+
+    binding_query = DeviceBinding.query.filter_by(
+        device_id=device.id,
+        is_deleted=False,
+    )
+    if not user.is_admin:
+        binding_query = binding_query.filter_by(user_id=user.id)
+    binding = binding_query.first()
+    return device, binding
 
 
 def _session_access(user: User, session_id: int):
@@ -763,6 +794,9 @@ def activate():
     else:
         if card_code:
             return jsonify(Success=False, Message='当前未启用激活码，不需要输入激活码'), 400
+        status = membership_status_payload(membership)
+        if status.get('IsActive') and not status.get('CanRequestFreeActivation'):
+            return jsonify(Success=True, Message='设备已激活', Data=status)
         allowed, reason = can_apply_free_activation(membership)
         if not allowed:
             return jsonify(Success=False, Message=reason), 400
@@ -848,6 +882,17 @@ def _ensure_local_relay_device(user_id: int, hardware_id: str, name: str):
                 can_download=True,
             ))
             changed = True
+            db.session.flush()
+            binding = DeviceBinding.query.filter_by(
+                user_id=user_id,
+                device_id=device.id,
+                is_deleted=False,
+            ).first()
+        if binding and clear_rebound_activation_if_stale(
+            device.id,
+            binding.create_date_time,
+        ):
+            changed = True
         revoke_stale_auto_bind_grants(device.id)
         if name and device.name != name:
             device.name = name
@@ -909,6 +954,7 @@ def upsert_local_relay():
             'BusinessDeviceId': device.business_device_id,
             'HardwareId': device.hardware_id,
             'Name': device.name,
+            'Activation': membership_status_payload(get_device_membership(device.id)),
         })
     except Exception as exc:
         db.session.rollback()
@@ -1037,19 +1083,34 @@ def unbind(binding_id):
         return jsonify(Success=False, Message='绑定记录不存在'), 404
     if not user.is_admin and binding.user_id != user.id:
         return jsonify(Success=False, Message='权限不足'), 403
-    now = datetime.now(timezone.utc)
-    binding.is_deleted = True
-    binding.update_date_time = now
-    RelayIngressRecord.query.filter_by(device_id=binding.device_id, is_deleted=False).update({'is_deleted': True, 'update_date_time': now}, synchronize_session=False)
-    MeasurementData.query.filter_by(device_id=binding.device_id, is_deleted=False).update({'is_deleted': True, 'update_date_time': now}, synchronize_session=False)
-    MonitorMeasurementSession.query.filter_by(device_id=binding.device_id, is_deleted=False).update({'is_deleted': True, 'update_date_time': now}, synchronize_session=False)
-    DeviceStreamMeta.query.filter_by(device_id=binding.device_id, is_deleted=False).update({'total_packets': 0, 'last_data_time': None, 'first_data_time': None, 'update_date_time': now}, synchronize_session=False)
-    device = db.session.get(Device, binding.device_id)
-    if device:
-        device.is_active = False
-        device.update_date_time = now
+    unbind_monitor_device_binding(binding, actor_is_admin=bool(user.is_admin))
     db.session.commit()
-    return jsonify(Success=True, Message='设备已解绑，历史数据已清空')
+    return jsonify(Success=True, Message='设备已解绑，设备状态已重置')
+
+
+@monitor_board_bp.route('/deleteLocalRelayConfig', methods=['POST'])
+@jwt_required
+def delete_local_relay_config():
+    user = _current_user()
+    if not user:
+        return jsonify(Success=False, Message='User not found'), 401
+
+    data = request.get_json(silent=True) or {}
+    device, binding = _resolve_local_binding_from_request(user, data)
+    if not device:
+        return jsonify(Success=True, Message='服务器本地连接配置不存在，已按本地删除处理')
+    if not binding:
+        active_binding = DeviceBinding.query.filter_by(
+            device_id=device.id,
+            is_deleted=False,
+        ).first()
+        if active_binding:
+            return jsonify(Success=False, Message='配置不存在或无权限'), 403
+        return jsonify(Success=True, Message='服务器本地连接配置已删除')
+
+    unbind_monitor_device_binding(binding, actor_is_admin=bool(user.is_admin))
+    db.session.commit()
+    return jsonify(Success=True, Message='本地连接配置及服务器数据已删除')
 
 
 @monitor_board_bp.route('/share', methods=['POST'])
