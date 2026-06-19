@@ -130,6 +130,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       if (nextRetryAt != null && now.isBefore(nextRetryAt)) {
         continue;
       }
+      if (!await _syncLocalDeviceInfoIfNeeded(config)) {
+        continue;
+      }
       final pendingReports =
           await _database.getPendingMonitorBoardLocalRelayReports(config.id);
       if (pendingReports.isEmpty) {
@@ -215,27 +218,49 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     _LocalRelayConfig config,
   ) async {
     if (!config.syncToServer) return false;
+    if (!await _syncLocalDeviceInfoIfNeeded(config)) return false;
     if (config.serverActivated) return true;
     await _refreshServerStateForConfig(config);
-    if (config.serverActivated) return true;
-    if ((config.serverDeviceId ?? '').isEmpty) {
-      try {
-        final response = await _api.upsertLocalRelayInfo(
-          hardwareId: config.connectionMac ?? config.id,
-          name: config.name,
-        );
-        final data = (response['Data'] as Map?)?.cast<String, dynamic>();
-        config.serverDeviceId = data?['BusinessDeviceId']?.toString();
-        config.serverActivated = false;
-        config.syncBlocked = false;
-        config.syncBlockedReason = null;
-        await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
-      } catch (e) {
-        config.lastSyncError = e.toString();
-        await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
-      }
-    }
     return config.serverActivated;
+  }
+
+  Future<bool> _syncLocalDeviceInfoIfNeeded(
+    _LocalRelayConfig config, {
+    String? name,
+    bool force = false,
+  }) async {
+    if (!config.syncToServer || config.syncBlocked) return false;
+    final deviceName = (name ?? config.name).trim();
+    if (deviceName.isEmpty) return false;
+    if (!force && (config.serverDeviceId ?? '').isNotEmpty) return true;
+    final lang = context.read<DownloadLanguageProvider>();
+    try {
+      final response = await _api.upsertLocalRelayInfo(
+        hardwareId: config.connectionMac ?? config.id,
+        name: deviceName,
+      );
+      final data = (response['Data'] as Map?)?.cast<String, dynamic>();
+      config.serverDeviceId = data?['BusinessDeviceId']?.toString();
+      config.serverActivated = false;
+      config.syncBlocked = false;
+      config.syncBlockedReason = null;
+      config.lastSyncError = null;
+      await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+      return true;
+    } catch (e) {
+      final errMsg = e.toString();
+      if (errMsg.contains('bound') ||
+          errMsg.contains('绑定') ||
+          errMsg.contains('冲突')) {
+        config.syncBlocked = true;
+        config.syncBlockedReason =
+            lang.translate('mb.local.device_bound_other');
+        config.syncToServer = false;
+      }
+      config.lastSyncError = e.toString();
+      await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+      return false;
+    }
   }
 
   Future<void> _refreshServerStateForConfig(_LocalRelayConfig config) async {
@@ -584,34 +609,17 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     config.syncToServer =
         user.isLoggedIn && globalSyncEnabled && result.syncToServer;
 
-    // 如果开启了同步，尝试向服务器注册
+    // 如果开启了同步，只同步设备信息；数据需要设备激活后才会上传。
     if (config.syncToServer) {
-      try {
-        final response = await _api.upsertLocalRelayInfo(
-            hardwareId: config.connectionMac ?? config.id, name: config.name);
-        final data = (response['Data'] as Map?)?.cast<String, dynamic>();
-        config.serverDeviceId = data?['BusinessDeviceId']?.toString();
-        config.serverActivated = false;
-        config.syncBlocked = false;
-        config.syncBlockedReason = null;
+      final synced = await _syncLocalDeviceInfoIfNeeded(config, force: true);
+      if (synced) {
         _snack('设备配置已同步，请到服务端连接先激活设备后同步数据');
-      } catch (e) {
-        final errMsg = e.toString();
-        if (errMsg.contains('bound') ||
-            errMsg.contains('绑定') ||
-            errMsg.contains('冲突')) {
-          // MAC已被其他账号绑定
-          config.syncBlocked = true;
-          config.syncBlockedReason =
-              lang.translate('mb.local.device_bound_other');
-          config.syncToServer = false;
-          _snack(config.syncBlockedReason!);
-        } else {
-          _snack(lang
-              .translate('mb.local.server_sync_create_failed')
-              .replaceAll('{error}', e.toString()));
-          config.syncToServer = false;
-        }
+      } else {
+        _snack(config.syncBlockedReason ??
+            lang
+                .translate('mb.local.server_sync_create_failed')
+                .replaceAll('{error}', config.lastSyncError ?? ''));
+        config.syncToServer = false;
       }
     }
     await _saveConfigs();
@@ -680,19 +688,17 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       return;
     }
     if (syncToServer) {
-      try {
-        final response = await _api.upsertLocalRelayInfo(
-          hardwareId: config.connectionMac ?? config.id,
-          name: name,
-        );
-        final data = (response['Data'] as Map?)?.cast<String, dynamic>();
-        config.serverDeviceId = data?['BusinessDeviceId']?.toString();
-        config.serverActivated = false;
+      final oldName = config.name;
+      config.name = name;
+      final synced =
+          await _syncLocalDeviceInfoIfNeeded(config, name: name, force: true);
+      if (synced) {
         _snack('设备配置已同步，请到服务端连接先激活设备后同步数据');
-      } catch (e) {
+      } else {
+        config.name = oldName;
         _snack(lang
             .translate('mb.local.server_sync_config_failed')
-            .replaceAll('{error}', e.toString()));
+            .replaceAll('{error}', config.lastSyncError ?? ''));
         return;
       }
     }
@@ -785,6 +791,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   Future<void> _disconnectConfig(_LocalRelayConfig config) async {
     final manager = _managerForConfig(config);
     if (manager == null) return;
+    if (_isConfigReceiving(config, manager)) {
+      final lang = context.read<DownloadLanguageProvider>();
+      _snack(lang.translate('mb.local.finish_receiving_before_disconnect'));
+      return;
+    }
     try {
       await widget.multi.disconnectManager(manager);
       setState(() {
@@ -798,6 +809,12 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       final lang = context.read<DownloadLanguageProvider>();
       _snack('${lang.translate('scan.disconnect_failed_prefix')}$e');
     }
+  }
+
+  bool _isConfigReceiving(_LocalRelayConfig config, ICommManager? manager) {
+    return config.localReceiving ||
+        config.measurementStatus == 'running' ||
+        manager?.recvStatus == CommDataRecvStatus.recving;
   }
 
   Future<void> _resumeConfig(_LocalRelayConfig config) async {
@@ -1106,6 +1123,16 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
 
   Future<void> _disconnectDevice(ICommManager? manager) async {
     if (manager == null) return;
+    if (_isReceiving(manager)) {
+      final lang = context.read<DownloadLanguageProvider>();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+              lang.translate('mb.local.finish_receiving_before_disconnect')),
+        ),
+      );
+      return;
+    }
     try {
       await widget.multi.disconnectManager(manager);
       if (mounted) {
@@ -1124,6 +1151,12 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
             '${lang.translate('scan.disconnect_failed_prefix')}$e');
       }
     }
+  }
+
+  bool _isReceiving(ICommManager manager) {
+    return widget.config.localReceiving ||
+        widget.config.measurementStatus == 'running' ||
+        manager.recvStatus == CommDataRecvStatus.recving;
   }
 
   Future<void> _pauseReceiving(ICommManager? manager) async {
@@ -1381,7 +1414,7 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
                     dense: true,
                     title: Text(_showValue(item.data)),
                     subtitle: Text(
-                      '${item.data.timestamp.toIso8601String()}  设备码:${item.data.mtypeCode}  单位:${item.data.dtypeCode}',
+                      '${_formatDateTime(item.data.timestamp)}  设备码:${item.data.mtypeCode}  单位:${item.data.dtypeCode}',
                     ),
                   )),
           ],
@@ -1935,7 +1968,7 @@ class _LocalReportDetailPage extends StatelessWidget {
               dense: true,
               title: Text(_showValue(item.data)),
               subtitle: Text(
-                '${item.data.timestamp.toIso8601String()}  设备码:${item.data.mtypeCode}  单位:${item.data.dtypeCode}',
+                '${_formatDateTime(item.data.timestamp)}  设备码:${item.data.mtypeCode}  单位:${item.data.dtypeCode}',
               ),
             ),
           ),
@@ -1956,7 +1989,7 @@ class _LocalReportDetailPage extends StatelessWidget {
       buffer.writeln([
         '${i + 1}',
         cell(title),
-        cell(item.data.timestamp.toIso8601String()),
+        cell(_formatDateTime(item.data.timestamp)),
         cell(_showValue(item.data)),
         '${item.data.dValue}',
         '${item.data.mtypeCode}',

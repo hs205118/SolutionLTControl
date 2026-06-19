@@ -539,7 +539,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
 
   Widget _buildToolbar() {
     final lang = context.read<DownloadLanguageProvider>();
-    final serverTime = _snapshot?['ServerTime']?.toString();
+    final serverTime = _formatDateTimeText(_snapshot?['ServerTime']);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
       child: Wrap(
@@ -589,7 +589,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
                   lang
                           .translate('mb_server.auto_refresh_countdown')
                           .replaceAll('{count}', '$_refreshCountdown') +
-                      (serverTime == null ? '' : '  $serverTime'),
+                      (serverTime == '-' ? '' : '  $serverTime'),
                   style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
@@ -1887,9 +1887,9 @@ class _ActivationRecordsPageState extends State<ActivationRecordsPage> {
                 '${record['ActivationTypeLabel'] ?? '-'} · ${record['DurationDays'] ?? 0} ${lang.translate('mb_server.days')}',
               ),
               subtitle: Text(
-                '${lang.translate('mb_server.activation_time')}: ${record['ActionTime'] ?? '-'}\n'
-                '${lang.translate('mb_server.expire_before')}: ${record['StartDate'] ?? '-'}  '
-                '${lang.translate('mb_server.expire_after')}: ${record['EndDate'] ?? '-'}\n'
+                '${lang.translate('mb_server.activation_time')}: ${_formatDateTimeText(record['ActionTime'])}\n'
+                '${lang.translate('mb_server.expire_before')}: ${_formatDateTimeText(record['StartDate'])}  '
+                '${lang.translate('mb_server.expire_after')}: ${_formatDateTimeText(record['EndDate'])}\n'
                 '${lang.translate('mb_server.card_type')}: ${record['CardType'] ?? '-'}  '
                 '${lang.translate('mb_server.operator')}: ${record['Operator'] ?? '-'}',
               ),

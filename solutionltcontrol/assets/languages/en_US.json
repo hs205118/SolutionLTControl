@@ -975,6 +975,7 @@
     "mb.local.reconnect": "Reconnect",
     "mb.local.pause_receiving": "Pause Receiving",
     "mb.local.start_receiving": "Start Receiving",
+    "mb.local.finish_receiving_before_disconnect": "Please tap Finish to complete the current receiving session before disconnecting",
     "mb.local.connect_collect_device": "Connect Collecting Device",
     "mb.local.collect_device": "Collecting Device: {name}",
     "mb.local.config_operations": "Config Operations",
