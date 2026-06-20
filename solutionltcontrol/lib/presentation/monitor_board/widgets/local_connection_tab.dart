@@ -803,7 +803,6 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
 
   Future<void> _deleteConfig(_LocalRelayConfig config) async {
     final lang = context.read<DownloadLanguageProvider>();
-    final user = context.read<UserProvider>();
     final manager = _managerForConfig(config);
     if (manager != null &&
         manager.status != CommStatus.disconnectedAfterConnected) {
@@ -815,11 +814,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       builder: (context) => AlertDialog(
         title: Text(lang.translate('mb.local.delete_config_title')),
         content: Text(
-          config.syncToServer || (config.serverDeviceId ?? '').isNotEmpty
-              ? '${lang.translate('mb.local.delete_config_content').replaceAll('{name}', config.name)}\n\n该配置已同步到服务器，本次会同时删除服务器绑定、历史数据、测量报告和激活记录。'
-              : lang
-                  .translate('mb.local.delete_config_content')
-                  .replaceAll('{name}', config.name),
+          lang
+              .translate('mb.local.delete_config_content')
+              .replaceAll('{name}', config.name),
         ),
         actions: [
           TextButton(
@@ -834,31 +831,6 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       ),
     );
     if (ok != true) return;
-
-    final hasServerState =
-        config.syncToServer || (config.serverDeviceId ?? '').isNotEmpty;
-    if (hasServerState && !user.isLoggedIn) {
-      _snack('该配置已同步到服务器，请先登录后再删除');
-      return;
-    }
-    if (hasServerState) {
-      try {
-        await _api.deleteLocalRelayConfig(
-          businessDeviceId: config.serverDeviceId,
-          hardwareId: config.connectionMac ?? config.id,
-        );
-      } catch (e, stackTrace) {
-        Log.e(
-          '[MonitorBoardLocal] 删除服务端本地连接配置失败: '
-          'config=${config.id}, serverDeviceId=${config.serverDeviceId}',
-          error: e,
-          stackTrace: stackTrace,
-        );
-        if (!mounted) return;
-        _snack('服务器配置删除失败，本地配置已保留: $e');
-        return;
-      }
-    }
 
     setState(() => _configs.removeWhere((e) => e.id == config.id));
     await _database.deleteMonitorBoardLocalRelayConfig(config.id);
