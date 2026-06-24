@@ -47,3 +47,29 @@ def test_internal_errors_do_not_leak_details(tmp_path):
     assert data['Message'] == 'Internal Server Error'
     assert data['ErrorId']
     assert 'secret-sql-detail' not in response.get_data(as_text=True)
+
+
+def test_app_starts_when_database_unavailable(tmp_path):
+    """数据库不可达时，应用仍应完成启动并提供基础探活接口。"""
+    error_log_dir = tmp_path / 'error-logs'
+
+    app = create_app(test_config={
+        'TESTING': True,
+        'SQLALCHEMY_DATABASE_URI': 'mysql+pymysql://root:root@127.0.0.1:1/ltcontrol?charset=utf8mb4',
+        'SECRET_KEY': 'startup-test-secret-key',
+        'JWT_SECRET_KEY': 'startup-test-jwt-secret-key',
+        'RELAY_SHARED_SECRET': 'startup-test-relay-secret',
+        'PAYMENT_FIELD_ENCRYPTION_KEY': 'startup-test-payment-secret',
+        'UPLOAD_DIR': str(tmp_path / 'uploads'),
+        'BASE_DIR': str(tmp_path),
+        'ERROR_LOG_DIR': str(error_log_dir),
+        'DEBUG_RECEIVER_ENABLED': False,
+        'RELAY_TCP_PORT': 0,
+        'DEBUG_RECEIVER_TCP_PORT': 0,
+    })
+
+    with app.test_client() as client:
+        response = client.get('/api/verifyServer/verify')
+
+    assert response.status_code == 200
+    assert response.get_json() == {'message': 'VerifyPass', 'success': True}
