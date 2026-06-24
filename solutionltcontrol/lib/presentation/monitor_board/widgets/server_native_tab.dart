@@ -1327,18 +1327,6 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
           const SizedBox(height: 16),
           _ReportSectionCard(
             title: '曲线图',
-            trailing: const Icon(Icons.chevron_right),
-            onTap: points.isEmpty
-                ? null
-                : () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ServerReportChartPage(
-                          title: reportName.isNotEmpty ? reportName : '曲线图',
-                          points: points,
-                        ),
-                      ),
-                    ),
             child: SizedBox(
               height: 240,
               child: CustomPaint(
@@ -1435,61 +1423,6 @@ class _ReportRecordTile extends StatelessWidget {
       ),
       subtitle: Text(
         '${_formatDateTimeText(row['TimeIso'] ?? row['Time'])}  设备码:${row['DeviceCode'] ?? '-'}  单位:${row['UnitCode'] ?? '-'}',
-      ),
-    );
-  }
-}
-
-class ServerReportChartPage extends StatelessWidget {
-  final String title;
-  final List<Map<String, dynamic>> points;
-
-  const ServerReportChartPage({
-    super.key,
-    required this.title,
-    required this.points,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final values = points
-        .map((p) => double.tryParse('${p['Value'] ?? ''}'))
-        .whereType<double>()
-        .toList();
-    final minValue = values.isEmpty ? null : values.reduce(math.min);
-    final maxValue = values.isEmpty ? null : values.reduce(math.max);
-    final avgValue =
-        values.isEmpty ? null : values.reduce((a, b) => a + b) / values.length;
-    final decimalPlaces = _decimalPlacesFromRows(points);
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _MetricGrid(
-            items: [
-              _MetricItem('记录数', '${points.length}', emphasized: true),
-              _MetricItem(
-                  '最大值', _valueText(maxValue?.toStringAsFixed(decimalPlaces))),
-              _MetricItem(
-                  '最小值', _valueText(minValue?.toStringAsFixed(decimalPlaces))),
-              _MetricItem(
-                  '平均值', _valueText(avgValue?.toStringAsFixed(decimalPlaces))),
-            ],
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 420,
-            child: CustomPaint(
-              painter: _ChartPainter(
-                points,
-                colorScheme: Theme.of(context).colorScheme,
-                gridColor: Theme.of(context).dividerColor,
-              ),
-              size: Size.infinite,
-            ),
-          ),
-        ],
       ),
     );
   }
