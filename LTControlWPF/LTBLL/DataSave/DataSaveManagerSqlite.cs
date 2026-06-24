@@ -3,7 +3,6 @@ using LTBLL.Utils;
 using LTCore.Model;
 using System;
 using System.Collections.Generic;
-using System.Data.Entity.Core.Metadata.Edm;
 using System.Data.SQLite;
 using System.IO;
 using System.Linq;
@@ -144,19 +143,14 @@ namespace LTBLL.DataSave
 
                 if (!string.IsNullOrWhiteSpace(paramStr))
                 {
-                    sql.Append(" and ( PortName like %@PortName%");
-                    sql.Append(" or DeviceCode like %@DeviceCode%");
-                    sql.Append(" or DeviceName like %@DeviceName%");
-                    sql.Append(" or UnitCode like %@UnitCode%");
-                    sql.Append(" or UnitName like %@UnitName%");
-                    sql.Append(" or Material like %@Material% )");
+                    sql.Append(" AND (PortName LIKE @SearchText");
+                    sql.Append(" OR CAST(DeviceCode AS TEXT) LIKE @SearchText");
+                    sql.Append(" OR DeviceName LIKE @SearchText");
+                    sql.Append(" OR CAST(UnitCode AS TEXT) LIKE @SearchText");
+                    sql.Append(" OR UnitName LIKE @SearchText");
+                    sql.Append(" OR Material LIKE @SearchText)");
 
-                    param.Add("PortName", param);
-                    param.Add("DeviceCode", param);
-                    param.Add("DeviceName", param);
-                    param.Add("UnitCode", param);
-                    param.Add("UnitName", param);
-                    param.Add("Material", param);
+                    param.Add("SearchText", $"%{paramStr}%");
                 }
                 if (from.HasValue)
                 {
@@ -173,8 +167,8 @@ namespace LTBLL.DataSave
                 //如果没有设置时间，则查询当前设备id的
                 if(!from.HasValue && !to.HasValue && liDeviceId!=null && liDeviceId.Count > 0)
                 {
-                    string strIdList = string.Join("','", liDeviceId);
-                    sql.Append(" AND DeviceId IN ('" + strIdList + "') ");
+                    sql.Append(" AND DeviceId IN @DeviceIds ");
+                    param.Add("DeviceIds", liDeviceId);
                 }
                 sql.Append(" ORDER BY CreateTime DESC ");
                 return conn.Query<ModelNewDataParam>(sql.ToString(), param).ToList();

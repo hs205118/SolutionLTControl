@@ -50,6 +50,34 @@ def _get_app_config(app=None) -> dict:
         return {}
 
 
+def _debug_receiver_enabled(app=None) -> bool:
+    """统一判断调试接收接口是否允许对外提供。
+
+    这个开关默认关闭，避免生产环境长期暴露一个“能收原始报文、能查历史、能清空历史”的无认证入口。
+    测试环境或本地联调时，只要显式把 `DEBUG_RECEIVER_ENABLED` 设为 `true` 即可启用。
+    """
+    return bool(_get_app_config(app).get('DEBUG_RECEIVER_ENABLED'))
+
+
+def _debug_receiver_disabled_response():
+    """返回统一的禁用响应，便于前端和测试断言。"""
+    return jsonify(Success=False, Message='Debug receiver is disabled by configuration'), 410
+
+
+def _resolve_debug_receiver_origin(app=None) -> str:
+    """为 SSE 响应挑选允许的 Origin。
+
+    当配置里没有白名单时，不返回 `*`，而是返回 `null`，这样浏览器不会把该 SSE 端点当成公开跨站资源。
+    当白名单存在时，只在请求 Origin 命中白名单时回写该 Origin。
+    """
+    config = _get_app_config(app)
+    allowed = config.get('DEBUG_RECEIVER_ALLOWED_ORIGINS') or []
+    request_origin = request.headers.get('Origin', '').strip()
+    if request_origin and request_origin in allowed:
+        return request_origin
+    return 'null'
+
+
 def _message_store_path(app=None) -> str:
     config = _get_app_config(app)
     base_dir = config.get('BASE_DIR') or os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -160,6 +188,9 @@ def upload():
     接收硬件设备上传的原始 HTTP 数据。
     调试接口不校验、不解析、不入库，只记录请求 body 的原始内容。
     """
+    if not _debug_receiver_enabled():
+        return _debug_receiver_disabled_response()
+
     raw_body = request.get_data(cache=True) or b''
     data = request.get_json(silent=True) or {}
     hardware_id = ''
@@ -198,6 +229,9 @@ def messages():
         afterId  - 只返回该 ID 之后的消息
         limit    - 最多返回条数，默认 200
     """
+    if not _debug_receiver_enabled():
+        return _debug_receiver_disabled_response()
+
     after_id = request.args.get('afterId', type=int, default=0)
     limit = request.args.get('limit', type=int, default=200)
 
@@ -208,6 +242,9 @@ def messages():
 @debug_receiver_bp.route('/messages', methods=['DELETE'])
 def clear_messages():
     """清空所有已接收的消息"""
+    if not _debug_receiver_enabled():
+        return _debug_receiver_disabled_response()
+
     with _debug_messages_lock:
         count = len(_debug_messages)
         _debug_messages.clear()
@@ -220,6 +257,9 @@ def clear_messages():
 @debug_receiver_bp.route('/tcpStatus', methods=['GET'])
 def tcp_status():
     """返回接收调试 TCP 监听状态。"""
+    if not _debug_receiver_enabled():
+        return _debug_receiver_disabled_response()
+
     return jsonify(Success=True, Data={
         'running': _debug_tcp_state['running'],
         'host': _debug_tcp_state['host'],
@@ -235,6 +275,9 @@ def stream():
     SSE (Server-Sent Events) 端点 — 实时推送收到的数据。
     前端通过 EventSource 连接此端点即可收到实时消息。
     """
+
+    if not _debug_receiver_enabled():
+        return _debug_receiver_disabled_response()
 
     def event_stream():
         client_queue: queue.Queue = queue.Queue(maxsize=256)
@@ -280,7 +323,7 @@ def stream():
         headers={
             'Cache-Control': 'no-cache',
             'X-Accel-Buffering': 'no',
-            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Origin': _resolve_debug_receiver_origin(),
         },
     )
 

@@ -14,6 +14,7 @@ import os
 import sys
 from app import create_app
 from sqlalchemy.pool import StaticPool
+from utils import hash_password
 
 # SQLite 开发配置
 DEV_CONFIG = {
@@ -25,6 +26,7 @@ DEV_CONFIG = {
     'RELAY_SHARED_SECRET': 'LTControlRelaySecret2026',
     'SECRET_KEY': 'dev-secret-key',
     'JWT_SECRET_KEY': 'dev-jwt-secret',
+    'PAYMENT_FIELD_ENCRYPTION_KEY': 'dev-payment-field-encryption-key',
 }
 
 app = create_app(test_config=DEV_CONFIG)
@@ -52,7 +54,7 @@ if __name__ == '__main__':
                 login_name='admin',
                 real_name='管理员',
                 email='admin@localhost',
-                password=hashlib.md5('admin123'.encode()).hexdigest(),
+                password=hash_password('admin123'),
                 status=2,
             )
             db.session.add(admin)

@@ -691,6 +691,11 @@ mixin DataCollectionDaoMixin on DatabaseBase
 
     final placeholders = List.filled(deletedUids.length, '?').join(',');
     batch.delete(
+      'DataCollectionPacket',
+      where: 'dataCollectionRecordUId IN ($placeholders)',
+      whereArgs: deletedUids,
+    );
+    batch.delete(
       'DataCollectionRecord',
       where: 'uid IN ($placeholders)', // uid IN (?,?,?)
       whereArgs: deletedUids, // ['id1', 'id2', 'id3']

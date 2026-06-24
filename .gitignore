@@ -5,6 +5,7 @@
 
 # Runtime logs
 LTControlServerPy/logs/
+LTControlServerPy/.env
 LTControlServerPy/venv/
 .pytest_cache/
 LTControlServerPy/.pytest_cache/

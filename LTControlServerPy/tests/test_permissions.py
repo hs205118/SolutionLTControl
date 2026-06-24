@@ -40,6 +40,17 @@ def _upload_measurement(client, token: str, business_device_id: str, value: floa
 
 
 class TestDevicePermissions:
+    def test_non_admin_cannot_access_admin_pages(self, client):
+        _, token = register_and_login(client)
+
+        response = client.get('/admin', headers=_auth_header(token), follow_redirects=False)
+        assert response.status_code in (302, 401, 403)
+
+        api_response = client.get('/api/admin/users', headers=_auth_header(token))
+        api_data = api_response.get_json() or {}
+        assert api_response.status_code in (401, 403)
+        assert api_data.get('Success') is False or api_data.get('flag') is False or api_data.get('msg')
+
     def test_owner_can_grant_access_by_email(self, client, app):
         with app.app_context():
             _, owner_token = register_and_login(client)

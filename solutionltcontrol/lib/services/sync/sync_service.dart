@@ -335,28 +335,28 @@ class SyncService extends UserAwareProvider {
 
       // 下载数据采集记录
       {
-        await _runDownloadData(
+        totalDownloaded += await _runDownloadData(
             userCode: strUserCode,
             tableName: 'DataCollectionPacket',
             endPoint: 'collectionPackets',
             fromJson: (json) => DataCollectionPacketEntity.fromMap(json));
       }
       {
-        await _runDownloadData(
+        totalDownloaded += await _runDownloadData(
             userCode: strUserCode,
             tableName: 'DataCollectionRecord',
             endPoint: 'collectionRecords',
             fromJson: (json) => DataCollectionRecordEntity.fromMap(json));
       }
       {
-        await _runDownloadData(
+        totalDownloaded += await _runDownloadData(
             userCode: strUserCode,
             tableName: 'RawDataCollectionPacket',
             endPoint: 'rawCollectionPackets',
             fromJson: (json) => RawDataCollectionPacketEntity.fromMap(json));
       }
       {
-        await _runDownloadData(
+        totalDownloaded += await _runDownloadData(
             userCode: strUserCode,
             tableName: 'RawDataCollectionRecord',
             endPoint: 'rawCollectionRecords',
@@ -364,7 +364,7 @@ class SyncService extends UserAwareProvider {
       }
 
       {
-        await _runDownloadData(
+        totalDownloaded += await _runDownloadData(
             userCode: strUserCode,
             tableName: 'DataInspectionPacket',
             endPoint: 'inspectionPackets',
@@ -372,7 +372,7 @@ class SyncService extends UserAwareProvider {
       }
 
       {
-        await _runDownloadData(
+        totalDownloaded += await _runDownloadData(
             userCode: strUserCode,
             tableName: 'DataInspectionPoint',
             endPoint: 'inspectionPoints',
@@ -380,7 +380,7 @@ class SyncService extends UserAwareProvider {
       }
 
       {
-        await _runDownloadData(
+        totalDownloaded += await _runDownloadData(
             userCode: strUserCode,
             tableName: 'DataInspectionRecord',
             endPoint: 'inspectionRecords',
@@ -439,12 +439,12 @@ class SyncService extends UserAwareProvider {
     return await _db.getLatestSyncTime(_userProvider.userCode!);
   }
 
-  Future<void> _runDownloadData<T extends BaseSyncEntity>(
+  Future<int> _runDownloadData<T extends BaseSyncEntity>(
       {required String userCode,
       required String tableName,
       required String endPoint,
       required T Function(Map<String, dynamic>) fromJson}) async {
-    await _downloadData<T>(
+    return await _downloadData<T>(
       userCode: userCode,
       tableName: tableName,
       downloadRecords: (lastSyncTime, lastRecordUid) => _apiClient.downloadData(
@@ -460,7 +460,7 @@ class SyncService extends UserAwareProvider {
     );
   }
 
-  Future<void> _downloadData<T>({
+  Future<int> _downloadData<T>({
     required String userCode,
     required String tableName,
     required Future<dynamic> Function(
@@ -470,7 +470,7 @@ class SyncService extends UserAwareProvider {
   }) async {
     try {
       if (_userProvider.userCode == null || _userProvider.userCode == '') {
-        return;
+        return 0;
       }
 
       final persistedSyncTime = await _db.getLastSyncTime(
@@ -530,8 +530,10 @@ class SyncService extends UserAwareProvider {
       }
 
       Log.i('[SyncService] $tableName: 下载完成，共 $totalDownloaded 条');
+      return totalDownloaded;
     } catch (e) {
       Log.i('[SyncService] $tableName 下载失败: $e');
+      return 0;
     }
   }
 
@@ -815,9 +817,7 @@ class SyncService extends UserAwareProvider {
         ),
         uploadRecords: (records) => _apiClient.uploadDeletedRecords(records),
         batchMarkAsSynced: (uids) {
-          // 转换 UploadResponseId 列表为 String 列表
-          final uidStrings = uids.map((id) => id.uId).toList();
-          return _db.batchMarkDeletedRecordsAsSynced(uidStrings);
+          return _db.batchMarkDeletedRecordsAsSynced(uids);
         },
       ).timeout(
         const Duration(seconds: 30),

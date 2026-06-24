@@ -49,7 +49,7 @@ class CallbackResult:
 class BillingService:
     @staticmethod
     def _decrypt_secret(value: str) -> str:
-        seed = current_app.config.get('PAYMENT_FIELD_ENCRYPTION_KEY', current_app.config.get('SECRET_KEY', ''))
+        seed = current_app.config['PAYMENT_FIELD_ENCRYPTION_KEY']
         return decrypt_sensitive_text(value, seed)
 
     @staticmethod

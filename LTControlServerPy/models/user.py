@@ -9,7 +9,7 @@ class User(BaseModel, UserMixin):
     login_name = db.Column(db.String(20), nullable=False, unique=True)
     real_name = db.Column(db.String(50), nullable=False)
     email = db.Column(db.String(100), nullable=False)
-    password = db.Column(db.String(64), nullable=False)
+    password = db.Column(db.String(255), nullable=False)
     status = db.Column(db.SmallInteger, default=2)  # 1=Inactive, 2=Active, 3=Disabled
     mark = db.Column(db.String(200), nullable=True)
 

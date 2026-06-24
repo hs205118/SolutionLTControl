@@ -2,17 +2,23 @@
 class UploadResponseId {
   final String uId;
   final int version;
-  UploadResponseId({required this.uId, required this.version});
+  final String? tableName;
+  UploadResponseId({required this.uId, required this.version, this.tableName});
 
   factory UploadResponseId.fromJson(Map<String, dynamic> json) {
     return UploadResponseId(
       uId: json['UId'] as String? ?? '',
       version: json['Version'] as int,
+      tableName: json['TableName'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() {
-    return {'UId': uId, 'Version': version};
+    return {
+      'UId': uId,
+      'Version': version,
+      if (tableName != null) 'TableName': tableName
+    };
   }
 }
 

@@ -45,7 +45,7 @@ from membership.service import (
     serialize_activation_record,
 )
 from monitor_board_cleanup import unbind_monitor_device_binding
-from utils import md5_hash
+from utils import hash_password, needs_password_upgrade, verify_password
 
 
 _DURATION_FACTORS = {
@@ -135,6 +135,27 @@ def on_register(state):
     login_manager.login_view = 'admin.login'
 
 
+@admin_bp.before_request
+def enforce_admin_access():
+    public_endpoints = {
+        'admin.login',
+        'admin.forgot_password_page',
+        'admin.api_send_verification_code',
+        'admin.api_reset_password',
+    }
+    if request.endpoint in public_endpoints:
+        return None
+    if not current_user.is_authenticated:
+        if request.path.startswith('/api/admin/'):
+            return jsonify(flag=False, msg='请先登录'), 401
+        return redirect(url_for('admin.login'))
+    if current_user.is_admin:
+        return None
+    if request.path.startswith('/api/admin/'):
+        return jsonify(flag=False, msg='无管理员权限'), 403
+    return redirect(url_for('admin.login'))
+
+
 # ─── Auth ──────────────────────────────────────────────────────
 
 @admin_bp.route('/login', methods=['GET', 'POST'])
@@ -158,9 +179,16 @@ def login():
     if user.status == 3:
         flash('用户已被禁用', 'danger')
         return render_template('login.html')
-    if user.password != md5_hash(password):
+    if not verify_password(user.password, password):
         flash('密码错误', 'danger')
         return render_template('login.html')
+    if not user.is_admin:
+        flash('当前账号没有管理员权限', 'danger')
+        return render_template('login.html')
+    if needs_password_upgrade(user.password):
+        user.password = hash_password(password)
+        user.update_date_time = datetime.now(timezone.utc)
+        db.session.commit()
 
     login_user(user)
     return redirect(url_for('admin.dashboard'))
@@ -246,7 +274,7 @@ def api_reset_password():
     if not user:
         return jsonify(flag=False, msg='用户不存在')
 
-    user.password = md5_hash(new_pwd)
+    user.password = hash_password(new_pwd)
     user.update_date_time = datetime.now(timezone.utc)
     vc.used = True
     db.session.commit()
@@ -309,7 +337,7 @@ def api_user_add():
         return jsonify(flag=False, msg='用户名已存在')
 
     user = User(login_name=login_name, real_name=real_name, email=email,
-                password=md5_hash(password), status=status)
+                password=hash_password(password), status=status)
     db.session.add(user)
     db.session.flush()
 
@@ -333,7 +361,7 @@ def api_user_edit(user_id):
 
     new_pwd = data.get('password', '').strip()
     if new_pwd:
-        user.password = md5_hash(new_pwd)
+        user.password = hash_password(new_pwd)
 
     db.session.commit()
     return jsonify(flag=True, msg='修改成功')
@@ -391,12 +419,12 @@ def api_change_password():
         return jsonify(flag=False, msg='所有字段都必须填写')
     if new_pwd != confirm:
         return jsonify(flag=False, msg='两次输入密码不一致')
-    if current_user.password != md5_hash(orig):
+    if not verify_password(current_user.password, orig):
         return jsonify(flag=False, msg='原密码错误')
-    if md5_hash(new_pwd) == current_user.password:
+    if verify_password(current_user.password, new_pwd):
         return jsonify(flag=False, msg='新密码不能与原密码相同')
 
-    current_user.password = md5_hash(new_pwd)
+    current_user.password = hash_password(new_pwd)
     current_user.update_date_time = datetime.now(timezone.utc)
     db.session.commit()
     return jsonify(flag=True, msg='密码修改成功')
@@ -2875,7 +2903,7 @@ def api_payment_account_save():
     obj.cert_serial_no = cert_serial_no
 
     # 修改时间：2026-05-31  修改原因：敏感字段静态加密存储，防止数据库泄露时明文暴露
-    enc_seed = current_app.config.get('PAYMENT_FIELD_ENCRYPTION_KEY', current_app.config.get('SECRET_KEY', ''))
+    enc_seed = current_app.config['PAYMENT_FIELD_ENCRYPTION_KEY']
     if api_v3_key:
         obj.api_v3_key = encrypt_sensitive_text(api_v3_key, enc_seed)
     elif not aid:

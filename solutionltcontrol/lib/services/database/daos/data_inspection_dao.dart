@@ -1174,13 +1174,36 @@ mixin DataInspectionDaoMixin on DatabaseBase
     if (deletedUids.isEmpty) return;
 
     final db = await database;
-    final batch = db.batch();
-    final placeholders = List.filled(deletedUids.length, '?').join(',');
-    batch.delete(
-      'DataInspectionRecord',
-      where: 'uid IN ($placeholders)', // uid IN (?,?,?)
-      whereArgs: deletedUids, // ['id1', 'id2', 'id3']
-    );
-    await batch.commit(noResult: true);
+    await db.transaction((txn) async {
+      final placeholders = List.filled(deletedUids.length, '?').join(',');
+      final pointRows = await txn.query(
+        'DataInspectionPoint',
+        columns: ['uid'],
+        where: 'dataInspectionRecordUId IN ($placeholders)',
+        whereArgs: deletedUids,
+      );
+      final pointUids = pointRows
+          .map((row) => row['uid']?.toString() ?? '')
+          .where((uid) => uid.isNotEmpty)
+          .toList();
+      if (pointUids.isNotEmpty) {
+        final pointPlaceholders = List.filled(pointUids.length, '?').join(',');
+        await txn.delete(
+          'DataInspectionPacket',
+          where: 'dataInspectionPointUId IN ($pointPlaceholders)',
+          whereArgs: pointUids,
+        );
+      }
+      await txn.delete(
+        'DataInspectionPoint',
+        where: 'dataInspectionRecordUId IN ($placeholders)',
+        whereArgs: deletedUids,
+      );
+      await txn.delete(
+        'DataInspectionRecord',
+        where: 'uid IN ($placeholders)', // uid IN (?,?,?)
+        whereArgs: deletedUids, // ['id1', 'id2', 'id3']
+      );
+    });
   }
 }
