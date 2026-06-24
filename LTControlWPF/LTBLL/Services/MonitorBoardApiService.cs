@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 namespace LTBLL.Services
 {
     /// <summary>
-    /// 监听看板 REST API 客户端，封装 /api/monitorBoard/* 接口。
+    /// 数据看板 REST API 客户端，封装 /api/monitorBoard/* 接口。
     /// 用于 WPF 原生"服务端连接"页签的数据获取与操作。
     /// </summary>
     public class MonitorBoardApiService

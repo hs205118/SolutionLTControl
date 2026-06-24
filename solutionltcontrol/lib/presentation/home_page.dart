@@ -99,7 +99,7 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-    // 5) 监听看板
+    // 5) 数据看板
     if (appConfig.getShowMonitorBoardFeatures()) {
       pages.add(MonitorBoardPage(multi: multiManager));
       keys.add(_TabKey.monitor);

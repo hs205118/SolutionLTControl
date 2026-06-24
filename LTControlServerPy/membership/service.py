@@ -1,4 +1,4 @@
-# 修改时间：2026-06-12  修改原因：恢复监听看板设备级激活，兼容免费激活模式
+# 修改时间：2026-06-12  修改原因：恢复数据看板设备级激活，兼容免费激活模式
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone

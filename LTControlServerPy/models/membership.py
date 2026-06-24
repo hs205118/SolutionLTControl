@@ -117,7 +117,7 @@ class ActivationCard(BaseModel):
     disabled_by_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
     disabled_reason = db.Column(db.String(255), nullable=True)
     used_by_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
-    # 修改时间：2026-06-12  修改原因：恢复监听看板设备级激活，记录激活卡使用到哪台设备
+    # 修改时间：2026-06-12  修改原因：恢复数据看板设备级激活，记录激活卡使用到哪台设备
     used_by_device_id = db.Column(db.Integer, db.ForeignKey('devices.id'), nullable=True)
     used_at = db.Column(db.DateTime, nullable=True)
 
@@ -180,7 +180,7 @@ class MembershipRecord(BaseModel):
 
 
 class DeviceMembership(BaseModel):
-    """设备当前激活状态（用于监听看板逐设备激活）。"""
+    """设备当前激活状态（用于数据看板逐设备激活）。"""
     __tablename__ = 'device_memberships'
 
     device_id = db.Column(

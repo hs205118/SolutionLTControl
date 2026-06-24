@@ -386,7 +386,7 @@ def dashboard_user_center_page():
   return redirect(url_for('admin.membership_user_center', embed=1))
 
 
-# 修改时间：2026-06-12  修改原因：WPF 内嵌设备管理页已合并到监听看板，旧桥接入口跳转到统一看板
+# 修改时间：2026-06-12  修改原因：WPF 内嵌设备管理页已合并到数据看板，旧桥接入口跳转到统一看板
 @dashboard_bp.route('/wpf-device-bindings', methods=['GET'])
 def dashboard_wpf_device_bindings_page():
     token = request.args.get('token', '').strip()
@@ -396,7 +396,7 @@ def dashboard_wpf_device_bindings_page():
     return redirect(url_for('admin.monitor_board_page', embed=1))
 
 
-# 修改时间：2026-06-12  修改原因：WPF 内嵌共享邀请页已合并到监听看板，旧桥接入口跳转到统一看板
+# 修改时间：2026-06-12  修改原因：WPF 内嵌共享邀请页已合并到数据看板，旧桥接入口跳转到统一看板
 @dashboard_bp.route('/wpf-share-invitations', methods=['GET'])
 def dashboard_wpf_share_invitations_page():
     token = request.args.get('token', '').strip()
@@ -428,7 +428,7 @@ def dashboard_wpf_page():
                 auth_error = 'token_invalid'
                 token = ''
             else:
-                # 修改时间：2026-06-01  修改原因：WPF 入口改为 token 桥接到监听看板，复用同一套实时页面
+                # 修改时间：2026-06-01  修改原因：WPF 入口改为 token 桥接到数据看板，复用同一套实时页面
                 login_user(host_user, remember=False, force=True)
             user_name = payload.get('name') or payload.get('code') or '鐢ㄦ埛'
             user_code = payload.get('code') or ''
@@ -469,7 +469,7 @@ def dashboard_wpf_page():
       )
       return not_logged_html, 200, {'Content-Type': 'text/html; charset=utf-8'}
 
-    # 修改时间：2026-06-01  修改原因：WPF 端沿用监听看板页面，避免双份页面维护导致体验不一致
+    # 修改时间：2026-06-01  修改原因：WPF 端沿用数据看板页面，避免双份页面维护导致体验不一致
     return redirect(url_for('admin.monitor_board_page', embed='1', platform='wpf'))
 
     wpf_html = """<!DOCTYPE html>

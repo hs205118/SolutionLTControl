@@ -147,7 +147,7 @@ class TestDashboardWpfPage:
         assert 'Please log in first' in body
 
     def test_wpf_with_valid_token_redirects_to_monitor_board(self, client, app):
-        # 修改时间：2026-06-01  修改原因：验证 WPF token 桥接入口会复用监听看板页面
+        # 修改时间：2026-06-01  修改原因：验证 WPF token 桥接入口会复用数据看板页面
         with app.app_context():
             _, token = register_and_login(client)
 
