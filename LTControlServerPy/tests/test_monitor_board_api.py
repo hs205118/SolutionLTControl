@@ -514,6 +514,54 @@ class TestMonitorBoardApi:
         assert detail.status_code == 200
         assert detail_data['Total'] == 1
 
+    def test_local_upload_preserves_duplicate_packets_and_client_times(self, auth_client):
+        client, token, _ = auth_client
+        hardware_id = 'MB-REPORT-DUP-001'
+        report_id = 'local-report-dup-001'
+        _upsert_and_activate_local(client, token, hardware_id, 'Duplicate Report Device')
+        packet = build_frame(integer_value=123).hex()
+        base_time = datetime(2026, 6, 24, 10, 0, tzinfo=timezone.utc)
+
+        for offset in (0, 2):
+            response = client.post(
+                '/api/monitorBoard/uploadLocalRelayData',
+                json={
+                    'HardwareId': hardware_id,
+                    'Name': 'Duplicate Report Device',
+                    'ReportId': report_id,
+                    'ReportName': 'Duplicate Report',
+                    'Packets': [
+                        {
+                            'PayloadHex': packet,
+                            'MeasuredAt': (base_time + timedelta(seconds=offset + i)).isoformat(),
+                        }
+                        for i in range(2)
+                    ],
+                },
+                headers=_auth_header(token),
+            )
+            data = response.get_json() or {}
+            assert response.status_code == 200
+            assert data.get('Success'), data
+            assert data['Data']['Accepted'] == 2
+
+        snapshot = client.get('/api/monitorBoard/snapshot', headers=_auth_header(token)).get_json()
+        device = next(item for item in snapshot['Data']['Devices'] if item['HardwareId'] == hardware_id)
+        reports = client.get(
+            f"/api/monitorBoard/reports/{device['DeviceId']}",
+            headers=_auth_header(token),
+        ).get_json()
+        assert len(reports['Data']) == 1
+
+        session_id = reports['Data'][0]['SessionId']
+        detail = client.get(
+            f'/api/monitorBoard/report/{session_id}',
+            headers=_auth_header(token),
+        ).get_json()
+        assert detail['Total'] == 4
+        assert len(detail['Data']) == 4
+        assert len({row['TimeIso'] for row in detail['ChartPoints']}) == 4
+
     def test_relay_measurement_requires_running_session(self, auth_client):
         client, token, _ = auth_client
         hardware_id = 'MB-RELAY-SESSION-001'

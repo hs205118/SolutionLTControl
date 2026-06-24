@@ -59,6 +59,22 @@ def _parse_date_end(value: str):
             return None
 
 
+def _parse_client_datetime(value, fallback):
+    def as_utc_naive(dt):
+        if dt is None:
+            return None
+        if dt.tzinfo is None:
+            return dt
+        return dt.astimezone(timezone.utc).replace(tzinfo=None)
+
+    if not value:
+        return as_utc_naive(fallback)
+    try:
+        return as_utc_naive(datetime.fromisoformat(str(value).replace('Z', '+00:00')))
+    except ValueError:
+        return as_utc_naive(fallback)
+
+
 def _build_payload(user: User):
     rows_query = (
         db.session.query(DeviceBinding, Device, User)
@@ -117,18 +133,16 @@ def _build_payload(user: User):
         )
         stats_by_device = {row.device_id: row for row in stats_rows}
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     code_enabled = is_activation_code_enabled()
     devices = []
     for binding, device, bound_user in rows:
         meta = meta_by_device.get(device.id)
         latest = latest_by_device.get(device.id)
         last_data_time = meta.last_data_time if meta else None
-        if last_data_time and last_data_time.tzinfo is None:
-            last_data_time = last_data_time.replace(tzinfo=timezone.utc)
+        last_data_time = _parse_client_datetime(last_data_time, None)
         latest_time = latest.measured_at if latest else None
-        if latest_time and latest_time.tzinfo is None:
-            latest_time = latest_time.replace(tzinfo=timezone.utc)
+        latest_time = _parse_client_datetime(latest_time, None)
         if latest_time and (not last_data_time or latest_time > last_data_time):
             last_data_time = latest_time
         activation = membership_status_payload(get_device_membership(device.id))
@@ -312,7 +326,7 @@ def measurement_start():
             db.session.commit()
         return jsonify(Success=True, Message='测量已启动', Data=serialize_session(open_session))
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     stream_meta = DeviceStreamMeta.query.filter_by(device_id=device.id, is_deleted=False).first()
     if not stream_meta:
         stream_meta = DeviceStreamMeta(
@@ -975,6 +989,7 @@ def upload_local_relay_data():
     data = request.get_json(silent=True) or {}
     hardware_id = (data.get('HardwareId') or data.get('hardware_id') or '').strip()
     name = (data.get('Name') or data.get('DeviceName') or data.get('device_name') or hardware_id).strip()
+    report_id = (data.get('ReportId') or data.get('report_id') or '').strip()
     report_name = (data.get('ReportName') or data.get('report_name') or '').strip()
     packets = data.get('Packets') or data.get('packets') or []
     if not hardware_id:
@@ -1007,24 +1022,47 @@ def upload_local_relay_data():
         stream_meta = DeviceStreamMeta(device_id=device.id, stream_id=f"stream-{uuid.uuid4().hex[:24]}", total_packets=0)
         db.session.add(stream_meta)
 
-    now = datetime.now(timezone.utc)
-    session = MonitorMeasurementSession(
-        device_id=device.id,
-        user_id=g.jwt_user_id,
-        source_type='local',
-        report_name=report_name[:120],
-        status='saved',
-        started_at=now,
-        ended_at=now,
-        saved_at=now,
-    )
-    db.session.add(session)
-    db.session.flush()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    session = None
+    if report_id:
+        session = MonitorMeasurementSession.query.filter_by(
+            uid=report_id[:64],
+            device_id=device.id,
+            user_id=g.jwt_user_id,
+            source_type='local',
+            status='saved',
+            is_deleted=False,
+        ).first()
+    if not session:
+        session_kwargs = {}
+        if report_id:
+            session_kwargs['uid'] = report_id[:64]
+        session = MonitorMeasurementSession(
+            **session_kwargs,
+            device_id=device.id,
+            user_id=g.jwt_user_id,
+            source_type='local',
+            report_name=report_name[:120],
+            status='saved',
+            started_at=now,
+            ended_at=now,
+            saved_at=now,
+        )
+        db.session.add(session)
+        db.session.flush()
+    else:
+        session.report_name = report_name[:120]
+        session.saved_at = now
     accepted = 0
     rejected = 0
     for item in packets:
+        packet_time = now
         if isinstance(item, dict):
             payload_hex = (item.get('PayloadHex') or item.get('payload_hex') or '').strip()
+            packet_time = _parse_client_datetime(
+                item.get('MeasuredAt') or item.get('measured_at') or item.get('TimeIso'),
+                now,
+            )
         else:
             payload_hex = str(item).strip()
         if not payload_hex:
@@ -1040,7 +1078,7 @@ def upload_local_relay_data():
             session_id=session.id,
             hardware_id=hardware_id,
             payload_hex=payload_hex,
-            recv_time=now,
+            recv_time=packet_time,
             parse_ok=True,
             parse_message=parsed.message,
         )
@@ -1056,11 +1094,15 @@ def upload_local_relay_data():
                 value=measurement.value,
                 show_value=measurement.show_value,
                 decimal_places=measurement.decimal_places,
-                measured_at=now,
+                measured_at=packet_time,
                 source='local',
                 raw_packet_hex=measurement.raw_hex,
             ))
             apply_measurement_to_session(session, measurement.value)
+            if not session.started_at or packet_time < session.started_at:
+                session.started_at = packet_time
+            if not session.ended_at or packet_time > session.ended_at:
+                session.ended_at = packet_time
         accepted += 1
 
     recalculate_session_stats(session)

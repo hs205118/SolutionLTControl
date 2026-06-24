@@ -45,6 +45,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   Timer? _syncTimer;
   bool _loading = true;
   bool _globalSyncEnabled = false;
+  bool _lastObservedGlobalSyncEnabled = false;
 
   MonitorBoardApi get _api => MonitorBoardApi(GetIt.I<UserProvider>());
   AppDatabase get _database => GetIt.I<AppDatabase>();
@@ -56,6 +57,25 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     _connectionSub = widget.multi.connectionDataStream.listen(_handleLocalData);
     _syncTimer =
         Timer.periodic(const Duration(seconds: 3), (_) => _flushSync());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _observeGlobalSyncState();
+  }
+
+  void _observeGlobalSyncState() {
+    final user = context.read<UserProvider>();
+    final config = context.read<UserConfigProvider>();
+    unawaited(() async {
+      final globalSyncEnabled = user.isLoggedIn && await config.getSyncData();
+      if (!mounted || globalSyncEnabled == _lastObservedGlobalSyncEnabled) {
+        return;
+      }
+      _lastObservedGlobalSyncEnabled = globalSyncEnabled;
+      await _loadConfigs();
+    }());
   }
 
   @override
@@ -130,6 +150,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     final syncEnabled = await userConfigProvider.getSyncData();
     if (!syncEnabled) return;
     for (final config in _configs) {
+      if (!config.syncToServer && !config.syncBlocked) {
+        config.syncToServer = true;
+        config.lastSyncError = null;
+        await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+      }
       if (!config.syncToServer) continue;
       // 跳过被阻止同步的设备（如MAC已被其他账号绑定）
       if (config.syncBlocked) continue;
@@ -162,9 +187,23 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       final report = pendingReports.first;
       final reportId = report['id']?.toString() ?? '';
       final reportName = report['reportName']?.toString() ?? config.name;
-      final packets =
-          await _database.getMonitorBoardLocalRelayReportPayloads(reportId);
-      final batch = packets.take(_syncBatchSize).toList();
+      final packets = await _database
+          .getPendingMonitorBoardLocalRelayReportPackets(reportId);
+      final batchRows = packets.take(_syncBatchSize).toList();
+      final batch = batchRows
+          .map((packet) => {
+                'PayloadHex': packet['rawPayloadHex']?.toString(),
+                'MeasuredAt': packet['measuredAt']?.toString(),
+              })
+          .toList();
+      final batchPayloads = batchRows
+          .map((packet) => packet['rawPayloadHex']?.toString() ?? '')
+          .where((value) => value.isNotEmpty)
+          .toList();
+      final batchIds = batchRows
+          .map((packet) => packet['id']?.toString() ?? '')
+          .where((value) => value.isNotEmpty)
+          .toList();
       if (reportId.isEmpty) continue;
       if (batch.isEmpty) {
         await _database.markMonitorBoardLocalRelayReportLocal(reportId);
@@ -176,23 +215,30 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         await _api.uploadLocalRelayData(
           hardwareId: config.id,
           name: config.name,
+          reportId: reportId,
           reportName: reportName,
           packets: batch,
         );
-        await _database.markMonitorBoardLocalRelayReportSynced(reportId);
-        await _database.markMonitorBoardLocalRelayReportPacketsStatus(
+        await _database.markMonitorBoardLocalRelayReportPacketIdsStatus(
           reportId,
+          batchIds,
           'synced',
         );
+        final remaining =
+            await _database.getMonitorBoardLocalRelayReportPayloads(reportId);
+        if (remaining.isEmpty) {
+          await _database.markMonitorBoardLocalRelayReportSynced(reportId);
+        }
         if (!mounted) return;
         setState(() {
-          config.pendingPayloadHex.removeWhere(batch.contains);
+          config.pendingPayloadHex.removeWhere(batchPayloads.contains);
           config.syncing = false;
           config.lastSyncError = null;
           config.syncFailureCount = 0;
           config.nextSyncRetryAt = null;
         });
         await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+        if (remaining.isNotEmpty) unawaited(_flushSync());
       } catch (e) {
         final errText = e.toString();
         if (errText.contains('DEVICE_MEMBERSHIP_REQUIRED') ||
@@ -419,6 +465,27 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
             final prefs = await SharedPreferences.getInstance();
             await prefs.remove(_storageKey);
           } catch (_) {}
+        }
+      }
+
+      if (globalSyncEnabled) {
+        for (final config in configs) {
+          if (config.syncBlocked) continue;
+          if (!config.syncToServer) {
+            config.syncToServer = true;
+            config.lastSyncError = null;
+            await _database.upsertMonitorBoardLocalRelayConfig(
+              config.toDbMap(),
+            );
+          }
+          await _database.enqueueLocalMonitorBoardLocalRelayReportsForSync(
+            config.id,
+          );
+          config.pendingPayloadHex
+            ..clear()
+            ..addAll(await _database.getPendingMonitorBoardLocalRelayPayloads(
+              config.id,
+            ));
         }
       }
 
@@ -1125,6 +1192,8 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<UserProvider>();
+    context.watch<UserConfigProvider>();
+    _observeGlobalSyncState();
     final lang = context.watch<DownloadLanguageProvider>();
     return Column(
       children: [

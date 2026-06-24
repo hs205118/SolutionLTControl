@@ -934,7 +934,7 @@
     "feature_enable.inspection_in_progress_cannot_close_di": "Inspection in progress, cannot close Data Inspection.",
     "feature_enable.mb_server_or_local_must_keep": "When Monitor Board is enabled, at least one of Server Devices or Local Devices must be enabled.",
 
-    "mb.title": "Monitor Board",
+    "mb.title": "Data Board",
     "mb.server_connection": "Server Connection",
     "mb.local_connection": "Local Connection",
     "mb.no_enabled_features": "No monitor board features are enabled",
