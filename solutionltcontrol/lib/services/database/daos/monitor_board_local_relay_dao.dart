@@ -112,6 +112,20 @@ mixin MonitorBoardLocalRelayDaoMixin on DatabaseBase
         .toList();
   }
 
+  Future<List<Map<String, dynamic>>>
+      getPendingMonitorBoardLocalRelayReportPackets(
+    String reportId,
+  ) async {
+    final db = await database;
+    return await db.query(
+      'MonitorBoardLocalRelayPacket',
+      columns: ['id', 'rawPayloadHex', 'measuredAt'],
+      where: 'reportId = ? AND syncStatus = ?',
+      whereArgs: [reportId, 'pending'],
+      orderBy: 'measuredAt ASC, id ASC',
+    );
+  }
+
   Future<int> insertMonitorBoardLocalRelayReport(
     Map<String, dynamic> report,
   ) async {
@@ -181,6 +195,59 @@ mixin MonitorBoardLocalRelayDaoMixin on DatabaseBase
     );
   }
 
+  Future<int> markMonitorBoardLocalRelayReportPacketIdsStatus(
+    String reportId,
+    List<String> packetIds,
+    String status,
+  ) async {
+    if (packetIds.isEmpty) return 0;
+    final db = await database;
+    final placeholders = List.filled(packetIds.length, '?').join(',');
+    return await db.update(
+      'MonitorBoardLocalRelayPacket',
+      {'syncStatus': status, 'lastError': null},
+      where: 'reportId = ? AND id IN ($placeholders)',
+      whereArgs: [reportId, ...packetIds],
+    );
+  }
+
+  Future<int> enqueueLocalMonitorBoardLocalRelayReportsForSync(
+    String configId,
+  ) async {
+    final db = await database;
+    return await db.transaction((txn) async {
+      final reports = await txn.query(
+        'MonitorBoardLocalRelayReport',
+        columns: ['id'],
+        where: 'configId = ? AND syncStatus IN (?, ?)',
+        whereArgs: [configId, 'local', 'failed'],
+      );
+      if (reports.isEmpty) return 0;
+      final reportIds = reports
+          .map((row) => row['id']?.toString() ?? '')
+          .where((value) => value.isNotEmpty)
+          .toList();
+      if (reportIds.isEmpty) return 0;
+      final placeholders = List.filled(reportIds.length, '?').join(',');
+      await txn.update(
+        'MonitorBoardLocalRelayReport',
+        {'syncStatus': 'pending', 'lastError': null},
+        where: 'id IN ($placeholders)',
+        whereArgs: reportIds,
+      );
+      return await txn.rawUpdate(
+        '''
+        UPDATE MonitorBoardLocalRelayPacket
+        SET syncStatus = 'pending',
+            lastError = NULL
+        WHERE reportId IN ($placeholders)
+          AND syncStatus IN ('local', 'failed', 'draft', 'draft_pending', 'draft_local')
+        ''',
+        reportIds,
+      );
+    });
+  }
+
   Future<int> markMonitorBoardLocalRelayReportPacketsForSync(
     String reportId,
   ) async {
@@ -188,13 +255,10 @@ mixin MonitorBoardLocalRelayDaoMixin on DatabaseBase
     return await db.rawUpdate(
       '''
       UPDATE MonitorBoardLocalRelayPacket
-      SET syncStatus = CASE
-            WHEN syncStatus = 'draft_pending' THEN 'pending'
-            ELSE 'local'
-          END,
+      SET syncStatus = 'pending',
           lastError = NULL
       WHERE reportId = ?
-        AND syncStatus IN ('draft_pending', 'draft_local', 'draft')
+        AND syncStatus IN ('draft_pending', 'draft_local', 'draft', 'local', 'failed')
       ''',
       [reportId],
     );

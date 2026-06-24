@@ -926,7 +926,7 @@
     "feature_enable.inspection_in_progress_cannot_close_di": "正在巡检中，不能关闭数据巡检。",
     "feature_enable.mb_server_or_local_must_keep": "监听看板启用时，服务器设备和本地设备必须至少启用一个。",
 
-    "mb.title": "监听看板",
+    "mb.title": "数据看板",
     "mb.server_connection": "服务端连接",
     "mb.local_connection": "本地连接",
     "mb.no_enabled_features": "当前未启用监听看板功能",

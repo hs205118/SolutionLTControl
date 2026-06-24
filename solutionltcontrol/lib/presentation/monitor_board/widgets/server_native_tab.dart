@@ -1220,9 +1220,10 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
       final data = widget.saved
           ? await widget.api.reportDetail(_sessionId)
           : await widget.api.measurementDetail(_sessionId);
+      final detail = await _hydrateReportDetailIfTruncated(data);
       if (!mounted) return;
       setState(() {
-        _detail = data;
+        _detail = detail;
         _error = null;
       });
     } catch (e) {
@@ -1231,6 +1232,43 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<Map<String, dynamic>> _hydrateReportDetailIfTruncated(
+    Map<String, dynamic> data,
+  ) async {
+    final report =
+        (data['Report'] as Map?)?.cast<String, dynamic>() ?? widget.report;
+    final rows =
+        ((data['Data'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    final points = ((data['ChartPoints'] as List?) ?? const [])
+        .cast<Map<String, dynamic>>();
+    final expectedCount = _safeInt(report['PacketCount'] ?? data['Total']);
+    if (expectedCount <= math.max(rows.length, points.length) ||
+        expectedCount <= 1) {
+      return data;
+    }
+
+    final limit = math.min(math.max(expectedCount, 200), 5000);
+    final history = await widget.api.history(
+      widget.deviceId,
+      offset: 0,
+      limit: limit,
+      start: _queryDateTimeText(report['StartedAt']),
+      end: _queryDateTimeText(report['EndedAt'] ?? report['SavedAt']),
+    );
+    final historyRows = ((history['ChartPoints'] as List?) ??
+            (history['Data'] as List?) ??
+            const [])
+        .cast<Map<String, dynamic>>();
+    if (historyRows.length <= math.max(rows.length, points.length)) {
+      return data;
+    }
+    return {
+      ...data,
+      'Data': historyRows,
+      'ChartPoints': historyRows,
+    };
   }
 
   @override
@@ -2145,6 +2183,13 @@ String _formatDateTimeText(dynamic value) {
   String twoDigits(int number) => number.toString().padLeft(2, '0');
   return '${local.year}-${twoDigits(local.month)}-${twoDigits(local.day)} '
       '${twoDigits(local.hour)}:${twoDigits(local.minute)}:${twoDigits(local.second)}';
+}
+
+String? _queryDateTimeText(dynamic value) {
+  final text = value?.toString() ?? '';
+  if (text.isEmpty || text == 'null') return null;
+  final parsed = DateTime.tryParse(text);
+  return parsed?.toIso8601String() ?? text;
 }
 
 String _valueText(dynamic value) {
