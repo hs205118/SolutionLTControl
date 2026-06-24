@@ -502,7 +502,7 @@ mixin DatabaseTableHelper {
     }
 
     if (oldVersion < 3) {
-      Log.i('[Database] 执行 v2 -> v3 监听看板本地中转表升级逻辑');
+      Log.i('[Database] 执行 v2 -> v3 数据看板本地中转表升级逻辑');
       await db.execute("""
         CREATE TABLE IF NOT EXISTS MonitorBoardLocalRelayConfig(
           id TEXT PRIMARY KEY,
@@ -618,7 +618,7 @@ mixin DatabaseTableHelper {
     }
 
     if (oldVersion < 5) {
-      Log.i('[Database] 执行 v4 -> v5 监听看板测量报告升级逻辑');
+      Log.i('[Database] 执行 v4 -> v5 数据看板测量报告升级逻辑');
       await db.execute("""
         CREATE TABLE IF NOT EXISTS MonitorBoardLocalRelayReport(
           id TEXT PRIMARY KEY,

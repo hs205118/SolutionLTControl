@@ -9,7 +9,7 @@ enum CommManagerUsage {
   /// 普通扫描、采集、报告链路使用。
   normalCollection,
 
-  /// 监听看板本地连接专用，不能进入普通 DataPipeline。
+  /// 数据看板本地连接专用，不能进入普通 DataPipeline。
   monitorBoardLocal,
 }
 
@@ -65,7 +65,7 @@ abstract class ICommManager {
   //true: 可用，false:不可用
   Future<bool> isConnected();
 
-  /// 当前 manager 的用途，用于隔离普通采集与监听看板本地连接。
+  /// 当前 manager 的用途，用于隔离普通采集与数据看板本地连接。
   CommManagerUsage usage = CommManagerUsage.normalCollection;
 
   //为每一个对象创建一个guid

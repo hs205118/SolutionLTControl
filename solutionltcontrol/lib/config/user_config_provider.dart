@@ -16,7 +16,7 @@ class UserConfigProvider extends UserAwareProvider {
   static const String _enableCollectionInspectionGroupKey =
       'enable_collection_inspection_group';
 
-  ///是否启用监听看板大类
+  ///是否启用数据看板大类
   static const String _enableMonitorBoardGroupKey =
       'enable_monitor_board_group';
 

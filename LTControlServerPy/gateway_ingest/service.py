@@ -46,7 +46,7 @@ class RelayIngestService:
         if not binding_exists:
             return False, 'device not bound to any user account', None
 
-        # 修改时间：2026-06-12  修改原因：监听看板恢复设备级激活，上传准入按设备激活状态判断
+        # 修改时间：2026-06-12  修改原因：数据看板恢复设备级激活，上传准入按设备激活状态判断
         owner_binding = DeviceBinding.query.filter_by(
             device_id=device.id, is_owner=True, is_deleted=False
         ).first()

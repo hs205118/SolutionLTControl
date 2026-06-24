@@ -189,7 +189,7 @@ def _migrate_schema(app, strict=False):
 
             binding_cols = _get_cols('device_bindings')
             if 'device_bindings' in table_names:
-                # 修改时间：2026-06-12  修改原因：旧库缺少设备权限列会导致监听看板绑定中转设备时插入失败
+                # 修改时间：2026-06-12  修改原因：旧库缺少设备权限列会导致数据看板绑定中转设备时插入失败
                 bool_type = 'BOOLEAN' if dialect == 'sqlite' else 'TINYINT(1)'
                 if 'binding_source' not in binding_cols:
                     _exec("ALTER TABLE device_bindings ADD COLUMN binding_source VARCHAR(20) NOT NULL DEFAULT 'manual'")

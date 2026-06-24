@@ -1471,9 +1471,9 @@ def debug_receiver_page():
     return render_template('debug_receiver.html')
 
 
-# 修改时间：2026-05-28  修改原因：新增监听看板页面，集成到管理后台，支持实时SSE推送
+# 修改时间：2026-05-28  修改原因：新增数据看板页面，集成到管理后台，支持实时SSE推送
 
-# ─── Monitor Board (用户数据 - 监听看板) ──────────────────────────
+# ─── Monitor Board (用户数据 - 数据看板) ──────────────────────────
 
 @admin_bp.route('/monitor_board')
 @login_required
@@ -1483,7 +1483,7 @@ def monitor_board_page():
     return render_template('monitor_board.html', embed_mode=embed_mode)
 
 
-# 修改时间：2026-06-11  修改原因：监听看板使用3秒短缓存与批量查询，避免多个页签高频刷新压垮数据库
+# 修改时间：2026-06-11  修改原因：数据看板使用3秒短缓存与批量查询，避免多个页签高频刷新压垮数据库
 def _build_monitor_payload(user_id: int, is_admin: bool) -> dict:
     from models.device import Device, DeviceBinding, DeviceStreamMeta
     from models.measurement import MeasurementData
@@ -1609,7 +1609,7 @@ def _build_monitor_payload(user_id: int, is_admin: bool) -> dict:
 @admin_bp.route('/api/admin/monitor_snapshot')
 @login_required
 def api_monitor_snapshot():
-    # 修改时间：2026-06-01  修改原因：新增监听看板快照接口，页面聚焦时立即补拉最新数据
+    # 修改时间：2026-06-01  修改原因：新增数据看板快照接口，页面聚焦时立即补拉最新数据
     payload = _build_monitor_payload(current_user.id, current_user.is_admin)
     return jsonify(flag=True, data=payload)
 
@@ -1904,7 +1904,7 @@ def api_monitor_stream():
 @admin_bp.route('/device_bindings')
 @login_required
 def device_bindings_page():
-    # 修改时间：2026-06-12  修改原因：设备管理页面已合并到监听看板，旧地址保留为兼容跳转
+    # 修改时间：2026-06-12  修改原因：设备管理页面已合并到数据看板，旧地址保留为兼容跳转
     embed_mode = request.args.get('embed', '0').strip().lower() in ('1', 'true', 'yes')
     if embed_mode:
         return redirect(url_for('admin.monitor_board_page', embed=1))
@@ -2399,7 +2399,7 @@ def api_device_live(device_id):
 
 
 # ─── Device Self-Unbind (binding owner or admin) ─────────────────────────────
-# 修改时间：2026-05-28  修改原因：允许普通用户在监听看板中解绑自己的设备，清空历史数据
+# 修改时间：2026-05-28  修改原因：允许普通用户在数据看板中解绑自己的设备，清空历史数据
 
 @admin_bp.route('/api/admin/device_self_unbind/<int:binding_id>', methods=['POST'])
 @login_required
@@ -2503,7 +2503,7 @@ def api_device_bind_new():
 @admin_bp.route('/share_invitations')
 @login_required
 def share_invitations_page():
-    # 修改时间：2026-06-12  修改原因：共享邀请页面已合并到监听看板，旧地址保留为兼容跳转
+    # 修改时间：2026-06-12  修改原因：共享邀请页面已合并到数据看板，旧地址保留为兼容跳转
     embed_mode = request.args.get('embed', '0').strip().lower() in ('1', 'true', 'yes')
     if embed_mode:
         return redirect(url_for('admin.monitor_board_page', embed=1))
@@ -2828,7 +2828,7 @@ def api_share_invite_reject(invite_id):
 @admin_bp.route('/membership/user-center')
 @login_required
 def membership_user_center():
-    # 修改时间：2026-06-12  修改原因：会员中心设备激活已集成到监听看板，旧入口兼容跳转
+    # 修改时间：2026-06-12  修改原因：会员中心设备激活已集成到数据看板，旧入口兼容跳转
     embed_mode = request.args.get('embed', '0').strip().lower() in ('1', 'true', 'yes')
     if embed_mode:
         return redirect(url_for('admin.monitor_board_page', embed=1))

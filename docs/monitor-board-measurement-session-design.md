@@ -1,8 +1,8 @@
-# 监听看板测量会话与报告设计实现文档
+# 数据看板测量会话与报告设计实现文档
 
 ## 背景
 
-现有监听看板的数据链路是“设备数据包持续入库”：
+现有数据看板的数据链路是“设备数据包持续入库”：
 
 - 本地连接：端侧收到包后写本地历史，并按 3 秒周期通过 `/api/monitorBoard/uploadLocalRelayData` 同步到服务器。
 - 远程中转：HTTP/TCP 中转收到包后，服务端直接写 `relay_ingress_records` 和 `measurement_data`。

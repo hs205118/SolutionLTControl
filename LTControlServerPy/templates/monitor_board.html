@@ -1,11 +1,11 @@
 ﻿{% extends "dashboard.html" %}
 {# 修改时间：2026-05-27  修改原因：添加设备排序/过滤/详情/历史曲线/实时数据/导出功能 #}
-{% block page_title %}<span data-zh="监听看板" data-en="Live Board">监听看板</span>{% endblock %}
+{% block page_title %}<span data-zh="数据看板" data-en="Live Board">数据看板</span>{% endblock %}
 
 {% block extra_css %}
 {# 修改时间：2026-05-31  修改原因：先输出父模板样式，避免在style标签内嵌style导致CSS文本外泄到页面 #}
 {{ super() }}
-{# 修改时间：2026-06-11  修改原因：监听看板保持3秒刷新节奏，增加动态倒计时并配合后端短缓存降负载 #}
+{# 修改时间：2026-06-11  修改原因：数据看板保持3秒刷新节奏，增加动态倒计时并配合后端短缓存降负载 #}
 <style>
   #boardToolbar { gap: .5rem; }
   #boardToolbar .btn-group .btn { font-size: .8rem; }
@@ -29,7 +29,7 @@
     color: #198754; line-height: 1; user-select: none;
   }
   {% if embed_mode %}
-  /* 修改时间：2026-06-01  修改原因：WPF 内嵌模式仅保留监听看板主体，隐藏后台导航与头部 */
+  /* 修改时间：2026-06-01  修改原因：WPF 内嵌模式仅保留数据看板主体，隐藏后台导航与头部 */
   .sidebar, .topbar { display: none !important; }
   .main { margin-left: 0 !important; padding: 14px 16px !important; }
   {% endif %}
@@ -687,7 +687,7 @@
   let chartLoaded = false;
   let activationLoaded = false;
 
-  // 修改时间：2026-06-12  修改原因：监听看板恢复单页详情弹窗，不再跳转到独立设备页
+  // 修改时间：2026-06-12  修改原因：数据看板恢复单页详情弹窗，不再跳转到独立设备页
   window.openDetail = function(devJsonOrStr) {
     const dev = typeof devJsonOrStr === 'string' ? JSON.parse(devJsonOrStr) : devJsonOrStr;
     currentDeviceId = dev.deviceId;
@@ -1295,7 +1295,7 @@
   };
 
   // ─── Unbind ────────────────────────────────────────────────────────────────
-  // 修改时间：2026-05-28  修改原因：监听看板支持解绑，提示历史数据清除
+  // 修改时间：2026-05-28  修改原因：数据看板支持解绑，提示历史数据清除
   window.doUnbind = function() {
     if (!currentBindingId) return;
     document.getElementById('unbindDeviceName').textContent =

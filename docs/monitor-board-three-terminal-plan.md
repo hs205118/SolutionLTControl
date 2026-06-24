@@ -1,10 +1,10 @@
-# 监听看板三端实现设计与后续 AI 执行计划
+# 数据看板三端实现设计与后续 AI 执行计划
 
-> 用途：指导后续 AI / 开发者继续实现“监听看板”功能。
+> 用途：指导后续 AI / 开发者继续实现“数据看板”功能。
 >
 > 来源：`docs/需求.txt`、用户后续补充需求、当前 `LTControlServerPy` 服务端 `monitor_board`、手机端 `solutionltcontrol`、WPF 端 `LTControlWPF/LTControl.WPF` 代码审查结果。
 >
-> 当前结论：服务端监听看板基本可用；手机端和 WPF 端已有部分实现，但仍需解决通信隔离、数据可靠性、同步一致性、安全鉴权和 WPF 原生服务端数据页等问题。
+> 当前结论：服务端数据看板基本可用；手机端和 WPF 端已有部分实现，但仍需解决通信隔离、数据可靠性、同步一致性、安全鉴权和 WPF 原生服务端数据页等问题。
 
 ---
 
@@ -13,7 +13,7 @@
 ### 1.1 项目组成
 
 - **服务端**：`LTControlServerPy`
-  - 负责用户、设备绑定、激活、共享、测量数据存储、监听看板、导出、API。
+  - 负责用户、设备绑定、激活、共享、测量数据存储、数据看板、导出、API。
 - **手机端**：`solutionltcontrol`
   - Flutter 跨平台；需支持 Android、鸿蒙、iOS、Windows/电脑端 Flutter。
 - **WPF 电脑端**：`LTControlWPF/LTControl.WPF`
@@ -26,13 +26,13 @@
 
 ### 1.2 必须保护的既有功能
 
-后续实现监听看板时，不得破坏：
+后续实现数据看板时，不得破坏：
 
 - 手机端扫描链接、数据采集、数据报告、个人中心。
 - WPF 现有串口采集、历史数据查询与导出。
 - 服务端已有后台页面、API、登录、注册、激活、共享逻辑。
 
-尤其注意：手机端“监听看板 > 本地连接”不能把本地测试数据误写入普通数据采集/数据报告链路，除非后续明确设计允许。
+尤其注意：手机端“数据看板 > 本地连接”不能把本地测试数据误写入普通数据采集/数据报告链路，除非后续明确设计允许。
 
 ---
 
@@ -40,7 +40,7 @@
 
 ### 2.1 服务端设备查看
 
-用户登录后，可在手机端和 WPF 端进入“监听看板”，查看自己有权限的服务端设备：
+用户登录后，可在手机端和 WPF 端进入“数据看板”，查看自己有权限的服务端设备：
 
 - 自己绑定的真实中转设备。
 - 自己创建的本地虚拟中转设备。
@@ -49,9 +49,9 @@
 - 设备实时值、历史曲线、历史记录、数据导出。
 - 设备共享、共享邀请处理、解绑。
 
-### 2.2 手机端监听看板三个子页签
+### 2.2 手机端数据看板三个子页签
 
-手机端需新增底部页签“监听看板”，包含三个子页签：
+手机端需新增底部页签“数据看板”，包含三个子页签：
 
 1. **服务端设备本地控件版**
    - 通过 API 请求服务端数据，用 Flutter 控件实现。
@@ -115,7 +115,7 @@ WPF 端也需要与手机端一致：
   - `/api/admin/device_live/<device_id>`
   - 绑定、解绑、迁移、共享、共享邀请等后台接口。
 - `LTControlServerPy/templates/monitor_board.html`
-  - 服务端监听看板页面。
+  - 服务端数据看板页面。
 - `LTControlServerPy/api/monitor_board.py`
   - `/api/monitorBoard/snapshot`
   - `/api/monitorBoard/history/<device_id>`
@@ -142,7 +142,7 @@ WPF 端也需要与手机端一致：
   - `/api/dashboard/wpf`
   - WPF WebView bridge。
 
-已完成能力：服务端监听看板页面、设备列表、在线状态、最新值、总包数、绑定、解绑、迁移、共享、邀请、激活、详情、历史曲线、历史记录、CSV 导出、3 秒快照刷新、部分 SSE/revision 通知、WPF WebView 嵌入入口、JWT API 基础。
+已完成能力：服务端数据看板页面、设备列表、在线状态、最新值、总包数、绑定、解绑、迁移、共享、邀请、激活、详情、历史曲线、历史记录、CSV 导出、3 秒快照刷新、部分 SSE/revision 通知、WPF WebView 嵌入入口、JWT API 基础。
 
 主要问题：
 
@@ -157,14 +157,14 @@ WPF 端也需要与手机端一致：
 
 ### 3.2 手机端 `solutionltcontrol`
 
-状态：**监听看板功能雏形已存在，但关键可靠性与隔离问题未解决。**
+状态：**数据看板功能雏形已存在，但关键可靠性与隔离问题未解决。**
 
 关键位置：
 
 - `solutionltcontrol/lib/presentation/home_page.dart`
-  - 已新增 `_TabKey.monitor` 和底部“监听看板”入口。
+  - 已新增 `_TabKey.monitor` 和底部“数据看板”入口。
 - `solutionltcontrol/lib/presentation/monitor_board/monitor_board_page.dart`
-  - 监听看板主页面，包含三个子页签。
+  - 数据看板主页面，包含三个子页签。
 - `solutionltcontrol/lib/presentation/monitor_board/widgets/server_native_tab.dart`
   - 服务端设备本地控件版。
 - `solutionltcontrol/lib/presentation/monitor_board/widgets/server_web_tab.dart`
@@ -172,16 +172,16 @@ WPF 端也需要与手机端一致：
 - `solutionltcontrol/lib/presentation/monitor_board/widgets/local_connection_tab.dart`
   - 本地连接。
 - `solutionltcontrol/lib/services/api/monitor_board_api.dart`
-  - 监听看板 API 封装。
+  - 数据看板 API 封装。
 
-已完成能力：底部监听看板页签、三个子页签、服务端控件版基础功能、WebView 入口、本地连接配置/蓝牙连接/实时接收/简易历史曲线/定时上传雏形。
+已完成能力：底部数据看板页签、三个子页签、服务端控件版基础功能、WebView 入口、本地连接配置/蓝牙连接/实时接收/简易历史曲线/定时上传雏形。
 
 主要问题：
 
 1. WebView 当前加载 `/api/dashboard/wpf?token=...`，未明确加载 `monitor_board` 子页面。
 2. token 放 URL query，有泄露风险。
 3. 本地连接复用全局 `MultiCommManager`，会污染已有采集链路。
-4. 全局 `DataPipeline` 同样监听该通信流，监听看板数据可能进入普通采集/报告。
+4. 全局 `DataPipeline` 同样监听该通信流，数据看板数据可能进入普通采集/报告。
 5. 本地连接使用 `getManagerNotDisconnect().first`，可能绑定错设备。
 6. 本地历史和待上传数据没有持久化。
 7. 上传绕开既有 `SyncService`。
@@ -214,7 +214,7 @@ WPF 端也需要与手机端一致：
 - `LTControlWPF/LTCore/Manage.cs`
   - 串口管理和协议解析入口。
 
-已完成能力：登录/注册/忘记密码、token 保存、服务器地址设置、串口直连、协议解析、本地数据保存、历史查询/导出、数据看板、本地直连设备配置、本地看板 SQLite、服务器同步、设备注册/同步服务端、测量数据上传、WebView2 嵌入服务端监听看板、服务端 SSE 服务类雏形。
+已完成能力：登录/注册/忘记密码、token 保存、服务器地址设置、串口直连、协议解析、本地数据保存、历史查询/导出、数据看板、本地直连设备配置、本地看板 SQLite、服务器同步、设备注册/同步服务端、测量数据上传、WebView2 嵌入服务端数据看板、服务端 SSE 服务类雏形。
 
 主要问题：
 
@@ -236,7 +236,7 @@ WPF 端也需要与手机端一致：
 
 ### 4.1 P0 必须优先处理的架构与安全任务
 
-#### P0-1 确认并修正 WebView 监听看板子页面
+#### P0-1 确认并修正 WebView 数据看板子页面
 
 状态：`[部分完成]`
 
@@ -251,7 +251,7 @@ WPF 端也需要与手机端一致：
 - 手机端 `server_web_tab.dart` 不应硬编码 `/api/dashboard/wpf?token=...`。
 - WPF `DashboardWebViewPolicy` 统一使用嵌入看板入口。
 
-验收：手机端/WPF WebView 只出现监听看板内容；没有后台左侧菜单；未登录可提示登录；token/ticket 过期可重新登录。
+验收：手机端/WPF WebView 只出现数据看板内容；没有后台左侧菜单；未登录可提示登录；token/ticket 过期可重新登录。
 
 #### P0-2 WebView 与导出鉴权安全改造
 
@@ -278,14 +278,14 @@ WPF 端也需要与手机端一致：
 
 - 新增 `CommManagerUsage.normalCollection` / `monitorBoardLocal`，默认普通采集。
 - `GenericCommManager`、`ScanBaseWidget`、`ScanBluetoothWidget` 支持指定连接用途。
-- `DataPipeline` 只处理 `normalCollection`，监听看板本地连接数据由本地页签自行处理。
+- `DataPipeline` 只处理 `normalCollection`，数据看板本地连接数据由本地页签自行处理。
 - `LocalConnectionTab` 只接收和展示 `monitorBoardLocal` manager，防止普通扫描连接被误绑定。
 
 验证结果：
 
 - 已执行 `flutter analyze ...`，但当前本机 Flutter SDK Dart 版本为 `2.19.6`，项目要求 `>=3.6.2 <4.0.0`，`pub get` 阶段失败，需升级/切换 Flutter SDK 后复验。
 
-现状：监听看板本地连接复用全局 `MultiCommManager`，全局 `DataPipeline` 也监听同一数据流，可能影响扫描、采集、报告。
+现状：数据看板本地连接复用全局 `MultiCommManager`，全局 `DataPipeline` 也监听同一数据流，可能影响扫描、采集、报告。
 
 建议：
 
@@ -302,7 +302,7 @@ WPF 端也需要与手机端一致：
 - `solutionltcontrol/lib/presentation/monitor_board/widgets/local_connection_tab.dart`
 - `solutionltcontrol/lib/presentation/scan/widgets/scan_bluetooth_widget.dart`
 
-验收：监听看板连接设备后普通采集页不显示该数据；普通扫描连接设备后监听看板不会误绑定；数据报告不会混入监听看板本地数据；断开/暂停监听看板连接不影响普通采集。
+验收：数据看板连接设备后普通采集页不显示该数据；普通扫描连接设备后数据看板不会误绑定；数据报告不会混入数据看板本地数据；断开/暂停数据看板连接不影响普通采集。
 
 ### 4.2 P1 数据可靠性与同步任务
 
@@ -313,7 +313,7 @@ WPF 端也需要与手机端一致：
 已完成改动（2026-06-13）：
 
 - `ScanBluetoothWidget` 新增 `onConnected(manager)` 回调。
-- 监听看板连接页通过 `Navigator.pop(context, manager)` 返回刚连接的 manager。
+- 数据看板连接页通过 `Navigator.pop(context, manager)` 返回刚连接的 manager。
 - `_openConnectPage` 不再使用 `getManagerNotDisconnect().first`；同时保留连接前后新增 manager 的兜底判断，只接受 `monitorBoardLocal` manager。
 
 验证结果：
@@ -324,7 +324,7 @@ WPF 端也需要与手机端一致：
 
 建议：打开蓝牙连接页前记录已有 manager IDs，返回后只选择新增 manager；更好方案是 `ScanBluetoothWidget` 增加 `onConnected(manager)` 或 `Navigator.pop(context, manager)` 返回刚连接设备。
 
-验收：多个蓝牙设备连接时，每个本地配置绑定正确设备；已有扫描页连接不会被监听看板误绑定。
+验收：多个蓝牙设备连接时，每个本地配置绑定正确设备；已有扫描页连接不会被数据看板误绑定。
 
 #### P1-2 手机端本地监听数据持久化
 
@@ -361,18 +361,18 @@ WPF 端也需要与手机端一致：
 
 验收：App 重启后本地配置和历史仍存在；断网期间采集的数据恢复后能继续上传；上传成功后本地标记 synced。
 
-#### P1-3 手机端监听看板上传纳入统一同步体系
+#### P1-3 手机端数据看板上传纳入统一同步体系
 
 状态：`[未完成]`
 
-现状：监听看板本地上传独立写在 `local_connection_tab.dart`，未纳入 `SyncService`，无统一失败日志。
+现状：数据看板本地上传独立写在 `local_connection_tab.dart`，未纳入 `SyncService`，无统一失败日志。
 
-建议：新增监听看板同步类型，复用或扩展 `SyncService`，支持自动同步、手动同步、失败重试、同步日志、上传状态展示。上传接口优先使用：
+建议：新增数据看板同步类型，复用或扩展 `SyncService`，支持自动同步、手动同步、失败重试、同步日志、上传状态展示。上传接口优先使用：
 
 - 已解析数据：`POST /api/measurement/upload`
 - 原始包转发：`POST /api/monitorBoard/uploadLocalRelayData`
 
-验收：监听看板上传失败可见；失败数据不丢；可手动重试；同步状态与原数据采集/巡检一致。
+验收：数据看板上传失败可见；失败数据不丢；可手动重试；同步状态与原数据采集/巡检一致。
 
 #### P1-4 WPF 上传队列持久化
 
@@ -478,7 +478,7 @@ WPF 端也需要与手机端一致：
 
 状态：`[未完成]`
 
-现状：监听看板大量中文硬编码。
+现状：数据看板大量中文硬编码。
 
 涉及：`home_page.dart`、`monitor_board_page.dart`、`server_native_tab.dart`、`server_web_tab.dart`、`local_connection_tab.dart`。
 
@@ -492,7 +492,7 @@ WPF 端也需要与手机端一致：
 
 状态：`[部分完成]`
 
-当前双轨：WebView2 加载服务端监听看板；`ServerDashboardService` 原生 SSE 服务存在。
+当前双轨：WebView2 加载服务端数据看板；`ServerDashboardService` 原生 SSE 服务存在。
 
 建议：WebView 用于快速复用服务端完整功能；原生 API 页面用于 WPF 风格查看服务端数据；两者入口清晰，不要逻辑混乱。
 
@@ -588,7 +588,7 @@ WPF 端也需要与手机端一致：
 
 ### 6.2 手机端
 
-- 未登录进入监听看板，本地连接可用，服务端页签提示登录。
+- 未登录进入数据看板，本地连接可用，服务端页签提示登录。
 - 登录后服务端控件版加载设备，设备列表约 3 秒刷新。
 - 设备详情、历史记录、曲线、导出正常。
 - WebView 加载嵌入页面且无后台菜单。
@@ -596,7 +596,7 @@ WPF 端也需要与手机端一致：
 - 暂停/恢复行为正确。
 - App 重启后本地配置和历史仍存在。
 - 断网采集后不丢数据，联网后自动补传。
-- 普通扫描页、数据采集页、数据报告不受监听看板本地连接污染。
+- 普通扫描页、数据采集页、数据报告不受数据看板本地连接污染。
 - Android、iOS、鸿蒙分别验证蓝牙权限和连接。
 - Windows Flutter 如果不支持蓝牙，应隐藏入口或明确提示。
 
@@ -632,7 +632,7 @@ WPF 端也需要与手机端一致：
 当前不是从零开始：
 
 - 服务端 `monitor_board` 已基本具备完整功能。
-- 手机端监听看板已有雏形。
+- 手机端数据看板已有雏形。
 - WPF 本地直连看板和服务端 WebView 已有较多实现。
 
 但距离最终需求仍有关键缺口：
