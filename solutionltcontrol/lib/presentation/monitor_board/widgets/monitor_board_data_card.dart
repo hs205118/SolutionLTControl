@@ -68,6 +68,14 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
   List<ParsedData>? _loadedHistory;
   final Map<String, ChartViewState> _chartStates = {};
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.loadHistory != null) {
+      _ensureHistoryLoaded();
+    }
+  }
+
   List<ParsedData> get _displayData {
     final history = _loadedHistory;
     final merged = <ParsedData>[
@@ -216,7 +224,11 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
                     widget.trailing!,
                   ],
                   IconButton(
-                    onPressed: () => setState(() => _collapsed = !_collapsed),
+                    onPressed: () async {
+                      final expanding = _collapsed;
+                      if (expanding) await _ensureHistoryLoaded();
+                      if (mounted) setState(() => _collapsed = !_collapsed);
+                    },
                     icon: AnimatedRotation(
                       turns: _collapsed ? -0.5 : 0,
                       duration: const Duration(milliseconds: 300),
