@@ -4,6 +4,7 @@
 """
 import pytest
 from tests.conftest import make_user_code, register_and_login
+from utils import md5_hash
 
 
 class TestRegister:
@@ -112,6 +113,30 @@ class TestLogin:
         data = r.get_json()
         assert data['Success'], f'login by email failed: {data}'
 
+    def test_login_upgrades_legacy_md5_password(self, client, app):
+        from extensions import db
+        from models.user import User
+
+        code = make_user_code()
+        client.post('/api/auth/register', json={
+            'UserCode': code, 'UserName': code, 'Email': f'{code}@test.com', 'UserPwd': 'Pass1234!'
+        })
+
+        with app.app_context():
+            user = User.query.filter_by(login_name=code, is_deleted=False).first()
+            assert user is not None
+            user.password = md5_hash('Pass1234!')
+            db.session.commit()
+
+        r = client.post('/api/auth/login', json={'UserCode': code, 'UserPwd': 'Pass1234!'})
+        data = r.get_json()
+        assert data['Success'], data
+
+        with app.app_context():
+            user = User.query.filter_by(login_name=code, is_deleted=False).first()
+            assert user is not None
+            assert user.password != md5_hash('Pass1234!')
+
 
 class TestAuthToken:
     """GET /api/auth/authToken"""
@@ -155,3 +180,25 @@ class TestAdminUser:
         data = r.get_json()
         assert data['Success'], f'admin login failed: {data}'
         assert data.get('Token')
+
+    def test_non_admin_cannot_login_admin_panel(self, client):
+        code = make_user_code('guest')
+        client.post('/api/auth/register', json={
+            'UserCode': code,
+            'UserName': code,
+            'Email': f'{code}@test.com',
+            'UserPwd': 'Pass1234!',
+        })
+
+        response = client.post('/login', data={
+            'login_name': code,
+            'password': 'Pass1234!',
+        }, follow_redirects=True)
+
+        assert response.status_code == 200
+        assert '没有管理员权限' in response.get_data(as_text=True)
+
+    def test_query_token_is_not_accepted(self, client, app):
+        _, token = register_and_login(client)
+        r = client.get('/api/deviceRegistry/myDevices?token=' + token)
+        assert r.status_code == 401

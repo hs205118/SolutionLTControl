@@ -11,6 +11,7 @@ namespace LTBLL.Utils
     public class LogWriter
     {
         private static List<string> logList = new List<string>();
+        private static readonly object logLock = new object();
         private static Thread td;
 
         private static string LogPath
@@ -33,17 +34,25 @@ namespace LTBLL.Utils
         private static bool IsRunning;
         public static void W(string msg)
         {
-            if (td == null || !td.IsAlive)
-                return;
-
-            logList.Add(string.Format("[{0}] --{1}-- {2}", DateTime.Now.ToLocalTime().ToString(), "INFO", msg));
+            Write(string.Format("[{0}] --{1}-- {2}", DateTime.Now.ToLocalTime().ToString(), "INFO", msg));
         }
         public static void W(EnumMessageType logType, string msg)
         {
-            if (td == null || !td.IsAlive)
-                return;
+            Write(string.Format("[{0}] --{1}-- {2}", DateTime.Now.ToLocalTime().ToString(), logType.ToString(), msg));
+        }
 
-            logList.Add(string.Format("[{0}] --{1}-- {2}", DateTime.Now.ToLocalTime().ToString(), logType.ToString(), msg));
+        private static void Write(string line)
+        {
+            if (td == null || !td.IsAlive)
+            {
+                AppendLines(new[] { line });
+                return;
+            }
+
+            lock (logLock)
+            {
+                logList.Add(line);
+            }
         }
 
 
@@ -56,7 +65,7 @@ namespace LTBLL.Utils
                 while (IsRunning)
                 {
                     bool isShoudSleep = true;
-                    lock (logList)
+                    lock (logLock)
                     {
                         if (logList.Count != 0)
                             isShoudSleep = false;
@@ -68,24 +77,12 @@ namespace LTBLL.Utils
                     else
                     {
                         List<string> tmpBuffer;
-                        lock (logList) //获取数据
+                        lock (logLock) //获取数据
                         {
                             tmpBuffer = logList;
                             logList = new List<string>();//构建新列表
                         }
-                        StringBuilder sbr = new StringBuilder();
-                        foreach (var i in tmpBuffer)
-                        {
-                            sbr.AppendLine(i);
-                        }
-                        try
-                        {
-                            File.AppendAllText(LogPath, sbr.ToString(), Encoding.UTF8);
-                        }
-                        catch(Exception)
-                        {
-
-                        }
+                        AppendLines(tmpBuffer);
                         
                     }
                 }
@@ -99,6 +96,35 @@ namespace LTBLL.Utils
             if (td != null && td.IsAlive)
             {
                 td.Join();
+            }
+            List<string> tmpBuffer;
+            lock (logLock)
+            {
+                tmpBuffer = logList;
+                logList = new List<string>();
+            }
+            AppendLines(tmpBuffer);
+        }
+
+        private static void AppendLines(IEnumerable<string> lines)
+        {
+            StringBuilder sbr = new StringBuilder();
+            foreach (var i in lines)
+            {
+                sbr.AppendLine(i);
+            }
+            if (sbr.Length == 0)
+            {
+                return;
+            }
+
+            try
+            {
+                Directory.CreateDirectory(Config.LogDir);
+                File.AppendAllText(LogPath, sbr.ToString(), Encoding.UTF8);
+            }
+            catch(Exception)
+            {
             }
         }
     }

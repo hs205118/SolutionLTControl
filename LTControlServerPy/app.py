@@ -1,11 +1,13 @@
 import os
 import time
+import uuid
 from flask import Flask
 from werkzeug.exceptions import HTTPException
 from config import Config
 from extensions import db, login_manager
 from logging_config import setup_logging
 from gateway_ingest.tcp_server import start_tcp_relay_server, setup_imei_warning_logger, tcp_server_state
+from utils import hash_password
 
 
 def create_app(test_config=None):
@@ -14,6 +16,17 @@ def create_app(test_config=None):
     app.config.from_object(Config)
     if test_config:
         app.config.update(test_config)
+    elif not app.config.get('TESTING'):
+        Config.validate_secrets()
+
+    # 修改时间：2026-06-24  修改原因：为默认站点会话设置安全属性，避免 Cookie 被前端脚本读取或被跨站请求携带。
+    # 说明：这些值仍可通过环境变量覆盖；测试环境默认沿用这里的安全基线，避免不同入口行为不一致。
+    app.config.setdefault('SESSION_COOKIE_HTTPONLY', True)
+    app.config.setdefault('SESSION_COOKIE_SAMESITE', 'Lax')
+    app.config.setdefault('SESSION_COOKIE_SECURE', False)
+    app.config.setdefault('REMEMBER_COOKIE_HTTPONLY', True)
+    app.config.setdefault('REMEMBER_COOKIE_SAMESITE', 'Lax')
+    app.config.setdefault('REMEMBER_COOKIE_SECURE', False)
 
     # Setup logging
     setup_logging(app)
@@ -25,6 +38,15 @@ def create_app(test_config=None):
     # Extensions
     db.init_app(app)
     login_manager.init_app(app)
+
+    with app.app_context():
+        if app.config['SQLALCHEMY_DATABASE_URI'].startswith('mysql'):
+            from sqlalchemy import text
+            try:
+                db.session.execute(text('ALTER TABLE users MODIFY password VARCHAR(255) NOT NULL'))
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
 
     @login_manager.user_loader
     def load_user(user_id):
@@ -88,10 +110,12 @@ def create_app(test_config=None):
                     Code=e.name,
                 ), e.code
             return e
-        # 2026-04-16: Include request path in error log for better debugging
-        app.logger.exception(f'Unhandled exception on {req.method} {req.path}: {e}')
+        # 修改时间：2026-06-24  修改原因：对外隐藏异常详情，避免 SQL、路径、密钥片段等内部信息进入客户端响应。
+        # 说明：error_id 会写入服务端日志，前端只拿到通用错误文案，运维可用该 ID 反查完整堆栈。
+        error_id = uuid.uuid4().hex
+        app.logger.exception(f'Unhandled exception {error_id} on {req.method} {req.path}: {e}')
         from flask import jsonify
-        return jsonify(Success=False, Message=f'Internal Server Error: {str(e)}'), 500
+        return jsonify(Success=False, Message='Internal Server Error', ErrorId=error_id), 500
 
     # Create tables
     with app.app_context():
@@ -111,7 +135,7 @@ def create_app(test_config=None):
             port=app.config['RELAY_TCP_PORT'],
         )
     # 修改时间：2026-06-17  修改原因：启动程序调试→接收调试 TCP 监听服务（默认 5002）
-    if app.config.get('DEBUG_RECEIVER_TCP_PORT'):
+    if app.config.get('DEBUG_RECEIVER_ENABLED') and app.config.get('DEBUG_RECEIVER_TCP_PORT'):
         from api.debug_receiver import start_debug_tcp_receiver_server
         start_debug_tcp_receiver_server(
             app,
@@ -359,7 +383,7 @@ def _migrate_schema(app, strict=False):
         from billing.crypto import encrypt_sensitive_text
         from models.membership import PaymentAccount
 
-        seed = app.config.get('PAYMENT_FIELD_ENCRYPTION_KEY', app.config.get('SECRET_KEY', ''))
+        seed = app.config['PAYMENT_FIELD_ENCRYPTION_KEY']
         changed = 0
         for acc in PaymentAccount.query.filter_by(is_deleted=False).all():
             raw_api_v3 = (acc.api_v3_key or '').strip()
@@ -409,7 +433,7 @@ def _seed_data(app):
             login_name=admin_login,
             real_name='管理员',
             email=admin_email,
-            password=md5_hash(admin_pwd),
+            password=hash_password(admin_pwd),
             status=2,
         )
         db.session.add(admin)

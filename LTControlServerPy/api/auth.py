@@ -4,7 +4,7 @@ from extensions import db
 from models.user import User, UserRole
 from models.log import VerificationCode
 from i18n import message
-from utils import md5_hash, generate_jwt, decode_jwt, jwt_required
+from utils import hash_password, needs_password_upgrade, verify_password, generate_jwt, decode_jwt, jwt_required
 import logging
 
 logger = logging.getLogger(__name__)
@@ -35,10 +35,14 @@ def login():
         logger.warning(f'Login failed: user not activated [{user_code}]')
         return jsonify(Success=False, Message=message('auth.user_not_activated'))
 
-    pwd_hash = md5_hash(user_pwd)
-    if user.password != pwd_hash:
+    if not verify_password(user.password, user_pwd):
         logger.warning(f'Login failed: wrong password [{user_code}] from {request.remote_addr}')
         return jsonify(Success=False, Message=message('auth.password_incorrect'))
+
+    if needs_password_upgrade(user.password):
+        user.password = hash_password(user_pwd)
+        user.update_date_time = datetime.now(timezone.utc)
+        db.session.commit()
 
     token = generate_jwt(user.id, user.real_name, user.login_name)
     logger.info(f'Login success: [{user.login_name}] (id={user.id}) from {request.remote_addr}')
@@ -98,7 +102,7 @@ def register():
         login_name=user_code,
         real_name=user_name,
         email=email,
-        password=md5_hash(user_pwd),
+        password=hash_password(user_pwd),
         status=2,
     )
     db.session.add(user)
@@ -177,7 +181,7 @@ def api_forgot_password_reset():
     if not user:
         return jsonify(Success=False, Message=message('auth.user_not_found'))
 
-    user.password = md5_hash(new_pwd)
+    user.password = hash_password(new_pwd)
     user.update_date_time = datetime.now(timezone.utc)
     vc.used = True
     db.session.commit()

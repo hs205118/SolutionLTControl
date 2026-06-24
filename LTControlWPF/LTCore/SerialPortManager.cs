@@ -1,11 +1,12 @@
 ﻿//#define DEVICE_CHANGE_TEST
 
 using LTCore.Model;
+using LTCore.Protocol;
 using System.IO.Ports;
 
 namespace LTCore
 {
-    internal class SerialPortManager : CoreBase
+    internal class SerialPortManager : CoreBase, IDisposable
     {
         /// <summary>
         /// 端口名字
@@ -38,12 +39,12 @@ namespace LTCore
         /// <summary>
         /// 当前操作的串口对象
         /// </summary>
-        protected SerialPort _CurConnectSerialPort { get; set; }
+        protected SerialPort? _CurConnectSerialPort { get; set; }
 
         /// <summary>
         /// 注册收到有效数据的通知
         /// </summary>
-        protected TaskCompletionSource<bool> _TaskCompletion { get; set; }
+        protected TaskCompletionSource<bool>? _TaskCompletion { get; set; }
 
         /// <summary>
         /// 缓存数据
@@ -201,23 +202,13 @@ namespace LTCore
                     }
                     
                 }
-                _TaskCompletion.TrySetResult(false);
+                _TaskCompletion?.TrySetResult(false);
                 //应用初始化失败，退出处理的线程
                 _ExitParseDataThread = true;
                 //通知处理线程需要继续处理了
                 _DataEvent.Set();
                 //更新这个的状态为free，让后面继续操作
-                try
-                {
-                    if(_CurConnectSerialPort.IsOpen)
-                    {
-                        _CurConnectSerialPort.Close();
-                    }
-                    
-                }
-                catch(Exception)
-                {
-                }
+                CloseCurrentSerialPort();
 
                 if(bPause)
                 {
@@ -290,6 +281,7 @@ namespace LTCore
                         #endregion
 
                         #region Open
+                        CloseCurrentSerialPort();
                         _CurConnectSerialPort = new SerialPort(_PortName, cur波特率, Parity.None, 8, StopBits.One);
                         _CurConnectSerialPort.DataReceived += SerialPort_DataReceived;
                         if(_CurConnectSerialPort.IsOpen)
@@ -308,7 +300,7 @@ namespace LTCore
                         }
                         catch(Exception)
                         {
-                            _CurConnectSerialPort.Close();
+                            CloseCurrentSerialPort();
                             ActionInfo(LogFormat.Of("端口打开失败", _PortName, cur波特率));
                             continue;
                         }
@@ -346,7 +338,7 @@ namespace LTCore
                                 break;
                             }
                             //一直等，要不就是成功，要不就是用户点击了结束
-                            bool bSuccess = _TaskCompletion.Task.Wait(TimeSpan.FromSeconds(1));
+                            bool bSuccess = _TaskCompletion!.Task.Wait(TimeSpan.FromSeconds(1));
                             if(bSuccess)
                             {
                                 break;
@@ -360,10 +352,10 @@ namespace LTCore
                     }
                     else
                     {
-                        bool bSuccess = _TaskCompletion.Task.Wait(TimeSpan.FromSeconds(nMaxWaitSecond));
+                        bool bSuccess = _TaskCompletion!.Task.Wait(TimeSpan.FromSeconds(nMaxWaitSecond));
                         if (!bSuccess)
                         {
-                            _CurConnectSerialPort.Close();
+                            CloseCurrentSerialPort();
                             ActionInfo(LogFormat.Of("端口超时无数据", _PortName, cur波特率));
                             continue;
                         }
@@ -406,9 +398,14 @@ namespace LTCore
         {
             try
             {
-                int bytesToRead = _CurConnectSerialPort.BytesToRead;
+                var serialPort = sender as SerialPort ?? _CurConnectSerialPort;
+                if (serialPort == null)
+                {
+                    return;
+                }
+                int bytesToRead = serialPort.BytesToRead;
                 byte[] buffer = new byte[bytesToRead];
-                _CurConnectSerialPort.Read(buffer, 0, bytesToRead);
+                serialPort.Read(buffer, 0, bytesToRead);
 
                 //缓存收到的数据
                 lock (_LockListCacheData)
@@ -418,8 +415,9 @@ namespace LTCore
                 //通知处理线程有数据来了
                 _DataEvent.Set();
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                ActionError("SerialPort_DataReceived:" + ex.Message);
             }
         }
         #endregion
@@ -508,7 +506,7 @@ namespace LTCore
                         #region 开始将解析到的数据丢到应用层
                         {
                             //通知连结的，表示连结成功了
-                            _TaskCompletion.TrySetResult(true);
+                            _TaskCompletion?.TrySetResult(true);
 
                             //直接丢给应用端去处理这个数据
                             curNew.PortName = _PortName;
@@ -518,10 +516,13 @@ namespace LTCore
                     }
                     catch (Exception ex)
                     {
-                        //如果处理出现异常，则直接丢弃数据防止一直缓存
+                        ActionError("ProcessParseRecvData:" + ex.Message);
                         lock (_LockListCacheData)
                         {
-                            _ListCacheData.Clear();
+                            if (_ListCacheData.Count > 0)
+                            {
+                                _ListCacheData.RemoveAt(0);
+                            }
                         }
                     }
                 }
@@ -540,42 +541,13 @@ namespace LTCore
 
             #region 基础校验
             {
-                if (liInputData.Count < n协议长度)
+                // 修改时间：2026-06-24  修改原因：复用统一协议校验，避免帧头和校验和规则在多处重复维护。
+                // 测试例子：输入长度不足返回 consumed=0；帧头/校验错误返回 consumed=1；合法帧继续解析设备与数值。
+                if (!ProtocolParseHelper.TryValidateFrame(liInputData, n协议长度, _PortName, ActionLog, out var consumed))
                 {
-                    //长度不够，则不做任何处理
-                    //处理了0个字节
-                    return 0;
+                    return consumed;
                 }
-                if (liInputData[nTempIndex++] != 0x10)
-                {
-                    //第一个和第二个不满足格式，也只丢弃第一个字节
-                    //处理一个字节
-                    ActionLog(_PortName + "：数据包解析呼叫码不对("
-                        + "0x" + liInputData[nTempIndex - 1].ToString("X2") + ")");
-                    return 1;
-                }
-                if (liInputData[nTempIndex++] != 0x08)
-                {
-                    //第一个和第二个不满足格式，也只丢弃第一个字节
-                    //处理一个字节
-                    ActionLog(_PortName + "：数据包解析开始码不对("
-                        + "0x" + liInputData[nTempIndex - 1].ToString("X2") + ")");
-                    return 1;
-                }
-                //校验和
-                {
-                    byte cur校验和 = 0x00;
-                    for (int nIndex = 1; nIndex < n协议长度 - 1; nIndex++)
-                    {
-                        cur校验和 += liInputData[nIndex];
-                    }
-                    if (liInputData[n协议长度 - 1] != cur校验和)
-                    {
-                        //校验和不对，也只丢弃一个字节
-                        ActionLog(_PortName + "：数据包解析校验和不对");
-                        return 1;
-                    }
-                }
+                nTempIndex = 2;
             }
             #endregion
 
@@ -663,7 +635,7 @@ namespace LTCore
             int baudRate,
             byte[] szData)
         {
-            var serialPort = new SerialPort(strPotName, baudRate, Parity.None, 8, StopBits.One);
+            using var serialPort = new SerialPort(strPotName, baudRate, Parity.None, 8, StopBits.One);
             try
             {
                 serialPort.Open();
@@ -675,6 +647,37 @@ namespace LTCore
             //打开成功，则发送数据
             serialPort.Write(szData, 0, szData.Length);
             return "";
+        }
+
+        private void CloseCurrentSerialPort()
+        {
+            if (_CurConnectSerialPort == null)
+            {
+                return;
+            }
+
+            try
+            {
+                _CurConnectSerialPort.DataReceived -= SerialPort_DataReceived;
+                if (_CurConnectSerialPort.IsOpen)
+                {
+                    _CurConnectSerialPort.Close();
+                }
+                _CurConnectSerialPort.Dispose();
+                _CurConnectSerialPort = null;
+            }
+            catch (Exception ex)
+            {
+                ActionError("CloseCurrentSerialPort:" + ex.Message);
+            }
+        }
+
+        public void Dispose()
+        {
+            _ExitParseDataThread = true;
+            _DataEvent.Set();
+            CloseCurrentSerialPort();
+            _DataEvent.Dispose();
         }
         #endregion
 

@@ -11,12 +11,12 @@ class Config:
     APP_VERSION = '1.0.0'
     APP_BUILD_DATE = '2026-04-16'
 
-    SECRET_KEY = os.getenv('SECRET_KEY', 'change-me')
-    JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY', 'change-me')
+    SECRET_KEY = os.getenv('SECRET_KEY')
+    JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY')
     JWT_ISSUER = os.getenv('JWT_ISSUER', 'LTControlServer')
     JWT_AUDIENCE = os.getenv('JWT_AUDIENCE', 'LTControlServerUsers')
     JWT_EXPIRY_MINUTES = int(os.getenv('JWT_EXPIRY_MINUTES', '60'))
-    RELAY_SHARED_SECRET = os.getenv('RELAY_SHARED_SECRET', 'replace-this-relay-secret')
+    RELAY_SHARED_SECRET = os.getenv('RELAY_SHARED_SECRET')
     # 修改时间：2026-06-16  修改原因：新增 TCP 中转设备接入端口配置
     RELAY_TCP_PORT = int(os.getenv('RELAY_TCP_PORT', '5001'))
     RELAY_TCP_HOST = os.getenv('RELAY_TCP_HOST', '0.0.0.0')
@@ -30,11 +30,28 @@ class Config:
     PAYMENT_NOTIFY_MAX_AGE_SECONDS = int(os.getenv('PAYMENT_NOTIFY_MAX_AGE_SECONDS', '300'))
     BILLING_ENABLE_MOCK_PAID = os.getenv('BILLING_ENABLE_MOCK_PAID', 'false').lower() == 'true'
     # 修改时间：2026-05-31  修改原因：新增支付安全配置：敏感字段加密、回调防护、订单过期控制
-    PAYMENT_FIELD_ENCRYPTION_KEY = os.getenv('PAYMENT_FIELD_ENCRYPTION_KEY', SECRET_KEY)
+    PAYMENT_FIELD_ENCRYPTION_KEY = os.getenv('PAYMENT_FIELD_ENCRYPTION_KEY')
     ORDER_EXPIRE_MINUTES = int(os.getenv('ORDER_EXPIRE_MINUTES', '15'))
     PAYMENT_NOTIFY_FAIL_BLOCK_THRESHOLD = int(os.getenv('PAYMENT_NOTIFY_FAIL_BLOCK_THRESHOLD', '10'))
     PAYMENT_NOTIFY_FAIL_WINDOW_SECONDS = int(os.getenv('PAYMENT_NOTIFY_FAIL_WINDOW_SECONDS', '300'))
     PAYMENT_NOTIFY_BLOCK_SECONDS = int(os.getenv('PAYMENT_NOTIFY_BLOCK_SECONDS', '900'))
+
+    # 修改时间：2026-06-24  修改原因：为后台 session cookie 增加安全默认值，降低 XSS 读取 Cookie 与跨站携带风险。
+    # 说明：SESSION_COOKIE_SECURE 默认仍可通过环境变量控制，便于本地 HTTP 调试；生产部署应设置为 true 并只走 HTTPS。
+    SESSION_COOKIE_HTTPONLY = os.getenv('SESSION_COOKIE_HTTPONLY', 'true').lower() == 'true'
+    SESSION_COOKIE_SAMESITE = os.getenv('SESSION_COOKIE_SAMESITE', 'Lax')
+    SESSION_COOKIE_SECURE = os.getenv('SESSION_COOKIE_SECURE', 'false').lower() == 'true'
+    REMEMBER_COOKIE_HTTPONLY = os.getenv('REMEMBER_COOKIE_HTTPONLY', 'true').lower() == 'true'
+    REMEMBER_COOKIE_SAMESITE = os.getenv('REMEMBER_COOKIE_SAMESITE', 'Lax')
+    REMEMBER_COOKIE_SECURE = os.getenv('REMEMBER_COOKIE_SECURE', 'false').lower() == 'true'
+
+    # 修改时间：2026-06-24  修改原因：调试接收接口无认证且会记录原始报文，生产环境默认关闭，必须显式开启才可访问。
+    DEBUG_RECEIVER_ENABLED = os.getenv('DEBUG_RECEIVER_ENABLED', 'false').lower() == 'true'
+    DEBUG_RECEIVER_ALLOWED_ORIGINS = [
+        origin.strip()
+        for origin in os.getenv('DEBUG_RECEIVER_ALLOWED_ORIGINS', '').split(',')
+        if origin.strip()
+    ]
 
     DB_HOST = os.getenv('DB_HOST', '127.0.0.1')
     DB_PORT = int(os.getenv('DB_PORT', '3306'))
@@ -62,3 +79,19 @@ class Config:
     SMTP_USERNAME = os.getenv('SMTP_USERNAME', '')
     SMTP_PASSWORD = os.getenv('SMTP_PASSWORD', '')
     SMTP_FROM_NAME = os.getenv('SMTP_FROM_NAME', 'Meter Helper')
+
+    @classmethod
+    def validate_secrets(cls):
+        missing = [
+            name for name in (
+                'SECRET_KEY',
+                'JWT_SECRET_KEY',
+                'RELAY_SHARED_SECRET',
+                'PAYMENT_FIELD_ENCRYPTION_KEY',
+            )
+            if not getattr(cls, name)
+        ]
+        if missing:
+            raise RuntimeError(f'Missing required secret config: {", ".join(missing)}')
+        if cls.SECRET_KEY == cls.JWT_SECRET_KEY:
+            raise RuntimeError('SECRET_KEY and JWT_SECRET_KEY must be different')

@@ -1,12 +1,21 @@
 using LTCore.Model;
+using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace LTCore.Protocol
 {
     internal static class ProtocolParseHelper
     {
+        // 修改时间：2026-06-24  修改原因：集中维护 LT 串口协议固定字节，避免 SerialPortManager 与新解析器各自硬编码。
+        // 测试例子：合法帧应以 0x10,0x08 开头，最后 1 字节等于 index 1 到倒数第 2 字节的累加校验和。
+        internal const byte FrameCallCode = 0x10;
+        internal const byte FrameStartCode = 0x08;
+        internal const byte ProtocolZeroDigit = 0x0A;
+
         internal static int GetByteValue(byte curByte)
         {
-            if (curByte == 0x0A)
+            if (curByte == ProtocolZeroDigit)
             {
                 return 0;
             }
@@ -27,7 +36,7 @@ namespace LTCore.Protocol
             }
 
             var index = 0;
-            if (liInputData[index++] != 0x10)
+            if (liInputData[index++] != FrameCallCode)
             {
                 log?.Invoke(portName + "：数据包解析呼叫码不对("
                     + "0x" + liInputData[index - 1].ToString("X2") + ")");
@@ -35,7 +44,7 @@ namespace LTCore.Protocol
                 return false;
             }
 
-            if (liInputData[index++] != 0x08)
+            if (liInputData[index++] != FrameStartCode)
             {
                 log?.Invoke(portName + "：数据包解析开始码不对("
                     + "0x" + liInputData[index - 1].ToString("X2") + ")");

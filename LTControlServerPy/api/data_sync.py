@@ -359,18 +359,18 @@ def upload_deleted_records():
                     deleted = True
             if deleted:
                 db.session.commit()
-                success_uids.append({'UId': record_uid, 'Version': 0, 'Message': ''})
+                success_uids.append({'UId': record_uid, 'TableName': table_name, 'Version': 0, 'Message': ''})
             else:
-                failed_uids.append({'UId': record_uid, 'Version': 0, 'Message': 'Record not found'})
+                failed_uids.append({'UId': record_uid, 'TableName': table_name, 'Version': 0, 'Message': 'Record not found'})
             continue
 
         obj = model.query.filter_by(uid=record_uid).first()
         if obj:
             obj.is_deleted = True
             db.session.commit()
-            success_uids.append({'UId': record_uid, 'Version': 0, 'Message': ''})
+            success_uids.append({'UId': record_uid, 'TableName': table_name, 'Version': 0, 'Message': ''})
         else:
-            success_uids.append({'UId': record_uid, 'Version': 0, 'Message': 'Not found, treated as deleted'})
+            success_uids.append({'UId': record_uid, 'TableName': table_name, 'Version': 0, 'Message': 'Not found, treated as deleted'})
 
     return jsonify(
         Success=True, TotalCount=len(records),
@@ -438,7 +438,7 @@ def download_deleted_records():
 @jwt_required
 def get_deleted_ids():
     data = request.get_json(silent=True) or {}
-    user_code = data.get('userCode') or g.jwt_user_code
+    user_code = g.jwt_user_code
     try:
         page = max(0, int(data.get('Page', 0)))
     except (TypeError, ValueError):
@@ -478,7 +478,7 @@ def get_deleted_ids():
 def notify_deletions():
     data = request.get_json(silent=True) or {}
     uids = data.get('Uids', [])
-    user_code = data.get('userCode') or g.jwt_user_code
+    user_code = g.jwt_user_code
 
     try:
         for uid in uids:
@@ -558,7 +558,7 @@ def _handle_download(model_cls, table_name):
     data = request.get_json(silent=True) or {}
     last_sync_time = _parse_datetime(data.get('LastSyncTime'))
     last_record_uid = data.get('LastRecordUId') or data.get('LastSyncUId') or data.get('CursorUId')
-    user_code = data.get('UserName') or data.get('userCode') or g.jwt_user_code
+    user_code = g.jwt_user_code
     try:
         page_size = min(
             max(1, int(data.get('PageSize', 100))),

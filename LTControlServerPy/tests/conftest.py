@@ -32,6 +32,7 @@ TEST_CONFIG = {
     'JWT_AUDIENCE': 'LTControlServerUsers',
     'JWT_EXPIRY_MINUTES': 60,
     'RELAY_SHARED_SECRET': 'test-relay-shared-secret-12345',
+    'PAYMENT_FIELD_ENCRYPTION_KEY': 'test-payment-field-encryption-key',
     'WTF_CSRF_ENABLED': False,
     'ADMIN_LOGIN': 'admin',
     'ADMIN_PASSWORD': 'admin123',

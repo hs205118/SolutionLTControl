@@ -4,10 +4,27 @@ import threading
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from flask import request, jsonify, g, current_app
+from werkzeug.security import check_password_hash, generate_password_hash
 
 
 def md5_hash(text):
     return hashlib.md5(text.encode('utf-8')).hexdigest()
+
+
+def hash_password(text):
+    return generate_password_hash(text, method='pbkdf2:sha256')
+
+
+def verify_password(stored_password, plain_password):
+    stored = stored_password or ''
+    if stored.startswith(('pbkdf2:sha256:', 'scrypt:')):
+        return check_password_hash(stored, plain_password)
+    return md5_hash(plain_password) == stored
+
+
+def needs_password_upgrade(stored_password):
+    stored = stored_password or ''
+    return not stored.startswith(('pbkdf2:sha256:', 'scrypt:'))
 
 
 def generate_jwt(user_id, user_name, user_code):
@@ -42,8 +59,6 @@ def jwt_required(f):
         auth = request.headers.get('Authorization', '')
         if auth.startswith('Bearer '):
             token = auth[7:]
-        if not token:
-            token = request.args.get('token')
         if not token:
             return jsonify(Success=False, Message='Missing or invalid token'), 401
         try:

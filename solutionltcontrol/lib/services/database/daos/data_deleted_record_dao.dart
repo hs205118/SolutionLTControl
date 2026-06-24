@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:solutionltcontrol/data/entity/data_deleted_record_entity.dart';
+import 'package:solutionltcontrol/services/api/upload_response.dart';
 import 'package:solutionltcontrol/services/database/daos/database_base.dart';
 import 'package:solutionltcontrol/services/database/daos/database_table_helper.dart';
 import 'package:solutionltcontrol/services/database/daos/query_helper.dart';
+import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 /// 删除记录数据访问对象
@@ -99,22 +101,26 @@ mixin DataDeletedRecordDaoMixin on DatabaseBase
   }
 
   /// 批量标记删除记录为已同步
-  Future<int> batchMarkDeletedRecordsAsSynced(List<String> uids) async {
-    if (uids.isEmpty) return 0;
+  Future<int> batchMarkDeletedRecordsAsSynced(
+    List<UploadResponseId> records,
+  ) async {
+    if (records.isEmpty) return 0;
 
     final db = await database;
     final batch = db.batch();
 
-    for (final uid in uids) {
+    for (final record in records) {
+      if (record.tableName == null || record.tableName!.isEmpty) {
+        continue;
+      }
       batch.update(
         'DataDeletedRecord',
         {
           'syncStatus': 1,
           'updateDateTime': DateTime.now().toIso8601String(),
         },
-        //服务器返回的是recordUid，不是该对象的uId
-        where: 'recordUid = ?',
-        whereArgs: [uid],
+        where: 'recordUid = ? AND tableName = ?',
+        whereArgs: [record.uId, record.tableName],
       );
     }
 
@@ -127,8 +133,6 @@ mixin DataDeletedRecordDaoMixin on DatabaseBase
       List<DataDeletedRecordEntity> deletions) async {
     if (deletions.isEmpty) return;
 
-    final db = await database;
-
     // 按表名分组
     final Map<String, List<String>> deletionsByTable = {};
     for (final deletion in deletions) {
@@ -138,26 +142,81 @@ mixin DataDeletedRecordDaoMixin on DatabaseBase
       deletionsByTable[deletion.tableName!]!.add(deletion.recordUid!);
     }
 
-    // 按表批量删除
-    for (final entry in deletionsByTable.entries) {
-      final tableName = entry.key;
-      final recordUids = entry.value;
+    final db = await database;
+    await db.transaction((txn) async {
+      // 按表批量删除，先删子表再删主表，避免服务器删除下发后残留孤儿 Packet/Point。
+      for (final entry in deletionsByTable.entries) {
+        final tableName = entry.key;
+        final recordUids = entry.value;
 
-      if (recordUids.isEmpty) continue;
+        if (recordUids.isEmpty) continue;
 
-      try {
-        final placeholders = List.filled(recordUids.length, '?').join(',');
-        await db.delete(
-          tableName,
-          where: 'uid IN ($placeholders)',
+        try {
+          await _cascadeDeleteServerRecords(txn, tableName, recordUids);
+          debugPrint(
+              '[DataDeletedRecordDao] 批量删除 $tableName: ${recordUids.length} 条');
+        } catch (e) {
+          debugPrint('[DataDeletedRecordDao] 批量删除失败 $tableName - $e');
+        }
+      }
+    });
+  }
+
+  Future<void> _cascadeDeleteServerRecords(
+    Transaction txn,
+    String tableName,
+    List<String> recordUids,
+  ) async {
+    final placeholders = List.filled(recordUids.length, '?').join(',');
+
+    switch (tableName) {
+      case 'DataCollectionRecord':
+        await txn.delete(
+          'DataCollectionPacket',
+          where: 'dataCollectionRecordUId IN ($placeholders)',
           whereArgs: recordUids,
         );
-        debugPrint(
-            '[DataDeletedRecordDao] 批量删除 $tableName: ${recordUids.length} 条');
-      } catch (e) {
-        debugPrint('[DataDeletedRecordDao] 批量删除失败 $tableName - $e');
-      }
+        break;
+      case 'RawDataCollectionRecord':
+        await txn.delete(
+          'RawDataCollectionPacket',
+          where: 'rawDataCollectionRecordUId IN ($placeholders)',
+          whereArgs: recordUids,
+        );
+        break;
+      case 'DataInspectionRecord':
+        final pointRows = await txn.query(
+          'DataInspectionPoint',
+          columns: ['uid'],
+          where: 'dataInspectionRecordUId IN ($placeholders)',
+          whereArgs: recordUids,
+        );
+        final pointUids = pointRows
+            .map((row) => row['uid']?.toString() ?? '')
+            .where((uid) => uid.isNotEmpty)
+            .toList();
+        if (pointUids.isNotEmpty) {
+          final pointPlaceholders =
+              List.filled(pointUids.length, '?').join(',');
+          await txn.delete(
+            'DataInspectionPacket',
+            where: 'dataInspectionPointUId IN ($pointPlaceholders)',
+            whereArgs: pointUids,
+          );
+        }
+        await txn.delete(
+          'DataInspectionPoint',
+          where: 'dataInspectionRecordUId IN ($placeholders)',
+          whereArgs: recordUids,
+        );
+        break;
     }
+
+    await txn.delete(
+      tableName,
+      where: 'uid IN ($placeholders)',
+      whereArgs: recordUids,
+    );
   }
 
   /// 清理已同步的删除记录（可选，定期清理）
