@@ -3,6 +3,7 @@ import time
 import uuid
 from flask import Flask
 from werkzeug.exceptions import HTTPException
+from sqlalchemy.exc import SQLAlchemyError
 from config import Config
 from extensions import db, login_manager
 from logging_config import setup_logging
@@ -120,9 +121,14 @@ def create_app(test_config=None):
     # Create tables
     with app.app_context():
         import models  # noqa - ensure all models loaded
-        db.create_all()
-        _migrate_schema(app)
-        _seed_data(app)
+        try:
+            db.create_all()
+            _migrate_schema(app)
+            _seed_data(app)
+        except SQLAlchemyError as exc:
+            app.logger.exception(
+                'Database initialization skipped because the database is unavailable: %s', exc
+            )
 
     app.logger.info('=== Meter Helper Server ready ===')
 

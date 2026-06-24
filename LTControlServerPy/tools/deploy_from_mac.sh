@@ -9,6 +9,7 @@ REMOTE_USER="${REMOTE_USER:-root}"
 REMOTE_DIR="${REMOTE_DIR:-/opt/ltcontrol}"
 SERVICE_NAME="${SERVICE_NAME:-ltcontrol}"
 APP_PORT="${APP_PORT:-6688}"
+GUNICORN_WORKERS="${GUNICORN_WORKERS:-1}"
 PUBLIC_URL="${PUBLIC_URL:-http://${REMOTE_HOST}}"
 SSH_PORT="${SSH_PORT:-22}"
 SSH_OPTS="${SSH_OPTS:-}"
@@ -116,7 +117,7 @@ else
   SSH_RUN=(ssh -p "${SSH_PORT}")
 fi
 "${SSH_RUN[@]}" ${SSH_OPTS} "${REMOTE_USER}@${REMOTE_HOST}" \
-  "REMOTE_PACKAGE='${REMOTE_PACKAGE}' REMOTE_DIR='${REMOTE_DIR}' SERVICE_NAME='${SERVICE_NAME}' APP_PORT='${APP_PORT}' APP_NAME='${APP_NAME}' STAMP='${STAMP}' HAS_ENV_FILE='$(if [[ -n "${DEPLOY_ENV_FILE}" ]]; then echo 1; else echo 0; fi)' bash -s" <<'REMOTE_SCRIPT'
+  "REMOTE_PACKAGE='${REMOTE_PACKAGE}' REMOTE_DIR='${REMOTE_DIR}' SERVICE_NAME='${SERVICE_NAME}' APP_PORT='${APP_PORT}' GUNICORN_WORKERS='${GUNICORN_WORKERS}' APP_NAME='${APP_NAME}' STAMP='${STAMP}' HAS_ENV_FILE='$(if [[ -n "${DEPLOY_ENV_FILE}" ]]; then echo 1; else echo 0; fi)' bash -s" <<'REMOTE_SCRIPT'
 set -euo pipefail
 
 log() {
@@ -181,7 +182,7 @@ Type=simple
 User=root
 WorkingDirectory=${REMOTE_DIR}
 Environment=PATH=${REMOTE_DIR}/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
-ExecStart=${REMOTE_DIR}/venv/bin/gunicorn --bind 0.0.0.0:${APP_PORT} --workers 4 --timeout 120 --access-logfile ${REMOTE_DIR}/logs/access.log --error-logfile ${REMOTE_DIR}/logs/gunicorn_error.log run:app
+ExecStart=${REMOTE_DIR}/venv/bin/gunicorn --bind 0.0.0.0:${APP_PORT} --workers ${GUNICORN_WORKERS} --timeout 120 --access-logfile ${REMOTE_DIR}/logs/access.log --error-logfile ${REMOTE_DIR}/logs/gunicorn_error.log run:app
 Restart=always
 RestartSec=5
 
