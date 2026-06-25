@@ -39,6 +39,7 @@ class MonitorBoardDataCard extends StatefulWidget {
   final String? footer;
   final VoidCallback? onTap;
   final Future<List<ParsedData>> Function()? loadHistory;
+  final bool showChart;
 
   const MonitorBoardDataCard({
     super.key,
@@ -54,6 +55,7 @@ class MonitorBoardDataCard extends StatefulWidget {
     this.footer,
     this.onTap,
     this.loadHistory,
+    this.showChart = true,
   });
 
   @override
@@ -71,7 +73,7 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
   @override
   void initState() {
     super.initState();
-    if (widget.loadHistory != null) {
+    if (widget.showChart && widget.loadHistory != null) {
       _ensureHistoryLoaded();
     }
   }
@@ -286,32 +288,34 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
                       ),
                     ),
                   DataTableWidget(device: group),
-                  _buildChartToggle(context, data.isNotEmpty),
-                  AnimatedCrossFade(
-                    duration: const Duration(milliseconds: 240),
-                    crossFadeState: _chartExpanded
-                        ? CrossFadeState.showSecond
-                        : CrossFadeState.showFirst,
-                    firstChild: const SizedBox.shrink(),
-                    secondChild: Column(
-                      children: _buildLineGroups(data)
-                          .map(
-                            (lineGroup) => _MonitorBoardLineChart(
-                              lineGroup: lineGroup,
-                              chartState: _chartStates.putIfAbsent(
-                                lineGroup.lineGroupId,
-                                () => ChartViewState(),
+                  if (widget.showChart) ...[
+                    _buildChartToggle(context, data.isNotEmpty),
+                    AnimatedCrossFade(
+                      duration: const Duration(milliseconds: 240),
+                      crossFadeState: _chartExpanded
+                          ? CrossFadeState.showSecond
+                          : CrossFadeState.showFirst,
+                      firstChild: const SizedBox.shrink(),
+                      secondChild: Column(
+                        children: _buildLineGroups(data)
+                            .map(
+                              (lineGroup) => _MonitorBoardLineChart(
+                                lineGroup: lineGroup,
+                                chartState: _chartStates.putIfAbsent(
+                                  lineGroup.lineGroupId,
+                                  () => ChartViewState(),
+                                ),
+                                onChartStateChanged: (state) {
+                                  setState(() {
+                                    _chartStates[lineGroup.lineGroupId] = state;
+                                  });
+                                },
                               ),
-                              onChartStateChanged: (state) {
-                                setState(() {
-                                  _chartStates[lineGroup.lineGroupId] = state;
-                                });
-                              },
-                            ),
-                          )
-                          .toList(),
+                            )
+                            .toList(),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
                 if ((widget.footer ?? '').isNotEmpty)
                   Padding(

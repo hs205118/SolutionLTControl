@@ -210,7 +210,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
             return ListTile(
               title: Text(item['DeviceName']?.toString() ?? '-'),
               subtitle: Text(
-                  '来自: ${item['FromLoginName'] ?? '-'}\n状态: ${item['Status']}  时间: ${item['Time'] ?? ''}'),
+                  '${lang.translate('mb_server.from')}: ${item['FromLoginName'] ?? '-'}\n${lang.translate('common.status')}: ${item['Status']}  ${lang.translate('mb_server.time')}: ${item['Time'] ?? ''}'),
               isThreeLine: true,
               trailing: pending
                   ? Wrap(
@@ -316,11 +316,12 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
   }
 
   Future<void> _startMeasurement(Map<String, dynamic> device) async {
+    final lang = context.read<DownloadLanguageProvider>();
     final deviceId = device['DeviceId'] as int;
     final activation =
         (device['Activation'] as Map?)?.cast<String, dynamic>() ?? const {};
     if (activation['IsActive'] != true) {
-      _snack('请先执行激活操作');
+      _snack(lang.translate('mb_server.please_activate_first'));
       return;
     }
     if (_pendingDeviceIds.contains(deviceId)) return;
@@ -370,6 +371,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
   }
 
   Future<void> _finishMeasurement(Map<String, dynamic> device) async {
+    final lang = context.read<DownloadLanguageProvider>();
     final deviceId = device['DeviceId'] as int;
     final active =
         (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
@@ -381,7 +383,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
       if (active?['Status'] != 'ended') {
         final result = await _api.finishMeasurement(sessionId);
         if (result['NoData'] == true || result['Status'] == 'discarded') {
-          _snack('当前没有数据，不生产报告');
+          _snack(lang.translate('mb_server.no_data_no_report'));
           await _reload();
           return;
         }
@@ -398,25 +400,27 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
   }
 
   Future<void> _saveOrDiscardMeasurement(int sessionId) async {
+    final lang = context.read<DownloadLanguageProvider>();
     final nameCtrl = TextEditingController();
     final action = await showDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('保存测量报告'),
+        title: Text(lang.translate('mb_server.save_measurement_report')),
         content: TextField(
           controller: nameCtrl,
           autofocus: true,
-          decoration: const InputDecoration(labelText: '报告名称'),
+          decoration: InputDecoration(
+              labelText: lang.translate('mb_server.report_name')),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, 'discard'),
-            child: const Text('放弃保存'),
+            child: Text(lang.translate('mb_server.discard_save')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, 'save'),
-            child: const Text('保存'),
+            child: Text(lang.translate('common.save')),
           ),
         ],
       ),
@@ -426,16 +430,16 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
       final confirm = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('确认放弃保存'),
-          content: const Text('确认不保存将丢失这次测量的数据。'),
+          title: Text(lang.translate('mb_server.confirm_discard_title')),
+          content: Text(lang.translate('mb_server.confirm_discard_content')),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消'),
+              child: Text(lang.translate('common.cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('确认放弃'),
+              child: Text(lang.translate('mb_server.confirm_discard')),
             ),
           ],
         ),
@@ -449,11 +453,11 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
     if (action == 'save') {
       final reportName = nameCtrl.text.trim();
       if (reportName.isEmpty) {
-        _snack('请输入报告名称');
+        _snack(lang.translate('mb_server.enter_report_name'));
         return;
       }
       await _api.saveMeasurement(sessionId, reportName);
-      _snack('报告已保存');
+      _snack(lang.translate('mb_server.report_saved'));
       await _reload();
     }
   }
@@ -650,18 +654,7 @@ class _DeviceCard extends StatelessWidget {
         decimalPlaces: 2,
       ),
       onTap: onTap,
-      loadHistory: () async {
-        final deviceId = (device['DeviceId'] as num).toInt();
-        final data = await api.history(deviceId, offset: 0, limit: 200);
-        final rows = ((data['ChartPoints'] as List?) ??
-                (data['Data'] as List?) ??
-                const [])
-            .cast<Map<String, dynamic>>();
-        return rows
-            .map((row) => _serverHistoryRowToParsed(device, row))
-            .whereType<ParsedData>()
-            .toList();
-      },
+      showChart: false,
       trailing: PopupMenuButton<String>(
         tooltip: lang.translate('mb_server.device_operations'),
         onSelected: (value) {
@@ -681,7 +674,10 @@ class _DeviceCard extends StatelessWidget {
             value: 'activationRecords',
             child: Text(lang.translate('mb_server.activation_records')),
           ),
-          const PopupMenuItem(value: 'reports', child: Text('测量报告')),
+          PopupMenuItem(
+            value: 'reports',
+            child: Text(lang.translate('mb_server.measurement_reports')),
+          ),
           PopupMenuItem(
             value: 'unbind',
             child: Text(lang.translate('mb_server.unbind')),
@@ -702,40 +698,40 @@ class _DeviceCard extends StatelessWidget {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.play_arrow),
-              label: const Text('开始测量'),
+              label: Text(lang.translate('mb_server.start_measurement')),
             )
           else if (measurementStatus == 'running') ...[
             OutlinedButton.icon(
               onPressed: isBusy ? null : onPauseMeasurement,
               icon: const Icon(Icons.pause),
-              label: const Text('暂停'),
+              label: Text(lang.translate('mb_server.pause')),
             ),
             OutlinedButton.icon(
               onPressed: isBusy ? null : onFinishMeasurement,
               icon: const Icon(Icons.stop_circle_outlined),
-              label: const Text('结束'),
+              label: Text(lang.translate('mb_server.finish')),
             ),
           ] else if (measurementStatus == 'paused') ...[
             OutlinedButton.icon(
               onPressed: isBusy ? null : onResumeMeasurement,
               icon: const Icon(Icons.play_arrow),
-              label: const Text('继续'),
+              label: Text(lang.translate('mb_server.resume')),
             ),
             OutlinedButton.icon(
               onPressed: isBusy ? null : onFinishMeasurement,
               icon: const Icon(Icons.stop_circle_outlined),
-              label: const Text('结束'),
+              label: Text(lang.translate('mb_server.finish')),
             ),
           ] else if (measurementStatus == 'ended')
             OutlinedButton.icon(
               onPressed: isBusy ? null : onFinishMeasurement,
               icon: const Icon(Icons.save_outlined),
-              label: const Text('保存/放弃'),
+              label: Text(lang.translate('mb_server.save_or_discard')),
             ),
           OutlinedButton.icon(
             onPressed: onReports,
             icon: const Icon(Icons.assignment_outlined),
-            label: const Text('报告'),
+            label: Text(lang.translate('mb_server.reports')),
           ),
         ],
       ),
@@ -928,6 +924,7 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
   }
 
   Future<void> _renameReport(Map<String, dynamic> report) async {
+    final lang = context.read<DownloadLanguageProvider>();
     final sessionId = (report['SessionId'] as num?)?.toInt();
     if (sessionId == null) return;
     final ctrl =
@@ -935,20 +932,21 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('编辑报告'),
+        title: Text(lang.translate('mb_server.edit_report')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration: const InputDecoration(labelText: '报告名称'),
+          decoration: InputDecoration(
+              labelText: lang.translate('mb_server.report_name')),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(lang.translate('common.cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('保存'),
+            child: Text(lang.translate('common.save')),
           ),
         ],
       ),
@@ -961,22 +959,23 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
   }
 
   Future<void> _deleteReport(Map<String, dynamic> report) async {
+    final lang = context.read<DownloadLanguageProvider>();
     final sessionId = (report['SessionId'] as num?)?.toInt();
     if (sessionId == null) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('确认删除'),
-        content: const Text('确认删除该服务端看板报告及其历史数据？'),
+        title: Text(lang.translate('mb_server.delete_report_title')),
+        content: Text(lang.translate('mb_server.delete_report_content')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(lang.translate('common.cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('删除'),
+            child: Text(lang.translate('common.delete')),
           ),
         ],
       ),
@@ -988,11 +987,13 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<DownloadLanguageProvider>();
     final active =
         (_device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
     return Scaffold(
       appBar: AppBar(
-        title: Text(_device['Name']?.toString() ?? '测量报告'),
+        title: Text(_device['Name']?.toString() ??
+            lang.translate('mb_server.measurement_reports')),
         actions: [
           IconButton(onPressed: _reload, icon: const Icon(Icons.refresh)),
         ],
@@ -1011,9 +1012,10 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.monitor_heart_outlined),
-                  title: const Text('当前测量详情'),
+                  title: Text(
+                      lang.translate('mb_server.current_measurement_detail')),
                   subtitle: Text(
-                      '状态: ${active['Status'] ?? '-'}  记录数: ${active['PacketCount'] ?? 0}'),
+                      '${lang.translate('common.status')}: ${active['Status'] ?? '-'}  ${lang.translate('mb_server.record_count').replaceAll('{count}', '${active['PacketCount'] ?? 0}')}'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _openCurrentMeasurement,
                 ),
@@ -1024,19 +1026,24 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
               children: [
                 Expanded(
                   child: Text(
-                    '测量报告',
+                    lang.translate('mb_server.measurement_reports'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                Text('共 $_total 条',
+                Text(
+                    lang
+                        .translate('mb_server.total_count')
+                        .replaceAll('{count}', '$_total'),
                     style: Theme.of(context).textTheme.bodySmall),
               ],
             ),
             const SizedBox(height: 8),
             if (_reports.isEmpty && !_loading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(child: Text('暂无测量报告')),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Center(
+                    child: Text(
+                        lang.translate('mb_server.no_measurement_reports'))),
               )
             else
               ..._reports.map(
@@ -1045,7 +1052,7 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
                     leading: const Icon(Icons.description_outlined),
                     title: Text(report['ReportName']?.toString() ?? '-'),
                     subtitle: Text(
-                      '记录数: ${report['PacketCount'] ?? 0}  保存: ${_formatDateTimeText(report['SavedAt'])}',
+                      '${lang.translate('mb_server.record_count').replaceAll('{count}', '${report['PacketCount'] ?? 0}')}  ${lang.translate('mb_server.saved_at')}: ${_formatDateTimeText(report['SavedAt'])}',
                     ),
                     trailing: PopupMenuButton<String>(
                       onSelected: (value) {
@@ -1054,11 +1061,23 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
                         if (value == 'edit') _renameReport(report);
                         if (value == 'delete') _deleteReport(report);
                       },
-                      itemBuilder: (context) => const [
-                        PopupMenuItem(value: 'open', child: Text('查看')),
-                        PopupMenuItem(value: 'export', child: Text('导出')),
-                        PopupMenuItem(value: 'edit', child: Text('编辑')),
-                        PopupMenuItem(value: 'delete', child: Text('删除')),
+                      itemBuilder: (context) => [
+                        PopupMenuItem(
+                          value: 'open',
+                          child: Text(lang.translate('common.view')),
+                        ),
+                        PopupMenuItem(
+                          value: 'export',
+                          child: Text(lang.translate('common.export')),
+                        ),
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Text(lang.translate('common.edit')),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text(lang.translate('common.delete')),
+                        ),
                       ],
                     ),
                     onTap: () => _openReport(report),
@@ -1077,7 +1096,7 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
                   child: TextButton.icon(
                     onPressed: _loadMore,
                     icon: const Icon(Icons.expand_more),
-                    label: const Text('加载更多'),
+                    label: Text(lang.translate('mb_server.load_more')),
                   ),
                 ),
               ),
@@ -1088,12 +1107,13 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
   }
 
   Widget _buildFilters(BuildContext context) {
+    final lang = context.watch<DownloadLanguageProvider>();
     return Card(
       child: Column(
         children: [
           ListTile(
             leading: const Icon(Icons.filter_list),
-            title: const Text('查询条件'),
+            title: Text(lang.translate('mb_server.filter_conditions')),
             trailing: Icon(
               _filtersExpanded
                   ? Icons.keyboard_arrow_up
@@ -1109,10 +1129,10 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
                   TextField(
                     controller: _keywordCtrl,
                     textInputAction: TextInputAction.search,
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
-                      labelText: '报告名称',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search),
+                      labelText: lang.translate('mb_server.report_name'),
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                     onSubmitted: (_) => _reload(),
@@ -1124,10 +1144,10 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
                         child: TextField(
                           controller: _startCtrl,
                           readOnly: true,
-                          decoration: const InputDecoration(
-                            prefixIcon: Icon(Icons.date_range),
-                            labelText: '开始时间',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            prefixIcon: const Icon(Icons.date_range),
+                            labelText: lang.translate('mb_server.start_time'),
+                            border: const OutlineInputBorder(),
                             isDense: true,
                           ),
                           onTap: () => _pickDate(_startCtrl),
@@ -1138,10 +1158,10 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
                         child: TextField(
                           controller: _endCtrl,
                           readOnly: true,
-                          decoration: const InputDecoration(
-                            prefixIcon: Icon(Icons.event_available),
-                            labelText: '结束时间',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            prefixIcon: const Icon(Icons.event_available),
+                            labelText: lang.translate('mb_server.end_time'),
+                            border: const OutlineInputBorder(),
                             isDense: true,
                           ),
                           onTap: () => _pickDate(_endCtrl),
@@ -1161,7 +1181,7 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
                             _reload();
                           },
                           icon: const Icon(Icons.clear),
-                          label: const Text('清空'),
+                          label: Text(lang.translate('common.clear')),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -1169,7 +1189,7 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
                         child: FilledButton.icon(
                           onPressed: () => _reload(),
                           icon: const Icon(Icons.search),
-                          label: const Text('搜索'),
+                          label: Text(lang.translate('common.search')),
                         ),
                       ),
                     ],
@@ -1273,6 +1293,7 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<DownloadLanguageProvider>();
     final report =
         (_detail?['Report'] as Map?)?.cast<String, dynamic>() ?? widget.report;
     final rows =
@@ -1280,11 +1301,12 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
     final points = ((_detail?['ChartPoints'] as List?) ?? const [])
         .cast<Map<String, dynamic>>();
     final reportName = report['ReportName']?.toString() ?? '';
+    final fallbackTitle = widget.saved
+        ? lang.translate('mb_server.measurement_report')
+        : lang.translate('mb_server.current_measurement');
     return Scaffold(
       appBar: AppBar(
-        title: Text(reportName.isNotEmpty
-            ? reportName
-            : (widget.saved ? '测量报告' : '当前测量')),
+        title: Text(reportName.isNotEmpty ? reportName : fallbackTitle),
         actions: [
           if (widget.saved)
             IconButton(
@@ -1304,9 +1326,7 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
           if (_error != null)
             Text(_error!, style: const TextStyle(color: Colors.red)),
           Text(
-            reportName.isNotEmpty
-                ? reportName
-                : (widget.saved ? '测量报告' : '当前测量'),
+            reportName.isNotEmpty ? reportName : fallbackTitle,
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 4),
@@ -1317,16 +1337,20 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
           const SizedBox(height: 12),
           _MetricGrid(
             items: [
-              _MetricItem('记录数', '${report['PacketCount'] ?? 0}',
+              _MetricItem(lang.translate('mb_server.record_count_label'),
+                  '${report['PacketCount'] ?? 0}',
                   emphasized: true),
-              _MetricItem('最大值', _valueText(report['MaxValue'])),
-              _MetricItem('最小值', _valueText(report['MinValue'])),
-              _MetricItem('平均值', _valueText(report['AvgValue'])),
+              _MetricItem(lang.translate('mb_server.max_value'),
+                  _valueText(report['MaxValue'])),
+              _MetricItem(lang.translate('mb_server.min_value'),
+                  _valueText(report['MinValue'])),
+              _MetricItem(lang.translate('mb_server.avg_value'),
+                  _valueText(report['AvgValue'])),
             ],
           ),
           const SizedBox(height: 16),
           _ReportSectionCard(
-            title: '曲线图',
+            title: lang.translate('mb_server.history_chart'),
             child: SizedBox(
               height: 240,
               child: CustomPaint(
@@ -1341,7 +1365,7 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
           ),
           const SizedBox(height: 16),
           _ReportSectionCard(
-            title: '历史记录',
+            title: lang.translate('mb_server.history_records'),
             trailing: const Icon(Icons.chevron_right),
             onTap: rows.isEmpty
                 ? null
@@ -1414,6 +1438,7 @@ class _ReportRecordTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<DownloadLanguageProvider>();
     return ListTile(
       dense: true,
       contentPadding: EdgeInsets.zero,
@@ -1422,7 +1447,7 @@ class _ReportRecordTile extends StatelessWidget {
         style: Theme.of(context).textTheme.titleMedium,
       ),
       subtitle: Text(
-        '${_formatDateTimeText(row['TimeIso'] ?? row['Time'])}  设备码:${row['DeviceCode'] ?? '-'}  单位:${row['UnitCode'] ?? '-'}',
+        '${_formatDateTimeText(row['TimeIso'] ?? row['Time'])}  ${lang.translate('mb_server.device_code')}:${row['DeviceCode'] ?? '-'}  ${lang.translate('mb_server.unit_code')}:${row['UnitCode'] ?? '-'}',
       ),
     );
   }
@@ -1435,8 +1460,12 @@ class ServerReportRecordsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<DownloadLanguageProvider>();
     return Scaffold(
-      appBar: AppBar(title: Text('历史记录 (${rows.length})')),
+      appBar: AppBar(
+        title: Text(
+            '${lang.translate('mb_server.history_records')} (${rows.length})'),
+      ),
       body: ListView.separated(
         padding: const EdgeInsets.all(16),
         itemCount: rows.length,
@@ -1644,9 +1673,12 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                 _MetricItem(lang.translate('mb_server.current_value'),
                     _valueText(_device['ShowValue']),
                     emphasized: true),
-                _MetricItem('最大值', _valueText(_device['MaxValue'])),
-                _MetricItem('最小值', _valueText(_device['MinValue'])),
-                _MetricItem('平均值', _valueText(_device['AvgValue'])),
+                _MetricItem(lang.translate('mb_server.max_value'),
+                    _valueText(_device['MaxValue'])),
+                _MetricItem(lang.translate('mb_server.min_value'),
+                    _valueText(_device['MinValue'])),
+                _MetricItem(lang.translate('mb_server.avg_value'),
+                    _valueText(_device['AvgValue'])),
                 _MetricItem(lang.translate('mb_server.total_packets'),
                     '${_device['TotalPackets'] ?? 0}',
                     emphasized: true),
@@ -2199,10 +2231,13 @@ void _decorateParsedFromServer(
   dynamic showValue,
 ) {
   final unit = _unitFromShowValue(showValue);
-  parsed.deviceName = device['Name']?.toString() ?? '服务端连接';
+  final lang = GetIt.I<DownloadLanguageProvider>();
+  parsed.deviceName = device['Name']?.toString() ??
+      lang.translate('mb_server.server_connection_default');
   parsed.showName = parsed.deviceName;
   parsed.unitName = unit;
-  parsed.material = unit.isEmpty ? '服务端数据' : unit;
+  parsed.material =
+      unit.isEmpty ? lang.translate('mb_server.server_data') : unit;
   parsed.deviceGroupId =
       '${parsed.connectionId}_${parsed.mtypeCode}_${parsed.dtypeCode}';
 }
