@@ -640,21 +640,15 @@ class _DeviceCard extends StatelessWidget {
         (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
     final measurementStatus = measurement?['Status']?.toString() ?? 'idle';
     return MonitorBoardDataCard(
+      key: ValueKey(_serverDeviceSessionCardKey(device)),
       id: 'server_${device['DeviceId']}',
       title: device['Name']?.toString() ?? '-',
       subtitle:
           '${lang.translate('mb_server.business_device_id').replaceAll('{id}', device['HardwareId']?.toString() ?? '-')}  ${lang.translate('mb_server.recent')}: ${_formatDateTimeText(device['LastDataTime'])}',
       online: online,
-      data: _serverDeviceCurrentData(device),
-      stats: MonitorBoardStats(
-        min: _safeDouble(device['MinValue']),
-        max: _safeDouble(device['MaxValue']),
-        avg: _safeDouble(device['AvgValue']),
-        count: _safeInt(device['TotalPackets'] ?? device['PacketCount']),
-        decimalPlaces: 2,
-      ),
+      data: const [],
       onTap: onTap,
-      showChart: false,
+      loadHistory: () => _serverDeviceSelectedSessionData(api, device),
       trailing: PopupMenuButton<String>(
         tooltip: lang.translate('mb_server.device_operations'),
         onSelected: (value) {
@@ -2162,6 +2156,22 @@ String _valueText(dynamic value) {
   return text.isEmpty || text == 'null' ? '-' : text;
 }
 
+String _serverDeviceSessionCardKey(Map<String, dynamic> device) {
+  final deviceId = device['DeviceId']?.toString() ?? '';
+  final active =
+      (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
+  final activeSessionId = active?['SessionId']?.toString();
+  if (activeSessionId != null && activeSessionId.isNotEmpty) {
+    final packetCount = active?['PacketCount']?.toString() ?? '';
+    final status = active?['Status']?.toString() ?? '';
+    return 'server_${deviceId}_active_${activeSessionId}_${status}_$packetCount';
+  }
+  final lastDataTime = device['LastDataTime']?.toString() ?? '';
+  final packetCount =
+      (device['TotalPackets'] ?? device['PacketCount'])?.toString() ?? '';
+  return 'server_${deviceId}_latest_${lastDataTime}_$packetCount';
+}
+
 double? _safeDouble(dynamic value) {
   if (value == null) return null;
   if (value is num) return value.toDouble();
@@ -2177,26 +2187,35 @@ int _safeInt(dynamic value) {
   return int.tryParse(value.toString()) ?? 0;
 }
 
-List<ParsedData> _serverDeviceCurrentData(Map<String, dynamic> device) {
-  final value = _safeDouble(device['Value'] ?? device['ShowValue']);
-  if (value == null) return const [];
-  final timestamp =
-      DateTime.tryParse(device['LastDataTime']?.toString() ?? '') ??
-          DateTime.now();
-  final parsed = ParsedData(
-    deviceId: device['HardwareId']?.toString() ??
-        device['BusinessDeviceId']?.toString() ??
-        '${device['DeviceId']}',
-    connectionId: 'server_${device['DeviceId']}',
-    mtypeCode: _safeInt(device['DeviceCode']),
-    dtypeCode: _safeInt(device['UnitCode']),
-    dValue: value,
-    strValue: _displayNumberText(device['ShowValue'], value),
-    nDecimalPlaces: _decimalPlacesFromText(device['ShowValue']) ?? 2,
-    timestamp: timestamp,
-  );
-  _decorateParsedFromServer(parsed, device, device['ShowValue']);
-  return [parsed];
+Future<List<ParsedData>> _serverDeviceSelectedSessionData(
+  MonitorBoardApi api,
+  Map<String, dynamic> device,
+) async {
+  final active =
+      (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
+  final activeSessionId = (active?['SessionId'] as num?)?.toInt();
+  Map<String, dynamic>? detail;
+
+  if (activeSessionId != null) {
+    detail = await api.measurementDetail(activeSessionId);
+  } else {
+    final deviceId = (device['DeviceId'] as num?)?.toInt();
+    if (deviceId == null) return const [];
+    final reports = await api.reports(deviceId, page: 1, perPage: 1);
+    final latest = reports.isEmpty ? null : reports.first;
+    final sessionId = (latest?['SessionId'] as num?)?.toInt();
+    if (sessionId == null) return const [];
+    detail = await api.reportDetail(sessionId);
+  }
+
+  final rows = ((detail['ChartPoints'] as List?) ??
+          (detail['Data'] as List?) ??
+          const [])
+      .cast<Map<String, dynamic>>();
+  return rows
+      .map((row) => _serverHistoryRowToParsed(device, row))
+      .whereType<ParsedData>()
+      .toList();
 }
 
 ParsedData? _serverHistoryRowToParsed(
@@ -2214,8 +2233,8 @@ ParsedData? _serverHistoryRowToParsed(
         device['BusinessDeviceId']?.toString() ??
         '${device['DeviceId']}',
     connectionId: 'server_${device['DeviceId']}',
-    mtypeCode: _safeInt(row['DeviceCode']),
-    dtypeCode: _safeInt(row['UnitCode']),
+    mtypeCode: _safeInt(row['DeviceCode'] ?? device['DeviceCode']),
+    dtypeCode: _safeInt(row['UnitCode'] ?? device['UnitCode']),
     dValue: value,
     strValue: _displayNumberText(row['ShowValue'], value),
     nDecimalPlaces: _decimalPlacesFromText(row['ShowValue']) ?? 2,
