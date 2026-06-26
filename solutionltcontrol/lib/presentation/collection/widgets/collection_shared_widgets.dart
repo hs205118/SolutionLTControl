@@ -39,6 +39,7 @@ class CollectionDeviceActions extends StatelessWidget {
   final VoidCallback? onStartOrResume;
   final VoidCallback? onStop;
   final VoidCallback? onFinish;
+  final bool showDisconnectedStatusIcon;
 
   const CollectionDeviceActions({
     super.key,
@@ -52,13 +53,15 @@ class CollectionDeviceActions extends StatelessWidget {
     this.onStartOrResume,
     this.onStop,
     this.onFinish,
+    this.showDisconnectedStatusIcon = true,
   });
 
   @override
   Widget build(BuildContext context) {
     final lang = context.read<DownloadLanguageProvider>();
     final widgets = <Widget>[
-      if (manager != null) CollectionBtStatusIcon(manager: manager!),
+      if (manager != null && (connected || showDisconnectedStatusIcon))
+        CollectionBtStatusIcon(manager: manager!),
       if (manager == null || !connected)
         FilledButton.icon(
           onPressed: onConnect,
