@@ -924,7 +924,7 @@
     "feature_enable.collection_inspection_desc": "When disabled, scan connection, data collection, data inspection, and report tabs will be hidden. Enabling will auto-disable lite mode.",
     "feature_enable.data_collection": "Data Collection",
     "feature_enable.data_collection_desc": "When disabled, data collection tab and collection in reports will be hidden.",
-    "feature_enable.data_inspection": "Data Inspection",
+    "feature_enable.data_inspection": "Inspection Collection",
     "feature_enable.data_inspection_desc": "When disabled, data inspection tab and inspection in reports will be hidden. Inspection content is only shown after login.",
     "feature_enable.monitor_board": "Monitor Board",
     "feature_enable.monitor_board_desc": "When disabled, monitor board tab will be hidden.",
