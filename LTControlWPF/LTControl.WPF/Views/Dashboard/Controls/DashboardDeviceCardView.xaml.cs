@@ -82,6 +82,23 @@ public partial class DashboardDeviceCardView : UserControl
         HostPage?.RemoveDevice(Device);
     }
 
+    private void More_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (Device == null || sender is not Button btn)
+        {
+            return;
+        }
+
+        var menu = new ContextMenu();
+        var reportItem = new MenuItem { Header = "测量报告" };
+        reportItem.Click += (_, _) => HostPage?.ShowMeasurementReports(Device);
+        menu.Items.Add(reportItem);
+        btn.ContextMenu = menu;
+        menu.PlacementTarget = btn;
+        menu.IsOpen = true;
+    }
+
     private void Sync_Changed(object sender, RoutedEventArgs e)
     {
         e.Handled = true;

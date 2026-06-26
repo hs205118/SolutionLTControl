@@ -1,6 +1,8 @@
 using LTBLL.Dashboard;
+using LTBLL.Services;
 using LTBLL.Utils;
 using LTControl.Views;
+using System.Linq;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows;
@@ -244,6 +246,69 @@ public partial class DashboardLocalPage : UserControl
     public void SaveSync(LocalDirectDeviceItemModel device, bool enabled)
     {
         _model?.SaveEnableDataSync(device.Id, enabled);
+    }
+
+    public void ShowMeasurementReports(LocalDirectDeviceItemModel device)
+    {
+        _ = ShowMeasurementReportsAsync(device);
+    }
+
+    private async System.Threading.Tasks.Task ShowMeasurementReportsAsync(LocalDirectDeviceItemModel device)
+    {
+        if (string.IsNullOrWhiteSpace(device.Config.ServerDeviceId))
+        {
+            Message.Show("该本地设备尚未同步到服务器，暂无测量报告");
+            return;
+        }
+
+        var serverUrl = Config.Cfg.ServerUrl?.Trim();
+        var token = Config.Cfg.UserToken?.Trim();
+        if (string.IsNullOrWhiteSpace(serverUrl) || string.IsNullOrWhiteSpace(token))
+        {
+            Message.Show("请先登录");
+            return;
+        }
+
+        try
+        {
+            var api = new MonitorBoardApiService();
+            var snapshot = await api.SnapshotAsync(serverUrl, token);
+            var serverDevice = snapshot?.Devices.FirstOrDefault(d =>
+                string.Equals(d.BusinessDeviceId, device.Config.ServerDeviceId, System.StringComparison.OrdinalIgnoreCase));
+            if (serverDevice == null)
+            {
+                Message.Show("未找到该本地设备对应的服务端设备");
+                return;
+            }
+
+            var reports = await api.ReportsAsync(serverUrl, token, serverDevice.DeviceId);
+            var window = new Window
+            {
+                Title = $"测量报告 - {device.DisplayName}",
+                Width = 620,
+                Height = 420,
+                Owner = Window.GetWindow(this),
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                ResizeMode = ResizeMode.CanResizeWithGrip
+            };
+            var grid = new DataGrid
+            {
+                AutoGenerateColumns = false,
+                IsReadOnly = true,
+                Margin = new Thickness(12),
+                ItemsSource = reports
+            };
+            grid.Columns.Add(new DataGridTextColumn { Header = "报告名", Binding = new System.Windows.Data.Binding("ReportName"), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
+            grid.Columns.Add(new DataGridTextColumn { Header = "开始时间", Binding = new System.Windows.Data.Binding("StartedAt"), Width = new DataGridLength(1.6, DataGridLengthUnitType.Star) });
+            grid.Columns.Add(new DataGridTextColumn { Header = "结束时间", Binding = new System.Windows.Data.Binding("EndedAt"), Width = new DataGridLength(1.6, DataGridLengthUnitType.Star) });
+            grid.Columns.Add(new DataGridTextColumn { Header = "记录数", Binding = new System.Windows.Data.Binding("PacketCount"), Width = new DataGridLength(80) });
+            window.Content = grid;
+            window.ShowDialog();
+        }
+        catch (System.Exception ex)
+        {
+            Message.Show($"加载测量报告失败: {ex.Message}");
+        }
     }
 
     private void AddDevice_Click(object sender, RoutedEventArgs e)

@@ -13,6 +13,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 
 namespace LTControl.Views.Dashboard
 {
@@ -27,6 +28,7 @@ namespace LTControl.Views.Dashboard
         private int _totalPages = 1;
         private int _perPage = 200;
         private bool _loading;
+        private MonitorBoardApiService.MonitorMeasurementSessionItem? _activeMeasurement;
 
         public ObservableCollection<ISeries> ChartSeries { get; } = new();
         public Axis[] XAxes { get; set; } = CreateDefaultXAxes();
@@ -41,6 +43,7 @@ namespace LTControl.Views.Dashboard
             Loaded += (_, _) =>
             {
                 SetDeviceInfo();
+                _ = LoadActiveMeasurementAsync();
                 _ = LoadHistoryAsync();
             };
         }
@@ -50,6 +53,251 @@ namespace LTControl.Views.Dashboard
             txtDeviceTitle.Text = _device.Name;
             var online = _device.IsOnline ? "在线" : "离线";
             txtDeviceMeta.Text = $"{online} · {MapSourceType(_device.SourceType)} · 当前值: {_device.ShowValue ?? "--"}";
+        }
+
+        private async System.Threading.Tasks.Task LoadActiveMeasurementAsync()
+        {
+            if (!TryGetServerAuth(out var serverUrl, out var token))
+            {
+                SetActiveMeasurement(null);
+                return;
+            }
+
+            try
+            {
+                SetActiveMeasurement(await _api.ActiveMeasurementAsync(serverUrl, token, _device.DeviceId));
+            }
+            catch (Exception ex)
+            {
+                AppendMeasurementLog($"加载测量状态失败: {ex.Message}");
+                SetActiveMeasurement(null);
+            }
+        }
+
+        private async void StartMeasurement_Click(object sender, RoutedEventArgs e)
+        {
+            if (!TryGetServerAuth(out var serverUrl, out var token))
+            {
+                Message.Show("请先登录");
+                return;
+            }
+
+            rtbMeasurementLog.Document.Blocks.Clear();
+            try
+            {
+                var session = await _api.StartMeasurementAsync(serverUrl, token, _device.DeviceId);
+                if (session == null)
+                {
+                    Message.Show("开始测量失败");
+                    return;
+                }
+
+                SetActiveMeasurement(session);
+                AppendMeasurementLog("开始新的测量");
+            }
+            catch (Exception ex)
+            {
+                Message.Show($"开始测量失败: {ex.Message}");
+            }
+        }
+
+        private async void StopMeasurement_Click(object sender, RoutedEventArgs e)
+        {
+            if (_activeMeasurement == null)
+            {
+                return;
+            }
+            if (!TryGetServerAuth(out var serverUrl, out var token))
+            {
+                Message.Show("请先登录");
+                return;
+            }
+
+            try
+            {
+                var paused = IsMeasurementPaused(_activeMeasurement);
+                var session = paused
+                    ? await _api.ResumeMeasurementAsync(serverUrl, token, _activeMeasurement.SessionId)
+                    : await _api.PauseMeasurementAsync(serverUrl, token, _activeMeasurement.SessionId);
+                if (session == null)
+                {
+                    Message.Show(paused ? "继续测量失败" : "停止测量失败");
+                    return;
+                }
+
+                SetActiveMeasurement(session);
+                AppendMeasurementLog(paused ? "继续测量" : "停止测量");
+            }
+            catch (Exception ex)
+            {
+                Message.Show($"测量操作失败: {ex.Message}");
+            }
+        }
+
+        private async void FinishMeasurement_Click(object sender, RoutedEventArgs e)
+        {
+            if (_activeMeasurement == null)
+            {
+                return;
+            }
+            if (!TryGetServerAuth(out var serverUrl, out var token))
+            {
+                Message.Show("请先登录");
+                return;
+            }
+
+            var owner = Window.GetWindow(this);
+            var reportName = ShowPrompt(owner, "保存测量报告", "请输入报告名称:");
+            if (string.IsNullOrWhiteSpace(reportName))
+            {
+                return;
+            }
+
+            try
+            {
+                var finished = await _api.FinishMeasurementAsync(serverUrl, token, _activeMeasurement.SessionId);
+                if (finished == null)
+                {
+                    Message.Show("结束测量失败");
+                    return;
+                }
+
+                var saved = await _api.SaveMeasurementAsync(serverUrl, token, finished.SessionId, reportName.Trim());
+                if (saved == null)
+                {
+                    Message.Show("保存测量报告失败");
+                    return;
+                }
+
+                AppendMeasurementLog($"结束测量并保存报告: {reportName.Trim()}");
+                SetActiveMeasurement(null);
+                await LoadHistoryAsync();
+            }
+            catch (Exception ex)
+            {
+                Message.Show($"结束测量失败: {ex.Message}");
+            }
+        }
+
+        private async void Reports_Click(object sender, RoutedEventArgs e)
+        {
+            await ShowReportsAsync();
+        }
+
+        private async System.Threading.Tasks.Task ShowReportsAsync()
+        {
+            if (!TryGetServerAuth(out var serverUrl, out var token))
+            {
+                Message.Show("请先登录");
+                return;
+            }
+
+            try
+            {
+                var reports = await _api.ReportsAsync(serverUrl, token, _device.DeviceId);
+                var window = new Window
+                {
+                    Title = $"测量报告 - {_device.Name}",
+                    Width = 620,
+                    Height = 420,
+                    Owner = Window.GetWindow(this),
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                    ResizeMode = ResizeMode.CanResizeWithGrip
+                };
+                var grid = new DataGrid
+                {
+                    AutoGenerateColumns = false,
+                    IsReadOnly = true,
+                    Margin = new Thickness(12),
+                    ItemsSource = reports
+                };
+                grid.Columns.Add(new DataGridTextColumn { Header = "报告名", Binding = new System.Windows.Data.Binding("ReportName"), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
+                grid.Columns.Add(new DataGridTextColumn { Header = "开始时间", Binding = new System.Windows.Data.Binding("StartedAt"), Width = new DataGridLength(1.6, DataGridLengthUnitType.Star) });
+                grid.Columns.Add(new DataGridTextColumn { Header = "结束时间", Binding = new System.Windows.Data.Binding("EndedAt"), Width = new DataGridLength(1.6, DataGridLengthUnitType.Star) });
+                grid.Columns.Add(new DataGridTextColumn { Header = "记录数", Binding = new System.Windows.Data.Binding("PacketCount"), Width = new DataGridLength(80) });
+                window.Content = grid;
+                window.ShowDialog();
+            }
+            catch (Exception ex)
+            {
+                Message.Show($"加载测量报告失败: {ex.Message}");
+            }
+        }
+
+        private void SetActiveMeasurement(MonitorBoardApiService.MonitorMeasurementSessionItem? session)
+        {
+            _activeMeasurement = session;
+            var hasActive = session != null;
+            btnMeasureStart.IsEnabled = !hasActive;
+            btnMeasureStop.IsEnabled = hasActive;
+            btnMeasureFinish.IsEnabled = hasActive;
+            btnMeasureStop.Content = hasActive && IsMeasurementPaused(session) ? "继续" : "停止";
+            txtMeasurementStatus.Text = hasActive
+                ? $"测量状态: {MapMeasurementStatus(session!.Status)} · {session.PacketCount} 条"
+                : "测量状态: 未开始";
+        }
+
+        private static bool IsMeasurementPaused(MonitorBoardApiService.MonitorMeasurementSessionItem? session)
+        {
+            return string.Equals(session?.Status, "paused", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(session?.Status, "pause", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string MapMeasurementStatus(string? status) => status?.ToLowerInvariant() switch
+        {
+            "running" or "active" => "进行中",
+            "paused" or "pause" => "已停止",
+            "finished" or "ended" => "已结束",
+            "saved" => "已保存",
+            _ => status ?? "未知"
+        };
+
+        private void AppendMeasurementLog(string text)
+        {
+            rtbMeasurementLog.Document.Blocks.Add(new Paragraph(new Run($"[{DateTime.Now:HH:mm:ss}] {text}")));
+            rtbMeasurementLog.ScrollToEnd();
+        }
+
+        private static bool TryGetServerAuth(out string serverUrl, out string token)
+        {
+            serverUrl = Config.Cfg.ServerUrl?.Trim() ?? string.Empty;
+            token = Config.Cfg.UserToken?.Trim() ?? string.Empty;
+            return !string.IsNullOrWhiteSpace(serverUrl) && !string.IsNullOrWhiteSpace(token);
+        }
+
+        private static string? ShowPrompt(Window? owner, string title, string message)
+        {
+            var window = new Window
+            {
+                Title = title,
+                Width = 380,
+                Height = 180,
+                WindowStartupLocation = owner == null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
+                ResizeMode = ResizeMode.NoResize,
+                WindowStyle = WindowStyle.ToolWindow
+            };
+            if (owner != null)
+            {
+                window.Owner = owner;
+            }
+            var panel = new StackPanel { Margin = new Thickness(16) };
+            panel.Children.Add(new TextBlock { Text = message, FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+            var textBox = new TextBox { Height = 30, FontSize = 14 };
+            panel.Children.Add(textBox);
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
+            string? result = null;
+            var cancel = new Button { Content = "取消", Width = 76, Height = 28, Margin = new Thickness(0, 0, 8, 0) };
+            cancel.Click += (_, _) => window.Close();
+            var ok = new Button { Content = "确定", Width = 76, Height = 28 };
+            ok.Style = (Style)Application.Current.FindResource("SolidButtonSuccess");
+            ok.Click += (_, _) => { result = textBox.Text; window.Close(); };
+            buttons.Children.Add(cancel);
+            buttons.Children.Add(ok);
+            panel.Children.Add(buttons);
+            window.Content = panel;
+            textBox.Focus();
+            window.ShowDialog();
+            return string.IsNullOrWhiteSpace(result) ? null : result;
         }
 
         // ── 历史数据加载 ─────────────────────────────────────────────

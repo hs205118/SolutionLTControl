@@ -45,11 +45,33 @@
         </Border>
 
         <Grid Grid.Row="1" Margin="12,0,12,8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Background="{StaticResource Gray50}" CornerRadius="8" Padding="10" Margin="0,0,0,8">
+                <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button x:Name="btnMeasureStart" Content="开始" Height="30" Padding="12,0" Margin="0,0,6,0"
+                                Style="{StaticResource SolidButtonSuccess}" Click="StartMeasurement_Click"/>
+                        <Button x:Name="btnMeasureStop" Content="停止" Height="30" Padding="12,0" Margin="0,0,6,0"
+                                Style="{StaticResource SolidButtonSecondary}" Click="StopMeasurement_Click"/>
+                        <Button x:Name="btnMeasureFinish" Content="结束" Height="30" Padding="12,0" Margin="0,0,6,0"
+                                Style="{StaticResource SolidButtonDanger}" Click="FinishMeasurement_Click"/>
+                        <Button Content="测量报告" Height="30" Padding="12,0"
+                                Style="{StaticResource SolidButtonSecondary}" Click="Reports_Click"/>
+                    </StackPanel>
+                    <TextBlock x:Name="txtMeasurementStatus" Text="测量状态: 未开始" FontSize="12"
+                               Foreground="{StaticResource Gray600}" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
             <StackPanel x:Name="pnlHistoryLoading" Orientation="Horizontal"
+                        Grid.Row="1"
                         HorizontalAlignment="Center" VerticalAlignment="Center">
                 <TextBlock Text="加载历史数据..." FontSize="13" Foreground="{StaticResource Gray500}"/>
             </StackPanel>
             <StackPanel x:Name="pnlHistoryError" Orientation="Horizontal"
+                        Grid.Row="1"
                         HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                 <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE783;" FontSize="14"
                            Foreground="{StaticResource DangerBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
@@ -157,6 +179,10 @@
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>
+            </TabItem>
+            <TabItem Header="测量日志">
+                <RichTextBox x:Name="rtbMeasurementLog" Margin="0,8,0,0" IsReadOnly="True"
+                             VerticalScrollBarVisibility="Auto" FontSize="12"/>
             </TabItem>
         </TabControl>
     </Grid>
