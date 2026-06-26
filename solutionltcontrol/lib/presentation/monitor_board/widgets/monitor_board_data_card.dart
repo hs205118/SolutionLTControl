@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -39,6 +40,7 @@ class MonitorBoardDataCard extends StatefulWidget {
   final String? footer;
   final VoidCallback? onTap;
   final Future<List<ParsedData>> Function()? loadHistory;
+  final Object? historyVersion;
   final bool showChart;
 
   const MonitorBoardDataCard({
@@ -55,6 +57,7 @@ class MonitorBoardDataCard extends StatefulWidget {
     this.footer,
     this.onTap,
     this.loadHistory,
+    this.historyVersion,
     this.showChart = true,
   });
 
@@ -69,12 +72,21 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
   String? _historyError;
   List<ParsedData>? _loadedHistory;
   final Map<String, ChartViewState> _chartStates = {};
+  int _historyRequestId = 0;
 
   @override
   void initState() {
     super.initState();
     if (widget.showChart && widget.loadHistory != null) {
       _ensureHistoryLoaded();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant MonitorBoardDataCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.historyVersion != oldWidget.historyVersion) {
+      unawaited(_ensureHistoryLoaded(force: true));
     }
   }
 
@@ -95,21 +107,26 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
     return unique;
   }
 
-  Future<void> _ensureHistoryLoaded() async {
-    if (widget.loadHistory == null || _loadedHistory != null) return;
+  Future<void> _ensureHistoryLoaded({bool force = false}) async {
+    if (widget.loadHistory == null || (!force && _loadedHistory != null)) {
+      return;
+    }
+    final requestId = ++_historyRequestId;
     setState(() {
       _loadingHistory = true;
       _historyError = null;
     });
     try {
       final rows = await widget.loadHistory!();
-      if (!mounted) return;
+      if (!mounted || requestId != _historyRequestId) return;
       setState(() => _loadedHistory = rows);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || requestId != _historyRequestId) return;
       setState(() => _historyError = e.toString());
     } finally {
-      if (mounted) setState(() => _loadingHistory = false);
+      if (mounted && requestId == _historyRequestId) {
+        setState(() => _loadingHistory = false);
+      }
     }
   }
 
