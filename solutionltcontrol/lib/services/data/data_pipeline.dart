@@ -35,8 +35,9 @@ class DataPipeline {
         Log.i("[DataPipeline] 没有管理对象，丢弃数据包: connectionId=${cd.connectionId}");
         return;
       }
-      if (vCurMgr.usage != CommManagerUsage.normalCollection) {
-        Log.i("[DataPipeline] 非普通采集用途，交由专用页面处理: usage=${vCurMgr.usage}");
+      final isInspection = vCurMgr.usage == CommManagerUsage.inspection;
+      if (vCurMgr.usage != CommManagerUsage.normalCollection && !isInspection) {
+        Log.i("[DataPipeline] 非普通采集/巡检用途，交由专用页面处理: usage=${vCurMgr.usage}");
         return;
       }
       if (vCurMgr.status != CommStatus.connected) {
@@ -102,8 +103,12 @@ class DataPipeline {
           //缓存最后一次数据包方便后面拿到code等信息
           vCurMgr.setLastPacket(p);
 
-          // 3) 处理（存储/统计/缓存）
-          processor.process(p);
+          if (isInspection) {
+            processor.addData2Inspection(p);
+          } else {
+            // 3) 处理（存储/统计/缓存）
+            processor.process(p);
+          }
         }
       }
     });
