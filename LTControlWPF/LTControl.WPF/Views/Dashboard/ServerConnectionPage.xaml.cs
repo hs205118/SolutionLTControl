@@ -291,7 +291,8 @@ namespace LTControl.Views.Dashboard
                 Width = 8, Height = 8,
                 Fill = online ? OnlineGreen : OfflineGray,
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 6, 0)
+                Margin = new Thickness(0, 0, 6, 0),
+                Visibility = online ? Visibility.Visible : Visibility.Collapsed
             };
             ((StackPanel)statusBadge.Child).Children.Add(dot);
             var statusText = new TextBlock
@@ -372,15 +373,23 @@ namespace LTControl.Views.Dashboard
             valueBorder.Child = valueGrid;
             mainStack.Children.Add(valueBorder);
 
-            // 硬件ID
-            var hwBlock = new TextBlock
+            var bluetoothInfoStack = new StackPanel();
+            bluetoothInfoStack.Children.Add(new TextBlock
             {
-                Text = $"ID: {(string.IsNullOrWhiteSpace(device.HardwareId) ? device.BusinessDeviceId : device.HardwareId)}",
+                Text = $"蓝牙名: {device.Name}",
                 FontSize = 11,
                 Foreground = Gray400,
                 TextTrimming = TextTrimming.CharacterEllipsis
-            };
-            mainStack.Children.Add(hwBlock);
+            });
+            bluetoothInfoStack.Children.Add(new TextBlock
+            {
+                Text = $"MAC: {(string.IsNullOrWhiteSpace(device.HardwareId) ? device.BusinessDeviceId : device.HardwareId)}",
+                FontSize = 11,
+                Foreground = Gray400,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(0, 2, 0, 0)
+            });
+            mainStack.Children.Add(bluetoothInfoStack);
 
             cardBorder.Child = mainStack;
             return cardBorder;

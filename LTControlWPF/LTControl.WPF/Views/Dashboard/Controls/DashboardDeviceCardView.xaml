@@ -40,6 +40,11 @@
         <StackPanel>
             <DockPanel Margin="0,0,0,8" LastChildFill="True">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource CardIconButton}" ToolTip="操作"
+                            Click="More_Click" Margin="0,0,4,0">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE712;" FontSize="11"
+                                   Foreground="{StaticResource Gray500}"/>
+                    </Button>
                     <Button Style="{StaticResource CardIconButton}" ToolTip="全屏查看"
                             Click="Expand_Click" Margin="0,0,4,0">
                         <Image Source="/Assets/maxpanel.png" Width="12" Height="12"/>
