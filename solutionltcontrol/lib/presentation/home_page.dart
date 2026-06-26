@@ -43,7 +43,19 @@ class _HomePageState extends State<HomePage> {
     final List<BottomNavigationBarItem> navItems = [];
     final List<_TabKey> keys = [];
 
-    // 1) 远程采集（原数据看板-服务端连接）
+    // 1) 本地采集（原数据看板-本地连接）
+    if (appConfig.getShowLocalMonitorFeatures()) {
+      pages.add(LocalConnectionMonitorTab(multi: multiManager));
+      keys.add(_TabKey.localCollection);
+      navItems.add(
+        BottomNavigationBarItem(
+          icon: const Icon(Icons.bluetooth_connected),
+          label: lang.translate('mb.local_connection'),
+        ),
+      );
+    }
+
+    // 2) 远程采集（原数据看板-服务端连接）
     if (appConfig.getEnableMonitorBoardGroup() &&
         appConfig.getEnableServerMonitorDevices()) {
       pages.add(_RemoteCollectionPage(user: user, config: appConfig));
@@ -56,7 +68,7 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-    // 2) 巡检（仅在登录且启用巡检时展示）  并且不是精简模式
+    // 3) 巡检（仅在登录且启用巡检时展示）  并且不是精简模式
     if (appConfig.getUseLiteMode() != true &&
         appConfig.getShowDataInspectionFeatures()) {
       pages.add(InspectionPage(multi: multiManager));
@@ -69,7 +81,7 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-    // 3) 报表
+    // 4) 报表
     final bool showReport = appConfig.getUseLiteMode()
         ? appConfig.getShowDataCollectionFeatures()
         : appConfig.getShowReportFeatures();
@@ -80,18 +92,6 @@ class _HomePageState extends State<HomePage> {
         BottomNavigationBarItem(
           icon: const Icon(Icons.insert_chart),
           label: lang.translate('report'),
-        ),
-      );
-    }
-
-    // 4) 本地采集（原数据看板-本地连接）
-    if (appConfig.getShowLocalMonitorFeatures()) {
-      pages.add(LocalConnectionMonitorTab(multi: multiManager));
-      keys.add(_TabKey.localCollection);
-      navItems.add(
-        BottomNavigationBarItem(
-          icon: const Icon(Icons.bluetooth_connected),
-          label: lang.translate('mb.local_connection'),
         ),
       );
     }
