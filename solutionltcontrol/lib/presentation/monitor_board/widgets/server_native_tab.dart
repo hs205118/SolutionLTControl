@@ -640,7 +640,7 @@ class _DeviceCard extends StatelessWidget {
         (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
     final measurementStatus = measurement?['Status']?.toString() ?? 'idle';
     return MonitorBoardDataCard(
-      key: ValueKey(_serverDeviceSessionCardKey(device)),
+      key: ValueKey(_serverDeviceCardIdentity(device)),
       id: 'server_${device['DeviceId']}',
       title: device['Name']?.toString() ?? '-',
       subtitle:
@@ -649,6 +649,7 @@ class _DeviceCard extends StatelessWidget {
       data: const [],
       onTap: onTap,
       loadHistory: () => _serverDeviceSelectedSessionData(api, device),
+      historyVersion: _serverDeviceDataVersion(device),
       trailing: PopupMenuButton<String>(
         tooltip: lang.translate('mb_server.device_operations'),
         onSelected: (value) {
@@ -2156,10 +2157,14 @@ String _valueText(dynamic value) {
   return text.isEmpty || text == 'null' ? '-' : text;
 }
 
-String _serverDeviceSessionCardKey(Map<String, dynamic> device) {
+String _serverDeviceCardIdentity(Map<String, dynamic> device) {
   final deviceId = device['DeviceId']?.toString() ?? '';
-  final active =
-      (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
+  return 'server_$deviceId';
+}
+
+String _serverDeviceDataVersion(Map<String, dynamic> device) {
+  final deviceId = device['DeviceId']?.toString() ?? '';
+  final active = (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
   final activeSessionId = active?['SessionId']?.toString();
   if (activeSessionId != null && activeSessionId.isNotEmpty) {
     final packetCount = active?['PacketCount']?.toString() ?? '';
@@ -2191,8 +2196,7 @@ Future<List<ParsedData>> _serverDeviceSelectedSessionData(
   MonitorBoardApi api,
   Map<String, dynamic> device,
 ) async {
-  final active =
-      (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
+  final active = (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
   final activeSessionId = (active?['SessionId'] as num?)?.toInt();
   Map<String, dynamic>? detail;
 
