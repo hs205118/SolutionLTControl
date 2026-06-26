@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
 import '../../../data/datasources/communication/i_comm_manager.dart';
+import '../../scan/widgets/scan_bluetooth_widget.dart';
 import '../inspection_view_model.dart';
 import 'inspection_base_widget.dart';
 import 'inspection_test_point_select_dialog.dart';
@@ -21,35 +22,30 @@ class _InspectionTestPointWidgetState
     extends InspectionBaseWidgetState<InspectionTestPointWidget> {
   String? selectedDevice = "";
 
-  // 若当前未选择或已失效，则自动选择“最新设备”（这里按列表最后一个为最新）
-  String? _preferLatestDeviceId(List<ICommManager> managers) {
-    if (managers.isEmpty) return null;
+  ICommManager? _selectedManager(InspectionViewModel viewModel) {
     final current = selectedDevice;
-    if (current != null &&
-        current.isNotEmpty &&
-        managers.any((m) => m.connectionId == current)) {
-      return current; // 保留用户当前选择
+    if (current != null && current.isNotEmpty) {
+      final manager = viewModel.multi.getManagerByConnectionId(current);
+      if (manager != null &&
+          manager.usage == CommManagerUsage.inspection &&
+          manager.status != CommStatus.disconnectedAfterConnected) {
+        return manager;
+      }
     }
-    return managers.last.connectionId; // 自动选择最新（假定最后一个为最新）
+    return null;
+  }
+
+  bool _hasCollectingPoint(InspectionViewModel viewModel) {
+    return viewModel.currentInspection?.testPoints.any((p) => p.isCollecting) ==
+        true;
   }
 
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<InspectionViewModel>();
     final lang = context.read<DownloadLanguageProvider>();
-    final managers = viewModel.getInspectionSupportDevice();
-    final autoSelectedId = _preferLatestDeviceId(managers);
-    // 若需要，延迟同步到本地状态，避免在 build 中直接 setState
-    if (autoSelectedId != selectedDevice) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        setState(() {
-          selectedDevice = autoSelectedId ?? '';
-          viewModel.currentProcessor.runningSectionProvider
-              .setInspectionConnectionId(selectedDevice);
-        });
-      });
-    }
+    final selectedManager = _selectedManager(viewModel);
+    final connected = selectedManager?.status == CommStatus.connected;
 
     return Column(
       children: [
@@ -67,50 +63,11 @@ class _InspectionTestPointWidgetState
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(
             children: [
-              // 第一行：设备选择下拉框
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      decoration: InputDecoration(
-                        labelText: lang.translate(
-                          'inspection.tp.select_device_label',
-                        ),
-                        labelStyle: const TextStyle(fontSize: 12),
-                        border: const OutlineInputBorder(),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                      ),
-                      items: viewModel
-                          .getInspectionSupportDevice()
-                          .map<DropdownMenuItem<String>>((mgr) {
-                        final String name = mgr.getDeviceName() ??
-                            mgr.getDeviceType().toString();
-                        return DropdownMenuItem<String>(
-                          value: mgr.connectionId,
-                          child: Text(
-                            name,
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                        );
-                      }).toList(),
-                      value:
-                          (autoSelectedId != null && autoSelectedId.isNotEmpty)
-                              ? autoSelectedId
-                              : null,
-                      onChanged: (String? newValue) {
-                        setState(() {
-                          selectedDevice = newValue ?? '';
-                          viewModel.currentProcessor.runningSectionProvider
-                              .setInspectionConnectionId(selectedDevice);
-                        });
-                      },
-                      isExpanded: true,
-                    ),
-                  ),
-                ],
+              _buildInspectionDeviceBar(
+                viewModel,
+                lang,
+                selectedManager,
+                connected,
               ),
               const SizedBox(height: 12),
               // 第二行：操作按钮
@@ -204,6 +161,173 @@ class _InspectionTestPointWidgetState
         ),
       ],
     );
+  }
+
+  Widget _buildInspectionDeviceBar(
+    InspectionViewModel viewModel,
+    DownloadLanguageProvider lang,
+    ICommManager? manager,
+    bool connected,
+  ) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final statusText = manager == null
+        ? lang.translate('mb.local.not_connected')
+        : '${manager.getShowName()} · ${_inspectionCommStatusText(manager.status, lang)}';
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: colorScheme.outline.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            connected ? Icons.bluetooth_connected : Icons.bluetooth_disabled,
+            color: connected ? Colors.green : colorScheme.outline,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              statusText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (manager == null)
+            FilledButton.icon(
+              onPressed: () => _openInspectionConnectPage(viewModel, lang),
+              icon: const Icon(Icons.bluetooth_searching, size: 18),
+              label: Text(lang.translate('mb.local.connect_device')),
+            )
+          else if (connected)
+            OutlinedButton.icon(
+              onPressed: () => _disconnectInspectionDevice(viewModel, manager),
+              icon: const Icon(Icons.link_off, size: 18, color: Colors.red),
+              label: Text(
+                lang.translate('mb.local.disconnect'),
+                style: const TextStyle(color: Colors.red),
+              ),
+            )
+          else
+            OutlinedButton.icon(
+              onPressed: () => _restartInspectionDevice(viewModel, manager),
+              icon: const Icon(Icons.link, size: 18),
+              label: Text(lang.translate('mb.local.reconnect')),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openInspectionConnectPage(
+    InspectionViewModel viewModel,
+    DownloadLanguageProvider lang,
+  ) async {
+    final beforeIds = viewModel.multi
+        .getManagerNotDisconnect()
+        .map((manager) => manager.connectionId)
+        .toSet();
+    final connectedManager = await Navigator.push<ICommManager>(
+      context,
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => _InspectionConnectPage(multi: viewModel.multi),
+      ),
+    );
+    if (!mounted) return;
+    final manager = connectedManager ??
+        viewModel.multi
+            .getManagerNotDisconnect()
+            .cast<ICommManager?>()
+            .firstWhere(
+              (manager) =>
+                  manager != null &&
+                  manager.usage == CommManagerUsage.inspection &&
+                  !beforeIds.contains(manager.connectionId),
+              orElse: () => null,
+            );
+    if (manager == null) return;
+    if (manager.usage != CommManagerUsage.inspection) {
+      _showSnack(lang.translate('inspection.tp.select_inspection_device'));
+      return;
+    }
+    setState(() {
+      selectedDevice = manager.connectionId;
+      viewModel.currentProcessor.runningSectionProvider
+          .setInspectionConnectionId(selectedDevice);
+    });
+    _showSnack(
+      lang.translate('inspection.tp.connected_device').replaceAll(
+            '{name}',
+            manager.getShowName(),
+          ),
+    );
+  }
+
+  Future<void> _disconnectInspectionDevice(
+    InspectionViewModel viewModel,
+    ICommManager manager,
+  ) async {
+    final lang = context.read<DownloadLanguageProvider>();
+    if (_hasCollectingPoint(viewModel) ||
+        manager.recvStatus == CommDataRecvStatus.recving) {
+      _showSnack(lang.translate('inspection.tp.stop_before_disconnect'));
+      return;
+    }
+    try {
+      await viewModel.multi.disconnectManager(manager);
+      if (!mounted) return;
+      setState(() {
+        selectedDevice = '';
+        viewModel.currentProcessor.runningSectionProvider
+            .setInspectionConnectionId('');
+      });
+    } catch (e) {
+      _showSnack('${lang.translate('scan.disconnect_failed_prefix')}$e');
+    }
+  }
+
+  Future<void> _restartInspectionDevice(
+    InspectionViewModel viewModel,
+    ICommManager manager,
+  ) async {
+    final lang = context.read<DownloadLanguageProvider>();
+    try {
+      final ok = await viewModel.multi.restartManager(manager);
+      if (!mounted) return;
+      if (ok) {
+        setState(() {
+          selectedDevice = manager.connectionId;
+          viewModel.currentProcessor.runningSectionProvider
+              .setInspectionConnectionId(selectedDevice);
+        });
+      } else {
+        _showSnack(lang.translate('scan.reconnect_failed'));
+      }
+    } catch (e) {
+      _showSnack('${lang.translate('scan.reconnect_failed')}$e');
+    }
+  }
+
+  void _showSnack(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  String _inspectionCommStatusText(
+    CommStatus status,
+    DownloadLanguageProvider lang,
+  ) {
+    switch (status) {
+      case CommStatus.connected:
+        return lang.translate('status.connected');
+      case CommStatus.disconnectByRemote:
+        return lang.translate('status.disconnected_by_remote');
+      case CommStatus.disconnectedAfterConnected:
+        return lang.translate('status.disconnected');
+    }
   }
 
   // 空状态提示
@@ -689,14 +813,28 @@ class _InspectionTestPointWidgetState
   }
 
   // 开始/停止数据收集
-  void _toggleDataCollection(InspectionViewModel viewModel, int pointIndex) {
+  Future<void> _toggleDataCollection(
+    InspectionViewModel viewModel,
+    int pointIndex,
+  ) async {
     final processor = viewModel.currentProcessor;
     final rsp = processor.runningSectionProvider;
+    final lang = context.read<DownloadLanguageProvider>();
+    final manager = selectedDevice == null || selectedDevice!.isEmpty
+        ? null
+        : viewModel.multi.getManagerByConnectionId(selectedDevice!);
 
-    setState(() {
-      final point = viewModel.currentInspection!.testPoints[pointIndex];
+    if (manager == null ||
+        manager.usage != CommManagerUsage.inspection ||
+        manager.status == CommStatus.disconnectedAfterConnected) {
+      _showSnack(lang.translate('inspection.tp.connect_device_first'));
+      return;
+    }
 
-      if (point.isCollecting) {
+    final point = viewModel.currentInspection!.testPoints[pointIndex];
+
+    if (point.isCollecting) {
+      setState(() {
         point.isCollecting = false;
         viewModel.currentCollectingPointIndex = null;
         // 若没有其它点在采集中，则整体关闭巡检状态
@@ -705,20 +843,39 @@ class _InspectionTestPointWidgetState
         if (!anyCollecting) {
           rsp.setInspectionTestPointUId('', '');
         }
-      } else {
-        if (viewModel.currentCollectingPointIndex != null) {
-          viewModel
-              .currentInspection!
-              .testPoints[viewModel.currentCollectingPointIndex!]
-              .isCollecting = false;
-        }
-
-        point.isCollecting = true;
-        viewModel.currentCollectingPointIndex = pointIndex;
-        rsp.setInspectionTestPointUId(point.uId, selectedDevice);
-
-        //_collectDataFromDevice(viewModel, pointIndex);
+      });
+      if (!_hasCollectingPoint(viewModel)) {
+        await manager.pauseReceivingData();
       }
+      return;
+    }
+
+    try {
+      if (manager.status == CommStatus.disconnectByRemote) {
+        await viewModel.multi.restartManager(manager);
+      }
+      if (manager.recvStatus == CommDataRecvStatus.stopped) {
+        await manager.resumeReceivingData();
+      } else if (manager.recvStatus != CommDataRecvStatus.recving) {
+        await manager.startReceivingData();
+      }
+    } catch (e) {
+      _showSnack('${lang.translate('scan.start_receiving_failed')}$e');
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() {
+      if (viewModel.currentCollectingPointIndex != null) {
+        viewModel
+            .currentInspection!
+            .testPoints[viewModel.currentCollectingPointIndex!]
+            .isCollecting = false;
+      }
+
+      point.isCollecting = true;
+      viewModel.currentCollectingPointIndex = pointIndex;
+      rsp.setInspectionTestPointUId(point.uId, selectedDevice);
     });
   }
 
@@ -1146,5 +1303,33 @@ class _InspectionTestPointWidgetState
         ),
       );
     }
+  }
+}
+
+class _InspectionConnectPage extends StatelessWidget {
+  final MultiCommManager multi;
+
+  const _InspectionConnectPage({required this.multi});
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.read<DownloadLanguageProvider>();
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(lang.translate('inspection.tp.connect_collect_device')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(lang.translate('common.ok')),
+          ),
+        ],
+      ),
+      body: ScanBluetoothWidget(
+        multi: multi,
+        showConnectedDevices: true,
+        managerUsage: CommManagerUsage.inspection,
+        onConnected: (manager) => Navigator.pop(context, manager),
+      ),
+    );
   }
 }

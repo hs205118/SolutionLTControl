@@ -19,6 +19,7 @@ class InspectionViewModel extends ChangeNotifier {
   SimpleDataProcessor get currentProcessor => _processor;
 
   final MultiCommManager _multi;
+  MultiCommManager get multi => _multi;
 
   InspectionInfo? _currentInspection;
   InspectionInfo? get currentInspection => _currentInspection;
@@ -374,7 +375,10 @@ class InspectionViewModel extends ChangeNotifier {
   }
 
   List<ICommManager> getInspectionSupportDevice() {
-    return _multi.getManagerNotDisconnect();
+    return _multi
+        .getManagerNotDisconnect()
+        .where((manager) => manager.usage == CommManagerUsage.inspection)
+        .toList();
   }
 
   // 添加测试点

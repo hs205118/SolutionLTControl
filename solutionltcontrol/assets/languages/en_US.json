@@ -469,6 +469,11 @@
 "page_inspection_inspection_test_point_widget":"inspection_test_point_widget start",
 "inspection.tp.title": "Test Point Data",
 "inspection.tp.select_device_label": "Select source device",
+"inspection.tp.connect_collect_device": "Connect Inspection Device",
+"inspection.tp.connect_device_first": "Please connect an inspection device first",
+"inspection.tp.connected_device": "Connected to {name}",
+"inspection.tp.select_inspection_device": "Please select an inspection collecting device",
+"inspection.tp.stop_before_disconnect": "Please stop current test point collection before disconnecting",
 "inspection.tp.add_point": "Add test point",
 "inspection.tp.import_point": "Import test points",
 "inspection.tp.complete_inspection": "Complete inspection",
@@ -842,7 +847,7 @@
     "sync_log.copy.device_id": "Device ID",
     "sync_log.copy.details": "Details",
     "sync_log.copy.error": "Error",
-    
+
     "account_security": "Account Security",
     "delete_account": "Delete Account",
     "account_security.delete_desc": "Deleting will remove your cloud and local login data",
@@ -935,8 +940,8 @@
     "feature_enable.mb_server_or_local_must_keep": "When Monitor Board is enabled, at least one of Server Devices or Local Devices must be enabled.",
 
     "mb.title": "Data Board",
-    "mb.server_connection": "Server Connection",
-    "mb.local_connection": "Local Connection",
+    "mb.server_connection": "Remote Collection",
+    "mb.local_connection": "Local Collection",
     "mb.no_enabled_features": "No monitor board features are enabled",
 
     "mb.local.connect_device": "Connect Device",

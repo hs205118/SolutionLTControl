@@ -468,6 +468,11 @@
 "page_inspection_inspection_test_point_widget":"inspection_test_point_widget start",
 "inspection.tp.title": "测试点数据",
 "inspection.tp.select_device_label": "选择数据源设备",
+"inspection.tp.connect_collect_device": "连接巡检采集设备",
+"inspection.tp.connect_device_first": "请先连接巡检采集设备",
+"inspection.tp.connected_device": "已连接 {name}",
+"inspection.tp.select_inspection_device": "请选择巡检专用采集设备",
+"inspection.tp.stop_before_disconnect": "请先停止当前测试点采集，再断开设备",
 "inspection.tp.add_point": "添加测试点",
 "inspection.tp.import_point": "导入测试点",
 "inspection.tp.complete_inspection": "完成巡检",
@@ -833,7 +838,7 @@
     "sync_log.copy.device_id": "设备ID",
     "sync_log.copy.details": "详情",
     "sync_log.copy.error": "错误",
-    
+
     "account_security": "账号与安全",
     "delete_account": "删除账号",
     "account_security.delete_desc": "删除账号后会清除账号关联的云端和本地登录数据",
@@ -927,8 +932,8 @@
     "feature_enable.mb_server_or_local_must_keep": "数据看板启用时，服务器设备和本地设备必须至少启用一个。",
 
     "mb.title": "数据看板",
-    "mb.server_connection": "服务端连接",
-    "mb.local_connection": "本地连接",
+    "mb.server_connection": "远程采集",
+    "mb.local_connection": "本地采集",
     "mb.no_enabled_features": "当前未启用数据看板功能",
 
     "mb.local.connect_device": "连接设备",

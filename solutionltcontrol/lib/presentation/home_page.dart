@@ -1,13 +1,12 @@
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
-import 'package:solutionltcontrol/presentation/collection/raw_data_monitor_screen.dart';
+import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/presentation/monitor_board/widgets/local_connection_tab.dart';
+import 'package:solutionltcontrol/presentation/monitor_board/widgets/server_native_tab.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
 import '../config/user_config_provider.dart';
-import 'collection/device_monitor_screen.dart';
-import 'scan/scan_page.dart';
 import 'inspection/inspection_page.dart';
-import 'monitor_board/monitor_board_page.dart';
 import '../config/download_language_provider.dart';
 import 'profile/profile_page.dart';
 import 'report/report_page.dart';
@@ -19,10 +18,10 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-enum _TabKey { scan, collection, inspection, report, monitor, profile }
+enum _TabKey { remoteCollection, localCollection, inspection, report, profile }
 
 class _HomePageState extends State<HomePage> {
-  _TabKey _selectedTab = _TabKey.scan;
+  _TabKey _selectedTab = _TabKey.remoteCollection;
 
   void _onItemTappedKey(_TabKey key) {
     setState(() {
@@ -35,6 +34,7 @@ class _HomePageState extends State<HomePage> {
     final lang = context.watch<DownloadLanguageProvider>();
     final multiManager = context.read<MultiCommManager>();
     final appConfig = context.watch<UserConfigProvider>();
+    final user = context.watch<UserProvider>();
     final topSafeInset = MediaQuery.viewPaddingOf(context).top;
     final topContentGap = topSafeInset > 0 ? 8.0 : 0.0;
 
@@ -43,35 +43,20 @@ class _HomePageState extends State<HomePage> {
     final List<BottomNavigationBarItem> navItems = [];
     final List<_TabKey> keys = [];
 
-    // 1) 扫码
-    if (appConfig.getShowScanFeatures()) {
-      pages.add(ScanPage(multi: multiManager));
-      keys.add(_TabKey.scan);
+    // 1) 远程采集（原数据看板-服务端连接）
+    if (appConfig.getEnableMonitorBoardGroup() &&
+        appConfig.getEnableServerMonitorDevices()) {
+      pages.add(_RemoteCollectionPage(user: user, config: appConfig));
+      keys.add(_TabKey.remoteCollection);
       navItems.add(
         BottomNavigationBarItem(
-          icon: const Icon(Icons.qr_code_scanner),
-          label: lang.translate('scan'),
+          icon: const Icon(Icons.cloud_sync),
+          label: lang.translate('mb.server_connection'),
         ),
       );
     }
 
-    //采集
-    if (appConfig.getShowDataCollectionFeatures()) {
-      if (appConfig.getUseLiteMode() == true) {
-        pages.add(const RawDataMonitorScreen());
-      } else {
-        pages.add(const DeviceMonitorScreen());
-      }
-      keys.add(_TabKey.collection);
-      navItems.add(
-        BottomNavigationBarItem(
-          icon: const Icon(Icons.sensors),
-          label: lang.translate('collection'),
-        ),
-      );
-    }
-
-    // 3) 巡检（仅在登录且启用巡检时展示）  并且不是精简模式
+    // 2) 巡检（仅在登录且启用巡检时展示）  并且不是精简模式
     if (appConfig.getUseLiteMode() != true &&
         appConfig.getShowDataInspectionFeatures()) {
       pages.add(InspectionPage(multi: multiManager));
@@ -84,7 +69,7 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-    // 4) 报表
+    // 3) 报表
     final bool showReport = appConfig.getUseLiteMode()
         ? appConfig.getShowDataCollectionFeatures()
         : appConfig.getShowReportFeatures();
@@ -99,19 +84,19 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-    // 5) 数据看板
-    if (appConfig.getShowMonitorBoardFeatures()) {
-      pages.add(MonitorBoardPage(multi: multiManager));
-      keys.add(_TabKey.monitor);
+    // 4) 本地采集（原数据看板-本地连接）
+    if (appConfig.getShowLocalMonitorFeatures()) {
+      pages.add(LocalConnectionMonitorTab(multi: multiManager));
+      keys.add(_TabKey.localCollection);
       navItems.add(
         BottomNavigationBarItem(
-          icon: const Icon(Icons.monitor_heart),
-          label: lang.translate('mb.title'),
+          icon: const Icon(Icons.bluetooth_connected),
+          label: lang.translate('mb.local_connection'),
         ),
       );
     }
 
-    // 6) 我的
+    // 5) 我的
     pages.add(Center(child: ProfilePage(multi: multiManager)));
     keys.add(_TabKey.profile);
     navItems.add(
@@ -136,7 +121,10 @@ class _HomePageState extends State<HomePage> {
               Divider(
                 height: 1,
                 thickness: 1,
-                color: Theme.of(context).colorScheme.outline.withOpacity(0.16),
+                color: Theme.of(context)
+                    .colorScheme
+                    .outline
+                    .withValues(alpha: 0.16),
               ),
               Expanded(
                 child: IndexedStack(
@@ -158,6 +146,85 @@ class _HomePageState extends State<HomePage> {
               items: navItems,
             )
           : null,
+    );
+  }
+}
+
+class _RemoteCollectionPage extends StatelessWidget {
+  final UserProvider user;
+  final UserConfigProvider config;
+
+  const _RemoteCollectionPage({
+    required this.user,
+    required this.config,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.watch<DownloadLanguageProvider>();
+    if (!user.isLoggedIn) {
+      return _RemoteCollectionNotice(
+        icon: Icons.login,
+        title: lang.translate('not_logged_in'),
+        message: lang.translate('click_to_login'),
+      );
+    }
+    return FutureBuilder<bool>(
+      future: config.getSyncData(),
+      builder: (context, snapshot) {
+        final syncEnabled = snapshot.data == true;
+        if (!syncEnabled) {
+          return _RemoteCollectionNotice(
+            icon: Icons.cloud_off_outlined,
+            title: lang.translate('mb_server.sync_disabled_title'),
+            message: lang.translate('mb_server.sync_disabled_message'),
+          );
+        }
+        return const ServerNativeMonitorTab();
+      },
+    );
+  }
+}
+
+class _RemoteCollectionNotice extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String message;
+
+  const _RemoteCollectionNotice({
+    required this.icon,
+    required this.title,
+    required this.message,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 48,
+              color: Theme.of(context).colorScheme.outline,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -9,6 +9,9 @@ enum CommManagerUsage {
   /// 普通扫描、采集、报告链路使用。
   normalCollection,
 
+  /// 数据巡检专用连接。
+  inspection,
+
   /// 数据看板本地连接专用，不能进入普通 DataPipeline。
   monitorBoardLocal,
 }
