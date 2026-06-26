@@ -1,6 +1,7 @@
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/presentation/collection/lite_collection_page.dart';
 import 'package:solutionltcontrol/presentation/monitor_board/widgets/local_connection_tab.dart';
 import 'package:solutionltcontrol/presentation/monitor_board/widgets/server_native_tab.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
@@ -18,7 +19,14 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-enum _TabKey { remoteCollection, localCollection, inspection, report, profile }
+enum _TabKey {
+  remoteCollection,
+  localCollection,
+  liteCollection,
+  inspection,
+  report,
+  profile,
+}
 
 class _HomePageState extends State<HomePage> {
   _TabKey _selectedTab = _TabKey.remoteCollection;
@@ -56,8 +64,7 @@ class _HomePageState extends State<HomePage> {
     }
 
     // 2) 远程采集（原数据看板-服务端连接）
-    if (appConfig.getEnableMonitorBoardGroup() &&
-        appConfig.getEnableServerMonitorDevices()) {
+    if (appConfig.getShowServerMonitorFeatures()) {
       pages.add(_RemoteCollectionPage(user: user, config: appConfig));
       keys.add(_TabKey.remoteCollection);
       navItems.add(
@@ -68,9 +75,20 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-    // 3) 巡检（仅在登录且启用巡检时展示）  并且不是精简模式
-    if (appConfig.getUseLiteMode() != true &&
-        appConfig.getShowDataInspectionFeatures()) {
+    // 3) 精简采集
+    if (appConfig.getUseLiteMode()) {
+      pages.add(LiteCollectionPage(multi: multiManager));
+      keys.add(_TabKey.liteCollection);
+      navItems.add(
+        BottomNavigationBarItem(
+          icon: const Icon(Icons.speed),
+          label: lang.translate('lite_collection'),
+        ),
+      );
+    }
+
+    // 4) 巡检（仅在登录且启用巡检时展示）
+    if (appConfig.getShowDataInspectionFeatures()) {
       pages.add(InspectionPage(multi: multiManager));
       keys.add(_TabKey.inspection);
       navItems.add(
@@ -81,10 +99,8 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-    // 4) 报表
-    final bool showReport = appConfig.getUseLiteMode()
-        ? appConfig.getShowDataCollectionFeatures()
-        : appConfig.getShowReportFeatures();
+    // 5) 报表
+    final bool showReport = appConfig.getShowReportFeatures();
     if (showReport) {
       pages.add(ReportPage(multi: multiManager));
       keys.add(_TabKey.report);
@@ -96,7 +112,7 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-    // 5) 我的
+    // 6) 我的
     pages.add(Center(child: ProfilePage(multi: multiManager)));
     keys.add(_TabKey.profile);
     navItems.add(

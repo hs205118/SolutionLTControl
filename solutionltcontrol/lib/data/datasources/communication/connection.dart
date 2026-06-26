@@ -33,11 +33,13 @@ class ConnectionData {
   final List<int> bytes;
   final DateTime timestamp;
   String showName = '';
+  String? rawDataCollectionRecordId;
 
   ConnectionData({
     required this.deviceId,
     required this.connectionId,
     required this.bytes,
+    this.rawDataCollectionRecordId,
     DateTime? timestamp,
   }) : timestamp = timestamp ?? DateTime.now();
 }

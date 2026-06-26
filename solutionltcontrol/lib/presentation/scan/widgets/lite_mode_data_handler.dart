@@ -11,14 +11,19 @@ class LiteModeDataHandler extends DeviceDataHandler {
 
   @override
   Future<bool> saveData() async {
-    return await processor.submitRawDataCollectionData(device.connectionId);
+    final recordId = device.activeRawDataCollectionRecordId ??
+        device.getLastConnectionData()?.rawDataCollectionRecordId ??
+        device.connectionId;
+    return await processor.submitRawDataCollectionData(recordId);
   }
 
   @override
   Future<void> deleteUnsavedData() async {
     var vLastPacket = device.getLastConnectionData();
     if (vLastPacket != null) {
-      await processor.deleteRawCollectionData(vLastPacket.connectionId);
+      await processor.deleteRawCollectionData(
+        vLastPacket.rawDataCollectionRecordId ?? vLastPacket.connectionId,
+      );
     }
 
     // 假设 processor 中有或将要添加 deleteRawTestData 方法

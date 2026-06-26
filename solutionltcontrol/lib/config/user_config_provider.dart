@@ -142,7 +142,9 @@ class UserConfigProvider extends UserAwareProvider {
 
     if (_enableMonitorBoardGroup &&
         !_enableServerMonitorDevices &&
-        !_enableLocalMonitorDevices) {
+        !_enableLocalMonitorDevices &&
+        !_enableInspection &&
+        !_useLiteMode) {
       _enableLocalMonitorDevices = true;
       changed = true;
       await saveValue<bool>(
@@ -153,7 +155,8 @@ class UserConfigProvider extends UserAwareProvider {
 
     if (!_enableCollectionInspectionGroup &&
         !_enableMonitorBoardGroup &&
-        !_useLiteMode) {
+        !_useLiteMode &&
+        !_enableInspection) {
       _enableMonitorBoardGroup = true;
       _enableLocalMonitorDevices = true;
       changed = true;
@@ -316,19 +319,17 @@ class UserConfigProvider extends UserAwareProvider {
   }
 
   bool getShowDataCollectionFeatures() {
-    return (_enableCollectionInspectionGroup && _enableDataCollection) ||
-        _useLiteMode;
+    return _useLiteMode;
   }
 
   bool getShowDataInspectionFeatures() {
-    return !_useLiteMode &&
-        _enableCollectionInspectionGroup &&
-        isLogin() &&
-        _enableInspection;
+    return isLogin() && _enableInspection;
   }
 
   bool getShowReportFeatures() {
-    return getShowDataCollectionFeatures() || getShowDataInspectionFeatures();
+    return getShowDataCollectionFeatures() ||
+        getShowDataInspectionFeatures() ||
+        getShowMonitorBoardFeatures();
   }
 
   bool getShowMonitorBoardFeatures() {

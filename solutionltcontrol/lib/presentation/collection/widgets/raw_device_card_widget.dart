@@ -2,94 +2,515 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
+import 'package:solutionltcontrol/data/entity/raw_data_collection_record_entity.dart';
 import 'package:solutionltcontrol/presentation/collection/pages/raw_data_fullscreen_page.dart';
+import 'package:solutionltcontrol/presentation/collection/widgets/collection_shared_widgets.dart';
+import 'package:solutionltcontrol/presentation/monitor_board/widgets/monitor_board_data_card.dart';
+import 'package:solutionltcontrol/presentation/report/widgets/raw_data_record_detail_page.dart';
 import '../raw_data_monitor_view_model.dart';
 
 class RawDeviceCardWidget extends StatelessWidget {
-  final ICommManager device;
+  final LiteCollectionDeviceEntry entry;
   final RawDataMonitorViewModel viewModel;
+  final VoidCallback onConnectDevice;
 
   const RawDeviceCardWidget({
     super.key,
-    required this.device,
+    required this.entry,
+    required this.viewModel,
+    required this.onConnectDevice,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final device = entry.manager;
+    final connected = device?.status == CommStatus.connected;
+    final receiving = device?.recvStatus == CommDataRecvStatus.recving;
+    final hasActiveMeasurement =
+        device?.activeRawDataCollectionRecordId != null;
+    final rawData = viewModel.getRawData(entry.deviceId);
+    final deviceName = device?.getShowName() ?? entry.name;
+
+    return MonitorBoardDataCard(
+      id: 'lite_${entry.deviceId}',
+      title: deviceName,
+      subtitle: null,
+      online: connected && receiving,
+      data: const [],
+      showChart: false,
+      onTap: () => _openReports(context),
+      trailing: PopupMenuButton<String>(
+        tooltip: context
+            .read<DownloadLanguageProvider>()
+            .translate('mb.local.config_operations'),
+        onSelected: (value) {
+          if (value == 'report') _openReports(context);
+          if (value == 'edit') _editConfig(context);
+          if (value == 'delete') _deleteConfig(context);
+        },
+        itemBuilder: (context) => [
+          PopupMenuItem(
+            value: 'report',
+            child: Text(
+              context
+                  .read<DownloadLanguageProvider>()
+                  .translate('mb_server.measurement_reports'),
+            ),
+          ),
+          PopupMenuItem(
+            value: 'edit',
+            child: Text(context
+                .read<DownloadLanguageProvider>()
+                .translate('mb.local.edit_config_menu')),
+          ),
+          PopupMenuItem(
+            value: 'delete',
+            child: Text(context
+                .read<DownloadLanguageProvider>()
+                .translate('mb.local.delete_config_menu')),
+          ),
+        ],
+      ),
+      actions: CollectionDeviceActions(
+        manager: device,
+        connected: connected,
+        receiving: receiving,
+        hasActiveMeasurement: hasActiveMeasurement,
+        resumeLabel: device?.recvStatus == CommDataRecvStatus.stopped &&
+            hasActiveMeasurement,
+        onConnect: device?.status == CommStatus.disconnectByRemote
+            ? () => _startOrResume(context)
+            : onConnectDevice,
+        onDisconnect: () => viewModel.disconnectDevice(entry),
+        onStartOrResume: () => _startOrResume(context),
+        onStop: () => viewModel.pauseReceiving(entry),
+        onFinish: () => _finishReceiving(context),
+      ),
+      content: _RawDataEditor(
+        rawData: rawData,
+        onFullscreen: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => RawDataFullscreenPage(
+                viewModel: viewModel,
+                deviceId: entry.deviceId,
+                deviceName: deviceName,
+              ),
+            ),
+          );
+        },
+      ),
+      footer: _formatBluetoothFooter(
+        name: device?.getDeviceName() ?? deviceName,
+        mac: entry.deviceId,
+      ),
+    );
+  }
+
+  Future<void> _startOrResume(BuildContext context) async {
+    if (!entry.config.nameConfigured) {
+      final nameSet = await _promptSetDeviceName(context);
+      if (!nameSet) return;
+    }
+    await viewModel.startOrResumeReceiving(entry);
+  }
+
+  Future<bool> _promptSetDeviceName(BuildContext context) async {
+    final lang = context.read<DownloadLanguageProvider>();
+    final controller = TextEditingController(text: entry.name);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(lang.translate('mb.local.set_device_name')),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: controller,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: lang.translate('mb.local.device_name'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SelectableText(
+                'MAC: ${entry.deviceId}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(lang.translate('common.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: Text(lang.translate('common.confirm')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!context.mounted) return false;
+    if (name == null) return false;
+    if (name.trim().isEmpty) {
+      _snack(context, lang.translate('mb.local.enter_device_name'));
+      return false;
+    }
+    await viewModel.renameDevice(entry, name);
+    return true;
+  }
+
+  Future<void> _finishReceiving(BuildContext context) async {
+    final lang = context.read<DownloadLanguageProvider>();
+    final controller = TextEditingController(
+      text: '${entry.name}-${_formatDateTime(DateTime.now())}',
+    );
+    final action = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('保存测量报告'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: '报告名称'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'discard'),
+            child: const Text('放弃保存'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'cancel'),
+            child: const Text('稍后处理'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, 'save'),
+            child: Text(lang.translate('common.save')),
+          ),
+        ],
+      ),
+    );
+    final reportName = controller.text.trim();
+    controller.dispose();
+    if (!context.mounted) return;
+
+    if (action == 'discard') {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('确认放弃保存'),
+          content: const Text('确认不保存将丢失这次测量的数据。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(lang.translate('common.cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('确认放弃'),
+            ),
+          ],
+        ),
+      );
+      if (!context.mounted) return;
+      if (confirm == true) {
+        await viewModel.discardReceiving(entry);
+      }
+      return;
+    }
+    if (action != 'save') return;
+    if (reportName.isEmpty) {
+      _snack(context, '请输入报告名称');
+      await _finishReceiving(context);
+      return;
+    }
+    await viewModel.finishReceiving(entry, reportName);
+    if (!context.mounted) return;
+    _snack(context, '测量报告已保存');
+  }
+
+  Future<void> _openReports(BuildContext context) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => LiteRawDataReportsPage(
+          entry: entry,
+          viewModel: viewModel,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editConfig(BuildContext context) async {
+    final lang = context.read<DownloadLanguageProvider>();
+    final controller = TextEditingController(text: entry.name);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(lang.translate('mb.local.edit_config')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: lang.translate('mb.local.device_name'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(lang.translate('common.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: Text(lang.translate('common.confirm')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null) return;
+    await viewModel.renameDevice(entry, name);
+  }
+
+  Future<void> _deleteConfig(BuildContext context) async {
+    final lang = context.read<DownloadLanguageProvider>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(lang.translate('mb.local.delete_config_title')),
+        content: Text(lang
+            .translate('mb.local.delete_config_content')
+            .replaceAll('{name}', entry.name)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(lang.translate('common.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(lang.translate('common.delete')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await viewModel.deleteDeviceConfig(entry);
+    }
+  }
+}
+
+String _formatBluetoothFooter({required String? name, required String mac}) {
+  final btName = (name ?? '').trim();
+  final parts = <String>[
+    if (btName.isNotEmpty) btName,
+    if (mac.trim().isNotEmpty) 'MAC: ${mac.trim()}',
+  ];
+  return parts.join('  ');
+}
+
+String _formatDateTime(DateTime value) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${value.year}-${two(value.month)}-${two(value.day)} '
+      '${two(value.hour)}:${two(value.minute)}:${two(value.second)}';
+}
+
+void _snack(BuildContext context, String text) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+}
+
+class LiteRawDataReportsPage extends StatefulWidget {
+  final LiteCollectionDeviceEntry entry;
+  final RawDataMonitorViewModel viewModel;
+
+  const LiteRawDataReportsPage({
+    super.key,
+    required this.entry,
     required this.viewModel,
   });
+
+  @override
+  State<LiteRawDataReportsPage> createState() => _LiteRawDataReportsPageState();
+}
+
+class _LiteRawDataReportsPageState extends State<LiteRawDataReportsPage> {
+  late Future<List<RawDataCollectionRecordEntity>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.viewModel.loadDeviceRecords(widget.entry);
+  }
+
+  void _reload() {
+    setState(() {
+      _future = widget.viewModel.loadDeviceRecords(widget.entry);
+    });
+  }
+
+  Future<void> _openRecord(RawDataCollectionRecordEntity record) async {
+    await widget.viewModel.loadRecordPackets(record);
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RawDataRecordDetailPage(
+          record: record,
+          onDelete: () async {
+            await widget.viewModel.deleteRecord(record.uid);
+            if (!mounted) return;
+            Navigator.of(context).pop();
+          },
+          onExport: () {},
+          onShare: () {},
+        ),
+      ),
+    );
+    _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.watch<DownloadLanguageProvider>();
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.entry.name),
+        actions: [
+          IconButton(onPressed: _reload, icon: const Icon(Icons.refresh)),
+        ],
+      ),
+      body: FutureBuilder<List<RawDataCollectionRecordEntity>>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final records = snapshot.data ?? const [];
+          if (records.isEmpty) {
+            return Center(
+              child: Text(lang.translate('mb_server.no_measurement_reports')),
+            );
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(12),
+            itemCount: records.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final record = records[index];
+              return Card(
+                child: ListTile(
+                  leading: const Icon(Icons.description_outlined),
+                  title: Text(record.showName ?? record.uid),
+                  subtitle: Text(
+                    record.createDateTime?.toString().substring(0, 19) ?? '',
+                  ),
+                  onTap: () => _openRecord(record),
+                  trailing: PopupMenuButton<String>(
+                    onSelected: (value) {
+                      if (value == 'open') _openRecord(record);
+                      if (value == 'delete') {
+                        widget.viewModel.deleteRecord(record.uid).then((_) {
+                          if (mounted) _reload();
+                        });
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'open',
+                        child: Text(lang.translate('common.view_detail')),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(lang.translate('report.delete')),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _RawDataEditor extends StatefulWidget {
+  final String rawData;
+  final VoidCallback onFullscreen;
+
+  const _RawDataEditor({
+    required this.rawData,
+    required this.onFullscreen,
+  });
+
+  @override
+  State<_RawDataEditor> createState() => _RawDataEditorState();
+}
+
+class _RawDataEditorState extends State<_RawDataEditor> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.rawData);
+  }
+
+  @override
+  void didUpdateWidget(covariant _RawDataEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.rawData == widget.rawData) return;
+    _controller.text = widget.rawData;
+    _controller.selection = TextSelection.collapsed(
+      offset: _controller.text.length,
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isCollapsed = viewModel.isCardCollapsed(device.connectionId);
-    final rawData = viewModel.getRawData(device.connectionId);
-    final lang = context.read<DownloadLanguageProvider>();
-    return Card(
-      elevation: 2,
-      margin: const EdgeInsets.only(bottom: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: InkWell(
-        onTap: () => viewModel.toggleCard(device.connectionId),
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.developer_board, color: scheme.primary),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      device.getShowName(),
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.fullscreen),
-                    tooltip: lang.translate('table.fullscreen'),
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => RawDataFullscreenPage(
-                              // 将 ViewModel 和 deviceId 传递给全屏页面
-                              viewModel: viewModel,
-                              deviceId: device.connectionId,
-                              deviceName: device.getShowName()),
-                        ),
-                      );
-                    },
-                  ),
-                  Icon(isCollapsed
-                      ? Icons.keyboard_arrow_down
-                      : Icons.keyboard_arrow_up),
-                ],
-              ),
-              if (!isCollapsed) ...[
-                const Divider(height: 24),
-                Container(
-                  height: 150,
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: scheme.outline.withValues(alpha: 0.2)),
-                  ),
-                  child: SingleChildScrollView(
-                    reverse: true, // 自动滚动到底部
-                    child: SizedBox(
-                      width: double.infinity, // <-- 新增：强制宽度撑满父容器
-                      child: SelectableText(
-                        rawData,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontFamily: 'monospace', // 使用等宽字体更易读
-                        ),
-                      ),
-                    ),
-                  ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: SizedBox(
+        height: 180,
+        child: GestureDetector(
+          onDoubleTap: widget.onFullscreen,
+          child: TextField(
+            controller: _controller,
+            readOnly: true,
+            expands: true,
+            minLines: null,
+            maxLines: null,
+            textAlignVertical: TextAlignVertical.top,
+            style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.3),
+              contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide(
+                  color: scheme.outline.withValues(alpha: 0.2),
                 ),
-              ],
-            ],
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide(
+                  color: scheme.outline.withValues(alpha: 0.2),
+                ),
+              ),
+            ),
           ),
         ),
       ),

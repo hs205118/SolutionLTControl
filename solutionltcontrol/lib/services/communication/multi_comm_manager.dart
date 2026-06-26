@@ -44,6 +44,7 @@ class MultiCommManager extends ChangeNotifier {
     _managers.add(manager);
     bool bSuccess = await _startOne(manager, false);
     if (bSuccess) {
+      notifyListeners();
       return true;
     }
     //如果启动失败，不仅要移除，还要清理连接
@@ -58,6 +59,22 @@ class MultiCommManager extends ChangeNotifier {
     return false;
   }
 
+  Future<bool> removeManager(ICommManager manager) async {
+    try {
+      await manager.disconnect();
+    } catch (e) {
+      Log.e('移除连接时断开设备失败', error: e);
+    }
+    final connSub = _connSubs.remove(manager);
+    if (connSub != null) {
+      await connSub.cancel();
+      _subs.remove(connSub);
+    }
+    final removed = _managers.remove(manager);
+    if (removed) notifyListeners();
+    return removed;
+  }
+
   // 移除并断开一个 manager,完全断开,但是状态修改为disconnectedAfterConnected
   //这个连接不能被再次连接，只能重新add一个新的连接
   //只用于_managers中去维系UI还可以显示这一次连接过的设备
@@ -65,6 +82,7 @@ class MultiCommManager extends ChangeNotifier {
     await manager.disconnect();
     //不修改状态，等底层抛出断开的消息 (但是如果被远程断开了再去主动断开就会导致收不到消息)
     manager.status = CommStatus.disconnectedAfterConnected;
+    notifyListeners();
     return true;
   }
 
@@ -74,6 +92,7 @@ class MultiCommManager extends ChangeNotifier {
     //如果是主动去停止连接，数据其实还是在接收，只是接收后直接丢弃了
     //所以只用修改状态
     manager.recvStatus = CommDataRecvStatus.stopped;
+    notifyListeners();
     return true;
   }
 
@@ -87,6 +106,7 @@ class MultiCommManager extends ChangeNotifier {
     if (await _startOne(manager, true)) {
       //等底层抛出连接成功的消息
       //manager.status = CommStatus.connected;
+      notifyListeners();
       return true;
     } else {
       return false;

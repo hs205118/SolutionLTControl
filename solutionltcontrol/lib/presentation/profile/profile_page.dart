@@ -20,9 +20,6 @@ import '../../config/theme_provider.dart';
 import '../../config/download_base_pack.dart';
 import '../../config/download_config_provider.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
-import '../device/device_registry_page.dart';
-import '../payment/activation_payment_page.dart';
-import '../dashboard/dashboard_webview_page.dart';
 
 /// “我的”页面 - 应用程序的主要设置和用户信息中心。
 /// 这是一个 StatefulWidget，因为它需要管理一些内部状态，例如连续点击次数。
@@ -195,18 +192,16 @@ class _ProfilePageState extends State<ProfilePage> {
             userConfigProvider,
           ),
           const Divider(),
-          if (!userConfigProvider.getUseLiteMode()) ...[
-            // 配置文件更新设置。
-            _buildSettingSectionConfigUpdate(
-              configProvider,
-              languageProvider,
-              userConfigProvider,
-            ),
-            const Divider(),
-            // 配置设置入口。
-            _buildSettingSectionConfigSetting(languageProvider),
-            const Divider(),
-          ],
+          // 配置文件更新设置。
+          _buildSettingSectionConfigUpdate(
+            configProvider,
+            languageProvider,
+            userConfigProvider,
+          ),
+          const Divider(),
+          // 配置设置入口。
+          _buildSettingSectionConfigSetting(languageProvider),
+          const Divider(),
 
           _buildSettingSectionFeatureEnableSettings(languageProvider),
           const Divider(),
