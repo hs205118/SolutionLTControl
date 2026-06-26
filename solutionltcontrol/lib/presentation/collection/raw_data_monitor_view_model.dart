@@ -176,11 +176,13 @@ class RawDataMonitorViewModel extends ChangeNotifier {
   }
 
   Future<void> deleteDeviceConfig(LiteCollectionDeviceEntry entry) async {
+    final device = entry.manager;
+    if (device?.status == CommStatus.connected) return;
+
     final records = await _loadDeviceRecords(entry.deviceId);
     for (final record in records) {
       await _dataProcessor.deleteRawCollectionData(record.uid);
     }
-    final device = entry.manager;
     _rawDataBuffers.remove(entry.deviceId);
     _collapsedCardIds.remove(entry.deviceId);
     _configs.removeWhere((config) => config.deviceId == entry.deviceId);
@@ -200,6 +202,7 @@ class RawDataMonitorViewModel extends ChangeNotifier {
   Future<void> disconnectDevice(LiteCollectionDeviceEntry entry) async {
     final device = entry.manager;
     if (device == null) return;
+    if (device.recvStatus == CommDataRecvStatus.recving) return;
     await _dataProcessor.multiCommManager.disconnectManager(device);
     if (!_disposed) notifyListeners();
   }
@@ -215,10 +218,11 @@ class RawDataMonitorViewModel extends ChangeNotifier {
     if (device.status == CommStatus.disconnectedAfterConnected) {
       return;
     }
-    if (device.recvStatus == CommDataRecvStatus.stopped) {
+    if (device.recvStatus == CommDataRecvStatus.stopped &&
+        device.activeRawDataCollectionRecordId?.isNotEmpty == true) {
       await device.resumeReceivingData();
     } else {
-      device.activeRawDataCollectionRecordId ??= _newRecordId(entry.deviceId);
+      device.activeRawDataCollectionRecordId = _newRecordId(entry.deviceId);
       device.dataCollectionHaveSaved = false;
       _rawDataBuffers[entry.deviceId] = StringBuffer();
       await device.startReceivingData();
@@ -356,13 +360,18 @@ class RawDataMonitorViewModel extends ChangeNotifier {
           orElse: () => null,
         );
     if (existing != null) {
-      if (existing.name.trim().isEmpty) {
-        existing.name = manager.getShowName();
-        existing.nameConfigured = false;
-        if (persist) unawaited(_saveConfigs());
-        return true;
+      final existingName = existing.name.trim();
+      if (existingName.isNotEmpty) {
+        if (manager is GenericCommManager) {
+          manager.showName = existing.name;
+        }
+        return false;
       }
-      return false;
+
+      existing.name = manager.getShowName();
+      existing.nameConfigured = false;
+      if (persist) unawaited(_saveConfigs());
+      return true;
     }
     _configs.add(
       LiteCollectionDeviceConfig(

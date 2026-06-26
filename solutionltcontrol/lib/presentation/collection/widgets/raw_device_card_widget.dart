@@ -63,12 +63,14 @@ class RawDeviceCardWidget extends StatelessWidget {
                 .read<DownloadLanguageProvider>()
                 .translate('mb.local.edit_config_menu')),
           ),
-          PopupMenuItem(
-            value: 'delete',
-            child: Text(context
-                .read<DownloadLanguageProvider>()
-                .translate('mb.local.delete_config_menu')),
-          ),
+          // 蓝牙已连接时不允许删除配置，需先断开蓝牙
+          if (!connected)
+            PopupMenuItem(
+              value: 'delete',
+              child: Text(context
+                  .read<DownloadLanguageProvider>()
+                  .translate('mb.local.delete_config_menu')),
+            ),
         ],
       ),
       actions: CollectionDeviceActions(
@@ -81,10 +83,12 @@ class RawDeviceCardWidget extends StatelessWidget {
         onConnect: device?.status == CommStatus.disconnectByRemote
             ? () => _startOrResume(context)
             : onConnectDevice,
-        onDisconnect: () => viewModel.disconnectDevice(entry),
+        onDisconnect:
+            receiving ? null : () => viewModel.disconnectDevice(entry),
         onStartOrResume: () => _startOrResume(context),
         onStop: () => viewModel.pauseReceiving(entry),
         onFinish: () => _finishReceiving(context),
+        showDisconnectedStatusIcon: false,
       ),
       content: _RawDataEditor(
         rawData: rawData,
@@ -306,11 +310,12 @@ class RawDeviceCardWidget extends StatelessWidget {
 
 String _formatBluetoothFooter({required String? name, required String mac}) {
   final btName = (name ?? '').trim();
+  final address = mac.trim();
   final parts = <String>[
-    if (btName.isNotEmpty) btName,
-    if (mac.trim().isNotEmpty) 'MAC: ${mac.trim()}',
+    if (btName.isNotEmpty) '蓝牙名: $btName',
+    if (address.isNotEmpty) 'MAC: $address',
   ];
-  return parts.join('  ');
+  return parts.join('\n');
 }
 
 String _formatDateTime(DateTime value) {

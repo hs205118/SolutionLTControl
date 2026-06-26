@@ -1183,6 +1183,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
                           onResume: () => _resumeConfig(config),
                           onStop: () => _stopConfig(config),
                           onFinish: () => _finishConfig(config),
+                          onReports: () => _openConfig(config),
                           onEdit: () => _editConfig(config),
                           onDelete: () => _deleteConfig(config),
                           globalSyncEnabled: _globalSyncEnabled,
@@ -2138,6 +2139,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
   final VoidCallback onResume;
   final VoidCallback onStop;
   final VoidCallback onFinish;
+  final VoidCallback onReports;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final bool globalSyncEnabled;
@@ -2151,6 +2153,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
     required this.onResume,
     required this.onStop,
     required this.onFinish,
+    required this.onReports,
     required this.onEdit,
     required this.onDelete,
     required this.globalSyncEnabled,
@@ -2172,10 +2175,15 @@ class _LocalRelayConfigCard extends StatelessWidget {
       trailing: PopupMenuButton<String>(
         tooltip: lang.translate('mb.local.config_operations'),
         onSelected: (value) {
+          if (value == 'report') onReports();
           if (value == 'edit') onEdit();
           if (value == 'delete') onDelete();
         },
         itemBuilder: (context) => [
+          PopupMenuItem(
+            value: 'report',
+            child: Text(lang.translate('mb_server.measurement_reports')),
+          ),
           PopupMenuItem(
             value: 'edit',
             child: Text(lang.translate('mb.local.edit_config_menu')),
@@ -3017,10 +3025,10 @@ String _formatBluetoothFooter({required String? name, required String? mac}) {
   final btName = (name ?? '').trim();
   final address = (mac ?? '').trim();
   final parts = <String>[
-    if (btName.isNotEmpty) btName,
+    if (btName.isNotEmpty) '蓝牙名: $btName',
     if (address.isNotEmpty) 'MAC: $address',
   ];
-  return parts.join('  ');
+  return parts.join('\n');
 }
 
 bool _hasActiveMeasurement(_LocalRelayConfig config, ICommManager? manager) {
