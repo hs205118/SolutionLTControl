@@ -42,6 +42,13 @@
 "inspection": "Inspection",
 "report": "Report",
 "profile": "Profile",
+"lite_collection": "Lite Collection",
+"lite_collection.connect_device": "Connect Lite Collection Device",
+"lite_collection.connect_hint": "Connect a device, then start receiving to show raw data here.",
+"lite_collection.action.start": "Start",
+"lite_collection.action.continue": "Continue",
+"lite_collection.action.stop": "Stop",
+"lite_collection.action.finish": "Finish",
 
 "page_profile_page":"page_profile_page start",
 "logged_in_user": "Logged in",
@@ -932,6 +939,10 @@
     "feature_enable.server_devices_desc": "When disabled, server device tabs will be hidden. Server content is only shown after login.",
     "feature_enable.local_devices": "Local Devices",
     "feature_enable.local_devices_desc": "When disabled, local connection tab will be hidden.",
+    "feature_enable.local_collection_desc": "When disabled, Local Collection and its reports will be hidden.",
+    "feature_enable.remote_collection_desc": "When disabled, Remote Collection and its reports will be hidden.",
+    "feature_enable.lite_collection_desc": "When disabled, Lite Collection and its reports will be hidden.",
+    "feature_enable.inspection_collection_desc": "When disabled, Inspection Collection and its reports will be hidden. Login is required to show inspection.",
     "feature_enable.lite_mode_desc": "Enabling will auto-disable Collection & Inspection. When disabled, at least one of Collection & Inspection, Monitor Board, or Lite Mode must remain enabled.",
     "feature_enable.inspection_in_progress_cannot_close": "Inspection in progress, cannot close Collection & Inspection.",
     "feature_enable.must_keep_one_enabled": "At least one of Collection & Inspection, Monitor Board, or Lite Mode must remain enabled.",
@@ -1120,6 +1131,9 @@
 
     "mb_server_web.please_login_first": "Please login in Profile to view server monitor board",
     "mb_server_web.open_server_board": "Open Server Monitor Board",
+
+    "scan.connection_source": "Connection Source",
+    "scan.finish_in_source_before_disconnect": "This device is receiving data in {source}. Please finish there before disconnecting.",
 
     "scan_network.please_enter_ip_port": "Please enter IP address and port",
     "scan_network.port_must_be_number": "Port number must be numeric",

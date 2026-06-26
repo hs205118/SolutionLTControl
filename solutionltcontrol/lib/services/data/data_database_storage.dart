@@ -32,13 +32,12 @@ class DatabaseDataStorage implements BaseDataStorage {
   @override
   Future<bool> saveRawData(
       ConnectionData data, UserProvider userProvider) async {
-    //因为connectionId也是唯一的，所以直接用这个Id来做raw_data_collection_record_entity的UID
+    final recordId = data.rawDataCollectionRecordId ?? data.connectionId;
     await _lock.synchronized(() async {
-      if (!_listRawDataCollectionRecordUId.contains(data.connectionId)) {
+      if (!_listRawDataCollectionRecordUId.contains(recordId)) {
         //没有记录，则添加一条记录
-        String strRecordUId = data.connectionId;
         RawDataCollectionRecordEntity curRecord = RawDataCollectionRecordEntity(
-            uid: strRecordUId,
+            uid: recordId,
             userCode: userProvider.userCode,
             version: 0,
             //刚新建
@@ -47,14 +46,14 @@ class DatabaseDataStorage implements BaseDataStorage {
         if (await _db.insertRawDataCollectionRecord(curRecord) <= 0) {
           return false;
         }
-        _listRawDataCollectionRecordUId.add(strRecordUId);
+        _listRawDataCollectionRecordUId.add(recordId);
       }
     });
 
     //存在记录，则添加一条数据到数据库
     RawDataCollectionPacketEntity curPacket = RawDataCollectionPacketEntity(
       version: 0,
-      rawDataCollectionRecordUId: data.connectionId,
+      rawDataCollectionRecordUId: recordId,
       rawData: Uint8List.fromList(data.bytes),
     );
     //异步方式

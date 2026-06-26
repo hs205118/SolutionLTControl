@@ -196,27 +196,40 @@ class _InspectionTestPointWidgetState
             ),
           ),
           const SizedBox(width: 8),
-          if (manager == null)
-            FilledButton.icon(
-              onPressed: () => _openInspectionConnectPage(viewModel, lang),
-              icon: const Icon(Icons.bluetooth_searching, size: 18),
-              label: Text(lang.translate('mb.local.connect_device')),
-            )
-          else if (connected)
-            OutlinedButton.icon(
-              onPressed: () => _disconnectInspectionDevice(viewModel, manager),
-              icon: const Icon(Icons.link_off, size: 18, color: Colors.red),
-              label: Text(
-                lang.translate('mb.local.disconnect'),
-                style: const TextStyle(color: Colors.red),
-              ),
-            )
-          else
-            OutlinedButton.icon(
-              onPressed: () => _restartInspectionDevice(viewModel, manager),
-              icon: const Icon(Icons.link, size: 18),
-              label: Text(lang.translate('mb.local.reconnect')),
+          Flexible(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.end,
+              children: [
+                if (manager == null)
+                  FilledButton.icon(
+                    onPressed: () =>
+                        _openInspectionConnectPage(viewModel, lang),
+                    icon: const Icon(Icons.bluetooth_searching, size: 18),
+                    label: Text(lang.translate('mb.local.connect_device')),
+                  )
+                else if (connected)
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        _disconnectInspectionDevice(viewModel, manager),
+                    icon:
+                        const Icon(Icons.link_off, size: 18, color: Colors.red),
+                    label: Text(
+                      lang.translate('mb.local.disconnect'),
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                  )
+                else
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        _restartInspectionDevice(viewModel, manager),
+                    icon: const Icon(Icons.link, size: 18),
+                    label: Text(lang.translate('mb.local.reconnect')),
+                  ),
+              ],
             ),
+          ),
         ],
       ),
     );
@@ -273,7 +286,7 @@ class _InspectionTestPointWidgetState
   ) async {
     final lang = context.read<DownloadLanguageProvider>();
     if (_hasCollectingPoint(viewModel) ||
-        manager.recvStatus == CommDataRecvStatus.recving) {
+        manager.recvStatus != CommDataRecvStatus.waitStart) {
       _showSnack(lang.translate('inspection.tp.stop_before_disconnect'));
       return;
     }

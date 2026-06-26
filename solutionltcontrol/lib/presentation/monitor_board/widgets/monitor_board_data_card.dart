@@ -37,6 +37,7 @@ class MonitorBoardDataCard extends StatefulWidget {
   final Widget? actions;
   final Widget? trailing;
   final Widget? statusBanner;
+  final Widget? content;
   final String? footer;
   final VoidCallback? onTap;
   final Future<List<ParsedData>> Function()? loadHistory;
@@ -54,6 +55,7 @@ class MonitorBoardDataCard extends StatefulWidget {
     this.actions,
     this.trailing,
     this.statusBanner,
+    this.content,
     this.footer,
     this.onTap,
     this.loadHistory,
@@ -219,6 +221,8 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
                       children: [
                         Text(
                           widget.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleLarge?.copyWith(
                             color: scheme.onSurface,
                             fontWeight: FontWeight.bold,
@@ -281,7 +285,9 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
                     ),
                   ),
                 ],
-                if (group == null)
+                if (widget.content != null)
+                  widget.content!
+                else if (group == null)
                   Padding(
                     padding: const EdgeInsets.all(24),
                     child: Center(

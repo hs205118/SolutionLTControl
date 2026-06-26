@@ -16,6 +16,7 @@ import 'package:solutionltcontrol/core/utils/share_utils.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
+import 'package:solutionltcontrol/presentation/collection/widgets/collection_shared_widgets.dart';
 import 'package:solutionltcontrol/presentation/scan/widgets/scan_bluetooth_widget.dart';
 import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
@@ -678,80 +679,47 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     final globalSyncEnabled = await userConfigProvider.getSyncData();
     if (!mounted) return false;
     final nameCtrl = TextEditingController(text: config.name);
-    var syncToServer = globalSyncEnabled && config.syncToServer;
-    String? conflictError;
 
-    final result = await showDialog<_SetDeviceNameResult>(
+    final name = await showDialog<String>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(lang.translate('mb.local.set_device_name')),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: InputDecoration(
-                      labelText: lang.translate('mb.local.device_name')),
-                  autofocus: true,
-                ),
-                if (config.connectionMac != null) ...[
-                  const SizedBox(height: 8),
-                  SelectableText(
-                    _formatDeviceIdMacText(lang, config.connectionMac!),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: syncToServer,
-                  title: Text(lang.translate('mb.local.sync_to_server')),
-                  subtitle: Text(!user.isLoggedIn
-                      ? lang.translate('mb.local.sync_need_login')
-                      : globalSyncEnabled
-                          ? lang.translate('mb.local.sync_desc')
-                          : '请先在个人中心启用数据同步'),
-                  onChanged: user.isLoggedIn && globalSyncEnabled
-                      ? (value) => setDialogState(() {
-                            syncToServer = value;
-                            conflictError = null;
-                          })
-                      : null,
-                ),
-                if (conflictError != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      conflictError!,
-                      style: const TextStyle(color: Colors.red, fontSize: 12),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(lang.translate('common.cancel')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(
-                context,
-                _SetDeviceNameResult(
-                  name: nameCtrl.text.trim(),
-                  syncToServer: syncToServer,
-                ),
+      builder: (context) => AlertDialog(
+        title: Text(lang.translate('mb.local.set_device_name')),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: InputDecoration(
+                    labelText: lang.translate('mb.local.device_name')),
+                autofocus: true,
               ),
-              child: Text(lang.translate('common.confirm')),
-            ),
-          ],
+              if (config.connectionMac != null) ...[
+                const SizedBox(height: 8),
+                SelectableText(
+                  _formatDeviceIdMacText(lang, config.connectionMac!),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(lang.translate('common.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, nameCtrl.text.trim()),
+            child: Text(lang.translate('common.confirm')),
+          ),
+        ],
       ),
     );
-    if (result == null) return false;
+    nameCtrl.dispose();
+    if (name == null) return false;
 
-    final name = result.name;
     if (name.isEmpty) {
       _snack(lang.translate('mb.local.enter_device_name'));
       return false;
@@ -759,8 +727,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
 
     config.name = name;
     config.nameConfigured = true;
-    config.syncToServer =
-        user.isLoggedIn && globalSyncEnabled && result.syncToServer;
+    config.syncToServer = user.isLoggedIn && globalSyncEnabled;
 
     // 如果开启了同步，只同步设备信息；数据需要设备激活后才会上传。
     if (config.syncToServer) {
@@ -787,66 +754,56 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     final globalSyncEnabled = await userConfigProvider.getSyncData();
     if (!mounted) return;
     final nameCtrl = TextEditingController(text: config.name);
-    var syncToServer = globalSyncEnabled && config.syncToServer;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(lang.translate('mb.local.edit_config')),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: InputDecoration(
-                    labelText: lang.translate('mb.local.config_name')),
-              ),
-              const SizedBox(height: 8),
-              SelectableText(lang
-                  .translate('mb.local.unique_id')
-                  .replaceAll('{id}', config.id)),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: syncToServer,
-                title: Text(lang.translate('mb.local.sync_to_server')),
-                subtitle: Text(!user.isLoggedIn
-                    ? lang.translate('mb.local.sync_need_login_edit')
-                    : globalSyncEnabled
-                        ? lang.translate('mb.local.sync_desc')
-                        : '请先在个人中心启用数据同步'),
-                onChanged: user.isLoggedIn && globalSyncEnabled
-                    ? (value) => setDialogState(() => syncToServer = value)
-                    : null,
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(lang.translate('common.cancel')),
+      builder: (context) => AlertDialog(
+        title: Text(lang.translate('mb.local.edit_config')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: InputDecoration(
+                  labelText: lang.translate('mb.local.config_name')),
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(lang.translate('common.save')),
-            ),
+            const SizedBox(height: 8),
+            SelectableText(lang
+                .translate('mb.local.unique_id')
+                .replaceAll('{id}', config.id)),
           ],
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(lang.translate('common.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(lang.translate('common.save')),
+          ),
+        ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true) {
+      nameCtrl.dispose();
+      return;
+    }
 
     final name = nameCtrl.text.trim();
+    nameCtrl.dispose();
     if (name.isEmpty) {
       _snack(lang.translate('mb.local.enter_config_name'));
       return;
     }
-    if (syncToServer) {
+    final shouldSync = user.isLoggedIn && globalSyncEnabled;
+    if (shouldSync) {
       final oldName = config.name;
       final oldSyncToServer = config.syncToServer;
       config.name = name;
-      // 用户在编辑弹窗里可能是“刚刚打开同步开关”。先把配置状态同步到内存，
+      // 个人中心启用同步时，先把配置状态同步到内存，
       // 否则 _syncLocalDeviceInfoIfNeeded 会因 syncToServer=false 直接早退。
-      config.syncToServer = user.isLoggedIn && globalSyncEnabled;
+      config.syncToServer = true;
       final synced =
           await _syncLocalDeviceInfoIfNeeded(config, name: name, force: true);
       if (synced) {
@@ -862,8 +819,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     }
     setState(() {
       config.name = name;
-      config.syncToServer =
-          user.isLoggedIn && globalSyncEnabled && syncToServer;
+      config.syncToServer = shouldSync;
     });
     await _saveConfigs();
   }
@@ -1048,6 +1004,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     });
     await _saveConfigs();
     await _promptSaveMeasurement(config);
+    if (manager != null) {
+      manager.recvStatus = CommDataRecvStatus.waitStart;
+    }
   }
 
   Future<void> _promptSaveMeasurement(_LocalRelayConfig config) async {
@@ -1191,50 +1150,24 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
 
   @override
   Widget build(BuildContext context) {
-    final user = context.watch<UserProvider>();
+    context.watch<UserProvider>();
     context.watch<UserConfigProvider>();
     _observeGlobalSyncState();
-    final lang = context.watch<DownloadLanguageProvider>();
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              FilledButton.icon(
-                onPressed: _connectNewDevice,
-                icon: const Icon(Icons.bluetooth_searching),
-                label: Text(lang.translate('mb.local.connect_device')),
-              ),
-              OutlinedButton.icon(
-                onPressed: _loadConfigs,
-                icon: const Icon(Icons.refresh),
-                label: Text(lang.translate('refresh')),
-              ),
-              Text(
-                user.isLoggedIn
-                    ? lang.translate('mb.local.logged_in_can_sync')
-                    : lang.translate('mb.local.not_logged_in_local_only'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+        if (!_loading && _configs.isNotEmpty)
+          CollectionConnectEntry(
+            hasConfigs: true,
+            onConnect: _connectNewDevice,
           ),
-        ),
         Expanded(
           child: _loading
               ? const Center(child: CircularProgressIndicator())
               : _configs.isEmpty
-                  ? ListView(children: [
-                      SizedBox(
-                        height: 220,
-                        child: Center(
-                            child: Text(lang
-                                .translate('mb.local.no_config_create_first'))),
-                      )
-                    ])
+                  ? CollectionConnectEntry(
+                      hasConfigs: false,
+                      onConnect: _connectNewDevice,
+                    )
                   : ListView.separated(
                       padding: const EdgeInsets.all(12),
                       itemCount: _configs.length,
@@ -1398,6 +1331,9 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
       });
     }
     await _promptSaveMeasurement();
+    if (manager != null) {
+      manager.recvStatus = CommDataRecvStatus.waitStart;
+    }
   }
 
   Future<void> _promptSaveMeasurement() async {
@@ -1680,8 +1616,6 @@ class _ConnectedDeviceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final lang = context.read<DownloadLanguageProvider>();
     final connected = manager?.status == CommStatus.connected;
-    final disconnectedByRemote =
-        manager?.status == CommStatus.disconnectByRemote;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -1713,53 +1647,23 @@ class _ConnectedDeviceCard extends StatelessWidget {
                           '${lang.translate('mb.local.connection_status')}: ${_commStatusText(manager?.status, lang)}'),
                       Text(
                           '${lang.translate('mb.local.recv_status')}: ${_recvStatusText(manager?.recvStatus, lang)}'),
-                      if (manager != null)
-                        Text(lang
-                            .translate('mb.local.connection_id')
-                            .replaceAll('{id}', manager!.connectionId)),
                     ],
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                if (connected)
-                  OutlinedButton.icon(
-                    onPressed: onDisconnect,
-                    icon: const Icon(Icons.link_off, color: Colors.red),
-                    label: Text(lang.translate('mb.local.disconnect'),
-                        style: const TextStyle(color: Colors.red)),
-                  )
-                else if (disconnectedByRemote)
-                  OutlinedButton.icon(
-                    onPressed: onResume,
-                    icon: const Icon(Icons.link),
-                    label: Text(lang.translate('mb.local.reconnect')),
-                  ),
-                if (connected) ...[
-                  const SizedBox(width: 8),
-                  if (manager?.recvStatus == CommDataRecvStatus.recving)
-                    OutlinedButton.icon(
-                      onPressed: onPause,
-                      icon: const Icon(Icons.pause),
-                      label: Text(lang.translate('mb.local.pause_receiving')),
-                    )
-                  else
-                    OutlinedButton.icon(
-                      onPressed: onResume,
-                      icon: const Icon(Icons.play_arrow),
-                      label: Text(lang.translate('mb.local.start_receiving')),
-                    ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    onPressed: onFinish,
-                    icon: const Icon(Icons.stop_circle_outlined),
-                    label: Text(lang.translate('mb.local.finish_receiving')),
-                  ),
-                ],
-              ],
+            CollectionDeviceActions(
+              manager: manager,
+              connected: connected,
+              receiving: manager?.recvStatus == CommDataRecvStatus.recving,
+              hasActiveMeasurement: connected,
+              resumeLabel: manager?.recvStatus == CommDataRecvStatus.stopped,
+              onConnect: onResume,
+              onDisconnect: onDisconnect,
+              onStartOrResume: onResume,
+              onStop: onPause,
+              onFinish: onFinish,
             ),
           ],
         ),
@@ -2259,10 +2163,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
     return MonitorBoardDataCard(
       id: 'local_${config.id}',
       title: config.name,
-      subtitle: lang.translate('mb.local.collect_device').replaceAll(
-            '{name}',
-            manager?.getShowName() ?? config.connectionName ?? '-',
-          ),
+      subtitle: null,
       online: online,
       data: _localConfigParsedData(config),
       stats: _localConfigStats(config),
@@ -2288,58 +2189,25 @@ class _LocalRelayConfigCard extends StatelessWidget {
       statusBanner: config.syncToServer
           ? _buildSyncIndicator(config, lang, globalSyncEnabled)
           : null,
-      actions: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (manager != null) _buildBtStatusIcon(manager!, lang),
-          if (manager == null)
-            FilledButton.icon(
-              onPressed: onConnect,
-              icon: const Icon(Icons.bluetooth_searching),
-              label: Text(lang.translate('mb.local.connect_device')),
-            )
-          else if (online)
-            OutlinedButton.icon(
-              onPressed: onDisconnect,
-              icon: const Icon(Icons.link_off, color: Colors.red),
-              label: Text(
-                lang.translate('mb.local.disconnect'),
-                style: const TextStyle(color: Colors.red),
-              ),
-            )
-          else
-            OutlinedButton.icon(
-              onPressed: onResume,
-              icon: const Icon(Icons.link),
-              label: Text(lang.translate('mb.local.reconnect')),
-            ),
-          if (manager != null)
-            if (!config.localReceiving)
-              OutlinedButton.icon(
-                onPressed: onResume,
-                icon: const Icon(Icons.play_arrow),
-                label: Text(config.measurementStatus == 'paused'
-                    ? lang.translate('mb.local.resume_receiving')
-                    : lang.translate('mb.local.start_receiving')),
-              )
-            else
-              OutlinedButton.icon(
-                onPressed: onStop,
-                icon: const Icon(Icons.pause),
-                label: Text(lang.translate('mb.local.pause_receiving')),
-              ),
-          if (manager != null && _hasActiveMeasurement(config, manager))
-            OutlinedButton.icon(
-              onPressed: onFinish,
-              icon: const Icon(Icons.stop_circle_outlined),
-              label: Text(lang.translate('mb.local.finish_receiving')),
-            ),
-        ],
+      actions: CollectionDeviceActions(
+        manager: manager,
+        connected: online,
+        receiving: config.localReceiving,
+        hasActiveMeasurement:
+            manager != null && _hasActiveMeasurement(config, manager),
+        resumeLabel: config.measurementStatus == 'paused',
+        onConnect: manager == null ? onConnect : onResume,
+        onDisconnect: onDisconnect,
+        onStartOrResume: onResume,
+        onStop: onStop,
+        onFinish: onFinish,
       ),
-      footer:
-          lang.translate('mb.local.unique_id').replaceAll('{id}', config.id),
+      footer: _formatBluetoothFooter(
+        name: manager?.getDeviceName() ??
+            manager?.getShowName() ??
+            config.connectionName,
+        mac: manager?.getDeviceId() ?? config.connectionMac ?? config.id,
+      ),
     );
   }
 
@@ -2483,41 +2351,6 @@ class _LocalRelayConfigCard extends StatelessWidget {
             style: const TextStyle(color: Colors.green, fontSize: 12),
           ),
         ],
-      ),
-    );
-  }
-
-  /// 构建蓝牙连接状态图标（需求3：显眼图标）
-  Widget _buildBtStatusIcon(
-      ICommManager manager, DownloadLanguageProvider lang) {
-    final status = manager.status;
-    Color color;
-    IconData icon;
-    switch (status) {
-      case CommStatus.connected:
-        color = Colors.green;
-        icon = Icons.bluetooth_connected;
-        break;
-      case CommStatus.disconnectByRemote:
-        color = Colors.red;
-        icon = Icons.bluetooth_disabled;
-        break;
-      case CommStatus.disconnectedAfterConnected:
-        color = Colors.orange;
-        icon = Icons.bluetooth_disabled;
-        break;
-    }
-    return Tooltip(
-      message:
-          '${lang.translate('mb.local.bluetooth')}: ${_commStatusText(status, lang)}',
-      child: Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.15),
-          shape: BoxShape.circle,
-          border: Border.all(color: color, width: 2),
-        ),
-        child: Icon(icon, color: color, size: 20),
       ),
     );
   }
@@ -2799,16 +2632,6 @@ class _LocalRelayConfig {
         'activeReportId': activeReportId,
         'activeStartedAt': activeStartedAt?.toIso8601String(),
       };
-}
-
-class _SetDeviceNameResult {
-  final String name;
-  final bool syncToServer;
-
-  const _SetDeviceNameResult({
-    required this.name,
-    required this.syncToServer,
-  });
 }
 
 class _MetricItem {
@@ -3188,6 +3011,16 @@ String _formatDeviceIdMacText(DownloadLanguageProvider lang, String mac) {
       .replaceAll('{mac}', mac)
       .replaceAll('{id}', mac)
       .replaceAll('{device_id}', mac);
+}
+
+String _formatBluetoothFooter({required String? name, required String? mac}) {
+  final btName = (name ?? '').trim();
+  final address = (mac ?? '').trim();
+  final parts = <String>[
+    if (btName.isNotEmpty) btName,
+    if (address.isNotEmpty) 'MAC: $address',
+  ];
+  return parts.join('  ');
 }
 
 bool _hasActiveMeasurement(_LocalRelayConfig config, ICommManager? manager) {

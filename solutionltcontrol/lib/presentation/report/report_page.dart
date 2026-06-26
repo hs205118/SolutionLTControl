@@ -4,7 +4,6 @@ import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/presentation/report/widgets/raw_data_report_widget.dart';
 
-import 'widgets/data_collection_widget.dart';
 import 'widgets/data_inspection_widget.dart';
 import 'widgets/monitor_board_report_widget.dart';
 
@@ -26,30 +25,23 @@ class _ReportPageState extends State<ReportPage>
     final lang = context.watch<DownloadLanguageProvider>();
     UserConfigProvider userConfigProvider = context.watch<UserConfigProvider>();
 
-    if (userConfigProvider.getUseLiteMode()) {
-      if (!userConfigProvider.getShowDataCollectionFeatures()) {
-        return Scaffold(
-          body: Center(
-              child: Text(lang.translate('report.enable_collection_hint'))),
-        );
-      }
-      // 精简模式下不显示巡检功能
-      return const Scaffold(body: RawDataReportWidget());
-    }
-
     final tabs = <Tab>[];
     final pages = <Widget>[];
 
     if (userConfigProvider.getShowDataCollectionFeatures()) {
-      tabs.add(Tab(text: lang.translate('report.tab.data_collection')));
-      pages.add(const DataCollectionWidget());
+      tabs.add(Tab(text: lang.translate('lite_collection')));
+      pages.add(const RawDataReportWidget());
     }
     if (userConfigProvider.getShowDataInspectionFeatures()) {
-      tabs.add(Tab(text: lang.translate('report.tab.data_inspection')));
+      tabs.add(Tab(text: lang.translate('inspection')));
       pages.add(const DataInspectionWidget());
     }
-    if (userConfigProvider.getShowMonitorBoardFeatures()) {
-      tabs.add(const Tab(text: '看板'));
+    if (userConfigProvider.getShowLocalMonitorFeatures()) {
+      tabs.add(Tab(text: lang.translate('mb.local_connection')));
+      pages.add(const MonitorBoardReportWidget());
+    }
+    if (userConfigProvider.getShowServerMonitorFeatures()) {
+      tabs.add(Tab(text: lang.translate('mb.server_connection')));
       pages.add(const MonitorBoardReportWidget());
     }
 

@@ -346,6 +346,20 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
                                               ),
                                             ),
                                           ),
+                                        Padding(
+                                          padding:
+                                              const EdgeInsets.only(top: 4),
+                                          child: Text(
+                                            '${lang.translate('scan.connection_source')}: ${_getUsageDisplayName(device.usage, lang)}',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: device.usage ==
+                                                      widget.managerUsage
+                                                  ? Colors.blueGrey
+                                                  : Colors.deepPurple,
+                                            ),
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),
@@ -471,6 +485,14 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   Widget _buildDeviceActions(ICommManager device, bool isThisDeviceOperating) {
     final hasOtherOperation = hasActiveOperation && !isThisDeviceOperating;
 
+    if (device.usage != widget.managerUsage) {
+      return _buildForeignDeviceActions(
+        device,
+        isThisDeviceOperating,
+        hasOtherOperation,
+      );
+    }
+
     // 根据设备状态显示不同的按钮组合
     if (device.status == CommStatus.connected) {
       return _buildConnectedDeviceActions(
@@ -589,6 +611,34 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       ),
     ];
 
+    return _buildResponsiveButtonLayout(buttons);
+  }
+
+  Widget _buildForeignDeviceActions(
+    ICommManager device,
+    bool isThisDeviceOperating,
+    bool hasOtherOperation,
+  ) {
+    final lang = context.read<DownloadLanguageProvider>();
+    final buttons = <Widget>[
+      if (device.status == CommStatus.disconnectByRemote)
+        _buildCompactButton(
+          onPressed: hasOtherOperation ? null : () => _reconnectDevice(device),
+          backgroundColor: Colors.blue,
+          icon: Icons.refresh,
+          label: lang.translate('common.reconnect'),
+          isLoading: isThisDeviceOperating,
+        ),
+      if (device.status != CommStatus.disconnectedAfterConnected)
+        _buildCompactButton(
+          onPressed:
+              hasOtherOperation ? null : () => _showDisconnectDialog(device),
+          backgroundColor: Colors.red,
+          icon: Icons.link_off,
+          label: lang.translate('scan.disconnect'),
+          isLoading: isThisDeviceOperating,
+        ),
+    ];
     return _buildResponsiveButtonLayout(buttons);
   }
 
@@ -796,7 +846,9 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     final token = device;
     final lang = context.read<DownloadLanguageProvider>();
     final userConfigProvider = context.read<UserConfigProvider>();
-    final handler = _createDataHandler(device, processor, userConfigProvider);
+    final handler = device.usage == CommManagerUsage.normalCollection
+        ? _createDataHandler(device, processor, userConfigProvider)
+        : null;
 
     if (!acquireOperationLock(
       '${lang.translate('op.disconnecting_with_name')} ${_getDeviceDisplayName(device)}',
@@ -809,7 +861,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       await widget.multi.disconnectManager(device);
 
       //如果没有去保存数据
-      if (device.dataCollectionHaveSaved == false) {
+      if (handler != null && device.dataCollectionHaveSaved == false) {
         //直接执行删除
         // 使用 handler 删除未保存的数据，无需关心模式
         await handler.deleteUnsavedData();
@@ -829,6 +881,16 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   void _showDisconnectDialog(ICommManager device) {
     final lang = context.read<DownloadLanguageProvider>();
     final processor = context.read<SimpleDataProcessor>();
+    if (device.usage != widget.managerUsage &&
+        device.recvStatus != CommDataRecvStatus.waitStart) {
+      showMessage(
+        lang.translate('scan.finish_in_source_before_disconnect').replaceAll(
+              '{source}',
+              _getUsageDisplayName(device.usage, lang),
+            ),
+      );
+      return;
+    }
     // 如果正在接收数据，并且没有保存过（如果保存过因为采集的保存对象已经位1不需要重复保存），需要提示保存
     if (device.dataCollectionHaveSaved == false &&
         (device.recvStatus == CommDataRecvStatus.recving ||
@@ -969,24 +1031,18 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   void refreshConnectedDevices() {
     debugPrint('[$runtimeType] refreshConnectedDevices 开始');
     try {
-      final connectedList = widget.multi
-          .getManager(
-            deviceType,
-            CommStatus.connected,
-          )
-          .where((manager) => manager.usage == widget.managerUsage);
-      final disconnectedByRemoteList = widget.multi
-          .getManager(
-            deviceType,
-            CommStatus.disconnectByRemote,
-          )
-          .where((manager) => manager.usage == widget.managerUsage);
-      final disconnectedAfterConnectedList = widget.multi
-          .getManager(
-            deviceType,
-            CommStatus.disconnectedAfterConnected,
-          )
-          .where((manager) => manager.usage == widget.managerUsage);
+      final connectedList = widget.multi.getManager(
+        deviceType,
+        CommStatus.connected,
+      );
+      final disconnectedByRemoteList = widget.multi.getManager(
+        deviceType,
+        CommStatus.disconnectByRemote,
+      );
+      final disconnectedAfterConnectedList = widget.multi.getManager(
+        deviceType,
+        CommStatus.disconnectedAfterConnected,
+      );
 
       setState(() {
         connectedDevices = [
@@ -1048,7 +1104,6 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   }
 
   String _getDeviceDisplayName(ICommManager manager) {
-    final lang = context.read<DownloadLanguageProvider>();
     final config = context.read<DownloadConfigProvider>();
     try {
       var vDeviceCode = manager.getConfigDeviceCode();
@@ -1060,10 +1115,24 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
           return vFindConfig.deviceName;
         }
       }
-      return lang.translate('common.unknown_device');
+      return manager.getShowName();
     } catch (e) {
       debugPrint('[$runtimeType] Error getting device name: $e');
-      return lang.translate('common.unknown_device');
+      return manager.getShowName();
+    }
+  }
+
+  String _getUsageDisplayName(
+    CommManagerUsage usage,
+    DownloadLanguageProvider lang,
+  ) {
+    switch (usage) {
+      case CommManagerUsage.monitorBoardLocal:
+        return lang.translate('mb.local_connection');
+      case CommManagerUsage.inspection:
+        return lang.translate('inspection');
+      case CommManagerUsage.normalCollection:
+        return lang.translate('lite_collection');
     }
   }
 

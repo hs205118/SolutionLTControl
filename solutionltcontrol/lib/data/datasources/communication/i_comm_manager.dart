@@ -117,6 +117,9 @@ abstract class ICommManager {
 
   ///数据采集是否已经保存了
   bool dataCollectionHaveSaved = false;
+
+  /// 精简采集当前测量对应的原始数据记录ID。
+  String? activeRawDataCollectionRecordId;
 }
 
 mixin CommStatusMixin on ICommManager {

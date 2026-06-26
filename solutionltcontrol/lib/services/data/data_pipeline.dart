@@ -53,6 +53,8 @@ class DataPipeline {
       cd.showName = vCurMgr.getShowName();
 
       if (userConfigProvider.getUseLiteMode()) {
+        cd.rawDataCollectionRecordId =
+            vCurMgr.activeRawDataCollectionRecordId ?? cd.connectionId;
         vCurMgr.setLastConnectionData(cd);
 
         // 精简模式：直接将原始 ConnectionData 交给 processor 的新通道处理
