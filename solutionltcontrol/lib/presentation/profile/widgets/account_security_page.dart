@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
@@ -24,6 +26,84 @@ class AccountSecurityPage extends StatefulWidget {
 class _AccountSecurityPageState extends State<AccountSecurityPage> {
   bool _isDeleting = false;
 
+  Future<bool> _confirmDeleteAccount(DownloadLanguageProvider lang) async {
+    final code = (Random().nextInt(900) + 100).toString();
+    final controller = TextEditingController();
+    var inputMatches = false;
+
+    final result = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (context, setDialogState) => AlertDialog(
+              title:
+                  Text(lang.translate('account_security.delete_confirm_title')),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(lang
+                      .translate('account_security.delete_confirm_content')),
+                  const SizedBox(height: 16),
+                  Text(
+                    lang.translate(
+                        'account_security.delete_confirm_code_prompt'),
+                  ),
+                  const SizedBox(height: 8),
+                  SelectableText(
+                    code,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0,
+                        ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: controller,
+                    autofocus: true,
+                    maxLength: 3,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: InputDecoration(
+                      labelText: lang.translate(
+                        'account_security.delete_confirm_code_label',
+                      ),
+                      hintText: lang.translate(
+                        'account_security.delete_confirm_code_hint',
+                      ),
+                      counterText: '',
+                    ),
+                    onChanged: (value) {
+                      setDialogState(() {
+                        inputMatches = value == code;
+                      });
+                    },
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: Text(lang.translate('common.cancel')),
+                ),
+                ElevatedButton(
+                  onPressed: inputMatches
+                      ? () => Navigator.of(dialogContext).pop(true)
+                      : null,
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                  child: Text(
+                    lang.translate('account_security.delete_confirm_btn'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ) ??
+        false;
+
+    controller.dispose();
+    return result;
+  }
+
   /// 发起删除账号流程：
   /// 1. 弹出确认对话框
   /// 2. 调用服务端删除API
@@ -33,29 +113,7 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
     final lang = context.read<DownloadLanguageProvider>();
     final userProvider = context.read<UserProvider>();
 
-    final bool confirmed = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title:
-                Text(lang.translate('account_security.delete_confirm_title')),
-            content: Text(
-              lang.translate('account_security.delete_confirm_content'),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: Text(lang.translate('common.cancel')),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                child:
-                    Text(lang.translate('account_security.delete_confirm_btn')),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final bool confirmed = await _confirmDeleteAccount(lang);
 
     if (!confirmed || _isDeleting) {
       return;

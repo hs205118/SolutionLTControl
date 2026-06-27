@@ -17,6 +17,7 @@ from flask import (
     jsonify, send_file, current_app, session,
 )
 from flask_login import login_user, logout_user, login_required, current_user
+from account_lifecycle import move_user_scoped_string_data
 from extensions import db
 from models.user import User, Role, UserRole, Menu, RoleMenu
 from models.config import Language, SettingConfig, SystemConfig
@@ -348,18 +349,31 @@ def api_user_list():
     per_page = request.args.get('per_page', 20, type=int)
     keyword = request.args.get('keyword', '').strip()
 
-    query = User.query.filter_by(is_deleted=False)
+    include_deleted = request.args.get('include_deleted', '1') != '0'
+    query = User.query
+    if not include_deleted:
+        query = query.filter_by(is_deleted=False)
     if keyword:
         query = query.filter(
-            db.or_(User.login_name.contains(keyword), User.real_name.contains(keyword))
+            db.or_(
+                User.login_name.contains(keyword),
+                User.original_login_name.contains(keyword),
+                User.real_name.contains(keyword),
+            )
         )
     pagination = query.order_by(User.id.desc()).paginate(page=page, per_page=per_page, error_out=False)
     items = []
     for u in pagination.items:
         items.append({
-            'id': u.id, 'login_name': u.login_name, 'real_name': u.real_name,
+            'id': u.id,
+            'login_name': u.display_login_name,
+            'internal_login_name': u.login_name,
+            'original_login_name': u.original_login_name or '',
+            'real_name': u.real_name,
             'email': u.email, 'status': u.status, 'status_name': u.status_name,
             'is_admin': u.is_admin,
+            'is_deleted': u.is_deleted,
+            'deleted_at': u.deleted_at.strftime('%Y-%m-%d %H:%M') if u.deleted_at else '',
             'create_date_time': u.create_date_time.strftime('%Y-%m-%d %H:%M') if u.create_date_time else '',
         })
     return jsonify(flag=True, data=items, total=pagination.total, pages=pagination.pages)
@@ -378,7 +392,7 @@ def api_user_add():
     if not all([login_name, real_name, email, password]):
         return jsonify(flag=False, msg='所有字段都必须填写')
 
-    if User.query.filter_by(login_name=login_name).first():
+    if User.query.filter_by(login_name=login_name, is_deleted=False).first():
         return jsonify(flag=False, msg='用户名已存在')
 
     user = User(login_name=login_name, real_name=real_name, email=email,
@@ -428,10 +442,47 @@ def api_user_disable(user_id):
 @login_required
 def api_user_enable(user_id):
     user = User.query.get_or_404(user_id)
+    if user.is_deleted:
+        return jsonify(flag=False, msg='账号已删除，请先执行恢复')
     user.status = 2
     user.update_date_time = datetime.now(timezone.utc)
     db.session.commit()
     return jsonify(flag=True, msg='已启用')
+
+
+@admin_bp.route('/api/admin/users/<int:user_id>/restore', methods=['POST'])
+@login_required
+def api_user_restore(user_id):
+    user = User.query.get_or_404(user_id)
+    if not user.is_deleted:
+        return jsonify(flag=False, msg='账号未删除，无需恢复')
+
+    now = datetime.now(timezone.utc)
+    restore_login_name = user.original_login_name or user.login_name
+    conflict = User.query.filter(
+        User.id != user.id,
+        User.login_name == restore_login_name,
+    ).first()
+    if conflict:
+        return jsonify(
+            flag=False,
+            msg=f'无法还原原账号：账号名 [{restore_login_name}] 已被其他账号占用',
+        )
+
+    deleted_login_name = user.login_name
+    restored_login_name = user.restore_login_name(now)
+    move_user_scoped_string_data(deleted_login_name, restored_login_name, now)
+
+    roles = UserRole.query.filter_by(user_id=user.id).all()
+    if roles:
+        for role in roles:
+            role.is_deleted = False
+            role.update_date_time = now
+    else:
+        db.session.add(UserRole(user_id=user.id, role_id=2))
+
+    db.session.commit()
+    return jsonify(flag=True, msg='账号已恢复')
 
 
 @admin_bp.route('/api/admin/users/all', methods=['GET'])

@@ -172,6 +172,127 @@ class TestAuthToken:
         assert not r.get_json()['Success']
 
 
+class TestAccountDeletion:
+    """Soft-delete account lifecycle."""
+
+    def test_deleted_account_token_invalid_and_same_code_can_register(self, client, app):
+        from extensions import db
+        from models.data import DataCollectionRecord
+        from models.user import User
+
+        code, token = register_and_login(client, pwd='OldPass1234!')
+        with app.app_context():
+            db.session.add(DataCollectionRecord(
+                uid=f'{code}-record',
+                user_code=code,
+                show_name='old data',
+            ))
+            db.session.commit()
+
+        deleted = client.post(
+            '/api/user/deleteAccount',
+            headers={'Authorization': f'Bearer {token}'},
+        )
+        assert deleted.status_code == 200
+        assert deleted.get_json()['Success']
+
+        auth = client.get('/api/auth/authToken', headers={'Authorization': f'Bearer {token}'})
+        assert not auth.get_json()['Success']
+
+        old_login = client.post('/api/auth/login', json={
+            'UserCode': code,
+            'UserPwd': 'OldPass1234!',
+        })
+        assert not old_login.get_json()['Success']
+
+        registered_again = client.post('/api/auth/register', json={
+            'UserCode': code,
+            'UserName': f'New {code}',
+            'Email': f'{code}.new@test.com',
+            'UserPwd': 'NewPass1234!',
+        })
+        assert registered_again.get_json()['Success'], registered_again.get_json()
+
+        with app.app_context():
+            users = User.query.filter(
+                db.or_(User.original_login_name == code, User.login_name == code)
+            ).order_by(User.id).all()
+            assert len(users) == 2
+            deleted_user = next(u for u in users if u.is_deleted)
+            active_user = next(u for u in users if not u.is_deleted)
+            assert deleted_user.login_name != active_user.login_name
+            record = DataCollectionRecord.query.filter_by(uid=f'{code}-record').first()
+            assert record is not None
+            assert record.user_code == deleted_user.login_name
+            assert record.user_code != active_user.login_name
+            assert record.is_deleted is False
+
+    def test_admin_restore_deleted_account_and_conflict_message(self, client, app):
+        from extensions import db
+        from models.data import DataCollectionRecord
+        from models.user import User
+
+        code, token = register_and_login(client, pwd='RestorePass1234!')
+        with app.app_context():
+            db.session.add(DataCollectionRecord(
+                uid=f'{code}-restore-record',
+                user_code=code,
+                show_name='restore data',
+            ))
+            db.session.commit()
+
+        deleted = client.post(
+            '/api/user/deleteAccount',
+            headers={'Authorization': f'Bearer {token}'},
+        )
+        assert deleted.get_json()['Success']
+
+        admin_login = client.post('/login', data={
+            'login_name': 'admin',
+            'password': 'admin123',
+        })
+        assert admin_login.status_code in (302, 200)
+
+        with app.app_context():
+            deleted_user = User.query.filter_by(original_login_name=code, is_deleted=True).first()
+            deleted_user_id = deleted_user.id
+
+        restored = client.post(f'/api/admin/users/{deleted_user_id}/restore')
+        assert restored.get_json()['flag'], restored.get_json()
+
+        login = client.post('/api/auth/login', json={
+            'UserCode': code,
+            'UserPwd': 'RestorePass1234!',
+        })
+        assert login.get_json()['Success']
+        with app.app_context():
+            record = DataCollectionRecord.query.filter_by(uid=f'{code}-restore-record').first()
+            assert record.user_code == code
+
+        token2 = login.get_json()['Token']
+        deleted_again = client.post(
+            '/api/user/deleteAccount',
+            headers={'Authorization': f'Bearer {token2}'},
+        )
+        assert deleted_again.get_json()['Success']
+        reregister = client.post('/api/auth/register', json={
+            'UserCode': code,
+            'UserName': f'Conflict {code}',
+            'Email': f'{code}.conflict@test.com',
+            'UserPwd': 'Conflict1234!',
+        })
+        assert reregister.get_json()['Success']
+
+        with app.app_context():
+            deleted_user = User.query.filter_by(original_login_name=code, is_deleted=True).first()
+            deleted_user_id = deleted_user.id
+
+        conflict = client.post(f'/api/admin/users/{deleted_user_id}/restore')
+        data = conflict.get_json()
+        assert data['flag'] is False
+        assert '无法还原原账号' in data['msg']
+
+
 class TestAdminUser:
     """Seeded admin user should be accessible."""
 

@@ -18,6 +18,7 @@
                 <th data-zh="邮箱" data-en="Email">邮箱</th>
                 <th data-zh="状态" data-en="Status">状态</th>
                 <th data-zh="创建时间" data-en="Created">创建时间</th>
+                <th data-zh="删除时间" data-en="Deleted">删除时间</th>
                 <th data-zh="操作" data-en="Actions">操作</th>
             </tr></thead>
             <tbody id="userTableBody"></tbody>
@@ -93,22 +94,25 @@ function loadUsers(page) {
             const statusMap = {
                 2: {zh:'已激活', en:'Active', cls:'badge-active'},
                 3: {zh:'已禁用', en:'Disabled', cls:'badge-disabled'},
-                1: {zh:'未激活', en:'Inactive', cls:'badge-inactive'}
+                1: {zh:'未激活', en:'Inactive', cls:'badge-inactive'},
+                deleted: {zh:'已删除', en:'Deleted', cls:'badge-inactive'}
             };
-            const s = statusMap[u.status] || statusMap[1];
+            const s = u.is_deleted ? statusMap.deleted : (statusMap[u.status] || statusMap[1]);
             const statusBadge = `<span class="badge ${s.cls}" data-zh="${s.zh}" data-en="${s.en}">${s[lang]}</span>`;
             const disableLabel = lang==='en' ? 'Disable' : '禁用';
             const enableLabel = lang==='en' ? 'Enable' : '启用';
-            tbody.innerHTML += `<tr>
-                <td>${u.id}</td><td>${u.login_name}</td><td>${u.real_name}</td><td>${u.email}</td>
-                <td>${statusBadge}</td><td>${u.create_date_time}</td>
-                <td>
-                    <button class="btn btn-outline-primary btn-sm" onclick="showEditModal(${u.id})"><i class="bi bi-pencil"></i></button>
+            const restoreLabel = lang==='en' ? 'Restore' : '恢复';
+            const actions = u.is_deleted
+                ? `<button class="btn btn-outline-success btn-sm" onclick="restoreUser(${u.id})"><i class="bi bi-arrow-counterclockwise"></i> <span data-zh="恢复" data-en="Restore">${restoreLabel}</span></button>`
+                : `<button class="btn btn-outline-primary btn-sm" onclick="showEditModal(${u.id})"><i class="bi bi-pencil"></i></button>
                     ${u.status!==3 ?
                         `<button class="btn btn-outline-danger btn-sm" onclick="toggleUser(${u.id},'disable')"><i class="bi bi-x-circle"></i> <span data-zh="禁用" data-en="Disable">${disableLabel}</span></button>` :
                         `<button class="btn btn-outline-success btn-sm" onclick="toggleUser(${u.id},'enable')"><i class="bi bi-check-circle"></i> <span data-zh="启用" data-en="Enable">${enableLabel}</span></button>`
-                    }
-                </td></tr>`;
+                    }`;
+            tbody.innerHTML += `<tr>
+                <td>${u.id}</td><td>${u.login_name}</td><td>${u.real_name}</td><td>${u.email}</td>
+                <td>${statusBadge}</td><td>${u.create_date_time}</td><td>${u.deleted_at || '-'}</td>
+                <td>${actions}</td></tr>`;
         });
         const totalLabel = lang==='en' ? `Total ${d.total} records` : `共 ${d.total} 条记录`;
         document.getElementById('totalInfo').textContent = totalLabel;
@@ -185,6 +189,15 @@ function toggleUser(id, action) {
         : (lang==='en' ? 'Confirm enable this user?' : '确认启用此用户？');
     if (!confirm(msg)) return;
     fetch(`/api/admin/users/${id}/${action}`, {method:'POST'})
+    .then(r=>r.json()).then(d=>{ alert(d.msg); loadUsers(currentPage); });
+}
+function restoreUser(id) {
+    const lang = getLang();
+    const msg = lang==='en'
+        ? 'Confirm restore this user? If a new account already uses the same username, restore will fail.'
+        : '确认恢复此用户？如果已有新账号占用同名用户名，将无法恢复。';
+    if (!confirm(msg)) return;
+    fetch(`/api/admin/users/${id}/restore`, {method:'POST'})
     .then(r=>r.json()).then(d=>{ alert(d.msg); loadUsers(currentPage); });
 }
 document.getElementById('searchKeyword').addEventListener('keydown', e=>{ if(e.key==='Enter') loadUsers(); });
