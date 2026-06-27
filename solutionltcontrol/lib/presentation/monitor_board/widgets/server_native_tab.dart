@@ -748,11 +748,13 @@ class _DeviceCard extends StatelessWidget {
     final measurement =
         (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
     final measurementStatus = measurement?['Status']?.toString() ?? 'idle';
-    final deviceName = _serverDevicePresentedName(device);
+    final configName = _serverDeviceConfigTitle(device);
+    final deviceName = _serverDeviceObservedName(device);
+    final deviceId = _serverDeviceFooterId(device);
     return MonitorBoardDataCard(
       key: ValueKey(_serverDeviceCardIdentity(device)),
       id: 'server_${device['DeviceId']}',
-      title: deviceName.isNotEmpty ? deviceName : '-',
+      title: configName.isNotEmpty ? configName : '-',
       subtitle:
           '${lang.translate('mb_server.device_name')}: ${deviceName.isNotEmpty ? deviceName : '-'}  ${lang.translate('mb_server.recent')}: ${_formatDateTimeText(device['LastDataTime'])}',
       online: online,
@@ -840,8 +842,9 @@ class _DeviceCard extends StatelessWidget {
           ),
         ],
       ),
-      footer:
-          '${lang.translate('mb_server.device_name')}: ${deviceName.isNotEmpty ? deviceName : '-'}',
+      footer: lang
+          .translate('mb_server.business_device_id')
+          .replaceAll('{id}', deviceId.isNotEmpty ? deviceId : '-'),
     );
   }
 }
@@ -2295,7 +2298,45 @@ String _serverDeviceCardIdentity(Map<String, dynamic> device) {
 }
 
 String _serverDevicePresentedName(Map<String, dynamic> device) {
-  for (final key in const ['_DisplayName', 'DeviceName', 'Name']) {
+  final configName = _serverDeviceConfigTitle(device);
+  if (configName.isNotEmpty) return configName;
+  for (final key in const ['_DisplayName', 'DeviceName']) {
+    final value = device[key]?.toString().trim() ?? '';
+    if (value.isNotEmpty && value != 'null') return value;
+  }
+  return '';
+}
+
+String _serverDeviceConfigTitle(Map<String, dynamic> device) {
+  for (final key in const [
+    'Name',
+    'BusinessDeviceId',
+    'HardwareId',
+    'DeviceId'
+  ]) {
+    final value = device[key]?.toString().trim() ?? '';
+    if (value.isNotEmpty && value != 'null') return value;
+  }
+  return '';
+}
+
+String _serverDeviceObservedName(Map<String, dynamic> device) {
+  final configName = _serverDeviceConfigTitle(device);
+  for (final key in const ['_DisplayName', 'DeviceName']) {
+    final value = device[key]?.toString().trim() ?? '';
+    if (value.isNotEmpty && value != 'null' && value != configName) {
+      return value;
+    }
+  }
+  final code = _safeInt(device['DeviceCode']);
+  if (code <= 0) return '';
+  final value = _serverDeviceConfigName(device, code, fallback: '').trim();
+  if (value.isEmpty || value == configName) return '';
+  return value;
+}
+
+String _serverDeviceFooterId(Map<String, dynamic> device) {
+  for (final key in const ['BusinessDeviceId', 'HardwareId', 'DeviceId']) {
     final value = device[key]?.toString().trim() ?? '';
     if (value.isNotEmpty && value != 'null') return value;
   }
