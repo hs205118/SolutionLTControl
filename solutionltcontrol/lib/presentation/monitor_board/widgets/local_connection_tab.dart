@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:solutionltcontrol/config/config_storage_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
@@ -106,8 +107,34 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       deviceId: event.deviceId as String,
     );
     if (packets.isEmpty) return;
+    final configProvider = context.read<DownloadConfigProvider>();
     setState(() {
       for (final data in packets) {
+        // 本地采集的数据不会经过普通 DataPipeline，所以这里要手动补齐当前语言
+        // 的设备/单位名称，并写回 manager.lastPacket。配置设置页随后会用
+        // lastPacket.mtypeCode 推断“这个蓝牙连接对应哪个配置设备”。
+        data.deviceName = configProvider.getDeviceName(
+          data.mtypeCode,
+          data.deviceName,
+        );
+        data.unitName = configProvider.getUniteName(
+          data.mtypeCode,
+          data.dtypeCode,
+          data.unitName,
+        );
+        data.material = configProvider.getMaterialName(
+          data.mtypeCode,
+          data.dtypeCode,
+          data.material,
+        );
+        manager?.setLastPacket(data);
+        unawaited(context.read<ConfigStorageProvider>().recordObservedDevice(
+              deviceCode: data.mtypeCode,
+              deviceName: data.deviceName,
+              unitCode: data.dtypeCode,
+              unitName: data.unitName,
+              source: 'monitorBoardLocal',
+            ));
         final packet = _LocalRelayPacket(data);
         config.history.insert(0, packet);
         config.totalPackets = config.history.length;
@@ -679,46 +706,25 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     final userConfigProvider = context.read<UserConfigProvider>();
     final globalSyncEnabled = await userConfigProvider.getSyncData();
     if (!mounted) return false;
-    final nameCtrl = TextEditingController(text: config.name);
-
     final name = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(lang.translate('mb.local.set_device_name')),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: InputDecoration(
-                    labelText: lang.translate('mb.local.device_name')),
-                autofocus: true,
-              ),
-              if (config.connectionMac != null) ...[
-                const SizedBox(height: 8),
-                SelectableText(
-                  _formatDeviceIdMacText(lang, config.connectionMac!),
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(lang.translate('common.cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, nameCtrl.text.trim()),
-            child: Text(lang.translate('common.confirm')),
-          ),
-        ],
+      builder: (context) => _LocalRelayTextInputDialog(
+        title: lang.translate('mb.local.set_device_name'),
+        labelText: lang.translate('mb.local.device_name'),
+        initialText: config.name,
+        cancelText: lang.translate('common.cancel'),
+        confirmText: lang.translate('common.confirm'),
+        detailsBuilder: config.connectionMac == null
+            ? null
+            : (context) => [
+                  const SizedBox(height: 8),
+                  SelectableText(
+                    _formatDeviceIdMacText(lang, config.connectionMac!),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
       ),
     );
-    nameCtrl.dispose();
     if (name == null) return false;
 
     if (name.isEmpty) {
@@ -754,45 +760,27 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     final userConfigProvider = context.read<UserConfigProvider>();
     final globalSyncEnabled = await userConfigProvider.getSyncData();
     if (!mounted) return;
-    final nameCtrl = TextEditingController(text: config.name);
-    final ok = await showDialog<bool>(
+    final name = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(lang.translate('mb.local.edit_config')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              decoration: InputDecoration(
-                  labelText: lang.translate('mb.local.config_name')),
-            ),
-            const SizedBox(height: 8),
-            SelectableText(lang
-                .translate('mb.local.unique_id')
-                .replaceAll('{id}', config.id)),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(lang.translate('common.cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(lang.translate('common.save')),
-          ),
+      builder: (context) => _LocalRelayTextInputDialog(
+        title: lang.translate('mb.local.edit_config'),
+        labelText: lang.translate('mb.local.config_name'),
+        initialText: config.name,
+        cancelText: lang.translate('common.cancel'),
+        confirmText: lang.translate('common.save'),
+        autofocus: false,
+        detailsBuilder: (context) => [
+          const SizedBox(height: 8),
+          SelectableText(lang
+              .translate('mb.local.unique_id')
+              .replaceAll('{id}', config.id)),
         ],
       ),
     );
-    if (ok != true) {
-      nameCtrl.dispose();
+    if (name == null) {
       return;
     }
 
-    final name = nameCtrl.text.trim();
-    nameCtrl.dispose();
     if (name.isEmpty) {
       _snack(lang.translate('mb.local.enter_config_name'));
       return;
@@ -2005,6 +1993,79 @@ class _LocalRelayReportsPageState extends State<_LocalRelayReportsPage> {
   }
 }
 
+class _LocalRelayTextInputDialog extends StatefulWidget {
+  final String title;
+  final String labelText;
+  final String initialText;
+  final String cancelText;
+  final String confirmText;
+  final bool autofocus;
+  final List<Widget> Function(BuildContext context)? detailsBuilder;
+
+  const _LocalRelayTextInputDialog({
+    required this.title,
+    required this.labelText,
+    required this.initialText,
+    required this.cancelText,
+    required this.confirmText,
+    this.autofocus = true,
+    this.detailsBuilder,
+  });
+
+  @override
+  State<_LocalRelayTextInputDialog> createState() =>
+      _LocalRelayTextInputDialogState();
+}
+
+class _LocalRelayTextInputDialogState
+    extends State<_LocalRelayTextInputDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialText);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final details = widget.detailsBuilder?.call(context) ?? const <Widget>[];
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _controller,
+              autofocus: widget.autofocus,
+              decoration: InputDecoration(labelText: widget.labelText),
+            ),
+            ...details,
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(widget.cancelText),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text.trim()),
+          child: Text(widget.confirmText),
+        ),
+      ],
+    );
+  }
+}
+
 class _LocalReportDetailPage extends StatelessWidget {
   final String title;
   final List<_LocalRelayPacket> packets;
@@ -2964,7 +3025,19 @@ String _localConfigParsedDeviceName(
       .read<DownloadConfigProvider>()
       .getDeviceName(lastPacket.mtypeCode, lastPacket.deviceName)
       .trim();
-  return parsedName == config.name ? '' : parsedName;
+  if (parsedName.isNotEmpty && parsedName != config.name) {
+    return parsedName;
+  }
+
+  for (final observed
+      in context.read<ConfigStorageProvider>().observedDeviceConfigs) {
+    if (observed.deviceCode != lastPacket.mtypeCode) continue;
+    final observedName = observed.deviceName.trim();
+    if (observedName.isNotEmpty && observedName != config.name) {
+      return observedName;
+    }
+  }
+  return '';
 }
 
 String _showValue(ParsedData data) {

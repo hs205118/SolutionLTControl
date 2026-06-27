@@ -64,6 +64,9 @@ class RawDataMonitorViewModel extends ChangeNotifier {
   /// 存储每个设备的原始数据
   final Map<String, StringBuffer> _rawDataBuffers = {};
 
+  /// 记录每个设备最后一次解析出的设备名，断开后 manager 不在时用于显示兜底。
+  final Map<String, String> _lastParsedDeviceNames = {};
+
   /// 管理卡片的折叠状态
   final Set<String> _collapsedCardIds = {};
 
@@ -76,6 +79,7 @@ class RawDataMonitorViewModel extends ChangeNotifier {
 
   void _handleManagerChanged() {
     _ensureConfigsForCurrentManagers();
+    _rememberParsedDeviceNamesForManagers();
     if (!_disposed) notifyListeners();
   }
 
@@ -96,6 +100,16 @@ class RawDataMonitorViewModel extends ChangeNotifier {
   String getRawData(String deviceId) =>
       _rawDataBuffers[deviceId]?.toString() ?? '';
 
+  String getParsedDeviceName(LiteCollectionDeviceEntry entry) {
+    final liveName = _rememberParsedDeviceNameForManager(entry.manager);
+    if (liveName.isNotEmpty) return liveName;
+
+    final cachedName = _lastParsedDeviceNames[entry.deviceId]?.trim() ?? '';
+    if (cachedName.isNotEmpty) return cachedName;
+
+    return _rememberParsedDeviceNameFromHistory(entry.deviceId);
+  }
+
   /// 修改：监听来自 SimpleDataProcessor 的集中式原始数据流
   void _listenToRawDataStream() {
     // 初始化所有已知设备的缓冲区
@@ -113,6 +127,7 @@ class RawDataMonitorViewModel extends ChangeNotifier {
       final hexString = FormatUtils.bytesToAsciiString(data.bytes);
       final deviceId = manager!.getDeviceId();
       _ensureConfigForManager(manager);
+      _rememberParsedDeviceNameForManager(manager);
 
       // 确保缓冲区存在
       final buffer =
@@ -184,6 +199,7 @@ class RawDataMonitorViewModel extends ChangeNotifier {
       await _dataProcessor.deleteRawCollectionData(record.uid);
     }
     _rawDataBuffers.remove(entry.deviceId);
+    _lastParsedDeviceNames.remove(entry.deviceId);
     _collapsedCardIds.remove(entry.deviceId);
     _configs.removeWhere((config) => config.deviceId == entry.deviceId);
     await _saveConfigs();
@@ -382,6 +398,36 @@ class RawDataMonitorViewModel extends ChangeNotifier {
     );
     if (persist) unawaited(_saveConfigs());
     return true;
+  }
+
+  void _rememberParsedDeviceNamesForManagers() {
+    for (final manager in _dataProcessor.multiCommManager.managers.where(
+      (manager) => manager.usage == CommManagerUsage.normalCollection,
+    )) {
+      _rememberParsedDeviceNameForManager(manager);
+    }
+  }
+
+  String _rememberParsedDeviceNameForManager(ICommManager? manager) {
+    if (manager == null) return '';
+    final parsedName = manager.getLastPacket()?.deviceName.trim() ?? '';
+    if (parsedName.isNotEmpty) {
+      _lastParsedDeviceNames[manager.getDeviceId()] = parsedName;
+    }
+    return parsedName;
+  }
+
+  String _rememberParsedDeviceNameFromHistory(String deviceId) {
+    for (final group in _dataProcessor.listDeviceGroupData) {
+      for (final data in group.data.reversed) {
+        if (data.deviceId != deviceId) continue;
+        final parsedName = data.deviceName.trim();
+        if (parsedName.isEmpty) continue;
+        _lastParsedDeviceNames[deviceId] = parsedName;
+        return parsedName;
+      }
+    }
+    return '';
   }
 
   Future<void> _loadConfigs() async {
