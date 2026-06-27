@@ -32,6 +32,15 @@
 "log_dir_empty": "日志目录为空",
 "modified_time": "修改时间",
 "share_log_file": "错误日志文件",
+"run_log.batch_delete": "批量删除",
+"run_log.delete_selected": "删除选中",
+"run_log.clear_all": "全部清空",
+"run_log.selected_count": "已选择 {count} 个日志",
+"run_log.delete_selected_title": "删除选中日志",
+"run_log.delete_selected_message": "确定删除选中的 {count} 个日志文件吗？",
+"run_log.clear_all_title": "清空全部日志",
+"run_log.clear_all_message": "确定清空所有缓存的日志文件吗？",
+"run_log.deleted_count": "已删除 {count} 个日志文件",
 
 "page_app":"page_app start",
 
