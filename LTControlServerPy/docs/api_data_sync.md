@@ -11,7 +11,7 @@
 数据同步模块支持三大类数据的上传和下载：
 1. **DataCollection** (数据采集) — Record + Packets (二级结构)
 2. **RawDataCollection** (原始数据采集) — Record + Packets (二级结构，Packets含LargeBinary原始数据)
-3. **DataInspection** (数据巡检) — Record + Points + Packets (三级结构，Record含LargeBinary照片)
+3. **DataInspection** (巡检采集) — Record + Points + Packets (三级结构，Record含LargeBinary照片)
 
 ### 通用规则
 - 所有请求/响应字段名使用 **PascalCase** (如 `UId`, `Version`, `CreateDateTime`)

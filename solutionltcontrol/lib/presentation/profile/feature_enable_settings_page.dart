@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
+import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
+import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
 class FeatureEnableSettingsPage extends StatelessWidget {
   const FeatureEnableSettingsPage({super.key});
@@ -44,8 +46,7 @@ class FeatureEnableSettingsPage extends StatelessWidget {
             title: lang.translate('lite_collection'),
             subtitle: lang.translate('feature_enable.lite_collection_desc'),
             value: config.getUseLiteMode(),
-            onChanged: (value) =>
-                _setLiteMode(context, config, running, lang, value),
+            onChanged: (value) => _setLiteMode(context, config, lang, value),
           ),
           const SizedBox(height: 12),
           _buildFeatureSwitch(
@@ -108,9 +109,6 @@ class FeatureEnableSettingsPage extends StatelessWidget {
         return;
       }
     }
-    if (value) {
-      await config.setEnableCollectionInspectionGroup(true);
-    }
     await config.setEnableDataInspection(value);
   }
 
@@ -157,12 +155,12 @@ class FeatureEnableSettingsPage extends StatelessWidget {
   Future<void> _setLiteMode(
     BuildContext context,
     UserConfigProvider config,
-    RunningSectionProvider running,
     DownloadLanguageProvider lang,
     bool value,
   ) async {
     if (!value) {
-      if (running.hasConnectedDevices == true) {
+      final multi = context.read<MultiCommManager>();
+      if (_hasBlockingLiteCollection(multi)) {
         _showMessage(
             context, lang.translate('update_before_disconect_devices'));
         return;
@@ -176,6 +174,18 @@ class FeatureEnableSettingsPage extends StatelessWidget {
       }
     }
     await config.setUseLiteMode(value);
+  }
+
+  bool _hasBlockingLiteCollection(MultiCommManager multi) {
+    return multi.managers.any((manager) {
+      if (manager.usage != CommManagerUsage.liteCollection) {
+        return false;
+      }
+      final hasConnection = manager.status == CommStatus.connected;
+      final isCollecting = manager.recvStatus == CommDataRecvStatus.recving ||
+          (manager.activeRawDataCollectionRecordId?.isNotEmpty == true);
+      return hasConnection || isCollecting;
+    });
   }
 
   void _showMessage(BuildContext context, String message) {

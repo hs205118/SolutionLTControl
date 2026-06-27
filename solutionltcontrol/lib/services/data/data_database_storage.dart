@@ -133,7 +133,7 @@ class DatabaseDataStorage implements BaseDataStorage {
         userCode: userCode);
   }
 
-  //数据巡检
+  //巡检采集
   @override
   Future<String> createInspection(UserProvider userProvider) async {
     //1.现有分类

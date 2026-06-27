@@ -12,7 +12,7 @@ enum CommManagerUsage {
   /// 精简采集专用连接，数据进入原始数据采集链路。
   liteCollection,
 
-  /// 数据巡检专用连接。
+  /// 巡检采集专用连接。
   inspection,
 
   /// 数据看板本地连接专用，不能进入普通 DataPipeline。

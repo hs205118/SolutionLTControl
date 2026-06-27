@@ -875,7 +875,7 @@
     "delete_account": "Delete Account",
     "account_security.delete_desc": "After deletion, this account cannot sign in and local login data will be cleared",
     "account_security.delete_confirm_title": "Confirm Account Deletion",
-    "account_security.delete_confirm_content": "After deletion, this account cannot sign in and you will be signed out immediately. An administrator can restore this account later; if the same account is registered again, the original account cannot be restored.",
+    "account_security.delete_confirm_content": "After deletion, this account cannot sign in and you will be signed out immediately.",
     "account_security.delete_confirm_code_prompt": "Enter the three-digit number below to confirm deletion:",
     "account_security.delete_confirm_code_label": "Confirmation number",
     "account_security.delete_confirm_code_hint": "Enter three digits",
