@@ -23,11 +23,14 @@ class ServerNativeMonitorTab extends StatefulWidget {
 }
 
 class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
+  static const Duration _errorDisplayDelay = Duration(minutes: 1);
+
   Timer? _timer;
   bool _loading = false;
   bool _firstLoad = true;
   int _refreshCountdown = 3;
   String? _error;
+  DateTime? _errorStartedAt;
   Map<String, dynamic>? _snapshot;
   final Set<int> _pendingDeviceIds = {};
   final Map<String, Object?> _observedServerDeviceVersions = {};
@@ -67,14 +70,20 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
       setState(() {
         _snapshot = (data['Data'] as Map).cast<String, dynamic>();
         _error = null;
+        _errorStartedAt = null;
         _firstLoad = false;
         _refreshCountdown = 3;
       });
       unawaited(_recordObservedDevicesFromSnapshot(_devices));
     } catch (e) {
       if (!mounted) return;
+      final now = DateTime.now();
+      final errorStartedAt = _errorStartedAt ?? now;
+      final shouldDisplayError =
+          now.difference(errorStartedAt) >= _errorDisplayDelay;
       setState(() {
-        _error = e.toString();
+        _errorStartedAt = errorStartedAt;
+        _error = shouldDisplayError ? e.toString() : null;
         _firstLoad = false;
       });
     } finally {
