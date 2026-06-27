@@ -381,6 +381,8 @@ mixin RawDataCollectionDaoMixin on DatabaseBase
     String? userCode,
     DateTime? startTime,
     DateTime? endTime,
+    String? searchKeyword,
+    String? uidPrefix,
     int page = 0,
     int pageSize = 20,
   }) async {
@@ -391,11 +393,23 @@ mixin RawDataCollectionDaoMixin on DatabaseBase
       endTime: endTime,
     );
     final deleteCondition = buildisDeletedCondition();
+    final keyword = searchKeyword?.trim();
+    final keywordCondition = keyword == null || keyword.isEmpty
+        ? QueryCondition(where: null, args: [])
+        : QueryCondition(
+            where: '(showName LIKE ? OR uid LIKE ?)',
+            args: ['%$keyword%', '%$keyword%'],
+          );
+    final prefixCondition = uidPrefix == null || uidPrefix.isEmpty
+        ? QueryCondition(where: null, args: [])
+        : QueryCondition(where: 'uid LIKE ?', args: ['$uidPrefix%']);
 
     final combined = combineConditions([
       userCondition,
       timeCondition,
       deleteCondition,
+      keywordCondition,
+      prefixCondition,
       QueryCondition(where: 'dataStatus = 1', args: []),
     ]);
 
@@ -443,6 +457,8 @@ mixin RawDataCollectionDaoMixin on DatabaseBase
     String? userCode,
     DateTime? startTime,
     DateTime? endTime,
+    String? searchKeyword,
+    String? uidPrefix,
   }) async {
     final userCondition = buildUserCodeCondition(userCode);
     final timeCondition = buildTimeRangeCondition(
@@ -451,11 +467,23 @@ mixin RawDataCollectionDaoMixin on DatabaseBase
       endTime: endTime,
     );
     final deleteCondition = buildisDeletedCondition();
+    final keyword = searchKeyword?.trim();
+    final keywordCondition = keyword == null || keyword.isEmpty
+        ? QueryCondition(where: null, args: [])
+        : QueryCondition(
+            where: '(showName LIKE ? OR uid LIKE ?)',
+            args: ['%$keyword%', '%$keyword%'],
+          );
+    final prefixCondition = uidPrefix == null || uidPrefix.isEmpty
+        ? QueryCondition(where: null, args: [])
+        : QueryCondition(where: 'uid LIKE ?', args: ['$uidPrefix%']);
 
     final combined = combineConditions([
       userCondition,
       timeCondition,
       deleteCondition,
+      keywordCondition,
+      prefixCondition,
       QueryCondition(where: 'dataStatus = 1', args: []),
     ]);
 
@@ -466,6 +494,24 @@ mixin RawDataCollectionDaoMixin on DatabaseBase
     );
 
     return Sqflite.firstIntValue(result) ?? 0;
+  }
+
+  Future<int> updateRawDataCollectionRecordName(
+    String uid,
+    String reportName,
+  ) async {
+    final db = await database;
+    return await db.update(
+      'RawDataCollectionRecord',
+      {
+        'showName': reportName.trim(),
+        'updateDateTime': DateTime.now().toIso8601String(),
+        'syncStatus': 0,
+        'version': 1,
+      },
+      where: 'uid = ?',
+      whereArgs: [uid],
+    );
   }
 
   /// 新增：获取原始数据采集包数据

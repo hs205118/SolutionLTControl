@@ -1,12 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/config_storage_provider.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:solutionltcontrol/core/utils/share_utils.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'package:solutionltcontrol/presentation/monitor_board/widgets/monitor_board_data_card.dart';
 import 'package:solutionltcontrol/presentation/monitor_board/widgets/server_native_tab.dart';
@@ -16,7 +21,54 @@ import 'package:solutionltcontrol/services/database/app_database.dart';
 enum _BoardReportSource { local, server }
 
 class MonitorBoardReportWidget extends StatefulWidget {
-  const MonitorBoardReportWidget({super.key});
+  final String? localConfigId;
+  final String? localConfigName;
+  final Map<String, dynamic>? serverDevice;
+  final MonitorBoardApi? api;
+  final bool localOnly;
+  final bool serverOnly;
+
+  const MonitorBoardReportWidget({super.key})
+      : localConfigId = null,
+        localConfigName = null,
+        serverDevice = null,
+        api = null,
+        localOnly = false,
+        serverOnly = false;
+
+  const MonitorBoardReportWidget.localAll({super.key})
+      : localConfigId = null,
+        localConfigName = null,
+        serverDevice = null,
+        api = null,
+        localOnly = true,
+        serverOnly = false;
+
+  const MonitorBoardReportWidget.serverAll({super.key})
+      : localConfigId = null,
+        localConfigName = null,
+        serverDevice = null,
+        api = null,
+        localOnly = false,
+        serverOnly = true;
+
+  const MonitorBoardReportWidget.localReports({
+    super.key,
+    required this.localConfigId,
+    this.localConfigName,
+  })  : serverDevice = null,
+        api = null,
+        localOnly = true,
+        serverOnly = false;
+
+  const MonitorBoardReportWidget.serverReports({
+    super.key,
+    required this.serverDevice,
+    required this.api,
+  })  : localConfigId = null,
+        localConfigName = null,
+        localOnly = false,
+        serverOnly = true;
 
   @override
   State<MonitorBoardReportWidget> createState() =>
@@ -30,15 +82,22 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
   bool _filtersExpanded = false;
   bool _loading = false;
   String? _error;
-  _BoardReportSource _source = _BoardReportSource.local;
+  late _BoardReportSource _source;
   List<_BoardReportItem> _items = const [];
+  final Set<String> _selectedIds = {};
 
   AppDatabase get _database => GetIt.I<AppDatabase>();
-  MonitorBoardApi get _api => MonitorBoardApi(GetIt.I<UserProvider>());
+  MonitorBoardApi get _api =>
+      widget.api ?? MonitorBoardApi(GetIt.I<UserProvider>());
+  bool get _singleLocal => widget.localConfigId?.isNotEmpty == true;
+  bool get _sourceLocked => widget.localOnly || widget.serverOnly;
 
   @override
   void initState() {
     super.initState();
+    _source = widget.serverOnly
+        ? _BoardReportSource.server
+        : _BoardReportSource.local;
     _reload();
   }
 
@@ -54,10 +113,10 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
     setState(() => _loading = true);
     try {
       final results = <_BoardReportItem>[];
-      if (_source == _BoardReportSource.local) {
+      if (_source == _BoardReportSource.local && !widget.serverOnly) {
         results.addAll(await _loadLocalReports());
       }
-      if (_source == _BoardReportSource.server) {
+      if (_source == _BoardReportSource.server && !widget.localOnly) {
         results.addAll(await _loadServerReports());
       }
       results.sort((a, b) {
@@ -68,6 +127,7 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
       if (!mounted) return;
       setState(() {
         _items = results;
+        _selectedIds.clear();
         _error = null;
       });
     } catch (e) {
@@ -82,7 +142,14 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
   }
 
   Future<List<_BoardReportItem>> _loadLocalReports() async {
-    final configs = await _database.getMonitorBoardLocalRelayConfigs();
+    final configs = _singleLocal
+        ? [
+            {
+              'id': widget.localConfigId,
+              'name': widget.localConfigName ?? '本地连接',
+            }
+          ]
+        : await _database.getMonitorBoardLocalRelayConfigs();
     final names = {
       for (final row in configs)
         row['id']?.toString() ?? '': row['name']?.toString() ?? '本地连接'
@@ -132,12 +199,13 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
     if (!syncEnabled) {
       throw Exception('请先启用数据同步后再查询服务器看板报告');
     }
-    final snapshotData = await _api.snapshot();
-    final snapshot = (snapshotData['Data'] as Map).cast<String, dynamic>();
-    final devices = ((snapshot['Devices'] as List?) ?? const [])
-        .cast<Map<String, dynamic>>();
+    final devices = widget.serverDevice == null
+        ? (((await _api.snapshot())['Data'] as Map)
+                .cast<String, dynamic>()['Devices'] as List? ??
+            const [])
+        : [widget.serverDevice!];
     final items = <_BoardReportItem>[];
-    for (final device in devices) {
+    for (final device in devices.cast<Map<String, dynamic>>()) {
       final deviceId = (device['DeviceId'] as num?)?.toInt();
       if (deviceId == null) continue;
       final reports = await _api.reportsPaged(
@@ -282,10 +350,128 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
     await _reload();
   }
 
+  String _itemKey(_BoardReportItem item) => '${item.source.name}:${item.id}';
+
+  List<_BoardReportItem> get _selectedItems => _items
+      .where((item) => _selectedIds.contains(_itemKey(item)))
+      .toList(growable: false);
+
+  void _resetFilters() {
+    _keywordCtrl.clear();
+    _startCtrl.clear();
+    _endCtrl.clear();
+    _reload();
+  }
+
+  Future<void> _deleteSelected() async {
+    final items = _selectedItems;
+    if (items.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('请先选择要删除的报告')),
+      );
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('确认删除'),
+        content: Text('确认删除选中的 ${items.length} 个测量报告及其历史数据？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    for (final item in items) {
+      if (item.source == _BoardReportSource.server) {
+        await _api.deleteReport(int.parse(item.id));
+      } else {
+        await _database.deleteMonitorBoardLocalRelayReport(item.id);
+      }
+    }
+    await _reload();
+  }
+
+  Future<void> _shareItem(_BoardReportItem item) async {
+    await _exportItems([item]);
+  }
+
+  Future<void> _exportSelected() async {
+    final items = _selectedItems.isEmpty ? _items : _selectedItems;
+    if (items.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('暂无可导出的测量报告')),
+      );
+      return;
+    }
+    await _exportItems(items);
+  }
+
+  Future<void> _exportItems(List<_BoardReportItem> items) async {
+    final buffer = StringBuffer();
+    for (final item in items) {
+      buffer.writeln('========================================');
+      buffer.writeln('报告名称: ${item.title}');
+      buffer.writeln('设备: ${item.deviceName}');
+      buffer.writeln('来源: ${item.sourceText}');
+      buffer.writeln('时间: ${_formatTime(item.time)}');
+      buffer.writeln('记录数: ${item.packetCount}');
+      buffer.writeln('----------------------------------------');
+      if (item.source == _BoardReportSource.local) {
+        final rows = await _database.getMonitorBoardLocalRelayPackets(
+          item.configId!,
+          reportId: item.id,
+          limit: 5000,
+        );
+        for (final row in rows) {
+          buffer.writeln(
+            '${row['measuredAt'] ?? ''}\t${row['showValue'] ?? ''}\t${row['rawPayloadHex'] ?? ''}',
+          );
+        }
+      } else {
+        final deviceId = (item.device?['DeviceId'] as num?)?.toInt();
+        if (deviceId != null) {
+          buffer.writeln(
+              '导出链接: ${_api.exportUri(deviceId, sessionId: int.parse(item.id))}');
+        }
+        try {
+          final detail = await _api.reportDetail(int.parse(item.id));
+          buffer.writeln(jsonEncode(detail));
+        } catch (e) {
+          buffer.writeln('详情加载失败: $e');
+        }
+      }
+      buffer.writeln();
+    }
+
+    final directory = await getApplicationDocumentsDirectory();
+    final path =
+        '${directory.path}/monitor_board_reports_${DateTime.now().millisecondsSinceEpoch}.txt';
+    final file = File(path);
+    await file.writeAsString(buffer.toString(), flush: true);
+    if (!mounted) return;
+    await ShareUtils.shareXFiles(
+      context,
+      [XFile(path)],
+      subject: '测量报告',
+      text: '已导出 ${items.length} 个测量报告',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = context.watch<UserProvider>();
-    if (!user.isLoggedIn && _source != _BoardReportSource.local) {
+    if (!user.isLoggedIn &&
+        !widget.serverOnly &&
+        _source != _BoardReportSource.local) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         setState(() => _source = _BoardReportSource.local);
@@ -306,6 +492,15 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
           child: Row(
             children: [
               Expanded(child: Text('共 ${_items.length} 条')),
+              if (_selectedIds.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Chip(
+                    label: Text('已选 ${_selectedIds.length}'),
+                    deleteIcon: const Icon(Icons.close, size: 16),
+                    onDeleted: () => setState(_selectedIds.clear),
+                  ),
+                ),
               IconButton(onPressed: _reload, icon: const Icon(Icons.refresh)),
             ],
           ),
@@ -344,7 +539,7 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Column(
                 children: [
-                  if (user.isLoggedIn) ...[
+                  if (user.isLoggedIn && !_sourceLocked) ...[
                     SegmentedButton<_BoardReportSource>(
                       segments: const [
                         ButtonSegment(
@@ -420,26 +615,32 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.center,
                     children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            _keywordCtrl.clear();
-                            _startCtrl.clear();
-                            _endCtrl.clear();
-                            _reload();
-                          },
-                          icon: const Icon(Icons.clear),
-                          label: const Text('清空'),
-                        ),
+                      FilledButton.icon(
+                        onPressed: _reload,
+                        icon: const Icon(Icons.search, size: 18),
+                        label: const Text('查询'),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: _reload,
-                          icon: const Icon(Icons.search),
-                          label: const Text('搜索'),
+                      OutlinedButton.icon(
+                        onPressed: _resetFilters,
+                        icon: const Icon(Icons.refresh, size: 18),
+                        label: const Text('重置'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _exportSelected,
+                        icon: const Icon(Icons.download, size: 18),
+                        label: const Text('批量导出'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _deleteSelected,
+                        icon: const Icon(Icons.delete, size: 18),
+                        label: const Text('批量删除'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.red,
                         ),
                       ),
                     ],
@@ -453,12 +654,20 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
   }
 
   Widget _buildItem(_BoardReportItem item) {
+    final selected = _selectedIds.contains(_itemKey(item));
     return Card(
       child: ListTile(
-        leading: Icon(
-          item.source == _BoardReportSource.server
-              ? Icons.cloud_queue
-              : Icons.bluetooth,
+        leading: Checkbox(
+          value: selected,
+          onChanged: (value) {
+            setState(() {
+              if (value == true) {
+                _selectedIds.add(_itemKey(item));
+              } else {
+                _selectedIds.remove(_itemKey(item));
+              }
+            });
+          },
         ),
         title: Text(item.title),
         subtitle: Text(
@@ -470,11 +679,13 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
           onSelected: (value) {
             if (value == 'open') _openItem(item);
             if (value == 'edit') _renameItem(item);
+            if (value == 'share') _shareItem(item);
             if (value == 'delete') _deleteItem(item);
           },
           itemBuilder: (context) => const [
             PopupMenuItem(value: 'open', child: Text('查看')),
             PopupMenuItem(value: 'edit', child: Text('编辑')),
+            PopupMenuItem(value: 'share', child: Text('分享')),
             PopupMenuItem(value: 'delete', child: Text('删除')),
           ],
         ),

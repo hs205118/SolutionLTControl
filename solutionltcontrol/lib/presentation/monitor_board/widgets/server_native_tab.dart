@@ -9,6 +9,7 @@ import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
+import 'package:solutionltcontrol/presentation/report/widgets/monitor_board_report_widget.dart';
 import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -497,7 +498,18 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => DeviceReportsPage(device: device, api: _api),
+        builder: (_) => Scaffold(
+          appBar: AppBar(
+            title: Text(device['Name']?.toString() ??
+                context
+                    .read<DownloadLanguageProvider>()
+                    .translate('mb_server.measurement_reports')),
+          ),
+          body: MonitorBoardReportWidget.serverReports(
+            serverDevice: device,
+            api: _api,
+          ),
+        ),
       ),
     );
     await _reload();
@@ -541,8 +553,20 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                            builder: (_) => DeviceReportsPage(
-                                device: _devices[index], api: _api)),
+                          builder: (_) => Scaffold(
+                            appBar: AppBar(
+                              title: Text(
+                                _devices[index]['Name']?.toString() ??
+                                    lang.translate(
+                                        'mb_server.measurement_reports'),
+                              ),
+                            ),
+                            body: MonitorBoardReportWidget.serverReports(
+                              serverDevice: _devices[index],
+                              api: _api,
+                            ),
+                          ),
+                        ),
                       ),
                       onActivate: () => _activate(_devices[index]),
                       onUnbind: () => _unbind(_devices[index]),
