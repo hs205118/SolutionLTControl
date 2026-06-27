@@ -235,6 +235,7 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
       hasMoreData = true;
       totalCount = 0;
     });
+    queryData();
   }
 
   Future<void> exportToExcel(DownloadConfigProvider downloadConfigProvider,

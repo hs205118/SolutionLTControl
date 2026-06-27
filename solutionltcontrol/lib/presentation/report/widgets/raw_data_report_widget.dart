@@ -22,7 +22,9 @@ import 'raw_data_record_detail_page.dart'; // 我们将创建这个详情页
 
 class RawDataReportWidget
     extends BaseDataQueryWidget<RawDataCollectionRecordEntity> {
-  const RawDataReportWidget({super.key});
+  final String? uidPrefix;
+
+  const RawDataReportWidget({super.key, this.uidPrefix});
 
   @override
   State<RawDataReportWidget> createState() => _RawDataReportWidgetState();
@@ -48,6 +50,8 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
       userCode: userCode,
       startTime: startTime,
       endTime: endTime,
+      searchKeyword: searchKeyword,
+      uidPrefix: widget.uidPrefix,
     );
   }
 
@@ -64,6 +68,8 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
       userCode: userCode,
       startTime: startTime,
       endTime: endTime,
+      searchKeyword: searchKeyword,
+      uidPrefix: widget.uidPrefix,
       page: page,
       pageSize: pageSize,
     );
@@ -162,6 +168,37 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
         });
       }
     }
+  }
+
+  Future<void> _renameRecord(RawDataCollectionRecordEntity item) async {
+    final lang = context.read<DownloadLanguageProvider>();
+    final controller = TextEditingController(text: item.showName ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('编辑报告'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: '报告名称'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(lang.translate('common.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(lang.translate('common.save')),
+          ),
+        ],
+      ),
+    );
+    final name = controller.text.trim();
+    controller.dispose();
+    if (ok != true || name.isEmpty) return;
+    await _database.updateRawDataCollectionRecordName(item.uid, name);
+    await queryData();
   }
 
   @override
@@ -418,6 +455,9 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
               case 'share':
                 exportToTxt(downloadConfigProvider, items: [item]);
                 break;
+              case 'edit':
+                _renameRecord(item);
+                break;
               case 'export':
                 saveToTxt(downloadConfigProvider, items: [item]);
                 break;
@@ -434,6 +474,16 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
                   const Icon(Icons.visibility, size: 18),
                   const SizedBox(width: 8),
                   Text(lang.translate('common.view_detail')),
+                ],
+              ),
+            ),
+            PopupMenuItem(
+              value: 'edit',
+              child: Row(
+                children: [
+                  const Icon(Icons.edit, size: 18),
+                  const SizedBox(width: 8),
+                  Text(lang.translate('common.edit')),
                 ],
               ),
             ),

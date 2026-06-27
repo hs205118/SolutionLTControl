@@ -19,6 +19,7 @@ import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/collection_shared_widgets.dart';
+import 'package:solutionltcontrol/presentation/report/widgets/monitor_board_report_widget.dart';
 import 'package:solutionltcontrol/presentation/scan/widgets/scan_bluetooth_widget.dart';
 import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
@@ -1130,7 +1131,13 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
-        builder: (_) => _LocalRelayReportsPage(config: config),
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text('${config.name} 报告')),
+          body: MonitorBoardReportWidget.localReports(
+            localConfigId: config.id,
+            localConfigName: config.name,
+          ),
+        ),
       ),
     );
     await _saveConfigs();
@@ -1537,50 +1544,15 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
   }
 
   Future<void> _showReports() async {
-    final reports =
-        await _database.getMonitorBoardLocalRelayReports(widget.config.id);
-    if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: reports.length,
-        separatorBuilder: (_, __) => const Divider(),
-        itemBuilder: (context, index) {
-          final report = reports[index];
-          return ListTile(
-            leading: const Icon(Icons.description_outlined),
-            title: Text(report['reportName']?.toString() ?? '-'),
-            subtitle: Text(
-              '记录数: ${report['packetCount'] ?? 0}  状态: ${report['syncStatus'] ?? '-'}\n${report['endedAt'] ?? ''}',
-            ),
-            isThreeLine: true,
-            onTap: () async {
-              Navigator.pop(context);
-              await _openLocalReport(report);
-            },
-          );
-        },
-      ),
-    );
-  }
-
-  Future<void> _openLocalReport(Map<String, dynamic> report) async {
-    final reportId = report['id']?.toString() ?? '';
-    final rows = await _database.getMonitorBoardLocalRelayPackets(
-      widget.config.id,
-      reportId: reportId,
-      limit: 1000,
-    );
-    final packets = rows.map(_LocalRelayPacket.fromDbMap).toList();
-    if (!mounted) return;
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
-        builder: (_) => _LocalReportDetailPage(
-          title: report['reportName']?.toString() ?? '-',
-          packets: packets,
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text('${widget.config.name} 报告')),
+          body: MonitorBoardReportWidget.localReports(
+            localConfigId: widget.config.id,
+            localConfigName: widget.config.name,
+          ),
         ),
       ),
     );

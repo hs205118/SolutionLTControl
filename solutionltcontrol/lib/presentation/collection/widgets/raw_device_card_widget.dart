@@ -7,6 +7,7 @@ import 'package:solutionltcontrol/presentation/collection/pages/raw_data_fullscr
 import 'package:solutionltcontrol/presentation/collection/widgets/collection_shared_widgets.dart';
 import 'package:solutionltcontrol/presentation/monitor_board/widgets/monitor_board_data_card.dart';
 import 'package:solutionltcontrol/presentation/report/widgets/raw_data_record_detail_page.dart';
+import 'package:solutionltcontrol/presentation/report/widgets/raw_data_report_widget.dart';
 import '../raw_data_monitor_view_model.dart';
 
 class RawDeviceCardWidget extends StatelessWidget {
@@ -241,9 +242,11 @@ class RawDeviceCardWidget extends StatelessWidget {
   Future<void> _openReports(BuildContext context) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => LiteRawDataReportsPage(
-          entry: entry,
-          viewModel: viewModel,
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text(entry.name)),
+          body: RawDataReportWidget(
+            uidPrefix: viewModel.recordPrefixForDevice(entry.deviceId),
+          ),
         ),
       ),
     );

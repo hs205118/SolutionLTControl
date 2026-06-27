@@ -38,11 +38,11 @@ class _ReportPageState extends State<ReportPage>
     }
     if (userConfigProvider.getShowLocalMonitorFeatures()) {
       tabs.add(Tab(text: lang.translate('mb.local_connection')));
-      pages.add(const MonitorBoardReportWidget());
+      pages.add(const MonitorBoardReportWidget.localAll());
     }
     if (userConfigProvider.getShowServerMonitorFeatures()) {
       tabs.add(Tab(text: lang.translate('mb.server_connection')));
-      pages.add(const MonitorBoardReportWidget());
+      pages.add(const MonitorBoardReportWidget.serverAll());
     }
 
     if (pages.length > 1) {

@@ -311,6 +311,8 @@ class RawDataMonitorViewModel extends ChangeNotifier {
     return _loadDeviceRecords(entry.deviceId);
   }
 
+  String recordPrefixForDevice(String deviceId) => _recordPrefix(deviceId);
+
   Future<RawDataCollectionRecordEntity> loadRecordPackets(
     RawDataCollectionRecordEntity record,
   ) async {
