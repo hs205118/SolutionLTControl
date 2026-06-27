@@ -624,6 +624,7 @@
 "report.search": "Search",
 "report.reset": "Reset",
 "report.export": "Export",
+"report.export_link": "Export link",
 "report.delete": "Delete",
 "report.stats_total_and_shown": "Total {total}, showing {shown}",
 "report.selected_count": "{count} selected",
@@ -1132,11 +1133,14 @@
     "mb_server.last_data_time": "Last Data Time",
     "mb_server.business_device_id": "Device ID: {id}",
     "mb_server.cannot_open_export_link": "Cannot open export link",
+    "mb_server.enable_server_devices_first": "Please enable Server Devices in Enable Settings first",
     "mb_server.sync_disabled_title": "Data sync is disabled",
     "mb_server.sync_disabled_message": "Server monitor data will not be requested until data sync is enabled in Profile.",
 
     "mb_server_web.please_login_first": "Please login in Profile to view server monitor board",
     "mb_server_web.open_server_board": "Open Server Monitor Board",
+    "mb_report.edit_report": "Edit Report",
+    "mb_report.local_data": "Local Data",
 
     "scan.connection_source": "Connection Source",
     "scan.finish_in_source_before_disconnect": "This device is receiving data in {source}. Please finish there before disconnecting.",

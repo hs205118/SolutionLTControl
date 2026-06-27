@@ -27,15 +27,6 @@ class _ReportPageState extends State<ReportPage>
 
     final tabs = <Tab>[];
     final pages = <Widget>[];
-
-    if (userConfigProvider.getShowDataCollectionFeatures()) {
-      tabs.add(Tab(text: lang.translate('lite_collection')));
-      pages.add(const RawDataReportWidget());
-    }
-    if (userConfigProvider.getShowDataInspectionFeatures()) {
-      tabs.add(Tab(text: lang.translate('inspection')));
-      pages.add(const DataInspectionWidget());
-    }
     if (userConfigProvider.getShowLocalMonitorFeatures()) {
       tabs.add(Tab(text: lang.translate('mb.local_connection')));
       pages.add(const MonitorBoardReportWidget.localAll());
@@ -43,6 +34,14 @@ class _ReportPageState extends State<ReportPage>
     if (userConfigProvider.getShowServerMonitorFeatures()) {
       tabs.add(Tab(text: lang.translate('mb.server_connection')));
       pages.add(const MonitorBoardReportWidget.serverAll());
+    }
+    if (userConfigProvider.getShowDataCollectionFeatures()) {
+      tabs.add(Tab(text: lang.translate('lite_collection')));
+      pages.add(const RawDataReportWidget());
+    }
+    if (userConfigProvider.getShowDataInspectionFeatures()) {
+      tabs.add(Tab(text: lang.translate('inspection')));
+      pages.add(const DataInspectionWidget());
     }
 
     if (pages.length > 1) {

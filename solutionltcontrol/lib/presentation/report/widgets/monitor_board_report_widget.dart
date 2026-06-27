@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/config_storage_provider.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
+import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -142,17 +143,19 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
   }
 
   Future<List<_BoardReportItem>> _loadLocalReports() async {
+    final lang = context.read<DownloadLanguageProvider>();
+    final localRelayName = lang.translate('mb.local.local_relay_default_name');
     final configs = _singleLocal
         ? [
             {
               'id': widget.localConfigId,
-              'name': widget.localConfigName ?? '本地连接',
+              'name': widget.localConfigName ?? localRelayName,
             }
           ]
         : await _database.getMonitorBoardLocalRelayConfigs();
     final names = {
       for (final row in configs)
-        row['id']?.toString() ?? '': row['name']?.toString() ?? '本地连接'
+        row['id']?.toString() ?? '': row['name']?.toString() ?? localRelayName
     };
     final keyword = _keywordCtrl.text.trim();
     final start = DateTime.tryParse(_startCtrl.text);
@@ -176,7 +179,7 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
           _BoardReportItem.local(
             report: report,
             configId: configId,
-            deviceName: names[configId] ?? '本地连接',
+            deviceName: names[configId] ?? localRelayName,
             title: title,
             time: time,
           ),
@@ -187,17 +190,18 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
   }
 
   Future<List<_BoardReportItem>> _loadServerReports() async {
+    final lang = context.read<DownloadLanguageProvider>();
     final user = context.read<UserProvider>();
     final config = context.read<UserConfigProvider>();
     if (!user.isLoggedIn || (user.token ?? '').isEmpty) {
-      throw Exception('请先登录后再查询服务器看板报告');
+      throw Exception(lang.translate('mb_server_web.please_login_first'));
     }
     if (!config.getEnableServerMonitorDevices()) {
-      throw Exception('请先在启用设置里面启用服务器');
+      throw Exception(lang.translate('mb_server.enable_server_devices_first'));
     }
     final syncEnabled = await config.getSyncData();
     if (!syncEnabled) {
-      throw Exception('请先启用数据同步后再查询服务器看板报告');
+      throw Exception(lang.translate('mb_server.sync_disabled_message'));
     }
     final devices = widget.serverDevice == null
         ? (((await _api.snapshot())['Data'] as Map)
@@ -224,6 +228,8 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
           _BoardReportItem.server(
             report: report,
             device: device,
+            defaultDeviceName:
+                lang.translate('mb_server.server_connection_default'),
             title: title,
             time: DateTime.tryParse(report['SavedAt']?.toString() ?? '') ??
                 DateTime.tryParse(report['EndedAt']?.toString() ?? ''),
@@ -264,13 +270,20 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
       );
       return;
     }
+    final lang = context.read<DownloadLanguageProvider>();
     final rows = await _database.getMonitorBoardLocalRelayPackets(
       item.configId!,
       reportId: item.id,
       limit: 5000,
     );
     final data = rows
-        .map((row) => _localPacketRowToParsed(row, item.deviceName))
+        .map(
+          (row) => _localPacketRowToParsed(
+            row,
+            item.deviceName,
+            localDataText: lang.translate('mb_report.local_data'),
+          ),
+        )
         .toList();
     if (!mounted) return;
     await Navigator.push<void>(
@@ -286,24 +299,27 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
   }
 
   Future<void> _renameItem(_BoardReportItem item) async {
+    final lang = context.read<DownloadLanguageProvider>();
     final ctrl = TextEditingController(text: item.title);
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('编辑报告'),
+        title: Text(lang.translate('mb_report.edit_report')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration: const InputDecoration(labelText: '报告名称'),
+          decoration: InputDecoration(
+            labelText: lang.translate('mb_server.report_name'),
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(lang.translate('common.cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('保存'),
+            child: Text(lang.translate('common.save')),
           ),
         ],
       ),
@@ -323,20 +339,21 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
   }
 
   Future<void> _deleteItem(_BoardReportItem item) async {
+    final lang = context.read<DownloadLanguageProvider>();
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('确认删除'),
-        content: const Text('确认删除该看板报告及其历史数据？'),
+        title: Text(lang.translate('report.confirm_delete')),
+        content: Text(lang.translate('report.confirm_delete_single')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(lang.translate('common.cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('删除'),
+            child: Text(lang.translate('report.delete')),
           ),
         ],
       ),
@@ -364,27 +381,34 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
   }
 
   Future<void> _deleteSelected() async {
+    final lang = context.read<DownloadLanguageProvider>();
     final items = _selectedItems;
     if (items.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请先选择要删除的报告')),
+        SnackBar(
+            content:
+                Text(lang.translate('report.please_select_data_to_delete'))),
       );
       return;
     }
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('确认删除'),
-        content: Text('确认删除选中的 ${items.length} 个测量报告及其历史数据？'),
+        title: Text(lang.translate('report.confirm_delete')),
+        content: Text(
+          lang
+              .translate('report.confirm_delete_selected')
+              .replaceAll('{count}', '${items.length}'),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(lang.translate('common.cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('删除'),
+            child: Text(lang.translate('report.delete')),
           ),
         ],
       ),
@@ -405,10 +429,11 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
   }
 
   Future<void> _exportSelected() async {
+    final lang = context.read<DownloadLanguageProvider>();
     final items = _selectedItems.isEmpty ? _items : _selectedItems;
     if (items.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('暂无可导出的测量报告')),
+        SnackBar(content: Text(lang.translate('report.no_data_to_export'))),
       );
       return;
     }
@@ -416,14 +441,22 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
   }
 
   Future<void> _exportItems(List<_BoardReportItem> items) async {
+    final lang = context.read<DownloadLanguageProvider>();
     final buffer = StringBuffer();
     for (final item in items) {
       buffer.writeln('========================================');
-      buffer.writeln('报告名称: ${item.title}');
-      buffer.writeln('设备: ${item.deviceName}');
-      buffer.writeln('来源: ${item.sourceText}');
-      buffer.writeln('时间: ${_formatTime(item.time)}');
-      buffer.writeln('记录数: ${item.packetCount}');
+      buffer
+          .writeln('${lang.translate('mb_server.report_name')}: ${item.title}');
+      buffer.writeln(
+          '${lang.translate('mb_server.device_name')}: ${item.deviceName}');
+      buffer.writeln(
+        '${lang.translate('scan.connection_source')}: ${_sourceLabel(item.source, lang)}',
+      );
+      buffer.writeln(
+          '${lang.translate('mb_server.time')}: ${_formatTime(item.time)}');
+      buffer.writeln(
+        '${lang.translate('mb_server.record_count_label')}: ${item.packetCount}',
+      );
       buffer.writeln('----------------------------------------');
       if (item.source == _BoardReportSource.local) {
         final rows = await _database.getMonitorBoardLocalRelayPackets(
@@ -440,13 +473,14 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
         final deviceId = (item.device?['DeviceId'] as num?)?.toInt();
         if (deviceId != null) {
           buffer.writeln(
-              '导出链接: ${_api.exportUri(deviceId, sessionId: int.parse(item.id))}');
+            '${lang.translate('report.export_link')}: ${_api.exportUri(deviceId, sessionId: int.parse(item.id))}',
+          );
         }
         try {
           final detail = await _api.reportDetail(int.parse(item.id));
           buffer.writeln(jsonEncode(detail));
         } catch (e) {
-          buffer.writeln('详情加载失败: $e');
+          buffer.writeln('${lang.translate('fetch_details_failed')}: $e');
         }
       }
       buffer.writeln();
@@ -461,14 +495,26 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
     await ShareUtils.shareXFiles(
       context,
       [XFile(path)],
-      subject: '测量报告',
-      text: '已导出 ${items.length} 个测量报告',
+      subject: lang.translate('mb_server.measurement_reports'),
+      text: lang
+          .translate('report.export_count_message')
+          .replaceAll('{count}', '${items.length}'),
     );
+  }
+
+  String _sourceLabel(
+    _BoardReportSource source,
+    DownloadLanguageProvider lang,
+  ) {
+    return source == _BoardReportSource.server
+        ? lang.translate('mb_server.server_data')
+        : lang.translate('mb.local_connection');
   }
 
   @override
   Widget build(BuildContext context) {
     final user = context.watch<UserProvider>();
+    final lang = context.watch<DownloadLanguageProvider>();
     if (!user.isLoggedIn &&
         !widget.serverOnly &&
         _source != _BoardReportSource.local) {
@@ -491,12 +537,22 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Row(
             children: [
-              Expanded(child: Text('共 ${_items.length} 条')),
+              Expanded(
+                child: Text(
+                  lang
+                      .translate('mb_server.total_count')
+                      .replaceAll('{count}', '${_items.length}'),
+                ),
+              ),
               if (_selectedIds.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: Chip(
-                    label: Text('已选 ${_selectedIds.length}'),
+                    label: Text(
+                      lang
+                          .translate('report.selected_count')
+                          .replaceAll('{count}', '${_selectedIds.length}'),
+                    ),
                     deleteIcon: const Icon(Icons.close, size: 16),
                     onDeleted: () => setState(_selectedIds.clear),
                   ),
@@ -507,7 +563,9 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
         ),
         Expanded(
           child: _items.isEmpty && !_loading
-              ? const Center(child: Text('暂无看板报告'))
+              ? Center(
+                  child:
+                      Text(lang.translate('mb_server.no_measurement_reports')))
               : ListView.builder(
                   padding: const EdgeInsets.all(8),
                   itemCount: _items.length,
@@ -520,13 +578,14 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
 
   Widget _buildFilters() {
     final user = context.watch<UserProvider>();
+    final lang = context.watch<DownloadLanguageProvider>();
     return Card(
       margin: const EdgeInsets.all(8),
       child: Column(
         children: [
           ListTile(
             leading: const Icon(Icons.filter_list),
-            title: const Text('查询条件'),
+            title: Text(lang.translate('report.query_conditions')),
             trailing: Icon(
               _filtersExpanded
                   ? Icons.keyboard_arrow_up
@@ -541,16 +600,16 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
                 children: [
                   if (user.isLoggedIn && !_sourceLocked) ...[
                     SegmentedButton<_BoardReportSource>(
-                      segments: const [
+                      segments: [
                         ButtonSegment(
                           value: _BoardReportSource.local,
-                          icon: Icon(Icons.bluetooth),
-                          label: Text('本地'),
+                          icon: const Icon(Icons.bluetooth),
+                          label: Text(lang.translate('mb.local_connection')),
                         ),
                         ButtonSegment(
                           value: _BoardReportSource.server,
-                          icon: Icon(Icons.cloud_queue),
-                          label: Text('服务器'),
+                          icon: const Icon(Icons.cloud_queue),
+                          label: Text(lang.translate('mb_server.server_data')),
                         ),
                       ],
                       selected: {_source},
@@ -562,8 +621,12 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
                                 .read<UserConfigProvider>()
                                 .getEnableServerMonitorDevices()) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('请先在启用设置里面启用服务器'),
+                            SnackBar(
+                              content: Text(
+                                lang.translate(
+                                  'mb_server.sync_disabled_message',
+                                ),
+                              ),
                             ),
                           );
                         }
@@ -574,10 +637,10 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
                   ],
                   TextField(
                     controller: _keywordCtrl,
-                    decoration: const InputDecoration(
-                      labelText: '报告名称',
-                      prefixIcon: Icon(Icons.search),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: lang.translate('mb_server.report_name'),
+                      prefixIcon: const Icon(Icons.search),
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                     onSubmitted: (_) => _reload(),
@@ -589,10 +652,10 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
                         child: TextField(
                           controller: _startCtrl,
                           readOnly: true,
-                          decoration: const InputDecoration(
-                            labelText: '开始时间',
-                            prefixIcon: Icon(Icons.date_range),
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: lang.translate('report.start_time'),
+                            prefixIcon: const Icon(Icons.date_range),
+                            border: const OutlineInputBorder(),
                             isDense: true,
                           ),
                           onTap: () => _pickDate(_startCtrl),
@@ -603,10 +666,10 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
                         child: TextField(
                           controller: _endCtrl,
                           readOnly: true,
-                          decoration: const InputDecoration(
-                            labelText: '结束时间',
-                            prefixIcon: Icon(Icons.event_available),
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: lang.translate('report.end_time'),
+                            prefixIcon: const Icon(Icons.event_available),
+                            border: const OutlineInputBorder(),
                             isDense: true,
                           ),
                           onTap: () => _pickDate(_endCtrl),
@@ -623,22 +686,22 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
                       FilledButton.icon(
                         onPressed: _reload,
                         icon: const Icon(Icons.search, size: 18),
-                        label: const Text('查询'),
+                        label: Text(lang.translate('report.search')),
                       ),
                       OutlinedButton.icon(
                         onPressed: _resetFilters,
                         icon: const Icon(Icons.refresh, size: 18),
-                        label: const Text('重置'),
+                        label: Text(lang.translate('report.reset')),
                       ),
                       OutlinedButton.icon(
                         onPressed: _exportSelected,
                         icon: const Icon(Icons.download, size: 18),
-                        label: const Text('批量导出'),
+                        label: Text(lang.translate('report.export')),
                       ),
                       OutlinedButton.icon(
                         onPressed: _deleteSelected,
                         icon: const Icon(Icons.delete, size: 18),
-                        label: const Text('批量删除'),
+                        label: Text(lang.translate('report.delete')),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.red,
                         ),
@@ -654,6 +717,7 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
   }
 
   Widget _buildItem(_BoardReportItem item) {
+    final lang = context.watch<DownloadLanguageProvider>();
     final selected = _selectedIds.contains(_itemKey(item));
     return Card(
       child: ListTile(
@@ -671,7 +735,7 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
         ),
         title: Text(item.title),
         subtitle: Text(
-          '${item.deviceName}  记录数: ${item.packetCount}\n${_formatTime(item.time)}  ${item.sourceText}',
+          '${item.deviceName}  ${lang.translate('mb_server.record_count').replaceAll('{count}', '${item.packetCount}')}\n${_formatTime(item.time)}  ${_sourceLabel(item.source, lang)}',
         ),
         isThreeLine: true,
         onTap: () => _openItem(item),
@@ -682,11 +746,23 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
             if (value == 'share') _shareItem(item);
             if (value == 'delete') _deleteItem(item);
           },
-          itemBuilder: (context) => const [
-            PopupMenuItem(value: 'open', child: Text('查看')),
-            PopupMenuItem(value: 'edit', child: Text('编辑')),
-            PopupMenuItem(value: 'share', child: Text('分享')),
-            PopupMenuItem(value: 'delete', child: Text('删除')),
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: 'open',
+              child: Text(lang.translate('common.view')),
+            ),
+            PopupMenuItem(
+              value: 'edit',
+              child: Text(lang.translate('common.edit')),
+            ),
+            PopupMenuItem(
+              value: 'share',
+              child: Text(lang.translate('common.share')),
+            ),
+            PopupMenuItem(
+              value: 'delete',
+              child: Text(lang.translate('report.delete')),
+            ),
           ],
         ),
       ),
@@ -739,6 +815,7 @@ class _BoardReportItem {
   factory _BoardReportItem.server({
     required Map<String, dynamic> report,
     required Map<String, dynamic> device,
+    required String defaultDeviceName,
     required String title,
     required DateTime? time,
   }) {
@@ -746,15 +823,13 @@ class _BoardReportItem {
       source: _BoardReportSource.server,
       id: '${report['SessionId']}',
       title: title,
-      deviceName: device['Name']?.toString() ?? '服务端连接',
+      deviceName: device['Name']?.toString() ?? defaultDeviceName,
       time: time,
       packetCount: _safeInt(report['PacketCount']),
       report: report,
       device: device,
     );
   }
-
-  String get sourceText => source == _BoardReportSource.server ? '服务器' : '本地';
 }
 
 class _LocalBoardReportDetailPage extends StatelessWidget {
@@ -790,7 +865,10 @@ class _LocalBoardReportDetailPage extends StatelessWidget {
 }
 
 ParsedData _localPacketRowToParsed(
-    Map<String, dynamic> row, String deviceName) {
+  Map<String, dynamic> row,
+  String deviceName, {
+  required String localDataText,
+}) {
   final value = _safeDouble(row['parsedValue']) ?? 0;
   final decimalPlaces = _safeInt(row['decimalPlaces']);
   final deviceCode = _safeInt(row['deviceCode']);
@@ -814,7 +892,7 @@ ParsedData _localPacketRowToParsed(
   parsed.deviceName = parsedDeviceName;
   parsed.showName = deviceName;
   parsed.unitName = _localReportUnitName(deviceCode, unitCode);
-  parsed.material = parsed.unitName.isEmpty ? '本地数据' : parsed.unitName;
+  parsed.material = parsed.unitName.isEmpty ? localDataText : parsed.unitName;
   parsed.deviceGroupId =
       '${parsed.connectionId}_${parsed.mtypeCode}_${parsed.dtypeCode}';
   unawaited(GetIt.I<ConfigStorageProvider>().recordObservedDevice(

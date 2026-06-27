@@ -117,6 +117,48 @@ admin_bp = Blueprint('admin', __name__, template_folder='../templates')
 
 login_manager_cfg = None
 
+_USER_ALLOWED_ENDPOINTS = {
+    'admin.dashboard',
+    'admin.logout',
+    'admin.change_password_page',
+    'admin.api_change_password',
+    'admin.collection_records_page',
+    'admin.api_collection_records',
+    'admin.api_collection_export',
+    'admin.inspection_records_page',
+    'admin.api_inspection_records',
+    'admin.api_inspection_export',
+    'admin.monitor_board_page',
+    'admin.api_monitor_snapshot',
+    'admin.api_admin_measurement_start',
+    'admin.api_admin_measurement_action',
+    'admin.api_admin_monitor_reports',
+    'admin.api_admin_monitor_session_detail',
+    'admin.api_admin_monitor_report_export',
+    'admin.api_monitor_stream',
+    'admin.device_bindings_page',
+    'admin.api_admin_my_device_statuses',
+    'admin.api_admin_activate_device',
+    'admin.device_detail_page',
+    'admin.api_device_bindings',
+    'admin.api_device_history',
+    'admin.api_device_activation_records',
+    'admin.api_device_export',
+    'admin.api_device_live',
+    'admin.api_device_self_unbind',
+    'admin.api_device_bind_new',
+    'admin.share_invitations_page',
+    'admin.api_share_invite_count',
+    'admin.api_device_share',
+    'admin.api_device_share_batch',
+    'admin.api_device_share_list',
+    'admin.api_device_share_revoke',
+    'admin.api_device_share_invite_cancel',
+    'admin.api_share_invitations',
+    'admin.api_share_invite_accept',
+    'admin.api_share_invite_reject',
+}
+
 
 _MONITOR_SNAPSHOT_CACHE_TTL_SEC = 2.8
 _monitor_snapshot_cache_lock = threading.Lock()
@@ -151,6 +193,8 @@ def enforce_admin_access():
         return redirect(url_for('admin.login'))
     if current_user.is_admin:
         return None
+    if request.endpoint in _USER_ALLOWED_ENDPOINTS:
+        return None
     if request.path.startswith('/api/admin/'):
         return jsonify(flag=False, msg='无管理员权限'), 403
     return redirect(url_for('admin.login'))
@@ -182,16 +226,15 @@ def login():
     if not verify_password(user.password, password):
         flash('密码错误', 'danger')
         return render_template('login.html')
-    if not user.is_admin:
-        flash('当前账号没有管理员权限', 'danger')
-        return render_template('login.html')
     if needs_password_upgrade(user.password):
         user.password = hash_password(password)
         user.update_date_time = datetime.now(timezone.utc)
         db.session.commit()
 
     login_user(user)
-    return redirect(url_for('admin.dashboard'))
+    if user.is_admin:
+        return redirect(url_for('admin.dashboard'))
+    return redirect(url_for('admin.collection_records_page'))
 
 
 @admin_bp.route('/logout')
@@ -285,6 +328,8 @@ def api_reset_password():
 @admin_bp.route('/admin')
 @login_required
 def dashboard():
+    if not current_user.is_admin:
+        return redirect(url_for('admin.collection_records_page'))
     return render_template('dashboard.html')
 
 
