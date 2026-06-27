@@ -31,6 +31,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
   Map<String, dynamic>? _snapshot;
   final Set<int> _pendingDeviceIds = {};
   final Map<String, Object?> _observedServerDeviceVersions = {};
+  final Map<String, String> _serverDeviceDisplayNames = {};
 
   MonitorBoardApi get _api => MonitorBoardApi(GetIt.I<UserProvider>());
 
@@ -90,12 +91,17 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
   ) async {
     final api = _api;
     final storage = GetIt.I<ConfigStorageProvider>();
+    final resolvedNames = <String, String>{};
     for (final device in devices) {
       final deviceCode = _safeInt(device['DeviceCode']);
       if (deviceCode > 0) {
+        final displayName = _serverDeviceConfigName(device, deviceCode);
+        if (displayName.isNotEmpty) {
+          resolvedNames[_serverDeviceCardIdentity(device)] = displayName;
+        }
         await storage.recordObservedDevice(
           deviceCode: deviceCode,
-          deviceName: _serverDeviceConfigName(device, deviceCode),
+          deviceName: displayName,
           unitCode: _safeInt(device['UnitCode']),
           source: 'monitorBoardServer',
         );
@@ -108,8 +114,40 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
         continue;
       }
       _observedServerDeviceVersions[identity] = version;
-      await _serverDeviceSelectedSessionData(api, device);
+      final rows = await _serverDeviceSelectedSessionData(api, device);
+      final displayName = _latestParsedDeviceName(rows);
+      if (displayName.isNotEmpty) {
+        resolvedNames[identity] = displayName;
+      }
     }
+    if (!mounted || resolvedNames.isEmpty) return;
+    var changed = false;
+    resolvedNames.forEach((identity, name) {
+      if (_serverDeviceDisplayNames[identity] != name) changed = true;
+    });
+    if (changed) {
+      setState(() => _serverDeviceDisplayNames.addAll(resolvedNames));
+    }
+  }
+
+  String _displayNameForDevice(Map<String, dynamic> device) {
+    final cached =
+        _serverDeviceDisplayNames[_serverDeviceCardIdentity(device)]?.trim();
+    if (cached != null && cached.isNotEmpty) return cached;
+    final codeName = _serverDeviceConfigName(
+      device,
+      _safeInt(device['DeviceCode']),
+      fallback: device['Name']?.toString() ?? '',
+    );
+    if (codeName.isNotEmpty) return codeName;
+    return _serverDevicePresentedName(device);
+  }
+
+  Map<String, dynamic> _deviceWithDisplayName(Map<String, dynamic> device) {
+    return {
+      ...device,
+      '_DisplayName': _displayNameForDevice(device),
+    };
   }
 
   Future<void> _bindRelay() async {
@@ -288,7 +326,8 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
-            '${lang.translate('mb_server.activate')} ${device['Name'] ?? ''}'),
+          '${lang.translate('mb_server.activate')} ${_serverDevicePresentedName(device)}',
+        ),
         content: needsCode
             ? TextField(
                 controller: codeCtrl,
@@ -495,13 +534,15 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
   }
 
   Future<void> _showReports(Map<String, dynamic> device) async {
+    final title = _serverDevicePresentedName(device);
     await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => Scaffold(
           appBar: AppBar(
-            title: Text(device['Name']?.toString() ??
-                context
+            title: Text(title.isNotEmpty
+                ? title
+                : context
                     .read<DownloadLanguageProvider>()
                     .translate('mb_server.measurement_reports')),
           ),
@@ -547,48 +588,52 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
                     padding: const EdgeInsets.all(12),
                     itemCount: _devices.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) => _DeviceCard(
-                      device: _devices[index],
-                      api: _api,
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => Scaffold(
-                            appBar: AppBar(
-                              title: Text(
-                                _devices[index]['Name']?.toString() ??
-                                    lang.translate(
-                                        'mb_server.measurement_reports'),
+                    itemBuilder: (context, index) {
+                      final device = _deviceWithDisplayName(_devices[index]);
+                      final title = _serverDevicePresentedName(device);
+                      return _DeviceCard(
+                        device: device,
+                        api: _api,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => Scaffold(
+                              appBar: AppBar(
+                                title: Text(
+                                  title.isNotEmpty
+                                      ? title
+                                      : lang.translate(
+                                          'mb_server.measurement_reports'),
+                                ),
+                              ),
+                              body: MonitorBoardReportWidget.serverReports(
+                                serverDevice: device,
+                                api: _api,
                               ),
                             ),
-                            body: MonitorBoardReportWidget.serverReports(
-                              serverDevice: _devices[index],
+                          ),
+                        ),
+                        onActivate: () => _activate(device),
+                        onUnbind: () => _unbind(device),
+                        onStartMeasurement: () => _startMeasurement(device),
+                        onPauseMeasurement: () => _pauseMeasurement(device),
+                        onResumeMeasurement: () => _resumeMeasurement(device),
+                        onFinishMeasurement: () => _finishMeasurement(device),
+                        onReports: () => _showReports(device),
+                        isBusy: _pendingDeviceIds.contains(
+                          device['DeviceId'] as int,
+                        ),
+                        onActivationRecords: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ActivationRecordsPage(
+                              device: device,
                               api: _api,
                             ),
                           ),
                         ),
-                      ),
-                      onActivate: () => _activate(_devices[index]),
-                      onUnbind: () => _unbind(_devices[index]),
-                      onStartMeasurement: () =>
-                          _startMeasurement(_devices[index]),
-                      onPauseMeasurement: () =>
-                          _pauseMeasurement(_devices[index]),
-                      onResumeMeasurement: () =>
-                          _resumeMeasurement(_devices[index]),
-                      onFinishMeasurement: () =>
-                          _finishMeasurement(_devices[index]),
-                      onReports: () => _showReports(_devices[index]),
-                      isBusy: _pendingDeviceIds
-                          .contains(_devices[index]['DeviceId'] as int),
-                      onActivationRecords: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ActivationRecordsPage(
-                              device: _devices[index], api: _api),
-                        ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
           ),
         ),
@@ -694,12 +739,13 @@ class _DeviceCard extends StatelessWidget {
     final measurement =
         (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
     final measurementStatus = measurement?['Status']?.toString() ?? 'idle';
+    final deviceName = _serverDevicePresentedName(device);
     return MonitorBoardDataCard(
       key: ValueKey(_serverDeviceCardIdentity(device)),
       id: 'server_${device['DeviceId']}',
-      title: device['Name']?.toString() ?? '-',
+      title: deviceName.isNotEmpty ? deviceName : '-',
       subtitle:
-          '${lang.translate('mb_server.business_device_id').replaceAll('{id}', device['HardwareId']?.toString() ?? '-')}  ${lang.translate('mb_server.recent')}: ${_formatDateTimeText(device['LastDataTime'])}',
+          '${lang.translate('mb_server.device_name')}: ${deviceName.isNotEmpty ? deviceName : '-'}  ${lang.translate('mb_server.recent')}: ${_formatDateTimeText(device['LastDataTime'])}',
       online: online,
       data: const [],
       onTap: onTap,
@@ -785,9 +831,8 @@ class _DeviceCard extends StatelessWidget {
           ),
         ],
       ),
-      footer: lang
-          .translate('mb_server.business_device_id')
-          .replaceAll('{id}', device['HardwareId']?.toString() ?? '-'),
+      footer:
+          '${lang.translate('mb_server.device_name')}: ${deviceName.isNotEmpty ? deviceName : '-'}',
     );
   }
 }
@@ -1906,16 +1951,17 @@ class _ActivationRecordsPageState extends State<ActivationRecordsPage> {
           separatorBuilder: (_, __) => const Divider(height: 1),
           itemBuilder: (context, index) {
             if (index == 0) {
+              final deviceName = _serverDevicePresentedName(widget.device);
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    widget.device['Name']?.toString() ?? '-',
+                    deviceName.isNotEmpty ? deviceName : '-',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    widget.device['BusinessDeviceId']?.toString() ?? '',
+                    '${lang.translate('mb_server.device_name')}: ${deviceName.isNotEmpty ? deviceName : '-'}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   if (_loading) const LinearProgressIndicator(),
@@ -2237,6 +2283,22 @@ String _valueText(dynamic value) {
 String _serverDeviceCardIdentity(Map<String, dynamic> device) {
   final deviceId = device['DeviceId']?.toString() ?? '';
   return 'server_$deviceId';
+}
+
+String _serverDevicePresentedName(Map<String, dynamic> device) {
+  for (final key in const ['_DisplayName', 'DeviceName', 'Name']) {
+    final value = device[key]?.toString().trim() ?? '';
+    if (value.isNotEmpty && value != 'null') return value;
+  }
+  return '';
+}
+
+String _latestParsedDeviceName(List<ParsedData> rows) {
+  for (final row in rows.reversed) {
+    final name = row.deviceName.trim();
+    if (name.isNotEmpty) return name;
+  }
+  return '';
 }
 
 String _serverDeviceDataVersion(Map<String, dynamic> device) {

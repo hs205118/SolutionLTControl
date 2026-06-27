@@ -176,6 +176,8 @@ def _build_payload(user: User):
             'IsOnline': bool(last_data_time and (now - last_data_time).total_seconds() < 60),
             'LastDataTime': last_data_time.isoformat() if last_data_time else None,
             'ShowValue': latest.show_value if latest else None,
+            'DeviceCode': latest.device_code if latest else None,
+            'UnitCode': latest.unit_code if latest else None,
             'TotalPackets': meta.total_packets if meta else 0,
             'PacketCount': stat_count,
             'MinValue': stat_min,
