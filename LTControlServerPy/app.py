@@ -52,7 +52,7 @@ def create_app(test_config=None):
     @login_manager.user_loader
     def load_user(user_id):
         from models.user import User
-        return User.query.get(int(user_id))
+        return User.query.filter_by(id=int(user_id), is_deleted=False).first()
 
     # Blueprints
     from api import register_api_blueprints
@@ -170,6 +170,20 @@ def _migrate_schema(app, strict=False):
 
             def _exec(sql: str):
                 conn.execute(text(sql))
+
+            user_cols = _get_cols('users')
+            if 'users' in table_names:
+                if dialect == 'mysql':
+                    try:
+                        _exec("ALTER TABLE users MODIFY login_name VARCHAR(64) NOT NULL")
+                    except Exception:
+                        app.logger.debug('Schema migration: users.login_name already compatible', exc_info=True)
+                if 'original_login_name' not in user_cols:
+                    _exec("ALTER TABLE users ADD COLUMN original_login_name VARCHAR(64)")
+                    user_cols.add('original_login_name')
+                if 'deleted_at' not in user_cols:
+                    _exec("ALTER TABLE users ADD COLUMN deleted_at DATETIME")
+                    user_cols.add('deleted_at')
 
             device_cols = _get_cols('devices')
             if 'devices' in table_names and 'local_device_id' not in device_cols:
@@ -384,6 +398,33 @@ def _migrate_schema(app, strict=False):
                 )
 
             conn.commit()
+
+        from models.user import User
+        from account_lifecycle import move_user_scoped_string_data
+
+        renamed_deleted_users = 0
+        moved_deleted_user_data = 0
+        for user in User.query.filter(User.is_deleted.is_(True)).all():
+            if not user.original_login_name:
+                user.original_login_name = user.login_name
+            if not user.login_name.startswith('__deleted_'):
+                user.login_name = User.build_deleted_login_name(user.id)
+                renamed_deleted_users += 1
+            if not user.deleted_at:
+                user.deleted_at = user.update_date_time or user.create_date_time
+            move_user_scoped_string_data(
+                user.original_login_name,
+                user.login_name,
+                user.deleted_at or user.update_date_time or user.create_date_time,
+            )
+            moved_deleted_user_data += 1
+        if renamed_deleted_users or moved_deleted_user_data:
+            db.session.commit()
+            app.logger.info(
+                'Schema migrated: renamed %s deleted user login names and isolated %s user data scopes',
+                renamed_deleted_users,
+                moved_deleted_user_data,
+            )
 
         # 修改时间：2026-05-31  修改原因：把历史明文支付密钥自动迁移为密文，降低数据库泄露风险
         from billing.crypto import encrypt_sensitive_text

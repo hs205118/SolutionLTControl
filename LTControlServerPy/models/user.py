@@ -1,3 +1,6 @@
+import uuid
+from datetime import datetime, timezone
+
 from extensions import db
 from models.base import BaseModel
 from flask_login import UserMixin
@@ -6,7 +9,9 @@ from flask_login import UserMixin
 class User(BaseModel, UserMixin):
     __tablename__ = 'users'
 
-    login_name = db.Column(db.String(20), nullable=False, unique=True)
+    login_name = db.Column(db.String(64), nullable=False, unique=True)
+    original_login_name = db.Column(db.String(64), nullable=True, index=True)
+    deleted_at = db.Column(db.DateTime, nullable=True)
     real_name = db.Column(db.String(50), nullable=False)
     email = db.Column(db.String(100), nullable=False)
     password = db.Column(db.String(255), nullable=False)
@@ -17,11 +22,44 @@ class User(BaseModel, UserMixin):
 
     @property
     def status_name(self):
+        if self.is_deleted:
+            return '已删除'
         return {1: '未激活', 2: '已激活', 3: '已禁用'}.get(self.status, '未知')
 
     @property
     def is_admin(self):
         return any(ur.role_id == 1 for ur in self.user_roles.filter_by(is_deleted=False).all())
+
+    @property
+    def display_login_name(self):
+        if self.is_deleted and self.original_login_name:
+            return self.original_login_name
+        return self.login_name
+
+    def mark_deleted(self, now=None):
+        now = now or datetime.now(timezone.utc)
+        original_login_name = self.original_login_name or self.login_name
+        self.original_login_name = original_login_name
+        self.login_name = self.build_deleted_login_name(self.id)
+        self.is_deleted = True
+        self.status = 3
+        self.deleted_at = now
+        self.update_date_time = now
+        return original_login_name, self.login_name
+
+    def restore_login_name(self, now=None):
+        now = now or datetime.now(timezone.utc)
+        restored_login_name = self.original_login_name or self.login_name
+        self.login_name = restored_login_name
+        self.is_deleted = False
+        self.status = 2
+        self.deleted_at = None
+        self.update_date_time = now
+        return restored_login_name
+
+    @staticmethod
+    def build_deleted_login_name(user_id):
+        return f'__deleted_{user_id}_{uuid.uuid4().hex[:12]}'
 
 
 class Role(BaseModel):

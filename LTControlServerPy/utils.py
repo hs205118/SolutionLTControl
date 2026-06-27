@@ -63,9 +63,14 @@ def jwt_required(f):
             return jsonify(Success=False, Message='Missing or invalid token'), 401
         try:
             payload = decode_jwt(token)
-            g.jwt_user_id = int(payload['sub'])
-            g.jwt_user_name = payload.get('name', '')
-            g.jwt_user_code = payload.get('code', '')
+            from models.user import User
+
+            user = User.query.filter_by(id=int(payload['sub']), is_deleted=False).first()
+            if not user or user.status != 2:
+                return jsonify(Success=False, Message='Invalid token'), 401
+            g.jwt_user_id = user.id
+            g.jwt_user_name = user.real_name
+            g.jwt_user_code = user.login_name
         except jwt.ExpiredSignatureError:
             return jsonify(Success=False, Message='Token expired'), 401
         except Exception:

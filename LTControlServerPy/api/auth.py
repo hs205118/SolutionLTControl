@@ -65,12 +65,15 @@ def auth_token():
     token = auth[7:]
     try:
         payload = decode_jwt(token)
+        user = User.query.filter_by(id=int(payload['sub']), is_deleted=False).first()
+        if not user or user.status != 2:
+            return jsonify(Success=False, Message='Invalid or expired token')
         return jsonify(
             Success=True,
             Message='Token valid',
-            UserId=payload['sub'],
-            UserName=payload.get('name', ''),
-            UserCode=payload.get('code', ''),
+            UserId=str(user.id),
+            UserName=user.real_name,
+            UserCode=user.login_name,
         )
     except Exception:
         return jsonify(Success=False, Message='Invalid or expired token')
@@ -87,7 +90,7 @@ def register():
     if not all([user_code, user_name, user_pwd]):
         return jsonify(Success=False, Message=message('auth.register_required'))
 
-    existing = User.query.filter_by(login_name=user_code).first()
+    existing = User.query.filter_by(login_name=user_code, is_deleted=False).first()
     if existing:
         logger.warning(f'Register failed: username exists [{user_code}]')
         return jsonify(Success=False, Message=message('auth.username_exists'))
