@@ -30,6 +30,15 @@
 "log_dir_empty": "No log files",
 "modified_time": "Modified",
 "share_log_file": "Error log file",
+"run_log.batch_delete": "Batch delete",
+"run_log.delete_selected": "Delete selected",
+"run_log.clear_all": "Clear all",
+"run_log.selected_count": "{count} logs selected",
+"run_log.delete_selected_title": "Delete selected logs",
+"run_log.delete_selected_message": "Delete the selected {count} log files?",
+"run_log.clear_all_title": "Clear all logs",
+"run_log.clear_all_message": "Clear all cached log files?",
+"run_log.deleted_count": "Deleted {count} log files",
 
 "page_app":"page_app start",
 

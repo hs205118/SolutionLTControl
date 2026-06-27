@@ -65,6 +65,43 @@ class Log {
     return _logDir!;
   }
 
+  /// 删除日志目录中的日志文件。传入 [paths] 时仅删除指定文件，否则清空所有日志文本文件。
+  static Future<int> deleteLogFiles({Iterable<String>? paths}) async {
+    if (_logDir == null) {
+      await init();
+    }
+
+    while (_isWriting) {
+      await Future.delayed(const Duration(milliseconds: 20));
+    }
+    await _flushLogs();
+
+    final Directory dir = _logDir!;
+    if (!await dir.exists()) return 0;
+
+    final Iterable<File> files = paths == null
+        ? dir
+            .listSync()
+            .whereType<File>()
+            .where((file) => file.path.toLowerCase().endsWith('.txt'))
+        : paths.map((path) => File(path));
+
+    int deletedCount = 0;
+    for (final file in files) {
+      try {
+        if (await file.exists()) {
+          await file.delete();
+          deletedCount++;
+        }
+      } catch (e) {
+        if (kDebugMode) {
+          print('日志删除失败: ${file.path}, $e');
+        }
+      }
+    }
+    return deletedCount;
+  }
+
   /// 内部写文件方法 - 添加到队列
   static void _writeToFile(String level, dynamic message) {
     final time = DateTime.now().toIso8601String();
@@ -93,7 +130,7 @@ class Log {
       _logQueue.clear();
 
       // 批量写入
-      final content = logsToWrite.join('\n') + '\n';
+      final content = '${logsToWrite.join('\n')}\n';
       await _currentLogFile!.writeAsString(
         content,
         mode: FileMode.append,
