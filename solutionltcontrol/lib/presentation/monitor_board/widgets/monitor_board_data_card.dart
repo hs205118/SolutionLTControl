@@ -234,7 +234,7 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
                             widget.subtitle!,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
+                            style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
                           ),

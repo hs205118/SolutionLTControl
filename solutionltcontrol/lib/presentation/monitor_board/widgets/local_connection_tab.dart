@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
+import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/utils/share_utils.dart';
@@ -2163,10 +2164,12 @@ class _LocalRelayConfigCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final lang = context.read<DownloadLanguageProvider>();
     final online = manager?.status == CommStatus.connected;
+    final parsedDeviceName =
+        _localConfigParsedDeviceName(context, config, manager);
     return MonitorBoardDataCard(
       id: 'local_${config.id}',
       title: config.name,
-      subtitle: null,
+      subtitle: parsedDeviceName.isEmpty ? null : parsedDeviceName,
       online: online,
       data: _localConfigParsedData(config),
       stats: _localConfigStats(config),
@@ -2947,6 +2950,21 @@ class _LocalMonitorChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _LocalMonitorChartPainter oldDelegate) =>
       oldDelegate.packets != packets;
+}
+
+String _localConfigParsedDeviceName(
+  BuildContext context,
+  _LocalRelayConfig config,
+  ICommManager? manager,
+) {
+  final lastPacket = manager?.getLastPacket() ??
+      (config.history.isNotEmpty ? config.history.first.data : null);
+  if (lastPacket == null) return '';
+  final parsedName = context
+      .read<DownloadConfigProvider>()
+      .getDeviceName(lastPacket.mtypeCode, lastPacket.deviceName)
+      .trim();
+  return parsedName == config.name ? '' : parsedName;
 }
 
 String _showValue(ParsedData data) {
