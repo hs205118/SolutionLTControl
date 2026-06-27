@@ -122,7 +122,7 @@ class RawDataMonitorViewModel extends ChangeNotifier {
       final manager = _dataProcessor.multiCommManager.getManagerByConnectionId(
         data.connectionId,
       );
-      if (manager?.usage != CommManagerUsage.normalCollection) return;
+      if (manager?.usage != CommManagerUsage.liteCollection) return;
 
       final hexString = FormatUtils.bytesToAsciiString(data.bytes);
       final deviceId = manager!.getDeviceId();
@@ -345,7 +345,7 @@ class RawDataMonitorViewModel extends ChangeNotifier {
   ICommManager? _managerForDeviceId(String deviceId) {
     final managers = _dataProcessor.multiCommManager.managers
         .where((manager) =>
-            manager.usage == CommManagerUsage.normalCollection &&
+            manager.usage == CommManagerUsage.liteCollection &&
             manager.getDeviceId() == deviceId)
         .toList();
     if (managers.isEmpty) return null;
@@ -359,7 +359,7 @@ class RawDataMonitorViewModel extends ChangeNotifier {
   void _ensureConfigsForCurrentManagers({bool persist = true}) {
     var changed = false;
     for (final manager in _dataProcessor.multiCommManager.managers.where(
-      (manager) => manager.usage == CommManagerUsage.normalCollection,
+      (manager) => manager.usage == CommManagerUsage.liteCollection,
     )) {
       changed = _ensureConfigForManager(manager, persist: false) || changed;
     }
@@ -404,7 +404,7 @@ class RawDataMonitorViewModel extends ChangeNotifier {
 
   void _rememberParsedDeviceNamesForManagers() {
     for (final manager in _dataProcessor.multiCommManager.managers.where(
-      (manager) => manager.usage == CommManagerUsage.normalCollection,
+      (manager) => manager.usage == CommManagerUsage.liteCollection,
     )) {
       _rememberParsedDeviceNameForManager(manager);
     }

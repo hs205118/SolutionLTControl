@@ -9,6 +9,9 @@ enum CommManagerUsage {
   /// 普通扫描、采集、报告链路使用。
   normalCollection,
 
+  /// 精简采集专用连接，数据进入原始数据采集链路。
+  liteCollection,
+
   /// 数据巡检专用连接。
   inspection,
 

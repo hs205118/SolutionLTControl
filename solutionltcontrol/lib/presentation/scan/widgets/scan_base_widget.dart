@@ -38,9 +38,11 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   late List<ICommManager> connectedDevices;
 
   /// 新增：根据当前模式创建对应的数据处理器
-  DeviceDataHandler _createDataHandler(ICommManager device,
-      SimpleDataProcessor processor, UserConfigProvider userConfigProvider) {
-    if (userConfigProvider.getUseLiteMode()) {
+  DeviceDataHandler _createDataHandler(
+    ICommManager device,
+    SimpleDataProcessor processor,
+  ) {
+    if (device.usage == CommManagerUsage.liteCollection) {
       return LiteModeDataHandler(device, processor);
     } else {
       return NormalModeDataHandler(device, processor);
@@ -92,7 +94,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       ICommManager device,
       SimpleDataProcessor processor,
       UserConfigProvider userConfigProvider) async {
-    final handler = _createDataHandler(device, processor, userConfigProvider);
+    final handler = _createDataHandler(device, processor);
     return await handler.saveData();
   }
 
@@ -647,8 +649,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       ICommManager device, bool isThisDeviceOperating, bool hasOtherOperation) {
     final lang = context.read<DownloadLanguageProvider>();
     final processor = context.read<SimpleDataProcessor>();
-    final userConfigProvider = context.read<UserConfigProvider>();
-    final handler = _createDataHandler(device, processor, userConfigProvider);
+    final handler = _createDataHandler(device, processor);
 
     final bool canSave =
         device.dataCollectionHaveSaved == false && handler.getExistData();
@@ -766,7 +767,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
     final lang = context.read<DownloadLanguageProvider>();
     final userConfigProvider = context.read<UserConfigProvider>();
     final processor = context.read<SimpleDataProcessor>();
-    final handler = _createDataHandler(device, processor, userConfigProvider);
+    final handler = _createDataHandler(device, processor);
 
     // 使用 handler 检查是否有数据
     if (!handler.hasDataToSave()) {
@@ -845,9 +846,9 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
       ICommManager device, SimpleDataProcessor processor) async {
     final token = device;
     final lang = context.read<DownloadLanguageProvider>();
-    final userConfigProvider = context.read<UserConfigProvider>();
-    final handler = device.usage == CommManagerUsage.normalCollection
-        ? _createDataHandler(device, processor, userConfigProvider)
+    final handler = device.usage == CommManagerUsage.normalCollection ||
+            device.usage == CommManagerUsage.liteCollection
+        ? _createDataHandler(device, processor)
         : null;
 
     if (!acquireOperationLock(
@@ -1131,8 +1132,10 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
         return lang.translate('mb.local_connection');
       case CommManagerUsage.inspection:
         return lang.translate('inspection');
-      case CommManagerUsage.normalCollection:
+      case CommManagerUsage.liteCollection:
         return lang.translate('lite_collection');
+      case CommManagerUsage.normalCollection:
+        return lang.translate('data_collection.record_type');
     }
   }
 
