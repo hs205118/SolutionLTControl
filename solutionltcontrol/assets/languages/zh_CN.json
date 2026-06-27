@@ -617,6 +617,7 @@
 "report.search": "查询",
 "report.reset": "重置",
 "report.export": "导出",
+"report.export_link": "导出链接",
 "report.delete": "删除",
 "report.stats_total_and_shown": "共 {total} 条，已显示 {shown} 条",
 "report.selected_count": "已选 {count} 条",
@@ -1124,11 +1125,14 @@
     "mb_server.last_data_time": "最近数据时间",
     "mb_server.business_device_id": "设备ID: {id}",
     "mb_server.cannot_open_export_link": "无法打开导出链接",
+    "mb_server.enable_server_devices_first": "请先在启用设置里面启用服务器设备",
     "mb_server.sync_disabled_title": "当前未启用同步功能",
     "mb_server.sync_disabled_message": "将不会获取服务器数据。请在个人中心启用数据同步后再查看服务端监听。",
 
     "mb_server_web.please_login_first": "请先在个人中心登录后查看服务端数据看板",
     "mb_server_web.open_server_board": "打开服务端数据看板",
+    "mb_report.edit_report": "编辑报告",
+    "mb_report.local_data": "本地数据",
 
     "scan.connection_source": "连接来源",
     "scan.finish_in_source_before_disconnect": "该设备正在{source}接收数据，请先到对应页签点击结束后再断开。",

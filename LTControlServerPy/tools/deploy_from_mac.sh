@@ -70,7 +70,7 @@ if [[ "${SSH_PREFLIGHT}" == "1" ]]; then
    SSH_PREFLIGHT=0 $0
 
 4. 如果你想运行时传入密码：
-   SSH_PASSWORD="你的服务器密码" $0
+   SSH_PASSWORD="A3ds1238%1" $0
 
 EOF
     exit 1

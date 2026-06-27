@@ -181,7 +181,7 @@ class TestAdminUser:
         assert data['Success'], f'admin login failed: {data}'
         assert data.get('Token')
 
-    def test_non_admin_cannot_login_admin_panel(self, client):
+    def test_non_admin_can_login_user_panel_but_not_admin_functions(self, client):
         code = make_user_code('guest')
         client.post('/api/auth/register', json={
             'UserCode': code,
@@ -193,10 +193,104 @@ class TestAdminUser:
         response = client.post('/login', data={
             'login_name': code,
             'password': 'Pass1234!',
-        }, follow_redirects=True)
+        }, follow_redirects=False)
 
-        assert response.status_code == 200
-        assert '没有管理员权限' in response.get_data(as_text=True)
+        assert response.status_code == 302
+        assert response.headers['Location'].endswith('/collection_records')
+
+        allowed_page = client.get('/change_password')
+        assert allowed_page.status_code == 200
+        assert '修改密码' in allowed_page.get_data(as_text=True)
+
+        denied_api = client.get('/api/admin/users')
+        denied_data = denied_api.get_json() or {}
+        assert denied_api.status_code == 403
+        assert denied_data.get('flag') is False
+
+    def test_non_admin_web_data_apis_are_scoped_to_current_user(self, client, app):
+        from extensions import db
+        from models.data import (
+            DataCollectionPacket,
+            DataCollectionRecord,
+            DataInspectionPacket,
+            DataInspectionPoint,
+            DataInspectionRecord,
+        )
+
+        code = make_user_code('guest')
+        other_code = make_user_code('other')
+        client.post('/api/auth/register', json={
+            'UserCode': code,
+            'UserName': code,
+            'Email': f'{code}@test.com',
+            'UserPwd': 'Pass1234!',
+        })
+
+        with app.app_context():
+            my_collection = DataCollectionRecord(
+                uid=f'{code}-collection',
+                user_code=code,
+                show_name='My Device',
+                mt_name='My Material',
+            )
+            other_collection = DataCollectionRecord(
+                uid=f'{other_code}-collection',
+                user_code=other_code,
+                show_name='Other Device',
+                mt_name='Other Material',
+            )
+            my_packet = DataCollectionPacket(
+                data_collection_record_uid=my_collection.uid,
+                user_code=code,
+                value=12.3,
+            )
+            my_inspection = DataInspectionRecord(
+                uid=f'{code}-inspection',
+                user_code=code,
+                inspection_name='My Inspection',
+                inspection_person=code,
+            )
+            other_inspection = DataInspectionRecord(
+                uid=f'{other_code}-inspection',
+                user_code=other_code,
+                inspection_name='Other Inspection',
+                inspection_person=other_code,
+            )
+            my_point = DataInspectionPoint(
+                uid=f'{code}-point',
+                user_code=code,
+                data_inspection_record_uid=my_inspection.uid,
+                point_name='My Point',
+            )
+            my_inspection_packet = DataInspectionPacket(
+                data_inspection_point_uid=my_point.uid,
+                user_code=code,
+                value=45.6,
+            )
+            db.session.add_all([
+                my_collection,
+                other_collection,
+                my_packet,
+                my_inspection,
+                other_inspection,
+                my_point,
+                my_inspection_packet,
+            ])
+            db.session.commit()
+
+        client.post('/login', data={'login_name': code, 'password': 'Pass1234!'})
+
+        collection_response = client.get('/api/admin/collection_records')
+        collection_data = collection_response.get_json() or {}
+        assert collection_response.status_code == 200
+        assert collection_data.get('flag') is True
+        assert [item['user_code'] for item in collection_data['data']] == [code]
+
+        inspection_response = client.get('/api/admin/inspection_records')
+        inspection_data = inspection_response.get_json() or {}
+        assert inspection_response.status_code == 200
+        assert inspection_data.get('flag') is True
+        assert [item['user_code'] for item in inspection_data['data']] == [code]
 
     def test_query_token_is_not_accepted(self, client, app):
         _, token = register_and_login(client)
