@@ -30,11 +30,12 @@ class RawDeviceCardWidget extends StatelessWidget {
         device?.activeRawDataCollectionRecordId != null;
     final rawData = viewModel.getRawData(entry.deviceId);
     final deviceName = device?.getShowName() ?? entry.name;
+    final parsedDeviceName = device?.getLastPacket()?.deviceName.trim() ?? '';
 
     return MonitorBoardDataCard(
       id: 'lite_${entry.deviceId}',
       title: deviceName,
-      subtitle: null,
+      subtitle: parsedDeviceName.isEmpty ? null : parsedDeviceName,
       online: connected && receiving,
       data: const [],
       showChart: false,
@@ -63,14 +64,12 @@ class RawDeviceCardWidget extends StatelessWidget {
                 .read<DownloadLanguageProvider>()
                 .translate('mb.local.edit_config_menu')),
           ),
-          // 蓝牙已连接时不允许删除配置，需先断开蓝牙
-          if (!connected)
-            PopupMenuItem(
-              value: 'delete',
-              child: Text(context
-                  .read<DownloadLanguageProvider>()
-                  .translate('mb.local.delete_config_menu')),
-            ),
+          PopupMenuItem(
+            value: 'delete',
+            child: Text(context
+                .read<DownloadLanguageProvider>()
+                .translate('mb.local.delete_config_menu')),
+          ),
         ],
       ),
       actions: CollectionDeviceActions(
@@ -283,6 +282,12 @@ class RawDeviceCardWidget extends StatelessWidget {
 
   Future<void> _deleteConfig(BuildContext context) async {
     final lang = context.read<DownloadLanguageProvider>();
+    final manager = entry.manager;
+    if (manager != null &&
+        manager.status != CommStatus.disconnectedAfterConnected) {
+      _snack(context, '请先断开当前蓝牙连接，再删除本地连接配置');
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
