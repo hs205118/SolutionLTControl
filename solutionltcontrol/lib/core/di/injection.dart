@@ -19,8 +19,6 @@ import '../../services/communication/parsers/protocol_parser.dart';
 import '../../services/data/data_database_storage.dart';
 import '../../services/data/data_pipeline.dart';
 import '../../services/data/data_processor.dart';
-import '../../services/api/device_registry_api.dart';
-import '../../services/device/device_registry_cache_service.dart';
 import '../utils/log.dart';
 //import '../../services/communication/communication_manager.dart';
 //import '../../services/data/data_processor.dart';
@@ -199,8 +197,7 @@ Future<void> configureDependencies() async {
           multiManager: multiCommManager,
           protocolParser: sl<ProtocolParser>(),
           processor: simpleDataProcessor,
-          configProvider: configProvider,
-          userConfigProvider: userConfigProvider);
+          configProvider: configProvider);
       pipeline.start();
       sl.registerSingleton<DataPipeline>(pipeline); // 注册管道实例
       Log.d("DataPipeline created and started.", tag: "DI");

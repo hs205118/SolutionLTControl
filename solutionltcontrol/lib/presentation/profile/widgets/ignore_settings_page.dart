@@ -139,6 +139,8 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
         return 1;
       case CommManagerUsage.normalCollection:
         return 2;
+      case CommManagerUsage.liteCollection:
+        return 2;
       case CommManagerUsage.inspection:
         return 3;
     }

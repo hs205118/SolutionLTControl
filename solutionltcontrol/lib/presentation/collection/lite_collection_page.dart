@@ -51,12 +51,12 @@ class _LiteCollectionConnectPage extends StatelessWidget {
       body: ScanBluetoothWidget(
         multi: multi,
         showConnectedDevices: true,
-        managerUsage: CommManagerUsage.normalCollection,
+        managerUsage: CommManagerUsage.liteCollection,
         onConnected: (manager) async {
           final staleManagers = multi.managers
               .where((item) =>
                   item != manager &&
-                  item.usage == CommManagerUsage.normalCollection &&
+                  item.usage == CommManagerUsage.liteCollection &&
                   item.getDeviceId() == manager.getDeviceId() &&
                   item.status == CommStatus.disconnectedAfterConnected)
               .toList();
