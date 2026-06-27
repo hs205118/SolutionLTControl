@@ -106,6 +106,12 @@
 "page_profile_setting_config_page":"page_profile_setting_config_page start",
 "alert_settings":"预警设置",
 "ignore_settings":"忽略设置",
+"config_page.show_all": "全量显示",
+"config_page.search_hint": "输入设备名称搜索",
+"config_page.status_receiving": "正在采集",
+"config_page.status_connected": "已连接/历史",
+"config_page.status_configured": "已设置",
+"config_page.status_other": "其他",
 
 "page_profile_setting_section_current_theme_dialog":"page_profile_setting_section_current_theme_dialog start",
 "theme_settings": "主题设置",

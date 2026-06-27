@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/config_storage_provider.dart';
+import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
@@ -578,11 +582,17 @@ ParsedData _localPacketRowToParsed(
     Map<String, dynamic> row, String deviceName) {
   final value = _safeDouble(row['parsedValue']) ?? 0;
   final decimalPlaces = _safeInt(row['decimalPlaces']);
+  final deviceCode = _safeInt(row['deviceCode']);
+  final unitCode = _safeInt(row['unitCode']);
+  final parsedDeviceName = _localReportDeviceConfigName(
+    deviceCode,
+    deviceName,
+  );
   final parsed = ParsedData(
     deviceId: row['configId']?.toString() ?? '',
     connectionId: 'local_${row['configId'] ?? ''}',
-    mtypeCode: _safeInt(row['deviceCode']),
-    dtypeCode: _safeInt(row['unitCode']),
+    mtypeCode: deviceCode,
+    dtypeCode: unitCode,
     dValue: value,
     strValue: row['showValue']?.toString() ??
         value.toStringAsFixed(decimalPlaces.clamp(0, 6)),
@@ -590,13 +600,49 @@ ParsedData _localPacketRowToParsed(
     timestamp: DateTime.tryParse(row['measuredAt']?.toString() ?? '') ??
         DateTime.now(),
   );
-  parsed.deviceName = deviceName;
+  parsed.deviceName = parsedDeviceName;
   parsed.showName = deviceName;
-  parsed.unitName = parsed.dtypeCode == 0 ? '' : 'U${parsed.dtypeCode}';
+  parsed.unitName = _localReportUnitName(deviceCode, unitCode);
   parsed.material = parsed.unitName.isEmpty ? '本地数据' : parsed.unitName;
   parsed.deviceGroupId =
       '${parsed.connectionId}_${parsed.mtypeCode}_${parsed.dtypeCode}';
+  unawaited(GetIt.I<ConfigStorageProvider>().recordObservedDevice(
+    deviceCode: parsed.mtypeCode,
+    deviceName: parsed.deviceName,
+    unitCode: parsed.dtypeCode,
+    unitName: parsed.unitName,
+    source: 'monitorBoardLocal',
+  ));
   return parsed;
+}
+
+String _localReportDeviceConfigName(int deviceCode, String fallback) {
+  try {
+    final name =
+        GetIt.I<DownloadConfigProvider>().getDeviceName(deviceCode, fallback);
+    if (name.trim().isNotEmpty && name.trim() != fallback) {
+      return name.trim();
+    }
+  } catch (_) {}
+
+  for (final observed
+      in GetIt.I<ConfigStorageProvider>().observedDeviceConfigs) {
+    if (observed.deviceCode != deviceCode) continue;
+    final name = observed.deviceName.trim();
+    if (name.isNotEmpty) return name;
+  }
+  return fallback;
+}
+
+String _localReportUnitName(int deviceCode, int unitCode) {
+  final fallback = unitCode == 0 ? '' : 'U$unitCode';
+  try {
+    return GetIt.I<DownloadConfigProvider>()
+        .getUniteName(deviceCode, unitCode, fallback)
+        .trim();
+  } catch (_) {
+    return fallback;
+  }
 }
 
 MonitorBoardStats? _statsForData(List<ParsedData> data) {

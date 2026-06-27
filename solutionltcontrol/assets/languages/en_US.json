@@ -105,6 +105,12 @@
 "page_profile_setting_config_page":"page_profile_setting_config_page start",
 "alert_settings":"Alert settings",
 "ignore_settings":"Ignore settings",
+"config_page.show_all": "Show all",
+"config_page.search_hint": "Search device name",
+"config_page.status_receiving": "Receiving",
+"config_page.status_connected": "Connected/History",
+"config_page.status_configured": "Configured",
+"config_page.status_other": "Other",
 
 "page_profile_setting_section_current_theme_dialog":"page_profile_setting_section_current_theme_dialog start",
 "theme_settings": "Theme settings",

@@ -30,7 +30,7 @@ class RawDeviceCardWidget extends StatelessWidget {
         device?.activeRawDataCollectionRecordId != null;
     final rawData = viewModel.getRawData(entry.deviceId);
     final deviceName = device?.getShowName() ?? entry.name;
-    final parsedDeviceName = device?.getLastPacket()?.deviceName.trim() ?? '';
+    final parsedDeviceName = viewModel.getParsedDeviceName(entry);
 
     return MonitorBoardDataCard(
       id: 'lite_${entry.deviceId}',

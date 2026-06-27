@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 
@@ -104,6 +106,13 @@ class DataPipeline {
 
           //缓存最后一次数据包方便后面拿到code等信息
           vCurMgr.setLastPacket(p);
+          unawaited(processor.configStorageProvider.recordObservedDevice(
+            deviceCode: p.mtypeCode,
+            deviceName: p.deviceName,
+            unitCode: p.dtypeCode,
+            unitName: p.unitName,
+            source: isInspection ? 'inspection' : 'normalCollection',
+          ));
 
           if (isInspection) {
             processor.addData2Inspection(p);

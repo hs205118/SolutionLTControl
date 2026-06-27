@@ -99,16 +99,34 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
     }
   }
 
-  /// 判断某 deviceCode 对应的 deviceId 是否在历史缓存中
-  bool _isHistoryDevice(int deviceCode) {
+  /// 返回本地采集、远程采集、巡检采集中已接收过数据的设备配置码。
+  Set<int> _getReceivedDeviceCodes() {
+    try {
+      final configStorageProvider = context.read<ConfigStorageProvider>();
+      return {
+        ...widget.multi.managers
+            .where((m) => m.getLastPacket() != null)
+            .map((m) => m.getConfigDeviceCode())
+            .where((c) => c >= 0),
+        ...configStorageProvider.observedDeviceCodes,
+      };
+    } catch (e) {
+      return {};
+    }
+  }
+
+  /// 判断某 deviceCode 是否已在采集页显示过数据。
+  bool _hasReceivedData(int deviceCode, Set<int> receivedCodes) {
+    if (receivedCodes.contains(deviceCode)) {
+      return true;
+    }
     final managers = widget.multi.managers
         .where((m) => m.getConfigDeviceCode() == deviceCode);
     for (final manager in managers) {
       if (widget.cachedDeviceIds?.contains(manager.getDeviceId()) == true) {
         return true;
       }
-      if (manager.status != CommStatus.connected &&
-          manager.getLastPacket() != null) {
+      if (manager.getLastPacket() != null) {
         return true;
       }
     }
@@ -140,6 +158,67 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
     return cfg.enableMaxIgnore || cfg.enableMinIgnore;
   }
 
+  /// 配置设置页不能只依赖当前下载配置包里的 deviceList：本地采集、远程采集、
+  /// 巡检采集可能已经从数据包中解析出了设备码，但该设备码没有出现在当前
+  /// deviceList 中。这里先放入当前语言配置包中的设备，再把所有已接收数据的
+  /// manager.lastPacket 合并进去，确保非全量模式也能显示这些“由数据推断”的设备。
+  List<DeviceConfig> _buildDisplayDeviceList(
+    DownloadConfigProvider settingsRepository,
+    ConfigStorageProvider configStorageProvider,
+  ) {
+    final configPackageDeviceCodes = settingsRepository
+        .currentSettingsConfigData.deviceList
+        .map((device) => device.deviceCode)
+        .toSet();
+    final devicesByCode = <int, DeviceConfig>{
+      for (final device
+          in settingsRepository.currentSettingsConfigData.deviceList)
+        device.deviceCode: device,
+    };
+
+    for (final observed in configStorageProvider.observedDeviceConfigs) {
+      final name = observed.deviceName.trim();
+      if (name.isEmpty) continue;
+      final existing = devicesByCode[observed.deviceCode];
+      if (existing != null && existing.deviceName.trim().isNotEmpty) {
+        continue;
+      }
+      devicesByCode[observed.deviceCode] = DeviceConfig(
+        deviceCode: observed.deviceCode,
+        deviceName: name,
+        listUnit: existing?.listUnit ?? const [],
+      );
+    }
+
+    for (final manager in widget.multi.managers) {
+      final packet = manager.getLastPacket();
+      if (packet == null || packet.mtypeCode < 0) {
+        continue;
+      }
+      if (configPackageDeviceCodes.contains(packet.mtypeCode)) {
+        continue;
+      }
+
+      // 如果当前配置包能用设备码查到当前语言名称，优先使用配置包名称；
+      // 查不到时退回数据包名称，再退回蓝牙/连接显示名，避免列表空白。
+      final fallbackName = packet.deviceName.trim().isNotEmpty
+          ? packet.deviceName
+          : manager.getShowName();
+      final localizedName = settingsRepository
+          .getDeviceName(packet.mtypeCode, fallbackName)
+          .trim();
+      devicesByCode[packet.mtypeCode] = DeviceConfig(
+        deviceCode: packet.mtypeCode,
+        deviceName:
+            localizedName.isNotEmpty ? localizedName : '${packet.mtypeCode}',
+        listUnit: const [],
+      );
+    }
+
+    return devicesByCode.values.toList()
+      ..sort((a, b) => a.deviceCode.compareTo(b.deviceCode));
+  }
+
   Future<void> _loadConfigs() async {
     try {
       setState(() {
@@ -149,8 +228,11 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
 
       final configStorageProvider = context.read<ConfigStorageProvider>();
       final settingsRepository = context.read<DownloadConfigProvider>();
+      await configStorageProvider.hydrateObservedDevicesFromLocalHistory(
+        settingsRepository,
+      );
       final deviceList =
-          settingsRepository.currentSettingsConfigData.deviceList;
+          _buildDisplayDeviceList(settingsRepository, configStorageProvider);
 
       _disposeControllers();
       final List<IgnoreConfig> configs = [];
@@ -178,6 +260,7 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
       if (mounted) {
         setState(() {
           ignoreConfigs = configs;
+          _showAll = configStorageProvider.ignoreSettingsShowAll;
           _isLoading = false;
         });
       }
@@ -212,6 +295,10 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
     final idx = ignoreConfigs.indexWhere((c) => c.deviceCode == deviceCode);
     if (idx >= 0) {
       setState(() => ignoreConfigs[idx] = newConfig);
+    } else {
+      // 推断设备可能是在配置页打开后才由数据包合并进列表的；
+      // 此时 ignoreConfigs 里还没有对应项，需要先补入再保存。
+      setState(() => ignoreConfigs.add(newConfig));
     }
     _saveConfigs(configStorageProvider);
   }
@@ -231,20 +318,40 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
     }
   }
 
+  Future<void> _updateShowAll(bool value) async {
+    setState(() => _showAll = value);
+    try {
+      await context
+          .read<ConfigStorageProvider>()
+          .saveIgnoreSettingsShowAll(value);
+    } catch (e) {
+      if (mounted) {
+        final lang = context.read<DownloadLanguageProvider>();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${lang.translate('save_failed_prefix')}: $e'),
+          ),
+        );
+      }
+    }
+  }
+
   /// 构建并排序要展示的设备列表
   List<_IgnoreDeviceEntry> _buildSortedEntries(
     List<DeviceConfig> allDevices,
     Set<int> connectedCodes,
     Set<int> receivingCodes,
+    Set<int> receivedCodes,
   ) {
     final entries = <_IgnoreDeviceEntry>[];
 
     for (final device in allDevices) {
       final isConnected = connectedCodes.contains(device.deviceCode);
-      final isHistory = _isHistoryDevice(device.deviceCode);
+      final hasReceivedData =
+          _hasReceivedData(device.deviceCode, receivedCodes);
 
-      // 非全量模式：只显示已连接设备和历史设备
-      if (!_showAll && !isConnected && !isHistory) {
+      // 非全量模式：只显示已连接设备和已接收过数据的设备。
+      if (!_showAll && !isConnected && !hasReceivedData) {
         continue;
       }
 
@@ -270,8 +377,8 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
       int priority;
       if (isConnected && receivingCodes.contains(device.deviceCode)) {
         priority = 1; // 正在采集
-      } else if (isConnected || isHistory) {
-        priority = 2; // 已连接（未采集）或历史显示中
+      } else if (isConnected || hasReceivedData) {
+        priority = 2; // 已连接（未采集）或已接收过数据
       } else if (_hasConfiguredValue(config)) {
         priority = 3; // 已配置值
       } else {
@@ -379,24 +486,25 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
 
   Widget _buildToolbar(DownloadLanguageProvider lang) {
     return Padding(
+      // 这里是配置设置子页内容与顶部 TabBar 之间的距离；去掉子页空 AppBar 后，
+      // 只保留 8px 顶部内边距，让全量开关和搜索框更贴近顶部且与预警设置一致。
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       child: Column(
         children: [
-          // 全量显示开关行
+          // 全量显示开关行：预警设置和忽略设置共用同一种纵向布局，
+          // 避免一个横向挤在搜索框旁、一个单独成行导致视觉不一致。
           Row(
             children: [
               Text(
                 lang.translate('config_page.show_all'),
-                style: const TextStyle(fontSize: 14),
               ),
-              const Spacer(),
               Switch(
                 value: _showAll,
-                onChanged: (v) => setState(() => _showAll = v),
+                onChanged: _updateShowAll,
               ),
             ],
           ),
-          // 搜索框
+          // 搜索框单独占一整行，和预警设置保持一致；长语言文案不会挤压开关。
           TextField(
             controller: _searchController,
             decoration: InputDecoration(
@@ -427,12 +535,18 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
   Widget _buildDeviceList(ConfigStorageProvider configStorageProvider) {
     final lang = context.read<DownloadLanguageProvider>();
     final settingsConfig = context.watch<DownloadConfigProvider>();
-    final deviceList = settingsConfig.currentSettingsConfigData.deviceList;
+    final deviceList =
+        _buildDisplayDeviceList(settingsConfig, configStorageProvider);
     final connectedCodes = _getConnectedDeviceCodes();
     final receivingCodes = _getReceivingDeviceCodes();
+    final receivedCodes = _getReceivedDeviceCodes();
 
-    final entries =
-        _buildSortedEntries(deviceList, connectedCodes, receivingCodes);
+    final entries = _buildSortedEntries(
+      deviceList,
+      connectedCodes,
+      receivingCodes,
+      receivedCodes,
+    );
 
     if (entries.isEmpty) {
       return Column(
@@ -614,10 +728,8 @@ class _IgnoreSettingsPageState extends State<IgnoreSettingsPage> {
   Widget build(BuildContext context) {
     final configStorageProvider = context.read<ConfigStorageProvider>();
     return Scaffold(
-      appBar: AppBar(
-        centerTitle: false,
-        automaticallyImplyLeading: false,
-      ),
+      // SettingConfigPage 已经提供了标题和 TabBar；子页不再放空 AppBar，
+      // 否则 TabBarView 内容顶部会多出一整条空白工具栏。
       body: _isLoading
           ? _buildLoadingWidget()
           : _hasError

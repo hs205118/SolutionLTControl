@@ -263,12 +263,6 @@ class _ErrorAppState extends State<ErrorApp> {
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
-              Text(
-                '${lang.translate('init_failed')}:\n${widget.error}',
-                style: const TextStyle(color: Colors.red, fontSize: 16),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 20),
               Expanded(
                 child: logFiles.isEmpty
                     ? Center(child: Text(lang.translate('log_dir_empty')))

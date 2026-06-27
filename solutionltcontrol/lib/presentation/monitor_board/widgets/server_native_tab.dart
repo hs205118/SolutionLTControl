@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/config_storage_provider.dart';
+import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
@@ -27,6 +29,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
   String? _error;
   Map<String, dynamic>? _snapshot;
   final Set<int> _pendingDeviceIds = {};
+  final Map<String, Object?> _observedServerDeviceVersions = {};
 
   MonitorBoardApi get _api => MonitorBoardApi(GetIt.I<UserProvider>());
 
@@ -65,6 +68,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
         _firstLoad = false;
         _refreshCountdown = 3;
       });
+      unawaited(_recordObservedDevicesFromSnapshot(_devices));
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -78,6 +82,33 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
 
   void _snack(String text) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _recordObservedDevicesFromSnapshot(
+    List<Map<String, dynamic>> devices,
+  ) async {
+    final api = _api;
+    final storage = GetIt.I<ConfigStorageProvider>();
+    for (final device in devices) {
+      final deviceCode = _safeInt(device['DeviceCode']);
+      if (deviceCode > 0) {
+        await storage.recordObservedDevice(
+          deviceCode: deviceCode,
+          deviceName: _serverDeviceConfigName(device, deviceCode),
+          unitCode: _safeInt(device['UnitCode']),
+          source: 'monitorBoardServer',
+        );
+        continue;
+      }
+
+      final identity = _serverDeviceCardIdentity(device);
+      final version = _serverDeviceDataVersion(device);
+      if (_observedServerDeviceVersions[identity] == version) {
+        continue;
+      }
+      _observedServerDeviceVersions[identity] = version;
+      await _serverDeviceSelectedSessionData(api, device);
+    }
   }
 
   Future<void> _bindRelay() async {
@@ -1236,6 +1267,7 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
           ? await widget.api.reportDetail(_sessionId)
           : await widget.api.measurementDetail(_sessionId);
       final detail = await _hydrateReportDetailIfTruncated(data);
+      unawaited(_recordObservedDeviceFromDetail(detail));
       if (!mounted) return;
       setState(() {
         _detail = detail;
@@ -1247,6 +1279,27 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _recordObservedDeviceFromDetail(
+    Map<String, dynamic> detail,
+  ) async {
+    final rows = ((detail['ChartPoints'] as List?) ??
+            (detail['Data'] as List?) ??
+            const [])
+        .cast<Map<String, dynamic>>();
+    if (rows.isEmpty) return;
+    final row = rows.first;
+    final deviceCode = _safeInt(row['DeviceCode']);
+    if (deviceCode < 0) return;
+    final report =
+        (detail['Report'] as Map?)?.cast<String, dynamic>() ?? widget.report;
+    await GetIt.I<ConfigStorageProvider>().recordObservedDevice(
+      deviceCode: deviceCode,
+      deviceName: _serverDeviceConfigName(report, deviceCode),
+      unitCode: _safeInt(row['UnitCode']),
+      source: 'monitorBoardServer',
+    );
   }
 
   Future<Map<String, dynamic>> _hydrateReportDetailIfTruncated(
@@ -2245,6 +2298,13 @@ ParsedData? _serverHistoryRowToParsed(
     timestamp: timestamp,
   );
   _decorateParsedFromServer(parsed, device, row['ShowValue']);
+  unawaited(GetIt.I<ConfigStorageProvider>().recordObservedDevice(
+    deviceCode: parsed.mtypeCode,
+    deviceName: parsed.deviceName,
+    unitCode: parsed.dtypeCode,
+    unitName: parsed.unitName,
+    source: 'monitorBoardServer',
+  ));
   return parsed;
 }
 
@@ -2255,14 +2315,34 @@ void _decorateParsedFromServer(
 ) {
   final unit = _unitFromShowValue(showValue);
   final lang = GetIt.I<DownloadLanguageProvider>();
-  parsed.deviceName = device['Name']?.toString() ??
-      lang.translate('mb_server.server_connection_default');
+  parsed.deviceName = _serverDeviceConfigName(
+    device,
+    parsed.mtypeCode,
+    fallback: lang.translate('mb_server.server_connection_default'),
+  );
   parsed.showName = parsed.deviceName;
   parsed.unitName = unit;
   parsed.material =
       unit.isEmpty ? lang.translate('mb_server.server_data') : unit;
   parsed.deviceGroupId =
       '${parsed.connectionId}_${parsed.mtypeCode}_${parsed.dtypeCode}';
+}
+
+String _serverDeviceConfigName(
+  Map<String, dynamic> device,
+  int deviceCode, {
+  String fallback = '',
+}) {
+  final defaultName = device['DeviceName']?.toString().trim().isNotEmpty == true
+      ? device['DeviceName'].toString()
+      : device['Name']?.toString() ?? fallback;
+  try {
+    return GetIt.I<DownloadConfigProvider>()
+        .getDeviceName(deviceCode, defaultName)
+        .trim();
+  } catch (_) {
+    return defaultName.trim();
+  }
 }
 
 String _displayNumberText(dynamic showValue, double value) {
