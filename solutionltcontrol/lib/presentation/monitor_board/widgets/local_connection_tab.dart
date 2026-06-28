@@ -674,7 +674,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     final macAddress = manager.getDeviceId();
     final deviceShowName = manager.getShowName();
 
-    // 查找是否已有该MAC的配置
+    // 查找是否已有该 MAC 的配置，存在则直接连接到对应配置。
     final existingIndex = _indexOfConfigForMac(macAddress);
 
     if (existingIndex >= 0) {
@@ -711,7 +711,24 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
 
   int _indexOfConfigForMac(String macAddress) {
     return _configs.indexWhere(
-      (config) => config.id == macAddress || config.connectionMac == macAddress,
+      (config) =>
+          _sameHardwareId(config.id, macAddress) ||
+          _sameHardwareId(config.connectionMac, macAddress),
+    );
+  }
+
+  int _indexOfConfigForMacAndModel(
+    String macAddress,
+    int? modelCode, {
+    _LocalRelayConfig? excluding,
+  }) {
+    if (modelCode == null || modelCode < 0) return -1;
+    return _configs.indexWhere(
+      (config) =>
+          config != excluding &&
+          config.lastParsedDeviceCode == modelCode &&
+          (_sameHardwareId(config.id, macAddress) ||
+              _sameHardwareId(config.connectionMac, macAddress)),
     );
   }
 
@@ -737,6 +754,44 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       connectionMac: macAddress,
       nameConfigured: false,
     );
+  }
+
+  _LocalRelayConfig _resolveConfigForConnectedManager(
+    ICommManager manager, {
+    _LocalRelayConfig? currentConfig,
+  }) {
+    final macAddress = manager.getDeviceId();
+    final modelMatchedIndex = _indexOfConfigForMacAndModel(
+      macAddress,
+      currentConfig?.lastParsedDeviceCode ?? manager.getLastPacket()?.mtypeCode,
+      excluding: currentConfig,
+    );
+    if (modelMatchedIndex >= 0) {
+      return _configs[modelMatchedIndex];
+    }
+
+    final macMatchedIndex = _configs.indexWhere(
+      (config) =>
+          config != currentConfig &&
+          (_sameHardwareId(config.id, macAddress) ||
+              _sameHardwareId(config.connectionMac, macAddress)),
+    );
+    if (macMatchedIndex >= 0) {
+      return _configs[macMatchedIndex];
+    }
+
+    final currentConfigMatches = currentConfig != null &&
+        (_sameHardwareId(currentConfig.id, macAddress) ||
+            _sameHardwareId(currentConfig.connectionMac, macAddress));
+    final canBindCurrentConfig =
+        currentConfig != null && currentConfig.connectionMac == null;
+    if (currentConfigMatches || canBindCurrentConfig) {
+      return currentConfig;
+    }
+
+    final newConfig = _createConfigForManager(manager);
+    _configs.insert(0, newConfig);
+    return newConfig;
   }
 
   /// 提示用户设置设备名称
@@ -917,23 +972,14 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       return;
     }
     try {
-      final macAddress = manager.getDeviceId();
-      var targetConfig = config;
-      final existingIndex = _indexOfConfigForMac(macAddress);
-      final currentConfigMatches =
-          config.id == macAddress || config.connectionMac == macAddress;
-      final canBindCurrentConfig =
-          config.connectionMac == null && existingIndex < 0;
-
-      if (!currentConfigMatches && !canBindCurrentConfig) {
-        if (existingIndex >= 0) {
-          targetConfig = _configs[existingIndex];
-          _configs.removeAt(existingIndex);
-          _configs.insert(0, targetConfig);
-        } else {
-          targetConfig = _createConfigForManager(manager);
-          _configs.insert(0, targetConfig);
-        }
+      final targetConfig = _resolveConfigForConnectedManager(
+        manager,
+        currentConfig: config,
+      );
+      final targetIndex = _configs.indexOf(targetConfig);
+      if (targetIndex > 0) {
+        _configs.removeAt(targetIndex);
+        _configs.insert(0, targetConfig);
       }
 
       setState(() {
@@ -3180,6 +3226,13 @@ String _formatBluetoothFooter({required String? name, required String? mac}) {
     if (address.isNotEmpty) 'MAC: $address',
   ];
   return parts.join('\n');
+}
+
+bool _sameHardwareId(String? left, String? right) {
+  final leftValue = (left ?? '').trim().toLowerCase();
+  final rightValue = (right ?? '').trim().toLowerCase();
+  if (leftValue.isEmpty || rightValue.isEmpty) return false;
+  return leftValue == rightValue;
 }
 
 bool _hasActiveMeasurement(_LocalRelayConfig config, ICommManager? manager) {

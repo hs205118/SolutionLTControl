@@ -265,6 +265,7 @@
 "scan.confirm_disconnect_content_suffix": "的连接吗？",
 "scan.disconnect_ok": "断开连接成功",
 "scan.disconnect_failed_prefix": "断开连接失败: ",
+"lite_collection.finish_before_disconnect": "请先结束采集才允许断开蓝牙",
 "scan.connected": "已连接",
 "scan.disconnected": "连接已断开",
 "scan.device_disconnected_by_remote_prefix": "设备已主动断开：",
@@ -697,7 +698,7 @@
 
 
 "page_report_data_inspection_widget":"data_inspection_widget start",
-"common.view_detail": "查看详情",
+"common.view_detail": "查看",
 "data_inspection.sheet_name": "巡检记录",
 "data_inspection.record_type": "巡检记录",
 "data_inspection.header.name": "巡检名称",
