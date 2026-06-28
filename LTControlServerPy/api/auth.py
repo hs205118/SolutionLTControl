@@ -65,6 +65,13 @@ def auth_token():
     token = auth[7:]
     try:
         payload = decode_jwt(token)
+    except Exception:
+        try:
+            payload = decode_jwt(token, verify_exp=False)
+        except Exception:
+            return jsonify(Success=False, Message='Invalid or expired token')
+
+    try:
         user = User.query.filter_by(id=int(payload['sub']), is_deleted=False).first()
         if not user or user.status != 2:
             return jsonify(Success=False, Message='Invalid or expired token')
@@ -74,6 +81,7 @@ def auth_token():
             UserId=str(user.id),
             UserName=user.real_name,
             UserCode=user.login_name,
+            Token=generate_jwt(user.id, user.real_name, user.login_name),
         )
     except Exception:
         return jsonify(Success=False, Message='Invalid or expired token')

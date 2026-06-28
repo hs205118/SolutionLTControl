@@ -148,6 +148,7 @@ class TestAuthToken:
         assert data['Success']
         assert data.get('UserId')
         assert data.get('UserCode')
+        assert data.get('Token')
 
     def test_missing_token(self, client):
         r = client.get('/api/auth/authToken')
@@ -170,6 +171,27 @@ class TestAuthToken:
                              'SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c'
         })
         assert not r.get_json()['Success']
+
+    def test_expired_cached_token_can_be_refreshed(self, client, app):
+        code, _ = register_and_login(client)
+
+        from models.user import User
+        from utils import generate_jwt
+
+        with app.app_context():
+            user = User.query.filter_by(login_name=code, is_deleted=False).first()
+            old_expiry = app.config['JWT_EXPIRY_MINUTES']
+            app.config['JWT_EXPIRY_MINUTES'] = -1
+            expired_token = generate_jwt(user.id, user.real_name, user.login_name)
+            app.config['JWT_EXPIRY_MINUTES'] = old_expiry
+
+        r = client.get('/api/auth/authToken', headers={
+            'Authorization': f'Bearer {expired_token}'
+        })
+        data = r.get_json()
+        assert data['Success']
+        assert data.get('Token')
+        assert data['Token'] != expired_token
 
 
 class TestAccountDeletion:

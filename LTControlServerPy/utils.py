@@ -41,7 +41,7 @@ def generate_jwt(user_id, user_name, user_code):
     return jwt.encode(payload, cfg['JWT_SECRET_KEY'], algorithm='HS256')
 
 
-def decode_jwt(token):
+def decode_jwt(token, verify_exp=True):
     cfg = current_app.config
     return jwt.decode(
         token,
@@ -49,6 +49,7 @@ def decode_jwt(token):
         algorithms=['HS256'],
         issuer=cfg['JWT_ISSUER'],
         audience=cfg['JWT_AUDIENCE'],
+        options={'verify_exp': verify_exp},
     )
 
 
