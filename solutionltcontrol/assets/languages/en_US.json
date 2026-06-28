@@ -497,6 +497,7 @@
 "inspection.tp.connected_device": "Connected to {name}",
 "inspection.tp.select_inspection_device": "Please select an inspection collecting device",
 "inspection.tp.stop_before_disconnect": "Please stop current test point collection before disconnecting",
+"inspection.tp.disconnect_before_finish": "Please disconnect Bluetooth device {name} before completing or canceling the inspection",
 "inspection.tp.add_point": "Add test point",
 "inspection.tp.import_point": "Import test points",
 "inspection.tp.complete_inspection": "Complete inspection",

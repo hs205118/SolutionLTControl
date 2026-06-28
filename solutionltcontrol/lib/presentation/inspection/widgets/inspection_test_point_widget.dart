@@ -22,8 +22,31 @@ class _InspectionTestPointWidgetState
     extends InspectionBaseWidgetState<InspectionTestPointWidget> {
   String? selectedDevice = "";
 
+  String? _selectedInspectionConnectionId(InspectionViewModel viewModel) {
+    final rsp = viewModel.currentProcessor.runningSectionProvider;
+    final candidates = <String?>[
+      selectedDevice,
+      viewModel.selectedDevice,
+      rsp.getInspectionConnectionId(),
+    ];
+
+    for (final candidate in candidates) {
+      if (candidate == null || candidate.isEmpty) continue;
+      final manager = viewModel.multi.getManagerByConnectionId(candidate);
+      if (manager != null &&
+          manager.usage == CommManagerUsage.inspection &&
+          manager.status != CommStatus.disconnectedAfterConnected) {
+        selectedDevice = candidate;
+        return candidate;
+      }
+    }
+
+    selectedDevice = '';
+    return null;
+  }
+
   ICommManager? _selectedManager(InspectionViewModel viewModel) {
-    final current = selectedDevice;
+    final current = _selectedInspectionConnectionId(viewModel);
     if (current != null && current.isNotEmpty) {
       final manager = viewModel.multi.getManagerByConnectionId(current);
       if (manager != null &&
@@ -38,6 +61,35 @@ class _InspectionTestPointWidgetState
   bool _hasCollectingPoint(InspectionViewModel viewModel) {
     return viewModel.currentInspection?.testPoints.any((p) => p.isCollecting) ==
         true;
+  }
+
+  ICommManager? _activeInspectionConnection(InspectionViewModel viewModel) {
+    final selectedManager = _selectedManager(viewModel);
+    if (selectedManager != null &&
+        selectedManager.status != CommStatus.disconnectedAfterConnected) {
+      return selectedManager;
+    }
+    try {
+      return viewModel.multi.getManagerNotDisconnect().firstWhere(
+            (manager) => manager.usage == CommManagerUsage.inspection,
+          );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool _ensureInspectionDeviceDisconnected(
+    InspectionViewModel viewModel,
+    DownloadLanguageProvider lang,
+  ) {
+    final manager = _activeInspectionConnection(viewModel);
+    if (manager == null) return true;
+    _showSnack(
+      lang
+          .translate('inspection.tp.disconnect_before_finish')
+          .replaceAll('{name}', manager.getShowName()),
+    );
+    return false;
   }
 
   @override
@@ -221,11 +273,30 @@ class _InspectionTestPointWidgetState
                     ),
                   )
                 else
-                  OutlinedButton.icon(
-                    onPressed: () =>
-                        _restartInspectionDevice(viewModel, manager),
-                    icon: const Icon(Icons.link, size: 18),
-                    label: Text(lang.translate('mb.local.reconnect')),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            _disconnectInspectionDevice(viewModel, manager),
+                        icon: const Icon(
+                          Icons.link_off,
+                          size: 18,
+                          color: Colors.red,
+                        ),
+                        label: Text(
+                          lang.translate('mb.local.disconnect'),
+                          style: const TextStyle(color: Colors.red),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            _restartInspectionDevice(viewModel, manager),
+                        icon: const Icon(Icons.link, size: 18),
+                        label: Text(lang.translate('mb.local.reconnect')),
+                      ),
+                    ],
                   ),
               ],
             ),
@@ -269,6 +340,7 @@ class _InspectionTestPointWidgetState
     }
     setState(() {
       selectedDevice = manager.connectionId;
+      viewModel.setSelectedDevice(selectedDevice);
       viewModel.currentProcessor.runningSectionProvider
           .setInspectionConnectionId(selectedDevice);
     });
@@ -286,7 +358,7 @@ class _InspectionTestPointWidgetState
   ) async {
     final lang = context.read<DownloadLanguageProvider>();
     if (_hasCollectingPoint(viewModel) ||
-        manager.recvStatus != CommDataRecvStatus.waitStart) {
+        manager.recvStatus == CommDataRecvStatus.recving) {
       _showSnack(lang.translate('inspection.tp.stop_before_disconnect'));
       return;
     }
@@ -295,6 +367,7 @@ class _InspectionTestPointWidgetState
       if (!mounted) return;
       setState(() {
         selectedDevice = '';
+        viewModel.setSelectedDevice('');
         viewModel.currentProcessor.runningSectionProvider
             .setInspectionConnectionId('');
       });
@@ -314,6 +387,7 @@ class _InspectionTestPointWidgetState
       if (ok) {
         setState(() {
           selectedDevice = manager.connectionId;
+          viewModel.setSelectedDevice(selectedDevice);
           viewModel.currentProcessor.runningSectionProvider
               .setInspectionConnectionId(selectedDevice);
         });
@@ -484,7 +558,7 @@ class _InspectionTestPointWidgetState
                     // 开始/停止采集按钮
                     ElevatedButton.icon(
                       onPressed:
-                          selectedDevice != null && selectedDevice!.isNotEmpty
+                          _selectedInspectionConnectionId(viewModel) != null
                               ? () => _toggleDataCollection(viewModel, index)
                               : null,
                       style: ElevatedButton.styleFrom(
@@ -833,9 +907,10 @@ class _InspectionTestPointWidgetState
     final processor = viewModel.currentProcessor;
     final rsp = processor.runningSectionProvider;
     final lang = context.read<DownloadLanguageProvider>();
-    final manager = selectedDevice == null || selectedDevice!.isEmpty
+    final connectionId = _selectedInspectionConnectionId(viewModel);
+    final manager = connectionId == null || connectionId.isEmpty
         ? null
-        : viewModel.multi.getManagerByConnectionId(selectedDevice!);
+        : viewModel.multi.getManagerByConnectionId(connectionId);
 
     if (manager == null ||
         manager.usage != CommManagerUsage.inspection ||
@@ -888,7 +963,9 @@ class _InspectionTestPointWidgetState
 
       point.isCollecting = true;
       viewModel.currentCollectingPointIndex = pointIndex;
-      rsp.setInspectionTestPointUId(point.uId, selectedDevice);
+      selectedDevice = connectionId;
+      viewModel.setSelectedDevice(connectionId);
+      rsp.setInspectionTestPointUId(point.uId, connectionId);
     });
   }
 
@@ -1107,6 +1184,9 @@ class _InspectionTestPointWidgetState
   void _completeInspection(InspectionViewModel viewModel) async {
     if (viewModel.currentInspection == null) return;
     final lang = context.read<DownloadLanguageProvider>();
+    if (!_ensureInspectionDeviceDisconnected(viewModel, lang)) {
+      return;
+    }
     // 验证信息完整性
     ValidationResult validation = viewModel.validateInspectionInfo();
 
@@ -1272,6 +1352,9 @@ class _InspectionTestPointWidgetState
   // 取消巡检
   void _cancelInspection(InspectionViewModel viewModel) async {
     final lang = context.read<DownloadLanguageProvider>();
+    if (!_ensureInspectionDeviceDisconnected(viewModel, lang)) {
+      return;
+    }
     // 确认取消
     bool? confirm = await showDialog<bool>(
       context: context,

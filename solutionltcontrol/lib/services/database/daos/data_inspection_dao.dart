@@ -651,6 +651,24 @@ mixin DataInspectionDaoMixin on DatabaseBase
     );
   }
 
+  Future<int> updateDataInspectionRecordName(
+    String uid,
+    String reportName,
+  ) async {
+    final db = await database;
+    return await db.rawUpdate(
+      '''
+      UPDATE DataInspectionRecord
+      SET inspectionName = ?,
+          updateDateTime = ?,
+          syncStatus = 0,
+          version = version + 1
+      WHERE uid = ?
+      ''',
+      [reportName.trim(), DateTime.now().toIso8601String(), uid],
+    );
+  }
+
   Future<bool> updateInspectionStatus(String uid, int status) async {
     debugPrint("更新巡检记录状态: uid=$uid, status=$status");
     final db = await database;

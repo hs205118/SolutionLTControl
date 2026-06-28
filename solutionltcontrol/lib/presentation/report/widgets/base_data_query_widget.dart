@@ -107,6 +107,93 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
 
   String getRecordTypeText();
 
+  Widget buildReportActionMenu({
+    required ValueChanged<String> onSelected,
+  }) {
+    final lang = context.watch<DownloadLanguageProvider>();
+    return PopupMenuButton<String>(
+      icon: const Icon(Icons.more_vert, size: 20),
+      onSelected: onSelected,
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          value: 'view',
+          child: Row(
+            children: [
+              const Icon(Icons.visibility, size: 18),
+              const SizedBox(width: 8),
+              Text(lang.translate('common.view_detail')),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'edit',
+          child: Row(
+            children: [
+              const Icon(Icons.edit, size: 18),
+              const SizedBox(width: 8),
+              Text(lang.translate('common.edit')),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'share',
+          child: Row(
+            children: [
+              const Icon(Icons.share, size: 18),
+              const SizedBox(width: 8),
+              Text(lang.translate('common.share')),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'delete',
+          child: Row(
+            children: [
+              const Icon(Icons.delete, size: 18, color: Colors.red),
+              const SizedBox(width: 8),
+              Text(
+                lang.translate('report.delete'),
+                style: const TextStyle(color: Colors.red),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<String?> showReportNameEditDialog(String initialName) async {
+    final lang = context.read<DownloadLanguageProvider>();
+    final controller = TextEditingController(text: initialName);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(lang.translate('mb_report.edit_report')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: lang.translate('mb_server.report_name'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(lang.translate('common.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(lang.translate('common.save')),
+          ),
+        ],
+      ),
+    );
+    final name = controller.text.trim();
+    controller.dispose();
+    if (ok != true || name.isEmpty) return null;
+    return name;
+  }
+
   // 导航到详情页面
   void navigateToDetailPage(
       DownloadConfigProvider downloadConfigProvider, T item);

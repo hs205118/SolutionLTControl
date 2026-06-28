@@ -322,10 +322,11 @@ mixin DataCollectionDaoMixin on DatabaseBase
     String? userCode,
     DateTime? startTime,
     DateTime? endTime,
+    String? searchKeyword,
   }) async {
     // 【调试日志】记录查询参数
     Log.d(
-        '[DataCollection] getCount参数: userCode=$userCode, startTime=$startTime, endTime=$endTime');
+        '[DataCollection] getCount参数: userCode=$userCode, startTime=$startTime, endTime=$endTime, searchKeyword=$searchKeyword');
 
     final userCondition = buildUserCodeCondition(userCode);
     final timeCondition = buildTimeRangeCondition(
@@ -333,11 +334,13 @@ mixin DataCollectionDaoMixin on DatabaseBase
       startTime: startTime,
       endTime: endTime,
     );
+    final searchCondition = buildSearchConditionCollect(searchKeyword);
     final deleteCondition = buildisDeletedCondition();
 
     final combined = combineConditions([
       userCondition,
       timeCondition,
+      searchCondition,
       deleteCondition,
       QueryCondition(where: 'dataStatus = 1', args: []),
     ]);
@@ -474,6 +477,24 @@ mixin DataCollectionDaoMixin on DatabaseBase
       entity.toMap(true),
       where: 'uid = ?',
       whereArgs: [entity.uid],
+    );
+  }
+
+  Future<int> updateDataCollectionRecordName(
+    String uid,
+    String reportName,
+  ) async {
+    final db = await database;
+    return await db.rawUpdate(
+      '''
+      UPDATE DataCollectionRecord
+      SET showName = ?,
+          updateDateTime = ?,
+          syncStatus = 0,
+          version = version + 1
+      WHERE uid = ?
+      ''',
+      [reportName.trim(), DateTime.now().toIso8601String(), uid],
     );
   }
 

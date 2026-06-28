@@ -704,6 +704,17 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
     }
   }
 
+  Future<void> _renameRecord(DataInspectionRecordEntity item) async {
+    final lang = context.read<DownloadLanguageProvider>();
+    final fallbackName = item.inspectionName ??
+        lang.translate('data_inspection.unnamed_inspection');
+    final name = await showReportNameEditDialog(fallbackName);
+    if (name == null) return;
+    await _database.updateDataInspectionRecordName(item.uid, name);
+    _pointsCache.remove(item.uid);
+    await queryData();
+  }
+
   @override
   Widget buildListItem(
     BuildContext context,
@@ -744,12 +755,14 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
-            PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert, size: 20),
+            buildReportActionMenu(
               onSelected: (value) {
                 switch (value) {
                   case 'view':
                     navigateToDetailPage(downloadConfigProvider, item);
+                    break;
+                  case 'edit':
+                    _renameRecord(item);
                     break;
                   case 'share':
                     exportToWord(downloadConfigProvider, items: [item]);
@@ -762,65 +775,6 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                     break;
                 }
               },
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  value: 'view',
-                  child: Row(
-                    children: [
-                      const Icon(Icons.visibility, size: 18),
-                      const SizedBox(width: 8),
-                      Text(lang.translate('common.view_detail')),
-                    ],
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'share',
-                  child: Row(
-                    children: [
-                      const Icon(Icons.share, size: 18),
-                      const SizedBox(width: 8),
-                      Text(lang.translate('common.share')),
-                    ],
-                  ),
-                ),
-                /*
-                PopupMenuItem(
-                  value: 'export',
-                  child: Row(
-                    children: [
-                      const Icon(Icons.download, size: 18),
-                      const SizedBox(width: 8),
-                      Text(lang.translate('report.export')),
-                    ],
-                  ),
-                ),
-                */
-                /*
-                PopupMenuItem(
-                  value: 'export_word',
-                  child: Row(
-                    children: [
-                      const Icon(Icons.article, size: 18),
-                      const SizedBox(width: 8),
-                      Text(lang.translate('report.export_word')),
-                    ],
-                  ),
-                ),
-                */
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Row(
-                    children: [
-                      const Icon(Icons.delete, size: 18, color: Colors.red),
-                      const SizedBox(width: 8),
-                      Text(
-                        lang.translate('report.delete'),
-                        style: const TextStyle(color: Colors.red),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
             ),
           ],
         ),
@@ -957,8 +911,9 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color:
-                                Theme.of(context).primaryColor.withValues(alpha: 0.1),
+                            color: Theme.of(context)
+                                .primaryColor
+                                .withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(

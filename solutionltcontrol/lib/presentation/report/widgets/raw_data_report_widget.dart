@@ -171,32 +171,8 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
   }
 
   Future<void> _renameRecord(RawDataCollectionRecordEntity item) async {
-    final lang = context.read<DownloadLanguageProvider>();
-    final controller = TextEditingController(text: item.showName ?? '');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('编辑报告'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: '报告名称'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(lang.translate('common.cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(lang.translate('common.save')),
-          ),
-        ],
-      ),
-    );
-    final name = controller.text.trim();
-    controller.dispose();
-    if (ok != true || name.isEmpty) return;
+    final name = await showReportNameEditDialog(item.showName ?? item.uid);
+    if (name == null) return;
     await _database.updateRawDataCollectionRecordName(item.uid, name);
     await queryData();
   }
@@ -445,8 +421,7 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
           item.showName ?? item.uid, // 新增多语言键
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
         ),
-        trailing: PopupMenuButton<String>(
-          icon: const Icon(Icons.more_vert, size: 20),
+        trailing: buildReportActionMenu(
           onSelected: (value) {
             switch (value) {
               case 'view':
@@ -466,63 +441,6 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
                 break;
             }
           },
-          itemBuilder: (context) => [
-            PopupMenuItem(
-              value: 'view',
-              child: Row(
-                children: [
-                  const Icon(Icons.visibility, size: 18),
-                  const SizedBox(width: 8),
-                  Text(lang.translate('common.view_detail')),
-                ],
-              ),
-            ),
-            PopupMenuItem(
-              value: 'edit',
-              child: Row(
-                children: [
-                  const Icon(Icons.edit, size: 18),
-                  const SizedBox(width: 8),
-                  Text(lang.translate('common.edit')),
-                ],
-              ),
-            ),
-            PopupMenuItem(
-              value: 'share',
-              child: Row(
-                children: [
-                  const Icon(Icons.share, size: 18),
-                  const SizedBox(width: 8),
-                  Text(lang.translate('common.share')),
-                ],
-              ),
-            ),
-            /*
-            PopupMenuItem(
-              value: 'export',
-              child: Row(
-                children: [
-                  const Icon(Icons.download, size: 18),
-                  const SizedBox(width: 8),
-                  Text(lang.translate('report.export')),
-                ],
-              ),
-            ),
-            */
-            PopupMenuItem(
-              value: 'delete',
-              child: Row(
-                children: [
-                  const Icon(Icons.delete, size: 18, color: Colors.red),
-                  const SizedBox(width: 8),
-                  Text(
-                    lang.translate('report.delete'),
-                    style: const TextStyle(color: Colors.red),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 8.0),

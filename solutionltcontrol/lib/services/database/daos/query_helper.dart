@@ -116,8 +116,8 @@ mixin QueryBuilderMixin {
 
     final keyword = '%${searchKeyword.trim()}%';
     return QueryCondition(
-      where: '(mtName LIKE ? OR uniteName LIKE ? )',
-      args: [keyword, keyword],
+      where: '(showName LIKE ? OR mtName LIKE ? OR uniteName LIKE ?)',
+      args: [keyword, keyword, keyword],
     );
   }
 }

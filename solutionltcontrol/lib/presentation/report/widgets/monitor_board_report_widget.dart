@@ -755,19 +755,46 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
           itemBuilder: (context) => [
             PopupMenuItem(
               value: 'open',
-              child: Text(lang.translate('common.view')),
+              child: Row(
+                children: [
+                  const Icon(Icons.visibility, size: 18),
+                  const SizedBox(width: 8),
+                  Text(lang.translate('common.view')),
+                ],
+              ),
             ),
             PopupMenuItem(
               value: 'edit',
-              child: Text(lang.translate('common.edit')),
+              child: Row(
+                children: [
+                  const Icon(Icons.edit, size: 18),
+                  const SizedBox(width: 8),
+                  Text(lang.translate('common.edit')),
+                ],
+              ),
             ),
             PopupMenuItem(
               value: 'share',
-              child: Text(lang.translate('common.share')),
+              child: Row(
+                children: [
+                  const Icon(Icons.share, size: 18),
+                  const SizedBox(width: 8),
+                  Text(lang.translate('common.share')),
+                ],
+              ),
             ),
             PopupMenuItem(
               value: 'delete',
-              child: Text(lang.translate('report.delete')),
+              child: Row(
+                children: [
+                  const Icon(Icons.delete, size: 18, color: Colors.red),
+                  const SizedBox(width: 8),
+                  Text(
+                    lang.translate('report.delete'),
+                    style: const TextStyle(color: Colors.red),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

@@ -45,7 +45,11 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
     String? searchKeyword,
   }) async {
     return await _database.getDataCollectionRecordsCount(
-        userCode: userCode, startTime: startTime, endTime: endTime);
+      userCode: userCode,
+      startTime: startTime,
+      endTime: endTime,
+      searchKeyword: searchKeyword,
+    );
   }
 
   @override
@@ -399,60 +403,68 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
         try {
           // iOS 不支持选择目录 (getDirectoryPath)，因此使用 Share Sheet
           if (Platform.isIOS) {
-             final directory = await getTemporaryDirectory();
-             final timestamp = DateTime.now().millisecondsSinceEpoch;
-             final filePath = '${directory.path}/${getExcelFileName()}_$timestamp.xlsx';
-             
-             File(filePath)
-               ..createSync(recursive: true)
-               ..writeAsBytesSync(data);
-               
-             if (!mounted) return;
-             await ShareUtils.shareXFiles(
-               context,
-               [XFile(filePath)],
-               subject: getRecordTypeText(),
-               text: lang.translate('report.export_count_message').replaceFirst('{count}', '${exportList.length}'),
-             );
+            final directory = await getTemporaryDirectory();
+            final timestamp = DateTime.now().millisecondsSinceEpoch;
+            final filePath =
+                '${directory.path}/${getExcelFileName()}_$timestamp.xlsx';
 
-             if (mounted) {
-               ScaffoldMessenger.of(context).showSnackBar(
-                 SnackBar(content: Text(lang.translate('report.export_success'))),
-               );
-             }
-          } else {
-             // Android, HarmonyOS, Desktop: 让用户选择存储目录
-             String? outputDirectory = await FilePicker.platform.getDirectoryPath(
-               dialogTitle: dialogTitle,
-             );
+            File(filePath)
+              ..createSync(recursive: true)
+              ..writeAsBytesSync(data);
 
-             if (outputDirectory != null) {
-                final String fileName = '${getExcelFileName()}.xlsx';
-                String filePath = '$outputDirectory/$fileName';
+            if (!mounted) return;
+            await ShareUtils.shareXFiles(
+              context,
+              [XFile(filePath)],
+              subject: getRecordTypeText(),
+              text: lang
+                  .translate('report.export_count_message')
+                  .replaceFirst('{count}', '${exportList.length}'),
+            );
 
-                // 简单的路径分隔符处理
-                if (Platform.isWindows) {
-                   filePath = '$outputDirectory\\$fileName';
-                }
-
-                File(filePath)
-                  ..createSync(recursive: true)
-                  ..writeAsBytesSync(data);
-
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(lang.translate('report.export_success'))),
-                  );
-                }
-             }
-          }
-        } catch (e) {
-            Log.e('Export failed: $e');
             if (mounted) {
-               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('${lang.translate('report.export_failed_prefix')}: $e')),
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                    content: Text(lang.translate('report.export_success'))),
               );
             }
+          } else {
+            // Android, HarmonyOS, Desktop: 让用户选择存储目录
+            String? outputDirectory =
+                await FilePicker.platform.getDirectoryPath(
+              dialogTitle: dialogTitle,
+            );
+
+            if (outputDirectory != null) {
+              final String fileName = '${getExcelFileName()}.xlsx';
+              String filePath = '$outputDirectory/$fileName';
+
+              // 简单的路径分隔符处理
+              if (Platform.isWindows) {
+                filePath = '$outputDirectory\\$fileName';
+              }
+
+              File(filePath)
+                ..createSync(recursive: true)
+                ..writeAsBytesSync(data);
+
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                      content: Text(lang.translate('report.export_success'))),
+                );
+              }
+            }
+          }
+        } catch (e) {
+          Log.e('Export failed: $e');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                  content: Text(
+                      '${lang.translate('report.export_failed_prefix')}: $e')),
+            );
+          }
         }
       }
     } catch (e) {
@@ -506,6 +518,16 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
         });
       }
     }
+  }
+
+  Future<void> _renameRecord(DataCollectionRecordEntity item) async {
+    final downloadConfigProvider = context.read<DownloadConfigProvider>();
+    final fallbackName =
+        downloadConfigProvider.getDeviceName(item.mtCode, item.mtName);
+    final name = await showReportNameEditDialog(item.showName ?? fallbackName);
+    if (name == null) return;
+    await _database.updateDataCollectionRecordName(item.uid, name);
+    await queryData();
   }
 
   @override
@@ -601,6 +623,8 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
     final downloadConfigProvider = context.read<DownloadConfigProvider>();
     final isLoading = _loadingRecordIds.contains(item.uid);
     final loadError = _loadErrors[item.uid];
+    final title = item.showName ??
+        downloadConfigProvider.getDeviceName(item.mtCode, item.mtName);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -623,16 +647,18 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
           children: [
             Expanded(
               child: Text(
-                downloadConfigProvider.getDeviceName(item.mtCode, item.mtName),
+                title,
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
-            PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert, size: 20),
+            buildReportActionMenu(
               onSelected: (value) {
                 switch (value) {
                   case 'view':
                     navigateToDetailPage(downloadConfigProvider, item);
+                    break;
+                  case 'edit':
+                    _renameRecord(item);
                     break;
                   case 'share':
                     exportToExcel(downloadConfigProvider, items: [item]);
@@ -645,51 +671,6 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                     break;
                 }
               },
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  value: 'view',
-                  child: Row(
-                    children: [
-                      const Icon(Icons.visibility, size: 18),
-                      const SizedBox(width: 8),
-                      Text(lang.translate('common.view_detail')),
-                    ],
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'share',
-                  child: Row(
-                    children: [
-                      const Icon(Icons.share, size: 18),
-                      const SizedBox(width: 8),
-                      Text(lang.translate('common.share')),
-                    ],
-                  ),
-                ),
-                //PopupMenuItem(
-                //  value: 'export',
-                //  child: Row(
-                //    children: [
-                //      const Icon(Icons.download, size: 18),
-                //      const SizedBox(width: 8),
-                //      Text(lang.translate('report.export')),
-                //    ],
-                //  ),
-                //),
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Row(
-                    children: [
-                      const Icon(Icons.delete, size: 18, color: Colors.red),
-                      const SizedBox(width: 8),
-                      Text(
-                        lang.translate('report.delete'),
-                        style: const TextStyle(color: Colors.red),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
             ),
           ],
         ),
@@ -858,12 +839,15 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
                                   }
                                 });
 
+                                if (!context.mounted) return;
                                 ScaffoldMessenger.of(context).clearSnackBars();
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                      content: Text(lang
-                                          .translate('report.delete_success')),
-                                      duration: const Duration(seconds: 1)),
+                                    content: Text(
+                                      lang.translate('report.delete_success'),
+                                    ),
+                                    duration: const Duration(seconds: 1),
+                                  ),
                                 );
                               }
                             } catch (e) {
