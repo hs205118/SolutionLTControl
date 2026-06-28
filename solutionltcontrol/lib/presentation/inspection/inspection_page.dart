@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:get_it/get_it.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../../../services/data/data_processor.dart';
 import 'package:provider/provider.dart';
 
+import 'package:solutionltcontrol/core/utils/share_utils.dart';
+import 'package:solutionltcontrol/data/entity/data_inspection_point_entity.dart';
+import 'package:solutionltcontrol/data/entity/data_inspection_record_entity.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
+import 'package:solutionltcontrol/services/database/app_database.dart';
+import 'package:solutionltcontrol/services/export/word_export_service.dart';
+import 'package:solutionltcontrol/presentation/report/widgets/data_inspection_detail_page.dart';
 import 'inspection_view_model.dart';
 import 'widgets/inspection_base_infomation_widget.dart';
 import 'widgets/inspection_test_point_widget.dart';
@@ -22,24 +30,121 @@ class InspectionPage extends StatefulWidget {
 
 class _InspectionPageState extends State<InspectionPage>
     with SingleTickerProviderStateMixin {
+  static const int _reportPageSize = 8;
   late TabController _tabController;
+  final ScrollController _reportScrollController = ScrollController();
+  final List<DataInspectionRecordEntity> _inspectionReports = [];
+  bool _reportsInitialized = false;
+  bool _reportsLoading = false;
+  bool _reportsLoadingMore = false;
+  bool _hasMoreReports = true;
+  int _reportsPage = 0;
+  int _reportsTotal = 0;
+
+  AppDatabase get _database => GetIt.I<AppDatabase>();
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _reportScrollController.addListener(_onReportScroll);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_reportsInitialized) {
+      _reportsInitialized = true;
+      _loadInspectionReports();
+    }
   }
 
   @override
   void dispose() {
+    _reportScrollController.dispose();
     _tabController.dispose();
     super.dispose();
+  }
+
+  void _onReportScroll() {
+    if (!_reportScrollController.hasClients) return;
+    final position = _reportScrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 160) {
+      _loadMoreInspectionReports();
+    }
+  }
+
+  Future<void> _loadInspectionReports({bool refresh = true}) async {
+    if (_reportsLoading || _reportsLoadingMore) return;
+    if (!mounted) return;
+
+    setState(() {
+      if (refresh) {
+        _reportsLoading = true;
+        _reportsPage = 0;
+        _hasMoreReports = true;
+      } else {
+        _reportsLoadingMore = true;
+      }
+    });
+
+    try {
+      final userCode = context.read<UserProvider>().userCode;
+      if (refresh) {
+        _reportsTotal = await _database.getDataInspectionRecordsCount(
+          userCode: userCode,
+        );
+      }
+
+      final page = refresh ? 0 : _reportsPage;
+      final reports = await _database.queryDataInspectionRecordsBasic(
+        userCode: userCode,
+        page: page,
+        pageSize: _reportPageSize,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        if (refresh) {
+          _inspectionReports
+            ..clear()
+            ..addAll(reports);
+          _reportsPage = 1;
+        } else {
+          _inspectionReports.addAll(reports);
+          _reportsPage++;
+        }
+        _hasMoreReports =
+            _inspectionReports.length < _reportsTotal && reports.isNotEmpty;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      final lang = context.read<DownloadLanguageProvider>();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${lang.translate('report.query_failed_prefix')}: $e',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _reportsLoading = false;
+          _reportsLoadingMore = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _loadMoreInspectionReports() async {
+    if (!_hasMoreReports || _reportsLoading || _reportsLoadingMore) return;
+    await _loadInspectionReports(refresh: false);
   }
 
   // ...existing code...
   @override
   Widget build(BuildContext context) {
-    final lang = context.watch<DownloadLanguageProvider>();
     final running = context.read<RunningSectionProvider>();
 
     // 3. 这里就是“提供 ChangeNotifierProvider” 的地方
@@ -74,6 +179,55 @@ class _InspectionPageState extends State<InspectionPage>
   // 初始页面视图（改为接收 ViewModel）
   Widget _buildInitialView(InspectionViewModel vm) {
     final lang = context.watch<DownloadLanguageProvider>();
+
+    if (_reportsLoading && _inspectionReports.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_inspectionReports.isNotEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.icon(
+                onPressed: () async {
+                  await _createNewInspection(vm);
+                },
+                icon: const Icon(Icons.add),
+                label: Text(lang.translate('inspection.initial.create_button')),
+              ),
+            ),
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () => _loadInspectionReports(),
+              child: ListView.builder(
+                controller: _reportScrollController,
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 16),
+                itemCount: _inspectionReports.length + 2,
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return _buildReportsHeader(lang);
+                  }
+
+                  final reportIndex = index - 1;
+                  if (reportIndex >= _inspectionReports.length) {
+                    return _buildReportsFooter(lang);
+                  }
+
+                  return _buildInspectionReportTile(
+                    _inspectionReports[reportIndex],
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     return Center(
       child: Column(
@@ -123,6 +277,267 @@ class _InspectionPageState extends State<InspectionPage>
       );
       return;
     }
+  }
+
+  Widget _buildReportsHeader(DownloadLanguageProvider lang) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              lang.translate('inspection.recent_reports'),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ),
+          Text(
+            lang
+                .translate('inspection.report_count')
+                .replaceFirst('{count}', '$_reportsTotal'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReportsFooter(DownloadLanguageProvider lang) {
+    if (_reportsLoadingMore) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 18),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (!_hasMoreReports) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        child: Center(
+          child: Text(
+            lang.translate('report.loaded_all_data'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      );
+    }
+
+    return const SizedBox(height: 24);
+  }
+
+  Widget _buildInspectionReportTile(DataInspectionRecordEntity item) {
+    final lang = context.watch<DownloadLanguageProvider>();
+    final name = item.inspectionName?.trim().isNotEmpty == true
+        ? item.inspectionName!.trim()
+        : lang.translate('data_inspection.unnamed_inspection');
+    final timeText = _formatDateTime(item.inspectionTime);
+    final inspector = item.inspectionPerson?.trim() ?? '';
+    final location = item.location?.trim() ?? '';
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor:
+              Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+          child: Icon(
+            Icons.assignment_turned_in,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+        title: Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.access_time, size: 14),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      timeText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              if (inspector.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.person, size: 14),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          inspector,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (location.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.location_on, size: 14),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          location,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _openInspectionReport(item),
+      ),
+    );
+  }
+
+  Future<void> _openInspectionReport(DataInspectionRecordEntity item) async {
+    final downloadConfigProvider = context.read<DownloadConfigProvider>();
+
+    try {
+      item.points = await _database.getDataInspectionPointsById(item.uid);
+    } catch (e) {
+      if (!mounted) return;
+      final lang = context.read<DownloadLanguageProvider>();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${lang.translate('report.query_failed_prefix')}: $e',
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => DataInspectionDetailPage(
+          record: item,
+          onDelete: () async {
+            await _deleteInspectionReport(item);
+            if (context.mounted) {
+              Navigator.pop(context);
+            }
+          },
+          onExport: () => _shareInspectionReport(
+            item,
+            downloadConfigProvider,
+          ),
+          onShare: () => _shareInspectionReport(
+            item,
+            downloadConfigProvider,
+          ),
+          onPacketDelete: (packetUid) => _deleteInspectionPacket(
+            item,
+            packetUid,
+          ),
+        ),
+      ),
+    );
+
+    if (mounted) {
+      await _loadInspectionReports();
+    }
+  }
+
+  Future<void> _deleteInspectionReport(DataInspectionRecordEntity item) async {
+    final userCode = context.read<UserProvider>().userCode;
+    await _database.deleteDataInspectionRecords([item.uid], userCode: userCode);
+    if (!mounted) return;
+    final lang = context.read<DownloadLanguageProvider>();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(lang.translate('report.delete_success'))),
+    );
+  }
+
+  Future<bool> _deleteInspectionPacket(
+    DataInspectionRecordEntity item,
+    String packetUid,
+  ) async {
+    try {
+      final userCode = context.read<UserProvider>().userCode;
+      await _database
+          .deleteDataInspectionPackets([packetUid], userCode: userCode);
+      for (final point in item.points ?? <DataInspectionPointEntity>[]) {
+        point.packets?.removeWhere((packet) => packet.uid == packetUid);
+      }
+      return true;
+    } catch (e) {
+      if (mounted) {
+        final lang = context.read<DownloadLanguageProvider>();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${lang.translate('report.delete_failed_prefix')}: $e',
+            ),
+          ),
+        );
+      }
+      return false;
+    }
+  }
+
+  Future<void> _shareInspectionReport(
+    DataInspectionRecordEntity item,
+    DownloadConfigProvider downloadConfigProvider,
+  ) async {
+    final lang = context.read<DownloadLanguageProvider>();
+    try {
+      item.points ??= await _database.getDataInspectionPointsById(item.uid);
+      final file = await WordExportService.exportInspectionToWord(
+        item,
+        downloadConfigProvider,
+        lang,
+      );
+      if (!mounted) return;
+      await ShareUtils.shareXFiles(
+        context,
+        [XFile(file.path)],
+        subject: lang.translate('data_inspection.record_type'),
+        text: lang
+            .translate('report.export_count_message')
+            .replaceFirst('{count}', '1'),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${lang.translate('report.export_word_failed')}: $e',
+          ),
+        ),
+      );
+    }
+  }
+
+  String _formatDateTime(DateTime? value) {
+    if (value == null) return '';
+    return value.toString().substring(0, 19);
   }
 
   // 巡检页面视图（改为接收 ViewModel，方便在内部使用 vm）
