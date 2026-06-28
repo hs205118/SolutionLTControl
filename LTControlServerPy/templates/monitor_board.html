@@ -987,7 +987,7 @@
     if (!currentDeviceId) return;
     const tb = document.getElementById('activationRecordsBody');
     tb.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3">加载中...</td></tr>';
-    fetch('/api/admin/device_activation_records/' + currentDeviceId + '?page=1&per_page=100')
+    fetch('/api/admin/device_activation_records/' + currentDeviceId + '?page=1&per_page=30')
       .then(r => r.json())
       .then(json => {
         if (!json.flag) {

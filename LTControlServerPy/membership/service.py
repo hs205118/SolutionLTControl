@@ -4,10 +4,12 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+from sqlalchemy.orm import selectinload
+
 from extensions import db
 from models.config import SystemConfig
 from models.device import Device, DeviceBinding
-from models.membership import DeviceMembership, MembershipRecord
+from models.membership import ActivationCard, DeviceMembership, MembershipRecord
 
 
 FREE_ACTIVATION_DAYS = 365
@@ -212,6 +214,33 @@ def activation_type_label(activation_type: str) -> str:
         'free_grant': '免费激活',
         'admin_grant': '管理员授予',
     }.get(activation_type or '', activation_type or '-')
+
+
+def activation_records_query(device_id: int):
+    return (
+        MembershipRecord.query.options(
+            selectinload(MembershipRecord.user),
+            selectinload(MembershipRecord.operator),
+            selectinload(MembershipRecord.ref_card).selectinload(ActivationCard.category),
+        )
+        .filter_by(device_id=device_id, is_deleted=False)
+        .filter(db.or_(
+            MembershipRecord.activation_type != 'free_grant',
+            MembershipRecord.note.is_(None),
+            MembershipRecord.note != AUTO_BIND_GRANT_NOTE,
+        ))
+        .order_by(MembershipRecord.id.desc())
+    )
+
+
+def paginate_activation_records(device_id: int, page: int = 1, per_page: int = 50):
+    page = max(1, int(page or 1))
+    per_page = min(max(1, int(per_page or 50)), 200)
+    return activation_records_query(device_id).paginate(
+        page=page,
+        per_page=per_page,
+        error_out=False,
+    )
 
 
 def serialize_activation_record(record: MembershipRecord) -> dict:

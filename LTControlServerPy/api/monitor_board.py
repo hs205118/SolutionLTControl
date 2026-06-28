@@ -19,12 +19,12 @@ from gateway_ingest.parser import parse_measurement
 from gateway_ingest.parser import parse_payload_hex
 from membership.service import (
     FREE_ACTIVATION_DAYS,
-    AUTO_BIND_GRANT_NOTE,
     can_apply_free_activation,
     extend_device_membership,
     get_device_membership,
     is_activation_code_enabled,
     membership_status_payload,
+    paginate_activation_records,
     resolve_device_for_user,
     revoke_stale_auto_bind_grants,
     serialize_activation_record,
@@ -693,15 +693,7 @@ def activation_records(device_id):
 
     page = max(1, request.args.get('page', 1, type=int))
     per_page = min(max(1, request.args.get('per_page', 50, type=int)), 200)
-    query = MembershipRecord.query.filter_by(
-        device_id=device_id,
-        is_deleted=False,
-    ).filter(db.or_(
-        MembershipRecord.activation_type != 'free_grant',
-        MembershipRecord.note.is_(None),
-        MembershipRecord.note != AUTO_BIND_GRANT_NOTE,
-    )).order_by(MembershipRecord.id.desc())
-    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+    pagination = paginate_activation_records(device_id, page=page, per_page=per_page)
     return jsonify(
         Success=True,
         Data=[serialize_activation_record(record) for record in pagination.items],
