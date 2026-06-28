@@ -9,6 +9,22 @@
   - `LTControlServer` (legacy)
   - `SolutionLTControlHelp` (auxiliary tool)
 
+## User Terminology Mapping
+- 记录时间：2026-06-28  记录原因：用户明确要求后续对话中统一识别三端简称，避免“手机端/服务端/电脑端”指代不清。
+- 手机端 = `solutionltcontrol` Flutter app。
+- 服务端 = `LTControlServerPy` Flask/Python server。
+- 电脑端 = `LTControlWPF` desktop app, mainly `LTControlWPF/LTControl.WPF`, `LTControlWPF/LTBLL`, and `LTControlWPF/LTCore`.
+- “本地采集、精简采集、巡检采集、远程采集、数据报告、个人中心”默认指手机端底部页签及其对应代码，除非用户明确说明是服务端后台或电脑端页面。
+
+## Required Comment Rule
+- 记录时间：2026-06-28  记录原因：用户再次强调，后续任何修改都需要在代码中增加详细注释，注释必须包含时间和详细原因。
+- 后续改动代码时，在改动点附近添加适合当前语言的注释，格式优先使用：`修改时间：YYYY-MM-DD  修改原因：...`。
+- 需要说明的不只是“改了什么”，还要说明“为什么改、避免什么问题、关联哪个业务入口或用户要求”。
+- 注释示例：
+  - Dart/C#/JavaScript: `// 修改时间：2026-06-28  修改原因：...`
+  - Python/Shell: `# 修改时间：2026-06-28  修改原因：...`
+  - XAML/HTML/XML: `<!-- 修改时间：2026-06-28  修改原因：... -->`
+
 ## Non-Regression Constraint
 - Existing data acquisition, parsing, display, and sync logic must remain unchanged.
 - New capabilities must be added as isolated modules and opt-in flows.
@@ -39,6 +55,62 @@
   - App bootstrap: `LTControlServerPy/app.py`
   - Existing API modules: `LTControlServerPy/api/auth.py`, `LTControlServerPy/api/data_sync.py`
   - Model base: `LTControlServerPy/models/base.py`
+
+## Mobile Tab Code Map
+- 记录时间：2026-06-28  记录原因：用户要求梳理手机端页签与代码对应关系，方便后续直接定位。
+- 手机端主入口：`solutionltcontrol/lib/main.dart`, `solutionltcontrol/lib/app.dart`, `solutionltcontrol/lib/app_initializer.dart`。
+- 手机端底部导航组装：`solutionltcontrol/lib/presentation/home_page.dart`。
+- 本地采集：
+  - 页签来源：`HomePage` 中 `appConfig.getShowLocalMonitorFeatures()` 分支。
+  - 页面代码：`solutionltcontrol/lib/presentation/monitor_board/widgets/local_connection_tab.dart`。
+  - 关联报告：`solutionltcontrol/lib/presentation/report/widgets/monitor_board_report_widget.dart` 的 `localAll/localReports`。
+  - 关联本地库：`solutionltcontrol/lib/services/database/daos/monitor_board_local_relay_dao.dart`。
+  - 关联接口：`solutionltcontrol/lib/services/api/monitor_board_api.dart`, 服务端 `/api/monitorBoard/upsertLocalRelay`, `/api/monitorBoard/uploadLocalRelayData`。
+- 远程采集：
+  - 页签来源：`HomePage` 中 `appConfig.getShowServerMonitorFeatures()` 分支，内部 `_RemoteCollectionPage`。
+  - 页面代码：`solutionltcontrol/lib/presentation/monitor_board/widgets/server_native_tab.dart`，旧 Web 页签为 `server_web_tab.dart`。
+  - 关联接口：`solutionltcontrol/lib/services/api/monitor_board_api.dart`, 服务端 `LTControlServerPy/api/monitor_board.py`。
+  - 登录/同步开关：`UserProvider.isLoggedIn`, `UserConfigProvider.getSyncData()`。
+- 精简采集：
+  - 页签来源：`HomePage` 中 `appConfig.getUseLiteMode()` 分支。
+  - 页面代码：`solutionltcontrol/lib/presentation/collection/lite_collection_page.dart`。
+  - 数据展示：`raw_data_monitor_screen.dart`, `raw_data_monitor_view_model.dart`, `widgets/raw_device_card_widget.dart`。
+  - 连接入口：`ScanBluetoothWidget` with `CommManagerUsage.liteCollection`。
+  - 本地数据：`RawDataCollectionRecord/Packet` entities and `raw_data_collection_dao.dart`。
+- 巡检采集：
+  - 页签来源：`HomePage` 中 `appConfig.getShowDataInspectionFeatures()` 分支。
+  - 页面代码：`solutionltcontrol/lib/presentation/inspection/inspection_page.dart`, `inspection_view_model.dart`。
+  - 子组件：`inspection/widgets/*`。
+  - 本地数据：`DataInspectionRecord/Point/Packet` entities and `data_inspection_dao.dart`。
+  - 报告展示：`solutionltcontrol/lib/presentation/report/widgets/data_inspection_widget.dart`, `data_inspection_detail_page.dart`。
+- 数据报告：
+  - 页签来源：`HomePage` 中 `appConfig.getShowReportFeatures()` 分支。
+  - 页面代码：`solutionltcontrol/lib/presentation/report/report_page.dart`。
+  - 报告子页：本地/远程采集报告 `monitor_board_report_widget.dart`，精简采集报告 `raw_data_report_widget.dart`，巡检报告 `data_inspection_widget.dart`。
+  - 导出：`solutionltcontrol/lib/services/export/word_export_service.dart`, `word_style_manager.dart`。
+- 个人中心：
+  - 页签来源：`HomePage` 固定加入 `ProfilePage`。
+  - 页面代码：`solutionltcontrol/lib/presentation/profile/profile_page.dart`。
+  - 主要子页：`feature_enable_settings_page.dart`, `widgets/account_security_page.dart`, `setting_config_page.dart`, `upgrade_language_page.dart`, `upgrade_config_page.dart`, `url_setting_dialog.dart`。
+  - 登录注册：`solutionltcontrol/lib/presentation/common/login_page.dart`, `register_page.dart`, `forgot_password_page.dart`。
+
+## Important Project Structure
+- 记录时间：2026-06-28  记录原因：补充仓库级结构索引，减少后续定位成本。
+- `solutionltcontrol/lib/config`: 语言包、主题、用户配置、运行区段、服务器 URL 等 Provider。
+- `solutionltcontrol/lib/data`: entity/model/repository and communication datasource definitions。
+- `solutionltcontrol/lib/services/communication`: `MultiCommManager`, `GenericCommManager`, communication factory and protocol parser。
+- `solutionltcontrol/lib/services/data`: 数据处理流水线、内存/数据库存储、`SimpleDataProcessor`。
+- `solutionltcontrol/lib/services/database`: SQLite database, DAO mixins, table helper。
+- `solutionltcontrol/lib/services/api`: 手机端 HTTP API clients, including auth/data sync/monitor board/device registry。
+- `LTControlServerPy/api`: 服务端 REST API blueprints; registered in `LTControlServerPy/api/__init__.py`。
+- `LTControlServerPy/models`: SQLAlchemy models for users, data, devices, membership, measurement, logs。
+- `LTControlServerPy/dashboard`, `device_registry`, `gateway_ingest`, `membership`, `billing`: 服务端业务服务模块。
+- `LTControlServerPy/templates`, `static`: 服务端后台和看板页面资源。
+- `LTControlServerPy/tests`: 服务端 pytest regression tests。
+- `LTControlWPF/LTCore`: 电脑端串口连接、协议解析、数据分发 core layer。
+- `LTControlWPF/LTBLL`: 电脑端业务模型、SQLite 保存、认证、设备绑定、看板服务。
+- `LTControlWPF/LTControl.WPF/Views`: 电脑端 Avalonia/WPF UI views, including main, login, dashboard, data view, settings。
+- `LTControlWPF/LTControl.WPF/Views/Dashboard`: 电脑端本地连接、服务端连接、设备详情、看板控件。
 
 ## Device Concept Dictionary
 - Data collector device:

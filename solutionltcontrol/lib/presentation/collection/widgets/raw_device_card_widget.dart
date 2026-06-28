@@ -83,8 +83,7 @@ class RawDeviceCardWidget extends StatelessWidget {
         onConnect: device?.status == CommStatus.disconnectByRemote
             ? () => _startOrResume(context)
             : onConnectDevice,
-        onDisconnect:
-            receiving ? null : () => viewModel.disconnectDevice(entry),
+        onDisconnect: () => _disconnect(context, hasActiveMeasurement),
         onStartOrResume: () => _startOrResume(context),
         onStop: () => viewModel.pauseReceiving(entry),
         onFinish: () => _finishReceiving(context),
@@ -109,6 +108,24 @@ class RawDeviceCardWidget extends StatelessWidget {
         mac: entry.deviceId,
       ),
     );
+  }
+
+  Future<void> _disconnect(
+    BuildContext context,
+    bool hasActiveMeasurement,
+  ) async {
+    if (hasActiveMeasurement) {
+      final lang = context.read<DownloadLanguageProvider>();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            lang.translate('lite_collection.finish_before_disconnect'),
+          ),
+        ),
+      );
+      return;
+    }
+    await viewModel.disconnectDevice(entry);
   }
 
   Future<void> _startOrResume(BuildContext context) async {
@@ -437,7 +454,8 @@ class _LiteRawDataReportsPageState extends State<LiteRawDataReportsPage> {
                       ),
                       PopupMenuItem(
                         value: 'delete',
-                        child: Text(lang.translate('report.delete')),
+                        child: Text(lang.translate('report.delete'),
+                            style: const TextStyle(color: Colors.red)),
                       ),
                     ],
                   ),

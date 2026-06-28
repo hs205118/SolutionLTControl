@@ -346,7 +346,7 @@ class RawDataMonitorViewModel extends ChangeNotifier {
     final managers = _dataProcessor.multiCommManager.managers
         .where((manager) =>
             manager.usage == CommManagerUsage.liteCollection &&
-            manager.getDeviceId() == deviceId)
+            _sameDeviceId(manager.getDeviceId(), deviceId))
         .toList();
     if (managers.isEmpty) return null;
     final active = managers.cast<ICommManager?>().firstWhere(
@@ -374,7 +374,7 @@ class RawDataMonitorViewModel extends ChangeNotifier {
   }) {
     final deviceId = manager.getDeviceId();
     final existing = _configs.cast<LiteCollectionDeviceConfig?>().firstWhere(
-          (config) => config?.deviceId == deviceId,
+          (config) => _sameDeviceId(config?.deviceId, deviceId),
           orElse: () => null,
         );
     if (existing != null) {
@@ -445,7 +445,7 @@ class RawDataMonitorViewModel extends ChangeNotifier {
           .toList();
       _configs
         ..clear()
-        ..addAll(list);
+        ..addAll(_dedupeConfigsByDeviceId(list));
     }
     _ensureConfigsForCurrentManagers();
     if (!_disposed) notifyListeners();
@@ -461,6 +461,33 @@ class RawDataMonitorViewModel extends ChangeNotifier {
 
   String _safeIdentity(String value) {
     return value.replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
+  }
+
+  List<LiteCollectionDeviceConfig> _dedupeConfigsByDeviceId(
+    List<LiteCollectionDeviceConfig> configs,
+  ) {
+    final result = <LiteCollectionDeviceConfig>[];
+    for (final config in configs) {
+      final existingIndex = result.indexWhere(
+        (item) => _sameDeviceId(item.deviceId, config.deviceId),
+      );
+      if (existingIndex < 0) {
+        result.add(config);
+        continue;
+      }
+      final existing = result[existingIndex];
+      if (!existing.nameConfigured && config.nameConfigured) {
+        result[existingIndex] = config;
+      }
+    }
+    return result;
+  }
+
+  bool _sameDeviceId(String? left, String? right) {
+    final leftValue = (left ?? '').trim().toLowerCase();
+    final rightValue = (right ?? '').trim().toLowerCase();
+    if (leftValue.isEmpty || rightValue.isEmpty) return false;
+    return leftValue == rightValue;
   }
 
   @override

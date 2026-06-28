@@ -882,6 +882,12 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   void _showDisconnectDialog(ICommManager device) {
     final lang = context.read<DownloadLanguageProvider>();
     final processor = context.read<SimpleDataProcessor>();
+    if (device.usage == CommManagerUsage.liteCollection &&
+        (device.recvStatus == CommDataRecvStatus.recving ||
+            device.activeRawDataCollectionRecordId?.isNotEmpty == true)) {
+      showMessage(lang.translate('lite_collection.finish_before_disconnect'));
+      return;
+    }
     if (device.usage != widget.managerUsage &&
         device.recvStatus != CommDataRecvStatus.waitStart) {
       showMessage(

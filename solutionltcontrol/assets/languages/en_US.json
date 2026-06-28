@@ -264,6 +264,7 @@
 "scan.confirm_disconnect_content_suffix": "?",
 "scan.disconnect_ok": "Disconnected successfully",
 "scan.disconnect_failed_prefix": "Disconnect failed: ",
+"lite_collection.finish_before_disconnect": "Please finish collection before disconnecting Bluetooth",
 "scan.connected": "connected",
 "scan.disconnected": "disconnected",
 "scan.device_disconnected_by_remote_prefix": "Device disconnected by remote: ",
@@ -662,7 +663,7 @@
 
 
 "page_report_data_collection_widget":"data_collection_widget start",
-"common.view_detail": "View details",
+"common.view_detail": "View",
 "data_collection.sheet_name": "Data Collection",
 "data_collection.record_type": "Data Collection",
 "data_collection.header.device_name": "Device",
