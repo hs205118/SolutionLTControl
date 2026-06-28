@@ -318,6 +318,21 @@ def _migrate_schema(app, strict=False):
                     _exec("ALTER TABLE membership_records ADD COLUMN ref_order_id INTEGER")
                 if 'device_id' not in membership_record_cols:
                     _exec("ALTER TABLE membership_records ADD COLUMN device_id INTEGER")
+                    membership_record_cols.add('device_id')
+                # 修改时间：2026-06-27  修改原因：数据看板点击设备激活记录时按 device_id 分页查询，旧库缺索引会全表扫描
+                membership_record_indexes = {
+                    idx.get('name') for idx in inspector.get_indexes('membership_records')
+                }
+                if dialect == 'sqlite':
+                    _exec(
+                        "CREATE INDEX IF NOT EXISTS ix_membership_records_device_deleted_id "
+                        "ON membership_records(device_id, is_deleted, id)"
+                    )
+                elif 'ix_membership_records_device_deleted_id' not in membership_record_indexes:
+                    _exec(
+                        "CREATE INDEX ix_membership_records_device_deleted_id "
+                        "ON membership_records(device_id, is_deleted, id)"
+                    )
 
             if 'device_memberships' not in table_names:
                 if dialect == 'sqlite':

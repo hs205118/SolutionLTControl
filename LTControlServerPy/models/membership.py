@@ -142,6 +142,9 @@ class ActivationCard(BaseModel):
 class MembershipRecord(BaseModel):
     """会员激活记录（每次激活/续费都生成一条，用于审计和展示）"""
     __tablename__ = 'membership_records'
+    __table_args__ = (
+        db.Index('ix_membership_records_device_deleted_id', 'device_id', 'is_deleted', 'id'),
+    )
 
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
     # 修改时间：2026-06-12  修改原因：同一会员记录表兼容用户会员和设备级激活审计
