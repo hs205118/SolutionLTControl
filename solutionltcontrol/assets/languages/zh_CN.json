@@ -496,6 +496,7 @@
 "inspection.tp.connected_device": "已连接 {name}",
 "inspection.tp.select_inspection_device": "请选择巡检专用采集设备",
 "inspection.tp.stop_before_disconnect": "请先停止当前测试点采集，再断开设备",
+"inspection.tp.disconnect_before_finish": "请先断开蓝牙设备 {name}，再完成或取消巡检",
 "inspection.tp.add_point": "添加测试点",
 "inspection.tp.import_point": "导入测试点",
 "inspection.tp.complete_inspection": "完成巡检",

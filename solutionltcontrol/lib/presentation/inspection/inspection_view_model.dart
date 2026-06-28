@@ -537,6 +537,9 @@ class InspectionViewModel extends ChangeNotifier {
 
       if (bRet) {
         _currentInspection = null;
+        _selectedDevice = '';
+        _processor.runningSectionProvider.setInspectionTestPointUId('', '');
+        _processor.runningSectionProvider.setInspectionConnectionId('');
         _clearControllers();
         if (!_disposed) {
           notifyListeners();
@@ -568,6 +571,9 @@ class InspectionViewModel extends ChangeNotifier {
       await _processor.deleteInspection(strInspectionUId);
 
       _currentInspection = null;
+      _selectedDevice = '';
+      _processor.runningSectionProvider.setInspectionTestPointUId('', '');
+      _processor.runningSectionProvider.setInspectionConnectionId('');
       _clearControllers();
 
       if (!_disposed) {
