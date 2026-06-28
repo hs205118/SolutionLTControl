@@ -63,35 +63,6 @@ class _InspectionTestPointWidgetState
         true;
   }
 
-  ICommManager? _activeInspectionConnection(InspectionViewModel viewModel) {
-    final selectedManager = _selectedManager(viewModel);
-    if (selectedManager != null &&
-        selectedManager.status != CommStatus.disconnectedAfterConnected) {
-      return selectedManager;
-    }
-    try {
-      return viewModel.multi.getManagerNotDisconnect().firstWhere(
-            (manager) => manager.usage == CommManagerUsage.inspection,
-          );
-    } catch (_) {
-      return null;
-    }
-  }
-
-  bool _ensureInspectionDeviceDisconnected(
-    InspectionViewModel viewModel,
-    DownloadLanguageProvider lang,
-  ) {
-    final manager = _activeInspectionConnection(viewModel);
-    if (manager == null) return true;
-    _showSnack(
-      lang
-          .translate('inspection.tp.disconnect_before_finish')
-          .replaceAll('{name}', manager.getShowName()),
-    );
-    return false;
-  }
-
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<InspectionViewModel>();
@@ -153,42 +124,6 @@ class _InspectionTestPointWidgetState
                         style: const TextStyle(fontSize: 12),
                       ),
                       style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        _completeInspection(viewModel);
-                      },
-                      icon: const Icon(Icons.check, size: 16),
-                      label: Text(
-                        lang.translate('inspection.tp.complete_inspection'),
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        _cancelInspection(viewModel);
-                      },
-                      icon: const Icon(Icons.cancel, size: 16),
-                      label: Text(
-                        lang.translate('common.cancel'),
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.grey,
-                        foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 8),
                       ),
                     ),
@@ -793,8 +728,8 @@ class _InspectionTestPointWidgetState
         );
       } finally {
         // 确保加载对话框被关闭
-        if (loadingDialogContext != null) {
-          Navigator.of(loadingDialogContext!).pop();
+        if (loadingDialogContext?.mounted == true) {
+          Navigator.of(loadingDialogContext!, rootNavigator: true).pop();
           loadingDialogContext = null;
         }
       }
@@ -830,8 +765,8 @@ class _InspectionTestPointWidgetState
       if (mounted) {
         // 尝试关闭可能存在的加载对话框
         try {
-          if (loadingDialogContext != null) {
-            Navigator.of(loadingDialogContext!).pop();
+          if (loadingDialogContext?.mounted == true) {
+            Navigator.of(loadingDialogContext!, rootNavigator: true).pop();
             loadingDialogContext = null;
           }
         } catch (_) {
@@ -1173,229 +1108,6 @@ class _InspectionTestPointWidgetState
           content: Text(
             '${lang.translate('inspection.tp.delete_data.failed_prefix')}: $e',
           ),
-        ),
-      );
-    }
-  }
-
-  // 从设备采集数据
-
-  // 完成巡检（提交）- 优化验证
-  void _completeInspection(InspectionViewModel viewModel) async {
-    if (viewModel.currentInspection == null) return;
-    final lang = context.read<DownloadLanguageProvider>();
-    if (!_ensureInspectionDeviceDisconnected(viewModel, lang)) {
-      return;
-    }
-    // 验证信息完整性
-    ValidationResult validation = viewModel.validateInspectionInfo();
-
-    if (!validation.isValid) {
-      // 显示验证错误
-      showDialog(
-        context: context,
-        builder: (dialogContext) {
-          return AlertDialog(
-            title: Row(
-              children: [
-                const Icon(Icons.warning, color: Colors.orange),
-                const SizedBox(width: 8),
-                Text(
-                  lang.translate('inspection.tp.validation.incomplete_title'),
-                ),
-              ],
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  lang.translate('inspection.tp.validation.incomplete_tip'),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                ...validation.errors.map(
-                  (error) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          '• ',
-                          style: TextStyle(fontSize: 16),
-                        ),
-                        Expanded(child: Text(error)),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              ElevatedButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: Text(lang.translate('inspection.tp.validation.know')),
-              ),
-            ],
-          );
-        },
-      );
-      return;
-    }
-
-    // 二次确认
-    bool? confirm = await showDialog<bool>(
-      context: context,
-      builder: (confirmDialogContext) {
-        return AlertDialog(
-          title: Text(lang.translate('inspection.tp.submit.confirm_title')),
-          content: Text(lang.translate('inspection.tp.submit.confirm_content')),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(confirmDialogContext).pop(false),
-              child: Text(lang.translate('common.cancel')),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(confirmDialogContext).pop(true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green,
-                foregroundColor: Colors.white,
-              ),
-              child: Text(lang.translate('inspection.tp.submit.confirm_ok')),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (confirm != true || !mounted) return;
-
-    // 显示提交中
-    BuildContext? submittingDialogContext;
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) {
-        submittingDialogContext = dialogContext;
-        return PopScope(
-          canPop: false,
-          child: Center(
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const CircularProgressIndicator(),
-                    const SizedBox(height: 16),
-                    Text(lang.translate('inspection.tp.submitting')),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-
-    bool bSuccess = false;
-    try {
-      bSuccess = await viewModel.completeInspection();
-    } finally {
-      // 确保关闭加载对话框：优先用弹窗的 context 关闭，兜底用 rootNavigator
-      try {
-        if (submittingDialogContext != null) {
-          Navigator.of(submittingDialogContext!, rootNavigator: true).pop();
-          submittingDialogContext = null;
-        } else {
-          Navigator.of(context, rootNavigator: true).pop();
-        }
-      } catch (_) {}
-    }
-
-    if (!mounted) return;
-
-    if (bSuccess) {
-      showDialog(
-        context: context,
-        builder: (successDialogContext) {
-          return AlertDialog(
-            title: Row(
-              children: [
-                const Icon(Icons.check_circle, color: Colors.green),
-                const SizedBox(width: 8),
-                Text(lang.translate('inspection.tp.submit.success_title')),
-              ],
-            ),
-            content: Text(
-              lang.translate('inspection.tp.submit.success_content'),
-            ),
-            actions: [
-              ElevatedButton(
-                onPressed: () => Navigator.of(successDialogContext).pop(),
-                child: Text(lang.translate('common.ok')),
-              ),
-            ],
-          );
-        },
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(lang.translate('inspection.tp.submit.failed')),
-          backgroundColor: Colors.red,
-        ),
-      );
-    }
-  }
-
-  // 取消巡检
-  void _cancelInspection(InspectionViewModel viewModel) async {
-    final lang = context.read<DownloadLanguageProvider>();
-    if (!_ensureInspectionDeviceDisconnected(viewModel, lang)) {
-      return;
-    }
-    // 确认取消
-    bool? confirm = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(lang.translate('inspection.tp.cancel_confirm.title')),
-        content: Text(lang.translate('inspection.tp.cancel_confirm.content')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(lang.translate('inspection.tp.cancel_confirm.keep')),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: Text(lang.translate('inspection.tp.cancel_confirm.ok')),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm != true || !mounted) return;
-
-    bool bSuccess = await viewModel.cancelInspection();
-
-    if (!mounted) return;
-
-    if (bSuccess) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(lang.translate('inspection.tp.cancel.success')),
-          backgroundColor: Colors.orange,
-        ),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(lang.translate('inspection.tp.cancel.failed')),
-          backgroundColor: Colors.red,
         ),
       );
     }

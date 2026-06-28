@@ -1,4 +1,6 @@
 import 'dart:typed_data';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -43,164 +45,47 @@ class LocationResult {
       LocationResult(success: false, data: error);
 }
 
-/// 顶层函数：在后台 isolate 中执行水印处理（compute 要求必须是顶层函数）
-Uint8List? _processWatermarkInIsolate(Map<String, dynamic> params) {
+Map<String, dynamic>? _prepareWatermarkImageInIsolate(
+    Map<String, dynamic> params) {
   final Uint8List imageBytes = params['imageBytes'] as Uint8List;
-  final String address = params['address'] as String;
+  final int maxSide = params['maxSide'] as int;
 
-  // 解码图片
   img.Image? image = img.decodeImage(imageBytes);
   if (image == null) {
     return null;
   }
 
-  // 获取当前时间
-  DateTime now = DateTime.now();
-  String timeStr = '${now.year}-${now.month.toString().padLeft(2, '0')}-'
-      '${now.day.toString().padLeft(2, '0')} '
-      '${now.hour.toString().padLeft(2, '0')}:'
-      '${now.minute.toString().padLeft(2, '0')}:'
-      '${now.second.toString().padLeft(2, '0')}';
-
-  // 根据图片宽度自适应选择字体大小
-  img.BitmapFont font;
-  int baseLineHeight;
-
-  if (image.width >= 3000) {
-    font = img.arial48;
-    baseLineHeight = 48;
-  } else if (image.width >= 2000) {
-    font = img.arial48;
-    baseLineHeight = 48;
-  } else if (image.width >= 1200) {
-    font = img.arial24;
-    baseLineHeight = 24;
-  } else {
-    font = img.arial14;
-    baseLineHeight = 14;
-  }
-
-  // 根据图片尺寸计算各项参数
-  int padding = (image.width * 0.03).toInt().clamp(20, 80);
-  int iconSize = (baseLineHeight * 1.5).toInt();
-  int lineSpacing = (baseLineHeight * 0.4).toInt();
-
-  // 计算背景高度
-  int bgHeight =
-      iconSize + (baseLineHeight * 2) + (lineSpacing * 3) + (padding * 2);
-
-  // 绘制渐变背景
-  for (int y = image.height - bgHeight; y < image.height; y++) {
-    double alpha = ((y - (image.height - bgHeight)) / bgHeight.toDouble());
-    int alphaValue = (200 * (1 - alpha * 0.2)).toInt().clamp(120, 200);
-
-    for (int x = 0; x < image.width; x++) {
-      img.drawPixel(image, x, y, img.ColorRgba8(0, 0, 0, alphaValue));
-    }
-  }
-
-  // 绘制时钟图标
-  int iconX = padding;
-  int iconY = image.height - bgHeight + padding;
-
-  for (int r = iconSize ~/ 2 - 2; r <= iconSize ~/ 2; r++) {
-    img.drawCircle(
+  final longestSide = math.max(image.width, image.height);
+  if (longestSide > maxSide) {
+    final scale = maxSide / longestSide;
+    image = img.copyResize(
       image,
-      x: iconX + iconSize ~/ 2,
-      y: iconY + iconSize ~/ 2,
-      radius: r,
-      color: img.ColorRgb8(255, 200, 0),
+      width: (image.width * scale).round(),
+      height: (image.height * scale).round(),
+      interpolation: img.Interpolation.average,
     );
   }
 
-  int pointerThickness = (iconSize / 15).toInt().clamp(1, 3);
+  final jpg = img.encodeJpg(image, quality: 90);
+  return {
+    'imageBytes': Uint8List.fromList(jpg),
+    'width': image.width,
+    'height': image.height,
+  };
+}
 
-  for (int dy = -pointerThickness; dy <= pointerThickness; dy++) {
-    img.drawLine(
-      image,
-      x1: iconX + iconSize ~/ 2 + dy,
-      y1: iconY + iconSize ~/ 3,
-      x2: iconX + iconSize ~/ 2 + dy,
-      y2: iconY + iconSize ~/ 2,
-      color: img.ColorRgb8(255, 255, 255),
-    );
-  }
-
-  for (int dx = -pointerThickness; dx <= pointerThickness; dx++) {
-    img.drawLine(
-      image,
-      x1: iconX + iconSize ~/ 2,
-      y1: iconY + iconSize ~/ 2 + dx,
-      x2: iconX + iconSize - iconSize ~/ 4,
-      y2: iconY + iconSize ~/ 2 + dx,
-      color: img.ColorRgb8(255, 255, 255),
-    );
-  }
-
-  // 绘制时间文字
-  int textY1 = iconY;
-  String timeText = '⏰ $timeStr';
-
-  for (int dx = 0; dx <= 1; dx++) {
-    for (int dy = 0; dy <= 1; dy++) {
-      img.drawString(
-        image,
-        timeText,
-        font: font,
-        x: iconX + iconSize + padding + dx,
-        y: textY1 + dy,
-        color: img.ColorRgb8(255, 220, 100),
-      );
-    }
-  }
-
-  // 绘制位置图标
-  int locIconY = textY1 + baseLineHeight + lineSpacing;
-
-  int markerRadius = (iconSize * 0.35).toInt();
-  img.fillCircle(
-    image,
-    x: iconX + iconSize ~/ 2,
-    y: locIconY + iconSize ~/ 3,
-    radius: markerRadius,
-    color: img.ColorRgb8(255, 100, 100),
+Uint8List _encodeRgbaJpgInIsolate(Map<String, dynamic> params) {
+  final Uint8List rgbaBytes = params['rgbaBytes'] as Uint8List;
+  final int width = params['width'] as int;
+  final int height = params['height'] as int;
+  final image = img.Image.fromBytes(
+    width: width,
+    height: height,
+    bytes: rgbaBytes.buffer,
+    numChannels: 4,
+    order: img.ChannelOrder.rgba,
   );
-
-  for (int dy = 0; dy < iconSize ~/ 2; dy++) {
-    int width = markerRadius - (dy * markerRadius ~/ (iconSize ~/ 2));
-    if (width < 1) width = 1;
-
-    for (int t = 0; t < 2; t++) {
-      img.drawLine(
-        image,
-        x1: iconX + iconSize ~/ 2 - width,
-        y1: locIconY + iconSize ~/ 3 + dy + t,
-        x2: iconX + iconSize ~/ 2 + width,
-        y2: locIconY + iconSize ~/ 3 + dy + t,
-        color: img.ColorRgb8(255, 100, 100),
-      );
-    }
-  }
-
-  // 绘制地址文字
-  int textY2 = locIconY;
-  String addressText = '📍 $address';
-
-  for (int dx = 0; dx <= 1; dx++) {
-    for (int dy = 0; dy <= 1; dy++) {
-      img.drawString(
-        image,
-        addressText,
-        font: font,
-        x: iconX + iconSize + padding + dx,
-        y: textY2 + dy,
-        color: img.ColorRgb8(100, 200, 255),
-      );
-    }
-  }
-
-  // 编码为JPEG
-  List<int> jpg = img.encodeJpg(image, quality: 85);
+  final jpg = img.encodeJpg(image, quality: 88);
   return Uint8List.fromList(jpg);
 }
 
@@ -241,6 +126,8 @@ class WatermarkHelper {
       final XFile? photo = await _picker.pickImage(
         source: ImageSource.gallery,
         imageQuality: 85,
+        maxWidth: 1800,
+        maxHeight: 1800,
       );
 
       if (photo == null) {
@@ -447,6 +334,8 @@ class WatermarkHelper {
           photo = await _picker.pickImage(
             source: ImageSource.camera,
             imageQuality: 85,
+            maxWidth: 1800,
+            maxHeight: 1800,
           );
         } catch (e, stackTrace) {
           debugPrint('[WatermarkHelper] Camera error: $e');
@@ -460,6 +349,8 @@ class WatermarkHelper {
                 photo = await _picker.pickImage(
                   source: ImageSource.gallery,
                   imageQuality: 85,
+                  maxWidth: 1800,
+                  maxHeight: 1800,
                 );
               } catch (e2) {
                 debugPrint('[WatermarkHelper] Gallery fallback error: $e2');
@@ -483,6 +374,8 @@ class WatermarkHelper {
           photo = await _picker.pickImage(
             source: ImageSource.gallery,
             imageQuality: 85,
+            maxWidth: 1800,
+            maxHeight: 1800,
           );
         } catch (e, stackTrace) {
           debugPrint('[WatermarkHelper] Gallery error: $e');
@@ -675,7 +568,7 @@ class WatermarkHelper {
     return 'Unknown';
   }
 
-  /// 核心私有方法：添加水印到图片（使用 compute 在后台 isolate 执行，避免阻塞 UI）
+  /// 核心私有方法：添加水印到图片。
   Future<Uint8List?> _addWatermark(
     Uint8List imageBytes, {
     required String address,
@@ -693,27 +586,150 @@ class WatermarkHelper {
         throw UnsupportedImageFormatException(format);
       }
 
-      // 使用 compute() 在后台 isolate 中执行耗时的图片处理
-      // 这样不会阻塞 UI 线程，loading 动画可以正常显示
-      debugPrint(
-          '[WatermarkHelper] Starting watermark in background isolate...');
-      Uint8List? result = await compute(
-        _processWatermarkInIsolate,
+      final prepared = await compute(
+        _prepareWatermarkImageInIsolate,
         {
           'imageBytes': imageBytes,
-          'address': address,
+          'maxSide': 1800,
         },
       ).timeout(
         const Duration(seconds: 30),
         onTimeout: () {
           debugPrint(
-              '[WatermarkHelper] Watermark processing timed out after 30s');
+              '[WatermarkHelper] Watermark preparation timed out after 30s');
           return null;
         },
       );
 
+      if (prepared == null) {
+        return null;
+      }
+
+      final preparedBytes = prepared['imageBytes'] as Uint8List;
+      final codec = await ui.instantiateImageCodec(preparedBytes);
+      final frame = await codec.getNextFrame();
+      final sourceImage = frame.image;
+      final width = sourceImage.width;
+      final height = sourceImage.height;
+
+      final now = DateTime.now();
+      final timeStr = '${now.year}-${now.month.toString().padLeft(2, '0')}-'
+          '${now.day.toString().padLeft(2, '0')} '
+          '${now.hour.toString().padLeft(2, '0')}:'
+          '${now.minute.toString().padLeft(2, '0')}:'
+          '${now.second.toString().padLeft(2, '0')}';
+      final displayAddress =
+          address.trim().isEmpty ? '未获取到定位信息' : address.trim();
+
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      final imageRect =
+          Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble());
+      canvas.drawImageRect(
+        sourceImage,
+        imageRect,
+        imageRect,
+        Paint()..filterQuality = FilterQuality.high,
+      );
+
+      final baseFontSize = (width * 0.046).clamp(34.0, 72.0);
+      final padding = (width * 0.03).clamp(24.0, 48.0);
+      final maxPanelWidth = width * 0.86;
+      final textMaxWidth = maxPanelWidth - padding * 2;
+      final timePainter = TextPainter(
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+        ellipsis: '...',
+        text: TextSpan(
+          text: '时间 $timeStr',
+          style: TextStyle(
+            color: const Color(0xFFFFF3B0),
+            fontSize: baseFontSize,
+            fontWeight: FontWeight.w700,
+            height: 1.1,
+            shadows: const [
+              Shadow(
+                  color: Colors.black87, blurRadius: 4, offset: Offset(1, 1)),
+            ],
+          ),
+        ),
+      )..layout(maxWidth: textMaxWidth);
+
+      final addressPainter = TextPainter(
+        textDirection: TextDirection.ltr,
+        maxLines: 2,
+        ellipsis: '...',
+        text: TextSpan(
+          text: '位置 $displayAddress',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: baseFontSize * 0.92,
+            fontWeight: FontWeight.w700,
+            height: 1.15,
+            shadows: const [
+              Shadow(
+                  color: Colors.black87, blurRadius: 4, offset: Offset(1, 1)),
+            ],
+          ),
+        ),
+      )..layout(maxWidth: textMaxWidth);
+
+      final gap = baseFontSize * 0.22;
+      final panelWidth = math.min(
+        maxPanelWidth,
+        math.max(timePainter.width, addressPainter.width) + padding * 2,
+      );
+      final panelHeight =
+          padding * 2 + timePainter.height + gap + addressPainter.height;
+      final panelLeft = (width * 0.05).clamp(16.0, 80.0);
+      final panelTop = (height * 0.07).clamp(16.0, 100.0);
+      final panelRect = Rect.fromLTWH(
+        panelLeft,
+        panelTop,
+        panelWidth,
+        panelHeight,
+      );
+      final radius = Radius.circular((width * 0.018).clamp(14.0, 28.0));
+
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(panelRect.shift(const Offset(3, 3)), radius),
+        Paint()..color = Colors.black.withValues(alpha: 0.22),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(panelRect, radius),
+        Paint()..color = Colors.black.withValues(alpha: 0.56),
+      );
+
+      final textX = panelLeft + padding;
+      var textY = panelTop + padding;
+      timePainter.paint(canvas, Offset(textX, textY));
+      textY += timePainter.height + gap;
+      addressPainter.paint(canvas, Offset(textX, textY));
+
+      final picture = recorder.endRecording();
+      final watermarkedImage = await picture.toImage(width, height);
+      final rgba = await watermarkedImage.toByteData(
+        format: ui.ImageByteFormat.rawRgba,
+      );
+      picture.dispose();
+      sourceImage.dispose();
+      watermarkedImage.dispose();
+
+      if (rgba == null) {
+        return null;
+      }
+
+      final result = await compute(
+        _encodeRgbaJpgInIsolate,
+        {
+          'rgbaBytes': rgba.buffer.asUint8List(),
+          'width': width,
+          'height': height,
+        },
+      );
+
       debugPrint(
-          '[WatermarkHelper] Watermark isolate finished. Result: ${result != null ? "${result.length} bytes" : "null"}');
+          '[WatermarkHelper] Watermark isolate finished. Result: ${result.length} bytes');
       return result;
     } on UnsupportedImageFormatException {
       rethrow;

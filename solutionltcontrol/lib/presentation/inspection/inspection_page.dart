@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
@@ -9,6 +11,7 @@ import '../../../../services/data/data_processor.dart';
 import 'package:provider/provider.dart';
 
 import 'package:solutionltcontrol/core/utils/share_utils.dart';
+import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/entity/data_inspection_point_entity.dart';
 import 'package:solutionltcontrol/data/entity/data_inspection_record_entity.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
@@ -40,6 +43,7 @@ class _InspectionPageState extends State<InspectionPage>
   bool _reportRefreshScheduled = false;
   bool _wasShowingInspection = false;
   bool _hasMoreReports = true;
+  Offset? _inspectionActionOffset;
   int _reportsPage = 0;
   int _reportsTotal = 0;
 
@@ -433,9 +437,10 @@ class _InspectionPageState extends State<InspectionPage>
 
   Future<void> _openInspectionReport(DataInspectionRecordEntity item) async {
     final downloadConfigProvider = context.read<DownloadConfigProvider>();
+    late DataInspectionRecordEntity detailItem;
 
     try {
-      item.points = await _database.getDataInspectionPointsById(item.uid);
+      detailItem = await _loadInspectionRecordForReport(item);
     } catch (e) {
       if (!mounted) return;
       final lang = context.read<DownloadLanguageProvider>();
@@ -455,23 +460,23 @@ class _InspectionPageState extends State<InspectionPage>
       context,
       MaterialPageRoute(
         builder: (context) => DataInspectionDetailPage(
-          record: item,
+          record: detailItem,
           onDelete: () async {
-            await _deleteInspectionReport(item);
+            await _deleteInspectionReport(detailItem);
             if (context.mounted) {
               Navigator.pop(context);
             }
           },
           onExport: () => _shareInspectionReport(
-            item,
+            detailItem,
             downloadConfigProvider,
           ),
           onShare: () => _shareInspectionReport(
-            item,
+            detailItem,
             downloadConfigProvider,
           ),
           onPacketDelete: (packetUid) => _deleteInspectionPacket(
-            item,
+            detailItem,
             packetUid,
           ),
         ),
@@ -481,6 +486,20 @@ class _InspectionPageState extends State<InspectionPage>
     if (mounted) {
       await _loadInspectionReports();
     }
+  }
+
+  Future<DataInspectionRecordEntity> _loadInspectionRecordForReport(
+    DataInspectionRecordEntity item,
+  ) async {
+    final records = await _database.getInspectionRecordsByUids(
+      [item.uid],
+      loadPoints: true,
+    );
+    if (records.isNotEmpty) {
+      return records.first;
+    }
+    item.points = await _database.getDataInspectionPointsById(item.uid);
+    return item;
   }
 
   Future<void> _deleteInspectionReport(DataInspectionRecordEntity item) async {
@@ -526,9 +545,9 @@ class _InspectionPageState extends State<InspectionPage>
   ) async {
     final lang = context.read<DownloadLanguageProvider>();
     try {
-      item.points ??= await _database.getDataInspectionPointsById(item.uid);
+      final exportItem = await _loadInspectionRecordForReport(item);
       final file = await WordExportService.exportInspectionToWord(
-        item,
+        exportItem,
         downloadConfigProvider,
         lang,
       );
@@ -558,28 +577,358 @@ class _InspectionPageState extends State<InspectionPage>
     return value.toString().substring(0, 19);
   }
 
+  ICommManager? _activeInspectionConnection(InspectionViewModel vm) {
+    final managers = vm.getInspectionSupportDevice();
+    if (managers.isEmpty) return null;
+    return managers.first;
+  }
+
+  bool _ensureInspectionDeviceDisconnected(
+    InspectionViewModel vm,
+    DownloadLanguageProvider lang,
+  ) {
+    final manager = _activeInspectionConnection(vm);
+    if (manager == null) return true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          lang
+              .translate('inspection.tp.disconnect_before_finish')
+              .replaceAll('{name}', manager.getShowName()),
+        ),
+        backgroundColor: Colors.orange,
+      ),
+    );
+    return false;
+  }
+
+  Future<void> _completeInspection(InspectionViewModel vm) async {
+    if (vm.currentInspection == null) return;
+    final lang = context.read<DownloadLanguageProvider>();
+    if (!_ensureInspectionDeviceDisconnected(vm, lang)) return;
+
+    final validation = vm.validateInspectionInfo();
+    if (!validation.isValid) {
+      showDialog(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            title: Row(
+              children: [
+                const Icon(Icons.warning, color: Colors.orange),
+                const SizedBox(width: 8),
+                Text(lang
+                    .translate('inspection.tp.validation.incomplete_title')),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  lang.translate('inspection.tp.validation.incomplete_tip'),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                ...validation.errors.map(
+                  (error) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('• ', style: TextStyle(fontSize: 16)),
+                        Expanded(child: Text(error)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              ElevatedButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(lang.translate('inspection.tp.validation.know')),
+              ),
+            ],
+          );
+        },
+      );
+      return;
+    }
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (confirmDialogContext) {
+        return AlertDialog(
+          title: Text(lang.translate('inspection.tp.submit.confirm_title')),
+          content: Text(lang.translate('inspection.tp.submit.confirm_content')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(confirmDialogContext).pop(false),
+              child: Text(lang.translate('common.cancel')),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(confirmDialogContext).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green,
+                foregroundColor: Colors.white,
+              ),
+              child: Text(lang.translate('inspection.tp.submit.confirm_ok')),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirm != true || !mounted) return;
+
+    BuildContext? submittingDialogContext;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        submittingDialogContext = dialogContext;
+        return PopScope(
+          canPop: false,
+          child: Center(
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const CircularProgressIndicator(),
+                    const SizedBox(height: 16),
+                    Text(lang.translate('inspection.tp.submitting')),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    bool success = false;
+    try {
+      success = await vm.completeInspection();
+    } finally {
+      try {
+        if (submittingDialogContext?.mounted == true) {
+          Navigator.of(submittingDialogContext!, rootNavigator: true).pop();
+        }
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+
+    if (success) {
+      await showDialog(
+        context: context,
+        builder: (successDialogContext) {
+          return AlertDialog(
+            title: Row(
+              children: [
+                const Icon(Icons.check_circle, color: Colors.green),
+                const SizedBox(width: 8),
+                Text(lang.translate('inspection.tp.submit.success_title')),
+              ],
+            ),
+            content:
+                Text(lang.translate('inspection.tp.submit.success_content')),
+            actions: [
+              ElevatedButton(
+                onPressed: () => Navigator.of(successDialogContext).pop(),
+                child: Text(lang.translate('common.ok')),
+              ),
+            ],
+          );
+        },
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(lang.translate('inspection.tp.submit.failed')),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  Future<void> _cancelInspection(InspectionViewModel vm) async {
+    final lang = context.read<DownloadLanguageProvider>();
+    if (!_ensureInspectionDeviceDisconnected(vm, lang)) return;
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(lang.translate('inspection.tp.cancel_confirm.title')),
+        content: Text(lang.translate('inspection.tp.cancel_confirm.content')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(lang.translate('inspection.tp.cancel_confirm.keep')),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(lang.translate('inspection.tp.cancel_confirm.ok')),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || !mounted) return;
+
+    final success = await vm.cancelInspection();
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          lang.translate(
+            success
+                ? 'inspection.tp.cancel.success'
+                : 'inspection.tp.cancel.failed',
+          ),
+        ),
+        backgroundColor: success ? Colors.orange : Colors.red,
+      ),
+    );
+  }
+
   // 巡检页面视图（改为接收 ViewModel，方便在内部使用 vm）
   Widget _buildInspectionView(InspectionViewModel vm) {
     final lang = context.watch<DownloadLanguageProvider>();
     return DefaultTabController(
       length: 2,
-      child: Column(
-        children: [
-          TabBar(
-            tabs: [
-              Tab(text: lang.translate('inspection.tab.base_info')),
-              Tab(text: lang.translate('inspection.tab.test_points')),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return Stack(
+            children: [
+              Column(
+                children: [
+                  TabBar(
+                    tabs: [
+                      Tab(text: lang.translate('inspection.tab.base_info')),
+                      Tab(text: lang.translate('inspection.tab.test_points')),
+                    ],
+                  ),
+                  const Expanded(
+                    child: TabBarView(
+                      children: [
+                        InspectionBaseInfomationWidget(),
+                        InspectionTestPointWidget(),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              _buildInspectionFloatingActions(vm, lang, constraints.biggest),
             ],
-          ),
-          const Expanded(
-            child: TabBarView(
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildInspectionFloatingActions(
+    InspectionViewModel vm,
+    DownloadLanguageProvider lang,
+    Size size,
+  ) {
+    const actionWidth = 236.0;
+    const actionHeight = 48.0;
+    const margin = 12.0;
+    final defaultOffset = Offset(
+      (size.width - actionWidth - margin).clamp(margin, double.infinity),
+      (size.height - actionHeight - margin).clamp(margin, double.infinity),
+    );
+    final current = _inspectionActionOffset ?? defaultOffset;
+    final clamped = Offset(
+      current.dx
+          .clamp(margin, math.max(margin, size.width - actionWidth - margin)),
+      current.dy
+          .clamp(margin, math.max(margin, size.height - actionHeight - margin)),
+    );
+
+    return Positioned(
+      left: clamped.dx,
+      top: clamped.dy,
+      child: GestureDetector(
+        onPanUpdate: (details) {
+          setState(() {
+            final next = clamped + details.delta;
+            _inspectionActionOffset = Offset(
+              next.dx.clamp(
+                margin,
+                math.max(margin, size.width - actionWidth - margin),
+              ),
+              next.dy.clamp(
+                margin,
+                math.max(margin, size.height - actionHeight - margin),
+              ),
+            );
+          });
+        },
+        child: Material(
+          elevation: 8,
+          color: Theme.of(context).colorScheme.surface,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            width: actionWidth,
+            height: actionHeight,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: Theme.of(context)
+                    .colorScheme
+                    .outline
+                    .withValues(alpha: 0.18),
+              ),
+            ),
+            child: Row(
               children: [
-                InspectionBaseInfomationWidget(),
-                InspectionTestPointWidget(),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => _completeInspection(vm),
+                    icon: const Icon(Icons.check, size: 18),
+                    label: Text(
+                      lang.translate('inspection.tp.complete_inspection'),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.green,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      textStyle: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                SizedBox(
+                  width: 78,
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => _cancelInspection(vm),
+                    icon: const Icon(Icons.close, size: 18),
+                    label: Text(
+                      lang.translate('common.cancel'),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      textStyle: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
