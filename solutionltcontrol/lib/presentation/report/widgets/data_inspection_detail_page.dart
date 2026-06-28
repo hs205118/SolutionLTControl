@@ -449,13 +449,16 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
             const SizedBox(height: 12),
             GestureDetector(
               onTap: () => _showFullImage(context, _record.photo!),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.memory(
-                  _record.photo!,
-                  width: double.infinity,
-                  height: 200,
-                  fit: BoxFit.cover,
+              child: Container(
+                width: double.infinity,
+                height: 240,
+                color: Colors.black12,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.memory(
+                    _record.photo!,
+                    fit: BoxFit.contain,
+                  ),
                 ),
               ),
             ),
