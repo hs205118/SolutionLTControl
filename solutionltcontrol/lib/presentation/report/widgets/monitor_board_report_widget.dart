@@ -635,17 +635,6 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
                     ),
                     const SizedBox(height: 12),
                   ],
-                  TextField(
-                    controller: _keywordCtrl,
-                    decoration: InputDecoration(
-                      labelText: lang.translate('mb_server.report_name'),
-                      prefixIcon: const Icon(Icons.search),
-                      border: const OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    onSubmitted: (_) => _reload(),
-                  ),
-                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
@@ -678,12 +667,23 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
                     ],
                   ),
                   const SizedBox(height: 12),
+                  TextField(
+                    controller: _keywordCtrl,
+                    decoration: InputDecoration(
+                      labelText: lang.translate('mb_server.report_name'),
+                      prefixIcon: const Icon(Icons.search),
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onSubmitted: (_) => _reload(),
+                  ),
+                  const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     alignment: WrapAlignment.center,
                     children: [
-                      FilledButton.icon(
+                      OutlinedButton.icon(
                         onPressed: _reload,
                         icon: const Icon(Icons.search, size: 18),
                         label: Text(lang.translate('report.search')),

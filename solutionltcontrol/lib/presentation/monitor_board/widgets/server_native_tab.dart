@@ -1233,18 +1233,6 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
               child: Column(
                 children: [
-                  TextField(
-                    controller: _keywordCtrl,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search),
-                      labelText: lang.translate('mb_server.report_name'),
-                      border: const OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    onSubmitted: (_) => _reload(),
-                  ),
-                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
@@ -1277,6 +1265,18 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
                     ],
                   ),
                   const SizedBox(height: 8),
+                  TextField(
+                    controller: _keywordCtrl,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search),
+                      labelText: lang.translate('mb_server.report_name'),
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onSubmitted: (_) => _reload(),
+                  ),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
@@ -1293,7 +1293,7 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: FilledButton.icon(
+                        child: OutlinedButton.icon(
                           onPressed: () => _reload(),
                           icon: const Icon(Icons.search),
                           label: Text(lang.translate('common.search')),
