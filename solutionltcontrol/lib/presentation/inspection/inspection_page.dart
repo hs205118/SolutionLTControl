@@ -37,6 +37,8 @@ class _InspectionPageState extends State<InspectionPage>
   bool _reportsInitialized = false;
   bool _reportsLoading = false;
   bool _reportsLoadingMore = false;
+  bool _reportRefreshScheduled = false;
+  bool _wasShowingInspection = false;
   bool _hasMoreReports = true;
   int _reportsPage = 0;
   int _reportsTotal = 0;
@@ -81,6 +83,7 @@ class _InspectionPageState extends State<InspectionPage>
     setState(() {
       if (refresh) {
         _reportsLoading = true;
+        _reportRefreshScheduled = false;
         _reportsPage = 0;
         _hasMoreReports = true;
       } else {
@@ -142,6 +145,15 @@ class _InspectionPageState extends State<InspectionPage>
     await _loadInspectionReports(refresh: false);
   }
 
+  void _scheduleInspectionReportsRefresh() {
+    if (_reportRefreshScheduled) return;
+    _reportRefreshScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _loadInspectionReports();
+    });
+  }
+
   // ...existing code...
   @override
   Widget build(BuildContext context) {
@@ -164,9 +176,14 @@ class _InspectionPageState extends State<InspectionPage>
             // 使用 ViewModel 中的 currentInspection
             // 如果没有历史的巡检记录，则显示创建巡检按钮否则直接显示巡检页面
             if (vm.currentInspection == null) {
+              if (_wasShowingInspection) {
+                _wasShowingInspection = false;
+                _scheduleInspectionReportsRefresh();
+              }
               running.setIsInspection(false);
               return _buildInitialView(vm);
             } else {
+              _wasShowingInspection = true;
               running.setIsInspection(true);
               return _buildInspectionView(vm);
             }
@@ -180,7 +197,8 @@ class _InspectionPageState extends State<InspectionPage>
   Widget _buildInitialView(InspectionViewModel vm) {
     final lang = context.watch<DownloadLanguageProvider>();
 
-    if (_reportsLoading && _inspectionReports.isEmpty) {
+    if ((_reportsLoading || _reportRefreshScheduled) &&
+        _inspectionReports.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
 
