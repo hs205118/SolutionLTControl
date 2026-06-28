@@ -550,6 +550,8 @@
 "page_inspection_inspection_page":"inspection_page start",
 "inspection.title": "巡检管理",
 "inspection.initial.create_button": "新建巡检",
+"inspection.recent_reports": "最新巡检记录",
+"inspection.report_count": "共 {count} 份",
 "inspection.create_failed_title": "错误",
 "inspection.create_failed_content": "创建失败，操作数据库失败！",
 "inspection.tab.base_info": "基本信息",

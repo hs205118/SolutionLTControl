@@ -553,6 +553,8 @@
 "page_inspection_inspection_page":"inspection_page start",
 "inspection.title": "Inspection",
 "inspection.initial.create_button": "New Inspection",
+"inspection.recent_reports": "Recent Inspection Reports",
+"inspection.report_count": "{count} total",
 "inspection.create_failed_title": "Error",
 "inspection.create_failed_content": "Create failed: database error",
 "inspection.tab.base_info": "Basic Info",
