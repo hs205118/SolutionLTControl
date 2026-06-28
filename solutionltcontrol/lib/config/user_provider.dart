@@ -35,14 +35,12 @@ class UserProvider extends ChangeNotifier {
     }
   }
 
-  UserProvider() {
-    _loadUserInfo();
-  }
+  UserProvider();
 
   Future<void> _loadUserInfo() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     _username = prefs.getString('username');
-    _userCode = prefs.getString('_userCode');
+    _userCode = prefs.getString('userCode');
     _token = null;
     _isLoggedIn = _token != null;
     await _notifyWatchers();
@@ -104,7 +102,10 @@ class UserProvider extends ChangeNotifier {
     final savedToken = prefs.getString('token');
     final savedUser = prefs.getString('username');
     final savedUserCode = prefs.getString('userCode');
-    if (savedToken == null || savedToken.isEmpty) return;
+    if (savedToken == null || savedToken.isEmpty) {
+      await _loadUserInfo();
+      return;
+    }
 
     try {
       final uri = Uri.parse(
@@ -130,38 +131,46 @@ class UserProvider extends ChangeNotifier {
         if (ok) {
           final serverUserName = body['UserName'] as String?;
           final serverUserCode = body['UserCode'] as String?;
+          final serverToken = body['Token'] as String?;
+          final refreshedToken =
+              serverToken?.isNotEmpty == true ? serverToken! : savedToken;
+          final resolvedUserName = serverUserName?.isNotEmpty == true
+              ? serverUserName!
+              : (savedUser ?? '');
+          final resolvedUserCode = serverUserCode?.isNotEmpty == true
+              ? serverUserCode!
+              : (savedUserCode ?? '');
           _isLoggedIn = true;
-          _username =
-              serverUserName?.isNotEmpty == true ? serverUserName : savedUser;
-          _userCode = serverUserCode?.isNotEmpty == true
-              ? serverUserCode
-              : savedUserCode;
-          _token = savedToken;
+          _username = resolvedUserName;
+          _userCode = resolvedUserCode;
+          _token = refreshedToken;
 
-          await prefs.setString('username', _username!);
-          await prefs.setString('userCode', _userCode!);
-          await prefs.setString('token', savedToken);
+          await prefs.setString('username', resolvedUserName);
+          await prefs.setString('userCode', resolvedUserCode);
+          await prefs.setString('token', refreshedToken);
 
           await _notifyWatchers();
           notifyListeners();
-          debugPrint("登录校验通过");
+          debugPrint("登录校验通过，token已刷新");
           return;
         } else {
           await logout();
           return;
         }
       } else {
-        //await logout();
+        await _loadUserInfo();
         _isLoggedIn = false;
+        _token = null;
+        await _notifyWatchers();
+        notifyListeners();
         return;
       }
     } catch (_) {
+      await _loadUserInfo();
       _isLoggedIn = false;
-      //_username = savedUser;
-      //_token = savedToken;
-
-      //await _notifyWatchers();
-      //notifyListeners();
+      _token = null;
+      await _notifyWatchers();
+      notifyListeners();
       return;
     }
   }

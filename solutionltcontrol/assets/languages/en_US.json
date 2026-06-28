@@ -1080,6 +1080,7 @@
     "mb_server.bind_device_btn": "Bind Device",
     "mb_server.share_device_btn": "Share Device",
     "mb_server.share_invitation_btn": "Share Invitations",
+    "mb_server.no_share_invitations": "No share invitations for the current account",
     "mb_server.auto_refresh_countdown": "Auto refresh in {count} seconds...",
     "mb_server.device_operations": "Device Operations",
     "mb_server.renew_activate": "Renewal/Activate",

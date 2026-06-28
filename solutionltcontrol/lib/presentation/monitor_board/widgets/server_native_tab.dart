@@ -279,44 +279,63 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
       await showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
-        builder: (context) => ListView.separated(
-          padding: const EdgeInsets.all(16),
-          itemCount: list.length,
-          separatorBuilder: (_, __) => const Divider(),
-          itemBuilder: (context, index) {
-            final item = list[index];
-            final pending = item['Status'] == 'pending';
-            return ListTile(
-              title: Text(item['DeviceName']?.toString() ?? '-'),
-              subtitle: Text(
-                  '${lang.translate('mb_server.from')}: ${item['FromLoginName'] ?? '-'}\n${lang.translate('common.status')}: ${item['Status']}  ${lang.translate('mb_server.time')}: ${item['Time'] ?? ''}'),
-              isThreeLine: true,
-              trailing: pending
-                  ? Wrap(
-                      children: [
-                        TextButton(
-                          onPressed: () async {
-                            Navigator.pop(context);
-                            _snack(await _api.invitationAction(
-                                item['InviteId'] as int, 'accept'));
-                            await _reload();
-                          },
-                          child: Text(lang.translate('mb_server.accept')),
-                        ),
-                        TextButton(
-                          onPressed: () async {
-                            Navigator.pop(context);
-                            _snack(await _api.invitationAction(
-                                item['InviteId'] as int, 'reject'));
-                          },
-                          child: Text(lang.translate('mb_server.reject')),
-                        ),
-                      ],
-                    )
-                  : null,
+        builder: (context) {
+          if (list.isEmpty) {
+            return SafeArea(
+              child: SizedBox(
+                height: 220,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      lang.translate('mb_server.no_share_invitations'),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                  ),
+                ),
+              ),
             );
-          },
-        ),
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: list.length,
+            separatorBuilder: (_, __) => const Divider(),
+            itemBuilder: (context, index) {
+              final item = list[index];
+              final pending = item['Status'] == 'pending';
+              return ListTile(
+                title: Text(item['DeviceName']?.toString() ?? '-'),
+                subtitle: Text(
+                    '${lang.translate('mb_server.from')}: ${item['FromLoginName'] ?? '-'}\n${lang.translate('common.status')}: ${item['Status']}  ${lang.translate('mb_server.time')}: ${item['Time'] ?? ''}'),
+                isThreeLine: true,
+                trailing: pending
+                    ? Wrap(
+                        children: [
+                          TextButton(
+                            onPressed: () async {
+                              Navigator.pop(context);
+                              _snack(await _api.invitationAction(
+                                  item['InviteId'] as int, 'accept'));
+                              await _reload();
+                            },
+                            child: Text(lang.translate('mb_server.accept')),
+                          ),
+                          TextButton(
+                            onPressed: () async {
+                              Navigator.pop(context);
+                              _snack(await _api.invitationAction(
+                                  item['InviteId'] as int, 'reject'));
+                            },
+                            child: Text(lang.translate('mb_server.reject')),
+                          ),
+                        ],
+                      )
+                    : null,
+              );
+            },
+          );
+        },
       );
     } catch (e) {
       _snack(lang
