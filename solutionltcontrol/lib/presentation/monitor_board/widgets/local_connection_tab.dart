@@ -129,6 +129,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
           data.material,
         );
         manager?.setLastPacket(data);
+        config.rememberParsedDevice(data);
         unawaited(context.read<ConfigStorageProvider>().recordObservedDevice(
               deviceCode: data.mtypeCode,
               deviceName: data.deviceName,
@@ -452,6 +453,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
 
   Future<void> _loadConfigs() async {
     try {
+      final configProvider = context.read<DownloadConfigProvider>();
       final globalSyncEnabled =
           await context.read<UserConfigProvider>().getSyncData();
       final rows = await _database.getMonitorBoardLocalRelayConfigs();
@@ -469,6 +471,16 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
           ..addAll(await _database.getPendingMonitorBoardLocalRelayPayloads(
             config.id,
           ));
+        if ((config.lastParsedDeviceName?.trim().isEmpty ?? true) &&
+            config.history.isNotEmpty) {
+          final data = config.history.first.data;
+          data.deviceName = configProvider.getDeviceName(
+            data.mtypeCode,
+            data.deviceName,
+          );
+          config.rememberParsedDevice(data);
+          await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+        }
         if ((config.localReceiving ||
                 config.measurementStatus == 'running' ||
                 config.measurementStatus == 'paused') &&
@@ -663,15 +675,12 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     final deviceShowName = manager.getShowName();
 
     // 查找是否已有该MAC的配置
-    final existingIndex = _configs.indexWhere((c) => c.id == macAddress);
+    final existingIndex = _indexOfConfigForMac(macAddress);
 
     if (existingIndex >= 0) {
       // 设备已存在，更新连接信息并移到最前面
       final config = _configs[existingIndex];
-      config.connectionId = manager.connectionId;
-      config.connectionName = deviceShowName;
-      config.connectionMac = macAddress;
-      config.localReceiving = false;
+      _attachManagerToConfig(config, manager);
       _configs.removeAt(existingIndex);
       _configs.insert(0, config);
       await _saveConfigs();
@@ -698,6 +707,36 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
           .translate('mb.local.connected_need_start')
           .replaceAll('{name}', deviceShowName));
     }
+  }
+
+  int _indexOfConfigForMac(String macAddress) {
+    return _configs.indexWhere(
+      (config) => config.id == macAddress || config.connectionMac == macAddress,
+    );
+  }
+
+  void _attachManagerToConfig(
+    _LocalRelayConfig config,
+    ICommManager manager,
+  ) {
+    config.connectionId = manager.connectionId;
+    config.connectionName = manager.getShowName();
+    config.connectionMac = manager.getDeviceId();
+    config.localReceiving = false;
+  }
+
+  _LocalRelayConfig _createConfigForManager(ICommManager manager) {
+    final macAddress = manager.getDeviceId();
+    return _LocalRelayConfig(
+      id: macAddress,
+      name: manager.getShowName(),
+      syncToServer: false,
+      createdAt: DateTime.now(),
+      connectionId: manager.connectionId,
+      connectionName: manager.getShowName(),
+      connectionMac: macAddress,
+      nameConfigured: false,
+    );
   }
 
   /// 提示用户设置设备名称
@@ -878,12 +917,32 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       return;
     }
     try {
+      final macAddress = manager.getDeviceId();
+      var targetConfig = config;
+      final existingIndex = _indexOfConfigForMac(macAddress);
+      final currentConfigMatches =
+          config.id == macAddress || config.connectionMac == macAddress;
+      final canBindCurrentConfig =
+          config.connectionMac == null && existingIndex < 0;
+
+      if (!currentConfigMatches && !canBindCurrentConfig) {
+        if (existingIndex >= 0) {
+          targetConfig = _configs[existingIndex];
+          _configs.removeAt(existingIndex);
+          _configs.insert(0, targetConfig);
+        } else {
+          targetConfig = _createConfigForManager(manager);
+          _configs.insert(0, targetConfig);
+        }
+      }
+
       setState(() {
-        config.connectionId = manager.connectionId;
-        config.connectionName = manager.getShowName();
-        config.localReceiving = false;
+        _attachManagerToConfig(targetConfig, manager);
       });
       await _saveConfigs();
+      if (targetConfig != config) {
+        _snack('检测到新的MAC地址，已为该设备切换到对应配置');
+      }
     } catch (e) {
       _snack(lang
           .translate('mb.local.connect_success_save_failed')
@@ -1863,17 +1922,6 @@ class _LocalRelayReportsPageState extends State<_LocalRelayReportsPage> {
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
               child: Column(
                 children: [
-                  TextField(
-                    controller: _keywordCtrl,
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
-                      labelText: '报告名称',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    onSubmitted: (_) => _reload(),
-                  ),
-                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
@@ -1906,6 +1954,17 @@ class _LocalRelayReportsPageState extends State<_LocalRelayReportsPage> {
                     ],
                   ),
                   const SizedBox(height: 8),
+                  TextField(
+                    controller: _keywordCtrl,
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      labelText: '报告名称',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onSubmitted: (_) => _reload(),
+                  ),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
@@ -1922,7 +1981,7 @@ class _LocalRelayReportsPageState extends State<_LocalRelayReportsPage> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: FilledButton.icon(
+                        child: OutlinedButton.icon(
                           onPressed: _reload,
                           icon: const Icon(Icons.search),
                           label: const Text('搜索'),
@@ -2503,6 +2562,8 @@ class _LocalRelayConfig {
   DateTime? lastDataTime;
   String? connectionId;
   String? connectionName;
+  int? lastParsedDeviceCode;
+  String? lastParsedDeviceName;
   bool localReceiving;
 
   /// 设备名称是否已由用户手动配置
@@ -2546,6 +2607,8 @@ class _LocalRelayConfig {
     this.lastDataTime,
     this.connectionId,
     this.connectionName,
+    this.lastParsedDeviceCode,
+    this.lastParsedDeviceName,
     this.localReceiving = false,
     this.nameConfigured = true,
     this.syncBlocked = false,
@@ -2577,6 +2640,13 @@ class _LocalRelayConfig {
     lastDataTime = null;
   }
 
+  void rememberParsedDevice(ParsedData data) {
+    final parsedName = data.deviceName.trim();
+    if (data.mtypeCode < 0 || parsedName.isEmpty) return;
+    lastParsedDeviceCode = data.mtypeCode;
+    lastParsedDeviceName = parsedName;
+  }
+
   factory _LocalRelayConfig.fromDbMap(Map<String, dynamic> map) {
     return _LocalRelayConfig(
       id: map['id']?.toString() ?? 'local-relay-${const Uuid().v4()}',
@@ -2589,6 +2659,8 @@ class _LocalRelayConfig {
       lastDataTime: DateTime.tryParse(map['lastDataTime']?.toString() ?? ''),
       connectionId: map['connectionId']?.toString(),
       connectionName: map['connectionName']?.toString(),
+      lastParsedDeviceCode: _nullableInt(map['lastParsedDeviceCode']),
+      lastParsedDeviceName: map['lastParsedDeviceName']?.toString(),
       localReceiving:
           map['localReceiving'] == 1 || map['localReceiving'] == true,
       nameConfigured: map['nameConfigured'] == 1 ||
@@ -2619,6 +2691,8 @@ class _LocalRelayConfig {
       lastDataTime: DateTime.tryParse(json['lastDataTime']?.toString() ?? ''),
       connectionId: json['connectionId'] as String?,
       connectionName: json['connectionName'] as String?,
+      lastParsedDeviceCode: _nullableInt(json['lastParsedDeviceCode']),
+      lastParsedDeviceName: json['lastParsedDeviceName'] as String?,
       localReceiving: json['localReceiving'] == true,
       nameConfigured: json['nameConfigured'] ?? true,
       syncBlocked: json['syncBlocked'] ?? false,
@@ -2643,6 +2717,8 @@ class _LocalRelayConfig {
         'lastDataTime': lastDataTime?.toIso8601String(),
         'connectionId': connectionId,
         'connectionName': connectionName,
+        'lastParsedDeviceCode': lastParsedDeviceCode,
+        'lastParsedDeviceName': lastParsedDeviceName,
         'localReceiving': localReceiving,
         'nameConfigured': nameConfigured,
         'syncBlocked': syncBlocked,
@@ -2666,6 +2742,8 @@ class _LocalRelayConfig {
         'lastValue': lastValue,
         'lastDataTime': lastDataTime?.toIso8601String(),
         'connectionId': connectionId,
+        'lastParsedDeviceCode': lastParsedDeviceCode,
+        'lastParsedDeviceName': lastParsedDeviceName,
         'localReceiving': localReceiving ? 1 : 0,
         'nameConfigured': nameConfigured ? 1 : 0,
         'syncBlocked': syncBlocked ? 1 : 0,
@@ -2992,21 +3070,31 @@ String _localConfigParsedDeviceName(
 ) {
   final lastPacket = manager?.getLastPacket() ??
       (config.history.isNotEmpty ? config.history.first.data : null);
-  if (lastPacket == null) return '';
-  final parsedName = context
-      .read<DownloadConfigProvider>()
-      .getDeviceName(lastPacket.mtypeCode, lastPacket.deviceName)
-      .trim();
-  if (parsedName.isNotEmpty && parsedName != config.name) {
-    return parsedName;
+  final configProvider = context.read<DownloadConfigProvider>();
+
+  if (lastPacket != null) {
+    final parsedName = configProvider
+        .getDeviceName(lastPacket.mtypeCode, lastPacket.deviceName)
+        .trim();
+    if (parsedName.isNotEmpty && parsedName != config.name) {
+      return parsedName;
+    }
   }
 
-  for (final observed
-      in context.read<ConfigStorageProvider>().observedDeviceConfigs) {
-    if (observed.deviceCode != lastPacket.mtypeCode) continue;
-    final observedName = observed.deviceName.trim();
-    if (observedName.isNotEmpty && observedName != config.name) {
-      return observedName;
+  final cachedName = config.lastParsedDeviceName?.trim() ?? '';
+  if (cachedName.isNotEmpty && cachedName != config.name) {
+    return cachedName;
+  }
+
+  final deviceCode = lastPacket?.mtypeCode ?? config.lastParsedDeviceCode;
+  if (deviceCode != null) {
+    for (final observed
+        in context.read<ConfigStorageProvider>().observedDeviceConfigs) {
+      if (observed.deviceCode != deviceCode) continue;
+      final observedName = observed.deviceName.trim();
+      if (observedName.isNotEmpty && observedName != config.name) {
+        return observedName;
+      }
     }
   }
   return '';
@@ -3144,6 +3232,13 @@ int _safeInt(dynamic value) {
   if (value is int) return value;
   if (value is double) return value.round();
   return int.tryParse(value?.toString() ?? '') ?? 0;
+}
+
+int? _nullableInt(dynamic value) {
+  if (value == null) return null;
+  if (value is int) return value;
+  if (value is double) return value.round();
+  return int.tryParse(value.toString());
 }
 
 int _pow10(int n) {

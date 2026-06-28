@@ -36,7 +36,7 @@ mixin DatabaseTableHelper {
     try {
       final db = await openDatabase(
         path,
-        version: 7,
+        version: 8,
         onCreate: _createTables,
         onUpgrade: _onUpgrade,
       );
@@ -246,6 +246,8 @@ mixin DatabaseTableHelper {
         lastValue TEXT,
         lastDataTime TEXT,
         connectionId TEXT,
+        lastParsedDeviceCode INTEGER,
+        lastParsedDeviceName TEXT,
         localReceiving INTEGER DEFAULT 0,
         nameConfigured INTEGER DEFAULT 1,
         syncBlocked INTEGER DEFAULT 0,
@@ -516,6 +518,8 @@ mixin DatabaseTableHelper {
           lastValue TEXT,
           lastDataTime TEXT,
           connectionId TEXT,
+          lastParsedDeviceCode INTEGER,
+          lastParsedDeviceName TEXT,
           localReceiving INTEGER DEFAULT 0
         )
       """);
@@ -613,6 +617,22 @@ mixin DatabaseTableHelper {
         db,
         'MonitorBoardLocalRelayConfig',
         'activeStartedAt',
+        'TEXT',
+      );
+    }
+
+    if (oldVersion < 8) {
+      Log.i('[Database] 执行 v7 -> v8 本地连接最近解析设备名称字段升级逻辑');
+      await _addColumnIfNotExists(
+        db,
+        'MonitorBoardLocalRelayConfig',
+        'lastParsedDeviceCode',
+        'INTEGER',
+      );
+      await _addColumnIfNotExists(
+        db,
+        'MonitorBoardLocalRelayConfig',
+        'lastParsedDeviceName',
         'TEXT',
       );
     }
