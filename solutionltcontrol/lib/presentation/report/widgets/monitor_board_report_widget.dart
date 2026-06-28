@@ -175,11 +175,17 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
         if (keyword.isNotEmpty && !title.contains(keyword)) continue;
         if (start != null && time != null && time.isBefore(start)) continue;
         if (end != null && time != null && time.isAfter(end)) continue;
+        final fallbackName = names[configId] ?? localRelayName;
+        final deviceName = await _localReportDeviceName(
+          configId,
+          fallbackName,
+          reportId: report['id']?.toString(),
+        );
         items.add(
           _BoardReportItem.local(
             report: report,
             configId: configId,
-            deviceName: names[configId] ?? localRelayName,
+            deviceName: deviceName,
             title: title,
             time: time,
           ),
@@ -823,7 +829,7 @@ class _BoardReportItem {
       source: _BoardReportSource.server,
       id: '${report['SessionId']}',
       title: title,
-      deviceName: device['Name']?.toString() ?? defaultDeviceName,
+      deviceName: _serverReportDeviceName(report, device, defaultDeviceName),
       time: time,
       packetCount: _safeInt(report['PacketCount']),
       report: report,
@@ -923,6 +929,27 @@ String _localReportDeviceConfigName(int deviceCode, String fallback) {
   return fallback;
 }
 
+Future<String> _localReportDeviceName(
+  String configId,
+  String fallback, {
+  String? reportId,
+}) async {
+  if (reportId == null || reportId.isEmpty) return fallback;
+  try {
+    final rows = await GetIt.I<AppDatabase>().getMonitorBoardLocalRelayPackets(
+      configId,
+      reportId: reportId,
+      limit: 1,
+    );
+    if (rows.isEmpty) return fallback;
+    final deviceCode = _safeInt(rows.first['deviceCode']);
+    if (deviceCode <= 0) return fallback;
+    return _localReportDeviceConfigName(deviceCode, fallback);
+  } catch (_) {
+    return fallback;
+  }
+}
+
 String _localReportUnitName(int deviceCode, int unitCode) {
   final fallback = unitCode == 0 ? '' : 'U$unitCode';
   try {
@@ -944,6 +971,37 @@ MonitorBoardStats? _statsForData(List<ParsedData> data) {
     count: values.length,
     decimalPlaces: data.last.nDecimalPlaces,
   );
+}
+
+String _serverReportDeviceName(
+  Map<String, dynamic> report,
+  Map<String, dynamic> device,
+  String fallback,
+) {
+  final configName = device['Name']?.toString().trim() ?? '';
+  for (final source in [report, device]) {
+    for (final key in const ['DeviceName', '_DisplayName']) {
+      final value = source[key]?.toString().trim() ?? '';
+      if (value.isNotEmpty && value != 'null' && value != configName) {
+        return value;
+      }
+    }
+  }
+
+  final deviceCode = _safeInt(report['DeviceCode'] ?? device['DeviceCode']);
+  final defaultName = report['DeviceName']?.toString().trim().isNotEmpty == true
+      ? report['DeviceName'].toString()
+      : device['DeviceName']?.toString().trim().isNotEmpty == true
+          ? device['DeviceName'].toString()
+          : (configName.isNotEmpty ? configName : fallback);
+  if (deviceCode > 0) {
+    try {
+      final name = GetIt.I<DownloadConfigProvider>()
+          .getDeviceName(deviceCode, defaultName);
+      if (name.trim().isNotEmpty) return name.trim();
+    } catch (_) {}
+  }
+  return defaultName.trim().isNotEmpty ? defaultName.trim() : fallback;
 }
 
 String _formatTime(DateTime? time) {
