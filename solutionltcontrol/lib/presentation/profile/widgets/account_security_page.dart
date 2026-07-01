@@ -1,8 +1,6 @@
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
@@ -26,12 +24,11 @@ class AccountSecurityPage extends StatefulWidget {
 class _AccountSecurityPageState extends State<AccountSecurityPage> {
   bool _isDeleting = false;
 
-  Future<bool> _confirmDeleteAccount(DownloadLanguageProvider lang) async {
-    final code = (Random().nextInt(900) + 100).toString();
+  Future<String?> _confirmDeleteAccount(DownloadLanguageProvider lang) async {
     final controller = TextEditingController();
-    var inputMatches = false;
+    var hasPassword = false;
 
-    final result = await showDialog<bool>(
+    final result = await showDialog<String>(
           context: context,
           builder: (dialogContext) => StatefulBuilder(
             builder: (context, setDialogState) => AlertDialog(
@@ -41,40 +38,50 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(lang
-                      .translate('account_security.delete_confirm_content')),
+                  RichText(
+                    text: TextSpan(
+                      style: Theme.of(context).textTheme.bodyMedium,
+                      children: [
+                        TextSpan(
+                          text: lang.translate(
+                            'account_security.delete_confirm_content',
+                          ),
+                        ),
+                        TextSpan(
+                          text: lang.translate(
+                            'account_security.delete_confirm_irreversible',
+                          ),
+                          style: const TextStyle(
+                            color: Colors.red,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   Text(
                     lang.translate(
-                        'account_security.delete_confirm_code_prompt'),
-                  ),
-                  const SizedBox(height: 8),
-                  SelectableText(
-                    code,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0,
-                        ),
+                      'account_security.delete_confirm_password_prompt',
+                    ),
                   ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: controller,
                     autofocus: true,
-                    maxLength: 3,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    obscureText: true,
+                    keyboardType: TextInputType.visiblePassword,
                     decoration: InputDecoration(
                       labelText: lang.translate(
-                        'account_security.delete_confirm_code_label',
+                        'account_security.delete_confirm_password_label',
                       ),
                       hintText: lang.translate(
-                        'account_security.delete_confirm_code_hint',
+                        'account_security.delete_confirm_password_hint',
                       ),
-                      counterText: '',
                     ),
                     onChanged: (value) {
                       setDialogState(() {
-                        inputMatches = value == code;
+                        hasPassword = value.trim().isNotEmpty;
                       });
                     },
                   ),
@@ -82,12 +89,12 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
               ),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  onPressed: () => Navigator.of(dialogContext).pop(),
                   child: Text(lang.translate('common.cancel')),
                 ),
                 ElevatedButton(
-                  onPressed: inputMatches
-                      ? () => Navigator.of(dialogContext).pop(true)
+                  onPressed: hasPassword
+                      ? () => Navigator.of(dialogContext).pop(controller.text)
                       : null,
                   style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
                   child: Text(
@@ -97,8 +104,7 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
               ],
             ),
           ),
-        ) ??
-        false;
+        );
 
     controller.dispose();
     return result;
@@ -113,9 +119,9 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
     final lang = context.read<DownloadLanguageProvider>();
     final userProvider = context.read<UserProvider>();
 
-    final bool confirmed = await _confirmDeleteAccount(lang);
+    final password = await _confirmDeleteAccount(lang);
 
-    if (!confirmed || _isDeleting) {
+    if (password == null || password.trim().isEmpty || _isDeleting) {
       return;
     }
 
@@ -146,7 +152,7 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
               'Content-Type': 'application/json',
               'Authorization': 'Bearer $token',
             },
-            body: jsonEncode({}),
+            body: jsonEncode({'UserPwd': password}),
           )
           .timeout(const Duration(seconds: 15));
 

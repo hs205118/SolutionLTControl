@@ -195,24 +195,83 @@ class TestAuthToken:
 
 
 class TestAccountDeletion:
-    """Soft-delete account lifecycle."""
+    """Hard-delete account lifecycle."""
 
-    def test_deleted_account_token_invalid_and_same_code_can_register(self, client, app):
+    def test_delete_account_requires_password_and_hard_deletes_related_data(self, client, app):
         from extensions import db
-        from models.data import DataCollectionRecord
+        from models.data import DataCollectionPacket, DataCollectionRecord
+        from models.device import Device, DeviceBinding, DeviceStreamMeta
+        from models.measurement import MeasurementData, MonitorMeasurementSession
+        from models.membership import DeviceMembership, UserMembership
         from models.user import User
 
         code, token = register_and_login(client, pwd='OldPass1234!')
         with app.app_context():
-            db.session.add(DataCollectionRecord(
+            user = User.query.filter_by(login_name=code, is_deleted=False).first()
+            user_id = user.id
+            device = Device(
+                source_type='manual',
+                business_device_id=f'{code}-device',
+                name='Delete Test Device',
+                is_manual_created=True,
+            )
+            db.session.add(device)
+            db.session.flush()
+            session = MonitorMeasurementSession(
+                device_id=device.id,
+                user_id=user.id,
+                status='saved',
+            )
+            collection = DataCollectionRecord(
                 uid=f'{code}-record',
                 user_code=code,
                 show_name='old data',
-            ))
+            )
+            db.session.add_all([
+                DeviceBinding(user_id=user_id, device_id=device.id, is_owner=True),
+                DeviceStreamMeta(device_id=device.id, stream_id=f'{code}-stream'),
+                DeviceMembership(device_id=device.id),
+                UserMembership(user_id=user_id),
+                session,
+                collection,
+            ])
+            db.session.flush()
+            db.session.add_all([
+                MeasurementData(
+                    device_id=device.id,
+                    session_id=session.id,
+                    business_device_id=device.business_device_id,
+                    value=12.3,
+                ),
+                DataCollectionPacket(
+                    data_collection_record_uid=collection.uid,
+                    user_code=code,
+                    value=45.6,
+                ),
+            ])
             db.session.commit()
+
+        missing_password = client.post(
+            '/api/user/deleteAccount',
+            json={},
+            headers={'Authorization': f'Bearer {token}'},
+        )
+        assert missing_password.status_code == 400
+        assert missing_password.get_json()['Success'] is False
+
+        wrong_password = client.post(
+            '/api/user/deleteAccount',
+            json={'UserPwd': 'WrongPass123!'},
+            headers={'Authorization': f'Bearer {token}'},
+        )
+        assert wrong_password.status_code == 403
+        assert wrong_password.get_json()['Success'] is False
+        with app.app_context():
+            assert User.query.filter_by(login_name=code, is_deleted=False).first() is not None
 
         deleted = client.post(
             '/api/user/deleteAccount',
+            json={'UserPwd': 'OldPass1234!'},
             headers={'Authorization': f'Bearer {token}'},
         )
         assert deleted.status_code == 200
@@ -236,83 +295,15 @@ class TestAccountDeletion:
         assert registered_again.get_json()['Success'], registered_again.get_json()
 
         with app.app_context():
-            users = User.query.filter(
-                db.or_(User.original_login_name == code, User.login_name == code)
-            ).order_by(User.id).all()
-            assert len(users) == 2
-            deleted_user = next(u for u in users if u.is_deleted)
-            active_user = next(u for u in users if not u.is_deleted)
-            assert deleted_user.login_name != active_user.login_name
-            record = DataCollectionRecord.query.filter_by(uid=f'{code}-record').first()
-            assert record is not None
-            assert record.user_code == deleted_user.login_name
-            assert record.user_code != active_user.login_name
-            assert record.is_deleted is False
-
-    def test_admin_restore_deleted_account_and_conflict_message(self, client, app):
-        from extensions import db
-        from models.data import DataCollectionRecord
-        from models.user import User
-
-        code, token = register_and_login(client, pwd='RestorePass1234!')
-        with app.app_context():
-            db.session.add(DataCollectionRecord(
-                uid=f'{code}-restore-record',
-                user_code=code,
-                show_name='restore data',
-            ))
-            db.session.commit()
-
-        deleted = client.post(
-            '/api/user/deleteAccount',
-            headers={'Authorization': f'Bearer {token}'},
-        )
-        assert deleted.get_json()['Success']
-
-        admin_login = client.post('/login', data={
-            'login_name': 'admin',
-            'password': 'admin123',
-        })
-        assert admin_login.status_code in (302, 200)
-
-        with app.app_context():
-            deleted_user = User.query.filter_by(original_login_name=code, is_deleted=True).first()
-            deleted_user_id = deleted_user.id
-
-        restored = client.post(f'/api/admin/users/{deleted_user_id}/restore')
-        assert restored.get_json()['flag'], restored.get_json()
-
-        login = client.post('/api/auth/login', json={
-            'UserCode': code,
-            'UserPwd': 'RestorePass1234!',
-        })
-        assert login.get_json()['Success']
-        with app.app_context():
-            record = DataCollectionRecord.query.filter_by(uid=f'{code}-restore-record').first()
-            assert record.user_code == code
-
-        token2 = login.get_json()['Token']
-        deleted_again = client.post(
-            '/api/user/deleteAccount',
-            headers={'Authorization': f'Bearer {token2}'},
-        )
-        assert deleted_again.get_json()['Success']
-        reregister = client.post('/api/auth/register', json={
-            'UserCode': code,
-            'UserName': f'Conflict {code}',
-            'Email': f'{code}.conflict@test.com',
-            'UserPwd': 'Conflict1234!',
-        })
-        assert reregister.get_json()['Success']
-
-        with app.app_context():
-            deleted_user = User.query.filter_by(original_login_name=code, is_deleted=True).first()
-            deleted_user_id = deleted_user.id
-
-        conflict = client.post(f'/api/admin/users/{deleted_user_id}/restore')
-        data = conflict.get_json()
-        assert data['flag'] is False
-        assert '无法还原原账号' in data['msg']
+            assert User.query.filter_by(original_login_name=code).first() is None
+            assert DataCollectionRecord.query.filter_by(uid=f'{code}-record').first() is None
+            assert DataCollectionPacket.query.filter_by(user_code=code).first() is None
+            assert Device.query.filter_by(business_device_id=f'{code}-device').first() is None
+            assert DeviceBinding.query.filter_by(user_id=user_id).first() is None
+            assert DeviceStreamMeta.query.filter_by(stream_id=f'{code}-stream').first() is None
+            assert MeasurementData.query.filter_by(business_device_id=f'{code}-device').first() is None
+            assert MonitorMeasurementSession.query.filter_by(user_id=user_id).first() is None
+            assert UserMembership.query.filter_by(user_id=user_id).first() is None
 
 
 class TestAdminUser:

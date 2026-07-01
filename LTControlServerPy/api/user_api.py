@@ -1,10 +1,9 @@
-from datetime import datetime, timezone
-from flask import Blueprint, jsonify, g
+from flask import Blueprint, jsonify, g, request
 
-from account_lifecycle import move_user_scoped_string_data
+from account_lifecycle import hard_delete_user_account
 from extensions import db
 from models.user import User
-from utils import jwt_required
+from utils import jwt_required, verify_password
 
 user_api_bp = Blueprint('user_api', __name__)
 
@@ -18,7 +17,7 @@ def profile():
 @user_api_bp.route('/deleteAccount', methods=['POST'])
 @jwt_required
 def delete_account():
-    # 修改时间：2026-06-04  修改原因：满足 Apple Guideline 5.1.1(v)，提供用户自助删除账号能力
+    # 修改时间：2026-07-01  修改原因：注销账号改为密码二次校验后硬删除账号及账号关联数据
     user = User.query.filter_by(id=g.jwt_user_id, is_deleted=False).first()
     if not user:
         return jsonify(Success=False, Message='用户不存在或已删除'), 404
@@ -27,12 +26,16 @@ def delete_account():
     if user.is_admin:
         return jsonify(Success=False, Message='管理员账号不支持在客户端删除'), 403
 
-    now = datetime.now(timezone.utc)
+    data = request.get_json(silent=True) or {}
+    password = (data.get('UserPwd') or data.get('Password') or '').strip()
+    if not password:
+        return jsonify(Success=False, Message='请输入当前账号密码'), 400
+    if not verify_password(user.password, password):
+        return jsonify(Success=False, Message='账号密码错误，未执行注销'), 403
 
     try:
-        original_user_code, deleted_user_code = user.mark_deleted(now)
-        move_user_scoped_string_data(original_user_code, deleted_user_code, now)
-
+        hard_delete_user_account(user)
+        db.session.delete(user)
         db.session.commit()
         return jsonify(Success=True, Message='账号删除成功')
     except Exception as e:
