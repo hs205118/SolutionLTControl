@@ -364,17 +364,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       return false;
     }
     if (!force && (config.serverDeviceId ?? '').isNotEmpty) {
-      Log.d(
-        '[MonitorBoardLocal] 本地连接配置已有关联服务端设备，跳过重复同步: '
-        'config=${config.id}, hardwareId=$hardwareId, serverDeviceId=${config.serverDeviceId}',
-      );
       return true;
     }
     try {
-      Log.i(
-        '[MonitorBoardLocal] 开始同步本地连接配置: '
-        'config=${config.id}, hardwareId=$hardwareId, name=$deviceName, force=$force',
-      );
       final response = await _api.upsertLocalRelayInfo(
         hardwareId: hardwareId,
         name: deviceName,
@@ -388,10 +380,6 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       config.syncBlockedReason = null;
       config.lastSyncError = null;
       await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
-      Log.i(
-        '[MonitorBoardLocal] 本地连接配置同步成功: '
-        'config=${config.id}, hardwareId=$hardwareId, serverDeviceId=${config.serverDeviceId}',
-      );
       return true;
     } catch (e, stackTrace) {
       final errMsg = e.toString();

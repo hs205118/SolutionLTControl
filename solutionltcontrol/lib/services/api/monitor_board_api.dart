@@ -292,7 +292,6 @@ class MonitorBoardApi {
   ]) async {
     final uri = _uri(path, query);
     try {
-      Log.d('MonitorBoardApi GET $uri token=${_hasToken ? "yes" : "no"}');
       final response = await http
           .get(uri, headers: _headers)
           .timeout(const Duration(seconds: 10));
@@ -310,7 +309,6 @@ class MonitorBoardApi {
   ]) async {
     final uri = _uri(path);
     try {
-      Log.d('MonitorBoardApi POST $uri token=${_hasToken ? "yes" : "no"}');
       final response = await http
           .post(
             uri,
@@ -325,8 +323,6 @@ class MonitorBoardApi {
       rethrow;
     }
   }
-
-  bool get _hasToken => userProvider.token?.isNotEmpty == true;
 
   Map<String, dynamic> _decode(
     http.Response response, {
