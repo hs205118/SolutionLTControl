@@ -14,7 +14,10 @@ import io
 import uuid
 from datetime import datetime, timezone
 
-from tests.conftest import build_frame, make_relay_body, register_and_login, activate_device
+from tests.conftest import (
+    build_frame, make_relay_body, register_and_login,
+    activate_device, start_measurement,
+)
 
 
 def _auth_header(token: str) -> dict:
@@ -303,6 +306,7 @@ class TestMembershipSyncWorkflow:
         r_bind = client.post('/api/deviceRegistry/bindRelay', json={'HardwareId': hw_id, 'Name': 'Relay-Activated'}, headers=_auth_header(token))
         bid = r_bind.get_json()['Data']['BusinessDeviceId']
         activate_device(client, token, bid)
+        start_measurement(client, token, bid)
 
         frame = build_frame(device_code=0x01, unit_code=0x01, integer_value=456, decimal_places=2)
         body = make_relay_body(hw_id, frame)
@@ -334,6 +338,8 @@ class TestMembershipSyncWorkflow:
         bid2 = r2.get_json()['Data']['BusinessDeviceId']
         activate_device(client, token_a, bid1)
         activate_device(client, token_b, bid2)
+        start_measurement(client, token_a, bid1)
+        start_measurement(client, token_b, bid2)
 
         # 交错上传，模拟“同时刷新”
         for iv in (100, 101, 102):

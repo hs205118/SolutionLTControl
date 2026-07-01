@@ -7,7 +7,10 @@
 """
 import uuid
 import pytest
-from tests.conftest import register_and_login, build_frame, make_relay_body, activate_device
+from tests.conftest import (
+    register_and_login, build_frame, make_relay_body,
+    activate_device, start_measurement,
+)
 from api.dashboard import _build_user_stream_payload
 
 
@@ -44,6 +47,7 @@ class TestDashboardLatest:
                              headers=_auth_header(token))
         bid = r_bind.get_json()['Data']['BusinessDeviceId']
         activate_device(client, token, bid)
+        start_measurement(client, token, bid)
         frame = build_frame(integer_value=789, decimal_places=2)
         body = make_relay_body(hw_id, frame)
         client.post('/api/relayIngest/upload', json=body)
@@ -64,6 +68,7 @@ class TestDashboardLatest:
                              headers=_auth_header(token))
         bid = r_bind.get_json()['Data']['BusinessDeviceId']
         activate_device(client, token, bid)
+        start_measurement(client, token, bid)
         frame = build_frame()
         body = make_relay_body(hw_id, frame)
         client.post('/api/relayIngest/upload', json=body)

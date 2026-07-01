@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import pytest
 from tests.conftest import (
     register_and_login, build_frame, make_relay_body,
-    make_user_code, activate_device
+    make_user_code, activate_device, start_measurement
 )
 
 
@@ -38,6 +38,7 @@ class TestE2ERelayFlow:
 
         # Step 2.5: activate this concrete device (no activation => no sync)
         activate_device(client, token, bid)
+        start_measurement(client, token, bid)
 
         # Step 3: Relay ingests 5 packets with known values
         ingested_values = [123, 456, 789, 100, 250]  # integer_value with 2 decimal places
