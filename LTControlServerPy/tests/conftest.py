@@ -136,6 +136,20 @@ def activate_device(client, token: str, business_device_id: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Helper: start a relay measurement session before ingesting remote packets
+# ---------------------------------------------------------------------------
+def start_measurement(client, token: str, business_device_id: str) -> dict:
+    r = client.post(
+        '/api/monitorBoard/measurement/start',
+        json={'BusinessDeviceId': business_device_id},
+        headers={'Authorization': f'Bearer {token}'},
+    )
+    data = r.get_json() or {}
+    assert r.status_code == 200 and data.get('Success'), f'start measurement failed: {data}'
+    return data
+
+
+# ---------------------------------------------------------------------------
 # Helper: build a valid 11-byte measurement frame
 # ---------------------------------------------------------------------------
 def build_frame(device_code: int = 0x01, unit_code: int = 0x01,
