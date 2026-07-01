@@ -76,5 +76,16 @@ namespace LTBLL.Utils
         // 修改时间：2026-06-01  修改原因：保存受保护的密码密文用于自动重登，不保存明文密码
         public string SavedUserPasswordCipher { get; set; } = string.Empty;
         #endregion
+
+        #region 功能启用设置
+        public bool EnableLocalMonitorDevices { get; set; } = true;
+        public bool EnableServerMonitorDevices { get; set; } = true;
+        public bool EnableDataSync { get; set; } = false;
+        #endregion
+
+        #region 设置页显示偏好
+        public bool AlarmSettingsShowAll { get; set; } = false;
+        public bool IgnoreSettingsShowAll { get; set; } = false;
+        #endregion
     }
 }

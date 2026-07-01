@@ -34,7 +34,7 @@ namespace LTBLL.Services
 
     public void Enqueue(LocalDirectDeviceConfig config, LocalDirectDataUpdate update)
     {
-      if (!config.EnableDataSync)
+      if (!Config.Cfg.EnableDataSync)
       {
         return;
       }

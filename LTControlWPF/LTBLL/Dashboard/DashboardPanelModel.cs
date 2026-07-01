@@ -116,7 +116,7 @@ namespace LTBLL.Dashboard
       SessionService.LoginStateChanged += OnLoginStateChanged;
       _serverService.StatusChanged += OnServerStatusChanged;
       // 如果已登录（例如保存了 token），立即启动
-      if (!string.IsNullOrWhiteSpace(Utils.Config.Cfg.UserToken))
+      if (CanUseRemoteCollection())
       {
         _serverService.Start();
         _ = SyncCloudDevicesAsync();
@@ -428,7 +428,7 @@ namespace LTBLL.Dashboard
 
     private void OnLoginStateChanged(object? sender, EventArgs e)
     {
-      if (!string.IsNullOrWhiteSpace(Utils.Config.Cfg.UserToken))
+      if (CanUseRemoteCollection())
       {
         _serverService.Start();
         _ = SyncCloudDevicesAsync();
@@ -455,9 +455,11 @@ namespace LTBLL.Dashboard
       var token = Utils.Config.Cfg.UserToken?.Trim();
       if (string.IsNullOrWhiteSpace(serverUrl) || string.IsNullOrWhiteSpace(token))
         return;
+      if (!Utils.Config.Cfg.EnableDataSync)
+        return;
 
       var toSync = Devices
-          .Where(d => d.EnableDataSync && string.IsNullOrWhiteSpace(d.Config.ServerDeviceId))
+          .Where(d => string.IsNullOrWhiteSpace(d.Config.ServerDeviceId))
           .ToList();
 
       foreach (var item in toSync)
@@ -592,8 +594,12 @@ namespace LTBLL.Dashboard
 
       PushGlobalRecent(item, update);
       _deviceDb.AddDeviceData(item.Id, update);
-      if (item.EnableDataSync)
+      if (Utils.Config.Cfg.EnableDataSync)
       {
+        if (string.IsNullOrWhiteSpace(item.Config.ServerDeviceId))
+        {
+          _ = SetEnableDataSyncAsync(item.Id, true);
+        }
         _syncService.Enqueue(item.Config, update);
       }
     }
@@ -711,6 +717,13 @@ namespace LTBLL.Dashboard
     private LocalDirectDeviceItemModel? FindItem(string id)
     {
       return Devices.FirstOrDefault(d => d.Id == id);
+    }
+
+    private static bool CanUseRemoteCollection()
+    {
+      return Utils.Config.Cfg.EnableServerMonitorDevices
+          && Utils.Config.Cfg.EnableDataSync
+          && !string.IsNullOrWhiteSpace(Utils.Config.Cfg.UserToken);
     }
 
     private void MoveDeviceToFront(LocalDirectDeviceItemModel item)

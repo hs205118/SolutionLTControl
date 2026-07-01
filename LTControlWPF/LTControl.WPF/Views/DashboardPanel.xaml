@@ -18,13 +18,13 @@
                         <Setter Property="Padding" Value="18,10"/>
                     </Style>
                 </TabControl.Resources>
-                <TabItem Header="本地采集">
+                <TabItem x:Name="tabLocal" Header="本地采集">
                     <Grid Margin="0,12,0,0">
                         <dash:DashboardLocalPage x:Name="localPage" Panel.ZIndex="0" Visibility="Visible"/>
                         <dash:DashboardDeviceFullscreenPage x:Name="fullscreenPage" Panel.ZIndex="1" Visibility="Collapsed"/>
                     </Grid>
                 </TabItem>
-                <TabItem Header="远程采集">
+                <TabItem x:Name="tabRemote" Header="远程采集">
                     <Grid Margin="0,12,0,0">
                         <dash:ServerConnectionPage x:Name="serverPage"/>
                     </Grid>
