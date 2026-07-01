@@ -159,8 +159,6 @@ class MultiCommManager extends ChangeNotifier {
         //每个连接连接成功后，则去订阅这个连接的数据流
         final bytesSub = connection.bytesStream.listen(
           (bytes) {
-            Log.i(
-                '收到连接数据: connectionId=${connection.connectionId}, bytes=${bytes.length}');
             _controller.add(
               ConnectionData(
                   deviceId: connection.deviceId,

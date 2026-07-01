@@ -68,8 +68,6 @@ class ApiClientHttp {
               'DeviceId': devId,
             });
 
-            Log.d("API上传请求: $endpoint, 记录数: ${records.length}");
-
             try {
               final response = await http
                   .post(url,
@@ -82,7 +80,6 @@ class ApiClientHttp {
 
               if (response.statusCode == 200) {
                 final json = _decodeJsonObjectResponse(response, endpoint);
-                Log.i("API上传成功: $endpoint");
                 return UploadResponse.fromJson(json);
               } else {
                 final message = _extractErrorMessage(response, endpoint);
@@ -126,8 +123,6 @@ class ApiClientHttp {
             final url = Uri.parse('${AppConfig.instance.urlServer}$endpoint');
             final devId = await deviceId;
 
-            Log.d("API下载请求: $endpoint, Page: $page, PageSize: $pageSize");
-
             try {
               final response = await http
                   .post(
@@ -150,7 +145,6 @@ class ApiClientHttp {
               if (response.statusCode == 200) {
                 //debugPrint(utf8.decode(response.bodyBytes));
                 final json = _decodeJsonObjectResponse(response, endpoint);
-                Log.i("（$endpoint） API下载成功: $endpoint");
                 return PagedResponse<T>.fromJson(json, fromJson);
               } else {
                 final message = _extractErrorMessage(response, endpoint);

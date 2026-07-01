@@ -49,13 +49,11 @@ class DataPipeline {
 
       switch (vCurMgr.usage) {
         case CommManagerUsage.monitorBoardLocal:
-          Log.i("[DataPipeline] 本地看板连接，交由本地看板页面处理");
           return;
         case CommManagerUsage.liteCollection:
           cd.rawDataCollectionRecordId =
               vCurMgr.activeRawDataCollectionRecordId ?? cd.connectionId;
           vCurMgr.setLastConnectionData(cd);
-          Log.i('[DataPipeline] 精简采集连接，进入原始数据通道');
           processor.processRawData(cd);
           return;
         case CommManagerUsage.normalCollection:
