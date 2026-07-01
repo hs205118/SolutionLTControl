@@ -26,7 +26,7 @@
         </DataGrid.RowStyle>
         <DataGrid.Columns>
             <DataGridTextColumn Header="时间" Binding="{Binding TimeText}" Width="80"/>
-            <DataGridTextColumn Header="看板设备" Binding="{Binding DeviceDisplayName}" Width="*"/>
+            <DataGridTextColumn Header="采集配置" Binding="{Binding DeviceDisplayName}" Width="*"/>
             <DataGridTextColumn Header="串口" Binding="{Binding PortName}" Width="72"/>
             <DataGridTextColumn Header="数值" Binding="{Binding ShowValue}" Width="*"/>
             <DataGridTextColumn Header="单位" Binding="{Binding UnitName}" Width="64"/>

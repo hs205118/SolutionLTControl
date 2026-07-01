@@ -38,7 +38,7 @@
                     <TextBlock Text="实时数据" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Top"/>
                     <ctrl:DashboardLiveValueView LiveChannel="{Binding LiveChannel}" ValueFontSize="72"
                                                  VerticalAlignment="Center"/>
-                    <TextBlock Text="请绑定并连接串口后查看实时数据" FontSize="14"
+                    <TextBlock Text="请选择串口开始本地采集后查看实时数据" FontSize="14"
                                Foreground="{StaticResource Gray400}"
                                HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock.Style>
@@ -130,7 +130,7 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
-                <TextBlock Grid.Row="0" Text="记录曲线" FontWeight="SemiBold" FontSize="14" Margin="4,4,8,8"/>
+                <TextBlock Grid.Row="0" Text="采集曲线" FontWeight="SemiBold" FontSize="14" Margin="4,4,8,8"/>
                 <lvc:CartesianChart Grid.Row="1" Series="{Binding RecordedChartSeries}"/>
             </Grid>
         </Border>

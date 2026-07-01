@@ -1,7 +1,7 @@
 <Window x:Class="LTControl.Views.LocalDirectDeviceDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="看板设备"
+        Title="本地采集配置"
         Height="200"
         Width="420"
         WindowStartupLocation="CenterOwner"
@@ -13,11 +13,11 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Grid.Row="0" Text="添加设备时无需连接，连接时请选择串口。"
+        <TextBlock Grid.Row="0" Text="先创建本地采集配置，开始采集时再选择串口。"
                    Foreground="{StaticResource Gray600}" Margin="0,0,0,12" TextWrapping="Wrap"/>
 
         <StackPanel Grid.Row="1" Orientation="Horizontal">
-            <TextBlock Text="设备名称" Width="80" VerticalAlignment="Center"/>
+            <TextBlock Text="配置名称" Width="80" VerticalAlignment="Center"/>
             <TextBox Name="txtName" Width="280" Height="30"/>
         </StackPanel>
 

@@ -100,16 +100,16 @@ namespace LTBLL.Dashboard
 
     public bool IsBound => Status == LocalDirectConnectionStatus.Connected;
 
-    /// <summary>连接成功后显示解除绑定</summary>
+    /// <summary>串口采集开始后显示停止采集</summary>
     public bool IsPortActionUnbind => IsBound;
 
-    public string PortActionText => IsBound ? "解除绑定" : "绑定设备";
+    public string PortActionText => IsBound ? "停止采集" : "选择串口";
 
     public bool CanCancelConnect =>
         Status == LocalDirectConnectionStatus.Connecting
         && !string.IsNullOrWhiteSpace(Config.PortName);
 
-    public string RecordActionText => IsRecordChanging ? "处理中..." : IsRecording ? "停止记录" : "开始记录";
+    public string RecordActionText => IsRecordChanging ? "处理中..." : IsRecording ? "结束采集" : "开始采集";
 
     public bool IsSelected
     {
@@ -175,7 +175,7 @@ namespace LTBLL.Dashboard
 
     public bool CanStopRecording => IsRecording && !IsRecordChanging;
 
-    /// <summary>开始记录可点（已连接）；停止记录可点（记录中）</summary>
+    /// <summary>开始采集可点（已连接）；结束采集可点（采集中）</summary>
     public bool CanUseRecordButton => !IsRecordChanging && (IsRecording || CanStartRecording);
 
     public bool ShowRecordChart => IsRecording;
@@ -189,9 +189,9 @@ namespace LTBLL.Dashboard
         {
           StatusText = value switch
           {
-            LocalDirectConnectionStatus.Connecting => "连接中…",
-            LocalDirectConnectionStatus.Connected => HasLiveData ? "接收中" : "已连接",
-            _ => string.IsNullOrWhiteSpace(Config.PortName) ? "未绑定" : "待连接"
+            LocalDirectConnectionStatus.Connecting => "采集连接中…",
+            LocalDirectConnectionStatus.Connected => HasLiveData ? "采集中" : "串口已连接",
+            _ => string.IsNullOrWhiteSpace(Config.PortName) ? "未选择串口" : "待采集"
           };
           OnPropertyChanged(nameof(IsBound));
           OnPropertyChanged(nameof(IsPortActionUnbind));
@@ -225,7 +225,7 @@ namespace LTBLL.Dashboard
       HasLiveData = true;
       if (Status == LocalDirectConnectionStatus.Connected)
       {
-        StatusText = "接收中";
+        StatusText = "采集中";
       }
 
       EnsureLiveChannel(update);
@@ -252,7 +252,7 @@ namespace LTBLL.Dashboard
       HasLiveData = true;
       if (Status == LocalDirectConnectionStatus.Connected)
       {
-        StatusText = "接收中";
+        StatusText = "采集中";
       }
 
       if (LiveChannel == null)
@@ -376,7 +376,7 @@ namespace LTBLL.Dashboard
         Values = RecordedChartPoints,
         GeometrySize = 0,
         LineSmoothness = 0,
-        Name = "记录值"
+        Name = "采集值"
       });
     }
   }

@@ -51,7 +51,7 @@
                             Margin="16,0,0,0"
                             Click="Refresh_Click"
                             Style="{StaticResource IconButton}"
-                            ToolTip="刷新设备列表">
+                            ToolTip="刷新远程采集设备">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="Segoe MDL2 Assets"
                                        Text="&#xE72C;"
@@ -76,7 +76,7 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE710;" FontSize="14"
                                        Foreground="White" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock Text="绑定设备" FontSize="13" Foreground="White" VerticalAlignment="Center"/>
+                            <TextBlock Text="绑定中转设备" FontSize="13" Foreground="White" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                     <Button Height="34"
@@ -150,7 +150,7 @@
                             Visibility="Collapsed">
                     <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE946;" FontSize="16"
                                Foreground="{StaticResource Gray400}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <TextBlock Text="暂无服务端设备，请先绑定设备" FontSize="13"
+                    <TextBlock Text="暂无远程采集设备，请先绑定中转设备" FontSize="13"
                                Foreground="{StaticResource Gray500}" VerticalAlignment="Center"/>
                 </StackPanel>
 

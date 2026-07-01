@@ -91,7 +91,7 @@ public partial class DashboardDeviceCardView : UserControl
         }
 
         var menu = new ContextMenu();
-        var reportItem = new MenuItem { Header = "测量报告" };
+        var reportItem = new MenuItem { Header = "采集报告" };
         reportItem.Click += (_, _) => HostPage?.ShowMeasurementReports(Device);
         menu.Items.Add(reportItem);
         btn.ContextMenu = menu;

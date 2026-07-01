@@ -32,9 +32,9 @@ public partial class LocalDirectConnectDialog : Window
         var dialog = new LocalDirectConnectDialog
         {
             Owner = owner,
-            Title = "选择串口并连接"
+            Title = "选择串口并开始本地采集"
         };
-        dialog.txtDeviceHint.Text = $"为设备「{deviceName}」选择串口并建立连接。";
+        dialog.txtDeviceHint.Text = $"为采集配置「{deviceName}」选择串口并开始接收数据。";
         dialog.cbxBaud.Text = baud.ToString();
         dialog.RefreshPorts(defaultPort);
 

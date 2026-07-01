@@ -54,14 +54,14 @@
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <Button x:Name="btnMeasureStart" Content="开始" Height="30" Padding="12,0" Margin="0,0,6,0"
                                 Style="{StaticResource SolidButtonSuccess}" Click="StartMeasurement_Click"/>
-                        <Button x:Name="btnMeasureStop" Content="停止" Height="30" Padding="12,0" Margin="0,0,6,0"
+                        <Button x:Name="btnMeasureStop" Content="暂停" Height="30" Padding="12,0" Margin="0,0,6,0"
                                 Style="{StaticResource SolidButtonSecondary}" Click="StopMeasurement_Click"/>
                         <Button x:Name="btnMeasureFinish" Content="结束" Height="30" Padding="12,0" Margin="0,0,6,0"
                                 Style="{StaticResource SolidButtonDanger}" Click="FinishMeasurement_Click"/>
-                        <Button Content="测量报告" Height="30" Padding="12,0"
+                        <Button Content="采集报告" Height="30" Padding="12,0"
                                 Style="{StaticResource SolidButtonSecondary}" Click="Reports_Click"/>
                     </StackPanel>
-                    <TextBlock x:Name="txtMeasurementStatus" Text="测量状态: 未开始" FontSize="12"
+                    <TextBlock x:Name="txtMeasurementStatus" Text="采集状态: 未开始" FontSize="12"
                                Foreground="{StaticResource Gray600}" VerticalAlignment="Center"/>
                 </DockPanel>
             </Border>
@@ -98,7 +98,7 @@
                 </Border>
             </TabItem>
 
-            <TabItem Header="历史记录">
+            <TabItem Header="历史采集">
                 <Grid Margin="0,8,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -107,7 +107,7 @@
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,6">
-                        <TextBlock Text="历史记录" FontWeight="SemiBold" FontSize="14"
+                        <TextBlock Text="历史采集" FontWeight="SemiBold" FontSize="14"
                                    Foreground="{StaticResource Gray800}" VerticalAlignment="Center"/>
                         <TextBlock x:Name="txtHistoryTotal" Text="" FontSize="12"
                                    Foreground="{StaticResource Gray500}" VerticalAlignment="Center" Margin="10,0,0,0"/>
@@ -140,7 +140,7 @@
                                 <TextBlock FontSize="12" Foreground="{StaticResource Gray500}" VerticalAlignment="Center">
                                     <Run x:Name="runCurrentPage" Text="1"/> / <Run x:Name="runTotalPages" Text="1"/> 页
                                     <Run Text=" · 共 "/>
-                                    <Run x:Name="runTotalItems" Text="0"/> 条记录
+                                    <Run x:Name="runTotalItems" Text="0"/> 条采集
                                 </TextBlock>
                             </StackPanel>
                         </DockPanel>
@@ -180,7 +180,7 @@
                     </DataGrid>
                 </Grid>
             </TabItem>
-            <TabItem Header="测量日志">
+            <TabItem Header="采集日志">
                 <RichTextBox x:Name="rtbMeasurementLog" Margin="0,8,0,0" IsReadOnly="True"
                              VerticalScrollBarVisibility="Auto" FontSize="12"/>
             </TabItem>
