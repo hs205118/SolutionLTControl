@@ -18,12 +18,12 @@
                     <StackPanel Orientation="Horizontal">
                         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE710;" FontSize="14"
                                    Foreground="White" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <TextBlock Text="添加设备" FontSize="13" Foreground="White" VerticalAlignment="Center"/>
+                        <TextBlock Text="新建采集配置" FontSize="13" Foreground="White" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <TextBlock VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap"
                            Foreground="{StaticResource Gray600}"
-                           Text="绑定连接后可在卡片上看实时值；点击「开始记录」后右侧才计入有效数据。最近连接的设备排在最前。"/>
+                           Text="本地采集需先新建配置，再选择串口接收数据；点击「开始采集」后右侧才计入有效采集数据。最近采集的配置排在最前。"/>
             </DockPanel>
         </Border>
 
@@ -50,7 +50,7 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE772;" FontSize="16"
                                        Foreground="{StaticResource PrimaryBrush}" Margin="0,0,6,0"/>
-                            <TextBlock Text="我的设备" FontWeight="SemiBold" FontSize="15"
+                            <TextBlock Text="本地采集配置" FontWeight="SemiBold" FontSize="15"
                                        Foreground="{StaticResource Gray800}"/>
                         </StackPanel>
                     </DockPanel>
@@ -93,7 +93,7 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE9D2;" FontSize="16"
                                        Foreground="{StaticResource PrimaryBrush}" Margin="0,0,6,0"/>
-                            <TextBlock Text="有效记录 · 最近 10 条" FontWeight="SemiBold" FontSize="15"
+                            <TextBlock Text="有效采集 · 最近 10 条" FontWeight="SemiBold" FontSize="15"
                                        Foreground="{StaticResource Gray800}"/>
                         </StackPanel>
                     </DockPanel>

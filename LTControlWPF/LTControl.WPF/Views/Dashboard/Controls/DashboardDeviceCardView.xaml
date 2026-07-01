@@ -49,7 +49,7 @@
                             Click="Expand_Click" Margin="0,0,4,0">
                         <Image Source="/Assets/maxpanel.png" Width="12" Height="12"/>
                     </Button>
-                    <Button Style="{StaticResource CardIconButton}" ToolTip="移除设备"
+                    <Button Style="{StaticResource CardIconButton}" ToolTip="移除配置"
                             Click="Remove_Click">
                         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE711;" FontSize="11"
                                    Foreground="{StaticResource Gray500}"/>
@@ -100,7 +100,7 @@
             <Border Background="{StaticResource Gray50}" CornerRadius="8" Padding="8,12" Margin="0,0,0,10">
                 <Grid MinHeight="72">
                     <ctrl:DashboardLiveValueView LiveChannel="{Binding LiveChannel}" ValueFontSize="40"/>
-                    <TextBlock Text="请绑定并连接串口" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    <TextBlock Text="请选择串口开始本地采集" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
                                Foreground="{StaticResource Gray400}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
@@ -173,7 +173,7 @@
                     </StackPanel>
                 </Button>
             </StackPanel>
-            <CheckBox Content="同步到服务器" FontSize="12" Foreground="{StaticResource Gray600}"
+            <CheckBox Content="采集数据同步到服务器" FontSize="12" Foreground="{StaticResource Gray600}"
                       IsChecked="{Binding EnableDataSync, Mode=TwoWay}"
                       Checked="Sync_Changed" Unchecked="Sync_Changed"/>
         </StackPanel>

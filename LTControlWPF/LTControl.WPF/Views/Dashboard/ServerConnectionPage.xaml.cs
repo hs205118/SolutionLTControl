@@ -13,7 +13,7 @@ using System.Windows.Threading;
 namespace LTControl.Views.Dashboard
 {
     /// <summary>
-    /// WPF 原生"服务端连接"页签 —— 通过 REST API 轮询服务器设备快照，<br/>
+    /// WPF 原生"远程采集"页签 —— 通过 REST API 轮询服务器设备快照，<br/>
     /// 显示设备卡片（在线状态、实时值、操作按钮），支持设备详情查看。
     /// </summary>
     public partial class ServerConnectionPage : UserControl
@@ -163,7 +163,7 @@ namespace LTControl.Views.Dashboard
                 var snapshot = await _api.SnapshotAsync(serverUrl, token);
                 if (snapshot == null)
                 {
-                    ShowError("无法获取设备列表，检查网络或服务器");
+                    ShowError("无法获取远程采集设备，检查网络或服务器");
                     return;
                 }
 
@@ -180,7 +180,7 @@ namespace LTControl.Views.Dashboard
                     : "";
 
                 // 连接状态
-                txtStatus.Text = $"已连接 · {snapshot.Devices.Count} 台设备";
+                txtStatus.Text = $"已连接 · {snapshot.Devices.Count} 台远程采集设备";
 
                 RenderDeviceCards(snapshot.Devices);
             }
@@ -373,6 +373,8 @@ namespace LTControl.Views.Dashboard
             valueBorder.Child = valueGrid;
             mainStack.Children.Add(valueBorder);
 
+            mainStack.Children.Add(CreateCollectionActionBar(device, isActivated));
+
             var bluetoothInfoStack = new StackPanel();
             bluetoothInfoStack.Children.Add(new TextBlock
             {
@@ -393,6 +395,111 @@ namespace LTControl.Views.Dashboard
 
             cardBorder.Child = mainStack;
             return cardBorder;
+        }
+
+        private FrameworkElement CreateCollectionActionBar(MonitorBoardApiService.MonitorDeviceItem device, bool isActivated)
+        {
+            var active = device.ActiveMeasurement;
+            var hasActive = active != null;
+            var paused = IsMeasurementPaused(active);
+
+            var wrap = new WrapPanel
+            {
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+
+            if (!hasActive)
+            {
+                wrap.Children.Add(CreateCollectionButton(
+                    "开始采集",
+                    PrimaryBrush,
+                    (_, e) =>
+                    {
+                        e.Handled = true;
+                        _ = StartRemoteCollectionAsync(device, isActivated);
+                    },
+                    enabled: device.CanMeasure));
+            }
+            else
+            {
+                wrap.Children.Add(CreateCollectionButton(
+                    paused ? "继续" : "暂停",
+                    paused ? PrimaryBrush : WarningBrush,
+                    (_, e) =>
+                    {
+                        e.Handled = true;
+                        _ = ToggleRemoteCollectionAsync(device, paused);
+                    },
+                    enabled: device.CanMeasure));
+
+                wrap.Children.Add(CreateCollectionButton(
+                    "结束",
+                    DangerBrush,
+                    (_, e) =>
+                    {
+                        e.Handled = true;
+                        _ = FinishRemoteCollectionAsync(device);
+                    },
+                    enabled: device.CanMeasure));
+            }
+
+            wrap.Children.Add(CreateCollectionButton(
+                "报告",
+                Gray600,
+                (_, e) =>
+                {
+                    e.Handled = true;
+                    _ = ShowDeviceReportsAsync(device);
+                }));
+
+            if (hasActive)
+            {
+                wrap.Children.Add(new TextBlock
+                {
+                    Text = $"采集状态: {MapMeasurementStatus(active!.Status)} · {active.PacketCount} 条",
+                    FontSize = 11,
+                    Foreground = Gray500,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(4, 4, 0, 0)
+                });
+            }
+            else if (!isActivated)
+            {
+                wrap.Children.Add(new TextBlock
+                {
+                    Text = "需激活后采集",
+                    FontSize = 11,
+                    Foreground = WarningBrush,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(4, 4, 0, 0)
+                });
+            }
+
+            return wrap;
+        }
+
+        private static Button CreateCollectionButton(
+            string text,
+            Brush foreground,
+            RoutedEventHandler onClick,
+            bool enabled = true)
+        {
+            var btn = new Button
+            {
+                Content = text,
+                FontSize = 11,
+                Height = 28,
+                Padding = new Thickness(10, 0, 10, 0),
+                Margin = new Thickness(0, 0, 6, 4),
+                Background = (SolidColorBrush)Application.Current.FindResource("Gray100"),
+                BorderBrush = Gray200,
+                BorderThickness = new Thickness(1),
+                Foreground = foreground,
+                Cursor = System.Windows.Input.Cursors.Hand,
+                IsEnabled = enabled
+            };
+            btn.Click += onClick;
+            return btn;
         }
 
         private static Border CreateMetricCell(string label, string value, bool emphasized)
@@ -490,6 +597,167 @@ namespace LTControl.Views.Dashboard
         }
 
         // ── 设备操作 ─────────────────────────────────────────────────
+
+        private async System.Threading.Tasks.Task StartRemoteCollectionAsync(
+            MonitorBoardApiService.MonitorDeviceItem device,
+            bool isActivated)
+        {
+            if (!isActivated)
+            {
+                Message.Show("请先激活该设备，再开始远程采集");
+                return;
+            }
+            if (!TryGetServerAuth(out var serverUrl, out var token))
+            {
+                Message.Show("请先登录");
+                return;
+            }
+
+            try
+            {
+                var session = await _api.StartMeasurementAsync(serverUrl, token, device.DeviceId);
+                if (session == null)
+                {
+                    Message.Show("开始远程采集失败");
+                    return;
+                }
+                await ReloadAsync();
+            }
+            catch (Exception ex)
+            {
+                Message.Show($"开始远程采集失败: {ex.Message}");
+            }
+        }
+
+        private async System.Threading.Tasks.Task ToggleRemoteCollectionAsync(
+            MonitorBoardApiService.MonitorDeviceItem device,
+            bool currentlyPaused)
+        {
+            var active = device.ActiveMeasurement;
+            if (active == null)
+            {
+                await ReloadAsync();
+                return;
+            }
+            if (!TryGetServerAuth(out var serverUrl, out var token))
+            {
+                Message.Show("请先登录");
+                return;
+            }
+
+            try
+            {
+                var session = currentlyPaused
+                    ? await _api.ResumeMeasurementAsync(serverUrl, token, active.SessionId)
+                    : await _api.PauseMeasurementAsync(serverUrl, token, active.SessionId);
+                if (session == null)
+                {
+                    Message.Show(currentlyPaused ? "继续远程采集失败" : "暂停远程采集失败");
+                    return;
+                }
+                await ReloadAsync();
+            }
+            catch (Exception ex)
+            {
+                Message.Show($"远程采集操作失败: {ex.Message}");
+            }
+        }
+
+        private async System.Threading.Tasks.Task FinishRemoteCollectionAsync(MonitorBoardApiService.MonitorDeviceItem device)
+        {
+            var active = device.ActiveMeasurement;
+            if (active == null)
+            {
+                await ReloadAsync();
+                return;
+            }
+            if (!TryGetServerAuth(out var serverUrl, out var token))
+            {
+                Message.Show("请先登录");
+                return;
+            }
+
+            try
+            {
+                var finished = await _api.FinishMeasurementAsync(serverUrl, token, active.SessionId);
+                if (finished == null)
+                {
+                    Message.Show("结束远程采集失败");
+                    return;
+                }
+
+                var action = MessageBox.Show(
+                    Window.GetWindow(this)!,
+                    "远程采集已结束，是否保存为采集报告？\n选择“否”将丢弃本次采集。",
+                    "保存采集报告",
+                    MessageBoxButton.YesNoCancel,
+                    MessageBoxImage.Question);
+
+                if (action == MessageBoxResult.Yes)
+                {
+                    var reportName = ShowPrompt(Window.GetWindow(this)!, "保存采集报告", "请输入报告名称:");
+                    if (!string.IsNullOrWhiteSpace(reportName))
+                    {
+                        var saved = await _api.SaveMeasurementAsync(serverUrl, token, finished.SessionId, reportName.Trim());
+                        if (saved == null)
+                        {
+                            Message.Show("保存采集报告失败");
+                            return;
+                        }
+                    }
+                }
+                else if (action == MessageBoxResult.No)
+                {
+                    await _api.DiscardMeasurementAsync(serverUrl, token, finished.SessionId);
+                }
+
+                await ReloadAsync();
+            }
+            catch (Exception ex)
+            {
+                Message.Show($"结束远程采集失败: {ex.Message}");
+            }
+        }
+
+        private async System.Threading.Tasks.Task ShowDeviceReportsAsync(MonitorBoardApiService.MonitorDeviceItem device)
+        {
+            if (!TryGetServerAuth(out var serverUrl, out var token))
+            {
+                Message.Show("请先登录");
+                return;
+            }
+
+            try
+            {
+                var reports = await _api.ReportsAsync(serverUrl, token, device.DeviceId);
+                var window = new Window
+                {
+                    Title = $"采集报告 - {device.Name}",
+                    Width = 620,
+                    Height = 420,
+                    Owner = Window.GetWindow(this),
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                    ResizeMode = ResizeMode.CanResizeWithGrip
+                };
+                var grid = new DataGrid
+                {
+                    AutoGenerateColumns = false,
+                    IsReadOnly = true,
+                    Margin = new Thickness(12),
+                    ItemsSource = reports
+                };
+                grid.Columns.Add(new DataGridTextColumn { Header = "报告名", Binding = new System.Windows.Data.Binding("ReportName"), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
+                grid.Columns.Add(new DataGridTextColumn { Header = "开始时间", Binding = new System.Windows.Data.Binding("StartedAt"), Width = new DataGridLength(1.6, DataGridLengthUnitType.Star) });
+                grid.Columns.Add(new DataGridTextColumn { Header = "结束时间", Binding = new System.Windows.Data.Binding("EndedAt"), Width = new DataGridLength(1.6, DataGridLengthUnitType.Star) });
+                grid.Columns.Add(new DataGridTextColumn { Header = "采集数", Binding = new System.Windows.Data.Binding("PacketCount"), Width = new DataGridLength(80) });
+                window.Content = grid;
+                window.ShowDialog();
+            }
+            catch (Exception ex)
+            {
+                Message.Show($"加载采集报告失败: {ex.Message}");
+            }
+        }
 
         private async System.Threading.Tasks.Task ActivateDeviceAsync(MonitorBoardApiService.MonitorDeviceItem device)
         {
@@ -803,6 +1071,28 @@ namespace LTControl.Views.Dashboard
         }
 
         // ── 辅助方法 ─────────────────────────────────────────────────
+
+        private static bool TryGetServerAuth(out string serverUrl, out string token)
+        {
+            serverUrl = Config.Cfg.ServerUrl?.Trim() ?? string.Empty;
+            token = Config.Cfg.UserToken?.Trim() ?? string.Empty;
+            return !string.IsNullOrWhiteSpace(serverUrl) && !string.IsNullOrWhiteSpace(token);
+        }
+
+        private static bool IsMeasurementPaused(MonitorBoardApiService.MonitorMeasurementSessionItem? session)
+        {
+            return string.Equals(session?.Status, "paused", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(session?.Status, "pause", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string MapMeasurementStatus(string? status) => status?.ToLowerInvariant() switch
+        {
+            "running" or "active" => "进行中",
+            "paused" or "pause" => "已暂停",
+            "finished" or "ended" => "已结束",
+            "saved" => "已保存",
+            _ => status ?? "未知"
+        };
 
         private void ShowError(string message)
         {

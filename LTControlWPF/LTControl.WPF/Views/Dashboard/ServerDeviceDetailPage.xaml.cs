@@ -69,7 +69,7 @@ namespace LTControl.Views.Dashboard
             }
             catch (Exception ex)
             {
-                AppendMeasurementLog($"加载测量状态失败: {ex.Message}");
+                AppendMeasurementLog($"加载采集状态失败: {ex.Message}");
                 SetActiveMeasurement(null);
             }
         }
@@ -88,16 +88,16 @@ namespace LTControl.Views.Dashboard
                 var session = await _api.StartMeasurementAsync(serverUrl, token, _device.DeviceId);
                 if (session == null)
                 {
-                    Message.Show("开始测量失败");
+                    Message.Show("开始采集失败");
                     return;
                 }
 
                 SetActiveMeasurement(session);
-                AppendMeasurementLog("开始新的测量");
+                AppendMeasurementLog("开始新的采集");
             }
             catch (Exception ex)
             {
-                Message.Show($"开始测量失败: {ex.Message}");
+                Message.Show($"开始采集失败: {ex.Message}");
             }
         }
 
@@ -121,16 +121,16 @@ namespace LTControl.Views.Dashboard
                     : await _api.PauseMeasurementAsync(serverUrl, token, _activeMeasurement.SessionId);
                 if (session == null)
                 {
-                    Message.Show(paused ? "继续测量失败" : "停止测量失败");
+                    Message.Show(paused ? "继续采集失败" : "暂停采集失败");
                     return;
                 }
 
                 SetActiveMeasurement(session);
-                AppendMeasurementLog(paused ? "继续测量" : "停止测量");
+                AppendMeasurementLog(paused ? "继续采集" : "暂停采集");
             }
             catch (Exception ex)
             {
-                Message.Show($"测量操作失败: {ex.Message}");
+                Message.Show($"采集操作失败: {ex.Message}");
             }
         }
 
@@ -147,7 +147,7 @@ namespace LTControl.Views.Dashboard
             }
 
             var owner = Window.GetWindow(this);
-            var reportName = ShowPrompt(owner, "保存测量报告", "请输入报告名称:");
+            var reportName = ShowPrompt(owner, "保存采集报告", "请输入报告名称:");
             if (string.IsNullOrWhiteSpace(reportName))
             {
                 return;
@@ -158,24 +158,24 @@ namespace LTControl.Views.Dashboard
                 var finished = await _api.FinishMeasurementAsync(serverUrl, token, _activeMeasurement.SessionId);
                 if (finished == null)
                 {
-                    Message.Show("结束测量失败");
+                    Message.Show("结束采集失败");
                     return;
                 }
 
                 var saved = await _api.SaveMeasurementAsync(serverUrl, token, finished.SessionId, reportName.Trim());
                 if (saved == null)
                 {
-                    Message.Show("保存测量报告失败");
+                    Message.Show("保存采集报告失败");
                     return;
                 }
 
-                AppendMeasurementLog($"结束测量并保存报告: {reportName.Trim()}");
+                AppendMeasurementLog($"结束采集并保存报告: {reportName.Trim()}");
                 SetActiveMeasurement(null);
                 await LoadHistoryAsync();
             }
             catch (Exception ex)
             {
-                Message.Show($"结束测量失败: {ex.Message}");
+                Message.Show($"结束采集失败: {ex.Message}");
             }
         }
 
@@ -197,7 +197,7 @@ namespace LTControl.Views.Dashboard
                 var reports = await _api.ReportsAsync(serverUrl, token, _device.DeviceId);
                 var window = new Window
                 {
-                    Title = $"测量报告 - {_device.Name}",
+                    Title = $"采集报告 - {_device.Name}",
                     Width = 620,
                     Height = 420,
                     Owner = Window.GetWindow(this),
@@ -214,13 +214,13 @@ namespace LTControl.Views.Dashboard
                 grid.Columns.Add(new DataGridTextColumn { Header = "报告名", Binding = new System.Windows.Data.Binding("ReportName"), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
                 grid.Columns.Add(new DataGridTextColumn { Header = "开始时间", Binding = new System.Windows.Data.Binding("StartedAt"), Width = new DataGridLength(1.6, DataGridLengthUnitType.Star) });
                 grid.Columns.Add(new DataGridTextColumn { Header = "结束时间", Binding = new System.Windows.Data.Binding("EndedAt"), Width = new DataGridLength(1.6, DataGridLengthUnitType.Star) });
-                grid.Columns.Add(new DataGridTextColumn { Header = "记录数", Binding = new System.Windows.Data.Binding("PacketCount"), Width = new DataGridLength(80) });
+                grid.Columns.Add(new DataGridTextColumn { Header = "采集数", Binding = new System.Windows.Data.Binding("PacketCount"), Width = new DataGridLength(80) });
                 window.Content = grid;
                 window.ShowDialog();
             }
             catch (Exception ex)
             {
-                Message.Show($"加载测量报告失败: {ex.Message}");
+                Message.Show($"加载采集报告失败: {ex.Message}");
             }
         }
 
@@ -231,10 +231,10 @@ namespace LTControl.Views.Dashboard
             btnMeasureStart.IsEnabled = !hasActive;
             btnMeasureStop.IsEnabled = hasActive;
             btnMeasureFinish.IsEnabled = hasActive;
-            btnMeasureStop.Content = hasActive && IsMeasurementPaused(session) ? "继续" : "停止";
+            btnMeasureStop.Content = hasActive && IsMeasurementPaused(session) ? "继续" : "暂停";
             txtMeasurementStatus.Text = hasActive
-                ? $"测量状态: {MapMeasurementStatus(session!.Status)} · {session.PacketCount} 条"
-                : "测量状态: 未开始";
+                ? $"采集状态: {MapMeasurementStatus(session!.Status)} · {session.PacketCount} 条"
+                : "采集状态: 未开始";
         }
 
         private static bool IsMeasurementPaused(MonitorBoardApiService.MonitorMeasurementSessionItem? session)
@@ -246,7 +246,7 @@ namespace LTControl.Views.Dashboard
         private static string MapMeasurementStatus(string? status) => status?.ToLowerInvariant() switch
         {
             "running" or "active" => "进行中",
-            "paused" or "pause" => "已停止",
+            "paused" or "pause" => "已暂停",
             "finished" or "ended" => "已结束",
             "saved" => "已保存",
             _ => status ?? "未知"

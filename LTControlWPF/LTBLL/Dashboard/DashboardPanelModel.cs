@@ -199,7 +199,7 @@ namespace LTBLL.Dashboard
 
       if (item.IsBound)
       {
-        return "请先解除绑定后再修改";
+        return "请先停止采集后再修改";
       }
 
       name = name.Trim();
@@ -266,7 +266,7 @@ namespace LTBLL.Dashboard
           && d.IsBound
           && d.Config.PortName.Equals(port, StringComparison.OrdinalIgnoreCase)))
       {
-        return "该串口已被其他看板设备绑定";
+        return "该串口已被其他本地采集配置使用";
       }
 
       if (_mainPanel == null)
@@ -323,7 +323,7 @@ namespace LTBLL.Dashboard
 
           _userConnectedPorts.Remove(NormalizePort(port));
           item.Status = LocalDirectConnectionStatus.Disconnected;
-          onFinished(false, getCancel() ? "已取消连接" : "连接失败，请检查串口是否被占用及波特率");
+          onFinished(false, getCancel() ? "已取消采集连接" : "开始采集失败，请检查串口是否被占用及波特率");
         });
       });
     }
@@ -360,7 +360,7 @@ namespace LTBLL.Dashboard
       }
       if (!item.IsBound)
       {
-        return "请先绑定并连接串口";
+        return "请先选择串口并开始本地采集";
       }
       if (item.IsRecording)
       {

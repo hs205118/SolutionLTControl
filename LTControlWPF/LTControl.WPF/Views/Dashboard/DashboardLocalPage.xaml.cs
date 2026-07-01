@@ -173,7 +173,7 @@ public partial class DashboardLocalPage : UserControl
 
         var result = MessageBox.Show(
             Window.GetWindow(this)!,
-            $"确定要移除设备「{device.DisplayName}」吗？\n移除后该设备的看板配置与记录将一并删除。",
+            $"确定要移除采集配置「{device.DisplayName}」吗？\n移除后该配置与采集记录将一并删除。",
             "确认移除",
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);
@@ -257,7 +257,7 @@ public partial class DashboardLocalPage : UserControl
     {
         if (string.IsNullOrWhiteSpace(device.Config.ServerDeviceId))
         {
-            Message.Show("该本地设备尚未同步到服务器，暂无测量报告");
+            Message.Show("该本地采集配置尚未同步到服务器，暂无采集报告");
             return;
         }
 
@@ -277,14 +277,14 @@ public partial class DashboardLocalPage : UserControl
                 string.Equals(d.BusinessDeviceId, device.Config.ServerDeviceId, System.StringComparison.OrdinalIgnoreCase));
             if (serverDevice == null)
             {
-                Message.Show("未找到该本地设备对应的服务端设备");
+                Message.Show("未找到该本地采集配置对应的服务端设备");
                 return;
             }
 
             var reports = await api.ReportsAsync(serverUrl, token, serverDevice.DeviceId);
             var window = new Window
             {
-                Title = $"测量报告 - {device.DisplayName}",
+                Title = $"采集报告 - {device.DisplayName}",
                 Width = 620,
                 Height = 420,
                 Owner = Window.GetWindow(this),
@@ -307,7 +307,7 @@ public partial class DashboardLocalPage : UserControl
         }
         catch (System.Exception ex)
         {
-            Message.Show($"加载测量报告失败: {ex.Message}");
+            Message.Show($"加载采集报告失败: {ex.Message}");
         }
     }
 
