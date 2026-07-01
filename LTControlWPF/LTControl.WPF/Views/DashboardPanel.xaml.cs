@@ -1,6 +1,6 @@
-﻿using LTBLL.Dashboard;
+using LTBLL.Dashboard;
 using LTBLL.Services;
-using LTControl.Views.Dashboard;
+using LTBLL.Utils;
 using System;
 using System.ComponentModel;
 using System.Windows;
@@ -18,7 +18,7 @@ public partial class DashboardPanel : UserControl
         localPage.AttachModel(_model);
         fullscreenPage.AttachShell(_model);
         _model.PropertyChanged += Model_PropertyChanged;
-        Loaded   += DashboardPanel_Loaded;
+        Loaded += DashboardPanel_Loaded;
         Unloaded += DashboardPanel_Unloaded;
         UpdateViewVisibility();
     }
@@ -33,6 +33,7 @@ public partial class DashboardPanel : UserControl
     private void DashboardPanel_Loaded(object sender, RoutedEventArgs e)
     {
         SessionService.LoginStateChanged += OnLoginStateChanged;
+        RefreshFeatureVisibility();
     }
 
     private void DashboardPanel_Unloaded(object sender, RoutedEventArgs e)
@@ -43,11 +44,11 @@ public partial class DashboardPanel : UserControl
 
     private void OnLoginStateChanged(object? sender, EventArgs e)
     {
-        // 登录/登出时刷新本地设备和服务器同步
-        Dispatcher.BeginInvoke(new System.Action(() =>
+        Dispatcher.BeginInvoke(new Action(() =>
         {
             _model.ReloadDevices();
             _ = _model.SyncCloudDevicesAsync();
+            RefreshFeatureVisibility();
         }));
     }
 
@@ -62,7 +63,34 @@ public partial class DashboardPanel : UserControl
 
     private void UpdateViewVisibility()
     {
-        localPage.Visibility      = _model.IsKanbanVisible    ? Visibility.Visible : Visibility.Collapsed;
-        fullscreenPage.Visibility = _model.IsDeviceExpanded   ? Visibility.Visible : Visibility.Collapsed;
+        localPage.Visibility = _model.IsKanbanVisible ? Visibility.Visible : Visibility.Collapsed;
+        fullscreenPage.Visibility = _model.IsDeviceExpanded ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public void RefreshFeatureVisibility()
+    {
+        var loggedIn = !string.IsNullOrWhiteSpace(Config.Cfg.UserToken);
+        tabLocal.Visibility = Config.Cfg.EnableLocalMonitorDevices
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        tabRemote.Visibility = loggedIn && Config.Cfg.EnableServerMonitorDevices
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        if (tabLocal.Visibility == Visibility.Visible)
+        {
+            dashboardTabs.SelectedItem = tabLocal;
+        }
+        else if (tabRemote.Visibility == Visibility.Visible)
+        {
+            dashboardTabs.SelectedItem = tabRemote;
+        }
+    }
+
+    public static bool ShouldShowDashboardEntry()
+    {
+        var loggedIn = !string.IsNullOrWhiteSpace(Config.Cfg.UserToken);
+        return Config.Cfg.EnableLocalMonitorDevices
+            || (loggedIn && Config.Cfg.EnableServerMonitorDevices);
     }
 }

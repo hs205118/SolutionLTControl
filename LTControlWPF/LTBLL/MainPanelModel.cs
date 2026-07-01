@@ -33,12 +33,21 @@ namespace LTBLL
         public Action<string> ShowMsgHandler;
         private static object _lockObj = new object();
         private static List<string> CurrDeviceIdList { get; set; } = new List<string>();
+        private static HashSet<byte> CurrDeviceCodeSet { get; set; } = new HashSet<byte>();
 
         public static List<string> GetCurrDevIdList()
         {
             lock (_lockObj)
             {
                 return CurrDeviceIdList.ToList();
+            }
+        }
+
+        public static HashSet<byte> GetCurrDevCodeSet()
+        {
+            lock (_lockObj)
+            {
+                return CurrDeviceCodeSet.ToHashSet();
             }
         }
 
@@ -168,6 +177,7 @@ namespace LTBLL
                         {
                             CurrDeviceIdList.Add(curNewData.DeviceId);
                         }
+                        CurrDeviceCodeSet.Add(curNewData.DeviceCode);
                     }
                 }
                 catch (Exception ex)
@@ -372,6 +382,31 @@ namespace LTBLL
             }
 
             return null;
+        }
+
+        public HashSet<byte> GetDisplayedDeviceCodes()
+        {
+            var codes = new HashSet<byte>();
+            foreach (var group in PanelItem)
+            {
+                foreach (var item in group.AllValuesInOneFlatList)
+                {
+                    if (item.DevCode > 0)
+                    {
+                        codes.Add((byte)item.DevCode);
+                    }
+                }
+            }
+
+            lock (_lockObj)
+            {
+                foreach (var code in CurrDeviceCodeSet)
+                {
+                    codes.Add(code);
+                }
+            }
+
+            return codes;
         }
 
         #endregion

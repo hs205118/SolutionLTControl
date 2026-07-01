@@ -38,10 +38,15 @@ public partial class MainView : UserControl
         }
 
         // 修改时间：2026-05-28  修改原因：订阅登录状态变化，刷新左下角登录状态按钮
-        _loginStateChangedHandler = (_, _) => Dispatcher.BeginInvoke(RefreshLoginButton);
+        _loginStateChangedHandler = (_, _) => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            RefreshLoginButton();
+            RefreshFeatureVisibility();
+        }));
         SessionService.LoginStateChanged += _loginStateChangedHandler;
         Unloaded += MainView_Unloaded;
         RefreshLoginButton();
+        RefreshFeatureVisibility();
     }
 
     private void MainView_Unloaded(object sender, RoutedEventArgs e)
@@ -118,6 +123,8 @@ public partial class MainView : UserControl
         {
             var ws = new WinSetting { Owner = MainWindow.Instance, MainPanel = mainPanel };
             ws.ShowDialog();
+            dashboardPanel.RefreshFeatureVisibility();
+            RefreshFeatureVisibility();
         }
         catch (Exception ex)
         {
@@ -181,7 +188,13 @@ public partial class MainView : UserControl
     {
         try
         {
+            if (!DashboardPanel.ShouldShowDashboardEntry())
+            {
+                ShowToast("数据看板未启用");
+                return;
+            }
             dashboardPanel.SetMainPanel(mainPanel.Data);
+            dashboardPanel.RefreshFeatureVisibility();
             ShowPanel("dashboard");
         }
         catch (Exception ex)
