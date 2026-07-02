@@ -14,6 +14,7 @@ class FeatureEnableSettingsPage extends StatelessWidget {
     final config = context.watch<UserConfigProvider>();
     final running = context.watch<RunningSectionProvider>();
     final lang = context.watch<DownloadLanguageProvider>();
+    final canUseDataInspection = config.getCanUseDataInspectionFeatures();
 
     return Scaffold(
       appBar: AppBar(title: Text(lang.translate('feature_enable.title'))),
@@ -48,17 +49,19 @@ class FeatureEnableSettingsPage extends StatelessWidget {
             value: config.getUseLiteMode(),
             onChanged: (value) => _setLiteMode(context, config, lang, value),
           ),
-          const SizedBox(height: 12),
-          _buildFeatureSwitch(
-            icon: Icons.assignment_turned_in,
-            color: Colors.green,
-            title: lang.translate('inspection'),
-            subtitle:
-                lang.translate('feature_enable.inspection_collection_desc'),
-            value: config.getEnableDataInspection(),
-            onChanged: (value) =>
-                _setDataInspection(context, config, running, value),
-          ),
+          if (canUseDataInspection) ...[
+            const SizedBox(height: 12),
+            _buildFeatureSwitch(
+              icon: Icons.assignment_turned_in,
+              color: Colors.green,
+              title: lang.translate('inspection'),
+              subtitle:
+                  lang.translate('feature_enable.inspection_collection_desc'),
+              value: config.getEnableDataInspection(),
+              onChanged: (value) =>
+                  _setDataInspection(context, config, running, value),
+            ),
+          ],
         ],
       ),
     );
@@ -119,7 +122,7 @@ class FeatureEnableSettingsPage extends StatelessWidget {
   ) async {
     if (!value &&
         !config.getEnableLocalMonitorDevices() &&
-        !config.getEnableDataInspection() &&
+        !_getEffectiveDataInspectionEnabled(config) &&
         !config.getUseLiteMode()) {
       final lang = context.read<DownloadLanguageProvider>();
       _showMessage(
@@ -139,7 +142,7 @@ class FeatureEnableSettingsPage extends StatelessWidget {
   ) async {
     if (!value &&
         !config.getEnableServerMonitorDevices() &&
-        !config.getEnableDataInspection() &&
+        !_getEffectiveDataInspectionEnabled(config) &&
         !config.getUseLiteMode()) {
       final lang = context.read<DownloadLanguageProvider>();
       _showMessage(
@@ -167,7 +170,7 @@ class FeatureEnableSettingsPage extends StatelessWidget {
       }
       if (!config.getEnableLocalMonitorDevices() &&
           !config.getEnableServerMonitorDevices() &&
-          !config.getEnableDataInspection()) {
+          !_getEffectiveDataInspectionEnabled(config)) {
         _showMessage(
             context, lang.translate('feature_enable.must_keep_one_enabled'));
         return;
@@ -186,6 +189,11 @@ class FeatureEnableSettingsPage extends StatelessWidget {
           (manager.activeRawDataCollectionRecordId?.isNotEmpty == true);
       return hasConnection || isCollecting;
     });
+  }
+
+  bool _getEffectiveDataInspectionEnabled(UserConfigProvider config) {
+    return config.getCanUseDataInspectionFeatures() &&
+        config.getEnableDataInspection();
   }
 
   void _showMessage(BuildContext context, String message) {

@@ -1,7 +1,7 @@
 //有些配置绑定对应用户的继承自UserAwareProvider
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 import 'user_aware_provider.dart';
 
@@ -260,8 +260,8 @@ class UserConfigProvider extends UserAwareProvider {
   }
 
   Future<bool> getEnableInspection() async {
-    if (!isLogin()) {
-      //只要没登录就不允许巡检
+    if (!getCanUseDataInspectionFeatures() || !isLogin()) {
+      // Windows 或未登录时不允许巡检
       return false;
     }
     return _enableInspection;
@@ -306,6 +306,10 @@ class UserConfigProvider extends UserAwareProvider {
     return _enableInspection;
   }
 
+  bool getCanUseDataInspectionFeatures() {
+    return defaultTargetPlatform != TargetPlatform.windows;
+  }
+
   bool getEnableServerMonitorDevices() {
     return _enableServerMonitorDevices;
   }
@@ -323,7 +327,7 @@ class UserConfigProvider extends UserAwareProvider {
   }
 
   bool getShowDataInspectionFeatures() {
-    return isLogin() && _enableInspection;
+    return getCanUseDataInspectionFeatures() && isLogin() && _enableInspection;
   }
 
   bool getShowReportFeatures() {
