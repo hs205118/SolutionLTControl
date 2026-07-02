@@ -1,7 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/services/api/upload_response.dart';
 
 void main() {
+  tearDown(() {
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   test('UploadResponseId preserves table name when serializing', () {
     const json = {
       'UId': 'abc',
@@ -48,5 +55,21 @@ void main() {
     expect(parsed.successCount, 1);
     expect(parsed.failedCount, 1);
     expect(parsed.hasFailures, isTrue);
+  });
+
+  test('Data inspection features are hidden on Windows', () async {
+    SharedPreferences.setMockInitialValues({});
+    final config = UserConfigProvider();
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await config.updateUserState('tester', true);
+    expect(config.getCanUseDataInspectionFeatures(), isTrue);
+    expect(config.getShowDataInspectionFeatures(), isTrue);
+    expect(await config.getEnableInspection(), isTrue);
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    expect(config.getCanUseDataInspectionFeatures(), isFalse);
+    expect(config.getShowDataInspectionFeatures(), isFalse);
+    expect(await config.getEnableInspection(), isFalse);
   });
 }
