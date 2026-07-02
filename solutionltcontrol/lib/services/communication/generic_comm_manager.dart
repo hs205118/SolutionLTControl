@@ -53,6 +53,10 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
     return showName;
   }
 
+  dynamic getConfigValue(String key) {
+    return _config[key];
+  }
+
   @override
   DeviceType getDeviceType() {
     return type;

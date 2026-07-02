@@ -1,6 +1,7 @@
 // ignore_for_file: use_build_context_synchronously
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +11,8 @@ import 'package:solutionltcontrol/data/datasources/communication/datasource_comm
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
 import 'package:solutionltcontrol/services/communication/generic_comm_manager.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 
 import 'scan_base_widget.dart';
 
@@ -20,9 +23,11 @@ class ScanSerialWidget extends ScanBaseWidget {
     super.showConnectedDevices,
     super.managerUsage,
     this.onConnected,
+    this.windowsSerialDeviceId,
   });
 
   final ValueChanged<ICommManager>? onConnected;
+  final String? windowsSerialDeviceId;
 
   @override
   State<ScanSerialWidget> createState() => _ScanSerialWidgetState();
@@ -42,6 +47,9 @@ class _ScanSerialWidgetState extends ScanBaseWidgetState<ScanSerialWidget> {
   static const List<int> _dataBits = [7, 8];
   static const List<int> _stopBits = [1, 2];
   static const List<String> _parities = ['none', 'odd', 'even'];
+  static const _uuid = Uuid();
+  static const _liteSerialIdsStorageKey =
+      'lite_collection_windows_serial_device_ids';
 
   List<String> _ports = const [];
   String? _selectedPort;
@@ -70,7 +78,8 @@ class _ScanSerialWidgetState extends ScanBaseWidgetState<ScanSerialWidget> {
       final activePorts = widget.multi
           .getManagerNotDisconnect()
           .where((manager) => manager.getDeviceType() == DeviceType.serial)
-          .map((manager) => manager.getDeviceId())
+          .map(_serialPortNameForManager)
+          .whereType<String>()
           .toSet();
       final visiblePorts =
           ports.where((p) => !activePorts.contains(p)).toList();
@@ -283,7 +292,7 @@ class _ScanSerialWidgetState extends ScanBaseWidgetState<ScanSerialWidget> {
     try {
       final manager = GenericCommManager(
         type: DeviceType.serial,
-        deviceId: portName,
+        deviceId: await _resolveDeviceId(portName),
         config: {
           'portName': portName,
           'baudRate': _baudRate,
@@ -310,5 +319,61 @@ class _ScanSerialWidgetState extends ScanBaseWidgetState<ScanSerialWidget> {
         releaseOperationLock(portName);
       }
     }
+  }
+
+  String? _serialPortNameForManager(ICommManager manager) {
+    if (manager is GenericCommManager) {
+      final portName = manager.getConfigValue('portName')?.toString().trim();
+      if (portName != null && portName.isNotEmpty) return portName;
+    }
+    final deviceId = manager.getDeviceId().trim();
+    return _looksLikeWindowsSerialPortName(deviceId) ? deviceId : null;
+  }
+
+  Future<String> _resolveDeviceId(String portName) async {
+    final preferred = widget.windowsSerialDeviceId?.trim();
+    if (preferred != null &&
+        preferred.isNotEmpty &&
+        !_looksLikeWindowsSerialPortName(preferred)) {
+      return preferred;
+    }
+
+    if (widget.managerUsage == CommManagerUsage.liteCollection) {
+      return _getOrCreateLiteSerialDeviceId(portName);
+    }
+
+    if (widget.managerUsage == CommManagerUsage.monitorBoardLocal) {
+      return _newWindowsSerialDeviceId();
+    }
+
+    return portName;
+  }
+
+  Future<String> _getOrCreateLiteSerialDeviceId(String portName) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_liteSerialIdsStorageKey);
+    final map = raw == null || raw.isEmpty
+        ? <String, dynamic>{}
+        : (jsonDecode(raw) as Map).cast<String, dynamic>();
+    final key = portName.trim().toLowerCase();
+    final existing = map[key]?.toString().trim();
+    if (existing != null &&
+        existing.isNotEmpty &&
+        !_looksLikeWindowsSerialPortName(existing)) {
+      return existing;
+    }
+
+    final next = _newWindowsSerialDeviceId();
+    map[key] = next;
+    await prefs.setString(_liteSerialIdsStorageKey, jsonEncode(map));
+    return next;
+  }
+
+  String _newWindowsSerialDeviceId() => 'win-serial-${_uuid.v4()}';
+
+  bool _looksLikeWindowsSerialPortName(String? value) {
+    final text = (value ?? '').trim();
+    return RegExp(r'^(COM\d+|\\\\\.\\COM\d+)$', caseSensitive: false)
+        .hasMatch(text);
   }
 }

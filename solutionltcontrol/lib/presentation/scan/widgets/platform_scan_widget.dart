@@ -12,6 +12,7 @@ class PlatformScanWidget extends StatelessWidget {
   final bool showConnectedDevices;
   final CommManagerUsage managerUsage;
   final ValueChanged<ICommManager>? onConnected;
+  final String? windowsSerialDeviceId;
 
   const PlatformScanWidget({
     super.key,
@@ -19,6 +20,7 @@ class PlatformScanWidget extends StatelessWidget {
     this.showConnectedDevices = true,
     this.managerUsage = CommManagerUsage.normalCollection,
     this.onConnected,
+    this.windowsSerialDeviceId,
   });
 
   @override
@@ -29,6 +31,7 @@ class PlatformScanWidget extends StatelessWidget {
         showConnectedDevices: showConnectedDevices,
         managerUsage: managerUsage,
         onConnected: onConnected,
+        windowsSerialDeviceId: windowsSerialDeviceId,
       );
     }
     return ScanBluetoothWidget(

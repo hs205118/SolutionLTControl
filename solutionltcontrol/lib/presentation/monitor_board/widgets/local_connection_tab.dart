@@ -771,8 +771,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     final currentConfigMatches = currentConfig != null &&
         (_sameHardwareId(currentConfig.id, macAddress) ||
             _sameHardwareId(currentConfig.connectionMac, macAddress));
-    final canBindCurrentConfig =
-        currentConfig != null && currentConfig.connectionMac == null;
+    final canBindCurrentConfig = currentConfig != null &&
+        (currentConfig.connectionMac == null ||
+            _usesSerialPortIdentity(currentConfig));
     if (currentConfigMatches || canBindCurrentConfig) {
       return currentConfig;
     }
@@ -780,6 +781,26 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     final newConfig = _createConfigForManager(manager);
     _configs.insert(0, newConfig);
     return newConfig;
+  }
+
+  String? _preferredWindowsSerialDeviceId(_LocalRelayConfig config) {
+    if (!Platform.isWindows) return null;
+    final connectionId = config.connectionMac?.trim();
+    if (connectionId != null &&
+        connectionId.isNotEmpty &&
+        !_looksLikeWindowsSerialPortName(connectionId)) {
+      return connectionId;
+    }
+    final configId = config.id.trim();
+    if (configId.isNotEmpty && !_looksLikeWindowsSerialPortName(configId)) {
+      return configId;
+    }
+    return null;
+  }
+
+  bool _usesSerialPortIdentity(_LocalRelayConfig config) {
+    return _looksLikeWindowsSerialPortName(config.id) ||
+        _looksLikeWindowsSerialPortName(config.connectionMac);
   }
 
   /// 提示用户设置设备名称
@@ -937,11 +958,15 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         .getManagerNotDisconnect()
         .map((manager) => manager.connectionId)
         .toSet();
+    final windowsSerialDeviceId = _preferredWindowsSerialDeviceId(config);
     final connectedManager = await Navigator.push<ICommManager>(
       context,
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => _LocalRelayConnectPage(multi: widget.multi),
+        builder: (_) => _LocalRelayConnectPage(
+          multi: widget.multi,
+          windowsSerialDeviceId: windowsSerialDeviceId,
+        ),
       ),
     );
     if (!mounted) return;
@@ -2231,8 +2256,12 @@ class _LocalReportDetailPage extends StatelessWidget {
 
 class _LocalRelayConnectPage extends StatelessWidget {
   final MultiCommManager multi;
+  final String? windowsSerialDeviceId;
 
-  const _LocalRelayConnectPage({required this.multi});
+  const _LocalRelayConnectPage({
+    required this.multi,
+    this.windowsSerialDeviceId,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -2252,6 +2281,7 @@ class _LocalRelayConnectPage extends StatelessWidget {
         showConnectedDevices: true,
         managerUsage: CommManagerUsage.monitorBoardLocal,
         onConnected: (manager) => Navigator.pop(context, manager),
+        windowsSerialDeviceId: windowsSerialDeviceId,
       ),
     );
   }
@@ -3221,6 +3251,12 @@ bool _sameHardwareId(String? left, String? right) {
   final rightValue = (right ?? '').trim().toLowerCase();
   if (leftValue.isEmpty || rightValue.isEmpty) return false;
   return leftValue == rightValue;
+}
+
+bool _looksLikeWindowsSerialPortName(String? value) {
+  final text = (value ?? '').trim();
+  return RegExp(r'^(COM\d+|\\\\\.\\COM\d+)$', caseSensitive: false)
+      .hasMatch(text);
 }
 
 bool _hasActiveMeasurement(_LocalRelayConfig config, ICommManager? manager) {
