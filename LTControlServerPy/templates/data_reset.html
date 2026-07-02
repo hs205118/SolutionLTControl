@@ -113,7 +113,7 @@ function doDataReset() {
             titleEl.className = 'modal-title text-danger';
             titleEl.innerHTML = '<i class="bi bi-x-circle"></i> '
                 + (lang === 'en' ? 'Reset Failed' : '重置失败');
-            bodyEl.innerHTML = '<p class="text-danger">' + (d.msg || lang === 'en' ? 'Unknown error' : '未知错误') + '</p>';
+            bodyEl.innerHTML = '<p class="text-danger">' + (d.msg || (lang === 'en' ? 'Unknown error' : '未知错误')) + '</p>';
         }
         new bootstrap.Modal(document.getElementById('resultModal')).show();
     })

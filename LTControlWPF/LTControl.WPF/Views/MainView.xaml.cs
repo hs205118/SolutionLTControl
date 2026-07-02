@@ -103,6 +103,16 @@ public partial class MainView : UserControl
         btnScan.IsEnabled = true;
     }
 
+    private void RefreshFeatureVisibility()
+    {
+        var showDashboard = DashboardPanel.ShouldShowDashboardEntry();
+        btnDashboard.Visibility = showDashboard ? Visibility.Visible : Visibility.Collapsed;
+        if (!showDashboard && dashboardPanel.Visibility == Visibility.Visible)
+        {
+            ShowPanel("main");
+        }
+    }
+
     private void ShowToast(string msg, int durationMs = 2500)
     {
         toastText.Text = msg;

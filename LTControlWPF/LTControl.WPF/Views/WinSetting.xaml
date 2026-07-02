@@ -152,7 +152,28 @@
                             </StackPanel>
                         </TabItem.Header>
                         <Border BorderBrush="{StaticResource Gray200}" BorderThickness="1" CornerRadius="4" Margin="16">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <DockPanel Grid.Row="0" Margin="12,10,12,8">
+                                    <CheckBox Name="chkAlarmShowAll"
+                                              Content="全量显示"
+                                              VerticalAlignment="Center"
+                                              Checked="AlarmFilter_Changed"
+                                              Unchecked="AlarmFilter_Changed"/>
+                                    <TextBox Name="txtAlarmSearch"
+                                             DockPanel.Dock="Right"
+                                             Width="260"
+                                             Height="30"
+                                             Padding="8,5"
+                                             Margin="12,0,0,0"
+                                             TextChanged="AlarmSearch_TextChanged"
+                                             ToolTip="搜索设备名称或编码"/>
+                                </DockPanel>
                             <DataGrid Name="grdAlarmDevInfo"
+                                      Grid.Row="1"
                                       AutoGenerateColumns="False"
                                       CanUserAddRows="False"
                                       IsReadOnly="False"
@@ -234,6 +255,7 @@
                                     </DataGridTemplateColumn>
                                 </DataGrid.Columns>
                             </DataGrid>
+                            </Grid>
                         </Border>
                     </TabItem>
 
@@ -247,7 +269,28 @@
                             </StackPanel>
                         </TabItem.Header>
                         <Border BorderBrush="{StaticResource Gray200}" BorderThickness="1" CornerRadius="4" Margin="16">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <DockPanel Grid.Row="0" Margin="12,10,12,8">
+                                    <CheckBox Name="chkIgnoreShowAll"
+                                              Content="全量显示"
+                                              VerticalAlignment="Center"
+                                              Checked="IgnoreFilter_Changed"
+                                              Unchecked="IgnoreFilter_Changed"/>
+                                    <TextBox Name="txtIgnoreSearch"
+                                             DockPanel.Dock="Right"
+                                             Width="260"
+                                             Height="30"
+                                             Padding="8,5"
+                                             Margin="12,0,0,0"
+                                             TextChanged="IgnoreSearch_TextChanged"
+                                             ToolTip="搜索设备名称或编码"/>
+                                </DockPanel>
                             <DataGrid Name="grdIgnoreDevInfo"
+                                      Grid.Row="1"
                                       AutoGenerateColumns="False"
                                       CanUserAddRows="False"
                                       IsReadOnly="False"
@@ -296,7 +339,56 @@
                                     </DataGridTextColumn>
                                 </DataGrid.Columns>
                             </DataGrid>
+                            </Grid>
                         </Border>
+                    </TabItem>
+
+                    <!-- 启用设置 -->
+                    <TabItem Name="featureConfigTab" Style="{StaticResource IconTabItemStyle}">
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="✅" FontSize="18" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="启用设置" FontSize="17" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </TabItem.Header>
+                        <GroupBox Style="{StaticResource CardGroupBox}" Margin="16" VerticalAlignment="Top">
+                            <GroupBox.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="🔌" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="采集与同步" FontSize="16"/>
+                                </StackPanel>
+                            </GroupBox.Header>
+                            <StackPanel Margin="16,14">
+                                <CheckBox Name="chkEnableLocalMonitor"
+                                          Content="启用本地采集"
+                                          FontSize="15"
+                                          Margin="0,0,0,12"
+                                          Checked="FeatureSetting_Changed"
+                                          Unchecked="FeatureSetting_Changed"/>
+                                <CheckBox Name="chkEnableServerMonitor"
+                                          Content="启用远程采集"
+                                          FontSize="15"
+                                          Margin="0,0,0,12"
+                                          Checked="FeatureSetting_Changed"
+                                          Unchecked="FeatureSetting_Changed"/>
+                                <CheckBox Name="chkEnableDataSync"
+                                          Content="启用同步"
+                                          FontSize="15"
+                                          Margin="0,0,0,12"
+                                          Checked="FeatureSetting_Changed"
+                                          Unchecked="FeatureSetting_Changed"/>
+                                <TextBlock Name="txtRemoteLoginHint"
+                                           Text="未登录时不显示远程采集；登录后可在此启用远程采集。"
+                                           FontSize="13"
+                                           Foreground="{StaticResource Gray500}"
+                                           TextWrapping="Wrap"/>
+                                <TextBlock Text="本地采集配置不再单独设置同步，统一沿用这里的同步开关。"
+                                           FontSize="13"
+                                           Foreground="{StaticResource Gray500}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,6,0,0"/>
+                            </StackPanel>
+                        </GroupBox>
                     </TabItem>
 
                     <!-- 工程设置 (password protected) -->

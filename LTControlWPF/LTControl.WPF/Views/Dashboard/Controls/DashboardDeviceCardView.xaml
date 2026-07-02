@@ -40,6 +40,16 @@
         <StackPanel>
             <DockPanel Margin="0,0,0,8" LastChildFill="True">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource CardIconButton}" ToolTip="上移"
+                            Click="MoveUp_Click" Margin="0,0,4,0">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE74A;" FontSize="11"
+                                   Foreground="{StaticResource Gray500}"/>
+                    </Button>
+                    <Button Style="{StaticResource CardIconButton}" ToolTip="下移"
+                            Click="MoveDown_Click" Margin="0,0,4,0">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE74B;" FontSize="11"
+                                   Foreground="{StaticResource Gray500}"/>
+                    </Button>
                     <Button Style="{StaticResource CardIconButton}" ToolTip="操作"
                             Click="More_Click" Margin="0,0,4,0">
                         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE712;" FontSize="11"
@@ -173,9 +183,6 @@
                     </StackPanel>
                 </Button>
             </StackPanel>
-            <CheckBox Content="采集数据同步到服务器" FontSize="12" Foreground="{StaticResource Gray600}"
-                      IsChecked="{Binding EnableDataSync, Mode=TwoWay}"
-                      Checked="Sync_Changed" Unchecked="Sync_Changed"/>
         </StackPanel>
     </Border>
 </UserControl>

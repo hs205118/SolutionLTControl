@@ -3,6 +3,9 @@ using LTBLL.Utils;
 using LTControl.Views;
 using Microsoft.Win32;
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -13,6 +16,8 @@ public partial class WinSetting : Window
 {
     private bool _InitFinish = false;
     private bool _PasswordVerifyPassed = false;
+    private readonly ObservableCollection<DevConfigModel> _alarmDisplayDevices = new();
+    private readonly ObservableCollection<DevConfigModel> _ignoreDisplayDevices = new();
 
     public SettingModel ViewModel { get; } = new SettingModel();
     public MainPanel? MainPanel { get; set; }
@@ -23,11 +28,22 @@ public partial class WinSetting : Window
         DataContext = ViewModel;
 
         grdDevInfo.ItemsSource = Config.DevList;
-        grdAlarmDevInfo.ItemsSource = Config.DevList;
-        grdIgnoreDevInfo.ItemsSource = Config.DevList;
+        grdAlarmDevInfo.ItemsSource = _alarmDisplayDevices;
+        grdIgnoreDevInfo.ItemsSource = _ignoreDisplayDevices;
         txtBaudrate.Text = Config.Cfg.BaudrateArry;
         slider_op.Value = Config.Cfg.Op;
         PathTextBox.Text = Config.Cfg.ExportDir;
+        chkAlarmShowAll.IsChecked = Config.Cfg.AlarmSettingsShowAll;
+        chkIgnoreShowAll.IsChecked = Config.Cfg.IgnoreSettingsShowAll;
+        chkEnableLocalMonitor.IsChecked = Config.Cfg.EnableLocalMonitorDevices;
+        chkEnableServerMonitor.IsChecked = Config.Cfg.EnableServerMonitorDevices;
+        chkEnableDataSync.IsChecked = Config.Cfg.EnableDataSync;
+        chkEnableServerMonitor.Visibility = string.IsNullOrWhiteSpace(Config.Cfg.UserToken)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+        txtRemoteLoginHint.Visibility = string.IsNullOrWhiteSpace(Config.Cfg.UserToken)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
         // Language columns
         grdAlarmDevInfo.Columns[0].Visibility = Config.Cfg.CurrLanguage.Code == "zh"
@@ -40,6 +56,8 @@ public partial class WinSetting : Window
             ? Visibility.Visible : Visibility.Collapsed;
 
         _InitFinish = true;
+        RefreshAlarmDeviceList();
+        RefreshIgnoreDeviceList();
     }
 
     private void DataConfigTab_PreviewMouseDown(object sender, MouseButtonEventArgs e)
@@ -59,6 +77,8 @@ public partial class WinSetting : Window
     {
         Config.DevList.Insert(0, new DevConfigModel());
         WriteDevConfig();
+        RefreshAlarmDeviceList();
+        RefreshIgnoreDeviceList();
     }
 
     private void btnDelDev_Click(object sender, RoutedEventArgs e)
@@ -74,11 +94,17 @@ public partial class WinSetting : Window
             {
                 Config.DevList.Remove(dev);
                 WriteDevConfig();
+                RefreshAlarmDeviceList();
+                RefreshIgnoreDeviceList();
             });
     }
 
     private void grdDevInfo_CellEditEnded(object sender, DataGridCellEditEndingEventArgs e)
-        => WriteDevConfig();
+    {
+        WriteDevConfig();
+        RefreshAlarmDeviceList();
+        RefreshIgnoreDeviceList();
+    }
 
     private void btnClose_Click(object sender, RoutedEventArgs e) => Close();
 
@@ -170,6 +196,118 @@ public partial class WinSetting : Window
             Config.Cfg.ExportDir = dialog.SelectedPath;
             ConfigAll();
         }
+    }
+
+    private void AlarmFilter_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_InitFinish) return;
+        Config.Cfg.AlarmSettingsShowAll = chkAlarmShowAll.IsChecked == true;
+        ConfigAll();
+        RefreshAlarmDeviceList();
+    }
+
+    private void IgnoreFilter_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_InitFinish) return;
+        Config.Cfg.IgnoreSettingsShowAll = chkIgnoreShowAll.IsChecked == true;
+        ConfigAll();
+        RefreshIgnoreDeviceList();
+    }
+
+    private void AlarmSearch_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_InitFinish) return;
+        RefreshAlarmDeviceList();
+    }
+
+    private void IgnoreSearch_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_InitFinish) return;
+        RefreshIgnoreDeviceList();
+    }
+
+    private void FeatureSetting_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_InitFinish) return;
+
+        if (!string.IsNullOrWhiteSpace(Config.Cfg.UserToken))
+        {
+            Config.Cfg.EnableServerMonitorDevices = chkEnableServerMonitor.IsChecked == true;
+        }
+
+        Config.Cfg.EnableLocalMonitorDevices = chkEnableLocalMonitor.IsChecked == true;
+        Config.Cfg.EnableDataSync = chkEnableDataSync.IsChecked == true;
+        ConfigAll();
+    }
+
+    private void RefreshAlarmDeviceList()
+    {
+        RefreshDeviceList(
+            _alarmDisplayDevices,
+            Config.Cfg.AlarmSettingsShowAll,
+            txtAlarmSearch?.Text);
+    }
+
+    private void RefreshIgnoreDeviceList()
+    {
+        RefreshDeviceList(
+            _ignoreDisplayDevices,
+            Config.Cfg.IgnoreSettingsShowAll,
+            txtIgnoreSearch?.Text);
+    }
+
+    private void RefreshDeviceList(
+        ObservableCollection<DevConfigModel> target,
+        bool showAll,
+        string? searchText)
+    {
+        var visibleCodes = GetVisibleDeviceCodes();
+        var query = (searchText ?? string.Empty).Trim();
+        var rows = Config.DevList
+            .Where(dev => showAll || visibleCodes.Contains(dev.Code))
+            .Where(dev => MatchesSearch(dev, query))
+            .OrderBy(dev => showAll || visibleCodes.Contains(dev.Code) ? 0 : 1)
+            .ThenBy(dev => dev.Code)
+            .ToList();
+
+        target.Clear();
+        foreach (var row in rows)
+        {
+            target.Add(row);
+        }
+    }
+
+    private HashSet<byte> GetVisibleDeviceCodes()
+    {
+        var result = new HashSet<byte>(MainPanelModel.GetCurrDevCodeSet());
+        try
+        {
+            if (MainPanel != null)
+            {
+                foreach (var code in MainPanel.Data.GetDisplayedDeviceCodes())
+                {
+                    result.Add(code);
+                }
+            }
+        }
+        catch
+        {
+            // The settings page can still work before the main data panel is fully initialized.
+        }
+        return result;
+    }
+
+    private static bool MatchesSearch(DevConfigModel dev, string query)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return true;
+        }
+
+        return dev.DevName.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || dev.DevName2.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || dev.Code.ToString().Contains(query, StringComparison.OrdinalIgnoreCase)
+            || ("0x" + dev.Code.ToString("X2")).Contains(query, StringComparison.OrdinalIgnoreCase);
     }
 
     private void ColorCell_Click(object sender, MouseButtonEventArgs e)

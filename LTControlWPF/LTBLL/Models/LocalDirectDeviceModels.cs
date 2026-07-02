@@ -25,6 +25,8 @@ namespace LTBLL.Models
     public DateTime UpdatedAt { get; set; } = DateTime.Now;
     /// <summary>最近一次连接成功时间，用于列表排序</summary>
     public DateTime? LastConnectedAt { get; set; }
+    /// <summary>本地采集配置列表手动排序，值越小越靠前</summary>
+    public int SortOrder { get; set; }
     // 修改时间：2026-05-28  修改原因：记录已同步到服务器的 business_device_id，避免重复注册
     /// <summary>已在服务器注册后返回的 business_device_id（null = 尚未同步）</summary>
     public string? ServerDeviceId { get; set; }

@@ -110,6 +110,11 @@ namespace LTControl.Views.Dashboard
         private void StartPolling()
         {
             StopPolling();
+            if (!Config.Cfg.EnableDataSync)
+            {
+                ShowSyncDisabled();
+                return;
+            }
             _timer.Start();
             _ = ReloadAsync(silent: true);
         }
@@ -142,6 +147,11 @@ namespace LTControl.Views.Dashboard
         private async System.Threading.Tasks.Task ReloadAsync(bool silent = false)
         {
             if (_loading && silent) return;
+            if (!Config.Cfg.EnableDataSync)
+            {
+                ShowSyncDisabled();
+                return;
+            }
             if (!silent)
             {
                 pnlLoading.Visibility = Visibility.Visible;
@@ -864,6 +874,10 @@ namespace LTControl.Views.Dashboard
 
         private void Refresh_Click(object sender, RoutedEventArgs e)
         {
+            if (Config.Cfg.EnableDataSync && !_timer.IsEnabled)
+            {
+                _timer.Start();
+            }
             _ = ReloadAsync();
         }
 
@@ -1101,6 +1115,20 @@ namespace LTControl.Views.Dashboard
             pnlError.Visibility = Visibility.Visible;
             txtError.Text = message;
             txtStatus.Text = "连接失败";
+        }
+
+        private void ShowSyncDisabled()
+        {
+            _timer.Stop();
+            pnlDevices.Children.Clear();
+            pnlLoading.Visibility = Visibility.Collapsed;
+            pnlEmpty.Visibility = Visibility.Collapsed;
+            pnlError.Visibility = Visibility.Visible;
+            txtError.Text = "没有开启同步，请先到设置页启用同步";
+            txtStatus.Text = "同步未开启";
+            txtServerTime.Text = string.Empty;
+            txtCountdown.Text = "-";
+            txtRefreshHint.Text = "同步未开启";
         }
 
         private static string FormatIsoTime(string? iso)

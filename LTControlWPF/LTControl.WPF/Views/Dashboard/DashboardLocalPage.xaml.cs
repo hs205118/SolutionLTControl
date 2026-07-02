@@ -15,6 +15,7 @@ public partial class DashboardLocalPage : UserControl
     private const double LeftPaneNormalWidth = 340;
 
     private DashboardPanelModel? _model;
+    private bool _deviceListCollapsed;
 
     public DashboardLocalPage()
     {
@@ -186,6 +187,18 @@ public partial class DashboardLocalPage : UserControl
         Dispatcher.BeginInvoke(UpdateDeviceListScroll);
     }
 
+    public void MoveDeviceUp(LocalDirectDeviceItemModel device)
+    {
+        _model?.MoveDeviceUp(device.Id);
+        Dispatcher.BeginInvoke(UpdateDeviceListScroll);
+    }
+
+    public void MoveDeviceDown(LocalDirectDeviceItemModel device)
+    {
+        _model?.MoveDeviceDown(device.Id);
+        Dispatcher.BeginInvoke(UpdateDeviceListScroll);
+    }
+
     public void StartRecording(LocalDirectDeviceItemModel device)
     {
         _ = StartRecordingAsync(device);
@@ -241,11 +254,6 @@ public partial class DashboardLocalPage : UserControl
     public void ExpandDevice(LocalDirectDeviceItemModel device)
     {
         _model?.ExpandDevice(device.Id);
-    }
-
-    public void SaveSync(LocalDirectDeviceItemModel device, bool enabled)
-    {
-        _model?.SaveEnableDataSync(device.Id, enabled);
     }
 
     public void ShowMeasurementReports(LocalDirectDeviceItemModel device)
@@ -344,5 +352,24 @@ public partial class DashboardLocalPage : UserControl
     {
         e.Handled = true;
         _model?.ToggleRightPaneMaximize();
+    }
+
+    private void ToggleDeviceList_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        _deviceListCollapsed = !_deviceListCollapsed;
+        ApplyDeviceListCollapse();
+    }
+
+    private void ApplyDeviceListCollapse()
+    {
+        if (deviceScroll == null)
+        {
+            return;
+        }
+
+        deviceScroll.Visibility = _deviceListCollapsed ? Visibility.Collapsed : Visibility.Visible;
+        txtToggleDeviceListIcon.Text = _deviceListCollapsed ? "\uE70E" : "\uE70D";
+        btnToggleDeviceList.ToolTip = _deviceListCollapsed ? "展开配置列表" : "收缩配置列表";
     }
 }
