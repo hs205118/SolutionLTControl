@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/entity/raw_data_collection_record_entity.dart';
+import 'package:solutionltcontrol/data/models/device_type.dart';
 import 'package:solutionltcontrol/presentation/collection/pages/raw_data_fullscreen_page.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/collection_shared_widgets.dart';
 import 'package:solutionltcontrol/presentation/monitor_board/widgets/monitor_board_data_card.dart';
@@ -105,7 +106,8 @@ class RawDeviceCardWidget extends StatelessWidget {
       ),
       footer: _formatBluetoothFooter(
         name: device?.getDeviceName() ?? deviceName,
-        mac: entry.deviceId,
+        id: device?.getDeviceId() ?? entry.deviceId,
+        manager: device,
       ),
     );
   }
@@ -157,7 +159,7 @@ class RawDeviceCardWidget extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               SelectableText(
-                'MAC: ${entry.deviceId}',
+                _formatConnectionIdentity(entry.manager, entry.deviceId),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -333,14 +335,48 @@ class RawDeviceCardWidget extends StatelessWidget {
   }
 }
 
-String _formatBluetoothFooter({required String? name, required String mac}) {
-  final btName = (name ?? '').trim();
-  final address = mac.trim();
+String _formatBluetoothFooter({
+  required String? name,
+  required String id,
+  required ICommManager? manager,
+}) {
+  final displayName = (name ?? '').trim();
+  final identity = id.trim();
+  final isSerial = manager?.getDeviceType() == DeviceType.serial ||
+      _looksLikeWindowsSerialPortName(displayName) ||
+      _isWindowsSerialDeviceId(identity);
+  if (isSerial) {
+    final parts = <String>[
+      if (displayName.isNotEmpty) '串口名: $displayName',
+      if (identity.isNotEmpty && identity != displayName) '设备ID: $identity',
+    ];
+    return parts.join('\n');
+  }
   final parts = <String>[
-    if (btName.isNotEmpty) '蓝牙名: $btName',
-    if (address.isNotEmpty) 'MAC: $address',
+    if (displayName.isNotEmpty) '蓝牙名: $displayName',
+    if (identity.isNotEmpty) 'MAC: $identity',
   ];
   return parts.join('\n');
+}
+
+String _formatConnectionIdentity(ICommManager? manager, String fallbackId) {
+  final id = manager?.getDeviceId().trim() ?? fallbackId.trim();
+  if (manager?.getDeviceType() == DeviceType.serial) {
+    final portName = manager?.getDeviceName()?.trim() ?? '';
+    if (portName.isNotEmpty) return '串口名: $portName';
+    return '设备ID: $id';
+  }
+  return 'MAC: $id';
+}
+
+bool _looksLikeWindowsSerialPortName(String? value) {
+  final text = (value ?? '').trim();
+  return RegExp(r'^(COM\d+|\\\\\.\\COM\d+)(\s*\(.*\))?$', caseSensitive: false)
+      .hasMatch(text);
+}
+
+bool _isWindowsSerialDeviceId(String? value) {
+  return (value ?? '').trim().toLowerCase().startsWith('win-serial-');
 }
 
 String _formatDateTime(DateTime value) {

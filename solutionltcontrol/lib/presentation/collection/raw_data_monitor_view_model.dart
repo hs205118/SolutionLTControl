@@ -218,7 +218,10 @@ class RawDataMonitorViewModel extends ChangeNotifier {
   Future<void> disconnectDevice(LiteCollectionDeviceEntry entry) async {
     final device = entry.manager;
     if (device == null) return;
-    if (device.recvStatus == CommDataRecvStatus.recving) return;
+    if (device.recvStatus == CommDataRecvStatus.recving ||
+        device.activeRawDataCollectionRecordId?.isNotEmpty == true) {
+      return;
+    }
     await _dataProcessor.multiCommManager.disconnectManager(device);
     if (!_disposed) notifyListeners();
   }
