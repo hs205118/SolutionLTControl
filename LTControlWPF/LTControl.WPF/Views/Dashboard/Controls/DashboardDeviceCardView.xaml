@@ -50,6 +50,22 @@
                         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE74B;" FontSize="11"
                                    Foreground="{StaticResource Gray500}"/>
                     </Button>
+                    <Button Style="{StaticResource CardIconButton}" ToolTip="折叠/展开"
+                            Click="ToggleCollapse_Click" Margin="0,0,4,0">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="11"
+                                   Foreground="{StaticResource Gray500}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="&#xE70D;"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsCollapsed}" Value="True">
+                                            <Setter Property="Text" Value="&#xE70E;"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Button>
                     <Button Style="{StaticResource CardIconButton}" ToolTip="操作"
                             Click="More_Click" Margin="0,0,4,0">
                         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE712;" FontSize="11"
@@ -76,6 +92,17 @@
                 </StackPanel>
             </DockPanel>
 
+            <StackPanel>
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Visible"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsCollapsed}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
             <Border CornerRadius="6" Padding="8,4" HorizontalAlignment="Left" Margin="0,0,0,10">
                 <Border.Style>
                     <Style TargetType="Border">
@@ -182,6 +209,7 @@
                         <TextBlock Text="{Binding RecordActionText}" VerticalAlignment="Center" Foreground="White"/>
                     </StackPanel>
                 </Button>
+            </StackPanel>
             </StackPanel>
         </StackPanel>
     </Border>

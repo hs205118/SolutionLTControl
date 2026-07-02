@@ -75,6 +75,7 @@ namespace LTBLL.Dashboard
     private bool _hasLiveData;
     private bool _enableDataSync;
     private bool _isSelected;
+    private bool _isCollapsed;
 
     public LocalDirectDeviceConfig Config { get; }
 
@@ -115,6 +116,12 @@ namespace LTBLL.Dashboard
     {
       get => _isSelected;
       set => SetProperty(ref _isSelected, value);
+    }
+
+    public bool IsCollapsed
+    {
+      get => _isCollapsed;
+      set => SetProperty(ref _isCollapsed, value);
     }
 
     public bool EnableDataSync

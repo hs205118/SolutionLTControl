@@ -107,6 +107,102 @@ namespace LTControl.Views.Dashboard
             return string.IsNullOrWhiteSpace(result) ? null : result;
         }
 
+        private static bool TryShowBindRelayDialog(Window owner, out string name, out string hardwareId)
+        {
+            name = string.Empty;
+            hardwareId = string.Empty;
+            var resultName = string.Empty;
+            var resultHardwareId = string.Empty;
+
+            var window = new Window
+            {
+                Title = "绑定中转设备",
+                Width = 430,
+                Height = 250,
+                Owner = owner,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                ResizeMode = ResizeMode.NoResize,
+                WindowStyle = WindowStyle.ToolWindow
+            };
+
+            var grid = new Grid { Margin = new Thickness(16) };
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            var nameLabel = new TextBlock { Text = "配置名称", FontSize = 13, Margin = new Thickness(0, 0, 0, 6) };
+            Grid.SetRow(nameLabel, 0);
+            grid.Children.Add(nameLabel);
+
+            var nameBox = new TextBox { Height = 32, FontSize = 14, Padding = new Thickness(8, 5, 8, 5) };
+            Grid.SetRow(nameBox, 1);
+            grid.Children.Add(nameBox);
+
+            var hardwareLabel = new TextBlock { Text = "硬件ID", FontSize = 13, Margin = new Thickness(0, 12, 0, 6) };
+            Grid.SetRow(hardwareLabel, 2);
+            grid.Children.Add(hardwareLabel);
+
+            var hardwareBox = new TextBox { Height = 32, FontSize = 14, Padding = new Thickness(8, 5, 8, 5) };
+            Grid.SetRow(hardwareBox, 3);
+            grid.Children.Add(hardwareBox);
+
+            var bottom = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
+            var error = new TextBlock
+            {
+                Foreground = (SolidColorBrush)Application.Current.FindResource("DangerBrush"),
+                FontSize = 12,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            bottom.Children.Add(error);
+
+            var buttons = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+            DockPanel.SetDock(buttons, Dock.Right);
+
+            var cancelBtn = new Button { Content = "取消", Width = 78, Height = 30, Margin = new Thickness(0, 0, 8, 0), IsCancel = true };
+            cancelBtn.Click += (_, _) => window.Close();
+            buttons.Children.Add(cancelBtn);
+
+            var okBtn = new Button { Content = "绑定", Width = 78, Height = 30, IsDefault = true };
+            okBtn.Style = (Style)Application.Current.FindResource("SolidButtonSuccess");
+            okBtn.Click += (_, _) =>
+            {
+                var inputName = nameBox.Text.Trim();
+                var inputHardwareId = hardwareBox.Text.Trim();
+                if (string.IsNullOrWhiteSpace(inputName) || string.IsNullOrWhiteSpace(inputHardwareId))
+                {
+                    error.Text = "请输入配置名称和硬件ID";
+                    return;
+                }
+
+                resultName = inputName;
+                resultHardwareId = inputHardwareId;
+                window.DialogResult = true;
+                window.Close();
+            };
+            buttons.Children.Add(okBtn);
+            bottom.Children.Add(buttons);
+
+            Grid.SetRow(bottom, 4);
+            grid.Children.Add(bottom);
+
+            window.Content = grid;
+            nameBox.Focus();
+            if (window.ShowDialog() != true)
+            {
+                return false;
+            }
+
+            name = resultName;
+            hardwareId = resultHardwareId;
+            return true;
+        }
+
         private void StartPolling()
         {
             StopPolling();
@@ -881,21 +977,36 @@ namespace LTControl.Views.Dashboard
             _ = ReloadAsync();
         }
 
-        private void BindRelay_Click(object sender, RoutedEventArgs e)
+        private async void BindRelay_Click(object sender, RoutedEventArgs e)
         {
-            var name = ShowPrompt(Window.GetWindow(this)!, "绑定中转设备",
-                "请输入设备名称:");
-            if (string.IsNullOrWhiteSpace(name)) return;
-
-            var hardwareId = ShowPrompt(Window.GetWindow(this)!, "绑定中转设备",
-                "请输入硬件ID:");
-            if (string.IsNullOrWhiteSpace(hardwareId)) return;
+            if (!TryShowBindRelayDialog(Window.GetWindow(this)!, out var name, out var hardwareId))
+            {
+                return;
+            }
 
             var serverUrl = Config.Cfg.ServerUrl?.Trim();
             var token = Config.Cfg.UserToken?.Trim();
-            if (string.IsNullOrWhiteSpace(serverUrl) || string.IsNullOrWhiteSpace(token)) return;
+            if (string.IsNullOrWhiteSpace(serverUrl) || string.IsNullOrWhiteSpace(token))
+            {
+                Message.Show("请先登录");
+                return;
+            }
 
-            _ = BindRelayCoreAsync(serverUrl, token, hardwareId.Trim(), name.Trim());
+            if (sender is Button btn)
+            {
+                btn.IsEnabled = false;
+            }
+            try
+            {
+                await BindRelayCoreAsync(serverUrl, token, hardwareId, name);
+            }
+            finally
+            {
+                if (sender is Button btn)
+                {
+                    btn.IsEnabled = true;
+                }
+            }
         }
 
         private async System.Threading.Tasks.Task BindRelayCoreAsync(string serverUrl, string token, string hardwareId, string name)

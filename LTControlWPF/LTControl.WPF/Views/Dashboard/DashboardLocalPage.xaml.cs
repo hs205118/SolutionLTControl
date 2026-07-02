@@ -15,7 +15,6 @@ public partial class DashboardLocalPage : UserControl
     private const double LeftPaneNormalWidth = 340;
 
     private DashboardPanelModel? _model;
-    private bool _deviceListCollapsed;
 
     public DashboardLocalPage()
     {
@@ -354,22 +353,4 @@ public partial class DashboardLocalPage : UserControl
         _model?.ToggleRightPaneMaximize();
     }
 
-    private void ToggleDeviceList_Click(object sender, RoutedEventArgs e)
-    {
-        e.Handled = true;
-        _deviceListCollapsed = !_deviceListCollapsed;
-        ApplyDeviceListCollapse();
-    }
-
-    private void ApplyDeviceListCollapse()
-    {
-        if (deviceScroll == null)
-        {
-            return;
-        }
-
-        deviceScroll.Visibility = _deviceListCollapsed ? Visibility.Collapsed : Visibility.Visible;
-        txtToggleDeviceListIcon.Text = _deviceListCollapsed ? "\uE70E" : "\uE70D";
-        btnToggleDeviceList.ToolTip = _deviceListCollapsed ? "展开配置列表" : "收缩配置列表";
-    }
 }

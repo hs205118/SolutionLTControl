@@ -221,6 +221,11 @@ namespace LTBLL.Services
             var resp = await _httpClient.SendAsync(req);
             var text = await HttpJsonHelper.ReadTextAsync(resp);
             var data = HttpJsonHelper.DeserializeObject<CommonResponse>(text, "MonitorBoard.BindRelay");
+            if (!resp.IsSuccessStatusCode || data?.Success != true)
+            {
+                throw new InvalidOperationException(
+                    data?.Message ?? HttpJsonHelper.ExtractMessage(text, $"HTTP {(int)resp.StatusCode}"));
+            }
             return data?.Message ?? $"HTTP {(int)resp.StatusCode}";
         }
 
