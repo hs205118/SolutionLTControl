@@ -577,35 +577,9 @@ class _InspectionPageState extends State<InspectionPage>
     return value.toString().substring(0, 19);
   }
 
-  ICommManager? _activeInspectionConnection(InspectionViewModel vm) {
-    final managers = vm.getInspectionSupportDevice();
-    if (managers.isEmpty) return null;
-    return managers.first;
-  }
-
-  bool _ensureInspectionDeviceDisconnected(
-    InspectionViewModel vm,
-    DownloadLanguageProvider lang,
-  ) {
-    final manager = _activeInspectionConnection(vm);
-    if (manager == null) return true;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          lang
-              .translate('inspection.tp.disconnect_before_finish')
-              .replaceAll('{name}', manager.getShowName()),
-        ),
-        backgroundColor: Colors.orange,
-      ),
-    );
-    return false;
-  }
-
   Future<void> _completeInspection(InspectionViewModel vm) async {
     if (vm.currentInspection == null) return;
     final lang = context.read<DownloadLanguageProvider>();
-    if (!_ensureInspectionDeviceDisconnected(vm, lang)) return;
 
     final validation = vm.validateInspectionInfo();
     if (!validation.isValid) {
@@ -711,6 +685,7 @@ class _InspectionPageState extends State<InspectionPage>
 
     bool success = false;
     try {
+      await _markInspectionConnectionsFinished(vm);
       success = await vm.completeInspection();
     } finally {
       try {
@@ -757,7 +732,6 @@ class _InspectionPageState extends State<InspectionPage>
 
   Future<void> _cancelInspection(InspectionViewModel vm) async {
     final lang = context.read<DownloadLanguageProvider>();
-    if (!_ensureInspectionDeviceDisconnected(vm, lang)) return;
 
     final confirm = await showDialog<bool>(
       context: context,
@@ -783,6 +757,7 @@ class _InspectionPageState extends State<InspectionPage>
 
     if (confirm != true || !mounted) return;
 
+    await _markInspectionConnectionsFinished(vm);
     final success = await vm.cancelInspection();
     if (!mounted) return;
 
@@ -798,6 +773,21 @@ class _InspectionPageState extends State<InspectionPage>
         backgroundColor: success ? Colors.orange : Colors.red,
       ),
     );
+  }
+
+  Future<void> _markInspectionConnectionsFinished(
+    InspectionViewModel vm,
+  ) async {
+    final managers = vm.getInspectionSupportDevice();
+    for (final manager in managers) {
+      try {
+        if (manager.recvStatus == CommDataRecvStatus.recving ||
+            manager.recvStatus == CommDataRecvStatus.stopped) {
+          await manager.pauseReceivingData();
+        }
+        manager.recvStatus = CommDataRecvStatus.waitStart;
+      } catch (_) {}
+    }
   }
 
   // 巡检页面视图（改为接收 ViewModel，方便在内部使用 vm）

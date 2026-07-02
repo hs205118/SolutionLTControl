@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/data/models/device_type.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
 import '../../../data/datasources/communication/i_comm_manager.dart';
@@ -157,6 +160,7 @@ class _InspectionTestPointWidgetState
     bool connected,
   ) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isSerial = manager?.getDeviceType() == DeviceType.serial;
     final statusText = manager == null
         ? lang.translate('mb.local.not_connected')
         : '${manager.getShowName()} · ${_inspectionCommStatusText(manager.status, lang)}';
@@ -170,7 +174,9 @@ class _InspectionTestPointWidgetState
       child: Row(
         children: [
           Icon(
-            connected ? Icons.bluetooth_connected : Icons.bluetooth_disabled,
+            connected
+                ? (isSerial ? Icons.usb : Icons.bluetooth_connected)
+                : (isSerial ? Icons.usb_off : Icons.bluetooth_disabled),
             color: connected ? Colors.green : colorScheme.outline,
           ),
           const SizedBox(width: 10),
@@ -193,7 +199,12 @@ class _InspectionTestPointWidgetState
                   FilledButton.icon(
                     onPressed: () =>
                         _openInspectionConnectPage(viewModel, lang),
-                    icon: const Icon(Icons.bluetooth_searching, size: 18),
+                    icon: Icon(
+                      Platform.isWindows
+                          ? Icons.usb
+                          : Icons.bluetooth_searching,
+                      size: 18,
+                    ),
                     label: Text(lang.translate('mb.local.connect_device')),
                   )
                 else if (connected)
@@ -293,7 +304,8 @@ class _InspectionTestPointWidgetState
   ) async {
     final lang = context.read<DownloadLanguageProvider>();
     if (_hasCollectingPoint(viewModel) ||
-        manager.recvStatus == CommDataRecvStatus.recving) {
+        manager.recvStatus == CommDataRecvStatus.recving ||
+        manager.recvStatus == CommDataRecvStatus.stopped) {
       _showSnack(lang.translate('inspection.tp.stop_before_disconnect'));
       return;
     }

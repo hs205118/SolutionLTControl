@@ -17,6 +17,7 @@ import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/utils/share_utils.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
+import 'package:solutionltcontrol/data/models/device_type.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/collection_shared_widgets.dart';
 import 'package:solutionltcontrol/presentation/report/widgets/monitor_board_report_widget.dart';
@@ -823,7 +824,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
             : (context) => [
                   const SizedBox(height: 8),
                   SelectableText(
-                    _formatDeviceIdMacText(lang, config.connectionMac!),
+                    _formatDeviceIdMacText(
+                      lang,
+                      config.connectionMac!,
+                      connectionName: config.connectionName,
+                    ),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -1035,6 +1040,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   bool _isConfigReceiving(_LocalRelayConfig config, ICommManager? manager) {
     return config.localReceiving ||
         config.measurementStatus == 'running' ||
+        config.measurementStatus == 'paused' ||
+        (config.activeReportId?.isNotEmpty == true &&
+            config.measurementStatus != 'ended') ||
         manager?.recvStatus == CommDataRecvStatus.recving;
   }
 
@@ -1378,6 +1386,9 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
   bool _isReceiving(ICommManager manager) {
     return widget.config.localReceiving ||
         widget.config.measurementStatus == 'running' ||
+        widget.config.measurementStatus == 'paused' ||
+        (widget.config.activeReportId?.isNotEmpty == true &&
+            widget.config.measurementStatus != 'ended') ||
         manager.recvStatus == CommDataRecvStatus.recving;
   }
 
@@ -1695,7 +1706,12 @@ class _ConnectedDeviceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lang = context.read<DownloadLanguageProvider>();
-    final connected = manager?.status == CommStatus.connected;
+    final currentManager = manager;
+    final connected = currentManager?.status == CommStatus.connected;
+    final isSerial = currentManager?.getDeviceType() == DeviceType.serial;
+    final hasActiveMeasurement = currentManager != null &&
+        (currentManager.recvStatus == CommDataRecvStatus.recving ||
+            currentManager.recvStatus == CommDataRecvStatus.stopped);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -1708,8 +1724,8 @@ class _ConnectedDeviceCard extends StatelessWidget {
                   backgroundColor: connected ? Colors.green : Colors.grey,
                   child: Icon(
                     connected
-                        ? Icons.bluetooth_connected
-                        : Icons.bluetooth_disabled,
+                        ? (isSerial ? Icons.usb : Icons.bluetooth_connected)
+                        : (isSerial ? Icons.usb_off : Icons.bluetooth_disabled),
                     color: Colors.white,
                   ),
                 ),
@@ -1737,7 +1753,7 @@ class _ConnectedDeviceCard extends StatelessWidget {
               manager: manager,
               connected: connected,
               receiving: manager?.recvStatus == CommDataRecvStatus.recving,
-              hasActiveMeasurement: connected,
+              hasActiveMeasurement: hasActiveMeasurement,
               resumeLabel: manager?.recvStatus == CommDataRecvStatus.stopped,
               onConnect: onResume,
               onDisconnect: onDisconnect,
@@ -2373,7 +2389,8 @@ class _LocalRelayConfigCard extends StatelessWidget {
         name: manager?.getDeviceName() ??
             manager?.getShowName() ??
             config.connectionName,
-        mac: manager?.getDeviceId() ?? config.connectionMac ?? config.id,
+        id: manager?.getDeviceId() ?? config.connectionMac ?? config.id,
+        manager: manager,
       ),
     );
   }
@@ -3225,7 +3242,19 @@ String _recvStatusText(
   };
 }
 
-String _formatDeviceIdMacText(DownloadLanguageProvider lang, String mac) {
+String _formatDeviceIdMacText(
+  DownloadLanguageProvider lang,
+  String mac, {
+  String? connectionName,
+}) {
+  if (_looksLikeWindowsSerialPortName(connectionName) ||
+      _looksLikeWindowsSerialPortName(mac) ||
+      _isWindowsSerialDeviceId(mac)) {
+    final portName = (connectionName ?? '').trim();
+    if (portName.isNotEmpty) return '串口名: $portName';
+    if (_looksLikeWindowsSerialPortName(mac)) return '串口名: $mac';
+    return '设备ID: $mac';
+  }
   final template = lang.translate('mb.local.device_id_mac');
   if (template == 'mb.local.device_id_mac') {
     return '设备ID/MAC: $mac';
@@ -3236,12 +3265,26 @@ String _formatDeviceIdMacText(DownloadLanguageProvider lang, String mac) {
       .replaceAll('{device_id}', mac);
 }
 
-String _formatBluetoothFooter({required String? name, required String? mac}) {
-  final btName = (name ?? '').trim();
-  final address = (mac ?? '').trim();
+String _formatBluetoothFooter({
+  required String? name,
+  required String? id,
+  required ICommManager? manager,
+}) {
+  final displayName = (name ?? '').trim();
+  final identity = (id ?? '').trim();
+  final isSerial = manager?.getDeviceType() == DeviceType.serial ||
+      _looksLikeWindowsSerialPortName(displayName) ||
+      _isWindowsSerialDeviceId(identity);
+  if (isSerial) {
+    final parts = <String>[
+      if (displayName.isNotEmpty) '串口名: $displayName',
+      if (identity.isNotEmpty && identity != displayName) '设备ID: $identity',
+    ];
+    return parts.join('\n');
+  }
   final parts = <String>[
-    if (btName.isNotEmpty) '蓝牙名: $btName',
-    if (address.isNotEmpty) 'MAC: $address',
+    if (displayName.isNotEmpty) '蓝牙名: $displayName',
+    if (identity.isNotEmpty) 'MAC: $identity',
   ];
   return parts.join('\n');
 }
@@ -3255,8 +3298,12 @@ bool _sameHardwareId(String? left, String? right) {
 
 bool _looksLikeWindowsSerialPortName(String? value) {
   final text = (value ?? '').trim();
-  return RegExp(r'^(COM\d+|\\\\\.\\COM\d+)$', caseSensitive: false)
+  return RegExp(r'^(COM\d+|\\\\\.\\COM\d+)(\s*\(.*\))?$', caseSensitive: false)
       .hasMatch(text);
+}
+
+bool _isWindowsSerialDeviceId(String? value) {
+  return (value ?? '').trim().toLowerCase().startsWith('win-serial-');
 }
 
 bool _hasActiveMeasurement(_LocalRelayConfig config, ICommManager? manager) {

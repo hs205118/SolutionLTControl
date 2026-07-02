@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
+import 'package:solutionltcontrol/data/models/device_type.dart';
 
 class CollectionConnectEntry extends StatelessWidget {
   final bool hasConfigs;
@@ -65,7 +68,8 @@ class CollectionDeviceActions extends StatelessWidget {
       if (manager == null || !connected)
         FilledButton.icon(
           onPressed: onConnect,
-          icon: const Icon(Icons.bluetooth_searching),
+          icon:
+              Icon(Platform.isWindows ? Icons.usb : Icons.bluetooth_searching),
           label: Text(lang.translate('mb.local.connect_device')),
         )
       else ...[
@@ -137,20 +141,22 @@ class CollectionBtStatusIcon extends StatelessWidget {
     switch (manager.status) {
       case CommStatus.connected:
         color = Colors.green;
-        icon = Icons.bluetooth_connected;
+        icon = _isSerial ? Icons.usb : Icons.bluetooth_connected;
         break;
       case CommStatus.disconnectByRemote:
         color = Colors.red;
-        icon = Icons.bluetooth_disabled;
+        icon = _isSerial ? Icons.usb_off : Icons.bluetooth_disabled;
         break;
       case CommStatus.disconnectedAfterConnected:
         color = Colors.orange;
-        icon = Icons.bluetooth_disabled;
+        icon = _isSerial ? Icons.usb_off : Icons.bluetooth_disabled;
         break;
     }
+    final channelName = lang.translate(
+      _isSerial ? 'mb.local.serial' : 'mb.local.bluetooth',
+    );
     return Tooltip(
-      message:
-          '${lang.translate('mb.local.bluetooth')}: ${_statusText(manager.status, lang)}',
+      message: '$channelName: ${_statusText(manager.status, lang)}',
       child: Container(
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
@@ -173,6 +179,8 @@ class CollectionBtStatusIcon extends StatelessWidget {
         return lang.translate('status.disconnected');
     }
   }
+
+  bool get _isSerial => manager.getDeviceType() == DeviceType.serial;
 }
 
 class _ConnectButton extends StatelessWidget {
@@ -185,7 +193,7 @@ class _ConnectButton extends StatelessWidget {
     final lang = context.watch<DownloadLanguageProvider>();
     return FilledButton.icon(
       onPressed: onPressed,
-      icon: const Icon(Icons.bluetooth_searching),
+      icon: Icon(Platform.isWindows ? Icons.usb : Icons.bluetooth_searching),
       label: Text(lang.translate('mb.local.connect_device')),
     );
   }

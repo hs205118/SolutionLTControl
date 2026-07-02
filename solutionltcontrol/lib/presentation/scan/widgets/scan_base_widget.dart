@@ -882,9 +882,7 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
   void _showDisconnectDialog(ICommManager device) {
     final lang = context.read<DownloadLanguageProvider>();
     final processor = context.read<SimpleDataProcessor>();
-    if (device.usage == CommManagerUsage.liteCollection &&
-        (device.recvStatus == CommDataRecvStatus.recving ||
-            device.activeRawDataCollectionRecordId?.isNotEmpty == true)) {
+    if (_mustFinishCollectionBeforeDisconnect(device)) {
       showMessage(lang.translate('lite_collection.finish_before_disconnect'));
       return;
     }
@@ -975,6 +973,14 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
         ),
       );
     }
+  }
+
+  bool _mustFinishCollectionBeforeDisconnect(ICommManager device) {
+    if (device.usage == CommManagerUsage.liteCollection) {
+      return device.activeRawDataCollectionRecordId?.isNotEmpty == true ||
+          device.recvStatus == CommDataRecvStatus.recving;
+    }
+    return false;
   }
 
   IconData _getDeviceIcon() {
