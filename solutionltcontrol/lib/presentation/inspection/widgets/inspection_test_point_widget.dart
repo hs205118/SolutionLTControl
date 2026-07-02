@@ -5,7 +5,7 @@ import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
 import '../../../data/datasources/communication/i_comm_manager.dart';
-import '../../scan/widgets/scan_bluetooth_widget.dart';
+import '../../scan/widgets/platform_scan_widget.dart';
 import '../inspection_view_model.dart';
 import 'inspection_base_widget.dart';
 import 'inspection_test_point_select_dialog.dart';
@@ -1132,7 +1132,7 @@ class _InspectionConnectPage extends StatelessWidget {
           ),
         ],
       ),
-      body: ScanBluetoothWidget(
+      body: PlatformScanWidget(
         multi: multi,
         showConnectedDevices: true,
         managerUsage: CommManagerUsage.inspection,

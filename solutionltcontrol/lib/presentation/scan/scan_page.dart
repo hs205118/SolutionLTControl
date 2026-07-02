@@ -1,10 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 import '../../config/download_language_provider.dart';
 import '../../config/user_config_provider.dart';
-import 'widgets/scan_bluetooth_widget.dart';
 import 'widgets/scan_mock_widget.dart';
+import 'widgets/platform_scan_widget.dart';
 //import 'widgets/scan_network_widget.dart';
 
 class ScanPage extends StatefulWidget {
@@ -46,7 +48,7 @@ class _ScanPageState extends State<ScanPage>
         _updateTabController(enableMockDevice);
 
         if (!enableMockDevice) {
-          return Scaffold(body: ScanBluetoothWidget(multi: widget.multi));
+          return Scaffold(body: PlatformScanWidget(multi: widget.multi));
         }
 
         return Scaffold(
@@ -55,7 +57,11 @@ class _ScanPageState extends State<ScanPage>
               TabBar(
                 controller: _tabController,
                 tabs: [
-                  Tab(text: lang.translate('bluetooth')),
+                  Tab(
+                    text: Platform.isWindows
+                        ? lang.translate('serial.connection')
+                        : lang.translate('bluetooth'),
+                  ),
                   Tab(text: lang.translate('simulation')),
                 ],
               ),
@@ -63,7 +69,7 @@ class _ScanPageState extends State<ScanPage>
                 child: TabBarView(
                   controller: _tabController,
                   children: [
-                    ScanBluetoothWidget(multi: widget.multi),
+                    PlatformScanWidget(multi: widget.multi),
                     ScanMockWidget(multi: widget.multi),
                   ],
                 ),
