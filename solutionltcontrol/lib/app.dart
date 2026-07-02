@@ -7,6 +7,7 @@ import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/theme_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/di/injection.dart';
+import 'package:solutionltcontrol/presentation/common/windows_title_bar.dart';
 import 'package:solutionltcontrol/presentation/home_page.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 import 'package:solutionltcontrol/services/data/data_processor.dart';
@@ -46,6 +47,9 @@ class MyApp extends StatelessWidget {
             debugShowCheckedModeBanner: false,
             title: langProvider.translate('app_name'),
             theme: themeProvider.theme,
+            builder: (context, child) => WindowsTitleBarFrame(
+              child: child ?? const SizedBox.shrink(),
+            ),
             // HomePage 不再需要手动传递 pipeline
             // 它可以通过 Provider.of<SimpleDataProcessor>(context) 获取所需服务
             home: const HomePage(),

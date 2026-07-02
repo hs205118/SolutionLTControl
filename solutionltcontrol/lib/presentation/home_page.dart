@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
@@ -57,7 +59,8 @@ class _HomePageState extends State<HomePage> {
       keys.add(_TabKey.localCollection);
       navItems.add(
         BottomNavigationBarItem(
-          icon: const Icon(Icons.bluetooth_connected),
+          icon:
+              Icon(Platform.isWindows ? Icons.usb : Icons.bluetooth_connected),
           label: lang.translate('mb.local_connection'),
         ),
       );

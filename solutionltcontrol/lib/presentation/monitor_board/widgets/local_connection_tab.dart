@@ -20,7 +20,7 @@ import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/collection_shared_widgets.dart';
 import 'package:solutionltcontrol/presentation/report/widgets/monitor_board_report_widget.dart';
-import 'package:solutionltcontrol/presentation/scan/widgets/scan_bluetooth_widget.dart';
+import 'package:solutionltcontrol/presentation/scan/widgets/platform_scan_widget.dart';
 import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 import 'package:solutionltcontrol/services/communication/parsers/protocol_parser.dart';
@@ -2247,7 +2247,7 @@ class _LocalRelayConnectPage extends StatelessWidget {
           ),
         ],
       ),
-      body: ScanBluetoothWidget(
+      body: PlatformScanWidget(
         multi: multi,
         showConnectedDevices: true,
         managerUsage: CommManagerUsage.monitorBoardLocal,

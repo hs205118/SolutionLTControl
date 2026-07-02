@@ -983,6 +983,8 @@ abstract class ScanBaseWidgetState<T extends ScanBaseWidget> extends State<T> {
         return Icons.router;
       case DeviceType.bluetoothClient:
         return Icons.bluetooth;
+      case DeviceType.serial:
+        return Icons.usb;
       default:
         return Icons.device_unknown;
     }

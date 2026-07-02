@@ -5,7 +5,7 @@ enum DeviceType {
   mock,
   // socketServer, // 先跳过
   bluetoothClient,
+  serial,
   // bluetoothServer,
-  // serial,
   //unknown,
 }
