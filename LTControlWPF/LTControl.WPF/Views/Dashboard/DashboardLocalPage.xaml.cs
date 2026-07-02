@@ -12,8 +12,6 @@ namespace LTControl.Views.Dashboard;
 
 public partial class DashboardLocalPage : UserControl
 {
-    private const double LeftPaneNormalWidth = 340;
-
     private DashboardPanelModel? _model;
 
     public DashboardLocalPage()
@@ -100,7 +98,7 @@ public partial class DashboardLocalPage : UserControl
             return;
         }
 
-        colLeft.Width = new GridLength(LeftPaneNormalWidth);
+        colLeft.Width = new GridLength(1, GridUnitType.Star);
         colSplitter.Width = new GridLength(8);
         colRight.Width = new GridLength(1, GridUnitType.Star);
         leftPane.Visibility = Visibility.Visible;
