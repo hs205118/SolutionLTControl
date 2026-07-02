@@ -153,6 +153,7 @@ namespace LTBLL.Dashboard
           old.Config.BaudRate = config.BaudRate;
           old.Config.EnableDataSync = config.EnableDataSync;
           old.Config.LastConnectedAt = config.LastConnectedAt;
+          old.Config.SortOrder = config.SortOrder;
           old.EnableDataSync = config.EnableDataSync;
           old.RefreshConfigDisplay();
           old.ClearLiveDisplay();
@@ -179,7 +180,8 @@ namespace LTBLL.Dashboard
       {
         DisplayName = name,
         PortName = string.Empty,
-        BaudRate = 2400
+        BaudRate = 2400,
+        SortOrder = Devices.Count == 0 ? 0 : Devices.Min(d => d.Config.SortOrder) - 1
       };
       _deviceDb.SaveDevice(config);
 
@@ -187,6 +189,42 @@ namespace LTBLL.Dashboard
       Devices.Insert(0, item);
       SelectedDevice = item;
       return string.Empty;
+    }
+
+    public void MoveDeviceUp(string id)
+    {
+      var item = FindItem(id);
+      if (item == null)
+      {
+        return;
+      }
+
+      var index = Devices.IndexOf(item);
+      if (index <= 0)
+      {
+        return;
+      }
+
+      Devices.Move(index, index - 1);
+      PersistDeviceOrder();
+    }
+
+    public void MoveDeviceDown(string id)
+    {
+      var item = FindItem(id);
+      if (item == null)
+      {
+        return;
+      }
+
+      var index = Devices.IndexOf(item);
+      if (index < 0 || index >= Devices.Count - 1)
+      {
+        return;
+      }
+
+      Devices.Move(index, index + 1);
+      PersistDeviceOrder();
     }
 
     public string UpdateDevice(string id, string name)
@@ -517,7 +555,8 @@ namespace LTBLL.Dashboard
           EnableDataSync = true,
           ServerDeviceId = serverDevice.BusinessDeviceId,
           CreatedAt = DateTime.Now,
-          UpdatedAt = DateTime.Now
+          UpdatedAt = DateTime.Now,
+          SortOrder = Devices.Count == 0 ? 0 : Devices.Min(d => d.Config.SortOrder) - 1
         };
         _deviceDb.SaveDevice(config);
         Devices.Insert(0, new LocalDirectDeviceItemModel(config));
@@ -732,7 +771,17 @@ namespace LTBLL.Dashboard
       if (index > 0)
       {
         Devices.Move(index, 0);
+        PersistDeviceOrder();
       }
+    }
+
+    private void PersistDeviceOrder()
+    {
+      for (var i = 0; i < Devices.Count; i++)
+      {
+        Devices[i].Config.SortOrder = i;
+      }
+      _deviceDb.SaveDeviceSortOrders(Devices.Select(d => d.Config));
     }
 
     private static void RunOnUiThread(Action action)

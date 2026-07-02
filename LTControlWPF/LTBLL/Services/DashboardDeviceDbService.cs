@@ -72,6 +72,7 @@ namespace LTBLL.Services
         EnsureDeviceColumn(conn, "LastConnectedAt", "TEXT");
         // 修改时间：2026-05-28  修改原因：存储服务器分配的 business_device_id，支持数据同步
         EnsureDeviceColumn(conn, "ServerDeviceId", "TEXT");
+        EnsureDeviceColumn(conn, "SortOrder", "INTEGER NOT NULL DEFAULT 0");
 
         conn.Execute(@"
           CREATE TABLE IF NOT EXISTS DashboardMeta (
@@ -158,6 +159,7 @@ namespace LTBLL.Services
         var rows = conn.Query<DashboardDeviceRow>(@"
           SELECT * FROM DashboardDevice
           ORDER BY
+            SortOrder ASC,
             CASE WHEN LastConnectedAt IS NULL OR LastConnectedAt = '' THEN 1 ELSE 0 END,
             LastConnectedAt DESC,
             CreatedAt ASC").ToList();
@@ -181,9 +183,28 @@ namespace LTBLL.Services
         using var conn = OpenConnection();
         using var tx = conn.BeginTransaction();
         conn.Execute("DELETE FROM DashboardDevice", transaction: tx);
-        foreach (var device in devices.OrderBy(d => d.CreatedAt))
+        foreach (var device in devices.OrderBy(d => d.SortOrder).ThenBy(d => d.CreatedAt))
         {
           UpsertDeviceInternal(conn, device, tx);
+        }
+        tx.Commit();
+      }
+    }
+
+    public void SaveDeviceSortOrders(IEnumerable<LocalDirectDeviceConfig> devices)
+    {
+      lock (_lock)
+      {
+        using var conn = OpenConnection();
+        using var tx = conn.BeginTransaction();
+        foreach (var device in devices)
+        {
+          conn.Execute(@"
+            UPDATE DashboardDevice
+            SET SortOrder=@SortOrder
+            WHERE Id=@Id",
+              new { device.Id, device.SortOrder },
+              transaction: tx);
         }
         tx.Commit();
       }
@@ -252,9 +273,9 @@ namespace LTBLL.Services
     {
       conn.Execute(@"
         INSERT INTO DashboardDevice
-          (Id, DisplayName, PortName, BaudRate, EnableDataSync, CreatedAt, UpdatedAt, LastConnectedAt, ServerDeviceId)
+          (Id, DisplayName, PortName, BaudRate, EnableDataSync, CreatedAt, UpdatedAt, LastConnectedAt, ServerDeviceId, SortOrder)
         VALUES
-          (@Id, @DisplayName, @PortName, @BaudRate, @EnableDataSync, @CreatedAt, @UpdatedAt, @LastConnectedAt, @ServerDeviceId)
+          (@Id, @DisplayName, @PortName, @BaudRate, @EnableDataSync, @CreatedAt, @UpdatedAt, @LastConnectedAt, @ServerDeviceId, @SortOrder)
         ON CONFLICT(Id) DO UPDATE SET
           DisplayName=excluded.DisplayName,
           PortName=excluded.PortName,
@@ -262,7 +283,8 @@ namespace LTBLL.Services
           EnableDataSync=excluded.EnableDataSync,
           UpdatedAt=excluded.UpdatedAt,
           LastConnectedAt=excluded.LastConnectedAt,
-          ServerDeviceId=excluded.ServerDeviceId",
+          ServerDeviceId=excluded.ServerDeviceId,
+          SortOrder=excluded.SortOrder",
           new
           {
             config.Id,
@@ -273,7 +295,8 @@ namespace LTBLL.Services
             CreatedAt = config.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss"),
             UpdatedAt = config.UpdatedAt.ToString("yyyy-MM-dd HH:mm:ss"),
             LastConnectedAt = config.LastConnectedAt?.ToString("yyyy-MM-dd HH:mm:ss"),
-            config.ServerDeviceId
+            config.ServerDeviceId,
+            config.SortOrder
           },
           transaction: tx);
     }
@@ -292,7 +315,8 @@ namespace LTBLL.Services
         LastConnectedAt = string.IsNullOrWhiteSpace(row.LastConnectedAt)
             ? null
             : DateTime.TryParse(row.LastConnectedAt, out var lastConnected) ? lastConnected : null,
-        ServerDeviceId = string.IsNullOrWhiteSpace(row.ServerDeviceId) ? null : row.ServerDeviceId
+        ServerDeviceId = string.IsNullOrWhiteSpace(row.ServerDeviceId) ? null : row.ServerDeviceId,
+        SortOrder = row.SortOrder
       };
     }
 
@@ -314,6 +338,7 @@ namespace LTBLL.Services
       public string UpdatedAt { get; set; } = string.Empty;
       public string? LastConnectedAt { get; set; }
       public string? ServerDeviceId { get; set; }
+      public int SortOrder { get; set; }
     }
   }
 

@@ -82,6 +82,24 @@ public partial class DashboardDeviceCardView : UserControl
         HostPage?.RemoveDevice(Device);
     }
 
+    private void MoveUp_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (Device != null)
+        {
+            HostPage?.MoveDeviceUp(Device);
+        }
+    }
+
+    private void MoveDown_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (Device != null)
+        {
+            HostPage?.MoveDeviceDown(Device);
+        }
+    }
+
     private void More_Click(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
@@ -99,12 +117,4 @@ public partial class DashboardDeviceCardView : UserControl
         menu.IsOpen = true;
     }
 
-    private void Sync_Changed(object sender, RoutedEventArgs e)
-    {
-        e.Handled = true;
-        if (Device != null && sender is CheckBox cb)
-        {
-            HostPage?.SaveSync(Device, cb.IsChecked == true);
-        }
-    }
 }

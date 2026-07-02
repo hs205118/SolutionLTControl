@@ -1282,16 +1282,19 @@ def api_data_reset():
         Device, DeviceBinding, DeviceStreamMeta,
         RelayIngressRecord, DeviceShareInvitation, BillingOrder, ActivationCode,
     )
-    from models.measurement import MeasurementData
+    from models.measurement import MeasurementData, MonitorMeasurementSession
     from models.data import (
         DataCollectionRecord, DataCollectionPacket,
         RawDataCollectionRecord, RawDataCollectionPacket,
         DataInspectionRecord, DataInspectionPoint, DataInspectionPacket,
     )
-    from models.membership import MembershipRecord, ActivationCard, UserMembership
+    from models.membership import (
+        MembershipRecord, ActivationCard, UserMembership, DeviceMembership,
+    )
     from models.log import (
         ErrorLog, LoginLog, PageView, SyncLog,
         VerificationCode, CardActivationAttempt, PaymentNotifyEvent,
+        PaymentNotifyIpBlock,
     )
 
     detail = {}
@@ -1313,19 +1316,23 @@ def api_data_reset():
 
         # ── 2. 设备相关 ──────────────────────────────────────────────
         _delete_all(RelayIngressRecord, '中转上报记录')
+        _delete_all(MonitorMeasurementSession, '测量会话')
+        _delete_all(MembershipRecord, '会员激活记录')
+        _delete_all(UserMembership, '用户会员状态')
+        _delete_all(DeviceMembership, '设备会员状态')
+        _delete_all(ActivationCard, '激活卡')
+        _delete_all(ActivationCode, '激活码')
+        _delete_all(BillingOrder, '账单订单')
         _delete_all(DeviceShareInvitation, '设备共享邀请')
         _delete_all(DeviceStreamMeta, '设备流元数据')
         _delete_all(DeviceBinding, '设备绑定')
         _delete_all(Device, '设备')
 
         # ── 3. 会员 / 激活 / 账单 ────────────────────────────────────
-        _delete_all(UserMembership, '用户会员状态')
-        _delete_all(MembershipRecord, '会员激活记录')
-        _delete_all(ActivationCard, '激活卡')
-        _delete_all(ActivationCode, '激活码')
-        _delete_all(BillingOrder, '账单订单')
+        # 会员/激活/账单数据已在删除设备前清理，避免设备/用户外键约束导致重置失败。
 
         # ── 4. 日志 ──────────────────────────────────────────────────
+        _delete_all(PaymentNotifyIpBlock, '支付风控封禁记录')
         _delete_all(PaymentNotifyEvent, '支付回调事件')
         _delete_all(CardActivationAttempt, '卡密激活尝试记录')
         _delete_all(VerificationCode, '邮箱验证码')

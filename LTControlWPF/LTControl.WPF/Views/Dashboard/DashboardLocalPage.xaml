@@ -47,6 +47,23 @@
                         <ctrl:DashboardPaneToolButton DockPanel.Dock="Right"
                                                     ToolTipText="放大设备区域"
                                                     Click="MaxLeft_Click"/>
+                        <Button x:Name="btnToggleDeviceList"
+                                DockPanel.Dock="Right"
+                                Width="28"
+                                Height="28"
+                                Margin="0,0,6,0"
+                                Padding="0"
+                                ToolTip="收缩配置列表"
+                                Click="ToggleDeviceList_Click"
+                                Style="{StaticResource IconButton}">
+                            <TextBlock x:Name="txtToggleDeviceListIcon"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       Text="&#xE70D;"
+                                       FontSize="12"
+                                       Foreground="{StaticResource PrimaryBrush}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"/>
+                        </Button>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE772;" FontSize="16"
                                        Foreground="{StaticResource PrimaryBrush}" Margin="0,0,6,0"/>
