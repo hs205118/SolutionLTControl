@@ -1002,9 +1002,9 @@ namespace LTControl.Views.Dashboard
             }
             finally
             {
-                if (sender is Button btn)
+                if (sender is Button btnTemp)
                 {
-                    btn.IsEnabled = true;
+                    btnTemp.IsEnabled = true;
                 }
             }
         }

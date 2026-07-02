@@ -18,3 +18,7 @@ LTControlWPF/LTBLL/bin/*
 LTControlWPF/LTBLL/obj/*
 LTControlWPF/LTCore/bin/*
 LTControlWPF/LTCore/obj/*
+ComTest/.vs/*
+ComTest/ComTest/bin/*
+ComTest/ComTest/obj/*
+ComTest/packages/*
