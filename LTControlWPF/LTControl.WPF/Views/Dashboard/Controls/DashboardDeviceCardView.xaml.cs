@@ -100,6 +100,15 @@ public partial class DashboardDeviceCardView : UserControl
         }
     }
 
+    private void ToggleCollapse_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (Device != null)
+        {
+            Device.IsCollapsed = !Device.IsCollapsed;
+        }
+    }
+
     private void More_Click(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
