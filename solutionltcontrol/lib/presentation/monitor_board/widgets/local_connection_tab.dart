@@ -2338,12 +2338,18 @@ class _LocalRelayConfigCard extends StatelessWidget {
     final online = manager?.status == CommStatus.connected;
     final parsedDeviceName =
         _localConfigParsedDeviceName(context, config, manager);
+    final parsedData = _localConfigParsedData(config);
+    final latestData = parsedData.isEmpty ? null : parsedData.last;
     return MonitorBoardDataCard(
       id: 'local_${config.id}',
       title: config.name,
       subtitle: parsedDeviceName.isEmpty ? null : parsedDeviceName,
       online: online,
-      data: _localConfigParsedData(config),
+      receiving: config.localReceiving,
+      realtimeValueText: config.lastValue,
+      realtimeValue: latestData?.dValue,
+      realtimeDeviceCode: latestData?.mtypeCode,
+      data: parsedData,
       stats: _localConfigStats(config),
       loadHistory: () async => _localConfigParsedData(config),
       onTap: onTap,

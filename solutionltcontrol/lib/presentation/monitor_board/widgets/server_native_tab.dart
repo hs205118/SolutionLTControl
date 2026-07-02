@@ -770,6 +770,8 @@ class _DeviceCard extends StatelessWidget {
     final configName = _serverDeviceConfigTitle(device);
     final deviceName = _serverDeviceObservedName(device);
     final deviceId = _serverDeviceFooterId(device);
+    final realtimeValueText = _valueText(device['ShowValue']);
+    final realtimeValue = _safeDouble(device['ShowValue']);
     return MonitorBoardDataCard(
       key: ValueKey(_serverDeviceCardIdentity(device)),
       id: 'server_${device['DeviceId']}',
@@ -777,6 +779,10 @@ class _DeviceCard extends StatelessWidget {
       subtitle:
           '${lang.translate('mb_server.device_name')}: ${deviceName.isNotEmpty ? deviceName : '-'}  ${lang.translate('mb_server.recent')}: ${_formatDateTimeText(device['LastDataTime'])}',
       online: online,
+      receiving: measurementStatus == 'running',
+      realtimeValueText: realtimeValueText == '-' ? null : realtimeValueText,
+      realtimeValue: realtimeValue,
+      realtimeDeviceCode: _safeInt(device['DeviceCode']),
       data: const [],
       onTap: onTap,
       loadHistory: () => _serverDeviceSelectedSessionData(api, device),

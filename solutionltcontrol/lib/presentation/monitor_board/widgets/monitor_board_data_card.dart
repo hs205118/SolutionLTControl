@@ -3,9 +3,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/config_storage_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'package:solutionltcontrol/presentation/collection/device_monitor_view_model.dart';
+import 'package:solutionltcontrol/presentation/collection/utils/display_utils.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/chart_widget.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/data_table_widget.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/realtime_data_widget.dart';
@@ -43,6 +45,10 @@ class MonitorBoardDataCard extends StatefulWidget {
   final Future<List<ParsedData>> Function()? loadHistory;
   final Object? historyVersion;
   final bool showChart;
+  final bool receiving;
+  final String? realtimeValueText;
+  final double? realtimeValue;
+  final int? realtimeDeviceCode;
 
   const MonitorBoardDataCard({
     super.key,
@@ -61,6 +67,10 @@ class MonitorBoardDataCard extends StatefulWidget {
     this.loadHistory,
     this.historyVersion,
     this.showChart = true,
+    this.receiving = false,
+    this.realtimeValueText,
+    this.realtimeValue,
+    this.realtimeDeviceCode,
   });
 
   @override
@@ -179,6 +189,14 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
     final lang = context.watch<DownloadLanguageProvider>();
     final data = _displayData;
     final group = _buildGroup(data);
+    final latestData = data.isEmpty ? null : data.last;
+    final realtimeText =
+        widget.realtimeValueText ?? _formatRealtimeText(latestData);
+    final realtimeColor = _resolveRealtimeColor(context, scheme, latestData);
+    final showCollapsedRealtime = _collapsed &&
+        widget.receiving &&
+        realtimeText != null &&
+        realtimeText.trim().isNotEmpty;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -237,6 +255,15 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
+                          ),
+                        ],
+                        if (showCollapsedRealtime) ...[
+                          const SizedBox(height: 8),
+                          _CollapsedRealtimeValue(
+                            valueText: realtimeText,
+                            color: realtimeColor,
+                            label:
+                                lang.translate('chart_detail.realtime_value'),
                           ),
                         ],
                       ],
@@ -361,6 +388,32 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
     );
   }
 
+  String? _formatRealtimeText(ParsedData? data) {
+    if (data == null) return null;
+    final valueText = data.strValue.trim().isNotEmpty
+        ? data.strValue.trim()
+        : data.dValue.toStringAsFixed(data.nDecimalPlaces.clamp(0, 6).toInt());
+    final unit = data.unitName.trim();
+    return unit.isEmpty ? valueText : '$valueText $unit';
+  }
+
+  Color _resolveRealtimeColor(
+    BuildContext context,
+    ColorScheme scheme,
+    ParsedData? latestData,
+  ) {
+    final value = widget.realtimeValue ?? latestData?.dValue;
+    final deviceCode = widget.realtimeDeviceCode ?? latestData?.mtypeCode;
+    if (value == null || deviceCode == null) return scheme.onSurface;
+    try {
+      final alarmConfig =
+          context.watch<ConfigStorageProvider>().getAlarmConfig(deviceCode);
+      return getAlarmColor(value, alarmConfig, scheme);
+    } catch (_) {
+      return scheme.onSurface;
+    }
+  }
+
   Widget _buildChartToggle(BuildContext context, bool hasData) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -401,6 +454,86 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _CollapsedRealtimeValue extends StatelessWidget {
+  final String valueText;
+  final Color color;
+  final String label;
+
+  const _CollapsedRealtimeValue({
+    required this.valueText,
+    required this.color,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 360;
+        final labelText =
+            label == 'chart_detail.realtime_value' ? '实时值' : label;
+        final valueStyle =
+            (compact ? theme.textTheme.bodyMedium : theme.textTheme.titleSmall)
+                ?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w800,
+          fontSize: compact ? 13 : 16,
+        );
+        return Tooltip(
+          message: '$labelText: $valueText',
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: color.withValues(alpha: 0.22)),
+              ),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 8 : 10,
+                  vertical: compact ? 4 : 5,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.show_chart,
+                      size: compact ? 14 : 16,
+                      color: color,
+                    ),
+                    if (!compact) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        '$labelText ',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ] else
+                      const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        valueText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: valueStyle,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
