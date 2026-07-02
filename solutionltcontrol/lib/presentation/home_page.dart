@@ -1,16 +1,17 @@
 import 'dart:io';
 
-import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/presentation/collection/lite_collection_page.dart';
+import 'package:solutionltcontrol/presentation/common/windows_title_bar.dart';
 import 'package:solutionltcontrol/presentation/monitor_board/widgets/local_connection_tab.dart';
 import 'package:solutionltcontrol/presentation/monitor_board/widgets/server_native_tab.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
+import '../config/download_language_provider.dart';
 import '../config/user_config_provider.dart';
 import 'inspection/inspection_page.dart';
-import '../config/download_language_provider.dart';
 import 'profile/profile_page.dart';
 import 'report/report_page.dart';
 
@@ -30,6 +31,20 @@ enum _TabKey {
   profile,
 }
 
+class _HomeNavEntry {
+  final _TabKey key;
+  final Widget page;
+  final IconData icon;
+  final String label;
+
+  const _HomeNavEntry({
+    required this.key,
+    required this.page,
+    required this.icon,
+    required this.label,
+  });
+}
+
 class _HomePageState extends State<HomePage> {
   _TabKey _selectedTab = _TabKey.remoteCollection;
 
@@ -40,114 +55,135 @@ class _HomePageState extends State<HomePage> {
   }
 
   @override
+  void dispose() {
+    if (Platform.isWindows) {
+      WindowsTitleBarMenuRegistry.clear();
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final lang = context.watch<DownloadLanguageProvider>();
     final multiManager = context.read<MultiCommManager>();
     final appConfig = context.watch<UserConfigProvider>();
     final user = context.watch<UserProvider>();
+    final isWindows = Platform.isWindows;
     final topSafeInset = MediaQuery.viewPaddingOf(context).top;
-    final topContentGap = topSafeInset > 0 ? 8.0 : 0.0;
+    final topContentGap = !isWindows && topSafeInset > 0 ? 8.0 : 0.0;
 
-    // 动态组装页面与底部导航项
-    final List<Widget> pages = [];
-    final List<BottomNavigationBarItem> navItems = [];
-    final List<_TabKey> keys = [];
+    final entries = <_HomeNavEntry>[];
 
-    // 1) 本地采集（原数据看板-本地连接）
     if (appConfig.getShowLocalMonitorFeatures()) {
-      pages.add(LocalConnectionMonitorTab(multi: multiManager));
-      keys.add(_TabKey.localCollection);
-      navItems.add(
-        BottomNavigationBarItem(
-          icon:
-              Icon(Platform.isWindows ? Icons.usb : Icons.bluetooth_connected),
+      entries.add(
+        _HomeNavEntry(
+          key: _TabKey.localCollection,
+          page: LocalConnectionMonitorTab(multi: multiManager),
+          icon: isWindows ? Icons.usb : Icons.bluetooth_connected,
           label: lang.translate('mb.local_connection'),
         ),
       );
     }
 
-    // 2) 远程采集（原数据看板-服务端连接）
     if (appConfig.getShowServerMonitorFeatures()) {
-      pages.add(_RemoteCollectionPage(user: user, config: appConfig));
-      keys.add(_TabKey.remoteCollection);
-      navItems.add(
-        BottomNavigationBarItem(
-          icon: const Icon(Icons.cloud_sync),
+      entries.add(
+        _HomeNavEntry(
+          key: _TabKey.remoteCollection,
+          page: _RemoteCollectionPage(user: user, config: appConfig),
+          icon: Icons.cloud_sync,
           label: lang.translate('mb.server_connection'),
         ),
       );
     }
 
-    // 3) 精简采集
     if (appConfig.getUseLiteMode()) {
-      pages.add(LiteCollectionPage(multi: multiManager));
-      keys.add(_TabKey.liteCollection);
-      navItems.add(
-        BottomNavigationBarItem(
-          icon: const Icon(Icons.speed),
+      entries.add(
+        _HomeNavEntry(
+          key: _TabKey.liteCollection,
+          page: LiteCollectionPage(multi: multiManager),
+          icon: Icons.speed,
           label: lang.translate('lite_collection'),
         ),
       );
     }
 
-    // 4) 巡检（仅在登录且启用巡检时展示）
     if (appConfig.getShowDataInspectionFeatures()) {
-      pages.add(InspectionPage(multi: multiManager));
-      keys.add(_TabKey.inspection);
-      navItems.add(
-        BottomNavigationBarItem(
-          icon: const Icon(Icons.assignment_turned_in),
+      entries.add(
+        _HomeNavEntry(
+          key: _TabKey.inspection,
+          page: InspectionPage(multi: multiManager),
+          icon: Icons.assignment_turned_in,
           label: lang.translate('inspection'),
         ),
       );
     }
 
-    // 5) 报表
-    final bool showReport = appConfig.getShowReportFeatures();
-    if (showReport) {
-      pages.add(ReportPage(multi: multiManager));
-      keys.add(_TabKey.report);
-      navItems.add(
-        BottomNavigationBarItem(
-          icon: const Icon(Icons.insert_chart),
+    if (appConfig.getShowReportFeatures()) {
+      entries.add(
+        _HomeNavEntry(
+          key: _TabKey.report,
+          page: ReportPage(multi: multiManager),
+          icon: Icons.insert_chart,
           label: lang.translate('report'),
         ),
       );
     }
 
-    // 6) 我的
-    pages.add(Center(child: ProfilePage(multi: multiManager)));
-    keys.add(_TabKey.profile);
-    navItems.add(
-      BottomNavigationBarItem(
-        icon: const Icon(Icons.account_circle),
+    entries.add(
+      _HomeNavEntry(
+        key: _TabKey.profile,
+        page: Center(child: ProfilePage(multi: multiManager)),
+        icon: Icons.account_circle,
         label: lang.translate('profile'),
       ),
     );
 
-    // 若页面数量因隐藏而减少，防止索引越界
-    final int idx = keys.indexOf(_selectedTab);
-    final int currentIndex = idx >= 0 ? idx : 0;
+    final keys = entries.map((entry) => entry.key).toList(growable: false);
+    final pages = entries.map((entry) => entry.page).toList(growable: false);
+    final idx = keys.indexOf(_selectedTab);
+    final currentIndex = idx >= 0 ? idx : 0;
+    final currentKey = keys[currentIndex];
+
+    if (isWindows) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        WindowsTitleBarMenuRegistry.show(
+          WindowsTitleBarMenuData(
+            title: lang.translate('app_name'),
+            tabs: [
+              for (final entry in entries)
+                WindowsTitleBarTabItem(
+                  icon: entry.icon,
+                  label: entry.label,
+                  selected: entry.key == currentKey,
+                  onTap: () => _onItemTappedKey(entry.key),
+                ),
+            ],
+          ),
+        );
+      });
+    }
 
     return Scaffold(
       body: SafeArea(
-        top: true,
+        top: !isWindows,
         bottom: false,
         child: Padding(
           padding: EdgeInsets.only(top: topContentGap),
           child: Column(
             children: [
-              Divider(
-                height: 1,
-                thickness: 1,
-                color: Theme.of(context)
-                    .colorScheme
-                    .outline
-                    .withValues(alpha: 0.16),
-              ),
+              if (!isWindows)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .outline
+                      .withValues(alpha: 0.16),
+                ),
               Expanded(
                 child: IndexedStack(
-                  index: currentIndex, // 只切换显示，不销毁
+                  index: currentIndex,
                   children: pages,
                 ),
               ),
@@ -155,14 +191,20 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ),
-      bottomNavigationBar: navItems.length >= 2
+      bottomNavigationBar: !isWindows && entries.length >= 2
           ? BottomNavigationBar(
               currentIndex: currentIndex,
               type: BottomNavigationBarType.fixed,
               selectedItemColor: Colors.blue,
               unselectedItemColor: Colors.grey,
               onTap: (i) => _onItemTappedKey(keys[i]),
-              items: navItems,
+              items: [
+                for (final entry in entries)
+                  BottomNavigationBarItem(
+                    icon: Icon(entry.icon),
+                    label: entry.label,
+                  ),
+              ],
             )
           : null,
     );
