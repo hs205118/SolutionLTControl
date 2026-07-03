@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/core/utils/global_keys.dart';
 import 'package:solutionltcontrol/presentation/collection/lite_collection_page.dart';
 import 'package:solutionltcontrol/presentation/common/windows_title_bar.dart';
 import 'package:solutionltcontrol/presentation/monitor_board/widgets/local_connection_tab.dart';
@@ -50,7 +51,7 @@ class _HomePageState extends State<HomePage> {
 
   void _onItemTappedKey(_TabKey key) {
     if (Platform.isWindows) {
-      Navigator.of(context, rootNavigator: true).popUntil((route) {
+      appNavigatorKey.currentState?.popUntil((route) {
         return route.isFirst;
       });
     }
