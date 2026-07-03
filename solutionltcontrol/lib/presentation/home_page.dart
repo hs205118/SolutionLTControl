@@ -49,6 +49,13 @@ class _HomePageState extends State<HomePage> {
   _TabKey _selectedTab = _TabKey.remoteCollection;
 
   void _onItemTappedKey(_TabKey key) {
+    if (Platform.isWindows) {
+      Navigator.of(context, rootNavigator: true).popUntil((route) {
+        return route.isFirst;
+      });
+    }
+
+    if (!mounted) return;
     setState(() {
       _selectedTab = key;
     });
