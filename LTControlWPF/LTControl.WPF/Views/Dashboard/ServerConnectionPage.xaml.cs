@@ -856,7 +856,42 @@ namespace LTControl.Views.Dashboard
                 grid.Columns.Add(new DataGridTextColumn { Header = "开始时间", Binding = new System.Windows.Data.Binding("StartedAt"), Width = new DataGridLength(1.6, DataGridLengthUnitType.Star) });
                 grid.Columns.Add(new DataGridTextColumn { Header = "结束时间", Binding = new System.Windows.Data.Binding("EndedAt"), Width = new DataGridLength(1.6, DataGridLengthUnitType.Star) });
                 grid.Columns.Add(new DataGridTextColumn { Header = "采集数", Binding = new System.Windows.Data.Binding("PacketCount"), Width = new DataGridLength(80) });
-                window.Content = grid;
+                var root = new DockPanel();
+                var actions = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    Margin = new Thickness(12, 0, 12, 12)
+                };
+                var saveBtn = new Button { Content = "保存CSV", Width = 96, Height = 30 };
+                saveBtn.Click += async (_, _) =>
+                {
+                    if (grid.SelectedItem is not MonitorBoardApiService.MonitorMeasurementSessionItem report)
+                    {
+                        Message.Show("请先选择一条报告");
+                        return;
+                    }
+                    try
+                    {
+                        await ReportSaveHelper.SaveMonitorReportCsvAsync(
+                            window,
+                            _api,
+                            serverUrl,
+                            token,
+                            device.DeviceId,
+                            report.SessionId,
+                            report.ReportName ?? device.Name);
+                    }
+                    catch (Exception ex)
+                    {
+                        Message.Show($"保存CSV失败: {ex.Message}");
+                    }
+                };
+                actions.Children.Add(saveBtn);
+                DockPanel.SetDock(actions, Dock.Bottom);
+                root.Children.Add(actions);
+                root.Children.Add(grid);
+                window.Content = root;
                 window.ShowDialog();
             }
             catch (Exception ex)

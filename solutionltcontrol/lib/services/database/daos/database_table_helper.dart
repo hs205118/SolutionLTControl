@@ -36,7 +36,7 @@ mixin DatabaseTableHelper {
     try {
       final db = await openDatabase(
         path,
-        version: 8,
+        version: 9,
         onCreate: _createTables,
         onUpgrade: _onUpgrade,
       );
@@ -256,7 +256,8 @@ mixin DatabaseTableHelper {
         serverActivated INTEGER DEFAULT 0,
         measurementStatus TEXT DEFAULT 'idle',
         activeReportId TEXT,
-        activeStartedAt TEXT
+        activeStartedAt TEXT,
+        userCode TEXT
       )
     ''');
 
@@ -479,6 +480,10 @@ mixin DatabaseTableHelper {
       CREATE INDEX IF NOT EXISTS idx_monitor_local_report_sync
       ON MonitorBoardLocalRelayReport(syncStatus)
     ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_monitor_local_config_user
+      ON MonitorBoardLocalRelayConfig(userCode)
+    ''');
   }
 
   Future<void> _addColumnIfNotExists(
@@ -637,6 +642,20 @@ mixin DatabaseTableHelper {
       );
     }
 
+    if (oldVersion < 9) {
+      Log.i('[Database] 鎵ц v8 -> v9 鏈湴鐪嬫澘閰嶇疆鐢ㄦ埛闅旂瀛楁鍗囩骇');
+      await _addColumnIfNotExists(
+        db,
+        'MonitorBoardLocalRelayConfig',
+        'userCode',
+        'TEXT',
+      );
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_monitor_local_config_user
+        ON MonitorBoardLocalRelayConfig(userCode)
+      ''');
+    }
+
     if (oldVersion < 5) {
       Log.i('[Database] 执行 v4 -> v5 数据看板测量报告升级逻辑');
       await db.execute("""
@@ -745,7 +764,8 @@ mixin DatabaseTableHelper {
           'userCode': userCode,
           'updateDateTime': DateTime.now().toIso8601String(),
         },
-        where: 'userCode IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
+        where:
+            "(userCode IS NULL OR userCode = '') AND (isDeleted IS NULL OR isDeleted = 0)",
       );
       totalTransferred += collectionCount;
 
@@ -756,7 +776,8 @@ mixin DatabaseTableHelper {
           'userCode': userCode,
           'updateDateTime': DateTime.now().toIso8601String(),
         },
-        where: 'userCode IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
+        where:
+            "(userCode IS NULL OR userCode = '') AND (isDeleted IS NULL OR isDeleted = 0)",
       );
       totalTransferred += rawCollectionCount;
 
@@ -767,9 +788,27 @@ mixin DatabaseTableHelper {
           'userCode': userCode,
           'updateDateTime': DateTime.now().toIso8601String(),
         },
-        where: 'userCode IS NULL AND (isDeleted IS NULL OR isDeleted = 0)',
+        where:
+            "(userCode IS NULL OR userCode = '') AND (isDeleted IS NULL OR isDeleted = 0)",
       );
       totalTransferred += inspectionCount;
+
+      final deletedCount = await txn.update(
+        'DataDeletedRecord',
+        {
+          'userCode': userCode,
+          'updateDateTime': DateTime.now().toIso8601String(),
+        },
+        where: "userCode IS NULL OR userCode = ''",
+      );
+      totalTransferred += deletedCount;
+
+      final localRelayCount = await txn.update(
+        'MonitorBoardLocalRelayConfig',
+        {'userCode': userCode},
+        where: "userCode IS NULL OR userCode = ''",
+      );
+      totalTransferred += localRelayCount;
     });
 
     debugPrint('已将 $totalTransferred 条匿名记录转移到用户: $userCode');

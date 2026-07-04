@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:solutionltcontrol/config/app_config.dart';
@@ -67,6 +68,34 @@ class MonitorBoardApi {
       'start': start,
       'end': end,
     });
+  }
+
+  Future<Uint8List> exportBytes(
+    int deviceId, {
+    int? sessionId,
+    String? start,
+    String? end,
+  }) async {
+    final uri =
+        exportUri(deviceId, sessionId: sessionId, start: start, end: end);
+    try {
+      final response = await http
+          .get(uri, headers: _headers)
+          .timeout(const Duration(seconds: 30));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final text = utf8.decode(response.bodyBytes, allowMalformed: true);
+        Log.e(
+          'MonitorBoardApi export failed: GET $uri, HTTP ${response.statusCode}, body=${_bodySummary(text)}',
+          error: Exception('HTTP ${response.statusCode}'),
+        );
+        throw Exception('HTTP ${response.statusCode}');
+      }
+      return response.bodyBytes;
+    } catch (e, stackTrace) {
+      Log.e('MonitorBoardApi export $uri failed',
+          error: e, stackTrace: stackTrace);
+      rethrow;
+    }
   }
 
   Future<String> activate(String businessDeviceId,

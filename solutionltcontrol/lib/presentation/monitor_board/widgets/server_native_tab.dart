@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
@@ -14,6 +17,58 @@ import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'monitor_board_data_card.dart';
+
+Future<void> _saveMonitorBoardExportCsv({
+  required BuildContext context,
+  required MonitorBoardApi api,
+  required int deviceId,
+  int? sessionId,
+  required String suggestedName,
+}) async {
+  final lang = context.read<DownloadLanguageProvider>();
+  final fileName = _csvFileName(suggestedName);
+  try {
+    final Uint8List bytes = await api.exportBytes(
+      deviceId,
+      sessionId: sessionId,
+    );
+    String? outputFile = await FilePicker.platform.saveFile(
+      dialogTitle: lang.translate('common.save'),
+      fileName: fileName,
+      type: FileType.custom,
+      allowedExtensions: ['csv'],
+      bytes: bytes,
+    );
+    if (outputFile == null) return;
+    if (!Platform.isAndroid && !Platform.isIOS) {
+      if (!outputFile.toLowerCase().endsWith('.csv')) {
+        outputFile = '$outputFile.csv';
+      }
+      await File(outputFile).writeAsBytes(bytes);
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(lang.translate('report.export_success'))),
+    );
+  } catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${lang.translate('report.export_failed_prefix')}: $e'),
+      ),
+    );
+  }
+}
+
+String _csvFileName(String suggestedName) {
+  final normalized =
+      suggestedName.trim().isEmpty ? 'monitor_report' : suggestedName;
+  final safeName = normalized.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+  final baseName = safeName.toLowerCase().endsWith('.csv')
+      ? safeName.substring(0, safeName.length - 4)
+      : safeName;
+  return '${baseName}_${DateTime.now().millisecondsSinceEpoch}.csv';
+}
 
 class ServerNativeMonitorTab extends StatefulWidget {
   const ServerNativeMonitorTab({super.key});
@@ -1055,6 +1110,20 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  Future<void> _saveReport(Map<String, dynamic> report) async {
+    final lang = context.read<DownloadLanguageProvider>();
+    final sessionId = (report['SessionId'] as num?)?.toInt();
+    if (sessionId == null) return;
+    await _saveMonitorBoardExportCsv(
+      context: context,
+      api: widget.api,
+      deviceId: _deviceId,
+      sessionId: sessionId,
+      suggestedName: report['ReportName']?.toString() ??
+          lang.translate('mb_server.measurement_report'),
+    );
+  }
+
   Future<void> _renameReport(Map<String, dynamic> report) async {
     final lang = context.read<DownloadLanguageProvider>();
     final sessionId = (report['SessionId'] as num?)?.toInt();
@@ -1190,6 +1259,7 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
                       onSelected: (value) {
                         if (value == 'open') _openReport(report);
                         if (value == 'export') _exportReport(report);
+                        if (value == 'save') _saveReport(report);
                         if (value == 'edit') _renameReport(report);
                         if (value == 'delete') _deleteReport(report);
                       },
@@ -1201,6 +1271,10 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
                         PopupMenuItem(
                           value: 'export',
                           child: Text(lang.translate('common.export')),
+                        ),
+                        PopupMenuItem(
+                          value: 'save',
+                          child: Text(lang.translate('common.save')),
                         ),
                         PopupMenuItem(
                           value: 'edit',
@@ -1445,6 +1519,20 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
     };
   }
 
+  Future<void> _saveReport() async {
+    final lang = context.read<DownloadLanguageProvider>();
+    final report =
+        (_detail?['Report'] as Map?)?.cast<String, dynamic>() ?? widget.report;
+    await _saveMonitorBoardExportCsv(
+      context: context,
+      api: widget.api,
+      deviceId: widget.deviceId,
+      sessionId: _sessionId,
+      suggestedName: report['ReportName']?.toString() ??
+          lang.translate('mb_server.measurement_report'),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final lang = context.watch<DownloadLanguageProvider>();
@@ -1469,6 +1557,11 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
                 mode: LaunchMode.externalApplication,
               ),
               icon: const Icon(Icons.download),
+            ),
+          if (widget.saved)
+            IconButton(
+              onPressed: _saveReport,
+              icon: const Icon(Icons.save_alt),
             ),
           IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
         ],
@@ -1762,6 +1855,17 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     }
   }
 
+  Future<void> _save() async {
+    final lang = context.read<DownloadLanguageProvider>();
+    await _saveMonitorBoardExportCsv(
+      context: context,
+      api: widget.api,
+      deviceId: _deviceId,
+      suggestedName: _device['Name']?.toString() ??
+          lang.translate('mb_server.device_detail'),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final lang = context.read<DownloadLanguageProvider>();
@@ -1773,6 +1877,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
           IconButton(
               onPressed: _reloadHistory, icon: const Icon(Icons.refresh)),
           IconButton(onPressed: _export, icon: const Icon(Icons.download)),
+          IconButton(onPressed: _save, icon: const Icon(Icons.save_alt)),
         ],
       ),
       body: RefreshIndicator(

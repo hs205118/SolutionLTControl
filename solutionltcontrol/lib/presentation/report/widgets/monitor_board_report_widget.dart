@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:path_provider/path_provider.dart';
@@ -152,7 +154,11 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
               'name': widget.localConfigName ?? localRelayName,
             }
           ]
-        : await _database.getMonitorBoardLocalRelayConfigs();
+        : await _database.getMonitorBoardLocalRelayConfigs(
+            userCode: context.read<UserProvider>().isLoggedIn
+                ? context.read<UserProvider>().userCode
+                : null,
+          );
     final names = {
       for (final row in configs)
         row['id']?.toString() ?? '': row['name']?.toString() ?? localRelayName
@@ -434,6 +440,10 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
     await _exportItems([item]);
   }
 
+  Future<void> _saveItem(_BoardReportItem item) async {
+    await _saveItems([item]);
+  }
+
   Future<void> _exportSelected() async {
     final lang = context.read<DownloadLanguageProvider>();
     final items = _selectedItems.isEmpty ? _items : _selectedItems;
@@ -446,8 +456,67 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
     await _exportItems(items);
   }
 
+  Future<void> _saveSelected() async {
+    final lang = context.read<DownloadLanguageProvider>();
+    final items = _selectedItems.isEmpty ? _items : _selectedItems;
+    if (items.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(lang.translate('report.no_data_to_export'))),
+      );
+      return;
+    }
+    await _saveItems(items);
+  }
+
   Future<void> _exportItems(List<_BoardReportItem> items) async {
     final lang = context.read<DownloadLanguageProvider>();
+    final content = await _buildExportContent(items, lang);
+
+    final directory = await getApplicationDocumentsDirectory();
+    final path =
+        '${directory.path}/monitor_board_reports_${DateTime.now().millisecondsSinceEpoch}.txt';
+    final file = File(path);
+    await file.writeAsString(content, flush: true);
+    if (!mounted) return;
+    await ShareUtils.shareXFiles(
+      context,
+      [XFile(path)],
+      subject: lang.translate('mb_server.measurement_reports'),
+      text: lang
+          .translate('report.export_count_message')
+          .replaceAll('{count}', '${items.length}'),
+    );
+  }
+
+  Future<void> _saveItems(List<_BoardReportItem> items) async {
+    final lang = context.read<DownloadLanguageProvider>();
+    final content = await _buildExportContent(items, lang);
+    final data = Uint8List.fromList(utf8.encode(content));
+    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    String? outputFile = await FilePicker.platform.saveFile(
+      dialogTitle: lang.translate('common.save'),
+      fileName: 'monitor_board_reports_$timestamp.txt',
+      type: FileType.custom,
+      allowedExtensions: ['txt'],
+      bytes: data,
+    );
+    if (outputFile == null) return;
+    if (!Platform.isAndroid && !Platform.isIOS) {
+      if (!outputFile.toLowerCase().endsWith('.txt')) {
+        outputFile = '$outputFile.txt';
+      }
+      await File(outputFile).writeAsBytes(data, flush: true);
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(lang.translate('report.export_success'))),
+    );
+  }
+
+  Future<String> _buildExportContent(
+    List<_BoardReportItem> items,
+    DownloadLanguageProvider lang,
+  ) async {
     final buffer = StringBuffer();
     for (final item in items) {
       buffer.writeln('========================================');
@@ -491,21 +560,7 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
       }
       buffer.writeln();
     }
-
-    final directory = await getApplicationDocumentsDirectory();
-    final path =
-        '${directory.path}/monitor_board_reports_${DateTime.now().millisecondsSinceEpoch}.txt';
-    final file = File(path);
-    await file.writeAsString(buffer.toString(), flush: true);
-    if (!mounted) return;
-    await ShareUtils.shareXFiles(
-      context,
-      [XFile(path)],
-      subject: lang.translate('mb_server.measurement_reports'),
-      text: lang
-          .translate('report.export_count_message')
-          .replaceAll('{count}', '${items.length}'),
-    );
+    return buffer.toString();
   }
 
   String _sourceLabel(
@@ -705,6 +760,11 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
                         label: Text(lang.translate('report.export')),
                       ),
                       OutlinedButton.icon(
+                        onPressed: _saveSelected,
+                        icon: const Icon(Icons.save_alt, size: 18),
+                        label: Text(lang.translate('common.save')),
+                      ),
+                      OutlinedButton.icon(
                         onPressed: _deleteSelected,
                         icon: const Icon(Icons.delete, size: 18),
                         label: Text(lang.translate('report.delete')),
@@ -750,6 +810,7 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
             if (value == 'open') _openItem(item);
             if (value == 'edit') _renameItem(item);
             if (value == 'share') _shareItem(item);
+            if (value == 'save') _saveItem(item);
             if (value == 'delete') _deleteItem(item);
           },
           itemBuilder: (context) => [
@@ -780,6 +841,16 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
                   const Icon(Icons.share, size: 18),
                   const SizedBox(width: 8),
                   Text(lang.translate('common.share')),
+                ],
+              ),
+            ),
+            PopupMenuItem(
+              value: 'save',
+              child: Row(
+                children: [
+                  const Icon(Icons.save_alt, size: 18),
+                  const SizedBox(width: 8),
+                  Text(lang.translate('common.save')),
                 ],
               ),
             ),

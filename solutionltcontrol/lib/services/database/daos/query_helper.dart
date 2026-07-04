@@ -34,12 +34,12 @@ mixin QueryBuilderMixin {
     } else {
       if (userCode == null || userCode.isEmpty) {
         return QueryCondition(
-          where: 'userCode IS NULL',
+          where: "(userCode IS NULL OR userCode = '')",
           args: [],
         );
       } else {
         return QueryCondition(
-          where: '(userCode = ? OR userCode IS NULL  OR userCode IS \'\')',
+          where: 'userCode = ?',
           args: [userCode],
         );
       }

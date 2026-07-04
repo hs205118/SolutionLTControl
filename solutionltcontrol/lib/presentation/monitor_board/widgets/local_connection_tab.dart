@@ -54,6 +54,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
 
   MonitorBoardApi get _api => MonitorBoardApi(GetIt.I<UserProvider>());
   AppDatabase get _database => GetIt.I<AppDatabase>();
+  String? get _currentUserCode {
+    final user = context.read<UserProvider>();
+    final code = user.isLoggedIn ? user.userCode?.trim() : null;
+    return code?.isEmpty == true ? null : code;
+  }
 
   @override
   void initState() {
@@ -445,10 +450,15 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       final configProvider = context.read<DownloadConfigProvider>();
       final globalSyncEnabled =
           await context.read<UserConfigProvider>().getSyncData();
-      final rows = await _database.getMonitorBoardLocalRelayConfigs();
+      final rows = await _database.getMonitorBoardLocalRelayConfigs(
+        userCode: _currentUserCode,
+      );
       final configs = <_LocalRelayConfig>[];
       for (final row in rows) {
         final config = _LocalRelayConfig.fromDbMap(row);
+        if (config.userCode == null || config.userCode!.isEmpty) {
+          config.userCode = _currentUserCode;
+        }
         final packetRows = await _database.getMonitorBoardLocalRelayPackets(
           config.id,
         );
@@ -548,10 +558,14 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_storageKey);
     final list = raw == null ? const [] : jsonDecode(raw) as List;
-    return list
-        .map((e) =>
-            _LocalRelayConfig.fromJson((e as Map).cast<String, dynamic>()))
-        .toList();
+    return list.map((e) {
+      final config =
+          _LocalRelayConfig.fromJson((e as Map).cast<String, dynamic>());
+      if (config.userCode == null || config.userCode!.isEmpty) {
+        config.userCode = _currentUserCode;
+      }
+      return config;
+    }).toList();
   }
 
   Future<void> _mergeServerLocalRelayConfigs(
@@ -623,6 +637,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
             nameConfigured: true,
             serverDeviceId: businessDeviceId,
             serverActivated: activation['IsActive'] == true,
+            userCode: _currentUserCode,
           );
           configs.add(config);
           await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
@@ -688,6 +703,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         connectionName: deviceShowName,
         connectionMac: macAddress,
         nameConfigured: false, // 还没有用户设置名字
+        userCode: _currentUserCode,
       );
       _configs.insert(0, config);
       await _saveConfigs();
@@ -742,6 +758,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       connectionName: manager.getShowName(),
       connectionMac: macAddress,
       nameConfigured: false,
+      userCode: _currentUserCode,
     );
   }
 
@@ -2677,6 +2694,7 @@ class _LocalRelayConfig {
   /// 蓝牙连接时使用的设备MAC地址（作为设备唯一标识）
   String? connectionMac;
   String? serverDeviceId;
+  String? userCode;
   bool serverActivated;
   String measurementStatus = 'idle';
   String? activeReportId;
@@ -2702,6 +2720,7 @@ class _LocalRelayConfig {
     this.syncBlockedReason,
     this.connectionMac,
     this.serverDeviceId,
+    this.userCode,
     this.serverActivated = false,
     this.measurementStatus = 'idle',
     this.activeReportId,
@@ -2757,6 +2776,7 @@ class _LocalRelayConfig {
       syncBlockedReason: map['syncBlockedReason']?.toString(),
       connectionMac: map['connectionMac']?.toString(),
       serverDeviceId: map['serverDeviceId']?.toString(),
+      userCode: map['userCode']?.toString(),
       serverActivated:
           map['serverActivated'] == 1 || map['serverActivated'] == true,
       measurementStatus: map['measurementStatus']?.toString() ?? 'idle',
@@ -2786,6 +2806,7 @@ class _LocalRelayConfig {
       syncBlockedReason: json['syncBlockedReason'] as String?,
       connectionMac: json['connectionMac'] as String?,
       serverDeviceId: json['serverDeviceId'] as String?,
+      userCode: json['userCode'] as String?,
       serverActivated: json['serverActivated'] == true,
       measurementStatus: json['measurementStatus'] as String? ?? 'idle',
       activeReportId: json['activeReportId'] as String?,
@@ -2812,6 +2833,7 @@ class _LocalRelayConfig {
         'syncBlockedReason': syncBlockedReason,
         'connectionMac': connectionMac,
         'serverDeviceId': serverDeviceId,
+        'userCode': userCode,
         'serverActivated': serverActivated,
         'measurementStatus': measurementStatus,
         'activeReportId': activeReportId,
@@ -2837,6 +2859,7 @@ class _LocalRelayConfig {
         'syncBlockedReason': syncBlockedReason,
         'connectionMac': connectionMac,
         'serverActivated': serverActivated ? 1 : 0,
+        'userCode': userCode,
         'measurementStatus': measurementStatus,
         'activeReportId': activeReportId,
         'activeStartedAt': activeStartedAt?.toIso8601String(),

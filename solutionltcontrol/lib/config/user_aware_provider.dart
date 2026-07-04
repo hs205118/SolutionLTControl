@@ -39,6 +39,37 @@ abstract class UserAwareProvider extends ChangeNotifier {
     return '$_guestPrefix$baseKey';
   }
 
+  Future<void> _migrateGuestValuesToUser(String username) async {
+    if (username.trim().isEmpty) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final guestKeys = prefs
+        .getKeys()
+        .where((key) => key.startsWith(_guestPrefix))
+        .toList(growable: false);
+
+    for (final guestKey in guestKeys) {
+      final baseKey = guestKey.substring(_guestPrefix.length);
+      if (baseKey.isEmpty) continue;
+      final userKey = '$_userPrefix${username}_$baseKey';
+      final value = prefs.get(guestKey);
+
+      if (value is String) {
+        await prefs.setString(userKey, value);
+      } else if (value is bool) {
+        await prefs.setBool(userKey, value);
+      } else if (value is int) {
+        await prefs.setInt(userKey, value);
+      } else if (value is double) {
+        await prefs.setDouble(userKey, value);
+      } else if (value is List<String>) {
+        await prefs.setStringList(userKey, value);
+      }
+
+      await prefs.remove(guestKey);
+    }
+  }
+
   /// 通用读取（按已登录优先，未登录兜底）
   Future<T?> getValue<T>(String key) async {
     final prefs = await SharedPreferences.getInstance();
@@ -108,6 +139,10 @@ abstract class UserAwareProvider extends ChangeNotifier {
     final oldIsLoggedIn = _isLoggedIn;
     _currentUsername = username;
     _isLoggedIn = isLoggedIn;
+
+    if (isLoggedIn && username != null && username.isNotEmpty) {
+      await _migrateGuestValuesToUser(username);
+    }
 
     // 如果用户发生变化，或者登录状态发生变化，重新加载配置
     if (oldUsername != username || oldIsLoggedIn != isLoggedIn) {
