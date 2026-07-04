@@ -94,6 +94,12 @@ Future<void> configureDependencies() async {
     // 先初始化 userProvider 和 userConfigProvider，确保语言配置已加载
     try {
       await userProvider.tryAutoLogin();
+      if (userProvider.isLoggedIn &&
+          (userProvider.userCode?.trim().isNotEmpty ?? false)) {
+        await sl<AppDatabase>().transferAnonymousDataToUser(
+          userProvider.userCode!.trim(),
+        );
+      }
       await configStorageProvider.initialize();
       await userConfigProvider.initialize();
     } catch (e, stack) {

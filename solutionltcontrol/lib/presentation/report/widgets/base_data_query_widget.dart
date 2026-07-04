@@ -146,6 +146,16 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
           ),
         ),
         PopupMenuItem(
+          value: 'export',
+          child: Row(
+            children: [
+              const Icon(Icons.save_alt, size: 18),
+              const SizedBox(width: 8),
+              Text(lang.translate('common.save')),
+            ],
+          ),
+        ),
+        PopupMenuItem(
           value: 'delete',
           child: Row(
             children: [
@@ -691,6 +701,11 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
                         onPressed: () => exportToExcel(downloadConfigProvider),
                         icon: const Icon(Icons.download, size: 18),
                         label: Text(lang.translate('report.export')),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => saveToExcel(downloadConfigProvider),
+                        icon: const Icon(Icons.save_alt, size: 18),
+                        label: Text(lang.translate('common.save')),
                       ),
                       OutlinedButton.icon(
                         onPressed: deleteSelected,

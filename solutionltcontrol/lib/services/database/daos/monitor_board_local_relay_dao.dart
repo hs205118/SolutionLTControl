@@ -4,10 +4,16 @@ import 'package:solutionltcontrol/services/database/daos/database_table_helper.d
 
 mixin MonitorBoardLocalRelayDaoMixin on DatabaseBase
     implements DatabaseTableHelper {
-  Future<List<Map<String, dynamic>>> getMonitorBoardLocalRelayConfigs() async {
+  Future<List<Map<String, dynamic>>> getMonitorBoardLocalRelayConfigs({
+    String? userCode,
+  }) async {
     final db = await database;
     return await db.query(
       'MonitorBoardLocalRelayConfig',
+      where: userCode == null || userCode.isEmpty
+          ? "(userCode IS NULL OR userCode = '')"
+          : 'userCode = ?',
+      whereArgs: userCode == null || userCode.isEmpty ? null : [userCode],
       orderBy: 'createdAt DESC',
     );
   }

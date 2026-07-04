@@ -35,13 +35,11 @@ class RawDataRecordDetailPage extends StatelessWidget {
             tooltip: lang.translate('common.share'),
             onPressed: onShare,
           ),
-          /*
           IconButton(
-            icon: const Icon(Icons.download),
-            tooltip: lang.translate('report.export'),
+            icon: const Icon(Icons.save_alt),
+            tooltip: lang.translate('common.save'),
             onPressed: onExport,
           ),
-          */
           IconButton(
             icon: const Icon(Icons.delete, color: Colors.red),
             tooltip: lang.translate('report.delete'),

@@ -50,11 +50,11 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
             onPressed: widget.onShare,
             tooltip: lang.translate('common.share'),
           ),
-          //IconButton(
-          //  icon: const Icon(Icons.download),
-          //  onPressed: widget.onExport,
-          //  tooltip: lang.translate('report.export'),
-          //),
+          IconButton(
+            icon: const Icon(Icons.save_alt),
+            onPressed: widget.onExport,
+            tooltip: lang.translate('common.save'),
+          ),
           IconButton(
             icon: const Icon(Icons.delete),
             onPressed: () async {

@@ -401,60 +401,32 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
         }
 
         try {
-          // iOS 不支持选择目录 (getDirectoryPath)，因此使用 Share Sheet
-          if (Platform.isIOS) {
-            final directory = await getTemporaryDirectory();
-            final timestamp = DateTime.now().millisecondsSinceEpoch;
-            final filePath =
-                '${directory.path}/${getExcelFileName()}_$timestamp.xlsx';
+          String? outputFile = await FilePicker.platform.saveFile(
+            dialogTitle: dialogTitle,
+            fileName:
+                '${getExcelFileName()}_${DateTime.now().millisecondsSinceEpoch}.xlsx',
+            type: FileType.custom,
+            allowedExtensions: ['xlsx'],
+            bytes: data,
+          );
 
-            File(filePath)
+          if (outputFile == null) {
+            return;
+          }
+
+          if (!Platform.isAndroid && !Platform.isIOS) {
+            if (!outputFile.toLowerCase().endsWith('.xlsx')) {
+              outputFile = '$outputFile.xlsx';
+            }
+            File(outputFile)
               ..createSync(recursive: true)
               ..writeAsBytesSync(data);
+          }
 
-            if (!mounted) return;
-            await ShareUtils.shareXFiles(
-              context,
-              [XFile(filePath)],
-              subject: getRecordTypeText(),
-              text: lang
-                  .translate('report.export_count_message')
-                  .replaceFirst('{count}', '${exportList.length}'),
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(lang.translate('report.export_success'))),
             );
-
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                    content: Text(lang.translate('report.export_success'))),
-              );
-            }
-          } else {
-            // Android, HarmonyOS, Desktop: 让用户选择存储目录
-            String? outputDirectory =
-                await FilePicker.platform.getDirectoryPath(
-              dialogTitle: dialogTitle,
-            );
-
-            if (outputDirectory != null) {
-              final String fileName = '${getExcelFileName()}.xlsx';
-              String filePath = '$outputDirectory/$fileName';
-
-              // 简单的路径分隔符处理
-              if (Platform.isWindows) {
-                filePath = '$outputDirectory\\$fileName';
-              }
-
-              File(filePath)
-                ..createSync(recursive: true)
-                ..writeAsBytesSync(data);
-
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                      content: Text(lang.translate('report.export_success'))),
-                );
-              }
-            }
           }
         } catch (e) {
           Log.e('Export failed: $e');
