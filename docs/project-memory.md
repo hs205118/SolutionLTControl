@@ -171,3 +171,23 @@
   - Realtime dashboard streaming (SSE/Web) and board auto refresh
   - WPF login window flow and device binding operations
   - Mobile bootstrap sync of bound devices for reinstall scenarios
+
+## Redis-backed Local Collection Deployment Memory
+- 记录时间：2026-07-06  记录原因：本地采集数据在用户保存前先放 Redis，避免未确认数据提前写数据库；后续排查本地采集保存/放弃/线上部署问题时应唤醒本节。
+- 服务端缓存语义：
+  - `LTControlServerPy/dashboard/live_cache.py` 使用 `REDIS_URL` 时写 Redis key `ltcontrol:monitor:live:{device_id}`；无 `REDIS_URL` 时才退回进程内存，仅适合本地测试。
+  - `/api/monitorBoard/uploadLocalRelayData` 的 `running`、`paused`、`ended` 状态只写 live cache，不写 `relay_ingress_records` 或 `measurement_data`。
+  - `discarded` 会清 Redis live cache，并删除/软删同 `ReportId` 的未保存本地会话数据；报告列表不应出现本次数据。
+  - `saved` 会读取 Redis live cache 中同 `ReportId` 的包，写入 `MonitorMeasurementSession`、`RelayIngressRecord`、`MeasurementData`，随后清 Redis key。
+- 部署脚本约定：
+  - `LTControlServerPy/tools/deploy_from_mac.sh` 已纳入 Redis 部署前置检查：缺少 `redis-server` 时在 Ubuntu/apt 环境自动安装，部署时 `systemctl restart redis-server`，并执行 `redis-cli -u "$REDIS_URL" ping`。
+  - 脚本会确保服务器 `/opt/ltcontrol/.env` 存在非空 `REDIS_URL`，默认 `redis://127.0.0.1:6379/0`。
+  - systemd 服务 `ltcontrol.service` 已写入 `After=network.target mysql.service redis-server.service` 和 `Requires=mysql.service redis-server.service`，避免生产环境悄悄退回内存缓存。
+  - SSH 密码不要写死在脚本提示中；脚本只保留 `SSH_PASSWORD="你的服务器 SSH 密码"` 占位示例。
+- 2026-07-06 线上部署验证：
+  - 使用 `PUBLIC_URL=https://meterhelper.cn` 部署成功；用户提到的 `meterhelp.cn` 当时 DNS 解析失败，实际线上可用域名是 `meterhelper.cn`。
+  - 服务器验证结果：`ltcontrol=active`、`redis=active`、`redis_ping=PONG`，公网 `/api/verifyServer/verify` 返回 `VerifyPass`。
+  - 线上业务测试账号 `redis_path_20260706232549`、测试设备 `REMOTE-REDIS-232551`：运行中 Redis key 存在；放弃后 Redis key 不存在且报告数为 0；再次运行并保存后 Redis key 不存在且报告列表/详情均为 1 条。
+- 回归测试：
+  - `LTControlServerPy/tests/test_monitor_board_api.py::test_local_collection_uses_redis_until_discard_or_save` 使用 fake Redis 覆盖本地采集实时缓存路径，验证运行中不入库、放弃不入库、保存才入库。
+  - 运行命令：`cd LTControlServerPy && python3 -m pytest tests/test_monitor_board_api.py -q`，当前通过 17 项。
