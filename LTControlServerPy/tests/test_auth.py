@@ -465,3 +465,73 @@ class TestAdminUser:
         _, token = register_and_login(client)
         r = client.get('/api/deviceRegistry/myDevices?token=' + token)
         assert r.status_code == 401
+
+
+class TestUserProfileConfig:
+    """GET/PUT /api/userProfileConfig and auth response profile config sync."""
+
+    def test_profile_config_round_trip_and_auth_payload(self, client):
+        code, token = register_and_login(client)
+        payload = {
+            'useLiteMode': True,
+            'enableInspection': False,
+            'enableCollectionInspectionGroup': False,
+            'enableMonitorBoardGroup': True,
+            'enableDataCollection': True,
+            'enableServerMonitorDevices': True,
+            'enableLocalMonitorDevices': False,
+            'syncData': True,
+            'deviceQuantity': -1,
+            'themeIndex': 1,
+            'languageCode': 'zh_CN',
+            'configLanguageCode': 'en_US',
+        }
+
+        saved = client.put(
+            '/api/userProfileConfig',
+            json={'Config': payload},
+            headers={'Authorization': f'Bearer {token}'},
+        )
+        assert saved.status_code == 200
+        saved_data = saved.get_json()
+        assert saved_data['Success']
+        assert saved_data['ProfileConfig']['syncData'] is True
+        assert saved_data['ProfileConfig']['deviceQuantity'] == -1
+
+        fetched = client.get(
+            '/api/userProfileConfig',
+            headers={'Authorization': f'Bearer {token}'},
+        )
+        fetched_data = fetched.get_json()
+        assert fetched_data['Success']
+        assert fetched_data['ProfileConfig']['languageCode'] == 'zh_CN'
+
+        auth = client.get('/api/auth/authToken', headers={'Authorization': f'Bearer {token}'})
+        auth_data = auth.get_json()
+        assert auth_data['Success']
+        assert auth_data['ProfileConfig']['syncData'] is True
+
+        login = client.post('/api/auth/login', json={'UserCode': code, 'UserPwd': 'TestPass1234!'})
+        login_data = login.get_json()
+        assert login_data['Success']
+        assert login_data['ProfileConfig']['configLanguageCode'] == 'en_US'
+
+    def test_profile_config_ignores_invalid_fields(self, client):
+        _, token = register_and_login(client)
+        response = client.put(
+            '/api/userProfileConfig',
+            json={
+                'Config': {
+                    'syncData': 'yes',
+                    'deviceQuantity': 999,
+                    'themeIndex': -2,
+                    'languageCode': '../../bad',
+                    'enableBleFilter': False,
+                }
+            },
+            headers={'Authorization': f'Bearer {token}'},
+        )
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data['Success']
+        assert data['ProfileConfig'] == {'enableBleFilter': False}

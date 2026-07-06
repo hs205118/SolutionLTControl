@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/running_section_provider.dart';
@@ -52,6 +54,31 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // 修改时间：2026-07-06  修改原因：用户每次进入个人中心时需要无感拉取账号最新配置，异常或非法字段由 Provider 静默跳过。
+      unawaited(_refreshProfileConfigFromServer());
+    });
+  }
+
+  Future<void> _refreshProfileConfigFromServer() async {
+    final userConfigProvider = context.read<UserConfigProvider>();
+    await userConfigProvider.refreshProfileConfigFromServer();
+    if (!mounted) return;
+    final themeProvider = context.read<ThemeProvider>();
+    final languageProvider = context.read<DownloadLanguageProvider>();
+    final configProvider = context.read<DownloadConfigProvider>();
+    themeProvider.setTheme(userConfigProvider.getThemeIndex());
+    await languageProvider.changePackage(
+      userConfigProvider.getLanguageCode(),
+      userConfigProvider,
+      false,
+    );
+    await configProvider.changePackage(
+      userConfigProvider.getConfigLanguageCode(),
+      userConfigProvider,
+      false,
+    );
   }
 
   @override

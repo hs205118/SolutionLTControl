@@ -5,6 +5,7 @@ from models.user import User, UserRole
 from models.log import VerificationCode
 from i18n import message
 from utils import hash_password, needs_password_upgrade, verify_password, generate_jwt, decode_jwt, jwt_required
+from profile_config import get_user_profile_config
 import logging
 
 logger = logging.getLogger(__name__)
@@ -54,6 +55,8 @@ def login():
         UserName=user.real_name,
         UserCode=user.login_name,
         Token=token,
+        # 修改时间：2026-07-06  修改原因：用户每次登录时需要同时拿到账号最新个人中心配置，客户端静默刷新本机配置。
+        ProfileConfig=get_user_profile_config(user.id),
     )
 
 
@@ -82,6 +85,8 @@ def auth_token():
             UserName=user.real_name,
             UserCode=user.login_name,
             Token=generate_jwt(user.id, user.real_name, user.login_name),
+            # 修改时间：2026-07-06  修改原因：token 自动校验也是一次隐式登录入口，需要顺带同步账号个人中心配置。
+            ProfileConfig=get_user_profile_config(user.id),
         )
     except Exception:
         return jsonify(Success=False, Message='Invalid or expired token')

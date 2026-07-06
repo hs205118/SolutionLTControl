@@ -8,12 +8,10 @@ import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/presentation/common/user_utils.dart';
 import 'package:solutionltcontrol/services/data/data_processor.dart';
-import 'package:get_it/get_it.dart';
 import '../../../config/app_config.dart';
 import '../../config/download_language_provider.dart';
 import 'register_page.dart';
 import 'forgot_password_page.dart';
-import '../../services/device/device_registry_cache_service.dart';
 
 class LoginPage extends StatefulWidget {
   final VoidCallback onLoginSuccess;
@@ -63,7 +61,11 @@ class _LoginPageState extends State<LoginPage> {
                   : strUserCode;
           // 设置用户信息
           await userProvider.login(
-              loginUserCode, data['UserName'], data['Token']);
+            loginUserCode,
+            data['UserName'],
+            data['Token'],
+            profileConfig: data['ProfileConfig'],
+          );
 
           // 切换到“当前用户”的配置作用域
           await applyUserScope();
