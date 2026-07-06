@@ -166,12 +166,15 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       } catch (_) {}
       final shouldSyncAtCapture =
           user.isLoggedIn && config.syncToServer && globalSyncEnabled;
+      final hasActiveReport = config.activeReportId?.isNotEmpty == true;
       await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
       await _database.insertMonitorBoardLocalRelayPacket(
         packet.toDbMap(
           config.id,
           reportId: config.activeReportId,
-          syncStatus: shouldSyncAtCapture ? 'draft_pending' : 'draft_local',
+          syncStatus: shouldSyncAtCapture
+              ? (hasActiveReport ? 'pending' : 'draft_pending')
+              : (hasActiveReport ? 'local' : 'draft_local'),
         ),
       );
     } catch (e) {
@@ -224,6 +227,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       final report = pendingReports.first;
       final reportId = report['id']?.toString() ?? '';
       final reportName = report['reportName']?.toString() ?? config.name;
+      final reportIsActive = config.activeReportId == reportId;
+      final uploadStatus = _uploadStatusForReport(config, reportId, report);
+      final hardwareId = config.connectionMac ?? config.id;
       final packets = await _database
           .getPendingMonitorBoardLocalRelayReportPackets(reportId);
       final batchRows = packets.take(_syncBatchSize).toList();
@@ -243,18 +249,40 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
           .toList();
       if (reportId.isEmpty) continue;
       if (batch.isEmpty) {
-        await _database.markMonitorBoardLocalRelayReportLocal(reportId);
+        if (!reportIsActive ||
+            uploadStatus == 'paused' ||
+            uploadStatus == 'ended') {
+          try {
+            await _api.uploadLocalRelayData(
+              hardwareId: hardwareId,
+              name: config.name,
+              reportId: reportId,
+              reportName: reportName,
+              packets: const [],
+              status: uploadStatus,
+            );
+            if (!reportIsActive) {
+              await _database.markMonitorBoardLocalRelayReportSynced(reportId);
+            }
+          } catch (e) {
+            await _database.markMonitorBoardLocalRelayReportFailed(
+              reportId,
+              e.toString(),
+            );
+          }
+        }
         continue;
       }
       // 标记同步中
       if (mounted) setState(() => config.syncing = true);
       try {
         await _api.uploadLocalRelayData(
-          hardwareId: config.id,
+          hardwareId: hardwareId,
           name: config.name,
           reportId: reportId,
           reportName: reportName,
           packets: batch,
+          status: uploadStatus,
         );
         await _database.markMonitorBoardLocalRelayReportPacketIdsStatus(
           reportId,
@@ -263,7 +291,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         );
         final remaining =
             await _database.getMonitorBoardLocalRelayReportPayloads(reportId);
-        if (remaining.isEmpty) {
+        if (remaining.isEmpty && !reportIsActive) {
           await _database.markMonitorBoardLocalRelayReportSynced(reportId);
         }
         if (!mounted) return;
@@ -307,6 +335,73 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
       }
     }
+  }
+
+  Future<void> _ensureRealtimeReportForConfig(
+    _LocalRelayConfig config,
+  ) async {
+    final now = DateTime.now();
+    config.activeReportId ??= const Uuid().v4();
+    config.activeStartedAt ??= now;
+    final reportId = config.activeReportId;
+    if (reportId == null || reportId.isEmpty) return;
+
+    bool globalSyncEnabled = _globalSyncEnabled;
+    try {
+      globalSyncEnabled =
+          await context.read<UserConfigProvider>().getSyncData();
+    } catch (_) {}
+    final shouldSyncToServer = config.syncToServer && globalSyncEnabled;
+    final values = config.history.map((item) => item.data.dValue).toList();
+    await _database.insertMonitorBoardLocalRelayReport({
+      'id': reportId,
+      'configId': config.id,
+      'reportName': _defaultRealtimeReportName(config),
+      'startedAt': config.activeStartedAt?.toIso8601String(),
+      'endedAt': config.measurementStatus == 'ended'
+          ? DateTime.now().toIso8601String()
+          : null,
+      'packetCount': values.length,
+      'minValue': values.isEmpty ? null : values.reduce(math.min),
+      'maxValue': values.isEmpty ? null : values.reduce(math.max),
+      'avgValue': values.isEmpty
+          ? null
+          : values.reduce((left, right) => left + right) / values.length,
+      'syncStatus': shouldSyncToServer ? 'pending' : 'local',
+      'lastError': null,
+      'createdAt':
+          config.activeStartedAt?.toIso8601String() ?? now.toIso8601String(),
+    });
+    await _database.assignMonitorBoardLocalRelayDraftPacketsToReport(
+      config.id,
+      reportId,
+    );
+    if (shouldSyncToServer) {
+      await _database.markMonitorBoardLocalRelayReportPacketsForSync(reportId);
+    }
+    await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+  }
+
+  String _defaultRealtimeReportName(_LocalRelayConfig config) {
+    final startedAt = config.activeStartedAt ?? DateTime.now();
+    final name = config.name.trim().isEmpty ? 'Local' : config.name.trim();
+    return '$name-${_formatDateTime(startedAt)}';
+  }
+
+  String _uploadStatusForReport(
+    _LocalRelayConfig config,
+    String reportId,
+    Map<String, dynamic> report,
+  ) {
+    if (config.activeReportId == reportId) {
+      final status = config.measurementStatus;
+      if (status == 'running' || status == 'paused' || status == 'ended') {
+        return status;
+      }
+      if (config.localReceiving) return 'running';
+    }
+    final endedAt = report['endedAt']?.toString() ?? '';
+    return endedAt.isNotEmpty ? 'saved' : 'running';
   }
 
   Future<bool> _ensureServerActivatedForDataSync(
@@ -1089,6 +1184,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         config.lastValue = null;
         config.lastDataTime = null;
       }
+      await _ensureRealtimeReportForConfig(config);
       if (manager.recvStatus == CommDataRecvStatus.stopped) {
         await manager.resumeReceivingData();
       } else {
@@ -1118,6 +1214,8 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       config.measurementStatus = 'paused';
     });
     await _saveConfigs();
+    await _ensureRealtimeReportForConfig(config);
+    unawaited(_flushSync());
   }
 
   Future<void> _finishConfig(_LocalRelayConfig config) async {
@@ -1136,6 +1234,8 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       config.measurementStatus = 'ended';
     });
     await _saveConfigs();
+    await _ensureRealtimeReportForConfig(config);
+    unawaited(_flushSync());
     await _promptSaveMeasurement(config);
     if (manager != null) {
       manager.recvStatus = CommDataRecvStatus.waitStart;
@@ -1247,15 +1347,10 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     if (shouldSyncToServer) {
       final pendingPayloads =
           await _database.getMonitorBoardLocalRelayReportPayloads(reportId);
-      if (pendingPayloads.isEmpty) {
-        await _database.markMonitorBoardLocalRelayReportLocal(reportId);
-      }
       config.pendingPayloadHex
         ..clear()
         ..addAll(pendingPayloads);
-      if (pendingPayloads.isNotEmpty) {
-        unawaited(_flushSync());
-      }
+      unawaited(_flushSync());
     }
     setState(() => config.resetMeasurement());
     await _saveConfigs();
@@ -1573,9 +1668,6 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
     if (shouldSyncToServer) {
       final pendingPayloads =
           await _database.getMonitorBoardLocalRelayReportPayloads(reportId);
-      if (pendingPayloads.isEmpty) {
-        await _database.markMonitorBoardLocalRelayReportLocal(reportId);
-      }
       config.pendingPayloadHex
         ..clear()
         ..addAll(pendingPayloads);

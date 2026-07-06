@@ -165,6 +165,61 @@ class TestMonitorBoardApi:
         with client.application.app_context():
             assert get_user_revision(user_id) > before_revision
 
+    def test_local_upload_streams_as_active_measurement_until_saved(self, auth_client):
+        client, token, _ = auth_client
+        hardware_id = 'MB-LOCAL-REALTIME-001'
+        report_id = 'local-realtime-report-001'
+        _upsert_and_activate_local(client, token, hardware_id, 'Local Realtime Device')
+
+        running = client.post(
+            '/api/monitorBoard/uploadLocalRelayData',
+            json={
+                'HardwareId': hardware_id,
+                'Name': 'Local Realtime Device',
+                'ReportId': report_id,
+                'ReportName': 'Realtime Draft',
+                'Status': 'running',
+                'Packets': [{'PayloadHex': build_frame(integer_value=321).hex()}],
+            },
+            headers=_auth_header(token),
+        )
+        running_data = running.get_json() or {}
+        assert running.status_code == 200
+        assert running_data.get('Success'), running_data
+
+        snapshot = client.get('/api/monitorBoard/snapshot', headers=_auth_header(token)).get_json()
+        device = next(item for item in snapshot['Data']['Devices'] if item['HardwareId'] == hardware_id)
+        active = device['ActiveMeasurement']
+        assert active['Status'] == 'running'
+        assert active['PacketCount'] == 1
+        assert device['ShowValue']
+
+        saved = client.post(
+            '/api/monitorBoard/uploadLocalRelayData',
+            json={
+                'HardwareId': hardware_id,
+                'Name': 'Local Realtime Device',
+                'ReportId': report_id,
+                'ReportName': 'Final Local Report',
+                'Status': 'saved',
+                'Packets': [],
+            },
+            headers=_auth_header(token),
+        )
+        saved_data = saved.get_json() or {}
+        assert saved.status_code == 200
+        assert saved_data.get('Success'), saved_data
+
+        snapshot = client.get('/api/monitorBoard/snapshot', headers=_auth_header(token)).get_json()
+        device = next(item for item in snapshot['Data']['Devices'] if item['HardwareId'] == hardware_id)
+        assert device['ActiveMeasurement'] is None
+        reports = client.get(
+            f"/api/monitorBoard/reports/{device['DeviceId']}",
+            headers=_auth_header(token),
+        ).get_json()
+        assert reports['Total'] == 1
+        assert reports['Data'][0]['ReportName'] == 'Final Local Report'
+
     def test_history_empty_returns_json_not_html(self, auth_client):
         client, token, _ = auth_client
         hardware_id = 'MB-HIST-EMPTY-001'
