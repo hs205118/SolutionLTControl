@@ -190,9 +190,16 @@ class TestMonitorBoardApi:
         snapshot = client.get('/api/monitorBoard/snapshot', headers=_auth_header(token)).get_json()
         device = next(item for item in snapshot['Data']['Devices'] if item['HardwareId'] == hardware_id)
         active = device['ActiveMeasurement']
+        assert active['IsLive'] is True
+        assert active['SessionId'] is None
         assert active['Status'] == 'running'
         assert active['PacketCount'] == 1
         assert device['ShowValue']
+        with client.application.app_context():
+            stored_device = Device.query.filter_by(hardware_id=hardware_id, is_deleted=False).first()
+            stored_device_id = stored_device.id
+            assert RelayIngressRecord.query.filter_by(device_id=stored_device_id, is_deleted=False).count() == 0
+            assert MeasurementData.query.filter_by(device_id=stored_device_id, is_deleted=False).count() == 0
 
         saved = client.post(
             '/api/monitorBoard/uploadLocalRelayData',
@@ -219,6 +226,58 @@ class TestMonitorBoardApi:
         ).get_json()
         assert reports['Total'] == 1
         assert reports['Data'][0]['ReportName'] == 'Final Local Report'
+        with client.application.app_context():
+            assert RelayIngressRecord.query.filter_by(device_id=stored_device_id, is_deleted=False).count() == 1
+            assert MeasurementData.query.filter_by(device_id=stored_device_id, is_deleted=False).count() == 1
+
+    def test_discarded_local_live_upload_is_not_stored(self, auth_client):
+        client, token, _ = auth_client
+        hardware_id = 'MB-LOCAL-DISCARD-001'
+        report_id = 'local-discard-report-001'
+        _upsert_and_activate_local(client, token, hardware_id, 'Discard Local Device')
+
+        running = client.post(
+            '/api/monitorBoard/uploadLocalRelayData',
+            json={
+                'HardwareId': hardware_id,
+                'Name': 'Discard Local Device',
+                'ReportId': report_id,
+                'ReportName': 'Discard Draft',
+                'Status': 'running',
+                'Packets': [{'PayloadHex': build_frame(integer_value=222).hex()}],
+            },
+            headers=_auth_header(token),
+        )
+        assert running.status_code == 200
+
+        discarded = client.post(
+            '/api/monitorBoard/uploadLocalRelayData',
+            json={
+                'HardwareId': hardware_id,
+                'Name': 'Discard Local Device',
+                'ReportId': report_id,
+                'ReportName': 'Discard Draft',
+                'Status': 'discarded',
+                'Packets': [],
+            },
+            headers=_auth_header(token),
+        )
+        discarded_data = discarded.get_json() or {}
+        assert discarded.status_code == 200
+        assert discarded_data.get('Success'), discarded_data
+
+        snapshot = client.get('/api/monitorBoard/snapshot', headers=_auth_header(token)).get_json()
+        device = next(item for item in snapshot['Data']['Devices'] if item['HardwareId'] == hardware_id)
+        assert device['ActiveMeasurement'] is None
+        reports = client.get(
+            f"/api/monitorBoard/reports/{device['DeviceId']}",
+            headers=_auth_header(token),
+        ).get_json()
+        assert reports['Total'] == 0
+        with client.application.app_context():
+            stored_device = Device.query.filter_by(hardware_id=hardware_id, is_deleted=False).first()
+            assert RelayIngressRecord.query.filter_by(device_id=stored_device.id, is_deleted=False).count() == 0
+            assert MeasurementData.query.filter_by(device_id=stored_device.id, is_deleted=False).count() == 0
 
     def test_history_empty_returns_json_not_html(self, auth_client):
         client, token, _ = auth_client

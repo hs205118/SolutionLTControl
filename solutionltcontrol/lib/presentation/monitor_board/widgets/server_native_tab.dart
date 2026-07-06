@@ -2484,8 +2484,11 @@ String _latestParsedDeviceName(List<ParsedData> rows) {
 String _serverDeviceDataVersion(Map<String, dynamic> device) {
   final deviceId = device['DeviceId']?.toString() ?? '';
   final active = (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
-  final activeSessionId = active?['SessionId']?.toString();
-  if (activeSessionId != null && activeSessionId.isNotEmpty) {
+  final activeSessionId =
+      active?['SessionId']?.toString() ?? active?['SessionUid']?.toString();
+  if (activeSessionId != null &&
+      activeSessionId.isNotEmpty &&
+      activeSessionId != 'null') {
     final packetCount = active?['PacketCount']?.toString() ?? '';
     final status = active?['Status']?.toString() ?? '';
     return 'server_${deviceId}_active_${activeSessionId}_${status}_$packetCount';
@@ -2516,6 +2519,16 @@ Future<List<ParsedData>> _serverDeviceSelectedSessionData(
   Map<String, dynamic> device,
 ) async {
   final active = (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
+  if (active?['IsLive'] == true) {
+    final rows = ((active?['ChartPoints'] as List?) ??
+            (active?['Data'] as List?) ??
+            const [])
+        .cast<Map<String, dynamic>>();
+    return rows
+        .map((row) => _serverHistoryRowToParsed(device, row))
+        .whereType<ParsedData>()
+        .toList();
+  }
   final activeSessionId = (active?['SessionId'] as num?)?.toInt();
   Map<String, dynamic>? detail;
 

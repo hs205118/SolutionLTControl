@@ -24,6 +24,9 @@ class Config:
     DEBUG_RECEIVER_TCP_PORT = int(os.getenv('DEBUG_RECEIVER_TCP_PORT', '5002'))
     DEBUG_RECEIVER_TCP_HOST = os.getenv('DEBUG_RECEIVER_TCP_HOST', '0.0.0.0')
     DASHBOARD_BASE_URL = os.getenv('DASHBOARD_BASE_URL', '/api/dashboard/board')
+    REDIS_URL = os.getenv('REDIS_URL', '')
+    MONITOR_LIVE_CACHE_TTL_SECONDS = int(os.getenv('MONITOR_LIVE_CACHE_TTL_SECONDS', '86400'))
+    MONITOR_LIVE_CACHE_MAX_PACKETS = int(os.getenv('MONITOR_LIVE_CACHE_MAX_PACKETS', '5000'))
     # 修改时间：2026-05-31  修改原因：增加卡密防暴力与支付回调安全控制配置
     CARD_ACTIVATE_FAIL_LIMIT = int(os.getenv('CARD_ACTIVATE_FAIL_LIMIT', '15'))
     CARD_ACTIVATE_FAIL_WINDOW_SECONDS = int(os.getenv('CARD_ACTIVATE_FAIL_WINDOW_SECONDS', '600'))
