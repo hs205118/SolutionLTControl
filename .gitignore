@@ -22,3 +22,6 @@ ComTest/.vs/*
 ComTest/ComTest/bin/*
 ComTest/ComTest/obj/*
 ComTest/packages/*
+__pycache__/
+*.py[cod]
+
