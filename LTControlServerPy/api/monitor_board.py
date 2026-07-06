@@ -7,6 +7,13 @@ from flask import Blueprint, Response, current_app, g, jsonify, request
 
 from extensions import db
 from dashboard.realtime import notify_dashboard_users
+from dashboard.live_cache import (
+    clear_live_session,
+    get_live_session,
+    latest_live_packet,
+    serialize_live_session,
+    upsert_live_session,
+)
 from dashboard.measurement_session import (
     apply_measurement_to_session,
     build_session_detail,
@@ -148,8 +155,23 @@ def _build_payload(user: User):
             last_data_time = latest_time
         activation = membership_status_payload(get_device_membership(device.id))
         activation['ActivationCodeEnabled'] = code_enabled
-        active_session = get_open_session(device.id)
-        if active_session:
+        live_session = get_live_session(device.id)
+        live_latest = latest_live_packet(live_session) if live_session else None
+        active_session = None if live_session else get_open_session(device.id)
+        if live_session:
+            active_payload = serialize_live_session(live_session)
+            stat_count = int(active_payload['PacketCount'] or 0)
+            stat_min = active_payload['MinValue']
+            stat_max = active_payload['MaxValue']
+            stat_avg = active_payload['AvgValue']
+            stat_decimal_places = int(active_payload.get('DecimalPlaces') or 0)
+            latest_time = _parse_client_datetime(
+                (live_latest or {}).get('TimeIso') if live_latest else live_session.get('UpdatedAt'),
+                latest_time,
+            )
+            if latest_time and (not last_data_time or latest_time > last_data_time):
+                last_data_time = latest_time
+        elif active_session:
             active_payload = serialize_session(active_session)
             stat_count = int(active_payload['PacketCount'] or 0)
             stat_min = active_payload['MinValue']
@@ -176,10 +198,10 @@ def _build_payload(user: User):
             'SourceType': device.source_type,
             'IsOnline': bool(last_data_time and (now - last_data_time).total_seconds() < 60),
             'LastDataTime': last_data_time.isoformat() if last_data_time else None,
-            'ShowValue': latest.show_value if latest else None,
-            'DeviceCode': latest.device_code if latest else None,
-            'UnitCode': latest.unit_code if latest else None,
-            'TotalPackets': meta.total_packets if meta else 0,
+            'ShowValue': (live_latest or {}).get('ShowValue') if live_latest else (latest.show_value if latest else None),
+            'DeviceCode': (live_latest or {}).get('DeviceCode') if live_latest else (latest.device_code if latest else None),
+            'UnitCode': (live_latest or {}).get('UnitCode') if live_latest else (latest.unit_code if latest else None),
+            'TotalPackets': stat_count if live_session else (meta.total_packets if meta else 0),
             'PacketCount': stat_count,
             'MinValue': stat_min,
             'MaxValue': stat_max,
@@ -191,7 +213,7 @@ def _build_payload(user: User):
             'CanMeasure': bool(binding.can_measure),
             'CanDelete': bool(binding.can_delete),
             'Activation': activation,
-            'ActiveMeasurement': active_payload if active_session else None,
+            'ActiveMeasurement': active_payload if (live_session or active_session) else None,
             'BoundUser': {
                 'LoginName': bound_user.login_name,
                 'RealName': bound_user.real_name or bound_user.login_name,
@@ -943,6 +965,80 @@ def _ensure_local_relay_device(user_id: int, hardware_id: str, name: str):
     return device, None
 
 
+def _notify_device_bindings(device_id: int) -> None:
+    affected_user_ids = [
+        b.user_id
+        for b in DeviceBinding.query.filter_by(
+            device_id=device_id,
+            is_deleted=False,
+        ).all()
+    ]
+    notify_dashboard_users(affected_user_ids)
+
+
+def _delete_unsaved_local_session(device_id: int, user_id: int, report_id: str, now) -> None:
+    if not report_id:
+        return
+    sessions = MonitorMeasurementSession.query.filter(
+        MonitorMeasurementSession.uid == report_id[:64],
+        MonitorMeasurementSession.device_id == device_id,
+        MonitorMeasurementSession.user_id == user_id,
+        MonitorMeasurementSession.source_type == 'local',
+        MonitorMeasurementSession.status != 'saved',
+        MonitorMeasurementSession.is_deleted == False,
+    ).all()
+    for session in sessions:
+        RelayIngressRecord.query.filter_by(session_id=session.id, is_deleted=False).update(
+            {'is_deleted': True, 'update_date_time': now},
+            synchronize_session=False,
+        )
+        MeasurementData.query.filter_by(session_id=session.id, is_deleted=False).update(
+            {'is_deleted': True, 'update_date_time': now},
+            synchronize_session=False,
+        )
+        session.is_deleted = True
+        session.status = 'discarded'
+        session.update_date_time = now
+
+
+def _parse_local_live_packets(packets, now):
+    accepted = 0
+    rejected = 0
+    live_packets = []
+    for item in packets:
+        packet_time = now
+        if isinstance(item, dict):
+            payload_hex = (item.get('PayloadHex') or item.get('payload_hex') or '').strip()
+            packet_time = _parse_client_datetime(
+                item.get('MeasuredAt') or item.get('measured_at') or item.get('TimeIso'),
+                now,
+            )
+        else:
+            payload_hex = str(item).strip()
+        if not payload_hex:
+            rejected += 1
+            continue
+        parsed = parse_payload_hex(payload_hex)
+        if not parsed.parse_ok:
+            rejected += 1
+            continue
+        measurement, _err = parse_measurement(payload_hex)
+        if measurement is not None:
+            live_packets.append({
+                'Time': packet_time.strftime('%Y-%m-%d %H:%M:%S') if packet_time else '',
+                'TimeIso': packet_time.isoformat() if packet_time else None,
+                'Value': measurement.value,
+                'ShowValue': measurement.show_value,
+                'DeviceCode': measurement.device_code,
+                'UnitCode': measurement.unit_code,
+                'DecimalPlaces': measurement.decimal_places,
+                'PayloadHex': payload_hex,
+                'RawPacketHex': measurement.raw_hex,
+            })
+        accepted += 1
+    return accepted, rejected, live_packets
+
+
 @monitor_board_bp.route('/upsertLocalRelay', methods=['POST'])
 @jwt_required
 def upsert_local_relay():
@@ -1021,6 +1117,40 @@ def upload_local_relay_data():
         db.session.add(stream_meta)
 
     now = datetime.now(timezone.utc).replace(tzinfo=None)
+    if requested_status == 'discarded':
+        clear_live_session(device.id, report_id[:64] if report_id else None)
+        _delete_unsaved_local_session(device.id, g.jwt_user_id, report_id, now)
+        db.session.commit()
+        _notify_device_bindings(device.id)
+        return jsonify(Success=True, Message='本次采集已放弃', Data={'Accepted': 0, 'Rejected': 0})
+
+    if requested_status in ('running', 'paused', 'ended'):
+        accepted, rejected, live_packets = _parse_local_live_packets(packets, now)
+        upsert_live_session(
+            device=device,
+            user_id=g.jwt_user_id,
+            report_id=report_id[:64] if report_id else f'live-{uuid.uuid4().hex[:16]}',
+            report_name=report_name[:120],
+            status=requested_status,
+            packets=live_packets,
+        )
+        db.session.commit()
+        _notify_device_bindings(device.id)
+        return jsonify(Success=True, Message=f'已缓存 {accepted} 条实时数据', Data={'Accepted': accepted, 'Rejected': rejected})
+
+    live_session = get_live_session(device.id)
+    if live_session and (not report_id or live_session.get('ReportId') == report_id[:64]):
+        live_packets = live_session.get('Packets') or []
+        if live_packets:
+            packets = [
+                {
+                    'PayloadHex': item.get('PayloadHex'),
+                    'MeasuredAt': item.get('TimeIso'),
+                }
+                for item in live_packets
+                if item.get('PayloadHex')
+            ] + packets
+
     session = None
     if report_id:
         session = MonitorMeasurementSession.query.filter_by(
@@ -1130,6 +1260,8 @@ def upload_local_relay_data():
         )
         session.is_deleted = True
         session.update_date_time = now
+    if requested_status == 'saved':
+        clear_live_session(device.id, report_id[:64] if report_id else None)
     db.session.commit()
     if accepted or requested_status in ('paused', 'ended', 'saved', 'discarded'):
         affected_user_ids = [

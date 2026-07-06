@@ -1,0 +1,187 @@
+from __future__ import annotations
+
+import json
+import threading
+from datetime import datetime, timezone
+
+from flask import current_app
+
+try:
+    import redis
+except Exception:  # pragma: no cover - redis is optional for local tests
+    redis = None
+
+
+_memory_lock = threading.Lock()
+_memory_store = {}
+_redis_client = None
+
+
+def _now_iso():
+    return datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
+
+
+def _key(device_id: int) -> str:
+    return f"ltcontrol:monitor:live:{int(device_id)}"
+
+
+def _ttl() -> int:
+    return int(current_app.config.get('MONITOR_LIVE_CACHE_TTL_SECONDS', 86400))
+
+
+def _max_packets() -> int:
+    return int(current_app.config.get('MONITOR_LIVE_CACHE_MAX_PACKETS', 5000))
+
+
+def _client():
+    global _redis_client
+    url = (current_app.config.get('REDIS_URL') or '').strip()
+    if not url or redis is None:
+        return None
+    if _redis_client is None:
+        _redis_client = redis.Redis.from_url(url, decode_responses=True)
+    return _redis_client
+
+
+def _load(device_id: int):
+    client = _client()
+    key = _key(device_id)
+    if client is not None:
+        raw = client.get(key)
+        return json.loads(raw) if raw else None
+    with _memory_lock:
+        item = _memory_store.get(key)
+        if not item:
+            return None
+        expire_at, payload = item
+        if expire_at and datetime.now(timezone.utc).timestamp() > expire_at:
+            _memory_store.pop(key, None)
+            return None
+        return json.loads(json.dumps(payload))
+
+
+def _save(device_id: int, payload: dict):
+    client = _client()
+    key = _key(device_id)
+    if client is not None:
+        client.setex(key, _ttl(), json.dumps(payload, ensure_ascii=False))
+        return
+    with _memory_lock:
+        expire_at = datetime.now(timezone.utc).timestamp() + _ttl()
+        _memory_store[key] = (expire_at, json.loads(json.dumps(payload)))
+
+
+def clear_live_session(device_id: int, report_id: str | None = None) -> None:
+    existing = _load(device_id)
+    if report_id and existing and existing.get('ReportId') != report_id:
+        return
+    client = _client()
+    key = _key(device_id)
+    if client is not None:
+        client.delete(key)
+        return
+    with _memory_lock:
+        _memory_store.pop(key, None)
+
+
+def get_live_session(device_id: int):
+    return _load(device_id)
+
+
+def upsert_live_session(
+    *,
+    device,
+    user_id: int,
+    report_id: str,
+    report_name: str,
+    status: str,
+    packets: list[dict],
+):
+    now_iso = _now_iso()
+    existing = _load(device.id) or {}
+    if existing.get('ReportId') and existing.get('ReportId') != report_id:
+        existing = {}
+    all_packets = list(existing.get('Packets') or [])
+    all_packets.extend(packets)
+    max_packets = _max_packets()
+    if len(all_packets) > max_packets:
+        all_packets = all_packets[-max_packets:]
+
+    started_at = existing.get('StartedAt') or (
+        packets[0].get('TimeIso') if packets else now_iso
+    )
+    payload = {
+        'DeviceId': device.id,
+        'BusinessDeviceId': device.business_device_id,
+        'HardwareId': device.hardware_id or '',
+        'UserId': int(user_id),
+        'ReportId': report_id,
+        'ReportName': report_name or existing.get('ReportName') or '',
+        'SourceType': 'local',
+        'Status': status,
+        'StartedAt': started_at,
+        'PausedAt': now_iso if status == 'paused' else None,
+        'EndedAt': now_iso if status in ('ended', 'saved', 'discarded') else None,
+        'UpdatedAt': now_iso,
+        'Packets': all_packets,
+    }
+    _save(device.id, payload)
+    return payload
+
+
+def live_stats(payload: dict):
+    packets = payload.get('Packets') or []
+    values = [float(p.get('Value') or 0) for p in packets]
+    count = len(values)
+    decimal_places = max([int(p.get('DecimalPlaces') or 0) for p in packets] or [0])
+    if not values:
+        return {
+            'PacketCount': 0,
+            'MinValue': None,
+            'MaxValue': None,
+            'AvgValue': None,
+            'DecimalPlaces': decimal_places,
+        }
+    return {
+        'PacketCount': count,
+        'MinValue': _format_value(min(values), decimal_places),
+        'MaxValue': _format_value(max(values), decimal_places),
+        'AvgValue': _format_value(sum(values) / count, decimal_places),
+        'DecimalPlaces': decimal_places,
+    }
+
+
+def _format_value(value, decimal_places: int):
+    if value is None:
+        return None
+    places = max(0, int(decimal_places or 0))
+    if places == 0:
+        return str(int(round(float(value))))
+    return f"{float(value):.{places}f}"
+
+
+def serialize_live_session(payload: dict):
+    stats = live_stats(payload)
+    chart_points = list(payload.get('Packets') or [])
+    return {
+        'SessionId': None,
+        'SessionUid': payload.get('ReportId'),
+        'IsLive': True,
+        'DeviceId': payload.get('DeviceId'),
+        'UserId': payload.get('UserId'),
+        'SourceType': payload.get('SourceType') or 'local',
+        'ReportName': payload.get('ReportName') or '',
+        'Status': payload.get('Status') or 'running',
+        'StartedAt': payload.get('StartedAt'),
+        'PausedAt': payload.get('PausedAt'),
+        'EndedAt': payload.get('EndedAt'),
+        'SavedAt': None,
+        **stats,
+        'ChartPoints': chart_points,
+        'Data': list(reversed(chart_points)),
+    }
+
+
+def latest_live_packet(payload: dict):
+    packets = payload.get('Packets') or []
+    return packets[-1] if packets else None
