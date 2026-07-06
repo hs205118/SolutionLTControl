@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta, timezone
 
 from tests.conftest import activate_device, build_frame, make_relay_body
+import dashboard.live_cache as live_cache
 from dashboard.realtime import get_user_revision
 from extensions import db
 from models.device import Device, DeviceBinding, RelayIngressRecord
@@ -28,7 +29,131 @@ def _upsert_and_activate_local(client, token: str, hardware_id: str, name: str) 
     return data['Data']
 
 
+class _FakeRedisClient:
+    def __init__(self):
+        self.store = {}
+        self.ttls = {}
+
+    def get(self, key):
+        return self.store.get(key)
+
+    def setex(self, key, ttl, value):
+        self.store[key] = value
+        self.ttls[key] = ttl
+
+    def delete(self, key):
+        self.store.pop(key, None)
+        self.ttls.pop(key, None)
+
+
 class TestMonitorBoardApi:
+    def test_local_collection_uses_redis_until_discard_or_save(self, auth_client, monkeypatch):
+        client, token, _ = auth_client
+        fake_redis = _FakeRedisClient()
+        redis_url = 'redis://pytest-redis/0'
+
+        class RedisFactory:
+            @staticmethod
+            def from_url(url, decode_responses=True):
+                assert url == redis_url
+                assert decode_responses is True
+                return fake_redis
+
+        class FakeRedisModule:
+            Redis = RedisFactory
+
+        monkeypatch.setattr(live_cache, 'redis', FakeRedisModule)
+        monkeypatch.setattr(live_cache, '_redis_client', None)
+        monkeypatch.setitem(client.application.config, 'REDIS_URL', redis_url)
+        monkeypatch.setitem(client.application.config, 'MONITOR_LIVE_CACHE_TTL_SECONDS', 60)
+
+        hardware_id = 'MB-LOCAL-REDIS-PATH-001'
+        created = _upsert_and_activate_local(client, token, hardware_id, 'Redis Path Device')
+        device_id = created['DeviceId']
+        cache_key = f'ltcontrol:monitor:live:{device_id}'
+
+        running = client.post(
+            '/api/monitorBoard/uploadLocalRelayData',
+            json={
+                'HardwareId': hardware_id,
+                'Name': 'Redis Path Device',
+                'ReportId': 'redis-discard-report',
+                'ReportName': 'Redis Draft To Discard',
+                'Status': 'running',
+                'Packets': [{'PayloadHex': build_frame(integer_value=111).hex()}],
+            },
+            headers=_auth_header(token),
+        )
+        running_data = running.get_json() or {}
+        assert running.status_code == 200
+        assert running_data.get('Success'), running_data
+        assert fake_redis.get(cache_key) is not None
+
+        with client.application.app_context():
+            assert RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False).count() == 0
+            assert MeasurementData.query.filter_by(device_id=device_id, is_deleted=False).count() == 0
+
+        discarded = client.post(
+            '/api/monitorBoard/uploadLocalRelayData',
+            json={
+                'HardwareId': hardware_id,
+                'Name': 'Redis Path Device',
+                'ReportId': 'redis-discard-report',
+                'ReportName': 'Redis Draft To Discard',
+                'Status': 'discarded',
+                'Packets': [],
+            },
+            headers=_auth_header(token),
+        )
+        discarded_data = discarded.get_json() or {}
+        assert discarded.status_code == 200
+        assert discarded_data.get('Success'), discarded_data
+        assert fake_redis.get(cache_key) is None
+
+        saved_running = client.post(
+            '/api/monitorBoard/uploadLocalRelayData',
+            json={
+                'HardwareId': hardware_id,
+                'Name': 'Redis Path Device',
+                'ReportId': 'redis-save-report',
+                'ReportName': 'Redis Draft To Save',
+                'Status': 'running',
+                'Packets': [{'PayloadHex': build_frame(integer_value=222).hex()}],
+            },
+            headers=_auth_header(token),
+        )
+        saved_running_data = saved_running.get_json() or {}
+        assert saved_running.status_code == 200
+        assert saved_running_data.get('Success'), saved_running_data
+        assert fake_redis.get(cache_key) is not None
+
+        saved = client.post(
+            '/api/monitorBoard/uploadLocalRelayData',
+            json={
+                'HardwareId': hardware_id,
+                'Name': 'Redis Path Device',
+                'ReportId': 'redis-save-report',
+                'ReportName': 'Redis Saved Report',
+                'Status': 'saved',
+                'Packets': [],
+            },
+            headers=_auth_header(token),
+        )
+        saved_data = saved.get_json() or {}
+        assert saved.status_code == 200
+        assert saved_data.get('Success'), saved_data
+        assert fake_redis.get(cache_key) is None
+
+        reports = client.get(
+            f'/api/monitorBoard/reports/{device_id}',
+            headers=_auth_header(token),
+        ).get_json()
+        assert reports['Total'] == 1
+        assert reports['Data'][0]['ReportName'] == 'Redis Saved Report'
+        with client.application.app_context():
+            assert RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False).count() == 1
+            assert MeasurementData.query.filter_by(device_id=device_id, is_deleted=False).count() == 1
+
     def test_upsert_local_device_does_not_activate_device(self, auth_client):
         client, token, _ = auth_client
         hardware_id = 'MB-UPsert-NOT-ACTIVE-001'

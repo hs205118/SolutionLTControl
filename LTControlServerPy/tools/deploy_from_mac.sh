@@ -17,6 +17,7 @@ SSH_PASSWORD="${SSH_PASSWORD:-}"
 DEPLOY_ENV_FILE="${DEPLOY_ENV_FILE:-}"
 SSH_PREFLIGHT="${SSH_PREFLIGHT:-1}"
 CURL_INSECURE="${CURL_INSECURE:-1}"
+REDIS_URL="${REDIS_URL:-redis://127.0.0.1:6379/0}"
 
 STAMP="$(date +%Y%m%d_%H%M%S)"
 PACKAGE_NAME="${APP_NAME}_${STAMP}.tar.gz"
@@ -117,7 +118,7 @@ else
   SSH_RUN=(ssh -p "${SSH_PORT}")
 fi
 "${SSH_RUN[@]}" ${SSH_OPTS} "${REMOTE_USER}@${REMOTE_HOST}" \
-  "REMOTE_PACKAGE='${REMOTE_PACKAGE}' REMOTE_DIR='${REMOTE_DIR}' SERVICE_NAME='${SERVICE_NAME}' APP_PORT='${APP_PORT}' GUNICORN_WORKERS='${GUNICORN_WORKERS}' APP_NAME='${APP_NAME}' STAMP='${STAMP}' HAS_ENV_FILE='$(if [[ -n "${DEPLOY_ENV_FILE}" ]]; then echo 1; else echo 0; fi)' bash -s" <<'REMOTE_SCRIPT'
+  "REMOTE_PACKAGE='${REMOTE_PACKAGE}' REMOTE_DIR='${REMOTE_DIR}' SERVICE_NAME='${SERVICE_NAME}' APP_PORT='${APP_PORT}' GUNICORN_WORKERS='${GUNICORN_WORKERS}' APP_NAME='${APP_NAME}' STAMP='${STAMP}' REDIS_URL='${REDIS_URL}' HAS_ENV_FILE='$(if [[ -n "${DEPLOY_ENV_FILE}" ]]; then echo 1; else echo 0; fi)' bash -s" <<'REMOTE_SCRIPT'
 set -euo pipefail
 
 log() {
@@ -127,8 +128,31 @@ log() {
 command -v python3 >/dev/null 2>&1 || { echo "服务器缺少 python3"; exit 1; }
 command -v systemctl >/dev/null 2>&1 || { echo "服务器缺少 systemctl"; exit 1; }
 
+ensure_redis() {
+  log "检查 Redis 服务"
+  if ! command -v redis-server >/dev/null 2>&1; then
+    if command -v apt-get >/dev/null 2>&1; then
+      log "安装 redis-server"
+      apt-get update
+      DEBIAN_FRONTEND=noninteractive apt-get install -y redis-server
+    else
+      echo "服务器缺少 redis-server，且未找到 apt-get，无法自动安装 Redis。" >&2
+      exit 1
+    fi
+  fi
+
+  systemctl enable redis-server >/dev/null 2>&1 || true
+  systemctl restart redis-server
+  sleep 1
+  systemctl is-active --quiet redis-server
+  redis-cli -u "${REDIS_URL}" ping | grep -q '^PONG$'
+  log "Redis PING 正常：${REDIS_URL}"
+}
+
 TMP_DIR="/tmp/${APP_NAME}_extract_${STAMP}"
 ENV_TMP="/tmp/${APP_NAME}_${STAMP}.env"
+
+ensure_redis
 
 log "准备目录 ${REMOTE_DIR}"
 mkdir -p "${REMOTE_DIR}" "${REMOTE_DIR}/logs" "${REMOTE_DIR}/uploads" "${REMOTE_DIR}/error_logs" "${REMOTE_DIR}/deploy_backups"
@@ -146,6 +170,19 @@ elif [[ ! -f "${REMOTE_DIR}/.env" ]]; then
   exit 1
 else
   log "保留服务器现有 .env"
+fi
+
+if grep -q '^REDIS_URL=' "${REMOTE_DIR}/.env"; then
+  EXISTING_REDIS_URL="$(grep -m1 '^REDIS_URL=' "${REMOTE_DIR}/.env" | cut -d= -f2-)"
+  if [[ -z "${EXISTING_REDIS_URL// }" ]]; then
+    sed -i "s|^REDIS_URL=.*|REDIS_URL=${REDIS_URL}|" "${REMOTE_DIR}/.env"
+    log "服务器 .env 中 REDIS_URL 为空，已写入默认值"
+  else
+    log "保留服务器现有 REDIS_URL"
+  fi
+else
+  printf '\nREDIS_URL=%s\n' "${REDIS_URL}" >> "${REMOTE_DIR}/.env"
+  log "服务器 .env 未配置 REDIS_URL，已追加默认值"
 fi
 
 if [[ -d "${REMOTE_DIR}" && -n "$(find "${REMOTE_DIR}" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
@@ -175,7 +212,8 @@ log "写入 systemd 服务文件"
 cat > "/etc/systemd/system/${SERVICE_NAME}.service" <<EOF
 [Unit]
 Description=LTControl Server
-After=network.target mysql.service
+After=network.target mysql.service redis-server.service
+Requires=mysql.service redis-server.service
 
 [Service]
 Type=simple
@@ -197,6 +235,9 @@ systemctl restart "${SERVICE_NAME}"
 sleep 3
 systemctl --no-pager --full status "${SERVICE_NAME}" | sed -n '1,18p'
 systemctl is-active --quiet "${SERVICE_NAME}"
+
+log "验证 Redis 仍可用"
+redis-cli -u "${REDIS_URL}" ping | grep -q '^PONG$'
 
 log "服务器本机验证接口"
 curl -fsS "http://127.0.0.1:${APP_PORT}/api/verifyServer/verify"
