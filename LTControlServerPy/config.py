@@ -36,6 +36,11 @@ class Config:
     PAYMENT_NOTIFY_FAIL_WINDOW_SECONDS = int(os.getenv('PAYMENT_NOTIFY_FAIL_WINDOW_SECONDS', '300'))
     PAYMENT_NOTIFY_BLOCK_SECONDS = int(os.getenv('PAYMENT_NOTIFY_BLOCK_SECONDS', '900'))
 
+    # 默认管理员账号。数据库初始化时会幂等创建，不会覆盖已存在账号。
+    ADMIN_LOGIN = os.getenv('ADMIN_LOGIN', 'admin')
+    ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD', 'admin123')
+    ADMIN_EMAIL = os.getenv('ADMIN_EMAIL', 'admin@ltcontrol.com')
+
     # 修改时间：2026-06-24  修改原因：为后台 session cookie 增加安全默认值，降低 XSS 读取 Cookie 与跨站携带风险。
     # 说明：SESSION_COOKIE_SECURE 默认仍可通过环境变量控制，便于本地 HTTP 调试；生产部署应设置为 true 并只走 HTTPS。
     SESSION_COOKIE_HTTPONLY = os.getenv('SESSION_COOKIE_HTTPONLY', 'true').lower() == 'true'

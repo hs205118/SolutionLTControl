@@ -315,6 +315,41 @@ class TestAdminUser:
         assert data['Success'], f'admin login failed: {data}'
         assert data.get('Token')
 
+    def test_seed_data_recreates_admin_when_regular_users_exist(self, app):
+        from app import _seed_data
+        from extensions import db
+        from models.user import Role, User, UserRole
+        from tests.conftest import make_user_code
+        from utils import hash_password
+
+        regular_code = make_user_code('seed')
+        with app.app_context():
+            admin = User.query.filter_by(login_name='admin').first()
+            if admin:
+                UserRole.query.filter_by(user_id=admin.id).delete(synchronize_session=False)
+                db.session.delete(admin)
+
+            UserRole.query.delete(synchronize_session=False)
+            Role.query.delete(synchronize_session=False)
+            db.session.add(User(
+                login_name=regular_code,
+                real_name='Seed Regular',
+                email=f'{regular_code}@test.com',
+                password=hash_password('Pass1234!'),
+                status=2,
+            ))
+            db.session.commit()
+
+            _seed_data(app)
+            _seed_data(app)
+
+            admins = User.query.filter_by(login_name='admin', is_deleted=False).all()
+            assert len(admins) == 1
+            assert admins[0].is_admin
+            assert db.session.get(Role, 1).name == '管理员'
+            assert db.session.get(Role, 2).name == '普通用户'
+            assert UserRole.query.filter_by(user_id=admins[0].id, role_id=1, is_deleted=False).count() == 1
+
     def test_non_admin_can_login_user_panel_but_not_admin_functions(self, client):
         code = make_user_code('guest')
         client.post('/api/auth/register', json={

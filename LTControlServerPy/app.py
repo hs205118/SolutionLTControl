@@ -477,20 +477,50 @@ def _migrate_schema(app, strict=False):
 
 def _seed_data(app):
     from models.user import User, Role, UserRole
-    from utils import md5_hash
 
-    if Role.query.count() == 0:
-        admin_role = Role(name='管理员', description='系统管理员')
-        user_role = Role(name='普通用户', description='普通用户')
+    def _config_or_env(key, default):
+        return app.config.get(key) or os.environ.get(key, default)
+
+    changed = False
+
+    admin_role = db.session.get(Role, 1)
+    if not admin_role:
+        admin_role = Role(id=1, name='管理员', description='系统管理员')
         db.session.add(admin_role)
-        db.session.add(user_role)
-        db.session.commit()
-        app.logger.info('Seeded roles: 管理员, 普通用户')
+        changed = True
+    else:
+        if admin_role.name != '管理员':
+            admin_role.name = '管理员'
+            changed = True
+        if admin_role.description != '系统管理员':
+            admin_role.description = '系统管理员'
+            changed = True
+        if admin_role.is_deleted:
+            admin_role.is_deleted = False
+            changed = True
 
-    if User.query.count() == 0:
-        admin_login = os.environ.get('ADMIN_LOGIN', 'admin')
-        admin_pwd = os.environ.get('ADMIN_PASSWORD', 'admin123')
-        admin_email = os.environ.get('ADMIN_EMAIL', 'admin@ltcontrol.com')
+    user_role = db.session.get(Role, 2)
+    if not user_role:
+        user_role = Role(id=2, name='普通用户', description='普通用户')
+        db.session.add(user_role)
+        changed = True
+    else:
+        if user_role.name != '普通用户':
+            user_role.name = '普通用户'
+            changed = True
+        if user_role.description != '普通用户':
+            user_role.description = '普通用户'
+            changed = True
+        if user_role.is_deleted:
+            user_role.is_deleted = False
+            changed = True
+
+    admin_login = _config_or_env('ADMIN_LOGIN', 'admin').strip() or 'admin'
+    admin_pwd = _config_or_env('ADMIN_PASSWORD', 'admin123')
+    admin_email = _config_or_env('ADMIN_EMAIL', 'admin@ltcontrol.com').strip()
+
+    admin = User.query.filter_by(login_name=admin_login).first()
+    if not admin:
         admin = User(
             login_name=admin_login,
             real_name='管理员',
@@ -500,7 +530,31 @@ def _seed_data(app):
         )
         db.session.add(admin)
         db.session.flush()
-
-        db.session.add(UserRole(user_id=admin.id, role_id=1))
-        db.session.commit()
+        changed = True
         app.logger.info(f'Seeded admin user: {admin_login}')
+    else:
+        if admin.is_deleted:
+            admin.is_deleted = False
+            admin.deleted_at = None
+            changed = True
+        if admin.status != 2:
+            admin.status = 2
+            changed = True
+        if not admin.real_name:
+            admin.real_name = '管理员'
+            changed = True
+        if not admin.email:
+            admin.email = admin_email
+            changed = True
+
+    admin_binding = UserRole.query.filter_by(user_id=admin.id, role_id=1).first()
+    if not admin_binding:
+        db.session.add(UserRole(user_id=admin.id, role_id=1))
+        changed = True
+    elif admin_binding.is_deleted:
+        admin_binding.is_deleted = False
+        changed = True
+
+    if changed:
+        db.session.commit()
+        app.logger.info(f'Seed data ensured: admin user {admin_login}')
