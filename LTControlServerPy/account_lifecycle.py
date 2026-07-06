@@ -30,6 +30,7 @@ from models.membership import (
     MembershipRecord,
     UserMembership,
 )
+from models.config import UserProfileConfig
 from models.user import UserRole
 
 
@@ -147,6 +148,8 @@ def hard_delete_user_account(user):
 
     CardActivationAttempt.query.filter_by(user_id=user_id).delete(synchronize_session=False)
     UserMembership.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+    # 修改时间：2026-07-06  修改原因：账号硬删除时同步删除账号级个人中心配置，避免新注册同名账号继承旧账号设置。
+    UserProfileConfig.query.filter_by(user_id=user_id).delete(synchronize_session=False)
     MembershipRecord.query.filter(
         (MembershipRecord.user_id == user_id)
         | (MembershipRecord.operator_id == user_id)

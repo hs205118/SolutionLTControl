@@ -1,7 +1,13 @@
 //有些配置绑定对应用户的继承自UserAwareProvider
+import 'dart:async';
+import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:solutionltcontrol/config/app_config.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 
 import 'user_aware_provider.dart';
 
@@ -73,6 +79,8 @@ class UserConfigProvider extends UserAwareProvider {
   bool _enableMockDevice = false;
 
   bool _enableBleFilter = true; // 默认启用过滤
+
+  bool _isApplyingRemoteProfileConfig = false;
 
   Future<void> initialize() async {
     await initializeUser();
@@ -172,6 +180,7 @@ class UserConfigProvider extends UserAwareProvider {
   Future<void> setEnableInspection(bool enableInspection) async {
     _enableInspection = enableInspection;
     await saveValue<bool>(_enableInspectionKey, _enableInspection);
+    _scheduleProfileConfigUpload();
     notifyListeners();
   }
 
@@ -182,18 +191,21 @@ class UserConfigProvider extends UserAwareProvider {
       _useLiteMode = false;
       await saveValue<bool>(_useLiteModeKey, _useLiteMode);
     }
+    _scheduleProfileConfigUpload();
     notifyListeners();
   }
 
   Future<void> setEnableMonitorBoardGroup(bool enabled) async {
     _enableMonitorBoardGroup = enabled;
     await saveValue<bool>(_enableMonitorBoardGroupKey, enabled);
+    _scheduleProfileConfigUpload();
     notifyListeners();
   }
 
   Future<void> setEnableDataCollection(bool enabled) async {
     _enableDataCollection = enabled;
     await saveValue<bool>(_enableDataCollectionKey, enabled);
+    _scheduleProfileConfigUpload();
     notifyListeners();
   }
 
@@ -204,12 +216,14 @@ class UserConfigProvider extends UserAwareProvider {
   Future<void> setEnableServerMonitorDevices(bool enabled) async {
     _enableServerMonitorDevices = enabled;
     await saveValue<bool>(_enableServerMonitorDevicesKey, enabled);
+    _scheduleProfileConfigUpload();
     notifyListeners();
   }
 
   Future<void> setEnableLocalMonitorDevices(bool enabled) async {
     _enableLocalMonitorDevices = enabled;
     await saveValue<bool>(_enableLocalMonitorDevicesKey, enabled);
+    _scheduleProfileConfigUpload();
     notifyListeners();
   }
 
@@ -226,36 +240,42 @@ class UserConfigProvider extends UserAwareProvider {
         _enableCollectionInspectionGroup,
       );
     }
+    _scheduleProfileConfigUpload();
     notifyListeners();
   }
 
   Future<void> setDeviceQuantity(int quantity) async {
     _deviceQuantity = quantity;
     await saveValue<int>(_deviceQuantityKey, _deviceQuantity);
+    _scheduleProfileConfigUpload();
     notifyListeners();
   }
 
   Future<void> setSyncData(bool syncData) async {
     _syncData = syncData;
     await saveValue<bool>(_syncDataKey, syncData);
+    _scheduleProfileConfigUpload();
     notifyListeners();
   }
 
   Future<void> setThemeIndex(int index) async {
     _themeIndex = index;
     await saveValue<int>(_themeIndexKey, _themeIndex);
+    _scheduleProfileConfigUpload();
     notifyListeners();
   }
 
   Future<void> setLanguageCode(String lang) async {
     _languageCode = lang;
     await saveValue<String>(_languageCodeKey, _languageCode);
+    _scheduleProfileConfigUpload();
     notifyListeners();
   }
 
   Future<void> setConfigLanguageCode(String configLangaugeCode) async {
     _configLanguageCode = configLangaugeCode;
     await saveValue<String>(_configLanguageCodeKey, _configLanguageCode);
+    _scheduleProfileConfigUpload();
     notifyListeners();
   }
 
@@ -393,6 +413,7 @@ class UserConfigProvider extends UserAwareProvider {
   Future<void> setEnableMockDevice(bool enableMockDevice) async {
     _enableMockDevice = enableMockDevice;
     await saveValue<bool>(_enableMockDeviceKey, _enableMockDevice);
+    _scheduleProfileConfigUpload();
     notifyListeners();
   }
 
@@ -410,11 +431,216 @@ class UserConfigProvider extends UserAwareProvider {
   Future<void> setEnableBleFilter(bool enableBleFilter) async {
     _enableBleFilter = enableBleFilter;
     await saveValue<bool>(_enableBleFilterKey, _enableBleFilter);
+    _scheduleProfileConfigUpload();
     notifyListeners();
   }
 
   /// 获取是否启用BLE设备过滤
   bool getEnableBleFilter() {
     return _enableBleFilter;
+  }
+
+  Map<String, dynamic> toProfileConfigJson() {
+    return {
+      'useLiteMode': _useLiteMode,
+      'enableInspection': _enableInspection,
+      'enableCollectionInspectionGroup': _enableCollectionInspectionGroup,
+      'enableMonitorBoardGroup': _enableMonitorBoardGroup,
+      'enableDataCollection': _enableDataCollection,
+      'enableServerMonitorDevices': _enableServerMonitorDevices,
+      'enableLocalMonitorDevices': _enableLocalMonitorDevices,
+      'deviceQuantity': _deviceQuantity,
+      'syncData': _syncData,
+      'themeIndex': _themeIndex,
+      'languageCode': getLanguageCode(),
+      'configLanguageCode': getConfigLanguageCode(),
+      'enableMockDevice': _enableMockDevice,
+      'enableBleFilter': _enableBleFilter,
+    };
+  }
+
+  Future<void> refreshProfileConfigFromServer() async {
+    // 修改时间：2026-07-06  修改原因：用户每次进入个人中心时，如果账号已登录，需要从服务端静默拉取账号最新配置同步到当前设备。
+    if (!isLogin()) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('token');
+      if (token == null || token.isEmpty) return;
+      final response = await http.get(
+        Uri.parse('${AppConfig.instance.urlServer}/api/userProfileConfig'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+      ).timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) return;
+      final text = utf8.decode(response.bodyBytes, allowMalformed: true);
+      if (!text.trimLeft().startsWith('{')) return;
+      final body = (jsonDecode(text) as Map).cast<String, dynamic>();
+      if (body['Success'] == true) {
+        await applyRemoteProfileConfig(body['ProfileConfig']);
+      }
+    } catch (e) {
+      Log.w('[UserConfigProvider] refresh profile config skipped: $e');
+    }
+  }
+
+  Future<void> applyRemoteProfileConfig(Object? rawConfig) async {
+    // 修改时间：2026-07-06  修改原因：登录、token 校验和进入个人中心都会收到远端配置；应用前逐字段校验，坏字段直接跳过，避免客户端崩溃或写入异常值。
+    final config = _sanitizeRemoteProfileConfig(rawConfig);
+    if (config.isEmpty) return;
+
+    _isApplyingRemoteProfileConfig = true;
+    try {
+      if (config.containsKey('useLiteMode')) {
+        _useLiteMode = config['useLiteMode'] as bool;
+        await saveValue<bool>(_useLiteModeKey, _useLiteMode);
+      }
+      if (config.containsKey('enableInspection')) {
+        _enableInspection = config['enableInspection'] as bool;
+        await saveValue<bool>(_enableInspectionKey, _enableInspection);
+      }
+      if (config.containsKey('enableCollectionInspectionGroup')) {
+        _enableCollectionInspectionGroup =
+            config['enableCollectionInspectionGroup'] as bool;
+        await saveValue<bool>(
+          _enableCollectionInspectionGroupKey,
+          _enableCollectionInspectionGroup,
+        );
+      }
+      if (config.containsKey('enableMonitorBoardGroup')) {
+        _enableMonitorBoardGroup = config['enableMonitorBoardGroup'] as bool;
+        await saveValue<bool>(
+          _enableMonitorBoardGroupKey,
+          _enableMonitorBoardGroup,
+        );
+      }
+      if (config.containsKey('enableDataCollection')) {
+        _enableDataCollection = config['enableDataCollection'] as bool;
+        await saveValue<bool>(_enableDataCollectionKey, _enableDataCollection);
+      }
+      if (config.containsKey('enableServerMonitorDevices')) {
+        _enableServerMonitorDevices =
+            config['enableServerMonitorDevices'] as bool;
+        await saveValue<bool>(
+          _enableServerMonitorDevicesKey,
+          _enableServerMonitorDevices,
+        );
+      }
+      if (config.containsKey('enableLocalMonitorDevices')) {
+        _enableLocalMonitorDevices =
+            config['enableLocalMonitorDevices'] as bool;
+        await saveValue<bool>(
+          _enableLocalMonitorDevicesKey,
+          _enableLocalMonitorDevices,
+        );
+      }
+      if (config.containsKey('deviceQuantity')) {
+        _deviceQuantity = config['deviceQuantity'] as int;
+        await saveValue<int>(_deviceQuantityKey, _deviceQuantity);
+      }
+      if (config.containsKey('syncData')) {
+        _syncData = config['syncData'] as bool;
+        await saveValue<bool>(_syncDataKey, _syncData);
+      }
+      if (config.containsKey('themeIndex')) {
+        _themeIndex = config['themeIndex'] as int;
+        await saveValue<int>(_themeIndexKey, _themeIndex);
+      }
+      if (config.containsKey('languageCode')) {
+        _languageCode = config['languageCode'] as String;
+        await saveValue<String>(_languageCodeKey, _languageCode);
+      }
+      if (config.containsKey('configLanguageCode')) {
+        _configLanguageCode = config['configLanguageCode'] as String;
+        await saveValue<String>(_configLanguageCodeKey, _configLanguageCode);
+      }
+      if (config.containsKey('enableMockDevice')) {
+        _enableMockDevice = config['enableMockDevice'] as bool;
+        await saveValue<bool>(_enableMockDeviceKey, _enableMockDevice);
+      }
+      if (config.containsKey('enableBleFilter')) {
+        _enableBleFilter = config['enableBleFilter'] as bool;
+        await saveValue<bool>(_enableBleFilterKey, _enableBleFilter);
+      }
+      await _normalizeFeatureEnableSettings();
+      notifyListeners();
+    } catch (e) {
+      Log.w('[UserConfigProvider] apply profile config skipped: $e');
+    } finally {
+      _isApplyingRemoteProfileConfig = false;
+    }
+  }
+
+  Map<String, dynamic> _sanitizeRemoteProfileConfig(Object? rawConfig) {
+    if (rawConfig is! Map) return {};
+    final raw = rawConfig.cast<String, dynamic>();
+    final config = <String, dynamic>{};
+
+    void putBool(String key) {
+      final value = raw[key];
+      if (value is bool) config[key] = value;
+    }
+
+    putBool('useLiteMode');
+    putBool('enableInspection');
+    putBool('enableCollectionInspectionGroup');
+    putBool('enableMonitorBoardGroup');
+    putBool('enableDataCollection');
+    putBool('enableServerMonitorDevices');
+    putBool('enableLocalMonitorDevices');
+    putBool('syncData');
+    putBool('enableMockDevice');
+    putBool('enableBleFilter');
+
+    final deviceQuantity = raw['deviceQuantity'];
+    if (deviceQuantity is int &&
+        (deviceQuantity == -1 ||
+            (deviceQuantity >= 1 && deviceQuantity <= 10))) {
+      config['deviceQuantity'] = deviceQuantity;
+    }
+
+    final themeIndex = raw['themeIndex'];
+    if (themeIndex is int && themeIndex >= 0 && themeIndex <= 20) {
+      config['themeIndex'] = themeIndex;
+    }
+
+    void putLanguage(String key) {
+      final value = raw[key];
+      if (value is String &&
+          RegExp(r'^[A-Za-z0-9_-]{2,20}$').hasMatch(value.trim())) {
+        config[key] = value.trim();
+      }
+    }
+
+    putLanguage('languageCode');
+    putLanguage('configLanguageCode');
+    return config;
+  }
+
+  void _scheduleProfileConfigUpload() {
+    // 修改时间：2026-07-06  修改原因：任一设备修改个人中心配置后需要静默保存到账号，其他设备下次进入或登录时可同步最新值。
+    if (_isApplyingRemoteProfileConfig || !isLogin()) return;
+    unawaited(_uploadProfileConfigSilently());
+  }
+
+  Future<void> _uploadProfileConfigSilently() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('token');
+      if (token == null || token.isEmpty) return;
+      await http
+          .put(
+            Uri.parse('${AppConfig.instance.urlServer}/api/userProfileConfig'),
+            headers: {
+              'Authorization': 'Bearer $token',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({'Config': toProfileConfigJson()}),
+          )
+          .timeout(const Duration(seconds: 8));
+    } catch (e) {
+      Log.w('[UserConfigProvider] upload profile config skipped: $e');
+    }
   }
 }

@@ -17,6 +17,7 @@ from .monitor_board import monitor_board_bp
 from .membership import membership_bp
 # 修改时间：2026-06-16  修改原因：注册程序调试→接收调试 API 蓝图
 from .debug_receiver import debug_receiver_bp
+from .user_profile_config import user_profile_config_bp
 
 
 def register_api_blueprints(app):
@@ -38,3 +39,4 @@ def register_api_blueprints(app):
     app.register_blueprint(membership_bp, url_prefix='/api/membership')
     # 修改时间：2026-06-16  修改原因：注册接收调试 API，供硬件 DTU 上报数据
     app.register_blueprint(debug_receiver_bp, url_prefix='/api/debugReceiver')
+    app.register_blueprint(user_profile_config_bp, url_prefix='/api/userProfileConfig')

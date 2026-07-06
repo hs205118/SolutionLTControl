@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:solutionltcontrol/config/app_config.dart';
+import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/config/user_aware_provider.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 
@@ -47,7 +48,8 @@ class UserProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> login(String userCode, String username, String token) async {
+  Future<void> login(String userCode, String username, String token,
+      {Object? profileConfig}) async {
     _username = username;
     _userCode = userCode;
     _token = token;
@@ -59,6 +61,7 @@ class UserProvider extends ChangeNotifier {
     await prefs.setString('token', token);
 
     await _notifyWatchers();
+    await _applyRemoteProfileConfig(profileConfig);
     notifyListeners();
   }
 
@@ -150,6 +153,7 @@ class UserProvider extends ChangeNotifier {
           await prefs.setString('token', refreshedToken);
 
           await _notifyWatchers();
+          await _applyRemoteProfileConfig(body['ProfileConfig']);
           notifyListeners();
           debugPrint("登录校验通过，token已刷新");
           return;
@@ -172,6 +176,16 @@ class UserProvider extends ChangeNotifier {
       await _notifyWatchers();
       notifyListeners();
       return;
+    }
+  }
+
+  Future<void> _applyRemoteProfileConfig(Object? profileConfig) async {
+    // 修改时间：2026-07-06  修改原因：登录和 token 校验会返回账号级个人中心配置，需要转交给配置 Provider 静默应用。
+    if (profileConfig == null) return;
+    for (final watcher in _watchers) {
+      if (watcher is UserConfigProvider) {
+        await watcher.applyRemoteProfileConfig(profileConfig);
+      }
     }
   }
 }

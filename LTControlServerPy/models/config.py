@@ -43,3 +43,11 @@ class SystemConfig(db.Model):
     description = db.Column(db.String(500), nullable=True)
 
     __table_args__ = (db.UniqueConstraint('category', 'key', name='uq_category_key'),)
+
+
+class UserProfileConfig(BaseModel):
+    __tablename__ = 'user_profile_configs'
+
+    # 修改时间：2026-07-06  修改原因：个人中心配置需要按账号同步到同一账号的所有手机设备，单独落表避免和系统配置、语言包配置混在一起。
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, unique=True, index=True)
+    config_json = db.Column(db.Text, nullable=True)

@@ -3,9 +3,9 @@
 ## Scope
 - Active projects:
   - `solutionltcontrol` (mobile, Android/HarmonyOS/iOS)
-  - `LTControlWPF/LTControl.WPF` (desktop WPF)
   - `LTControlServerPy` (server, Flask + MySQL)
 - Ignored for implementation:
+  - `LTControlWPF` (recorded 2026-07-06: user has deleted the desktop code; do not process or plan WPF logic in future work unless explicitly reintroduced)
   - `LTControlServer` (legacy)
   - `SolutionLTControlHelp` (auxiliary tool)
 

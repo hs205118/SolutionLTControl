@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,8 @@ import 'package:solutionltcontrol/presentation/monitor_board/widgets/server_nati
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 
 import '../config/download_language_provider.dart';
+import '../config/download_config_provider.dart';
+import '../config/theme_provider.dart';
 import '../config/user_config_provider.dart';
 import 'inspection/inspection_page.dart';
 import 'profile/profile_page.dart';
@@ -57,9 +60,33 @@ class _HomePageState extends State<HomePage> {
     }
 
     if (!mounted) return;
+    if (key == _TabKey.profile) {
+      // 修改时间：2026-07-06  修改原因：个人中心页在 IndexedStack 中可能复用，切换进入时也触发一次静默刷新，保证同账号多设备配置同步。
+      unawaited(_refreshProfileConfigForProfileTab());
+    }
     setState(() {
       _selectedTab = key;
     });
+  }
+
+  Future<void> _refreshProfileConfigForProfileTab() async {
+    final userConfigProvider = context.read<UserConfigProvider>();
+    final themeProvider = context.read<ThemeProvider>();
+    final languageProvider = context.read<DownloadLanguageProvider>();
+    final configProvider = context.read<DownloadConfigProvider>();
+    await userConfigProvider.refreshProfileConfigFromServer();
+    if (!mounted) return;
+    themeProvider.setTheme(userConfigProvider.getThemeIndex());
+    await languageProvider.changePackage(
+          userConfigProvider.getLanguageCode(),
+          userConfigProvider,
+          false,
+        );
+    await configProvider.changePackage(
+          userConfigProvider.getConfigLanguageCode(),
+          userConfigProvider,
+          false,
+        );
   }
 
   @override
