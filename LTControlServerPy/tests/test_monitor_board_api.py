@@ -3,10 +3,12 @@
 from datetime import datetime, timedelta, timezone
 
 from tests.conftest import activate_device, build_frame, make_relay_body
+from dashboard.realtime import get_user_revision
 from extensions import db
 from models.device import Device, DeviceBinding, RelayIngressRecord
 from models.membership import DeviceMembership, MembershipRecord
 from models.measurement import MeasurementData, MonitorMeasurementSession
+from models.user import User
 
 
 def _auth_header(token: str) -> dict:
@@ -133,6 +135,35 @@ class TestMonitorBoardApi:
         assert len(history['Data']) == 1
         assert len(history['ChartPoints']) == 1
         assert history['Data'][0]['ShowValue']
+
+    def test_local_upload_notifies_user_dashboard_stream(self, auth_client):
+        client, token, user_code = auth_client
+        hardware_id = 'MB-LOCAL-SSE-001'
+        _upsert_and_activate_local(client, token, hardware_id, 'Local SSE Device')
+
+        with client.application.app_context():
+            user = User.query.filter_by(login_name=user_code, is_deleted=False).first()
+            assert user is not None
+            user_id = user.id
+            before_revision = get_user_revision(user_id)
+
+        response = client.post(
+            '/api/monitorBoard/uploadLocalRelayData',
+            json={
+                'HardwareId': hardware_id,
+                'Name': 'Local SSE Device',
+                'ReportName': 'Realtime Report',
+                'Packets': [{'PayloadHex': build_frame(integer_value=456).hex()}],
+            },
+            headers=_auth_header(token),
+        )
+        data = response.get_json() or {}
+        assert response.status_code == 200
+        assert data.get('Success'), data
+        assert data['Data']['Accepted'] == 1
+
+        with client.application.app_context():
+            assert get_user_revision(user_id) > before_revision
 
     def test_history_empty_returns_json_not_html(self, auth_client):
         client, token, _ = auth_client

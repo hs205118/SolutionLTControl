@@ -6,6 +6,7 @@ import uuid
 from flask import Blueprint, Response, current_app, g, jsonify, request
 
 from extensions import db
+from dashboard.realtime import notify_dashboard_users
 from dashboard.measurement_session import (
     apply_measurement_to_session,
     build_session_detail,
@@ -1107,6 +1108,15 @@ def upload_local_relay_data():
         stream_meta.total_packets = (stream_meta.total_packets or 0) + accepted
         stream_meta.update_date_time = now
     db.session.commit()
+    if accepted:
+        affected_user_ids = [
+            b.user_id
+            for b in DeviceBinding.query.filter_by(
+                device_id=device.id,
+                is_deleted=False,
+            ).all()
+        ]
+        notify_dashboard_users(affected_user_ids)
     return jsonify(Success=True, Message=f'已同步 {accepted} 条数据', Data={'Accepted': accepted, 'Rejected': rejected})
 
 
