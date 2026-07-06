@@ -986,6 +986,9 @@ def upload_local_relay_data():
     name = (data.get('Name') or data.get('DeviceName') or data.get('device_name') or hardware_id).strip()
     report_id = (data.get('ReportId') or data.get('report_id') or '').strip()
     report_name = (data.get('ReportName') or data.get('report_name') or '').strip()
+    requested_status = (data.get('Status') or data.get('status') or 'saved').strip().lower()
+    if requested_status not in ('running', 'paused', 'ended', 'saved', 'discarded'):
+        requested_status = 'saved'
     packets = data.get('Packets') or data.get('packets') or []
     if not hardware_id:
         return jsonify(Success=False, Message='配置唯一标识不能为空'), 400
@@ -1025,9 +1028,8 @@ def upload_local_relay_data():
             device_id=device.id,
             user_id=g.jwt_user_id,
             source_type='local',
-            status='saved',
             is_deleted=False,
-        ).first()
+        ).order_by(MonitorMeasurementSession.id.desc()).first()
     if not session:
         session_kwargs = {}
         if report_id:
@@ -1038,16 +1040,26 @@ def upload_local_relay_data():
             user_id=g.jwt_user_id,
             source_type='local',
             report_name=report_name[:120],
-            status='saved',
+            status=requested_status,
             started_at=now,
-            ended_at=now,
-            saved_at=now,
+            ended_at=now if requested_status in ('ended', 'saved', 'discarded') else None,
+            saved_at=now if requested_status == 'saved' else None,
         )
         db.session.add(session)
         db.session.flush()
     else:
         session.report_name = report_name[:120]
-        session.saved_at = now
+        session.status = requested_status
+        if requested_status == 'running':
+            session.paused_at = None
+        elif requested_status == 'paused':
+            session.paused_at = now
+        elif requested_status in ('ended', 'saved', 'discarded'):
+            session.ended_at = now
+            session.paused_at = None
+        if requested_status == 'saved':
+            session.saved_at = now
+        session.update_date_time = now
     accepted = 0
     rejected = 0
     for item in packets:
@@ -1107,8 +1119,19 @@ def upload_local_relay_data():
         stream_meta.last_data_time = now
         stream_meta.total_packets = (stream_meta.total_packets or 0) + accepted
         stream_meta.update_date_time = now
+    if requested_status == 'discarded':
+        RelayIngressRecord.query.filter_by(session_id=session.id, is_deleted=False).update(
+            {'is_deleted': True, 'update_date_time': now},
+            synchronize_session=False,
+        )
+        MeasurementData.query.filter_by(session_id=session.id, is_deleted=False).update(
+            {'is_deleted': True, 'update_date_time': now},
+            synchronize_session=False,
+        )
+        session.is_deleted = True
+        session.update_date_time = now
     db.session.commit()
-    if accepted:
+    if accepted or requested_status in ('paused', 'ended', 'saved', 'discarded'):
         affected_user_ids = [
             b.user_id
             for b in DeviceBinding.query.filter_by(

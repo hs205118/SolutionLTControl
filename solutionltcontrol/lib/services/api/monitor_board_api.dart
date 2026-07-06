@@ -136,12 +136,14 @@ class MonitorBoardApi {
     required String reportId,
     required String reportName,
     required List<Map<String, String?>> packets,
+    String status = 'saved',
   }) async {
     final data = await _postJson('/api/monitorBoard/uploadLocalRelayData', {
       'HardwareId': hardwareId,
       'Name': name,
       'ReportId': reportId,
       'ReportName': reportName,
+      'Status': status,
       'Packets': packets
           .map((packet) => {
                 'PayloadHex': packet['PayloadHex'],
