@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1120" viewBox="0 0 720 1120">
+  <rect width="720" height="1120" fill="#eef2f7"/>
+  <rect x="170" y="40" width="380" height="1040" rx="42" fill="#111827"/>
+  <rect x="190" y="80" width="340" height="960" rx="30" fill="#ffffff"/>
+  <text x="224" y="140" fill="#111827" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="24" font-weight="700">本地采集</text>
+  <rect x="218" y="168" width="284" height="46" rx="10" fill="#1565c0"/>
+  <text x="306" y="198" fill="#fff" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="16">连接设备</text>
+  <rect x="218" y="244" width="284" height="270" rx="16" fill="#ffffff" stroke="#dbe3ec"/>
+  <text x="244" y="286" fill="#111827" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="20" font-weight="700">本地中转-01</text>
+  <text x="244" y="314" fill="#64748b" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="14">已连接，等待采集数据</text>
+  <text x="244" y="378" fill="#1565c0" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="54" font-weight="700">25.36</text>
+  <text x="400" y="378" fill="#64748b" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="20">MPa</text>
+  <g font-family="Arial,'Microsoft YaHei',sans-serif" font-size="13">
+    <rect x="244" y="420" width="96" height="54" rx="10" fill="#f8fafc"/>
+    <text x="260" y="444" fill="#64748b">最大值</text>
+    <text x="260" y="466" fill="#111827">27.10</text>
+    <rect x="358" y="420" width="96" height="54" rx="10" fill="#f8fafc"/>
+    <text x="374" y="444" fill="#64748b">最小值</text>
+    <text x="374" y="466" fill="#111827">24.88</text>
+  </g>
+  <rect x="218" y="548" width="284" height="190" rx="16" fill="#ffffff" stroke="#dbe3ec"/>
+  <text x="244" y="586" fill="#111827" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="18" font-weight="700">历史曲线</text>
+  <polyline points="244,684 286,650 328,662 370,610 412,636 454,596" fill="none" stroke="#1565c0" stroke-width="4"/>
+  <rect x="218" y="768" width="284" height="128" rx="16" fill="#ffffff" stroke="#dbe3ec"/>
+  <text x="244" y="806" fill="#111827" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="18" font-weight="700">历史记录</text>
+  <text x="244" y="842" fill="#64748b" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="14">10:18:20   25.36 MPa</text>
+  <text x="244" y="872" fill="#64748b" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="14">10:18:17   25.30 MPa</text>
+</svg>

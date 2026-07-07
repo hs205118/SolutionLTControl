@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">
+  <rect width="1200" height="720" fill="#f7f9fc"/>
+  <rect x="0" y="0" width="238" height="720" fill="#2c3e50"/>
+  <text x="24" y="44" fill="#ecf0f1" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="22" font-weight="700">Meter Helper</text>
+  <rect x="238" y="0" width="962" height="72" fill="#fff"/>
+  <text x="270" y="45" fill="#22303c" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="22" font-weight="700">用户管理</text>
+  <rect x="278" y="112" width="884" height="64" rx="8" fill="#fff" stroke="#dfe5ec"/>
+  <rect x="306" y="128" width="260" height="32" rx="5" fill="#f3f4f6" stroke="#d1d5db"/>
+  <text x="326" y="150" fill="#7b8794" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="14">搜索用户名/姓名</text>
+  <rect x="584" y="128" width="78" height="32" rx="5" fill="#eef2f7" stroke="#d1d5db"/>
+  <text x="610" y="150" fill="#4b5563" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="14">搜索</text>
+  <rect x="1020" y="128" width="116" height="32" rx="5" fill="#2c3e50"/>
+  <text x="1048" y="150" fill="#fff" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="14">添加用户</text>
+  <rect x="278" y="206" width="884" height="376" rx="8" fill="#fff" stroke="#dfe5ec"/>
+  <g font-family="Arial,'Microsoft YaHei',sans-serif" font-size="14">
+    <rect x="278" y="206" width="884" height="44" rx="8" fill="#f1f5f9"/>
+    <text x="306" y="234" fill="#334155" font-weight="700">用户名</text>
+    <text x="456" y="234" fill="#334155" font-weight="700">姓名</text>
+    <text x="590" y="234" fill="#334155" font-weight="700">邮箱</text>
+    <text x="790" y="234" fill="#334155" font-weight="700">状态</text>
+    <text x="902" y="234" fill="#334155" font-weight="700">创建时间</text>
+    <text x="1050" y="234" fill="#334155" font-weight="700">操作</text>
+    <text x="306" y="288" fill="#111827">adminlt</text>
+    <text x="456" y="288" fill="#111827">系统管理员</text>
+    <text x="590" y="288" fill="#111827">admin@example.com</text>
+    <rect x="790" y="268" width="58" height="24" rx="12" fill="#dcfce7"/>
+    <text x="802" y="286" fill="#15803d">已激活</text>
+    <text x="902" y="288" fill="#111827">2026-07-07</text>
+    <rect x="1044" y="266" width="44" height="28" rx="5" fill="#eff6ff" stroke="#bfdbfe"/>
+    <text x="1054" y="286" fill="#1d4ed8">编辑</text>
+    <text x="306" y="348" fill="#111827">user001</text>
+    <text x="456" y="348" fill="#111827">普通用户</text>
+    <text x="590" y="348" fill="#111827">user001@example.com</text>
+    <rect x="790" y="328" width="58" height="24" rx="12" fill="#dcfce7"/>
+    <text x="802" y="346" fill="#15803d">已激活</text>
+    <text x="902" y="348" fill="#111827">2026-07-07</text>
+    <rect x="1044" y="326" width="44" height="28" rx="5" fill="#eff6ff" stroke="#bfdbfe"/>
+    <text x="1054" y="346" fill="#1d4ed8">编辑</text>
+  </g>
+  <text x="278" y="640" fill="#9ca3af" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="15">模拟数据：账号、邮箱、时间均为示例。</text>
+</svg>
