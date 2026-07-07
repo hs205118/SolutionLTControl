@@ -109,7 +109,8 @@ Future<void> configureDependencies() async {
     }
 
     // 初始化语言提供者 (需要在 SyncService 之前，且需要 userConfigProvider 已初始化)
-    final languageProvider = DownloadLanguageProvider();
+    final languageProvider =
+        DownloadLanguageProvider(userProvider: userProvider);
     try {
       await languageProvider.initialize(userConfigProvider);
       await languageProvider.changePackage(
@@ -172,7 +173,7 @@ Future<void> configureDependencies() async {
 
     // languageProvider 已在上面初始化并注册
 
-    final configProvider = DownloadConfigProvider();
+    final configProvider = DownloadConfigProvider(userProvider: userProvider);
     try {
       if (!await configProvider.initialize(userConfigProvider)) {
         throw Exception("DownloadConfigProvider initialize returned false");

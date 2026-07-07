@@ -80,6 +80,25 @@ def jwt_required(f):
     return decorated
 
 
+def get_optional_jwt_user():
+    auth = request.headers.get('Authorization', '')
+    if not auth.startswith('Bearer '):
+        return None
+    token = auth[7:]
+    if not token:
+        return None
+    try:
+        payload = decode_jwt(token)
+        from models.user import User
+
+        user = User.query.filter_by(id=int(payload['sub']), is_deleted=False).first()
+        if not user or user.status != 2:
+            return None
+        return user
+    except Exception:
+        return None
+
+
 _timestamp_lock = threading.Lock()
 _last_timestamp = None
 

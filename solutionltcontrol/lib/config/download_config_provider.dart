@@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
 
 // 配置包提供者
 class DownloadConfigProvider extends DownloadBaseProvider<ConfigPack> {
+  DownloadConfigProvider({super.userProvider});
+
   @override
   ConfigPack createPackage(data) {
     return ConfigPack(

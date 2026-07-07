@@ -11,6 +11,9 @@ class Language(BaseModel):
     file_md5 = db.Column(db.String(64), nullable=True)
     file_name = db.Column(db.String(200), nullable=True)
     file_path = db.Column(db.String(500), nullable=True)
+    is_published = db.Column(db.Boolean, default=True, nullable=False, index=True)
+    published_at = db.Column(db.DateTime, nullable=True)
+    published_by_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
 
 
 class SettingConfig(BaseModel):
@@ -22,6 +25,9 @@ class SettingConfig(BaseModel):
     file_md5 = db.Column(db.String(64), nullable=True)
     file_name = db.Column(db.String(200), nullable=True)
     file_path = db.Column(db.String(500), nullable=True)
+    is_published = db.Column(db.Boolean, default=True, nullable=False, index=True)
+    published_at = db.Column(db.DateTime, nullable=True)
+    published_by_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
 
 
 class App(BaseModel):

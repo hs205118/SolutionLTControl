@@ -11,6 +11,8 @@ import 'package:flutter/services.dart';
 
 // 配置包提供者
 class DownloadLanguageProvider extends DownloadBaseProvider<LanguagePack> {
+  DownloadLanguageProvider({super.userProvider});
+
   @override
   LanguagePack createPackage(data) {
     return LanguagePack(

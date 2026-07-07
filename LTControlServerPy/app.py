@@ -185,6 +185,20 @@ def _migrate_schema(app, strict=False):
                     _exec("ALTER TABLE users ADD COLUMN deleted_at DATETIME")
                     user_cols.add('deleted_at')
 
+            for table_name in ('languages', 'setting_configs'):
+                config_cols = _get_cols(table_name)
+                if table_name in table_names:
+                    bool_type = 'BOOLEAN' if dialect == 'sqlite' else 'TINYINT(1)'
+                    if 'is_published' not in config_cols:
+                        _exec(f"ALTER TABLE {table_name} ADD COLUMN is_published {bool_type} NOT NULL DEFAULT 1")
+                        config_cols.add('is_published')
+                    if 'published_at' not in config_cols:
+                        _exec(f"ALTER TABLE {table_name} ADD COLUMN published_at DATETIME")
+                        config_cols.add('published_at')
+                    if 'published_by_user_id' not in config_cols:
+                        _exec(f"ALTER TABLE {table_name} ADD COLUMN published_by_user_id INTEGER")
+                        config_cols.add('published_by_user_id')
+
             device_cols = _get_cols('devices')
             if 'devices' in table_names and 'local_device_id' not in device_cols:
                 _exec("ALTER TABLE devices ADD COLUMN local_device_id VARCHAR(64)")
