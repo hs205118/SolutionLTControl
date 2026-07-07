@@ -625,8 +625,6 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         }
       }
 
-      await _mergeServerLocalRelayConfigs(configs);
-
       if (!mounted) return;
       setState(() {
         _globalSyncEnabled = globalSyncEnabled;
@@ -661,87 +659,6 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       }
       return config;
     }).toList();
-  }
-
-  Future<void> _mergeServerLocalRelayConfigs(
-    List<_LocalRelayConfig> configs,
-  ) async {
-    if (!mounted) return;
-    final user = context.read<UserProvider>();
-    if (!user.isLoggedIn || (user.token ?? '').isEmpty) return;
-    final syncEnabled = await context.read<UserConfigProvider>().getSyncData();
-    if (!syncEnabled) return;
-
-    try {
-      final data = await _api.snapshot();
-      final snapshot = (data['Data'] as Map).cast<String, dynamic>();
-      final devices = ((snapshot['Devices'] as List?) ?? const [])
-          .cast<Map<String, dynamic>>();
-      final serverLocalDevices = devices.where((device) {
-        final sourceType = device['SourceType']?.toString();
-        final hardwareId = device['HardwareId']?.toString() ?? '';
-        return sourceType == 'local' && hardwareId.isNotEmpty;
-      });
-
-      for (final device in serverLocalDevices) {
-        final hardwareId = device['HardwareId']?.toString() ?? '';
-        final businessDeviceId = device['BusinessDeviceId']?.toString();
-        final index = configs.indexWhere(
-          (config) =>
-              config.id == hardwareId ||
-              config.connectionMac == hardwareId ||
-              (businessDeviceId != null &&
-                  businessDeviceId.isNotEmpty &&
-                  config.serverDeviceId == businessDeviceId),
-        );
-        final activation =
-            (device['Activation'] as Map?)?.cast<String, dynamic>() ?? const {};
-        if (index >= 0) {
-          final config = configs[index];
-          config.syncToServer = true;
-          config.syncBlocked = false;
-          config.syncBlockedReason = null;
-          config.serverDeviceId = businessDeviceId;
-          config.serverActivated = activation['IsActive'] == true;
-          config.connectionMac ??= hardwareId;
-          config.name = device['Name']?.toString() ?? config.name;
-          config.lastValue =
-              device['ShowValue']?.toString() ?? config.lastValue;
-          config.lastDataTime =
-              DateTime.tryParse(device['LastDataTime']?.toString() ?? '') ??
-                  config.lastDataTime;
-          config.totalPackets = math.max(
-            config.totalPackets,
-            _safeInt(device['TotalPackets'] ?? device['PacketCount']),
-          );
-          await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
-        } else {
-          final config = _LocalRelayConfig(
-            id: hardwareId,
-            name: device['Name']?.toString() ?? '本地连接',
-            syncToServer: true,
-            createdAt: DateTime.tryParse(
-                  device['BindTime']?.toString() ?? '',
-                ) ??
-                DateTime.now(),
-            totalPackets: _safeInt(device['TotalPackets']),
-            lastValue: device['ShowValue']?.toString(),
-            lastDataTime:
-                DateTime.tryParse(device['LastDataTime']?.toString() ?? ''),
-            connectionMac: hardwareId,
-            nameConfigured: true,
-            serverDeviceId: businessDeviceId,
-            serverActivated: activation['IsActive'] == true,
-            userCode: _currentUserCode,
-          );
-          configs.add(config);
-          await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
-        }
-      }
-    } catch (e, stackTrace) {
-      Log.e('[MonitorBoardLocal] 从服务器恢复本地连接配置失败',
-          error: e, stackTrace: stackTrace);
-    }
   }
 
   Future<void> _saveConfigs() async {
@@ -2952,6 +2869,7 @@ class _LocalRelayConfig {
         'connectionMac': connectionMac,
         'serverActivated': serverActivated ? 1 : 0,
         'userCode': userCode,
+        'deviceScope': 'local',
         'measurementStatus': measurementStatus,
         'activeReportId': activeReportId,
         'activeStartedAt': activeStartedAt?.toIso8601String(),
