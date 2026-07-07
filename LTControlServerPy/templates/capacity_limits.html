@@ -1,0 +1,232 @@
+{% extends "dashboard.html" %}
+{% block page_title %}<span data-zh="容量限制" data-en="Capacity Limits">容量限制</span>{% endblock %}
+{% block content %}
+<div class="row g-3">
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-body">
+                <h6 data-zh="全局默认设置" data-en="Global Defaults">全局默认设置</h6>
+                <p class="text-muted small" data-zh="全局默认会下发到所有用户。单独用户设置为 0 时继承这里的默认值。" data-en="Global defaults are sent to every user. A user override of 0 inherits these defaults.">全局默认会下发到所有用户。单独用户设置为 0 时继承这里的默认值。</p>
+                <div class="mb-3">
+                    <label class="form-label" data-zh="本地串口同步配置数量上限" data-en="Local Serial Sync Config Limit">本地串口同步配置数量上限</label>
+                    <input type="number" id="globalLocalSerialSyncConfigLimit" class="form-control" min="0" max="10000" step="1">
+                    <div class="form-text" data-zh="0 表示不限制电脑端本地串口配置同步数量。" data-en="0 means unlimited local serial config sync.">0 表示不限制电脑端本地串口配置同步数量。</div>
+                </div>
+                <hr>
+                <div class="mb-3">
+                    <label class="form-label" data-zh="本地采集单配置数据记录上限" data-en="Local Collection Record Limit">本地采集单配置数据记录上限</label>
+                    <input type="number" id="globalDataLimitLocalCollection" class="form-control" min="0" max="10000000" step="1">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" data-zh="远程采集单配置数据记录上限" data-en="Remote Collection Record Limit">远程采集单配置数据记录上限</label>
+                    <input type="number" id="globalDataLimitRemoteCollection" class="form-control" min="0" max="10000000" step="1">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" data-zh="巡检采集单配置数据记录上限" data-en="Inspection Record Limit">巡检采集单配置数据记录上限</label>
+                    <input type="number" id="globalDataLimitInspection" class="form-control" min="0" max="10000000" step="1">
+                    <div class="form-text" data-zh="0 表示不限制数据记录数量。" data-en="0 means unlimited data records.">0 表示不限制数据记录数量。</div>
+                </div>
+                <button class="btn btn-primary" onclick="saveGlobalLimits()" data-zh="保存全局默认" data-en="Save Global Defaults">保存全局默认</button>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h6 class="mb-1" data-zh="用户单独限制" data-en="User Overrides">用户单独限制</h6>
+                        <div class="text-muted small" data-zh="填写正整数时优先于全局默认；填写 0 表示继承全局默认。" data-en="A positive integer overrides the global default. 0 inherits the global default.">填写正整数时优先于全局默认；填写 0 表示继承全局默认。</div>
+                    </div>
+                    <div class="input-group input-group-sm" style="max-width:260px;">
+                        <input type="text" id="userKeyword" class="form-control" data-zh-placeholder="搜索用户名/姓名" data-en-placeholder="Search username/name" placeholder="搜索用户名/姓名">
+                        <button class="btn btn-outline-secondary" onclick="loadUsers(1)"><i class="bi bi-search"></i></button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th data-zh="账号" data-en="Account">账号</th>
+                                <th data-zh="姓名" data-en="Name">姓名</th>
+                                <th data-zh="状态" data-en="Status">状态</th>
+                                <th data-zh="操作" data-en="Actions">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="capacityUserTableBody"></tbody>
+                    </table>
+                </div>
+                <div id="capacityPagination" class="d-flex justify-content-between align-items-center">
+                    <span id="capacityTotalInfo" class="text-muted small"></span>
+                    <nav><ul class="pagination pagination-sm mb-0" id="capacityPageNav"></ul></nav>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="userCapacityModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title" data-zh="用户容量限制" data-en="User Capacity Limits">用户容量限制</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <input type="hidden" id="limitUserId">
+                <div class="mb-3">
+                    <label class="form-label" data-zh="账号" data-en="Account">账号</label>
+                    <input type="text" id="limitLoginName" class="form-control" disabled>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" data-zh="本地串口同步配置数量上限" data-en="Local Serial Sync Config Limit">本地串口同步配置数量上限</label>
+                    <input type="number" id="localSerialSyncConfigLimit" class="form-control" min="0" max="10000" step="1">
+                    <div class="form-text" id="hintLocalSerialSyncConfigLimit"></div>
+                </div>
+                <hr>
+                <div class="mb-3">
+                    <label class="form-label" data-zh="本地采集单配置数据记录上限" data-en="Local Collection Record Limit">本地采集单配置数据记录上限</label>
+                    <input type="number" id="dataLimitLocalCollection" class="form-control" min="0" max="10000000" step="1">
+                    <div class="form-text" id="hintDataLimitLocalCollection"></div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" data-zh="远程采集单配置数据记录上限" data-en="Remote Collection Record Limit">远程采集单配置数据记录上限</label>
+                    <input type="number" id="dataLimitRemoteCollection" class="form-control" min="0" max="10000000" step="1">
+                    <div class="form-text" id="hintDataLimitRemoteCollection"></div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" data-zh="巡检采集单配置数据记录上限" data-en="Inspection Record Limit">巡检采集单配置数据记录上限</label>
+                    <input type="number" id="dataLimitInspection" class="form-control" min="0" max="10000000" step="1">
+                    <div class="form-text" id="hintDataLimitInspection"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal" data-zh="取消" data-en="Cancel">取消</button>
+                <button class="btn btn-primary btn-sm" onclick="saveUserLimit()" data-zh="保存" data-en="Save">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+let currentPage = 1;
+let globalDefaults = {};
+const fields = {
+    localSerialSyncConfigLimit: {globalId: 'globalLocalSerialSyncConfigLimit', max: 10000},
+    dataLimitLocalCollection: {globalId: 'globalDataLimitLocalCollection', max: 10000000},
+    dataLimitRemoteCollection: {globalId: 'globalDataLimitRemoteCollection', max: 10000000},
+    dataLimitInspection: {globalId: 'globalDataLimitInspection', max: 10000000},
+};
+function getLang() { return localStorage.getItem('adminLang') || 'zh'; }
+function text(zh, en) { return getLang() === 'en' ? en : zh; }
+function parseLimit(id, maxValue) {
+    const value = parseInt(document.getElementById(id).value, 10);
+    if (Number.isNaN(value) || value < 0 || value > maxValue) {
+        alert(text(`上限必须是 0 到 ${maxValue} 之间的整数`, `Limit must be an integer between 0 and ${maxValue}`));
+        return null;
+    }
+    return value;
+}
+function loadGlobalLimits() {
+    fetch('/api/admin/capacity_limits/global').then(r=>r.json()).then(d=>{
+        if (!d.flag) { alert(d.msg || text('加载失败', 'Load failed')); return; }
+        globalDefaults = d.data || {};
+        for (const [field, cfg] of Object.entries(fields)) {
+            document.getElementById(cfg.globalId).value = globalDefaults[field] ?? 0;
+        }
+    });
+}
+function saveGlobalLimits() {
+    const body = {};
+    for (const [field, cfg] of Object.entries(fields)) {
+        const value = parseLimit(cfg.globalId, cfg.max);
+        if (value === null) return;
+        body[field] = value;
+    }
+    fetch('/api/admin/capacity_limits/global', {
+        method:'PUT',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(body)
+    }).then(r=>r.json()).then(d=>{
+        alert(d.msg || (d.flag ? text('已保存', 'Saved') : text('保存失败', 'Save failed')));
+        if (d.flag) {
+            globalDefaults = d.data || {};
+        }
+    });
+}
+function loadUsers(page) {
+    currentPage = page || 1;
+    const kw = document.getElementById('userKeyword').value;
+    const lang = getLang();
+    fetch(`/api/admin/users?page=${currentPage}&per_page=20&keyword=${encodeURIComponent(kw)}`)
+    .then(r=>r.json()).then(d=>{
+        const tbody = document.getElementById('capacityUserTableBody');
+        tbody.innerHTML = '';
+        (d.data || []).forEach(u=>{
+            if (u.is_deleted) return;
+            const status = u.status === 2 ? text('已激活', 'Active') : (u.status === 3 ? text('已禁用', 'Disabled') : text('未激活', 'Inactive'));
+            tbody.innerHTML += `<tr>
+                <td>${u.login_name || ''}</td>
+                <td>${u.real_name || ''}</td>
+                <td>${status}</td>
+                <td><button class="btn btn-outline-primary btn-sm" onclick="showUserLimitModal(${u.id})"><i class="bi bi-pencil-square"></i> <span data-zh="设置" data-en="Set">${lang==='en'?'Set':'设置'}</span></button></td>
+            </tr>`;
+        });
+        document.getElementById('capacityTotalInfo').textContent = text(`共 ${d.total || 0} 条记录`, `Total ${d.total || 0} records`);
+        renderPagination(d.pages || 1, currentPage);
+        if (typeof applyLang === 'function') applyLang(lang);
+    });
+}
+function renderPagination(pages, current) {
+    const nav = document.getElementById('capacityPageNav');
+    nav.innerHTML = '';
+    for (let i=1; i<=pages; i++) {
+        nav.innerHTML += `<li class="page-item ${i===current?'active':''}">
+            <a class="page-link" href="#" onclick="loadUsers(${i});return false;">${i}</a></li>`;
+    }
+}
+function setHint(field, globalValue, effectiveValue) {
+    const id = 'hint' + field.charAt(0).toUpperCase() + field.slice(1);
+    document.getElementById(id).textContent = text(
+        `0 表示继承全局默认：${globalValue}；当前有效值：${effectiveValue}`,
+        `0 inherits global default: ${globalValue}; current effective value: ${effectiveValue}`
+    );
+}
+function showUserLimitModal(id) {
+    fetch(`/api/admin/users/${id}/upload_limits`)
+    .then(r=>r.json()).then(d=>{
+        if (!d.flag) { alert(d.msg || text('加载失败', 'Load failed')); return; }
+        const data = d.data || {};
+        document.getElementById('limitUserId').value = data.user_id;
+        document.getElementById('limitLoginName').value = data.login_name || '';
+        const globals = data.GlobalDefaults || globalDefaults || {};
+        const effective = data.EffectiveLimits || {};
+        for (const field of Object.keys(fields)) {
+            document.getElementById(field).value = data[field] ?? 0;
+            setHint(field, globals[field] ?? 0, effective[field] ?? (data[field] || globals[field] || 0));
+        }
+        new bootstrap.Modal(document.getElementById('userCapacityModal')).show();
+        if (typeof applyLang === 'function') applyLang(getLang());
+    });
+}
+function saveUserLimit() {
+    const id = document.getElementById('limitUserId').value;
+    const body = {};
+    for (const [field, cfg] of Object.entries(fields)) {
+        const value = parseLimit(field, cfg.max);
+        if (value === null) return;
+        body[field] = value;
+    }
+    fetch(`/api/admin/users/${id}/upload_limits`, {
+        method:'PUT',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(body)
+    }).then(r=>r.json()).then(d=>{
+        alert(d.msg || (d.flag ? text('已保存', 'Saved') : text('保存失败', 'Save failed')));
+        if (d.flag) bootstrap.Modal.getInstance(document.getElementById('userCapacityModal')).hide();
+    });
+}
+document.getElementById('userKeyword').addEventListener('keydown', e=>{ if(e.key==='Enter') loadUsers(1); });
+loadGlobalLimits();
+loadUsers(1);
+</script>
+{% endblock %}

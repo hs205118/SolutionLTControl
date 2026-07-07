@@ -527,6 +527,9 @@ class TestUserProfileConfig:
                     'themeIndex': -2,
                     'languageCode': '../../bad',
                     'localSerialSyncConfigLimit': 1,
+                    'dataLimitLocalCollection': 10,
+                    'dataLimitRemoteCollection': 20,
+                    'dataLimitInspection': 30,
                     'enableBleFilter': False,
                 }
             },

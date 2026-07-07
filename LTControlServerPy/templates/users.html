@@ -78,31 +78,6 @@
     </div>
 </div>
 
-<!-- Upload Limit Modal -->
-<div class="modal fade" id="uploadLimitModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header"><h5 class="modal-title" data-zh="上传限制" data-en="Upload Limits">上传限制</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-            <div class="modal-body">
-                <input type="hidden" id="limitUserId">
-                <div class="mb-3">
-                    <label class="form-label" data-zh="账号" data-en="Account">账号</label>
-                    <input type="text" id="limitLoginName" class="form-control" disabled>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label" data-zh="本地串口同步配置数量上限" data-en="Local Serial Sync Config Limit">本地串口同步配置数量上限</label>
-                    <input type="number" id="localSerialSyncConfigLimit" class="form-control" min="0" max="10000" step="1">
-                    <div class="form-text" data-zh="0 表示不限制。保存后同账号客户端下次登录或刷新配置时生效。" data-en="0 means unlimited. It takes effect after clients under this account sign in or refresh profile config.">0 表示不限制。保存后同账号客户端下次登录或刷新配置时生效。</div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal" data-zh="取消" data-en="Cancel">取消</button>
-                <button class="btn btn-primary btn-sm" onclick="saveUploadLimit()" data-zh="保存" data-en="Save">保存</button>
-            </div>
-        </div>
-    </div>
-</div>
 {% endblock %}
 {% block extra_js %}
 <script>
@@ -131,7 +106,6 @@ function loadUsers(page) {
             const actions = u.is_deleted
                 ? `<button class="btn btn-outline-success btn-sm" onclick="restoreUser(${u.id})"><i class="bi bi-arrow-counterclockwise"></i> <span data-zh="恢复" data-en="Restore">${restoreLabel}</span></button>`
                 : `<button class="btn btn-outline-primary btn-sm" onclick="showEditModal(${u.id})"><i class="bi bi-pencil"></i></button>
-                    <button class="btn btn-outline-secondary btn-sm" onclick="showUploadLimitModal(${u.id})"><i class="bi bi-cloud-upload"></i> <span data-zh="上传限制" data-en="Upload Limits">${lang==='en'?'Upload Limits':'上传限制'}</span></button>
                     ${u.status!==3 ?
                         `<button class="btn btn-outline-danger btn-sm" onclick="toggleUser(${u.id},'disable')"><i class="bi bi-x-circle"></i> <span data-zh="禁用" data-en="Disable">${disableLabel}</span></button>` :
                         `<button class="btn btn-outline-success btn-sm" onclick="toggleUser(${u.id},'enable')"><i class="bi bi-check-circle"></i> <span data-zh="启用" data-en="Enable">${enableLabel}</span></button>`
@@ -207,35 +181,6 @@ function saveUser() {
     .then(r=>r.json()).then(d=>{
         alert(d.msg);
         if (d.flag) { bootstrap.Modal.getInstance(document.getElementById('userModal')).hide(); loadUsers(currentPage); }
-    });
-}
-function showUploadLimitModal(id) {
-    const lang = getLang();
-    fetch(`/api/admin/users/${id}/upload_limits`)
-    .then(r=>r.json()).then(d=>{
-        if (!d.flag) { alert(d.msg || (lang==='en' ? 'Load failed' : '加载失败')); return; }
-        document.getElementById('limitUserId').value = d.data.user_id;
-        document.getElementById('limitLoginName').value = d.data.login_name;
-        document.getElementById('localSerialSyncConfigLimit').value = d.data.localSerialSyncConfigLimit ?? 0;
-        new bootstrap.Modal(document.getElementById('uploadLimitModal')).show();
-        if (typeof applyLang === 'function') applyLang(lang);
-    });
-}
-function saveUploadLimit() {
-    const lang = getLang();
-    const id = document.getElementById('limitUserId').value;
-    const limit = parseInt(document.getElementById('localSerialSyncConfigLimit').value, 10);
-    if (Number.isNaN(limit) || limit < 0 || limit > 10000) {
-        alert(lang==='en' ? 'Limit must be an integer between 0 and 10000' : '上限必须是 0 到 10000 之间的整数');
-        return;
-    }
-    fetch(`/api/admin/users/${id}/upload_limits`, {
-        method:'PUT',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({localSerialSyncConfigLimit: limit})
-    }).then(r=>r.json()).then(d=>{
-        alert(d.msg || (d.flag ? (lang==='en' ? 'Saved' : '已保存') : (lang==='en' ? 'Save failed' : '保存失败')));
-        if (d.flag) bootstrap.Modal.getInstance(document.getElementById('uploadLimitModal')).hide();
     });
 }
 function toggleUser(id, action) {

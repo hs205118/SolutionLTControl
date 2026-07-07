@@ -65,6 +65,7 @@
     </button>
     <div class="collapse nav-group-content" id="nav-system">
         <a class="nav-link" href="{{ url_for('admin.system_settings_page') }}"><i class="bi bi-envelope-at"></i> <span data-zh="邮箱设置" data-en="Email Settings">邮箱设置</span></a>
+        <a class="nav-link" href="{{ url_for('admin.capacity_limits_page') }}"><i class="bi bi-hdd-stack"></i> <span data-zh="容量限制" data-en="Capacity Limits">容量限制</span></a>
         <!-- 修改时间：2026-06-01  修改原因：新增数据重置菜单，支持管理员一键清空所有业务数据并保留管理员账号 -->
         <a class="nav-link" href="{{ url_for('admin.data_reset_page') }}"><i class="bi bi-trash3"></i> <span data-zh="数据重置" data-en="Data Reset">数据重置</span></a>
         <!-- 修改时间：2026-06-02  修改原因：新增上传频率限制配置菜单 -->
