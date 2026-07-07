@@ -43,6 +43,58 @@ def _set_system_config(category: str, key: str, value: str):
 
 
 class TestLocalSerialSyncLimit:
+    def test_global_capacity_limits_sync_to_profile_and_user_override_has_priority(self, client, app):
+        with app.app_context():
+            user_code, token = register_and_login(client)
+            user = User.query.filter_by(login_name=user_code, is_deleted=False).first()
+            assert user is not None
+
+        _admin_login(client)
+        saved_global = client.put(
+            '/api/admin/capacity_limits/global',
+            json={
+                'localSerialSyncConfigLimit': 2,
+                'dataLimitLocalCollection': 11,
+                'dataLimitRemoteCollection': 22,
+                'dataLimitInspection': 33,
+            },
+        )
+        assert saved_global.status_code == 200
+        assert saved_global.get_json()['flag']
+
+        fetched_profile = client.get('/api/userProfileConfig', headers=_auth_header(token))
+        assert fetched_profile.status_code == 200
+        profile = fetched_profile.get_json()['ProfileConfig']
+        assert profile['localSerialSyncConfigLimit'] == 2
+        assert profile['dataLimitLocalCollection'] == 11
+        assert profile['dataLimitRemoteCollection'] == 22
+        assert profile['dataLimitInspection'] == 33
+
+        fetched_user_limits = client.get(f'/api/admin/users/{user.id}/upload_limits')
+        user_limit_data = fetched_user_limits.get_json()['data']
+        assert user_limit_data['localSerialSyncConfigLimit'] == 0
+        assert user_limit_data['GlobalDefaults']['localSerialSyncConfigLimit'] == 2
+        assert user_limit_data['EffectiveLimits']['dataLimitRemoteCollection'] == 22
+
+        saved_override = client.put(
+            f'/api/admin/users/{user.id}/upload_limits',
+            json={
+                'localSerialSyncConfigLimit': 5,
+                'dataLimitLocalCollection': 0,
+                'dataLimitRemoteCollection': 44,
+                'dataLimitInspection': 0,
+            },
+        )
+        assert saved_override.status_code == 200
+        assert saved_override.get_json()['flag']
+
+        fetched_profile = client.get('/api/userProfileConfig', headers=_auth_header(token))
+        profile = fetched_profile.get_json()['ProfileConfig']
+        assert profile['localSerialSyncConfigLimit'] == 5
+        assert profile['dataLimitLocalCollection'] == 11
+        assert profile['dataLimitRemoteCollection'] == 44
+        assert profile['dataLimitInspection'] == 33
+
     def test_serial_limit_blocks_only_serial_and_delete_releases_slot(self, client, app):
         with app.app_context():
             user_code, token = register_and_login(client)
@@ -52,7 +104,12 @@ class TestLocalSerialSyncLimit:
         _admin_login(client)
         save = client.put(
             f'/api/admin/users/{user.id}/upload_limits',
-            json={'localSerialSyncConfigLimit': 1},
+            json={
+                'localSerialSyncConfigLimit': 1,
+                'dataLimitLocalCollection': 10,
+                'dataLimitRemoteCollection': 20,
+                'dataLimitInspection': 30,
+            },
         )
         assert save.status_code == 200
         assert save.get_json()['flag']
@@ -62,7 +119,11 @@ class TestLocalSerialSyncLimit:
             headers=_auth_header(token),
         )
         assert fetched_limit.status_code == 200
-        assert fetched_limit.get_json()['ProfileConfig']['localSerialSyncConfigLimit'] == 1
+        profile = fetched_limit.get_json()['ProfileConfig']
+        assert profile['localSerialSyncConfigLimit'] == 1
+        assert profile['dataLimitLocalCollection'] == 10
+        assert profile['dataLimitRemoteCollection'] == 20
+        assert profile['dataLimitInspection'] == 30
 
         first = client.post(
             '/api/deviceRegistry/syncLocalDevice',

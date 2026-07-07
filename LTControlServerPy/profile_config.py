@@ -3,7 +3,7 @@ import re
 from datetime import datetime, timezone
 
 from extensions import db
-from models.config import UserProfileConfig
+from models.config import SystemConfig, UserProfileConfig
 
 
 BOOL_FIELDS = {
@@ -19,13 +19,18 @@ BOOL_FIELDS = {
     'enableBleFilter',
 }
 LANGUAGE_RE = re.compile(r'^[A-Za-z0-9_-]{2,20}$')
-INT_LIMIT_FIELDS = {
+INT_LIMIT_FIELDS = {}
+ADMIN_MANAGED_INT_LIMIT_FIELDS = {
+    'localSerialSyncConfigLimit': 10000,
     'dataLimitLocalCollection': 10000000,
     'dataLimitRemoteCollection': 10000000,
     'dataLimitInspection': 10000000,
 }
-ADMIN_MANAGED_INT_LIMIT_FIELDS = {
-    'localSerialSyncConfigLimit': 10000,
+ADMIN_MANAGED_GLOBAL_DEFAULTS = {
+    'localSerialSyncConfigLimit': ('device_sync', 'local_serial_config_limit'),
+    'dataLimitLocalCollection': ('data_quota', 'local_collection_max_records'),
+    'dataLimitRemoteCollection': ('data_quota', 'remote_collection_max_records'),
+    'dataLimitInspection': ('data_quota', 'inspection_max_records'),
 }
 
 
@@ -73,16 +78,42 @@ def sanitize_profile_config(value, include_admin_managed=True):
     return result
 
 
-def get_user_profile_config(user_id):
+def _get_system_limit(category, key, max_value):
+    row = SystemConfig.query.filter_by(category=category, key=key).first()
+    if not row:
+        return 0
+    try:
+        parsed = int(row.value)
+    except (TypeError, ValueError):
+        return 0
+    return max(0, min(parsed, max_value))
+
+
+def _apply_global_admin_managed_defaults(config):
+    # 修改时间：2026-07-06  修改原因：全局容量限制需要随账号配置下发；用户覆盖值为 0 或未设置时表示继承全局默认。
+    for field, max_value in ADMIN_MANAGED_INT_LIMIT_FIELDS.items():
+        override = config.get(field)
+        if isinstance(override, int) and override > 0:
+            continue
+        category, key = ADMIN_MANAGED_GLOBAL_DEFAULTS[field]
+        config[field] = _get_system_limit(category, key, max_value)
+    return config
+
+
+def get_user_profile_config(user_id, include_global_defaults=True):
     row = UserProfileConfig.query.filter_by(user_id=user_id, is_deleted=False).first()
     if not row or not row.config_json:
-        return {}
+        sanitized = {}
+        return _apply_global_admin_managed_defaults(sanitized) if include_global_defaults else sanitized
     try:
         decoded = json.loads(row.config_json)
     except Exception:
         return {}
     sanitized = sanitize_profile_config(decoded)
-    return sanitized or {}
+    sanitized = sanitized or {}
+    if include_global_defaults:
+        sanitized = _apply_global_admin_managed_defaults(sanitized)
+    return sanitized
 
 
 def upsert_user_profile_config(user_id, payload):

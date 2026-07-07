@@ -56,6 +56,20 @@ _DURATION_FACTORS = {
     'year': 365,
 }
 
+_UPLOAD_LIMIT_FIELDS = {
+    'localSerialSyncConfigLimit': ('本地串口同步配置数量上限', 10000),
+    'dataLimitLocalCollection': ('本地采集单配置数据记录上限', 10000000),
+    'dataLimitRemoteCollection': ('远程采集单配置数据记录上限', 10000000),
+    'dataLimitInspection': ('巡检采集单配置数据记录上限', 10000000),
+}
+
+_GLOBAL_CAPACITY_LIMIT_CONFIG = {
+    'localSerialSyncConfigLimit': ('device_sync', 'local_serial_config_limit', '本地串口同步配置数量上限', 10000),
+    'dataLimitLocalCollection': ('data_quota', 'local_collection_max_records', '本地采集单配置数据记录上限', 10000000),
+    'dataLimitRemoteCollection': ('data_quota', 'remote_collection_max_records', '远程采集单配置数据记录上限', 10000000),
+    'dataLimitInspection': ('data_quota', 'inspection_max_records', '巡检采集单配置数据记录上限', 10000000),
+}
+
 _DURATION_CODES = {
     'day': 'D',
     'month': 'M',
@@ -492,13 +506,21 @@ def api_user_upload_limits_get(user_id):
     user = User.query.get_or_404(user_id)
     if user.is_deleted:
         return jsonify(flag=False, msg='账号已删除，不能配置上传限制'), 400
-    profile = get_user_profile_config(user.id)
+    profile = get_user_profile_config(user.id, include_global_defaults=False)
+    global_defaults = _get_global_capacity_limits()
+    overrides = {field: profile.get(field, 0) for field in _UPLOAD_LIMIT_FIELDS}
+    effective = {
+        field: overrides[field] if overrides[field] > 0 else global_defaults.get(field, 0)
+        for field in _UPLOAD_LIMIT_FIELDS
+    }
     return jsonify(
         flag=True,
         data={
             'user_id': user.id,
             'login_name': user.display_login_name,
-            'localSerialSyncConfigLimit': profile.get('localSerialSyncConfigLimit', 0),
+            **overrides,
+            'GlobalDefaults': global_defaults,
+            'EffectiveLimits': effective,
         },
     )
 
@@ -510,28 +532,36 @@ def api_user_upload_limits_save(user_id):
     if user.is_deleted:
         return jsonify(flag=False, msg='账号已删除，不能配置上传限制'), 400
     data = request.get_json(silent=True) or {}
-    try:
-        limit = int(data.get('localSerialSyncConfigLimit'))
-    except (TypeError, ValueError):
-        return jsonify(flag=False, msg='本地串口同步配置数量上限必须是整数'), 400
-    if limit < 0 or limit > 10000:
-        return jsonify(flag=False, msg='本地串口同步配置数量上限必须在 0 到 10000 之间'), 400
+    payload = {}
+    for field, (label, max_value) in _UPLOAD_LIMIT_FIELDS.items():
+        try:
+            limit = int(data.get(field))
+        except (TypeError, ValueError):
+            return jsonify(flag=False, msg=f'{label}必须是整数'), 400
+        if limit < 0 or limit > max_value:
+            return jsonify(flag=False, msg=f'{label}必须在 0 到 {max_value} 之间'), 400
+        payload[field] = limit
 
-    # 修改时间：2026-07-06  修改原因：本地串口同步数量上限由管理员在网页后台为指定账号配置，普通用户只能随账号配置同步读取。
+    # 修改时间：2026-07-06  修改原因：上传配置数量和单配置数据记录上限由管理员在网页后台按账号配置，普通用户只能随账号配置同步读取。
     saved = upsert_admin_managed_profile_config(
         user.id,
-        {'localSerialSyncConfigLimit': limit},
+        payload,
     )
     if saved is None:
         return jsonify(flag=False, msg='上传限制配置无效'), 400
     db.session.commit()
+    try:
+        from data_quota import clear_quota_cache
+        clear_quota_cache()
+    except Exception:
+        current_app.logger.exception('clear quota cache failed after user capacity limit update')
     return jsonify(
         flag=True,
         msg='上传限制已保存',
         data={
             'user_id': user.id,
             'login_name': user.display_login_name,
-            'localSerialSyncConfigLimit': saved.get('localSerialSyncConfigLimit', 0),
+            **{field: saved.get(field, 0) for field in _UPLOAD_LIMIT_FIELDS},
         },
     )
 
@@ -1204,6 +1234,75 @@ def system_settings_page():
         flash('权限不足', 'danger')
         return redirect(url_for('admin.dashboard'))
     return render_template('system_settings.html')
+
+
+@admin_bp.route('/capacity_limits')
+@login_required
+def capacity_limits_page():
+    # 修改时间：2026-07-06  修改原因：容量限制从用户管理迁移到系统设置菜单，统一维护全局默认和用户覆盖值。
+    if not current_user.is_admin:
+        flash('权限不足', 'danger')
+        return redirect(url_for('admin.dashboard'))
+    return render_template('capacity_limits.html')
+
+
+def _get_global_capacity_limits():
+    result = {}
+    for field, (category, key, _label, _max_value) in _GLOBAL_CAPACITY_LIMIT_CONFIG.items():
+        row = SystemConfig.query.filter_by(category=category, key=key).first()
+        try:
+            result[field] = max(0, int(row.value)) if row and row.value is not None else 0
+        except (TypeError, ValueError):
+            result[field] = 0
+    return result
+
+
+def _upsert_system_config(category, key, value, description):
+    row = SystemConfig.query.filter_by(category=category, key=key).first()
+    if row:
+        row.value = str(value)
+        row.description = description
+        row.update_date_time = datetime.now(timezone.utc)
+    else:
+        db.session.add(SystemConfig(
+            category=category,
+            key=key,
+            value=str(value),
+            description=description,
+        ))
+
+
+@admin_bp.route('/api/admin/capacity_limits/global', methods=['GET'])
+@login_required
+def api_get_global_capacity_limits():
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足'), 403
+    return jsonify(flag=True, data=_get_global_capacity_limits())
+
+
+@admin_bp.route('/api/admin/capacity_limits/global', methods=['PUT'])
+@login_required
+def api_save_global_capacity_limits():
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足'), 403
+    data = request.get_json(silent=True) or {}
+    saved = {}
+    for field, (category, key, label, max_value) in _GLOBAL_CAPACITY_LIMIT_CONFIG.items():
+        try:
+            limit = int(data.get(field))
+        except (TypeError, ValueError):
+            return jsonify(flag=False, msg=f'{label}必须是整数'), 400
+        if limit < 0 or limit > max_value:
+            return jsonify(flag=False, msg=f'{label}必须在 0 到 {max_value} 之间'), 400
+        _upsert_system_config(category, key, limit, f'容量限制：{label}')
+        saved[field] = limit
+    db.session.commit()
+    try:
+        from data_quota import clear_quota_cache
+        clear_quota_cache()
+    except Exception:
+        current_app.logger.exception('clear quota cache failed after global capacity limit update')
+    return jsonify(flag=True, msg='容量限制全局默认已保存', data=saved)
 
 
 @admin_bp.route('/api/admin/system_settings/smtp', methods=['GET'])

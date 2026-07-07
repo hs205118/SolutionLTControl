@@ -76,10 +76,12 @@ def _get_profile_json(user_id: Optional[int]) -> dict:
 
 def get_local_serial_sync_limit(user_id: Optional[int]) -> int:
     # 修改时间：2026-07-06  修改原因：电脑端本地串口配置同步数量由账号级设置控制；未设置时允许用系统默认值兜底。
+    global_limit = _get_system_int('device_sync', 'local_serial_config_limit', 0)
     profile = _get_profile_json(user_id)
     if 'localSerialSyncConfigLimit' in profile:
-        return _safe_positive_int(profile.get('localSerialSyncConfigLimit'), 0, 10000)
-    return _get_system_int('device_sync', 'local_serial_config_limit', 0)
+        override = _safe_positive_int(profile.get('localSerialSyncConfigLimit'), 0, 10000)
+        return override if override > 0 else global_limit
+    return global_limit
 
 
 def get_scope_limit(scope: str, user_id: Optional[int]) -> int:
@@ -89,11 +91,13 @@ def get_scope_limit(scope: str, user_id: Optional[int]) -> int:
         SCOPE_REMOTE_COLLECTION: 'dataLimitRemoteCollection',
         SCOPE_INSPECTION: 'dataLimitInspection',
     }.get(scope)
+    system_key = f'{scope}_max_records'
+    global_limit = _get_system_int('data_quota', system_key, 0)
     profile = _get_profile_json(user_id)
     if profile_key and profile_key in profile:
-        return _safe_positive_int(profile.get(profile_key), 0)
-    system_key = f'{scope}_max_records'
-    return _get_system_int('data_quota', system_key, 0)
+        override = _safe_positive_int(profile.get(profile_key), 0)
+        return override if override > 0 else global_limit
+    return global_limit
 
 
 def _stat_cache_key(user_code: str, scope: str, config_key: str):
