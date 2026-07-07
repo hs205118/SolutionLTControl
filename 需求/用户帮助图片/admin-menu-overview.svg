@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">
+  <rect width="1200" height="720" fill="#f6f8fb"/>
+  <rect width="238" height="720" fill="#2c3e50"/>
+  <text x="24" y="42" fill="#ecf0f1" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="22" font-weight="700">Meter Helper</text>
+  <g font-family="Arial,'Microsoft YaHei',sans-serif" font-size="15">
+    <text x="24" y="96" fill="#95a5a6">用户管理</text>
+    <text x="40" y="128" fill="#ecf0f1">用户管理</text>
+    <text x="24" y="180" fill="#95a5a6">会员管理</text>
+    <text x="40" y="212" fill="#ecf0f1">激活记录</text>
+    <text x="40" y="242" fill="#ecf0f1">使用容量</text>
+    <text x="40" y="272" fill="#ecf0f1">激活类别</text>
+    <text x="40" y="302" fill="#ecf0f1">卡密列表</text>
+    <text x="24" y="354" fill="#95a5a6">配置管理</text>
+    <text x="40" y="386" fill="#ecf0f1">隐私升级</text>
+    <text x="40" y="416" fill="#ecf0f1">语言管理</text>
+    <text x="40" y="446" fill="#ecf0f1">配置管理</text>
+    <text x="24" y="498" fill="#95a5a6">系统设置</text>
+    <text x="40" y="530" fill="#ecf0f1">邮箱设置 / 容量限制 / 数据重置 / 频率限制</text>
+    <text x="24" y="586" fill="#95a5a6">用户数据</text>
+    <text x="40" y="618" fill="#ecf0f1">采集记录 / 巡检记录 / 数据看板</text>
+  </g>
+  <rect x="238" y="0" width="962" height="72" fill="#ffffff"/>
+  <text x="270" y="44" fill="#22303c" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="22" font-weight="700">管理员帮助入口示例</text>
+  <rect x="1020" y="22" width="82" height="28" rx="6" fill="#f7c948"/>
+  <text x="1040" y="42" fill="#4a3a00" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="14">管理员</text>
+  <rect x="276" y="116" width="276" height="150" rx="8" fill="#fff" stroke="#dfe5ec"/>
+  <rect x="584" y="116" width="276" height="150" rx="8" fill="#fff" stroke="#dfe5ec"/>
+  <rect x="892" y="116" width="276" height="150" rx="8" fill="#fff" stroke="#dfe5ec"/>
+  <text x="308" y="170" fill="#1565c0" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="38">128</text>
+  <text x="308" y="212" fill="#51606f" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="17">用户账号</text>
+  <text x="616" y="170" fill="#059669" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="38">42</text>
+  <text x="616" y="212" fill="#51606f" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="17">绑定设备</text>
+  <text x="924" y="170" fill="#dc2626" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="38">3</text>
+  <text x="924" y="212" fill="#51606f" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="17">待处理异常</text>
+  <rect x="276" y="306" width="892" height="306" rx="8" fill="#fff" stroke="#dfe5ec"/>
+  <text x="306" y="352" fill="#22303c" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="20" font-weight="700">帮助文档查看规则</text>
+  <text x="306" y="400" fill="#51606f" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="17">管理员登录后可查看后台全部菜单说明、配置说明、日志排查说明和测试 Case。</text>
+  <text x="306" y="438" fill="#51606f" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="17">普通用户只能查看手机端/普通账号可操作功能说明，不显示后台管理菜单。</text>
+  <text x="306" y="500" fill="#9ca3af" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="15">此图为模拟截图，真实后台截图可后续替换。</text>
+</svg>

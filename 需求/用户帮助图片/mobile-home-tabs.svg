@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1120" viewBox="0 0 720 1120">
+  <rect width="720" height="1120" fill="#eef2f7"/>
+  <rect x="170" y="40" width="380" height="1040" rx="42" fill="#111827"/>
+  <rect x="190" y="80" width="340" height="960" rx="30" fill="#ffffff"/>
+  <text x="224" y="140" fill="#111827" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="24" font-weight="700">Meter Helper</text>
+  <rect x="218" y="180" width="284" height="98" rx="14" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="244" y="218" fill="#1d4ed8" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="20" font-weight="700">远程采集</text>
+  <text x="244" y="252" fill="#64748b" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="15">绑定中转设备，查看实时数据</text>
+  <rect x="218" y="300" width="284" height="98" rx="14" fill="#ecfdf5" stroke="#bbf7d0"/>
+  <text x="244" y="338" fill="#15803d" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="20" font-weight="700">本地采集</text>
+  <text x="244" y="372" fill="#64748b" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="15">蓝牙/串口连接采集设备</text>
+  <rect x="218" y="420" width="284" height="98" rx="14" fill="#fff7ed" stroke="#fed7aa"/>
+  <text x="244" y="458" fill="#c2410c" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="20" font-weight="700">精简采集</text>
+  <text x="244" y="492" fill="#64748b" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="15">轻量化接收原始数据</text>
+  <rect x="218" y="540" width="284" height="98" rx="14" fill="#fdf2f8" stroke="#fbcfe8"/>
+  <text x="244" y="578" fill="#be185d" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="20" font-weight="700">巡检采集</text>
+  <text x="244" y="612" fill="#64748b" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="15">点位、拍照、巡检报告</text>
+  <rect x="190" y="948" width="340" height="92" fill="#ffffff"/>
+  <line x1="190" y1="948" x2="530" y2="948" stroke="#e5e7eb"/>
+  <g font-family="Arial,'Microsoft YaHei',sans-serif" font-size="13" fill="#64748b" text-anchor="middle">
+    <text x="224" y="998">远程</text>
+    <text x="292" y="998">本地</text>
+    <text x="360" y="998">精简</text>
+    <text x="428" y="998">报告</text>
+    <text x="496" y="998">我的</text>
+  </g>
+  <text x="190" y="1094" fill="#64748b" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="16">模拟截图：实际页签会受启用设置、登录状态和平台影响。</text>
+</svg>

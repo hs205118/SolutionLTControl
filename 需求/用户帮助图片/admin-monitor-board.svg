@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">
+  <rect width="1200" height="720" fill="#f6f8fb"/>
+  <rect x="0" y="0" width="238" height="720" fill="#2c3e50"/>
+  <rect x="238" y="0" width="962" height="72" fill="#fff"/>
+  <text x="270" y="45" fill="#22303c" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="22" font-weight="700">用户数据 / 数据看板</text>
+  <g font-family="Arial,'Microsoft YaHei',sans-serif" font-size="14">
+    <rect x="276" y="104" width="72" height="32" rx="6" fill="#2c3e50"/>
+    <text x="300" y="126" fill="#fff">全部</text>
+    <rect x="360" y="104" width="86" height="32" rx="6" fill="#fff" stroke="#d1d5db"/>
+    <text x="382" y="126" fill="#334155">仅在线</text>
+    <rect x="458" y="104" width="86" height="32" rx="6" fill="#fff" stroke="#d1d5db"/>
+    <text x="480" y="126" fill="#334155">仅离线</text>
+    <rect x="910" y="104" width="102" height="32" rx="6" fill="#16a34a"/>
+    <text x="934" y="126" fill="#fff">绑定新设备</text>
+    <rect x="1026" y="104" width="92" height="32" rx="6" fill="#fff" stroke="#93c5fd"/>
+    <text x="1044" y="126" fill="#1d4ed8">共享设备</text>
+  </g>
+  <rect x="276" y="170" width="410" height="212" rx="10" fill="#fff" stroke="#dfe5ec"/>
+  <rect x="718" y="170" width="410" height="212" rx="10" fill="#fff" stroke="#dfe5ec"/>
+  <g font-family="Arial,'Microsoft YaHei',sans-serif">
+    <text x="306" y="212" fill="#111827" font-size="19" font-weight="700">1号表计</text>
+    <text x="306" y="240" fill="#64748b" font-size="14">设备码：RELAY-0001  最近：2026-07-07 10:18:20</text>
+    <text x="306" y="288" fill="#1565c0" font-size="44" font-weight="700">25.36</text>
+    <text x="430" y="288" fill="#64748b" font-size="18">MPa</text>
+    <text x="306" y="326" fill="#64748b" font-size="15">最大 27.10  最小 24.88  平均 25.62  包数 318</text>
+    <rect x="306" y="342" width="74" height="28" rx="5" fill="#ecfdf5" stroke="#bbf7d0"/>
+    <text x="322" y="362" fill="#15803d" font-size="13">开始测量</text>
+    <rect x="392" y="342" width="54" height="28" rx="5" fill="#fff7ed" stroke="#fed7aa"/>
+    <text x="406" y="362" fill="#c2410c" font-size="13">激活</text>
+    <rect x="458" y="342" width="54" height="28" rx="5" fill="#eff6ff" stroke="#bfdbfe"/>
+    <text x="472" y="362" fill="#1d4ed8" font-size="13">报告</text>
+    <text x="748" y="212" fill="#111827" font-size="19" font-weight="700">共享设备 A</text>
+    <text x="748" y="240" fill="#64748b" font-size="14">来自：user001  最近：2026-07-07 10:18:12</text>
+    <text x="748" y="288" fill="#059669" font-size="44" font-weight="700">48.2</text>
+    <text x="858" y="288" fill="#64748b" font-size="18">℃</text>
+    <text x="748" y="326" fill="#64748b" font-size="15">最大 51.3  最小 46.0  平均 48.7  包数 126</text>
+    <rect x="748" y="342" width="74" height="28" rx="5" fill="#ecfdf5" stroke="#bbf7d0"/>
+    <text x="764" y="362" fill="#15803d" font-size="13">开始测量</text>
+    <rect x="834" y="342" width="54" height="28" rx="5" fill="#eff6ff" stroke="#bfdbfe"/>
+    <text x="848" y="362" fill="#1d4ed8" font-size="13">详情</text>
+  </g>
+  <rect x="276" y="430" width="852" height="198" rx="10" fill="#fff" stroke="#dfe5ec"/>
+  <text x="306" y="470" fill="#111827" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="19" font-weight="700">设备详情弹窗示例：实时数据、历史曲线、历史记录、激活记录、CSV 导出</text>
+  <polyline points="322,570 410,540 498,556 586,502 674,530 762,488 850,516 938,472 1026,496" fill="none" stroke="#1565c0" stroke-width="5"/>
+  <line x1="322" y1="590" x2="1040" y2="590" stroke="#d1d5db"/>
+  <line x1="322" y1="500" x2="322" y2="590" stroke="#d1d5db"/>
+</svg>
