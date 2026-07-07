@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/config_storage_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import '../device_monitor_view_model.dart';
+import '../utils/display_utils.dart';
 import 'realtime_data_widget.dart';
 import 'chart_widget.dart';
 import 'data_table_widget.dart';
@@ -174,6 +177,22 @@ class DeviceCardWidget extends StatelessWidget {
   ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isWindowsDesktop =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+    final showCollapsedRealtime = isWindowsDesktop && isCardCollapsed;
+    final realtimeColor = showCollapsedRealtime
+        ? getAlarmColor(
+            vLast.dValue,
+            context
+                .watch<ConfigStorageProvider>()
+                .getAlarmConfig(vLast.mtypeCode),
+            scheme,
+          )
+        : scheme.primary;
+    final realtimeText = showCollapsedRealtime
+        ? '${formatValue(vLast.dValue, vLast.nDecimalPlaces)} ${vLast.unitName}'
+            .trim()
+        : '';
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -203,6 +222,7 @@ class DeviceCardWidget extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
+            flex: showCollapsedRealtime ? 3 : 1,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -223,6 +243,18 @@ class DeviceCardWidget extends StatelessWidget {
               ],
             ),
           ),
+          if (showCollapsedRealtime) ...[
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 4,
+              child: Center(
+                child: _DesktopCollapsedRealtimeValue(
+                  valueText: realtimeText,
+                  color: realtimeColor,
+                ),
+              ),
+            ),
+          ],
           IconButton(
             onPressed: () => viewModel.toggleCard(device.deviceGroupId),
             icon: AnimatedRotation(
@@ -266,6 +298,36 @@ class DeviceCardWidget extends StatelessWidget {
               child: Icon(Icons.expand_more, color: scheme.primary),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DesktopCollapsedRealtimeValue extends StatelessWidget {
+  final String valueText;
+  final Color color;
+
+  const _DesktopCollapsedRealtimeValue({
+    required this.valueText,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Tooltip(
+      message: valueText,
+      child: Text(
+        valueText,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: theme.textTheme.headlineSmall?.copyWith(
+          color: color,
+          fontSize: 30,
+          fontWeight: FontWeight.w800,
+          height: 1.05,
         ),
       ),
     );

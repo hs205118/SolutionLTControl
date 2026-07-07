@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 
@@ -9,7 +10,7 @@ import '../utils/display_utils.dart';
 class RealtimeDataWidget extends StatelessWidget {
   final DeviceGroupData device;
 
-  const RealtimeDataWidget({Key? key, required this.device}) : super(key: key);
+  const RealtimeDataWidget({super.key, required this.device});
 
   @override
   Widget build(BuildContext context) {
@@ -18,6 +19,8 @@ class RealtimeDataWidget extends StatelessWidget {
     final vLast = device.data.isNotEmpty ? device.data.last : null;
     final lang = context.watch<DownloadLanguageProvider>();
     final configStorageProvider = context.watch<ConfigStorageProvider>();
+    final isWindowsDesktop =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
     if (vLast == null) {
       return Container(
@@ -68,7 +71,7 @@ class RealtimeDataWidget extends StatelessWidget {
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: scheme.tertiary.withValues(alpha:0.5),
+                            color: scheme.tertiary.withValues(alpha: 0.5),
                             blurRadius: 4,
                             spreadRadius: 1,
                           ),
@@ -96,8 +99,9 @@ class RealtimeDataWidget extends StatelessWidget {
                         formatValue(vLast.dValue, vLast.nDecimalPlaces),
                         style: theme.textTheme.displaySmall?.copyWith(
                           color: realtimeColor,
-                          fontSize: 48,
+                          fontSize: isWindowsDesktop ? 64 : 48,
                           fontWeight: FontWeight.bold,
+                          height: 1.05,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -105,6 +109,7 @@ class RealtimeDataWidget extends StatelessWidget {
                         vLast.unitName,
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: realtimeColor,
+                          fontSize: isWindowsDesktop ? 24 : null,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -115,7 +120,7 @@ class RealtimeDataWidget extends StatelessWidget {
                 Text(
                   '${lang.translate('chart_detail.updated_at')}: ${_formatTime(vLast.timestamp)}',
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant.withValues(alpha:0.7),
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
                   ),
                 ),
               ],
@@ -128,8 +133,8 @@ class RealtimeDataWidget extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest.withValues(alpha:
-                theme.brightness == Brightness.dark ? 0.3 : 0.6,
+              color: scheme.surfaceContainerHighest.withValues(
+                alpha: theme.brightness == Brightness.dark ? 0.3 : 0.6,
               ),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: theme.dividerColor),
@@ -199,6 +204,8 @@ class RealtimeDataWidget extends StatelessWidget {
   ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isWindowsDesktop =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
     return Column(
       children: [
@@ -219,6 +226,7 @@ class RealtimeDataWidget extends StatelessWidget {
             key: ValueKey(value),
             style: theme.textTheme.titleLarge?.copyWith(
               color: color,
+              fontSize: isWindowsDesktop ? 26 : null,
               fontWeight: FontWeight.bold,
             ),
           ),
