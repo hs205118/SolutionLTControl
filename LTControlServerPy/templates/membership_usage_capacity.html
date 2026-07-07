@@ -1,0 +1,201 @@
+{% extends "dashboard.html" %}
+{% block page_title %}<span data-zh="使用容量" data-en="Usage Capacity">使用容量</span>{% endblock %}
+{% block content %}
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small" data-zh="搜索用户" data-en="Search Users">搜索用户</label>
+                <input type="text" id="usageKeyword" class="form-control form-control-sm" placeholder="账号 / 姓名 / 邮箱" data-zh-placeholder="账号 / 姓名 / 邮箱" data-en-placeholder="Account / name / email">
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button class="btn btn-primary btn-sm" onclick="loadUsage(1)"><i class="bi bi-search"></i> <span data-zh="搜索" data-en="Search">搜索</span></button>
+                <button class="btn btn-outline-secondary btn-sm" onclick="resetUsageSearch()"><i class="bi bi-arrow-counterclockwise"></i></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="mb-0"><i class="bi bi-pie-chart"></i> <span data-zh="用户容量占用" data-en="User Capacity Usage">用户容量占用</span></h6>
+            <button class="btn btn-outline-secondary btn-sm" onclick="loadUsage(currentPage)"><i class="bi bi-arrow-clockwise"></i></button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th data-zh="用户" data-en="User">用户</th>
+                        <th data-zh="本地串口设备" data-en="Local Serial">本地串口设备</th>
+                        <th data-zh="本地蓝牙设备" data-en="Local Bluetooth">本地蓝牙设备</th>
+                        <th data-zh="远程采集设备" data-en="Remote Devices">远程采集设备</th>
+                        <th data-zh="巡检配置" data-en="Inspection Configs">巡检配置</th>
+                        <th data-zh="总记录数" data-en="Total Records">总记录数</th>
+                        <th data-zh="状态" data-en="Status">状态</th>
+                    </tr>
+                </thead>
+                <tbody id="usageTableBody">
+                    <tr><td colspan="7" class="text-center text-muted py-3" data-zh="加载中..." data-en="Loading...">加载中...</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="d-flex justify-content-between align-items-center">
+            <span id="usageTotalInfo" class="text-muted small"></span>
+            <nav><ul class="pagination pagination-sm mb-0" id="usagePageNav"></ul></nav>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="usageDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="usageDetailTitle">明细</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="usageDetailSummary" class="text-muted small mb-2"></div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle">
+                        <thead id="usageDetailHead"></thead>
+                        <tbody id="usageDetailBody"></tbody>
+                    </table>
+                </div>
+                <div id="usageDetailEmpty" class="text-muted text-center py-3 d-none" data-zh="暂无明细" data-en="No details">暂无明细</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+let currentPage = 1;
+function esc(v) {
+    if (v === null || v === undefined) return '';
+    return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function getLang() { return localStorage.getItem('adminLang') || 'zh'; }
+function text(zh, en) { return getLang() === 'en' ? en : zh; }
+function countButton(userId, type, value) {
+    return `<button class="btn btn-link btn-sm p-0 fw-semibold" onclick="showUsageDetail(${userId}, '${type}')">${value || 0}</button>`;
+}
+function renderUsageRows(items) {
+    const tbody = document.getElementById('usageTableBody');
+    if (!items.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-3">${text('暂无数据', 'No data')}</td></tr>`;
+        return;
+    }
+    tbody.innerHTML = items.map(u => `
+        <tr>
+            <td>
+                <div class="fw-semibold">${esc(u.login_name)}</div>
+                <div class="text-muted small">${esc(u.real_name)} ${esc(u.email)}</div>
+            </td>
+            <td>${countButton(u.user_id, 'local_serial', u.local_serial_devices)}</td>
+            <td>${countButton(u.user_id, 'local_bluetooth', u.local_bluetooth_devices)}</td>
+            <td>${countButton(u.user_id, 'remote_devices', u.remote_devices)}</td>
+            <td>${countButton(u.user_id, 'inspection_configs', u.inspection_configs)}</td>
+            <td>${countButton(u.user_id, 'total_records', u.total_records)}</td>
+            <td><span class="badge bg-secondary">${esc(u.status_name)}</span></td>
+        </tr>
+    `).join('');
+}
+function renderPagination(page, pages, total) {
+    currentPage = page;
+    document.getElementById('usageTotalInfo').textContent = text(`共 ${total} 条`, `${total} total`);
+    const nav = document.getElementById('usagePageNav');
+    let html = '';
+    for (let p = 1; p <= pages; p++) {
+        if (p === 1 || p === pages || Math.abs(p - page) <= 2) {
+            html += `<li class="page-item ${p === page ? 'active' : ''}"><a class="page-link" href="#" onclick="loadUsage(${p});return false;">${p}</a></li>`;
+        } else if (!html.endsWith('…</span></li>')) {
+            html += '<li class="page-item disabled"><span class="page-link">…</span></li>';
+        }
+    }
+    nav.innerHTML = html;
+}
+async function loadUsage(page) {
+    const q = new URLSearchParams({page, per_page: 20});
+    const keyword = document.getElementById('usageKeyword').value.trim();
+    if (keyword) q.set('keyword', keyword);
+    const r = await fetch(`/api/admin/membership/usage-capacity?${q.toString()}`);
+    const d = await r.json();
+    if (!d.flag) {
+        alert(d.msg || text('加载失败', 'Load failed'));
+        return;
+    }
+    renderUsageRows(d.data || []);
+    renderPagination(page, d.pages || 1, d.total || 0);
+    if (typeof applyLang === 'function') applyLang(getLang());
+}
+function resetUsageSearch() {
+    document.getElementById('usageKeyword').value = '';
+    loadUsage(1);
+}
+function renderDeviceDetails(items) {
+    document.getElementById('usageDetailHead').innerHTML = `<tr>
+        <th>${text('设备名称','Device')}</th><th>BusinessDeviceId</th><th>${text('硬件ID','Hardware ID')}</th>
+        <th>${text('类型','Type')}</th><th>${text('连接','Connection')}</th><th>${text('绑定','Binding')}</th>
+        <th>${text('记录数','Records')}</th><th>${text('最近数据','Last Data')}</th>
+    </tr>`;
+    document.getElementById('usageDetailBody').innerHTML = items.map(item => `
+        <tr>
+            <td><div class="fw-semibold">${esc(item.name)}</div><div class="text-muted small">${esc(item.local_device_id)}</div></td>
+            <td class="small">${esc(item.business_device_id)}</td>
+            <td class="small">${esc(item.hardware_id)}</td>
+            <td>${esc(item.source_type)}</td>
+            <td>${esc(item.connection_type || '-')}</td>
+            <td><div>${esc(item.binding_source)}</div><div class="text-muted small">${esc(item.bind_time)}</div></td>
+            <td>${item.measurement_records || item.stream_total_packets || 0}</td>
+            <td class="small">${esc(item.last_data_time)}</td>
+        </tr>
+    `).join('');
+}
+function renderInspectionDetails(items) {
+    document.getElementById('usageDetailHead').innerHTML = `<tr>
+        <th>${text('配置标识','Config Key')}</th><th>${text('显示名称','Name')}</th><th>${text('测量项','Metric')}</th>
+        <th>${text('点位数','Points')}</th><th>${text('记录数','Records')}</th><th>${text('更新时间','Updated')}</th>
+    </tr>`;
+    document.getElementById('usageDetailBody').innerHTML = items.map(item => `
+        <tr>
+            <td class="small">${esc(item.config_key)}</td>
+            <td>${esc(item.show_name)}</td>
+            <td>${esc(item.mt_name)}</td>
+            <td>${item.point_count || 0}</td>
+            <td>${item.record_count || 0}</td>
+            <td class="small">${esc(item.updated_at)}</td>
+        </tr>
+    `).join('');
+}
+function renderRecordDetails(items) {
+    document.getElementById('usageDetailHead').innerHTML = `<tr>
+        <th>${text('记录类别','Record Type')}</th><th>${text('数量','Count')}</th><th>${text('说明','Description')}</th>
+    </tr>`;
+    document.getElementById('usageDetailBody').innerHTML = items.map(item => `
+        <tr><td>${esc(item.name)}</td><td class="fw-semibold">${item.count || 0}</td><td class="text-muted small">${esc(item.description)}</td></tr>
+    `).join('');
+}
+async function showUsageDetail(userId, type) {
+    const r = await fetch(`/api/admin/membership/usage-capacity/${userId}/details?type=${encodeURIComponent(type)}`);
+    const d = await r.json();
+    if (!d.flag) {
+        alert(d.msg || text('加载明细失败', 'Failed to load details'));
+        return;
+    }
+    const data = d.data || {};
+    const items = data.items || [];
+    document.getElementById('usageDetailTitle').textContent = `${data.title || text('明细','Details')} - ${data.user ? data.user.login_name : ''}`;
+    document.getElementById('usageDetailSummary').textContent = text(`共 ${items.length} 条明细`, `${items.length} details`);
+    document.getElementById('usageDetailEmpty').classList.toggle('d-none', items.length > 0);
+    if (type === 'inspection_configs') renderInspectionDetails(items);
+    else if (type === 'total_records') renderRecordDetails(items);
+    else renderDeviceDetails(items);
+    new bootstrap.Modal(document.getElementById('usageDetailModal')).show();
+}
+document.getElementById('usageKeyword').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') loadUsage(1);
+});
+loadUsage(1);
+</script>
+{% endblock %}

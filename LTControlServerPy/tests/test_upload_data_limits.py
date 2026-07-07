@@ -8,6 +8,15 @@ from data_quota import (
 )
 from extensions import db
 from models.config import SystemConfig
+from models.data import (
+    DataCollectionPacket,
+    DataCollectionRecord,
+    DataInspectionPacket,
+    DataInspectionPoint,
+    DataInspectionRecord,
+    RawDataCollectionPacket,
+    RawDataCollectionRecord,
+)
 from models.device import Device
 from models.measurement import MeasurementData
 from models.user import User
@@ -293,3 +302,104 @@ class TestDataQuota:
         assert decision.allowed is True
         assert decision.warning is not None
         assert '80%' in decision.warning
+
+
+class TestMembershipUsageCapacity:
+    def test_usage_capacity_counts_devices_configs_and_records(self, client, app):
+        with app.app_context():
+            user_code, token = register_and_login(client)
+
+        serial = client.post(
+            '/api/deviceRegistry/syncLocalDevice',
+            json={
+                'LocalDeviceId': f'serial-{uuid.uuid4()}',
+                'Name': 'Usage Serial',
+                'ConnectionType': 'serial',
+            },
+            headers=_auth_header(token),
+        )
+        assert serial.status_code == 200
+        bluetooth = client.post(
+            '/api/deviceRegistry/syncLocalDevice',
+            json={
+                'LocalDeviceId': f'AA:BB:CC:{uuid.uuid4().hex[:6]}',
+                'Name': 'Usage Bluetooth',
+                'ConnectionType': 'bluetooth',
+            },
+            headers=_auth_header(token),
+        )
+        assert bluetooth.status_code == 200
+        remote = client.post(
+            '/api/deviceRegistry/createManualDevice',
+            json={'Name': 'Usage Remote'},
+            headers=_auth_header(token),
+        )
+        assert remote.status_code == 200
+
+        serial_id = serial.get_json()['Data']['BusinessDeviceId']
+        bluetooth_id = bluetooth.get_json()['Data']['BusinessDeviceId']
+        remote_id = remote.get_json()['Data']['BusinessDeviceId']
+
+        with app.app_context():
+            user = User.query.filter_by(login_name=user_code, is_deleted=False).first()
+            assert user is not None
+            devices = {
+                device.business_device_id: device
+                for device in Device.query.filter(Device.business_device_id.in_([serial_id, bluetooth_id, remote_id])).all()
+            }
+            db.session.add_all([
+                MeasurementData(device_id=devices[serial_id].id, business_device_id=serial_id, value=1.0, source='direct'),
+                MeasurementData(device_id=devices[bluetooth_id].id, business_device_id=bluetooth_id, value=2.0, source='direct'),
+                MeasurementData(device_id=devices[remote_id].id, business_device_id=remote_id, value=3.0, source='direct'),
+            ])
+            collection = DataCollectionRecord(uid=f'{user_code}-collection', user_code=user_code, show_name='Usage Local')
+            raw = RawDataCollectionRecord(uid=f'{user_code}-raw', user_code=user_code, show_name='Usage Raw')
+            inspection = DataInspectionRecord(uid=f'{user_code}-inspection', user_code=user_code, inspection_name='Usage Inspection')
+            point = DataInspectionPoint(
+                uid=f'{user_code}-point',
+                user_code=user_code,
+                data_inspection_record_uid=inspection.uid,
+                mt_code=7,
+                mt_name='Usage Metric',
+                show_name='Usage Point',
+            )
+            db.session.add_all([collection, raw, inspection, point])
+            db.session.flush()
+            db.session.add_all([
+                DataCollectionPacket(data_collection_record_uid=collection.uid, user_code=user_code, value=4.0),
+                RawDataCollectionPacket(raw_data_collection_record_uid=raw.uid, user_code=user_code, value=5.0),
+                DataInspectionPacket(data_inspection_point_uid=point.uid, user_code=user_code, value=6.0),
+            ])
+            db.session.commit()
+            user_id = user.id
+
+        _admin_login(client)
+        page = client.get('/membership/usage-capacity')
+        assert page.status_code == 200
+        assert '使用容量'.encode('utf-8') in page.data
+
+        response = client.get(f'/api/admin/membership/usage-capacity?keyword={user_code}')
+        assert response.status_code == 200
+        data = response.get_json() or {}
+        assert data['flag'] is True
+        rows = [item for item in data['data'] if item['user_id'] == user_id]
+        assert len(rows) == 1
+        row = rows[0]
+        assert row['local_serial_devices'] == 1
+        assert row['local_bluetooth_devices'] == 1
+        assert row['remote_devices'] == 1
+        assert row['inspection_configs'] == 1
+        assert row['local_collection_records'] == 2
+        assert row['remote_measurement_records'] == 3
+        assert row['inspection_records'] == 1
+        assert row['total_records'] == 6
+
+        detail = client.get(f'/api/admin/membership/usage-capacity/{user_id}/details?type=total_records')
+        detail_data = detail.get_json() or {}
+        assert detail.status_code == 200
+        assert detail_data['flag'] is True
+        detail_counts = {item['name']: item['count'] for item in detail_data['data']['items']}
+        assert detail_counts['本地采集记录'] == 1
+        assert detail_counts['原始本地采集记录'] == 1
+        assert detail_counts['远程/看板测量记录'] == 3
+        assert detail_counts['巡检采集记录'] == 1
