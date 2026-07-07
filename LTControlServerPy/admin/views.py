@@ -24,8 +24,11 @@ from models.config import Language, SettingConfig, SystemConfig, UserProfileConf
 from models.log import ErrorLog
 from models.data import (
     DataCollectionRecord, DataCollectionPacket,
+    RawDataCollectionRecord, RawDataCollectionPacket,
     DataInspectionRecord, DataInspectionPoint, DataInspectionPacket,
 )
+from models.device import Device, DeviceBinding, DeviceStreamMeta
+from models.measurement import MeasurementData
 # 修改时间：2026-05-30  修改原因：导入会员系统模型，供管理员管理会员套餐、激活卡、记录等
 from models.membership import (
     PaymentAccount, MembershipPlan, ActivationCardCategory,
@@ -1290,6 +1293,354 @@ def _serialize_capacity_override_user(user, profile):
         'EffectiveLimits': effective,
         'HasOverride': any(value > 0 for value in overrides.values()),
     }
+
+
+@admin_bp.route('/membership/usage-capacity')
+@login_required
+def membership_usage_capacity_page():
+    if not current_user.is_admin:
+        flash('权限不足', 'danger')
+        return redirect(url_for('admin.dashboard'))
+    return render_template('membership_usage_capacity.html')
+
+
+def _device_connection_expr():
+    return db.func.lower(db.func.coalesce(Device.connection_type, ''))
+
+
+def _bound_device_base_query(user_id):
+    return (
+        db.session.query(Device)
+        .join(DeviceBinding, DeviceBinding.device_id == Device.id)
+        .filter(
+            DeviceBinding.user_id == user_id,
+            DeviceBinding.is_deleted == False,
+            Device.is_deleted == False,
+        )
+    )
+
+
+def _local_serial_device_filter():
+    return (
+        Device.local_device_id.isnot(None),
+        _device_connection_expr() != 'bluetooth',
+    )
+
+
+def _local_bluetooth_device_filter():
+    return (
+        Device.local_device_id.isnot(None),
+        _device_connection_expr() == 'bluetooth',
+    )
+
+
+def _remote_device_filter():
+    return (Device.local_device_id.is_(None),)
+
+
+def _count_bound_devices(user_id, filters):
+    return int(
+        _bound_device_base_query(user_id)
+        .filter(*filters)
+        .with_entities(db.func.count(db.distinct(Device.id)))
+        .scalar()
+        or 0
+    )
+
+
+def _inspection_config_key_expr():
+    return db.func.coalesce(
+        db.cast(DataInspectionPoint.mt_code, db.String),
+        DataInspectionPoint.show_name,
+        DataInspectionPoint.uid,
+    )
+
+
+def _count_inspection_configs(user_code):
+    return int(
+        db.session.query(db.func.count(db.distinct(_inspection_config_key_expr())))
+        .filter(
+            DataInspectionPoint.user_code == user_code,
+            DataInspectionPoint.is_deleted == False,
+        )
+        .scalar()
+        or 0
+    )
+
+
+def _count_local_collection_packets(user_code):
+    normal_count = (
+        db.session.query(db.func.count(DataCollectionPacket.id))
+        .join(DataCollectionRecord, DataCollectionPacket.data_collection_record_uid == DataCollectionRecord.uid)
+        .filter(
+            DataCollectionRecord.user_code == user_code,
+            DataCollectionRecord.is_deleted == False,
+            DataCollectionPacket.is_deleted == False,
+        )
+        .scalar()
+        or 0
+    )
+    raw_count = (
+        db.session.query(db.func.count(RawDataCollectionPacket.id))
+        .join(RawDataCollectionRecord, RawDataCollectionPacket.raw_data_collection_record_uid == RawDataCollectionRecord.uid)
+        .filter(
+            RawDataCollectionRecord.user_code == user_code,
+            RawDataCollectionRecord.is_deleted == False,
+            RawDataCollectionPacket.is_deleted == False,
+        )
+        .scalar()
+        or 0
+    )
+    return int(normal_count) + int(raw_count)
+
+
+def _count_inspection_packets(user_code):
+    return int(
+        db.session.query(db.func.count(DataInspectionPacket.id))
+        .join(DataInspectionPoint, DataInspectionPacket.data_inspection_point_uid == DataInspectionPoint.uid)
+        .filter(
+            DataInspectionPoint.user_code == user_code,
+            DataInspectionPoint.is_deleted == False,
+            DataInspectionPacket.is_deleted == False,
+        )
+        .scalar()
+        or 0
+    )
+
+
+def _bound_business_device_ids(user_id):
+    rows = (
+        _bound_device_base_query(user_id)
+        .with_entities(Device.business_device_id)
+        .distinct()
+        .all()
+    )
+    return [row[0] for row in rows if row[0]]
+
+
+def _count_bound_measurements(user_id):
+    business_ids = _bound_business_device_ids(user_id)
+    if not business_ids:
+        return 0
+    return int(
+        db.session.query(db.func.count(MeasurementData.id))
+        .filter(
+            MeasurementData.business_device_id.in_(business_ids),
+            MeasurementData.is_deleted == False,
+        )
+        .scalar()
+        or 0
+    )
+
+
+def _usage_record_summary(user):
+    local_packets = _count_local_collection_packets(user.login_name)
+    inspection_packets = _count_inspection_packets(user.login_name)
+    measurement_packets = _count_bound_measurements(user.id)
+    total = local_packets + inspection_packets + measurement_packets
+    return {
+        'local_collection_records': local_packets,
+        'remote_measurement_records': measurement_packets,
+        'inspection_records': inspection_packets,
+        'total_records': total,
+    }
+
+
+def _serialize_usage_capacity_user(user):
+    record_summary = _usage_record_summary(user)
+    return {
+        'user_id': user.id,
+        'login_name': user.display_login_name,
+        'real_name': user.real_name,
+        'email': user.email,
+        'status_name': user.status_name,
+        'local_serial_devices': _count_bound_devices(user.id, _local_serial_device_filter()),
+        'local_bluetooth_devices': _count_bound_devices(user.id, _local_bluetooth_device_filter()),
+        'remote_devices': _count_bound_devices(user.id, _remote_device_filter()),
+        'inspection_configs': _count_inspection_configs(user.login_name),
+        **record_summary,
+    }
+
+
+def _format_admin_dt(value):
+    if isinstance(value, str):
+        return value
+    return value.strftime('%Y-%m-%d %H:%M:%S') if value else ''
+
+
+def _measurement_count_by_business_id(business_ids):
+    if not business_ids:
+        return {}
+    rows = (
+        db.session.query(MeasurementData.business_device_id, db.func.count(MeasurementData.id))
+        .filter(
+            MeasurementData.business_device_id.in_(business_ids),
+            MeasurementData.is_deleted == False,
+        )
+        .group_by(MeasurementData.business_device_id)
+        .all()
+    )
+    return {row[0]: int(row[1] or 0) for row in rows}
+
+
+def _usage_device_details(user_id, filters):
+    rows = (
+        db.session.query(Device, DeviceBinding, DeviceStreamMeta)
+        .join(DeviceBinding, DeviceBinding.device_id == Device.id)
+        .outerjoin(DeviceStreamMeta, DeviceStreamMeta.device_id == Device.id)
+        .filter(
+            DeviceBinding.user_id == user_id,
+            DeviceBinding.is_deleted == False,
+            Device.is_deleted == False,
+            *filters,
+        )
+        .order_by(DeviceBinding.create_date_time.desc())
+        .all()
+    )
+    measurement_counts = _measurement_count_by_business_id([device.business_device_id for device, _binding, _stream in rows])
+    return [
+        {
+            'device_id': device.id,
+            'name': device.name,
+            'business_device_id': device.business_device_id,
+            'hardware_id': device.hardware_id or '',
+            'source_type': device.source_type,
+            'connection_type': device.connection_type or '',
+            'local_device_id': device.local_device_id or '',
+            'binding_source': binding.binding_source,
+            'is_owner': binding.is_owner,
+            'bind_time': _format_admin_dt(binding.create_date_time),
+            'stream_total_packets': int(stream.total_packets or 0) if stream else 0,
+            'measurement_records': measurement_counts.get(device.business_device_id, 0),
+            'last_data_time': _format_admin_dt(stream.last_data_time) if stream else '',
+        }
+        for device, binding, stream in rows
+    ]
+
+
+def _usage_inspection_details(user):
+    key_expr = _inspection_config_key_expr()
+    rows = (
+        db.session.query(
+            key_expr.label('config_key'),
+            db.func.max(DataInspectionPoint.show_name).label('show_name'),
+            db.func.max(DataInspectionPoint.mt_name).label('mt_name'),
+            db.func.count(db.distinct(DataInspectionPoint.id)).label('point_count'),
+            db.func.count(DataInspectionPacket.id).label('packet_count'),
+            db.func.max(DataInspectionPoint.update_date_time).label('updated_at'),
+        )
+        .outerjoin(DataInspectionPacket, DataInspectionPacket.data_inspection_point_uid == DataInspectionPoint.uid)
+        .filter(
+            DataInspectionPoint.user_code == user.login_name,
+            DataInspectionPoint.is_deleted == False,
+        )
+        .group_by(key_expr)
+        .order_by(db.func.count(DataInspectionPacket.id).desc())
+        .all()
+    )
+    return [
+        {
+            'config_key': row.config_key,
+            'show_name': row.show_name or '',
+            'mt_name': row.mt_name or '',
+            'point_count': int(row.point_count or 0),
+            'record_count': int(row.packet_count or 0),
+            'updated_at': _format_admin_dt(row.updated_at),
+        }
+        for row in rows
+    ]
+
+
+def _usage_record_details(user):
+    business_ids = _bound_business_device_ids(user.id)
+    normal_local = int(
+        db.session.query(db.func.count(DataCollectionPacket.id))
+        .join(DataCollectionRecord, DataCollectionPacket.data_collection_record_uid == DataCollectionRecord.uid)
+        .filter(
+            DataCollectionRecord.user_code == user.login_name,
+            DataCollectionRecord.is_deleted == False,
+            DataCollectionPacket.is_deleted == False,
+        )
+        .scalar()
+        or 0
+    )
+    raw_local = int(
+        db.session.query(db.func.count(RawDataCollectionPacket.id))
+        .join(RawDataCollectionRecord, RawDataCollectionPacket.raw_data_collection_record_uid == RawDataCollectionRecord.uid)
+        .filter(
+            RawDataCollectionRecord.user_code == user.login_name,
+            RawDataCollectionRecord.is_deleted == False,
+            RawDataCollectionPacket.is_deleted == False,
+        )
+        .scalar()
+        or 0
+    )
+    remote_measurements = _count_bound_measurements(user.id)
+    inspection_packets = _count_inspection_packets(user.login_name)
+    return [
+        {'name': '本地采集记录', 'count': normal_local, 'description': 'DataCollectionPacket'},
+        {'name': '原始本地采集记录', 'count': raw_local, 'description': 'RawDataCollectionPacket'},
+        {'name': '远程/看板测量记录', 'count': remote_measurements, 'description': f'MeasurementData，绑定设备 {len(business_ids)} 个'},
+        {'name': '巡检采集记录', 'count': inspection_packets, 'description': 'DataInspectionPacket'},
+    ]
+
+
+@admin_bp.route('/api/admin/membership/usage-capacity', methods=['GET'])
+@login_required
+def api_membership_usage_capacity():
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足'), 403
+    page = request.args.get('page', 1, type=int)
+    per_page = request.args.get('per_page', 20, type=int)
+    keyword = (request.args.get('keyword') or '').strip()
+    query = User.query.filter(User.is_deleted == False)
+    if keyword:
+        like = f'%{keyword}%'
+        query = query.filter(
+            db.or_(
+                User.login_name.like(like),
+                User.real_name.like(like),
+                User.email.like(like),
+            )
+        )
+    pagination = query.order_by(User.id.desc()).paginate(page=page, per_page=per_page, error_out=False)
+    return jsonify(
+        flag=True,
+        data=[_serialize_usage_capacity_user(user) for user in pagination.items],
+        total=pagination.total,
+        pages=pagination.pages,
+    )
+
+
+@admin_bp.route('/api/admin/membership/usage-capacity/<int:user_id>/details', methods=['GET'])
+@login_required
+def api_membership_usage_capacity_details(user_id):
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足'), 403
+    user = User.query.filter_by(id=user_id, is_deleted=False).first_or_404()
+    detail_type = (request.args.get('type') or '').strip()
+    detail_map = {
+        'local_serial': ('基于串口的本地采集设备', lambda: _usage_device_details(user.id, _local_serial_device_filter())),
+        'local_bluetooth': ('基于蓝牙的本地采集设备', lambda: _usage_device_details(user.id, _local_bluetooth_device_filter())),
+        'remote_devices': ('远程采集设备', lambda: _usage_device_details(user.id, _remote_device_filter())),
+        'inspection_configs': ('巡检采集配置', lambda: _usage_inspection_details(user)),
+        'total_records': ('总记录数', lambda: _usage_record_details(user)),
+    }
+    if detail_type not in detail_map:
+        return jsonify(flag=False, msg='明细类型无效'), 400
+    title, loader = detail_map[detail_type]
+    return jsonify(
+        flag=True,
+        data={
+            'title': title,
+            'user': {
+                'id': user.id,
+                'login_name': user.display_login_name,
+                'real_name': user.real_name,
+            },
+            'items': loader(),
+        },
+    )
 
 
 def _upsert_system_config(category, key, value, description):
