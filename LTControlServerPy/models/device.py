@@ -18,6 +18,8 @@ class Device(BaseModel):
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     # 修改时间：2026-05-28  修改原因：WPF本地设备同步，存储客户端本地设备唯一ID，防止重复创建
     local_device_id = db.Column(db.String(64), nullable=True, unique=True, index=True)
+    # 修改时间：2026-07-06  修改原因：电脑端本地采集同步需要区分串口与蓝牙；串口受同步配置数量限制，蓝牙基于MAC地址不限制。
+    connection_type = db.Column(db.String(20), nullable=True, index=True)
 
 
 class DeviceBinding(BaseModel):

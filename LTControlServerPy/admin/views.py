@@ -46,6 +46,7 @@ from membership.service import (
     serialize_activation_record,
 )
 from monitor_board_cleanup import unbind_monitor_device_binding
+from profile_config import get_user_profile_config, upsert_admin_managed_profile_config
 from utils import hash_password, needs_password_upgrade, verify_password
 
 
@@ -483,6 +484,56 @@ def api_user_restore(user_id):
 
     db.session.commit()
     return jsonify(flag=True, msg='账号已恢复')
+
+
+@admin_bp.route('/api/admin/users/<int:user_id>/upload_limits', methods=['GET'])
+@login_required
+def api_user_upload_limits_get(user_id):
+    user = User.query.get_or_404(user_id)
+    if user.is_deleted:
+        return jsonify(flag=False, msg='账号已删除，不能配置上传限制'), 400
+    profile = get_user_profile_config(user.id)
+    return jsonify(
+        flag=True,
+        data={
+            'user_id': user.id,
+            'login_name': user.display_login_name,
+            'localSerialSyncConfigLimit': profile.get('localSerialSyncConfigLimit', 0),
+        },
+    )
+
+
+@admin_bp.route('/api/admin/users/<int:user_id>/upload_limits', methods=['PUT'])
+@login_required
+def api_user_upload_limits_save(user_id):
+    user = User.query.get_or_404(user_id)
+    if user.is_deleted:
+        return jsonify(flag=False, msg='账号已删除，不能配置上传限制'), 400
+    data = request.get_json(silent=True) or {}
+    try:
+        limit = int(data.get('localSerialSyncConfigLimit'))
+    except (TypeError, ValueError):
+        return jsonify(flag=False, msg='本地串口同步配置数量上限必须是整数'), 400
+    if limit < 0 or limit > 10000:
+        return jsonify(flag=False, msg='本地串口同步配置数量上限必须在 0 到 10000 之间'), 400
+
+    # 修改时间：2026-07-06  修改原因：本地串口同步数量上限由管理员在网页后台为指定账号配置，普通用户只能随账号配置同步读取。
+    saved = upsert_admin_managed_profile_config(
+        user.id,
+        {'localSerialSyncConfigLimit': limit},
+    )
+    if saved is None:
+        return jsonify(flag=False, msg='上传限制配置无效'), 400
+    db.session.commit()
+    return jsonify(
+        flag=True,
+        msg='上传限制已保存',
+        data={
+            'user_id': user.id,
+            'login_name': user.display_login_name,
+            'localSerialSyncConfigLimit': saved.get('localSerialSyncConfigLimit', 0),
+        },
+    )
 
 
 @admin_bp.route('/api/admin/users/all', methods=['GET'])

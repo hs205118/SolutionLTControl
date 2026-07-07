@@ -9,6 +9,7 @@ from dashboard.realtime import notify_dashboard_users
 from i18n import device_message
 from membership.service import get_device_membership
 from utils import jwt_required
+from data_quota import SCOPE_REMOTE_COLLECTION, get_quota_decision, quota_error_payload
 
 measurement_bp = Blueprint('measurement', __name__)
 MAX_MEASUREMENT_UPLOAD_RECORDS = 1000
@@ -87,6 +88,17 @@ def upload():
             Code='RATE_LIMITED',
             RetryAfterMs=_retry_ms
         ), 429
+
+    # 修改时间：2026-07-06  修改原因：远程/直连采集按业务设备配置限制数据记录量；使用小时级统计缓存快速判断，避免每条数据入库前实时COUNT。
+    quota_decision = get_quota_decision(
+        SCOPE_REMOTE_COLLECTION,
+        getattr(g, 'jwt_user_code', '') or '',
+        getattr(g, 'jwt_user_id', None),
+        business_device_id,
+        device.name,
+    )
+    if not quota_decision.allowed:
+        return jsonify(**quota_error_payload(quota_decision)), 409
 
     inserted = 0
     for m in measurements:

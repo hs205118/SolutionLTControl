@@ -200,6 +200,15 @@ def _migrate_schema(app, strict=False):
                             "CREATE UNIQUE INDEX ix_devices_local_device_id ON devices(local_device_id)"
                         )
                 app.logger.info('Schema migrated: devices.local_device_id added')
+            if 'devices' in table_names and 'connection_type' not in device_cols:
+                # 修改时间：2026-07-06  修改原因：本地配置同步限制需要区分串口和蓝牙，旧库缺少连接类型列时自动补齐。
+                _exec("ALTER TABLE devices ADD COLUMN connection_type VARCHAR(20)")
+                existing_indexes = {idx.get('name') for idx in inspector.get_indexes('devices')}
+                if dialect == 'sqlite':
+                    _exec("CREATE INDEX IF NOT EXISTS ix_devices_connection_type ON devices(connection_type)")
+                elif 'ix_devices_connection_type' not in existing_indexes:
+                    _exec("CREATE INDEX ix_devices_connection_type ON devices(connection_type)")
+                device_cols.add('connection_type')
 
             binding_cols = _get_cols('device_bindings')
             if 'device_bindings' in table_names:

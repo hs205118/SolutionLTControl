@@ -51,3 +51,23 @@ class UserProfileConfig(BaseModel):
     # 修改时间：2026-07-06  修改原因：个人中心配置需要按账号同步到同一账号的所有手机设备，单独落表避免和系统配置、语言包配置混在一起。
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, unique=True, index=True)
     config_json = db.Column(db.Text, nullable=True)
+
+
+class DataQuotaStat(BaseModel):
+    __tablename__ = 'data_quota_stats'
+
+    # 修改时间：2026-07-06  修改原因：每配置数据量限制不能在每次入库前实时COUNT；按小时统计后持久化并缓存，用于上传路径快速判断是否超额。
+    user_code = db.Column(db.String(50), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True, index=True)
+    scope = db.Column(db.String(40), nullable=False, index=True)
+    config_key = db.Column(db.String(120), nullable=False, index=True)
+    config_label = db.Column(db.String(200), nullable=True)
+    record_count = db.Column(db.BigInteger, default=0, nullable=False)
+    limit_count = db.Column(db.BigInteger, default=0, nullable=False)
+    usage_ratio = db.Column(db.Float, default=0.0, nullable=False)
+    is_blocked = db.Column(db.Boolean, default=False, nullable=False, index=True)
+    last_calculated_at = db.Column(db.DateTime, nullable=True, index=True)
+
+    __table_args__ = (
+        db.UniqueConstraint('user_code', 'scope', 'config_key', name='uq_data_quota_user_scope_key'),
+    )

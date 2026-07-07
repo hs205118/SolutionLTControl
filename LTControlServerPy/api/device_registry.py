@@ -1,12 +1,14 @@
 import uuid
 from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify, g, current_app
+from sqlalchemy import or_
 from extensions import db
 from models.device import Device, DeviceBinding, DeviceShareInvitation, DeviceStreamMeta
 from models.user import User
 from i18n import device_message
 from membership.service import revoke_stale_auto_bind_grants
 from utils import jwt_required
+from data_quota import get_local_serial_sync_limit
 
 device_registry_bp = Blueprint('device_registry', __name__)
 
@@ -90,6 +92,42 @@ def _resolve_permissions(data):
         'can_download': bool(data.get('CanDownload', False)),
         'can_delete': bool(data.get('CanDelete', False)),
     }
+
+
+def _normalize_connection_type(data):
+    value = (
+        data.get('ConnectionType')
+        or data.get('TransportType')
+        or data.get('DeviceType')
+        or data.get('SourceConnectionType')
+        or ''
+    )
+    value = str(value).strip().lower()
+    if value in {'ble', 'bluetooth', 'bluetoothclient', 'bluetooth_client', '蓝牙'}:
+        return 'bluetooth'
+    if value in {'serial', 'com', 'port', '串口', 'windows_serial', 'win_serial'}:
+        return 'serial'
+    return value or 'serial'
+
+
+def _is_bluetooth_connection(connection_type: str) -> bool:
+    return (connection_type or '').strip().lower() == 'bluetooth'
+
+
+def _count_synced_local_serial_devices(user_id: int) -> int:
+    # 修改时间：2026-07-06  修改原因：本地串口配置同步名额需要随远程删除实时释放；每次创建配置前只统计设备配置数量，不统计采集数据。
+    return (
+        db.session.query(db.func.count(Device.id))
+        .join(DeviceBinding, DeviceBinding.device_id == Device.id)
+        .filter(
+            DeviceBinding.user_id == user_id,
+            DeviceBinding.is_deleted == False,
+            Device.is_deleted == False,
+            Device.local_device_id.isnot(None),
+            or_(Device.connection_type.is_(None), Device.connection_type != 'bluetooth'),
+        )
+        .scalar()
+    ) or 0
 
 
 # 修改时间：2026-06-01  修改原因：为 WPF 桌面端补充 Bearer Token 可用的共享邀请/共享关系序列化结果
@@ -388,6 +426,7 @@ def sync_local_device():
     local_device_id = (data.get('LocalDeviceId') or '').strip()
     name = (data.get('Name') or '').strip()
     description = (data.get('Description') or '').strip()
+    connection_type = _normalize_connection_type(data)
     current_app.logger.info(
         'syncLocalDevice start user_id=%s remote=%s local_device_id=%s name=%s description_len=%s payload_keys=%s',
         getattr(g, 'jwt_user_id', None),
@@ -440,6 +479,10 @@ def sync_local_device():
                     existing_device.id,
                 )
                 return jsonify(Success=False, Message=device_message('device.local_id_already_synced')), 403
+            if not existing_device.connection_type and connection_type:
+                # 修改时间：2026-07-06  修改原因：旧库已同步本地设备可能没有连接类型；客户端再次同步时补齐，避免蓝牙配置被误计入串口同步名额。
+                existing_device.connection_type = connection_type
+                db.session.commit()
             current_app.logger.info(
                 'syncLocalDevice success already synced user_id=%s local_device_id=%s device_id=%s binding_id=%s',
                 g.jwt_user_id,
@@ -454,9 +497,22 @@ def sync_local_device():
                     'BusinessDeviceId': existing_device.business_device_id,
                     'Name': existing_device.name,
                     'SourceType': existing_device.source_type,
+                    'ConnectionType': existing_device.connection_type or connection_type,
                     'IsNew': False,
                 },
             )
+
+        limit = get_local_serial_sync_limit(g.jwt_user_id)
+        if limit > 0 and not _is_bluetooth_connection(connection_type):
+            used = _count_synced_local_serial_devices(g.jwt_user_id)
+            if used >= limit:
+                return jsonify(
+                    Success=False,
+                    Message=f'本地串口配置同步数量已达到上限 {limit}，请先删除远程配置后再同步。',
+                    Code='LOCAL_SERIAL_SYNC_LIMIT_EXCEEDED',
+                    Limit=limit,
+                    Used=used,
+                ), 409
 
         # 新建设备
         business_device_id = f"wpf-{uuid.uuid4().hex[:20]}"
@@ -470,6 +526,7 @@ def sync_local_device():
             is_manual_created=True,
             is_active=True,
             local_device_id=local_device_id,
+            connection_type=connection_type,
         )
         db.session.add(device)
         db.session.flush()
@@ -511,6 +568,7 @@ def sync_local_device():
                 'BusinessDeviceId': business_device_id,
                 'Name': name,
                 'SourceType': 'manual',
+                'ConnectionType': connection_type,
                 'IsNew': True,
             },
         )

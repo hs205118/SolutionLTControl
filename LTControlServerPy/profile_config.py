@@ -19,9 +19,26 @@ BOOL_FIELDS = {
     'enableBleFilter',
 }
 LANGUAGE_RE = re.compile(r'^[A-Za-z0-9_-]{2,20}$')
+INT_LIMIT_FIELDS = {
+    'dataLimitLocalCollection': 10000000,
+    'dataLimitRemoteCollection': 10000000,
+    'dataLimitInspection': 10000000,
+}
+ADMIN_MANAGED_INT_LIMIT_FIELDS = {
+    'localSerialSyncConfigLimit': 10000,
+}
 
 
-def sanitize_profile_config(value):
+def _sanitize_int_fields(value, fields):
+    result = {}
+    for field, max_value in fields.items():
+        raw_limit = value.get(field)
+        if isinstance(raw_limit, int) and 0 <= raw_limit <= max_value:
+            result[field] = raw_limit
+    return result
+
+
+def sanitize_profile_config(value, include_admin_managed=True):
     """Return only profile config fields that are safe to persist and send to clients."""
     # 修改时间：2026-07-06  修改原因：客户端进入个人中心和登录校验 token 时会自动下拉配置，服务端必须先过滤异常字段，避免坏数据导致客户端状态异常。
     if not isinstance(value, dict):
@@ -35,6 +52,12 @@ def sanitize_profile_config(value):
     device_quantity = value.get('deviceQuantity')
     if isinstance(device_quantity, int) and (device_quantity == -1 or 1 <= device_quantity <= 10):
         result['deviceQuantity'] = device_quantity
+
+    # 修改时间：2026-07-06  修改原因：新增账号级上传容量限制配置，允许客户端读取后同步到同账号其他设备。
+    result.update(_sanitize_int_fields(value, INT_LIMIT_FIELDS))
+    if include_admin_managed:
+        # 修改时间：2026-07-06  修改原因：本地串口同步数量上限改为管理员后台配置，普通用户接口只能读取不能写入。
+        result.update(_sanitize_int_fields(value, ADMIN_MANAGED_INT_LIMIT_FIELDS))
 
     theme_index = value.get('themeIndex')
     if isinstance(theme_index, int) and 0 <= theme_index <= 20:
@@ -63,7 +86,7 @@ def get_user_profile_config(user_id):
 
 
 def upsert_user_profile_config(user_id, payload):
-    sanitized = sanitize_profile_config(payload)
+    sanitized = sanitize_profile_config(payload, include_admin_managed=False)
     if sanitized is None:
         return None
 
@@ -71,7 +94,30 @@ def upsert_user_profile_config(user_id, payload):
     current = {}
     if row and row.config_json:
         try:
-            current = sanitize_profile_config(json.loads(row.config_json)) or {}
+            current = sanitize_profile_config(json.loads(row.config_json), include_admin_managed=True) or {}
+        except Exception:
+            current = {}
+    current.update(sanitized)
+
+    now = datetime.now(timezone.utc)
+    if not row:
+        row = UserProfileConfig(user_id=user_id, create_date_time=now)
+        db.session.add(row)
+    row.config_json = json.dumps(current, ensure_ascii=False, separators=(',', ':'))
+    row.update_date_time = now
+    return current
+
+
+def upsert_admin_managed_profile_config(user_id, payload):
+    sanitized = _sanitize_int_fields(payload if isinstance(payload, dict) else {}, ADMIN_MANAGED_INT_LIMIT_FIELDS)
+    if not sanitized:
+        return None
+
+    row = UserProfileConfig.query.filter_by(user_id=user_id, is_deleted=False).first()
+    current = {}
+    if row and row.config_json:
+        try:
+            current = sanitize_profile_config(json.loads(row.config_json), include_admin_managed=True) or {}
         except Exception:
             current = {}
     current.update(sanitized)

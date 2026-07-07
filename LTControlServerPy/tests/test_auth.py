@@ -526,6 +526,7 @@ class TestUserProfileConfig:
                     'deviceQuantity': 999,
                     'themeIndex': -2,
                     'languageCode': '../../bad',
+                    'localSerialSyncConfigLimit': 1,
                     'enableBleFilter': False,
                 }
             },
