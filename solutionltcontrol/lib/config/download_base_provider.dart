@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:solutionltcontrol/config/app_config.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
+import 'package:solutionltcontrol/config/user_provider.dart';
 import '../core/utils/log.dart';
 import 'download_base_pack.dart';
 
@@ -15,6 +16,7 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
     extends ChangeNotifier {
   // 获取设备信息
   final DeviceInfoPlugin deviceInfoPlugin = DeviceInfoPlugin();
+  final UserProvider? userProvider;
 
   // 对外提供给个人中心支持的数据包使用
   final List<T> _availablePackages = [];
@@ -46,11 +48,20 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
 
   final String _appConfigPathName = 'LTControl';
 
-  DownloadBaseProvider() {
+  DownloadBaseProvider({this.userProvider}) {
     Log.i('DownloadBaseProvider: 初始化 $verifyTag 提供者');
   }
 
   // 初始化
+  Map<String, String> _requestHeaders() {
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    final token = userProvider?.token;
+    if (token != null && token.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+    return headers;
+  }
+
   Future<bool> initialize(UserConfigProvider userConfigProvider) async {
     try {
       await loadSupportedPackages();
@@ -346,9 +357,9 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
       final url = '${AppConfig.instance.urlServer}$apiEndpointGetPacket';
       Log.i('DownloadBaseProvider.fetchAvailablePackages: 请求URL: $url');
 
-      final response = await http.get(Uri.parse(url), headers: {
-        'Content-Type': 'application/json'
-      }).timeout(const Duration(seconds: 30));
+      final response = await http
+          .get(Uri.parse(url), headers: _requestHeaders())
+          .timeout(const Duration(seconds: 30));
 
       Log.i(
         'DownloadBaseProvider.fetchAvailablePackages: HTTP状态码: ${response.statusCode}',
@@ -454,9 +465,9 @@ abstract class DownloadBaseProvider<T extends DownloadBasePack>
           '${AppConfig.instance.urlServer}$apiEndpointDownloadPacket/${package.uId}';
       Log.i('DownloadBaseProvider.downloadPackage: 下载URL: $url');
 
-      final response = await http.get(Uri.parse(url), headers: {
-        'Content-Type': 'application/json'
-      }).timeout(const Duration(seconds: 60));
+      final response = await http
+          .get(Uri.parse(url), headers: _requestHeaders())
+          .timeout(const Duration(seconds: 60));
 
       Log.i(
         'DownloadBaseProvider.downloadPackage: 下载响应状态: ${response.statusCode}',

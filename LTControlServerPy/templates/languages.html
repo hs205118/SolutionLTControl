@@ -18,6 +18,7 @@
                 <th data-zh="代码" data-en="Code">代码</th>
                 <th data-zh="名称" data-en="Name">名称</th>
                 <th data-zh="版本" data-en="Version">版本</th>
+                <th data-zh="发布状态" data-en="Status">发布状态</th>
                 <th data-zh="文件名" data-en="File Name">文件名</th>
                 <th data-zh="创建时间" data-en="Created">创建时间</th>
                 <th data-zh="操作" data-en="Actions">操作</th>
@@ -40,8 +41,8 @@
                 <label class="form-label" data-zh="选择JSON文件（支持多个）" data-en="Select JSON files (multiple supported)">选择JSON文件（支持多个）</label>
                 <input type="file" id="fileInput" class="form-control" multiple accept=".json">
             </div>
-            <div class="alert alert-info small" data-zh='文件格式要求: JSON文件必须包含 VerifyTag="Language", Code, Name, Version 字段' data-en='File format: JSON must contain VerifyTag="Language", Code, Name, Version fields'>
-                文件格式要求: JSON文件必须包含 VerifyTag="Language", Code, Name, Version 字段
+            <div class="alert alert-info small">
+                <span data-zh='文件格式要求: JSON文件必须包含 VerifyTag="Language", Code, Name, Version 字段。上传后需点击发布，普通用户才能获取。' data-en='JSON must contain VerifyTag="Language", Code, Name, Version fields. Uploaded files are pending until published.'>文件格式要求: JSON文件必须包含 VerifyTag="Language", Code, Name, Version 字段。上传后需点击发布，普通用户才能获取。</span>
             </div>
             <div id="uploadResults"></div>
         </div>
@@ -68,10 +69,16 @@ function loadList(page) {
         const tbody = document.getElementById('tableBody');
         tbody.innerHTML = '';
         d.data.forEach(l=>{
+            const status = l.is_published
+                ? `<span class="badge bg-success">${lang === 'en' ? 'Published' : '已发布'}</span>`
+                : `<span class="badge bg-warning text-dark">${lang === 'en' ? 'Pending' : '待发布'}</span>`;
+            const publishBtn = l.is_published
+                ? ''
+                : `<button class="btn btn-outline-success btn-sm ms-1" onclick="publishItem('${l.uid}')">${lang === 'en' ? 'Publish' : '发布'}</button>`;
             tbody.innerHTML += `<tr>
                 <td>${l.id}</td><td>${l.code}</td><td>${l.name}</td><td>${l.version}</td>
-                <td>${l.file_name||''}</td><td>${l.create_date_time}</td>
-                <td><a href="/api/admin/languages/download/${l.uid}" class="btn btn-outline-primary btn-sm"><i class="bi bi-download"></i></a></td>
+                <td>${status}</td><td>${l.file_name||''}</td><td>${l.create_date_time}</td>
+                <td><a href="/api/admin/languages/download/${l.uid}" class="btn btn-outline-primary btn-sm"><i class="bi bi-download"></i></a>${publishBtn}</td>
             </tr>`;
         });
         document.getElementById('totalInfo').textContent = lang==='en' ? `Total ${d.total} records` : `共 ${d.total} 条`;
@@ -93,6 +100,13 @@ function uploadFiles() {
         });
         document.getElementById('uploadResults').innerHTML = html;
         if (d.flag) loadList(currentPage);
+    });
+}
+function publishItem(uid) {
+    fetch(`/api/admin/languages/publish/${uid}`, {method:'POST'})
+    .then(r=>r.json()).then(d=>{
+        if (!d.flag) { alert(d.msg || 'Publish failed'); return; }
+        loadList(currentPage);
     });
 }
 document.getElementById('searchKeyword').addEventListener('keydown', e=>{ if(e.key==='Enter') loadList(); });

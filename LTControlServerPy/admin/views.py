@@ -669,6 +669,8 @@ def api_language_list():
     items = [{
         'id': l.id, 'uid': l.uid, 'code': l.code, 'name': l.name,
         'version': l.version, 'file_name': l.file_name,
+        'is_published': bool(l.is_published),
+        'published_at': l.published_at.strftime('%Y-%m-%d %H:%M') if l.published_at else '',
         'create_date_time': l.create_date_time.strftime('%Y-%m-%d %H:%M') if l.create_date_time else '',
     } for l in pagination.items]
     return jsonify(flag=True, data=items, total=pagination.total, pages=pagination.pages)
@@ -688,6 +690,12 @@ def admin_language_download(uid):
         flash('文件不存在', 'danger')
         return redirect(url_for('admin.language_list'))
     return _download_config_file(lang)
+
+
+@admin_bp.route('/api/admin/languages/publish/<uid>', methods=['POST'])
+@login_required
+def api_language_publish(uid):
+    return _publish_config_item(Language, uid)
 
 
 # ─── Setting Config Management ────────────────────────────────
@@ -716,6 +724,8 @@ def api_config_list():
     items = [{
         'id': c.id, 'uid': c.uid, 'code': c.code, 'name': c.name,
         'version': c.version, 'file_name': c.file_name,
+        'is_published': bool(c.is_published),
+        'published_at': c.published_at.strftime('%Y-%m-%d %H:%M') if c.published_at else '',
         'create_date_time': c.create_date_time.strftime('%Y-%m-%d %H:%M') if c.create_date_time else '',
     } for c in pagination.items]
     return jsonify(flag=True, data=items, total=pagination.total, pages=pagination.pages)
@@ -735,6 +745,12 @@ def admin_config_download(uid):
         flash('文件不存在', 'danger')
         return redirect(url_for('admin.config_list'))
     return _download_config_file(cfg)
+
+
+@admin_bp.route('/api/admin/configs/publish/<uid>', methods=['POST'])
+@login_required
+def api_config_publish(uid):
+    return _publish_config_item(SettingConfig, uid)
 
 
 # ─── Error Log Management ─────────────────────────────────────
@@ -1991,10 +2007,14 @@ def _handle_config_upload(model_cls, verify_tag):
                 existing.file_md5 = file_md5
                 existing.file_name = f.filename
                 existing.file_path = save_name
+                existing.is_published = False
+                existing.published_at = None
+                existing.published_by_user_id = None
                 existing.update_date_time = datetime.now(timezone.utc)
             else:
                 obj = model_cls(code=code, name=name, version=version,
-                                file_md5=file_md5, file_name=f.filename, file_path=save_name)
+                                file_md5=file_md5, file_name=f.filename, file_path=save_name,
+                                is_published=False)
                 db.session.add(obj)
 
             db.session.commit()
@@ -2006,6 +2026,20 @@ def _handle_config_upload(model_cls, verify_tag):
 
     all_ok = all(r['success'] for r in results)
     return jsonify(flag=all_ok, msg='上传完成', results=results)
+
+
+def _publish_config_item(model_cls, uid):
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='Admin permission required'), 403
+    obj = model_cls.query.filter_by(uid=uid, is_deleted=False).first()
+    if not obj:
+        return jsonify(flag=False, msg='File not found'), 404
+    obj.is_published = True
+    obj.published_at = datetime.now(timezone.utc)
+    obj.published_by_user_id = current_user.id
+    obj.update_date_time = obj.published_at
+    db.session.commit()
+    return jsonify(flag=True, msg='Published')
 
 
 def _download_config_file(obj):
