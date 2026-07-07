@@ -822,6 +822,12 @@ class _DeviceCard extends StatelessWidget {
     final measurement =
         (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
     final measurementStatus = measurement?['Status']?.toString() ?? 'idle';
+    // 修改时间：2026-07-07  修改原因：远程采集页会显示本地采集设备同步上来的实时数据，
+    // 这类会话的暂停、继续、保存/放弃必须回到本地采集入口处理，避免用户在远程采集中误操作本地采集中的会话。
+    final isLocalActiveMeasurement = measurement != null &&
+        measurementStatus != 'idle' &&
+        ((measurement['SourceType']?.toString().toLowerCase() == 'local') ||
+            (device['SourceType']?.toString().toLowerCase() == 'local'));
     final configName = _serverDeviceConfigTitle(device);
     final deviceName = _serverDeviceObservedName(device);
     final deviceId = _serverDeviceFooterId(device);
@@ -875,7 +881,11 @@ class _DeviceCard extends StatelessWidget {
         spacing: 8,
         runSpacing: 8,
         children: [
-          if (measurementStatus == 'idle')
+          if (isLocalActiveMeasurement)
+            _LocalActiveMeasurementNotice(
+              text: lang.translate('mb_server.local_active_display_only'),
+            )
+          else if (measurementStatus == 'idle')
             OutlinedButton.icon(
               onPressed: isBusy ? null : onStartMeasurement,
               icon: isBusy
@@ -915,16 +925,52 @@ class _DeviceCard extends StatelessWidget {
               icon: const Icon(Icons.save_outlined),
               label: Text(lang.translate('mb_server.save_or_discard')),
             ),
-          OutlinedButton.icon(
-            onPressed: onReports,
-            icon: const Icon(Icons.assignment_outlined),
-            label: Text(lang.translate('mb_server.reports')),
-          ),
+          if (!isLocalActiveMeasurement)
+            OutlinedButton.icon(
+              onPressed: onReports,
+              icon: const Icon(Icons.assignment_outlined),
+              label: Text(lang.translate('mb_server.reports')),
+            ),
         ],
       ),
       footer: lang
           .translate('mb_server.business_device_id')
           .replaceAll('{id}', deviceId.isNotEmpty ? deviceId : '-'),
+    );
+  }
+}
+
+class _LocalActiveMeasurementNotice extends StatelessWidget {
+  final String text;
+
+  const _LocalActiveMeasurementNotice({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 360),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.visibility_outlined,
+            size: 18,
+            color: colorScheme.primary,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              text,
+              softWrap: true,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -1097,6 +1097,7 @@
     "mb_server.pause": "暂停",
     "mb_server.finish": "结束",
     "mb_server.resume": "继续",
+    "mb_server.local_active_display_only": "本地采集设备采集中，当前只是显示数据",
     "mb_server.discard_save": "放弃保存",
     "mb_server.confirm_discard_title": "确认放弃保存",
     "mb_server.confirm_discard_content": "确认不保存将丢失这次测量的数据。",

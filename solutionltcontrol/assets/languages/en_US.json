@@ -1105,6 +1105,7 @@
     "mb_server.pause": "Pause",
     "mb_server.finish": "Finish",
     "mb_server.resume": "Resume",
+    "mb_server.local_active_display_only": "Local collection device is collecting; this view only displays data",
     "mb_server.discard_save": "Discard Save",
     "mb_server.confirm_discard_title": "Confirm Discard",
     "mb_server.confirm_discard_content": "If you do not save, this measurement's data will be lost.",
