@@ -5,7 +5,7 @@ from .data import (
     RawDataCollectionRecord, RawDataCollectionPacket,
     DataInspectionRecord, DataInspectionPoint, DataInspectionPacket,
 )
-from .config import Language, SettingConfig, App, UserProfileConfig
+from .config import Language, SettingConfig, App, UserProfileConfig, DataQuotaStat
 from .log import (
     ErrorLog,
     LoginLog,

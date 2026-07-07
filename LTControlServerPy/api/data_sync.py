@@ -12,6 +12,11 @@ from models.data import (
 )
 from models.log import SyncLog
 from utils import jwt_required, get_monotonic_timestamp
+from data_quota import (
+    SCOPE_INSPECTION,
+    SCOPE_LOCAL_COLLECTION,
+    get_quota_decision,
+)
 
 data_sync_bp = Blueprint('data_sync', __name__)
 logger = logging.getLogger(__name__)
@@ -234,6 +239,8 @@ def upload_collection():
         DataCollectionRecord, DataCollectionPacket,
         child_key='Packets', child_fk_field='data_collection_record_uid',
         table_name='DataCollectionRecord',
+        quota_scope=SCOPE_LOCAL_COLLECTION,
+        quota_key_func=lambda rec: rec.get('MtCode') or rec.get('ShowName') or rec.get('UId'),
     )
 
 
@@ -244,6 +251,8 @@ def upload_raw_collection():
         RawDataCollectionRecord, RawDataCollectionPacket,
         child_key='Packets', child_fk_field='raw_data_collection_record_uid',
         table_name='RawDataCollectionRecord',
+        quota_scope=SCOPE_LOCAL_COLLECTION,
+        quota_key_func=lambda rec: rec.get('ShowName') or rec.get('UId'),
     )
 
 
@@ -276,6 +285,35 @@ def upload_inspection():
             rec = _normalize_key(rec)
             rec_uid = rec.get('UId', '')
             logger.debug(f'  Record [{i}] uid={rec_uid} version={rec.get("Version")} keys={list(rec.keys())}')
+
+            # 修改时间：2026-07-06  修改原因：巡检采集按点位配置限制 packet 数据量；超额配置不再写入新记录，避免单配置无限增长。
+            blocked_decision = None
+            for pt in rec.get('Points', []) or []:
+                if not isinstance(pt, dict):
+                    continue
+                pt = _normalize_key(pt)
+                quota_key = pt.get('MtCode') or pt.get('ShowName') or pt.get('UId')
+                decision = get_quota_decision(
+                    SCOPE_INSPECTION,
+                    user_code,
+                    getattr(g, 'jwt_user_id', None),
+                    quota_key,
+                    pt.get('MtName') or pt.get('ShowName') or '',
+                )
+                if not decision.allowed:
+                    blocked_decision = decision
+                    break
+            if blocked_decision:
+                error_count += 1
+                failed_uids.append({
+                    'UId': rec_uid,
+                    'Version': rec.get('Version', 0),
+                    'Message': '当前巡检配置数据记录数已达到上限，请导出历史记录并删除历史报告后再继续采集。',
+                    'Code': 'DATA_QUOTA_EXCEEDED',
+                    'CurrentCount': blocked_decision.count,
+                    'LimitCount': blocked_decision.limit,
+                })
+                continue
 
             # 2026-04-16: Use no_autoflush to prevent premature flush when inserting record
             # then querying for points/packets. Fixes "Data too long" autoflush crash.
@@ -498,7 +536,8 @@ def notify_deletions():
 
 # ─── Helpers ───────────────────────────────────────────────────
 
-def _handle_upload(record_model, packet_model, child_key, child_fk_field, table_name):
+def _handle_upload(record_model, packet_model, child_key, child_fk_field, table_name,
+                   quota_scope=None, quota_key_func=None):
     data, records, error_response = _read_records_payload()
     if error_response:
         return error_response
@@ -514,6 +553,27 @@ def _handle_upload(record_model, packet_model, child_key, child_fk_field, table_
     for rec in records:
         try:
             rec = _normalize_key(rec)
+            # 修改时间：2026-07-06  修改原因：普通/原始采集按配置统计数据记录上限，上传前只查缓存或小时级统计结果，不对每条 packet 实时 COUNT。
+            if quota_scope and quota_key_func:
+                quota_key = quota_key_func(rec)
+                decision = get_quota_decision(
+                    quota_scope,
+                    user_code,
+                    getattr(g, 'jwt_user_id', None),
+                    quota_key,
+                    rec.get('MtName') or rec.get('ShowName') or '',
+                )
+                if not decision.allowed:
+                    error_count += 1
+                    failed_uids.append({
+                        'UId': rec.get('UId', ''),
+                        'Version': rec.get('Version', 0),
+                        'Message': '当前采集配置数据记录数已达到上限，请导出历史记录并删除历史报告后再继续采集。',
+                        'Code': 'DATA_QUOTA_EXCEEDED',
+                        'CurrentCount': decision.count,
+                        'LimitCount': decision.limit,
+                    })
+                    continue
             # 2026-04-16: Use no_autoflush to prevent premature flush with LargeBinary fields
             with db.session.no_autoflush:
                 obj, status = _upsert_record(record_model, rec, user_code)

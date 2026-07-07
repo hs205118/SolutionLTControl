@@ -11,9 +11,8 @@
 
 ## User Terminology Mapping
 - 记录时间：2026-06-28  记录原因：用户明确要求后续对话中统一识别三端简称，避免“手机端/服务端/电脑端”指代不清。
-- 手机端 = `solutionltcontrol` Flutter app。
+- 手机端/电脑端 = `solutionltcontrol` Flutter app。
 - 服务端 = `LTControlServerPy` Flask/Python server。
-- 电脑端 = `LTControlWPF` desktop app, mainly `LTControlWPF/LTControl.WPF`, `LTControlWPF/LTBLL`, and `LTControlWPF/LTCore`.
 - “本地采集、精简采集、巡检采集、远程采集、数据报告、个人中心”默认指手机端底部页签及其对应代码，除非用户明确说明是服务端后台或电脑端页面。
 
 ## Required Comment Rule
@@ -25,14 +24,16 @@
   - Python/Shell: `# 修改时间：2026-06-28  修改原因：...`
   - XAML/HTML/XML: `<!-- 修改时间：2026-06-28  修改原因：... -->`
 
+## Requirement Document Rule
+- 记录时间：2026-07-06  记录原因：用户要求后续所有新需求都继续追加到仓库根目录 `需求`文件夹，并基于当前需求创建一个对应的.md文件，便于后期理解和追踪。
+- 后续收到新的业务需求时，先将需求理解创建到 `需求`文件夹下，再开始实现和测试。
+
 ## Non-Regression Constraint
 - Existing data acquisition, parsing, display, and sync logic must remain unchanged.
 - New capabilities must be added as isolated modules and opt-in flows.
 
 ## Protocol Facts
 - Mobile parser entry: `solutionltcontrol/lib/services/communication/parsers/protocol_parser.dart`, `SimpleProtocolParser.parseBytes`.
-- WPF parser entry: `LTControlWPF/LTCore/SerialPortManager.cs`, `DoParse`.
-- WPF `Manage.FuncDataRecv` is a throttling/dispatch layer, not the packet parser.
 - Shared frame format (11 bytes):
   - Byte0: `0x10`
   - Byte1: `0x08`
@@ -47,10 +48,6 @@
   - Communication parse: `protocol_parser.dart`
   - Data pipeline: `lib/services/data/data_pipeline.dart`
   - Existing auth/sync: `lib/services/api/api_client_http.dart`, `lib/services/sync/sync_service.dart`
-- WPF:
-  - Device input: `LTControlWPF/LTCore/SerialPortManager.cs`
-  - Dispatch/throttle: `LTControlWPF/LTCore/Manage.cs`
-  - Main layout/nav: `LTControlWPF/LTControl.WPF/Views/MainView.xaml`
 - Server:
   - App bootstrap: `LTControlServerPy/app.py`
   - Existing API modules: `LTControlServerPy/api/auth.py`, `LTControlServerPy/api/data_sync.py`
@@ -140,9 +137,6 @@
   - `entitlement`: activation and cross-account permission
   - `billing`: payment order/callback placeholder
   - `dashboard`: realtime board endpoint/page
-- WPF:
-  - Add user module entry on left nav
-  - Add login/session service and dashboard web view entry
 - Mobile:
   - Add device registry service
   - Add activation/payment entry page
@@ -156,7 +150,6 @@
 ## Delivery Sequence
 1. Project memory document and terminology rules.
 2. Server module skeleton and unified device model.
-3. WPF user info + login + dashboard entry.
 4. Mobile device management + activation/payment + dashboard entry.
 5. Relay protocol and security specification.
 6. End-to-end validation checklist.
@@ -164,12 +157,9 @@
 ## Implementation Progress Snapshot
 - Completed baseline modules:
   - Server: `models/device.py`, `api/device_registry.py`, `api/entitlement.py`, `api/billing.py`, `api/dashboard.py`, `api/relay_ingest.py`
-  - WPF: user panel and dashboard window under `LTControlWPF/LTControl.WPF/Views`
-  - WPF local direct connect dashboard: `DashboardPanel`, `LocalDirectConnectService`, doc `docs/wpf-local-direct-connect.md`
   - Mobile: device registry, activation/payment, dashboard pages under `solutionltcontrol/lib/presentation`
 - In-progress hardening:
   - Realtime dashboard streaming (SSE/Web) and board auto refresh
-  - WPF login window flow and device binding operations
   - Mobile bootstrap sync of bound devices for reinstall scenarios
 
 ## Redis-backed Local Collection Deployment Memory
@@ -185,7 +175,7 @@
   - systemd 服务 `ltcontrol.service` 已写入 `After=network.target mysql.service redis-server.service` 和 `Requires=mysql.service redis-server.service`，避免生产环境悄悄退回内存缓存。
   - SSH 密码不要写死在脚本提示中；脚本只保留 `SSH_PASSWORD="你的服务器 SSH 密码"` 占位示例。
 - 2026-07-06 线上部署验证：
-  - 使用 `PUBLIC_URL=https://meterhelper.cn` 部署成功；用户提到的 `meterhelp.cn` 当时 DNS 解析失败，实际线上可用域名是 `meterhelper.cn`。
+  - 使用 `PUBLIC_URL=https://meterhelper.cn` 部署成功；
   - 服务器验证结果：`ltcontrol=active`、`redis=active`、`redis_ping=PONG`，公网 `/api/verifyServer/verify` 返回 `VerifyPass`。
   - 线上业务测试账号 `redis_path_20260706232549`、测试设备 `REMOTE-REDIS-232551`：运行中 Redis key 存在；放弃后 Redis key 不存在且报告数为 0；再次运行并保存后 Redis key 不存在且报告列表/详情均为 1 条。
 - 回归测试：
