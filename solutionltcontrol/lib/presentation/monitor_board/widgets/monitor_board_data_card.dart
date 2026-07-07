@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/config_storage_provider.dart';
@@ -193,6 +194,8 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
     final realtimeText =
         widget.realtimeValueText ?? _formatRealtimeText(latestData);
     final realtimeColor = _resolveRealtimeColor(context, scheme, latestData);
+    final isWindowsDesktop =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
     final showCollapsedRealtime = _collapsed &&
         widget.receiving &&
         realtimeText != null &&
@@ -257,7 +260,7 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
                             ),
                           ),
                         ],
-                        if (showCollapsedRealtime) ...[
+                        if (showCollapsedRealtime && !isWindowsDesktop) ...[
                           const SizedBox(height: 8),
                           _CollapsedRealtimeValue(
                             valueText: realtimeText,
@@ -269,6 +272,20 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
                       ],
                     ),
                   ),
+                  if (showCollapsedRealtime && isWindowsDesktop) ...[
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 3,
+                      child: Center(
+                        child: _CollapsedRealtimeValue(
+                          valueText: realtimeText,
+                          color: realtimeColor,
+                          label: lang.translate('chart_detail.realtime_value'),
+                          desktopProminent: true,
+                        ),
+                      ),
+                    ),
+                  ],
                   if (widget.trailing != null) ...[
                     const SizedBox(width: 8),
                     widget.trailing!,
@@ -462,17 +479,36 @@ class _CollapsedRealtimeValue extends StatelessWidget {
   final String valueText;
   final Color color;
   final String label;
+  final bool desktopProminent;
 
   const _CollapsedRealtimeValue({
     required this.valueText,
     required this.color,
     required this.label,
+    this.desktopProminent = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    if (desktopProminent) {
+      return Tooltip(
+        message: '$label: $valueText',
+        child: Text(
+          valueText,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            color: color,
+            fontSize: 30,
+            fontWeight: FontWeight.w800,
+            height: 1.05,
+          ),
+        ),
+      );
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 360;
