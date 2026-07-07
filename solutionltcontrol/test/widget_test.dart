@@ -1,10 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/services/api/upload_response.dart';
+import 'package:solutionltcontrol/services/database/app_database.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   tearDown(() {
     debugDefaultTargetPlatformOverride = null;
   });
@@ -71,5 +75,41 @@ void main() {
     expect(config.getCanUseDataInspectionFeatures(), isFalse);
     expect(config.getShowDataInspectionFeatures(), isFalse);
     expect(await config.getEnableInspection(), isFalse);
+  });
+
+  test('Monitor board local configs exclude remote synced configs by default',
+      () async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    final database = AppDatabase()
+      ..dbName =
+          'monitor_board_local_scope_test_${DateTime.now().microsecondsSinceEpoch}.db';
+
+    await database.upsertMonitorBoardLocalRelayConfig({
+      'id': 'device-a-local',
+      'name': '设备A本地采集',
+      'createdAt': '2026-07-06T10:00:00',
+      'userCode': 'user-1',
+      'deviceScope': 'local',
+    });
+    await database.upsertMonitorBoardLocalRelayConfig({
+      'id': 'device-a-remote',
+      'name': '设备A同步配置',
+      'createdAt': '2026-07-06T11:00:00',
+      'userCode': 'user-1',
+      'deviceScope': 'remote',
+    });
+
+    // 测试例子：设备A同步到服务器的配置在设备B本地库里可作为远程缓存存在，
+    // 但默认“本地采集”查询只能看到本机创建的 local 配置。
+    final localRows =
+        await database.getMonitorBoardLocalRelayConfigs(userCode: 'user-1');
+    final remoteRows = await database.getMonitorBoardLocalRelayConfigs(
+      userCode: 'user-1',
+      deviceScope: 'remote',
+    );
+
+    expect(localRows.map((row) => row['id']), ['device-a-local']);
+    expect(remoteRows.map((row) => row['id']), ['device-a-remote']);
   });
 }

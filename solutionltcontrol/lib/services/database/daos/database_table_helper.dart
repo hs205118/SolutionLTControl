@@ -36,7 +36,7 @@ mixin DatabaseTableHelper {
     try {
       final db = await openDatabase(
         path,
-        version: 9,
+        version: 10,
         onCreate: _createTables,
         onUpgrade: _onUpgrade,
       );
@@ -257,6 +257,7 @@ mixin DatabaseTableHelper {
         measurementStatus TEXT DEFAULT 'idle',
         activeReportId TEXT,
         activeStartedAt TEXT,
+        deviceScope TEXT DEFAULT 'local',
         userCode TEXT
       )
     ''');
@@ -484,6 +485,10 @@ mixin DatabaseTableHelper {
       CREATE INDEX IF NOT EXISTS idx_monitor_local_config_user
       ON MonitorBoardLocalRelayConfig(userCode)
     ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_monitor_local_config_scope
+      ON MonitorBoardLocalRelayConfig(deviceScope)
+    ''');
   }
 
   Future<void> _addColumnIfNotExists(
@@ -653,6 +658,35 @@ mixin DatabaseTableHelper {
       await db.execute('''
         CREATE INDEX IF NOT EXISTS idx_monitor_local_config_user
         ON MonitorBoardLocalRelayConfig(userCode)
+      ''');
+    }
+
+    if (oldVersion < 10) {
+      Log.i('[Database] 执行 v9 -> v10 本地看板配置来源隔离字段升级逻辑');
+      await _addColumnIfNotExists(
+        db,
+        'MonitorBoardLocalRelayConfig',
+        'deviceScope',
+        "TEXT DEFAULT 'local'",
+      );
+      await db.execute("""
+        UPDATE MonitorBoardLocalRelayConfig
+        SET deviceScope = 'remote'
+        WHERE serverDeviceId IS NOT NULL
+          AND serverDeviceId <> ''
+          AND syncToServer = 1
+          AND (connectionId IS NULL OR connectionId = '')
+          AND (connectionName IS NULL OR connectionName = '')
+          AND nameConfigured = 1
+      """);
+      await db.execute("""
+        UPDATE MonitorBoardLocalRelayConfig
+        SET deviceScope = 'local'
+        WHERE deviceScope IS NULL OR deviceScope = ''
+      """);
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_monitor_local_config_scope
+        ON MonitorBoardLocalRelayConfig(deviceScope)
       ''');
     }
 

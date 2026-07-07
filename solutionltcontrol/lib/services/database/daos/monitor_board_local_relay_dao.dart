@@ -6,14 +6,20 @@ mixin MonitorBoardLocalRelayDaoMixin on DatabaseBase
     implements DatabaseTableHelper {
   Future<List<Map<String, dynamic>>> getMonitorBoardLocalRelayConfigs({
     String? userCode,
+    String deviceScope = 'local',
   }) async {
     final db = await database;
+    final userWhere = userCode == null || userCode.isEmpty
+        ? "(userCode IS NULL OR userCode = '')"
+        : 'userCode = ?';
     return await db.query(
       'MonitorBoardLocalRelayConfig',
-      where: userCode == null || userCode.isEmpty
-          ? "(userCode IS NULL OR userCode = '')"
-          : 'userCode = ?',
-      whereArgs: userCode == null || userCode.isEmpty ? null : [userCode],
+      where: '$userWhere AND COALESCE(deviceScope, ?) = ?',
+      whereArgs: [
+        if (userCode != null && userCode.isNotEmpty) userCode,
+        'local',
+        deviceScope,
+      ],
       orderBy: 'createdAt DESC',
     );
   }
