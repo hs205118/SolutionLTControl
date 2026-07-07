@@ -76,6 +76,16 @@ class TestLocalSerialSyncLimit:
         assert user_limit_data['GlobalDefaults']['localSerialSyncConfigLimit'] == 2
         assert user_limit_data['EffectiveLimits']['dataLimitRemoteCollection'] == 22
 
+        overrides_before = client.get('/api/admin/capacity_limits/user_overrides')
+        assert overrides_before.status_code == 200
+        assert user.id not in [item['user_id'] for item in overrides_before.get_json()['data']]
+
+        search = client.get(f'/api/admin/capacity_limits/users/search?keyword={user_code}')
+        assert search.status_code == 200
+        search_data = search.get_json()['data']
+        assert [item['user_id'] for item in search_data] == [user.id]
+        assert search_data[0]['HasOverride'] is False
+
         saved_override = client.put(
             f'/api/admin/users/{user.id}/upload_limits',
             json={
@@ -94,6 +104,15 @@ class TestLocalSerialSyncLimit:
         assert profile['dataLimitLocalCollection'] == 11
         assert profile['dataLimitRemoteCollection'] == 44
         assert profile['dataLimitInspection'] == 33
+
+        overrides_after = client.get('/api/admin/capacity_limits/user_overrides')
+        override_items = [
+            item for item in overrides_after.get_json()['data']
+            if item['user_id'] == user.id
+        ]
+        assert len(override_items) == 1
+        assert override_items[0]['localSerialSyncConfigLimit'] == 5
+        assert override_items[0]['dataLimitRemoteCollection'] == 44
 
     def test_serial_limit_blocks_only_serial_and_delete_releases_slot(self, client, app):
         with app.app_context():

@@ -20,7 +20,7 @@ from flask_login import login_user, logout_user, login_required, current_user
 from account_lifecycle import move_user_scoped_string_data
 from extensions import db
 from models.user import User, Role, UserRole, Menu, RoleMenu
-from models.config import Language, SettingConfig, SystemConfig
+from models.config import Language, SettingConfig, SystemConfig, UserProfileConfig
 from models.log import ErrorLog
 from models.data import (
     DataCollectionRecord, DataCollectionPacket,
@@ -1257,6 +1257,41 @@ def _get_global_capacity_limits():
     return result
 
 
+def _capacity_overrides_from_profile(profile):
+    return {
+        field: _safe_capacity_int(profile.get(field))
+        for field in _UPLOAD_LIMIT_FIELDS
+        if _safe_capacity_int(profile.get(field)) > 0
+    }
+
+
+def _safe_capacity_int(value):
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return 0
+    return parsed if parsed > 0 else 0
+
+
+def _serialize_capacity_override_user(user, profile):
+    global_defaults = _get_global_capacity_limits()
+    overrides = {field: _safe_capacity_int(profile.get(field)) for field in _UPLOAD_LIMIT_FIELDS}
+    effective = {
+        field: overrides[field] if overrides[field] > 0 else global_defaults.get(field, 0)
+        for field in _UPLOAD_LIMIT_FIELDS
+    }
+    return {
+        'user_id': user.id,
+        'login_name': user.display_login_name,
+        'real_name': user.real_name,
+        'status': user.status,
+        **overrides,
+        'GlobalDefaults': global_defaults,
+        'EffectiveLimits': effective,
+        'HasOverride': any(value > 0 for value in overrides.values()),
+    }
+
+
 def _upsert_system_config(category, key, value, description):
     row = SystemConfig.query.filter_by(category=category, key=key).first()
     if row:
@@ -1303,6 +1338,48 @@ def api_save_global_capacity_limits():
     except Exception:
         current_app.logger.exception('clear quota cache failed after global capacity limit update')
     return jsonify(flag=True, msg='容量限制全局默认已保存', data=saved)
+
+
+@admin_bp.route('/api/admin/capacity_limits/user_overrides', methods=['GET'])
+@login_required
+def api_capacity_limit_user_overrides():
+    # 修改时间：2026-07-07  修改原因：容量限制页面只展示已单独设置的用户，默认继承全局的账号不列表展示。
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足'), 403
+    items = []
+    rows = UserProfileConfig.query.filter_by(is_deleted=False).order_by(UserProfileConfig.update_date_time.desc()).all()
+    for row in rows:
+        try:
+            profile = json.loads(row.config_json or '{}')
+        except Exception:
+            profile = {}
+        if not isinstance(profile, dict) or not _capacity_overrides_from_profile(profile):
+            continue
+        user = User.query.filter_by(id=row.user_id, is_deleted=False).first()
+        if not user:
+            continue
+        items.append(_serialize_capacity_override_user(user, profile))
+    return jsonify(flag=True, data=items)
+
+
+@admin_bp.route('/api/admin/capacity_limits/users/search', methods=['GET'])
+@login_required
+def api_capacity_limit_user_search():
+    # 修改时间：2026-07-07  修改原因：新增按账号搜索后添加用户单独容量限制，避免默认账号全部展示。
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足'), 403
+    keyword = (request.args.get('keyword') or '').strip()
+    if not keyword:
+        return jsonify(flag=True, data=[])
+    query = User.query.filter(User.is_deleted == False)
+    like = f'%{keyword}%'
+    query = query.filter((User.login_name.like(like)) | (User.real_name.like(like)))
+    users = query.order_by(User.id.asc()).limit(10).all()
+    data = []
+    for user in users:
+        profile = get_user_profile_config(user.id, include_global_defaults=False)
+        data.append(_serialize_capacity_override_user(user, profile))
+    return jsonify(flag=True, data=data)
 
 
 @admin_bp.route('/api/admin/system_settings/smtp', methods=['GET'])
