@@ -49,6 +49,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   StreamSubscription? _connectionSub;
   Timer? _syncTimer;
   bool _loading = true;
+  bool _syncFlushInProgress = false;
   bool _globalSyncEnabled = false;
   bool _lastObservedGlobalSyncEnabled = false;
 
@@ -183,158 +184,172 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   }
 
   Future<void> _flushSync() async {
-    final user = context.read<UserProvider>();
-    // 必须登录且个人中心启用了"数据同步"才能同步
-    if (!user.isLoggedIn) return;
-    final userConfigProvider = context.read<UserConfigProvider>();
-    final syncEnabled = await userConfigProvider.getSyncData();
-    if (!syncEnabled) return;
-    for (final config in _configs) {
-      if (!config.syncToServer && !config.syncBlocked) {
-        config.syncToServer = true;
-        config.lastSyncError = null;
-        await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
-      }
-      if (!config.syncToServer) continue;
-      // 跳过被阻止同步的设备（如MAC已被其他账号绑定）
-      if (config.syncBlocked) continue;
-      final now = DateTime.now();
-      final nextRetryAt = config.nextSyncRetryAt;
-      if (nextRetryAt != null && now.isBefore(nextRetryAt)) {
-        continue;
-      }
-      if (!await _syncLocalDeviceInfoIfNeeded(config)) {
-        continue;
-      }
-      final pendingReports =
-          await _database.getPendingMonitorBoardLocalRelayReports(config.id);
-      if (pendingReports.isEmpty) {
-        // 标记为非同步中状态
-        if (config.syncing && mounted) {
-          setState(() => config.syncing = false);
+    if (_syncFlushInProgress) return;
+    _syncFlushInProgress = true;
+    try {
+      final user = context.read<UserProvider>();
+      // 必须登录且个人中心启用了"数据同步"才能同步
+      if (!user.isLoggedIn) return;
+      final userConfigProvider = context.read<UserConfigProvider>();
+      final syncEnabled = await userConfigProvider.getSyncData();
+      if (!syncEnabled) return;
+      for (final config in _configs) {
+        if (!config.syncToServer && !config.syncBlocked) {
+          config.syncToServer = true;
+          config.lastSyncError = null;
+          await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
         }
-        continue;
-      }
-      if (!await _ensureServerActivatedForDataSync(config)) {
-        if (mounted) {
+        if (!config.syncToServer) continue;
+        // 跳过被阻止同步的设备（如MAC已被其他账号绑定）
+        if (config.syncBlocked) continue;
+        final now = DateTime.now();
+        final nextRetryAt = config.nextSyncRetryAt;
+        if (nextRetryAt != null && now.isBefore(nextRetryAt)) {
+          continue;
+        }
+        if (!await _syncLocalDeviceInfoIfNeeded(config)) {
+          continue;
+        }
+        final pendingReports =
+            await _database.getPendingMonitorBoardLocalRelayReports(config.id);
+        if (pendingReports.isEmpty) {
+          // 标记为非同步中状态
+          if (config.syncing && mounted) {
+            setState(() => config.syncing = false);
+          }
+          continue;
+        }
+        if (!await _ensureServerActivatedForDataSync(config)) {
+          if (mounted) {
+            setState(() {
+              config.syncing = false;
+              config.lastSyncError = null;
+            });
+          }
+          continue;
+        }
+        final report = pendingReports.first;
+        final reportId = report['id']?.toString() ?? '';
+        final reportName = report['reportName']?.toString() ?? config.name;
+        final reportIsActive = config.activeReportId == reportId;
+        final uploadStatus = _uploadStatusForReport(config, reportId, report);
+        final hardwareId = config.connectionMac ?? config.id;
+        final packets = await _database
+            .getPendingMonitorBoardLocalRelayReportPackets(reportId);
+        final batchRows = packets.take(_syncBatchSize).toList();
+        final batch = batchRows
+            .map((packet) => {
+                  'PayloadHex': packet['rawPayloadHex']?.toString(),
+                  'MeasuredAt': packet['measuredAt']?.toString(),
+                })
+            .toList();
+        final batchPayloads = batchRows
+            .map((packet) => packet['rawPayloadHex']?.toString() ?? '')
+            .where((value) => value.isNotEmpty)
+            .toList();
+        final batchIds = batchRows
+            .map((packet) => packet['id']?.toString() ?? '')
+            .where((value) => value.isNotEmpty)
+            .toList();
+        if (reportId.isEmpty) continue;
+        if (batch.isEmpty) {
+          if (!reportIsActive ||
+              uploadStatus == 'paused' ||
+              uploadStatus == 'ended') {
+            try {
+              await _api.uploadLocalRelayData(
+                hardwareId: hardwareId,
+                name: config.name,
+                reportId: reportId,
+                reportName: reportName,
+                packets: const [],
+                status: uploadStatus,
+              );
+              if (!reportIsActive) {
+                await _database.markMonitorBoardLocalRelayReportSynced(
+                  reportId,
+                );
+              }
+            } catch (e) {
+              await _database.markMonitorBoardLocalRelayReportFailed(
+                reportId,
+                _syncErrorMessage(e),
+              );
+            }
+          }
+          continue;
+        }
+        // 标记同步中
+        if (mounted) setState(() => config.syncing = true);
+        try {
+          await _api.uploadLocalRelayData(
+            hardwareId: hardwareId,
+            name: config.name,
+            reportId: reportId,
+            reportName: reportName,
+            packets: batch,
+            status: uploadStatus,
+          );
+          await _database.markMonitorBoardLocalRelayReportPacketIdsStatus(
+            reportId,
+            batchIds,
+            'synced',
+          );
+          final remaining =
+              await _database.getMonitorBoardLocalRelayReportPayloads(reportId);
+          if (remaining.isEmpty && !reportIsActive) {
+            await _database.markMonitorBoardLocalRelayReportSynced(reportId);
+          }
+          if (!mounted) return;
           setState(() {
+            config.pendingPayloadHex.removeWhere(batchPayloads.contains);
             config.syncing = false;
             config.lastSyncError = null;
+            config.syncFailureCount = 0;
+            config.nextSyncRetryAt = null;
           });
-        }
-        continue;
-      }
-      final report = pendingReports.first;
-      final reportId = report['id']?.toString() ?? '';
-      final reportName = report['reportName']?.toString() ?? config.name;
-      final reportIsActive = config.activeReportId == reportId;
-      final uploadStatus = _uploadStatusForReport(config, reportId, report);
-      final hardwareId = config.connectionMac ?? config.id;
-      final packets = await _database
-          .getPendingMonitorBoardLocalRelayReportPackets(reportId);
-      final batchRows = packets.take(_syncBatchSize).toList();
-      final batch = batchRows
-          .map((packet) => {
-                'PayloadHex': packet['rawPayloadHex']?.toString(),
-                'MeasuredAt': packet['measuredAt']?.toString(),
-              })
-          .toList();
-      final batchPayloads = batchRows
-          .map((packet) => packet['rawPayloadHex']?.toString() ?? '')
-          .where((value) => value.isNotEmpty)
-          .toList();
-      final batchIds = batchRows
-          .map((packet) => packet['id']?.toString() ?? '')
-          .where((value) => value.isNotEmpty)
-          .toList();
-      if (reportId.isEmpty) continue;
-      if (batch.isEmpty) {
-        if (!reportIsActive ||
-            uploadStatus == 'paused' ||
-            uploadStatus == 'ended') {
-          try {
-            await _api.uploadLocalRelayData(
-              hardwareId: hardwareId,
-              name: config.name,
-              reportId: reportId,
-              reportName: reportName,
-              packets: const [],
-              status: uploadStatus,
-            );
-            if (!reportIsActive) {
-              await _database.markMonitorBoardLocalRelayReportSynced(reportId);
-            }
-          } catch (e) {
-            await _database.markMonitorBoardLocalRelayReportFailed(
-              reportId,
-              e.toString(),
-            );
+          await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
+          if (remaining.isNotEmpty) unawaited(_flushSync());
+        } catch (e) {
+          final errText = _syncErrorMessage(e);
+          if (errText.contains('DEVICE_MEMBERSHIP_REQUIRED') ||
+              errText.contains('DEVICE_MEMBERSHIP_EXPIRED') ||
+              errText.contains('激活')) {
+            config.serverActivated = false;
           }
+          await _database.markMonitorBoardLocalRelayReportFailed(
+            reportId,
+            errText,
+          );
+          config.syncFailureCount += 1;
+          final backoffSeconds = math.min(
+            _maxSyncBackoffSeconds,
+            5 * math.pow(2, config.syncFailureCount - 1).toInt(),
+          );
+          final retryAt = DateTime.now().add(Duration(seconds: backoffSeconds));
+          Log.e(
+            '[MonitorBoardLocal] 同步本地监听数据失败: config=${config.id}, batch=${batch.length}, pending=${packets.length}, retryAfter=${backoffSeconds}s',
+            error: e,
+          );
+          if (mounted) {
+            setState(() {
+              config.syncing = false;
+              config.nextSyncRetryAt = retryAt;
+              config.lastSyncError = '$errText (${backoffSeconds}s后重试)';
+            });
+          }
+          await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
         }
-        continue;
       }
-      // 标记同步中
-      if (mounted) setState(() => config.syncing = true);
-      try {
-        await _api.uploadLocalRelayData(
-          hardwareId: hardwareId,
-          name: config.name,
-          reportId: reportId,
-          reportName: reportName,
-          packets: batch,
-          status: uploadStatus,
-        );
-        await _database.markMonitorBoardLocalRelayReportPacketIdsStatus(
-          reportId,
-          batchIds,
-          'synced',
-        );
-        final remaining =
-            await _database.getMonitorBoardLocalRelayReportPayloads(reportId);
-        if (remaining.isEmpty && !reportIsActive) {
-          await _database.markMonitorBoardLocalRelayReportSynced(reportId);
-        }
-        if (!mounted) return;
-        setState(() {
-          config.pendingPayloadHex.removeWhere(batchPayloads.contains);
-          config.syncing = false;
-          config.lastSyncError = null;
-          config.syncFailureCount = 0;
-          config.nextSyncRetryAt = null;
-        });
-        await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
-        if (remaining.isNotEmpty) unawaited(_flushSync());
-      } catch (e) {
-        final errText = e.toString();
-        if (errText.contains('DEVICE_MEMBERSHIP_REQUIRED') ||
-            errText.contains('DEVICE_MEMBERSHIP_EXPIRED') ||
-            errText.contains('激活')) {
-          config.serverActivated = false;
-        }
-        await _database.markMonitorBoardLocalRelayReportFailed(
-          reportId,
-          e.toString(),
-        );
-        config.syncFailureCount += 1;
-        final backoffSeconds = math.min(
-          _maxSyncBackoffSeconds,
-          5 * math.pow(2, config.syncFailureCount - 1).toInt(),
-        );
-        final retryAt = DateTime.now().add(Duration(seconds: backoffSeconds));
-        Log.e(
-          '[MonitorBoardLocal] 同步本地监听数据失败: config=${config.id}, batch=${batch.length}, pending=${packets.length}, retryAfter=${backoffSeconds}s',
-          error: e,
-        );
-        if (mounted) {
-          setState(() {
-            config.syncing = false;
-            config.nextSyncRetryAt = retryAt;
-            config.lastSyncError = '${e.toString()} (${backoffSeconds}s后重试)';
-          });
-        }
-        await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
-      }
+    } catch (e, stackTrace) {
+      Log.e('[MonitorBoardLocal] 同步任务执行失败', error: e, stackTrace: stackTrace);
+    } finally {
+      _syncFlushInProgress = false;
     }
+  }
+
+  String _syncErrorMessage(Object error) {
+    return error.toString().replaceFirst(RegExp(r'^Exception:\s*'), '').trim();
   }
 
   Future<void> _ensureRealtimeReportForConfig(
@@ -412,8 +427,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     try {
       await _refreshServerStateForConfig(config);
     } catch (e, stackTrace) {
+      final errText = _syncErrorMessage(e);
       config.serverActivated = false;
-      config.lastSyncError = e.toString();
+      config.lastSyncError = errText;
       Log.e(
         '[MonitorBoardLocal] 刷新服务端激活状态失败: config=${config.id}',
         error: e,
@@ -483,7 +499,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
       return true;
     } catch (e, stackTrace) {
-      final errMsg = e.toString();
+      final errMsg = _syncErrorMessage(e);
       if (errMsg.contains('bound') ||
           errMsg.contains('绑定') ||
           errMsg.contains('冲突')) {

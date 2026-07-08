@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -7,6 +8,10 @@ import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 
 class MonitorBoardApi {
+  static const Duration _defaultTimeout = Duration(seconds: 10);
+  static const String _timeoutMessage = '请求超时，请检查服务器地址或网络连接';
+  static const String _networkMessage = '网络连接失败，请检查服务器地址或网络连接';
+
   final UserProvider userProvider;
 
   MonitorBoardApi(this.userProvider);
@@ -323,10 +328,16 @@ class MonitorBoardApi {
   ]) async {
     final uri = _uri(path, query);
     try {
-      final response = await http
-          .get(uri, headers: _headers)
-          .timeout(const Duration(seconds: 10));
+      final response =
+          await http.get(uri, headers: _headers).timeout(_defaultTimeout);
       return _decode(response, method: 'GET', uri: uri);
+    } on TimeoutException {
+      Log.w('MonitorBoardApi GET $uri $_timeoutMessage');
+      throw Exception(_timeoutMessage);
+    } on http.ClientException catch (e, stackTrace) {
+      Log.e('MonitorBoardApi GET $uri $_networkMessage',
+          error: e, stackTrace: stackTrace);
+      throw Exception(_networkMessage);
     } catch (e, stackTrace) {
       Log.e('MonitorBoardApi GET $uri failed',
           error: e, stackTrace: stackTrace);
@@ -346,8 +357,15 @@ class MonitorBoardApi {
             headers: _headers,
             body: body == null ? null : jsonEncode(body),
           )
-          .timeout(const Duration(seconds: 10));
+          .timeout(_defaultTimeout);
       return _decode(response, method: 'POST', uri: uri);
+    } on TimeoutException {
+      Log.w('MonitorBoardApi POST $uri $_timeoutMessage');
+      throw Exception(_timeoutMessage);
+    } on http.ClientException catch (e, stackTrace) {
+      Log.e('MonitorBoardApi POST $uri $_networkMessage',
+          error: e, stackTrace: stackTrace);
+      throw Exception(_networkMessage);
     } catch (e, stackTrace) {
       Log.e('MonitorBoardApi POST $uri failed',
           error: e, stackTrace: stackTrace);
