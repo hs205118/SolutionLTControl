@@ -383,32 +383,37 @@ def upload_deleted_records():
     success_uids = []
     failed_uids = []
 
-    for rec in records:
-        table_name = rec.get('TableName', '')
-        record_uid = rec.get('RecordUid') or rec.get('UId', '')
-        model = TABLE_MODEL_MAP.get(table_name)
-        if not model:
-            # Try all tables
-            deleted = False
-            for m in TABLE_MODEL_MAP.values():
-                obj = m.query.filter_by(uid=record_uid).first()
-                if obj:
-                    obj.is_deleted = True
-                    deleted = True
-            if deleted:
-                db.session.commit()
+    try:
+        # 修改时间：2026-07-08  修改原因：删除同步上传一次可能涉及多张业务表，统一放在一个事务中提交；任一数据库异常都回滚，避免客户端看到成功但服务端只删除了一部分。
+        for rec in records:
+            table_name = rec.get('TableName', '')
+            record_uid = rec.get('RecordUid') or rec.get('UId', '')
+            model = TABLE_MODEL_MAP.get(table_name)
+            if not model:
+                # Try all tables
+                deleted = False
+                for m in TABLE_MODEL_MAP.values():
+                    obj = m.query.filter_by(uid=record_uid).first()
+                    if obj:
+                        obj.is_deleted = True
+                        deleted = True
+                if deleted:
+                    success_uids.append({'UId': record_uid, 'TableName': table_name, 'Version': 0, 'Message': ''})
+                else:
+                    failed_uids.append({'UId': record_uid, 'TableName': table_name, 'Version': 0, 'Message': 'Record not found'})
+                continue
+
+            obj = model.query.filter_by(uid=record_uid).first()
+            if obj:
+                obj.is_deleted = True
                 success_uids.append({'UId': record_uid, 'TableName': table_name, 'Version': 0, 'Message': ''})
             else:
-                failed_uids.append({'UId': record_uid, 'TableName': table_name, 'Version': 0, 'Message': 'Record not found'})
-            continue
-
-        obj = model.query.filter_by(uid=record_uid).first()
-        if obj:
-            obj.is_deleted = True
-            db.session.commit()
-            success_uids.append({'UId': record_uid, 'TableName': table_name, 'Version': 0, 'Message': ''})
-        else:
-            success_uids.append({'UId': record_uid, 'TableName': table_name, 'Version': 0, 'Message': 'Not found, treated as deleted'})
+                success_uids.append({'UId': record_uid, 'TableName': table_name, 'Version': 0, 'Message': 'Not found, treated as deleted'})
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f'upload_deleted_records transaction failed: user=[{user_code}] device=[{device_id}] err={e}', exc_info=True)
+        return jsonify(Success=False, Message=str(e)), 500
 
     return jsonify(
         Success=True, TotalCount=len(records),
