@@ -1,258 +1,294 @@
 {% extends "dashboard.html" %}
-{# 修改时间：2026-06-02  修改原因：新增上传频率限制配置页面，支持全局设置和用户级覆盖 #}
+{# 修改时间：2026-07-08  修改原因：频率限制用户级覆盖改为参考容量限制的左右布局，支持搜索用户后点击设置弹窗配置。 #}
 {% block page_title %}<span data-zh="频率限制" data-en="Rate Limiting">频率限制</span>{% endblock %}
 
 {% block extra_css %}
 {{ super() }}
 <style>
-  .limit-card { border-left: 4px solid #0d6efd; }
-  .limit-zero { color: #6c757d; }
-  .unit-hint { font-size: .8rem; color: #6c757d; }
+  .rate-limit-badge { min-width: 88px; }
+  .rate-limit-hint { font-size: .82rem; color: #6c757d; }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="mb-3">
-  <p class="text-muted">
-    <i class="bi bi-info-circle me-1"></i>
-    设置设备数据上传的最小时间间隔（毫秒）。超过频率的请求将被服务器拒绝并返回错误，<strong>数据不会被存储</strong>。
-    <br>用户级设置优先于全局设置；未设置用户级的，使用全局设置；值为 <code>0</code> 表示不限制。
-  </p>
-</div>
-
-<!-- 全局设置 -->
-<div class="card shadow-sm mb-4 limit-card">
-  <div class="card-header py-2 d-flex align-items-center">
-    <i class="bi bi-globe me-2 text-primary"></i>
-    <strong data-zh="全局默认限制" data-en="Global Default Limit">全局默认限制</strong>
-    <span class="ms-auto badge bg-light text-dark" id="globalBadge">加载中...</span>
-  </div>
-  <div class="card-body">
-    <div class="row g-3 align-items-end">
-      <div class="col-md-4">
-        <label class="form-label fw-semibold">最小上传间隔 <span class="unit-hint">（毫秒，0=不限制）</span></label>
-        <input type="number" class="form-control" id="globalMs" min="0" max="60000" placeholder="0" value="0">
-        <div class="form-text">
-          例：200ms → 每台设备每秒最多5次上传；500ms → 每秒最多2次
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="d-flex align-items-center mb-2">
+          <h6 class="mb-0" data-zh="全局默认限制" data-en="Global Default Limit">全局默认限制</h6>
+          <span class="ms-auto badge bg-secondary" id="globalBadge">加载中...</span>
         </div>
-      </div>
-      <div class="col-md-2">
-        <button class="btn btn-primary w-100" onclick="saveGlobal()">
-          <i class="bi bi-save me-1"></i>保存全局设置
+        <p class="text-muted small" data-zh="设置设备数据上传的最小时间间隔。未设置用户级覆盖的账号会使用这里的全局默认。" data-en="Set the minimum interval for device data uploads. Users without overrides inherit this global default.">设置设备数据上传的最小时间间隔。未设置用户级覆盖的账号会使用这里的全局默认。</p>
+        <div class="mb-3">
+          <label class="form-label" data-zh="最小上传间隔" data-en="Minimum Upload Interval">最小上传间隔</label>
+          <div class="input-group">
+            <input type="number" id="globalMs" class="form-control" min="0" max="60000" step="1" placeholder="0">
+            <span class="input-group-text">ms</span>
+          </div>
+          <div class="form-text" data-zh="0 表示不限制上传频率。" data-en="0 means no rate limit.">0 表示不限制上传频率。</div>
+        </div>
+        <button class="btn btn-primary" onclick="saveGlobalLimit()">
+          <i class="bi bi-save"></i>
+          <span data-zh="保存全局默认" data-en="Save Global Default">保存全局默认</span>
         </button>
       </div>
     </div>
+    <div class="alert alert-info small mb-0">
+      <i class="bi bi-lightbulb me-1"></i>
+      <span data-zh="参考：200ms 约等于每秒最多 5 次上传，500ms 约等于每秒最多 2 次上传。中转设备按硬件 ID 计时，直连上传按用户账号计时。" data-en="Reference: 200ms allows about 5 uploads per second, and 500ms allows about 2 uploads per second. Relay devices are tracked by hardware ID; direct uploads are tracked by user account.">参考：200ms 约等于每秒最多 5 次上传，500ms 约等于每秒最多 2 次上传。中转设备按硬件 ID 计时，直连上传按用户账号计时。</span>
+    </div>
   </div>
-</div>
 
-<!-- 用户级覆盖 -->
-<div class="card shadow-sm mb-4">
-  <div class="card-header py-2 d-flex align-items-center">
-    <i class="bi bi-person-gear me-2 text-warning"></i>
-    <strong data-zh="用户级覆盖" data-en="Per-User Overrides">用户级覆盖</strong>
-    <span class="ms-auto text-muted small">为特定用户设置专属限制（覆盖全局设置）</span>
-  </div>
-  <div class="card-body p-0">
-    <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
-        <thead class="table-light">
-          <tr>
-            <th>用户名</th>
-            <th>真实姓名</th>
-            <th>最小间隔 (ms)</th>
-            <th>操作</th>
-          </tr>
-        </thead>
-        <tbody id="userOverrideTableBody">
-          <tr id="noOverrideRow">
-            <td colspan="4" class="text-center text-muted py-4">暂无用户级覆盖配置</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-  <div class="card-footer bg-transparent py-3">
-    <div class="row g-2 align-items-end">
-      <div class="col-md-4">
-        <label class="form-label small mb-1">搜索用户</label>
-        <input type="text" class="form-control form-control-sm" id="userSearch" placeholder="输入用户名或真实姓名">
-      </div>
-      <div class="col-auto">
-        <button class="btn btn-sm btn-outline-secondary" onclick="searchUser()">
-          <i class="bi bi-search me-1"></i>搜索
-        </button>
-      </div>
-    </div>
-    <div id="userSearchResult" class="mt-2 d-none">
-      <div class="list-group" id="userSearchList" style="max-height:160px;overflow-y:auto;"></div>
-    </div>
-    <div id="addOverrideForm" class="mt-3 p-3 bg-light rounded d-none">
-      <div class="row g-2 align-items-end">
-        <div class="col-auto">
-          <label class="form-label small mb-1">已选用户</label>
-          <input type="text" class="form-control form-control-sm" id="selectedUserName" readonly>
-          <input type="hidden" id="selectedUserId">
-        </div>
-        <div class="col-auto">
-          <label class="form-label small mb-1">最小间隔 (ms)</label>
-          <input type="number" class="form-control form-control-sm" id="overrideMs" min="0" max="60000" value="500" style="width:120px;">
-        </div>
-        <div class="col-auto">
-          <button class="btn btn-sm btn-warning" onclick="saveUserOverride()">
-            <i class="bi bi-person-check me-1"></i>设置覆盖
+  <div class="col-lg-7">
+    <div class="card mb-3">
+      <div class="card-body">
+        <h6 data-zh="添加用户级覆盖" data-en="Add User Override">添加用户级覆盖</h6>
+        <p class="text-muted small" data-zh="输入账号或姓名搜索用户，点击设置后为该用户配置专属上传频率。" data-en="Search by account or name, then click Set to configure a dedicated upload rate.">输入账号或姓名搜索用户，点击设置后为该用户配置专属上传频率。</p>
+        <div class="input-group input-group-sm mb-3">
+          <input type="text" id="rateUserSearchKeyword" class="form-control" data-zh-placeholder="输入账号或姓名" data-en-placeholder="Enter account or name" placeholder="输入账号或姓名">
+          <button class="btn btn-outline-secondary" onclick="searchRateUsers()">
+            <i class="bi bi-search"></i>
+            <span data-zh="搜索" data-en="Search">搜索</span>
           </button>
-          <button class="btn btn-sm btn-outline-secondary ms-1" onclick="cancelAdd()">取消</button>
         </div>
+        <div id="rateUserSearchResults" class="list-group list-group-flush"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <h6 class="mb-1" data-zh="用户级覆盖" data-en="User Overrides">用户级覆盖</h6>
+            <div class="text-muted small" data-zh="只显示已经单独设置过频率限制的用户。删除覆盖后会继承全局默认。" data-en="Only users with saved rate overrides are shown. Delete an override to inherit the global default.">只显示已经单独设置过频率限制的用户。删除覆盖后会继承全局默认。</div>
+          </div>
+          <button class="btn btn-outline-secondary btn-sm" onclick="loadRateLimitConfig()" title="刷新">
+            <i class="bi bi-arrow-clockwise"></i>
+          </button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover table-sm align-middle">
+            <thead>
+              <tr>
+                <th data-zh="账号" data-en="Account">账号</th>
+                <th data-zh="姓名" data-en="Name">姓名</th>
+                <th data-zh="用户级限制" data-en="User Limit">用户级限制</th>
+                <th data-zh="操作" data-en="Actions">操作</th>
+              </tr>
+            </thead>
+            <tbody id="rateUserTableBody"></tbody>
+          </table>
+        </div>
+        <div id="rateEmpty" class="text-muted small text-center py-3 d-none" data-zh="当前没有用户级覆盖，所有用户都继承全局默认。" data-en="No user overrides yet. Every user inherits the global default.">当前没有用户级覆盖，所有用户都继承全局默认。</div>
       </div>
     </div>
   </div>
 </div>
 
-<div class="alert alert-info mt-2">
-  <i class="bi bi-lightbulb me-1"></i>
-  <strong>性能参考：</strong>
-  全局 200ms → 每台设备每秒最多5包，对服务器性能影响较小；
-  全局 500ms → 每台设备每秒最多2包，适合高并发场景。
-  中转设备（Air780EP）按 <em>硬件ID</em> 独立计时，直连上传按 <em>用户账号</em> 计时。
+<div class="modal fade" id="userRateModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" data-zh="用户频率限制" data-en="User Rate Limit">用户频率限制</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="rateUserId">
+        <div class="mb-3">
+          <label class="form-label" data-zh="账号" data-en="Account">账号</label>
+          <input type="text" id="rateLoginName" class="form-control" disabled>
+        </div>
+        <div class="mb-2">
+          <label class="form-label" data-zh="最小上传间隔" data-en="Minimum Upload Interval">最小上传间隔</label>
+          <div class="input-group">
+            <input type="number" id="userLimitMs" class="form-control" min="0" max="60000" step="1">
+            <span class="input-group-text">ms</span>
+          </div>
+          <div class="form-text" id="rateLimitHint"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-danger btn-sm d-none" id="deleteRateOverrideBtn" onclick="deleteUserRateOverride()" data-zh="删除覆盖" data-en="Delete Override">删除覆盖</button>
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal" data-zh="取消" data-en="Cancel">取消</button>
+        <button class="btn btn-primary btn-sm" onclick="saveUserRateLimit()" data-zh="保存" data-en="Save">保存</button>
+      </div>
+    </div>
+  </div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
-(function () {
-  'use strict';
+let rateGlobalMs = 0;
+let currentRateUserHasOverride = false;
 
-  function esc(s) {
-    return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function getLang() { return localStorage.getItem('adminLang') || 'zh'; }
+function text(zh, en) { return getLang() === 'en' ? en : zh; }
+function esc(v) {
+  if (v === null || v === undefined) return '';
+  return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function formatMs(ms) {
+  const value = parseInt(ms || 0, 10);
+  return value > 0 ? `${value} ms` : text('不限制', 'Unlimited');
+}
+function parseMs(id) {
+  const value = parseInt(document.getElementById(id).value, 10);
+  if (Number.isNaN(value) || value < 0 || value > 60000) {
+    alert(text('间隔必须是 0 到 60000 之间的整数', 'Interval must be an integer between 0 and 60000'));
+    return null;
   }
-
-  // ─── 加载当前配置 ────────────────────────────────────────────────
-  function loadConfig() {
-    fetch('/api/admin/rate_limit_config')
-      .then(r => r.json())
-      .then(json => {
-        if (!json.flag) return;
-        document.getElementById('globalMs').value = json.globalMs || 0;
-        document.getElementById('globalBadge').textContent =
-          json.globalMs > 0 ? `全局 ${json.globalMs} ms` : '不限制';
-        document.getElementById('globalBadge').className =
-          'ms-auto badge ' + (json.globalMs > 0 ? 'bg-primary' : 'bg-secondary');
-        renderOverrideTable(json.userOverrides || []);
-      });
+  return value;
+}
+function syncRateLang() {
+  if (typeof applyLang === 'function') applyLang(getLang());
+}
+function renderRateBadge(ms) {
+  const value = parseInt(ms || 0, 10);
+  const cls = value > 0 ? 'bg-warning text-dark' : 'bg-secondary';
+  return `<span class="badge rate-limit-badge ${cls}">${formatMs(value)}</span>`;
+}
+function updateGlobalBadge() {
+  const badge = document.getElementById('globalBadge');
+  badge.textContent = rateGlobalMs > 0 ? `${text('全局', 'Global')} ${rateGlobalMs} ms` : text('不限制', 'Unlimited');
+  badge.className = 'ms-auto badge ' + (rateGlobalMs > 0 ? 'bg-primary' : 'bg-secondary');
+}
+function loadRateLimitConfig() {
+  fetch('/api/admin/rate_limit_config')
+    .then(r => r.json())
+    .then(d => {
+      if (!d.flag) { alert(d.msg || text('加载失败', 'Load failed')); return; }
+      rateGlobalMs = parseInt(d.globalMs || 0, 10);
+      document.getElementById('globalMs').value = rateGlobalMs;
+      updateGlobalBadge();
+      renderRateOverrideRows(d.userOverrides || []);
+      syncRateLang();
+    });
+}
+function renderRateOverrideRows(items) {
+  const tbody = document.getElementById('rateUserTableBody');
+  const empty = document.getElementById('rateEmpty');
+  tbody.innerHTML = '';
+  empty.classList.toggle('d-none', items.length > 0);
+  items.forEach(u => {
+    const userId = parseInt(u.userId || u.user_id, 10);
+    tbody.innerHTML += `<tr>
+      <td>${esc(u.loginName || u.login_name)}</td>
+      <td>${esc(u.realName || u.real_name)}</td>
+      <td>${renderRateBadge(u.limitMs || u.limit_ms)}</td>
+      <td>
+        <button class="btn btn-outline-primary btn-sm" onclick="showUserRateModal(${userId})">
+          <i class="bi bi-pencil-square"></i>
+          <span data-zh="设置" data-en="Set">${text('设置', 'Set')}</span>
+        </button>
+      </td>
+    </tr>`;
+  });
+}
+function saveGlobalLimit() {
+  const limitMs = parseMs('globalMs');
+  if (limitMs === null) return;
+  fetch('/api/admin/rate_limit_config/global', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({limitMs})
+  }).then(r => r.json()).then(d => {
+    alert(d.msg || (d.flag ? text('已保存', 'Saved') : text('保存失败', 'Save failed')));
+    if (d.flag) loadRateLimitConfig();
+  });
+}
+function searchRateUsers() {
+  const kw = document.getElementById('rateUserSearchKeyword').value.trim();
+  const box = document.getElementById('rateUserSearchResults');
+  if (!kw) {
+    box.innerHTML = `<div class="text-muted small">${text('请输入账号或姓名后搜索', 'Enter an account or name to search')}</div>`;
+    return;
   }
-
-  function renderOverrideTable(rows) {
-    const tbody = document.getElementById('userOverrideTableBody');
-    const noRow = document.getElementById('noOverrideRow');
-    if (!rows.length) {
-      tbody.innerHTML = '';
-      const tr = document.createElement('tr');
-      tr.id = 'noOverrideRow';
-      tr.innerHTML = '<td colspan="4" class="text-center text-muted py-4">暂无用户级覆盖配置</td>';
-      tbody.appendChild(tr);
-      return;
+  fetch(`/api/admin/rate_limit_config/users/search?keyword=${encodeURIComponent(kw)}`)
+    .then(r => r.json())
+    .then(d => {
+      if (!d.flag) { alert(d.msg || text('搜索失败', 'Search failed')); return; }
+      const users = d.data || [];
+      if (!users.length) {
+        box.innerHTML = `<div class="text-muted small">${text('未找到匹配用户', 'No matching users')}</div>`;
+        return;
+      }
+      box.innerHTML = users.map(u => {
+        const userId = parseInt(u.userId || u.user_id, 10);
+        const hasOverride = !!(u.HasOverride || u.hasOverride);
+        const status = hasOverride
+          ? `${text('已设置用户级限制', 'Override exists')}：${formatMs(u.limitMs || u.limit_ms)}`
+          : `${text('当前继承全局默认', 'Inherits global default')}：${formatMs(u.globalMs || u.global_ms)}`;
+        return `<div class="list-group-item d-flex justify-content-between align-items-center px-0">
+          <div>
+            <div>${esc(u.loginName || u.login_name)} <span class="text-muted small">${esc(u.realName || u.real_name)}</span></div>
+            <div class="text-muted small">${esc(status)}</div>
+          </div>
+          <button class="btn btn-outline-primary btn-sm" onclick="showUserRateModal(${userId})">
+            <i class="bi bi-pencil-square"></i>
+            <span data-zh="设置" data-en="Set">${text('设置', 'Set')}</span>
+          </button>
+        </div>`;
+      }).join('');
+      syncRateLang();
+    });
+}
+function showUserRateModal(id) {
+  fetch(`/api/admin/rate_limit_config/user/${id}`)
+    .then(r => r.json())
+    .then(d => {
+      if (!d.flag) { alert(d.msg || text('加载失败', 'Load failed')); return; }
+      const data = d.data || {};
+      currentRateUserHasOverride = !!(data.HasOverride || data.hasOverride);
+      const globalMs = parseInt(data.globalMs || data.global_ms || 0, 10);
+      const limitMs = parseInt(data.limitMs || data.limit_ms || 0, 10);
+      const inputValue = currentRateUserHasOverride ? limitMs : globalMs;
+      document.getElementById('rateUserId').value = data.userId || data.user_id;
+      document.getElementById('rateLoginName').value = data.loginName || data.login_name || '';
+      document.getElementById('userLimitMs').value = inputValue;
+      document.getElementById('rateLimitHint').textContent = currentRateUserHasOverride
+        ? text(`当前为用户级覆盖；0 表示该用户不限制。删除覆盖后继承全局默认：${globalMs} ms`, `Current value is a user override. 0 means unlimited for this user. Delete it to inherit global default: ${globalMs} ms`)
+        : text(`当前继承全局默认：${globalMs} ms。保存后会创建用户级覆盖；0 表示该用户不限制。`, `Currently inherits global default: ${globalMs} ms. Saving creates a user override; 0 means unlimited for this user.`);
+      document.getElementById('deleteRateOverrideBtn').classList.toggle('d-none', !currentRateUserHasOverride);
+      new bootstrap.Modal(document.getElementById('userRateModal')).show();
+      syncRateLang();
+    });
+}
+function saveUserRateLimit() {
+  const userId = parseInt(document.getElementById('rateUserId').value, 10);
+  const limitMs = parseMs('userLimitMs');
+  if (!userId || limitMs === null) return;
+  fetch('/api/admin/rate_limit_config/user', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({userId, limitMs})
+  }).then(r => r.json()).then(d => {
+    alert(d.msg || (d.flag ? text('已保存', 'Saved') : text('保存失败', 'Save failed')));
+    if (d.flag) {
+      bootstrap.Modal.getInstance(document.getElementById('userRateModal')).hide();
+      loadRateLimitConfig();
+      if (document.getElementById('rateUserSearchKeyword').value.trim()) searchRateUsers();
     }
-    tbody.innerHTML = rows.map(r =>
-      `<tr>
-        <td><i class="bi bi-person me-1 text-secondary"></i>${esc(r.loginName)}</td>
-        <td class="text-muted">${esc(r.realName) || '--'}</td>
-        <td>
-          <span class="badge ${r.limitMs > 0 ? 'bg-warning text-dark' : 'bg-secondary'}">
-            ${r.limitMs > 0 ? r.limitMs + ' ms' : '不限制 (0)'}
-          </span>
-        </td>
-        <td>
-          <button class="btn btn-sm btn-outline-primary me-1" onclick='quickEdit(${r.userId}, "${esc(r.loginName)}", ${r.limitMs})'>
-            <i class="bi bi-pencil"></i> 修改
-          </button>
-          <button class="btn btn-sm btn-outline-danger" onclick="deleteOverride(${r.userId}, '${esc(r.loginName)}')">
-            <i class="bi bi-trash"></i> 删除
-          </button>
-        </td>
-      </tr>`
-    ).join('');
-  }
-
-  // ─── 保存全局设置 ─────────────────────────────────────────────────
-  window.saveGlobal = function() {
-    const ms = parseInt(document.getElementById('globalMs').value) || 0;
-    fetch('/api/admin/rate_limit_config/global', {
-      method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({limitMs: ms})
-    }).then(r => r.json()).then(json => {
-      alert(json.msg);
-      if (json.flag) loadConfig();
+  });
+}
+function deleteUserRateOverride() {
+  const userId = parseInt(document.getElementById('rateUserId').value, 10);
+  const loginName = document.getElementById('rateLoginName').value;
+  if (!userId) return;
+  if (!confirm(text(`确认删除用户「${loginName}」的频率覆盖？删除后将使用全局默认。`, `Delete the rate override for "${loginName}"? The user will inherit the global default.`))) return;
+  fetch(`/api/admin/rate_limit_config/user/${userId}`, {method: 'DELETE'})
+    .then(r => r.json())
+    .then(d => {
+      alert(d.msg || (d.flag ? text('已删除', 'Deleted') : text('删除失败', 'Delete failed')));
+      if (d.flag) {
+        bootstrap.Modal.getInstance(document.getElementById('userRateModal')).hide();
+        loadRateLimitConfig();
+        if (document.getElementById('rateUserSearchKeyword').value.trim()) searchRateUsers();
+      }
     });
-  };
-
-  // ─── 用户搜索 ─────────────────────────────────────────────────────
-  window.searchUser = function() {
-    const kw = document.getElementById('userSearch').value.trim();
-    if (!kw) { alert('请输入关键字'); return; }
-    fetch('/api/admin/users?keyword=' + encodeURIComponent(kw) + '&per_page=20')
-      .then(r => r.json())
-      .then(json => {
-        const list = json.data || json.Data || [];
-        const resultDiv = document.getElementById('userSearchResult');
-        const listEl = document.getElementById('userSearchList');
-        if (!list.length) {
-          listEl.innerHTML = '<div class="list-group-item text-muted">未找到用户</div>';
-        } else {
-          listEl.innerHTML = list.map(u =>
-            `<button type="button" class="list-group-item list-group-item-action" onclick='selectUser(${u.id || u.Id}, "${esc(u.loginName || u.LoginName)}")'>
-              <strong>${esc(u.loginName || u.LoginName)}</strong>
-              ${u.realName || u.RealName ? ' · ' + esc(u.realName || u.RealName) : ''}
-            </button>`
-          ).join('');
-        }
-        resultDiv.classList.remove('d-none');
-      });
-  };
-
-  window.selectUser = function(uid, name) {
-    document.getElementById('selectedUserId').value = uid;
-    document.getElementById('selectedUserName').value = name;
-    document.getElementById('userSearchResult').classList.add('d-none');
-    document.getElementById('addOverrideForm').classList.remove('d-none');
-  };
-
-  window.quickEdit = function(uid, name, currentMs) {
-    document.getElementById('userSearch').value = '';
-    document.getElementById('selectedUserId').value = uid;
-    document.getElementById('selectedUserName').value = name;
-    document.getElementById('overrideMs').value = currentMs;
-    document.getElementById('userSearchResult').classList.add('d-none');
-    document.getElementById('addOverrideForm').classList.remove('d-none');
-    document.getElementById('overrideMs').focus();
-  };
-
-  window.cancelAdd = function() {
-    document.getElementById('addOverrideForm').classList.add('d-none');
-    document.getElementById('selectedUserId').value = '';
-    document.getElementById('selectedUserName').value = '';
-  };
-
-  window.saveUserOverride = function() {
-    const uid = parseInt(document.getElementById('selectedUserId').value);
-    const ms = parseInt(document.getElementById('overrideMs').value) || 0;
-    if (!uid) { alert('请先选择用户'); return; }
-    fetch('/api/admin/rate_limit_config/user', {
-      method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({userId: uid, limitMs: ms})
-    }).then(r => r.json()).then(json => {
-      alert(json.msg);
-      if (json.flag) { cancelAdd(); loadConfig(); }
-    });
-  };
-
-  window.deleteOverride = function(uid, name) {
-    if (!confirm(`确认删除用户「${name}」的覆盖配置？删除后将使用全局设置。`)) return;
-    fetch('/api/admin/rate_limit_config/user/' + uid, {method: 'DELETE'})
-      .then(r => r.json())
-      .then(json => { alert(json.msg); if (json.flag) loadConfig(); });
-  };
-
-  loadConfig();
-})();
+}
+document.getElementById('rateUserSearchKeyword').addEventListener('keydown', e => { if (e.key === 'Enter') searchRateUsers(); });
+loadRateLimitConfig();
 </script>
 {% endblock %}

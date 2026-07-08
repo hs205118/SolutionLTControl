@@ -1390,6 +1390,51 @@ def _serialize_capacity_override_user(user, profile):
     }
 
 
+def _safe_rate_limit_ms(value):
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return 0
+    return parsed if parsed > 0 else 0
+
+
+def _get_global_rate_limit_ms():
+    row = SystemConfig.query.filter_by(category='upload_rate_limit', key='global_ms').first()
+    return _safe_rate_limit_ms(row.value if row else None)
+
+
+def _get_user_rate_limit_config(user_id):
+    return SystemConfig.query.filter_by(
+        category='upload_rate_limit',
+        key=f'user_{user_id}_ms',
+    ).first()
+
+
+def _serialize_rate_limit_user(user, cfg=None, global_ms=None):
+    if cfg is None:
+        cfg = _get_user_rate_limit_config(user.id)
+    if global_ms is None:
+        global_ms = _get_global_rate_limit_ms()
+    has_override = cfg is not None
+    override_ms = _safe_rate_limit_ms(cfg.value) if has_override else 0
+    return {
+        'userId': user.id,
+        'user_id': user.id,
+        'loginName': user.display_login_name,
+        'login_name': user.display_login_name,
+        'realName': user.real_name or '',
+        'real_name': user.real_name or '',
+        'limitMs': override_ms,
+        'limit_ms': override_ms,
+        'globalMs': global_ms,
+        'global_ms': global_ms,
+        'effectiveMs': override_ms if has_override else global_ms,
+        'effective_ms': override_ms if has_override else global_ms,
+        'HasOverride': has_override,
+        'hasOverride': has_override,
+    }
+
+
 @admin_bp.route('/membership/usage-capacity')
 @login_required
 def membership_usage_capacity_page():
@@ -2149,18 +2194,13 @@ def rate_limit_config_page():
 def api_rate_limit_get():
     if not current_user.is_admin:
         return jsonify(flag=False, msg='权限不足'), 403
-    from models.config import SystemConfig
-    # 全局设置
-    global_cfg = SystemConfig.query.filter_by(
-        category='upload_rate_limit', key='global_ms'
-    ).first()
-    global_ms = int(global_cfg.value) if global_cfg and global_cfg.value else 0
+    global_ms = _get_global_rate_limit_ms()
 
     # 用户级覆盖
     per_user_rows = SystemConfig.query.filter(
         SystemConfig.category == 'upload_rate_limit',
         SystemConfig.key.like('user_%_ms')
-    ).all()
+    ).order_by(SystemConfig.id.desc()).all()
     user_overrides = []
     for row in per_user_rows:
         # key 格式: user_{id}_ms
@@ -2169,16 +2209,44 @@ def api_rate_limit_get():
             try:
                 uid = int(parts[1])
                 u = User.query.filter_by(id=uid, is_deleted=False).first()
-                user_overrides.append({
-                    'userId': uid,
-                    'loginName': u.login_name if u else f'用户#{uid}',
-                    'realName': (u.real_name or '') if u else '',
-                    'limitMs': int(row.value) if row.value else 0,
-                })
+                if not u:
+                    continue
+                user_overrides.append(_serialize_rate_limit_user(u, row, global_ms))
             except (ValueError, IndexError):
                 pass
 
     return jsonify(flag=True, globalMs=global_ms, userOverrides=user_overrides)
+
+
+@admin_bp.route('/api/admin/rate_limit_config/users/search', methods=['GET'])
+@login_required
+def api_rate_limit_user_search():
+    # 修改时间：2026-07-08  修改原因：频率限制用户级覆盖改为按账号搜索后点击设置，避免在页面默认铺开所有账号。
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足'), 403
+    keyword = (request.args.get('keyword') or '').strip()
+    if not keyword:
+        return jsonify(flag=True, data=[])
+    like = f'%{keyword}%'
+    users = (
+        User.query
+        .filter(User.is_deleted == False)
+        .filter((User.login_name.like(like)) | (User.real_name.like(like)))
+        .order_by(User.id.asc())
+        .limit(10)
+        .all()
+    )
+    global_ms = _get_global_rate_limit_ms()
+    return jsonify(flag=True, data=[_serialize_rate_limit_user(user, global_ms=global_ms) for user in users])
+
+
+@admin_bp.route('/api/admin/rate_limit_config/user/<int:user_id>', methods=['GET'])
+@login_required
+def api_rate_limit_get_user(user_id):
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足'), 403
+    user = User.query.filter_by(id=user_id, is_deleted=False).first_or_404()
+    return jsonify(flag=True, data=_serialize_rate_limit_user(user))
 
 
 @admin_bp.route('/api/admin/rate_limit_config/global', methods=['POST'])
