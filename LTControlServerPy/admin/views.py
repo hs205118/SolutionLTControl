@@ -35,6 +35,7 @@ from models.membership import (
     ActivationCard, ActivationCardUsage, MembershipRecord, UserMembership,
 )
 from billing.crypto import decrypt_sensitive_text, encrypt_sensitive_text
+from dashboard.live_cache import get_live_session, latest_live_packet, serialize_live_session
 from dashboard.realtime import get_admin_revision, get_user_revision, wait_for_admin_update
 from membership.service import (
     FREE_ACTIVATION_DAYS,
@@ -2428,6 +2429,17 @@ def _build_monitor_payload(user_id: int, is_admin: bool) -> dict:
             latest_measurement_time = latest_measurement_time.replace(tzinfo=timezone.utc)
         if latest_measurement_time and (not last_data_time or latest_measurement_time > last_data_time):
             last_data_time = latest_measurement_time
+
+        live_session = get_live_session(device.id)
+        live_latest = latest_live_packet(live_session) if live_session else None
+        live_payload = serialize_live_session(live_session) if live_session else None
+        if live_session:
+            show_value = (live_latest or {}).get('ShowValue') if live_latest else show_value
+            live_time = _parse_monitor_live_time(
+                (live_latest or {}).get('TimeIso') if live_latest else live_session.get('UpdatedAt')
+            )
+            if live_time and (not last_data_time or live_time > last_data_time):
+                last_data_time = live_time
         is_online = bool(last_data_time and (now - last_data_time).total_seconds() < 60)
 
         user_info = None
@@ -2447,13 +2459,13 @@ def _build_monitor_payload(user_id: int, is_admin: bool) -> dict:
             'isOnline': is_online,
             'lastDataTime': last_data_time.isoformat() if last_data_time else None,
             'showValue': show_value,
-            'totalPackets': stream_meta.total_packets if stream_meta else 0,
+            'totalPackets': int(live_payload['PacketCount'] or 0) if live_payload else (stream_meta.total_packets if stream_meta else 0),
             'bindTime': binding.create_date_time.isoformat() if binding.create_date_time else None,
             'boundUser': user_info,
             'isOwner': bool(binding.is_owner),
             'canMeasure': bool(binding.can_measure),
             'activation': activation,
-            'activeMeasurement': serialize_session(get_open_session(device.id)),
+            'activeMeasurement': live_payload or serialize_session(get_open_session(device.id)),
         })
 
     payload = {
@@ -2468,6 +2480,18 @@ def _build_monitor_payload(user_id: int, is_admin: bool) -> dict:
             'payload': payload,
         }
     return payload
+
+
+def _parse_monitor_live_time(value):
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(value).replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 @admin_bp.route('/api/admin/monitor_snapshot')
@@ -3053,6 +3077,50 @@ def api_device_history(device_id):
     start = request.args.get('start', '').strip()
     end = request.args.get('end', '').strip()
 
+    live_session = get_live_session(device_id)
+    if live_session:
+        live_packets = list(live_session.get('Packets') or [])
+        start_dt = _parse_monitor_live_time(start)
+        end_dt = _parse_monitor_live_time(end + 'T23:59:59') if end else None
+        filtered = []
+        for packet in live_packets:
+            packet_dt = _parse_monitor_live_time(packet.get('TimeIso'))
+            if start_dt and packet_dt and packet_dt < start_dt:
+                continue
+            if end_dt and packet_dt and packet_dt > end_dt:
+                continue
+            filtered.append(packet)
+        total = len(filtered)
+        pages = (total + per_page - 1) // per_page if per_page else 1
+        start_index = max(0, (page - 1) * per_page)
+        page_packets = list(reversed(filtered))[start_index:start_index + per_page]
+        items = [{
+            'time': packet.get('Time') or '',
+            'timeIso': packet.get('TimeIso') or '',
+            'value': packet.get('Value'),
+            'showValue': packet.get('ShowValue'),
+            'deviceCode': packet.get('DeviceCode'),
+            'unitCode': packet.get('UnitCode'),
+        } for packet in page_packets]
+        chart_points = [{
+            'time': packet.get('Time') or '',
+            'timeIso': packet.get('TimeIso') or '',
+            'value': packet.get('Value'),
+            'showValue': packet.get('ShowValue'),
+            'deviceCode': packet.get('DeviceCode'),
+            'unitCode': packet.get('UnitCode'),
+        } for packet in filtered]
+        return jsonify(
+            flag=True,
+            data=items,
+            chartPoints=chart_points,
+            total=total,
+            pages=pages,
+            deviceName=device.name,
+            hardwareId=device.hardware_id or '',
+            isLive=True,
+        )
+
     saved_session_ids = db.session.query(MonitorMeasurementSession.id).filter(
         MonitorMeasurementSession.device_id == device_id,
         MonitorMeasurementSession.status == 'saved',
@@ -3199,24 +3267,37 @@ def api_device_live(device_id):
             try:
                 db.session.expire_all()  # 修改时间：2026-05-28  修改原因：防止SQLAlchemy会话缓存导致totalPackets不更新
                 now = datetime.now(timezone.utc)
-                rec = (
-                    RelayIngressRecord.query
-                    .filter_by(device_id=device_id, is_deleted=False, parse_ok=True)
-                    .order_by(RelayIngressRecord.recv_time.desc())
-                    .first()
-                )
                 meta = DeviceStreamMeta.query.filter_by(device_id=device_id, is_deleted=False).first()
                 show_value = None
                 recv_time = None
                 device_code = None
                 unit_code = None
-                if rec:
-                    recv_time = rec.recv_time
-                    m, _ = parse_measurement(rec.payload_hex)
-                    if m:
-                        show_value = m.show_value
-                        device_code = m.device_code
-                        unit_code = m.unit_code
+                total_packets = meta.total_packets if meta else 0
+                live_session = get_live_session(device_id)
+                live_latest = latest_live_packet(live_session) if live_session else None
+                if live_session:
+                    live_payload = serialize_live_session(live_session)
+                    total_packets = int(live_payload['PacketCount'] or 0)
+                    show_value = (live_latest or {}).get('ShowValue')
+                    recv_time = _parse_monitor_live_time(
+                        (live_latest or {}).get('TimeIso') if live_latest else live_session.get('UpdatedAt')
+                    )
+                    device_code = (live_latest or {}).get('DeviceCode')
+                    unit_code = (live_latest or {}).get('UnitCode')
+                else:
+                    rec = (
+                        RelayIngressRecord.query
+                        .filter_by(device_id=device_id, is_deleted=False, parse_ok=True)
+                        .order_by(RelayIngressRecord.recv_time.desc())
+                        .first()
+                    )
+                    if rec:
+                        recv_time = rec.recv_time
+                        m, _ = parse_measurement(rec.payload_hex)
+                        if m:
+                            show_value = m.show_value
+                            device_code = m.device_code
+                            unit_code = m.unit_code
                 if recv_time and recv_time.tzinfo is None:
                     recv_time = recv_time.replace(tzinfo=timezone.utc)
                 is_online = bool(recv_time and (now - recv_time).total_seconds() < 60)
@@ -3224,7 +3305,7 @@ def api_device_live(device_id):
                     'isOnline': is_online,
                     'showValue': show_value,
                     'recvTime': recv_time.isoformat() if recv_time else None,
-                    'totalPackets': meta.total_packets if meta else 0,
+                    'totalPackets': total_packets,
                     'deviceCode': device_code,
                     'unitCode': unit_code,
                     'serverTime': now.isoformat(),
