@@ -2,30 +2,31 @@
 {% block page_title %}<span data-zh="卡密列表" data-en="Card Keys">卡密列表</span>{% endblock %}
 {% block content %}
 <div class="row g-2 mb-3">
-  <div class="col-md-3"><div class="card"><div class="card-body py-2"><div class="text-muted small" data-zh="总卡密" data-en="Total">总卡密</div><div class="h5 mb-0" id="sumTotal">0</div></div></div></div>
-  <div class="col-md-3"><div class="card"><div class="card-body py-2"><div class="text-muted small" data-zh="已激活" data-en="Activated">已激活</div><div class="h5 mb-0" id="sumUsed">0</div></div></div></div>
-  <div class="col-md-3"><div class="card"><div class="card-body py-2"><div class="text-muted small" data-zh="未激活" data-en="Unused">未激活</div><div class="h5 mb-0" id="sumUnused">0</div></div></div></div>
-  <div class="col-md-3"><div class="card"><div class="card-body py-2"><div class="text-muted small" data-zh="已禁用" data-en="Disabled">已禁用</div><div class="h5 mb-0" id="sumDisabled">0</div></div></div></div>
+  <div class="col-md-3"><div class="card"><div class="card-body py-2"><div class="text-muted small">总卡密</div><div class="h5 mb-0" id="sumTotal">0</div></div></div></div>
+  <div class="col-md-3"><div class="card"><div class="card-body py-2"><div class="text-muted small">总激活数</div><div class="h5 mb-0" id="sumLimit">0</div></div></div></div>
+  <div class="col-md-3"><div class="card"><div class="card-body py-2"><div class="text-muted small">已激活数</div><div class="h5 mb-0" id="sumActivated">0</div></div></div></div>
+  <div class="col-md-3"><div class="card"><div class="card-body py-2"><div class="text-muted small">剩余激活数</div><div class="h5 mb-0" id="sumRemaining">0</div></div></div></div>
 </div>
 
 <div class="card mb-3">
   <div class="card-body">
     <div class="row g-2 align-items-end">
       <div class="col-md-6">
-        <label class="form-label" data-zh="搜索（卡密ID / 完整卡密 / 批次 / 类别）" data-en="Search (Card ID / Full Code / Batch / Category)">搜索（卡密ID / 完整卡密 / 批次 / 类别）</label>
+        <label class="form-label">搜索（卡密ID / 完整卡密 / 批次 / 类别）</label>
         <input type="text" id="q" class="form-control form-control-sm" placeholder="Card ID or card code">
       </div>
       <div class="col-md-3">
-        <label class="form-label" data-zh="状态" data-en="Status">状态</label>
+        <label class="form-label">状态</label>
         <select id="status" class="form-select form-select-sm">
-          <option value="all">All</option>
-          <option value="used">Used</option>
-          <option value="unused">Unused</option>
-          <option value="disabled">Disabled</option>
+          <option value="all">全部</option>
+          <option value="unused">未使用</option>
+          <option value="partial">部分使用</option>
+          <option value="used_up">已用完</option>
+          <option value="disabled">已禁用</option>
         </select>
       </div>
       <div class="col-md-3 d-flex gap-2">
-        <button class="btn btn-primary btn-sm flex-fill" onclick="loadRows(1)"><i class="bi bi-search"></i> <span data-zh="查询" data-en="Search">查询</span></button>
+        <button class="btn btn-primary btn-sm flex-fill" onclick="loadRows(1)"><i class="bi bi-search"></i> 查询</button>
         <button class="btn btn-outline-secondary btn-sm" onclick="refreshAll()"><i class="bi bi-arrow-clockwise"></i></button>
       </div>
     </div>
@@ -38,7 +39,17 @@
       <table class="table table-sm table-hover align-middle">
         <thead>
           <tr>
-            <th>ID</th><th data-zh="批次" data-en="Batch">批次</th><th data-zh="类别" data-en="Category">类别</th><th data-zh="时长" data-en="Duration">时长</th><th data-zh="价格" data-en="Price">价格</th><th data-zh="状态" data-en="Status">状态</th><th data-zh="使用信息" data-en="Usage">使用信息</th><th data-zh="禁用信息" data-en="Disable Info">禁用信息</th><th data-zh="操作" data-en="Actions">操作</th>
+            <th>ID</th>
+            <th>批次</th>
+            <th>生成备注</th>
+            <th>类别</th>
+            <th>时长</th>
+            <th>激活码</th>
+            <th>状态</th>
+            <th>使用信息</th>
+            <th>总/已/剩</th>
+            <th>备注</th>
+            <th>操作</th>
           </tr>
         </thead>
         <tbody id="rows"></tbody>
@@ -51,30 +62,69 @@
   </div>
 </div>
 
+<div class="modal fade" id="cardDetailModal" tabindex="-1">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-info-circle"></i> 卡密详情</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="cardDetailBody">
+        <div class="text-center text-muted py-3">加载中...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function statusBadge(x) {
+  if (x.status === 'disabled') return '<span class="badge badge-disabled">已禁用</span>';
+  if (x.status === 'used_up') return '<span class="badge bg-secondary">已用完</span>';
+  if (x.status === 'partial') return '<span class="badge bg-info text-dark">部分使用</span>';
+  return '<span class="badge badge-active">未使用</span>';
+}
+
 async function loadSummary() {
   const r = await fetch('/api/admin/membership/cards/summary');
   const d = await r.json();
   if (!d.flag) return;
-  document.getElementById('sumTotal').textContent = d.data.total;
-  document.getElementById('sumUsed').textContent = d.data.used;
-  document.getElementById('sumUnused').textContent = d.data.unused;
-  document.getElementById('sumDisabled').textContent = d.data.disabled;
+  document.getElementById('sumTotal').textContent = d.data.total || 0;
+  document.getElementById('sumLimit').textContent = d.data.activation_limit_total || 0;
+  document.getElementById('sumActivated').textContent = d.data.activated_total || 0;
+  document.getElementById('sumRemaining').textContent = d.data.remaining_total || 0;
 }
 
 async function disableCardById(id) {
-  const reason = prompt('Disable reason (optional):') || '';
+  const reason = prompt('禁用原因（可选）：') || '';
   const r = await fetch(`/api/admin/membership/cards/${id}/disable`, {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({ reason })
   });
   const d = await r.json();
-  if (d.flag) {
-    await refreshAll();
-  } else {
-    alert(d.msg || 'Disable failed');
+  if (d.flag) await refreshAll();
+  else alert(d.msg || 'Disable failed');
+}
+
+async function saveCardMeta(id) {
+  const activationLimit = parseInt(document.getElementById('detailActivationLimit').value, 10) || 0;
+  const adminNote = document.getElementById('detailAdminNote').value.trim();
+  const r = await fetch(`/api/admin/membership/cards/${id}`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ activation_limit: activationLimit, admin_note: adminNote })
+  });
+  const d = await r.json();
+  if (!d.flag) {
+    alert(d.msg || '保存失败');
+    return;
   }
+  await showCardDetail(id);
+  await refreshAll();
 }
 
 async function loadRows(page) {
@@ -87,35 +137,33 @@ async function loadRows(page) {
 
   const tbody = document.getElementById('rows');
   tbody.innerHTML = d.data.map(x => {
-    let status = '<span class="badge badge-active">Unused</span>';
-    if (x.is_disabled) status = '<span class="badge badge-disabled">Disabled</span>';
-    else if (x.is_used) status = '<span class="badge bg-secondary">Used</span>';
-
-    const disableInfo = x.is_disabled ? `${x.disabled_at || '-'} ${x.disabled_reason ? '| ' + x.disabled_reason : ''}` : '-';
-    // 修改时间：2026-05-31  修改原因：已使用卡显示使用者账号+时间，并提供详情按钮
-    let usage = '-';
-    let detailBtn = '';
-    if (x.is_used) {
-      const userLabel = x.used_by ? `<strong>${x.used_by}</strong>${x.used_by_real_name ? ' / ' + x.used_by_real_name : ''}` : '?';
-      const usedTime = x.used_at || '-';
-      usage = `${userLabel}<br><small class="text-muted">${usedTime}</small>`;
-      detailBtn = `<button class="btn btn-outline-info btn-sm ms-1" onclick="showCardDetail(${x.id})">详情</button>`;
-    }
-    const canDisable = !x.is_used && !x.is_disabled;
+    const latest = x.latest_usage;
+    const usage = latest
+      ? `${esc(latest.user)} ${latest.user_real_name ? '/ ' + esc(latest.user_real_name) : ''}<br><small class="text-muted">${esc(latest.device_name || latest.business_device_id || '-')}&nbsp;${esc(latest.activated_at)}</small>`
+      : '-';
+    const code = x.card_code
+      ? `<button class="btn btn-link btn-sm p-0 text-decoration-none" onclick="showCardDetail(${x.id})"><code>${esc(x.card_code)}</code></button>`
+      : '<span class="text-muted">-</span>';
+    const canDisable = !x.is_disabled;
     return `
       <tr>
         <td>${x.id}</td>
-        <td><code>${x.batch_tag || '-'}</code></td>
-        <td>${x.category || '-'}</td>
-        <td>${x.duration_value} ${x.duration_unit}(s) / ${x.duration_days} day(s)</td>
-        <td>${(x.price_yuan || 0).toFixed(2)} CNY</td>
-        <td>${status}</td>
+        <td><code>${esc(x.batch_tag || '-')}</code></td>
+        <td class="small">${esc(x.generation_note || '-')}</td>
+        <td>${esc(x.category || '-')}</td>
+        <td>${x.duration_value} ${esc(x.duration_unit)}(s) / ${x.duration_days} day(s)</td>
+        <td class="small">${code}</td>
+        <td>${statusBadge(x)}</td>
         <td class="small">${usage}</td>
-        <td class="small text-muted">${disableInfo}</td>
-        <td>${canDisable ? `<button class="btn btn-outline-danger btn-sm" onclick="disableCardById(${x.id})">Disable</button>` : '-'}${detailBtn}</td>
+        <td>${x.activation_limit} / ${x.used_count} / ${x.remaining_count}</td>
+        <td class="small text-muted">${esc(x.admin_note || '-')}</td>
+        <td>
+          <button class="btn btn-outline-info btn-sm" onclick="showCardDetail(${x.id})">详情</button>
+          ${canDisable ? `<button class="btn btn-outline-danger btn-sm ms-1" onclick="disableCardById(${x.id})">禁用</button>` : ''}
+        </td>
       </tr>
     `;
-  }).join('') || '<tr><td colspan="9" class="text-center text-muted py-3">No data</td></tr>';
+  }).join('') || '<tr><td colspan="11" class="text-center text-muted py-3">No data</td></tr>';
 
   document.getElementById('totalInfo').textContent = `Total ${d.total}`;
   renderPager(d.total, d.page, d.per_page);
@@ -135,53 +183,68 @@ async function refreshAll() {
   await loadRows(1);
 }
 
-// 修改时间：2026-05-31  修改原因：新增卡密详情弹框，显示创建/激活时间及激活前后会员有效期
 async function showCardDetail(cardId) {
   const r = await fetch(`/api/admin/membership/cards/${cardId}/detail`);
   const d = await r.json();
   if (!d.flag) { alert(d.msg || '获取详情失败'); return; }
   const c = d.data;
-  const rec = c.record;
+  const usageRows = (c.usages || []).map(u => `
+    <tr>
+      <td>${esc(u.device_name || '-')}</td>
+      <td><code>${esc(u.business_device_id || u.device_id || '-')}</code></td>
+      <td>${esc(u.hardware_id || '-')}</td>
+      <td>${esc(u.user || '-')}${u.user_real_name ? ' / ' + esc(u.user_real_name) : ''}</td>
+      <td>${esc(u.activated_at || '-')}</td>
+      <td>${esc(u.expire_before || '-')}</td>
+      <td>${esc(u.expire_after || '-')}</td>
+      <td>${esc(u.note || '-')}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="8" class="text-center text-muted">暂无激活设备</td></tr>';
 
   document.getElementById('cardDetailBody').innerHTML = `
-    <table class="table table-sm mb-0">
-      <tbody>
-        <tr><th style="width:40%">卡密 ID</th><td>${c.id}</td></tr>
-        <tr><th>类别</th><td>${c.category}</td></tr>
-        <tr><th>批次</th><td>${c.batch_tag}</td></tr>
-        <tr><th>时长</th><td>${c.duration_value} ${c.duration_unit}(s)（共 ${c.duration_days} 天）</td></tr>
-        <tr><th>价格</th><td>¥ ${c.price_yuan.toFixed(2)}</td></tr>
-        <tr class="table-light"><th colspan="2" class="text-muted small">卡密生命周期</th></tr>
-        <tr><th>创建时间</th><td>${c.create_time}</td></tr>
-        <tr><th>激活时间</th><td>${c.used_at || '未激活'}</td></tr>
-        <tr><th>激活用户</th><td>${c.used_by ? c.used_by + (c.used_by_real_name ? '（' + c.used_by_real_name + '）' : '') : '-'}</td></tr>
-        ${rec ? `
-        <tr class="table-light"><th colspan="2" class="text-muted small">激活前后会员时长变化</th></tr>
-        <tr><th>激活前到期</th><td>${rec.expire_before}</td></tr>
-        <tr><th>激活后到期</th><td>${rec.expire_after}</td></tr>
-        <tr><th>本次增加</th><td>${rec.duration_days} 天</td></tr>
-        ` : `<tr><td colspan="2" class="text-muted small">无激活记录</td></tr>`}
-      </tbody>
-    </table>
+    <div class="row g-3 mb-3">
+      <div class="col-md-6">
+        <table class="table table-sm mb-0">
+          <tbody>
+            <tr><th style="width:32%">卡密 ID</th><td>${c.id}</td></tr>
+            <tr><th>批次</th><td><code>${esc(c.batch_tag || '-')}</code></td></tr>
+            <tr><th>生成备注</th><td>${esc(c.generation_note || '-')}</td></tr>
+            <tr><th>类别</th><td>${esc(c.category || '-')}</td></tr>
+            <tr><th>时长</th><td>${c.duration_value} ${esc(c.duration_unit)}(s)（共 ${c.duration_days} 天）</td></tr>
+            <tr><th>激活码</th><td><code>${esc(c.card_code || '-')}</code></td></tr>
+            <tr><th>状态</th><td>${statusBadge(c)}</td></tr>
+            <tr><th>创建时间</th><td>${esc(c.create_time || '-')}</td></tr>
+            <tr><th>禁用信息</th><td>${c.is_disabled ? esc((c.disabled_at || '-') + ' ' + (c.disabled_reason || '')) : '-'}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="col-md-6">
+        <div class="mb-3">
+          <label class="form-label">总激活数</label>
+          <input type="number" id="detailActivationLimit" class="form-control" min="${c.used_count}" value="${c.activation_limit}">
+          <div class="form-text">已激活 ${c.used_count}，剩余 ${c.remaining_count}。总激活数不能小于已激活数。</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">激活码备注</label>
+          <textarea id="detailAdminNote" class="form-control" rows="4" maxlength="500">${esc(c.admin_note || '')}</textarea>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="saveCardMeta(${c.id})">保存</button>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle">
+        <thead>
+          <tr>
+            <th>设备名称</th><th>设备ID</th><th>硬件标识</th><th>用户</th><th>激活时间</th><th>激活前到期</th><th>激活后到期</th><th>备注</th>
+          </tr>
+        </thead>
+        <tbody>${usageRows}</tbody>
+      </table>
+    </div>
   `;
-  new bootstrap.Modal(document.getElementById('cardDetailModal')).show();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('cardDetailModal')).show();
 }
 
 refreshAll();
 </script>
-
-<!-- 卡密详情 Modal -->
-<div class="modal fade" id="cardDetailModal" tabindex="-1">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title"><i class="bi bi-info-circle"></i> 卡密详情</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-      </div>
-      <div class="modal-body" id="cardDetailBody">
-        <div class="text-center text-muted py-3">加载中…</div>
-      </div>
-    </div>
-  </div>
-</div>
 {% endblock %}

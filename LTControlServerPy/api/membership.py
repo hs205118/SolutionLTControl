@@ -7,7 +7,7 @@ from flask import current_app
 from extensions import db
 from utils import jwt_required
 from models.membership import (
-    ActivationCard, MembershipRecord,
+    ActivationCard, ActivationCardUsage, MembershipRecord,
     UserMembership, PaymentAccount, ActivationCardCategory,
 )
 from models.log import CardActivationAttempt
@@ -99,6 +99,51 @@ def _extend_membership(user_id: int, duration_days: int, activation_type: str,
     return membership, record
 
 
+def _consume_card_for_user_membership(card: ActivationCard, user_id: int):
+    existing = ActivationCardUsage.query.filter_by(
+        card_id=card.id,
+        user_id=user_id,
+        device_id=None,
+        is_deleted=False,
+    ).first()
+    if existing:
+        return None, None, 'used_by_user'
+
+    used_count = ActivationCardUsage.query.filter_by(card_id=card.id, is_deleted=False).count()
+    limit = card.activation_limit_effective
+    if used_count >= limit:
+        card.is_used = True
+        return None, None, 'used'
+
+    duration_days = card.duration_days_effective
+    if duration_days <= 0:
+        return None, None, 'duration'
+
+    membership, record = _extend_membership(
+        user_id=user_id,
+        duration_days=duration_days,
+        activation_type='card',
+        ref_card_id=card.id,
+        note=f'Activation card type: {card.card_name_snapshot or (card.category.name if card.category else "N/A")}',
+    )
+    now = datetime.now(timezone.utc)
+    db.session.add(ActivationCardUsage(
+        card_id=card.id,
+        user_id=user_id,
+        device_id=None,
+        membership_record_id=record.id,
+        activated_at=now,
+        expire_before=record.start_date,
+        expire_after=record.end_date,
+        note='User membership activation',
+    ))
+    card.is_used = (used_count + 1) >= limit
+    card.used_by_user_id = user_id
+    card.used_at = now
+    card.update_date_time = now
+    return membership, record, None
+
+
 def _calc_remaining_days(base_time: datetime, expire_at: datetime) -> float:
     if not expire_at:
         return 0.0
@@ -167,17 +212,17 @@ def activate_card():
         return jsonify(Success=False, Message='Invalid or unavailable card key'), 400
 
     code_hash = ActivationCard.hash_code(card_code)
-    card = ActivationCard.query.filter_by(code_hash=code_hash, is_deleted=False).first()
+    card = (
+        ActivationCard.query.filter_by(code_hash=code_hash, is_deleted=False)
+        .with_for_update()
+        .first()
+    )
     if not card:
         _record_card_attempt(user_id=user_id, ip=ip, card_code=card_code, success=False, reason='not_found')
         db.session.commit()
         return jsonify(Success=False, Message='Invalid or unavailable card key'), 400
     if card.is_disabled:
         _record_card_attempt(user_id=user_id, ip=ip, card_code=card_code, success=False, reason='disabled')
-        db.session.commit()
-        return jsonify(Success=False, Message='Invalid or unavailable card key'), 400
-    if card.is_used:
-        _record_card_attempt(user_id=user_id, ip=ip, card_code=card_code, success=False, reason='used')
         db.session.commit()
         return jsonify(Success=False, Message='Invalid or unavailable card key'), 400
 
@@ -187,30 +232,11 @@ def activate_card():
         db.session.commit()
         return jsonify(Success=False, Message='Invalid or unavailable card key'), 400
 
-    # 并发保护：只有一条请求能把卡密从未使用状态更新为已使用。
-    now = datetime.now(timezone.utc)
-    affected = ActivationCard.query.filter_by(
-        id=card.id,
-        is_deleted=False,
-        is_disabled=False,
-        is_used=False,
-    ).update({
-        'is_used': True,
-        'used_by_user_id': user_id,
-        'used_at': now,
-    }, synchronize_session=False)
-    if affected != 1:
-        _record_card_attempt(user_id=user_id, ip=ip, card_code=card_code, success=False, reason='race')
+    membership, record, consume_reason = _consume_card_for_user_membership(card, user_id)
+    if consume_reason:
+        _record_card_attempt(user_id=user_id, ip=ip, card_code=card_code, success=False, reason=consume_reason)
         db.session.commit()
         return jsonify(Success=False, Message='Invalid or unavailable card key'), 400
-
-    membership, record = _extend_membership(
-        user_id=user_id,
-        duration_days=duration_days,
-        activation_type='card',
-        ref_card_id=card.id,
-        note=f'Activation card type: {card.card_name_snapshot or (card.category.name if card.category else "N/A")}',
-    )
 
     _record_card_attempt(user_id=user_id, ip=ip, card_code=card_code, success=True, reason='ok')
 

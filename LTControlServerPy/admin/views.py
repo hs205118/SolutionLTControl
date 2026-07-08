@@ -32,9 +32,9 @@ from models.measurement import MeasurementData
 # 修改时间：2026-05-30  修改原因：导入会员系统模型，供管理员管理会员套餐、激活卡、记录等
 from models.membership import (
     PaymentAccount, MembershipPlan, ActivationCardCategory,
-    ActivationCard, MembershipRecord, UserMembership,
+    ActivationCard, ActivationCardUsage, MembershipRecord, UserMembership,
 )
-from billing.crypto import encrypt_sensitive_text
+from billing.crypto import decrypt_sensitive_text, encrypt_sensitive_text
 from dashboard.realtime import get_admin_revision, get_user_revision, wait_for_admin_update
 from membership.service import (
     FREE_ACTIVATION_DAYS,
@@ -47,6 +47,8 @@ from membership.service import (
     resolve_device_for_user,
     revoke_stale_auto_bind_grants,
     serialize_activation_record,
+    activation_card_usage_count,
+    consume_activation_card_for_device,
 )
 from monitor_board_cleanup import unbind_monitor_device_binding
 from profile_config import get_user_profile_config, upsert_admin_managed_profile_config
@@ -115,22 +117,82 @@ def _card_signing_secret() -> str:
     )
 
 
-def _build_signed_card_code(category: ActivationCardCategory) -> str:
-    nonce = secrets.token_hex(4).upper()
+def _build_signed_card_code(category: ActivationCardCategory, activation_limit: int = 1) -> str:
+    random_token = secrets.token_hex(5).upper()
     unit = _normalize_duration_unit(category.duration_unit)
     unit_code = _DURATION_CODES[unit]
     value = int(category.duration_value or 0)
-    days = int(category.duration_days or 0)
-    price = Decimal(category.price_yuan or 0)
-    price_cent = int((price * Decimal('100')).quantize(Decimal('1')))
-    name_token = _card_name_token(category.name)
-    payload = f'{name_token}|{value}|{unit_code}|{days}|{price_cent}|{nonce}'
-    signature = hmac.new(
-        _card_signing_secret().encode('utf-8'),
-        payload.encode('utf-8'),
-        digestmod=hashlib.sha256,
-    ).hexdigest().upper()[:12]
-    return f'LTMC-{name_token}-{value}{unit_code}-{price_cent}-{nonce}-{signature}'
+    limit = max(1, int(activation_limit or 1))
+    return f'LTMC-{limit}-{unit_code}-{value}-{random_token}'
+
+
+def _decrypt_card_code(card: ActivationCard) -> str:
+    seed = current_app.config.get('PAYMENT_FIELD_ENCRYPTION_KEY') or current_app.config.get('SECRET_KEY') or ''
+    try:
+        return decrypt_sensitive_text(card.plaintext_code_encrypted or '', seed)
+    except Exception:
+        current_app.logger.warning('Failed to decrypt activation card code id=%s', card.id, exc_info=True)
+        return ''
+
+
+def _serialize_card_row(card: ActivationCard) -> dict:
+    used_count = activation_card_usage_count(card.id)
+    limit = card.activation_limit_effective
+    remaining = max(0, limit - used_count)
+    if card.is_disabled:
+        status = 'disabled'
+        status_label = '已禁用'
+    elif used_count <= 0:
+        status = 'unused'
+        status_label = '未使用'
+    elif remaining <= 0:
+        status = 'used_up'
+        status_label = '已用完'
+    else:
+        status = 'partial'
+        status_label = '部分使用'
+
+    latest_usage = ActivationCardUsage.query.filter_by(
+        card_id=card.id,
+        is_deleted=False,
+    ).order_by(ActivationCardUsage.id.desc()).first()
+    usage = None
+    if latest_usage:
+        usage = {
+            'user': latest_usage.user.login_name if latest_usage.user else '',
+            'user_real_name': latest_usage.user.real_name if latest_usage.user else '',
+            'device_id': latest_usage.device_id,
+            'device_name': latest_usage.device.name if latest_usage.device else '',
+            'business_device_id': latest_usage.device.business_device_id if latest_usage.device else '',
+            'activated_at': latest_usage.activated_at.strftime('%Y-%m-%d %H:%M') if latest_usage.activated_at else '',
+        }
+
+    return {
+        'id': card.id,
+        'batch_tag': card.batch_tag,
+        'generation_note': card.generation_note or '',
+        'admin_note': card.admin_note or '',
+        'card_code': _decrypt_card_code(card),
+        'category': card.card_name_snapshot or (card.category.name if card.category else ''),
+        'duration_value': card.duration_value_snapshot or (card.category.duration_value if card.category else 0),
+        'duration_unit': card.duration_unit_snapshot or (card.category.duration_unit if card.category else 'day'),
+        'duration_days': card.duration_days_snapshot or (card.category.duration_days if card.category else 0),
+        'batch': card.batch_tag,
+        'activation_limit': limit,
+        'used_count': used_count,
+        'remaining_count': remaining,
+        'is_used': remaining <= 0 and used_count > 0,
+        'is_disabled': card.is_disabled,
+        'status': status,
+        'status_label': status_label,
+        'latest_usage': usage,
+        'used_by': card.used_by_user.login_name if card.used_by_user else None,
+        'used_by_real_name': card.used_by_user.real_name if card.used_by_user else None,
+        'used_at': card.used_at.strftime('%Y-%m-%d %H:%M') if card.used_at else None,
+        'create_time': card.create_date_time.strftime('%Y-%m-%d %H:%M') if card.create_date_time else None,
+        'disabled_at': card.disabled_at.strftime('%Y-%m-%d %H:%M') if card.disabled_at else None,
+        'disabled_reason': card.disabled_reason or '',
+    }
 
 admin_bp = Blueprint('admin', __name__, template_folder='../templates')
 
@@ -2695,30 +2757,14 @@ def api_admin_activate_device():
                 expire_at=status.get('ExpireAt'),
                 days_remaining=status.get('DaysRemaining', 0),
             )
-        code_hash = ActivationCard.hash_code(card_code)
-        card = ActivationCard.query.filter_by(code_hash=code_hash, is_deleted=False).first()
-        if not card:
-            return jsonify(flag=False, msg='激活码无效')
-        if card.is_used:
-            return jsonify(flag=False, msg='该激活码已被使用')
-        if getattr(card, 'is_disabled', False):
-            return jsonify(flag=False, msg='该激活码已被禁用')
-
-        duration_days = int(card.duration_days_effective or 0)
-        if duration_days <= 0:
-            return jsonify(flag=False, msg='激活码时长无效')
-        card.is_used = True
-        card.used_by_user_id = current_user.id
-        card.used_by_device_id = device.id
-        card.used_at = datetime.now(timezone.utc)
-        membership, record = extend_device_membership(
-            device_id=device.id,
+        card, membership, record, consume_err = consume_activation_card_for_device(
+            card_code=card_code,
             user_id=current_user.id,
-            duration_days=duration_days,
-            activation_type='card',
-            ref_card_id=card.id,
-            note=f'Card category: {card.category.name if card.category else ""}',
+            device_id=device.id,
+            note=f'Card category: {card.category.name if card and card.category else ""}',
         )
+        if consume_err:
+            return jsonify(flag=False, msg=consume_err)
     else:
         allowed, reason = can_apply_free_activation(membership)
         if not allowed:
@@ -3788,7 +3834,7 @@ def api_card_category_save():
             duration_value = duration_days
             duration_unit = 'day'
         raw_price = data.get('price_yuan', None)
-        amount_yuan = Decimal(str(raw_price if raw_price is not None else '1.00'))
+        amount_yuan = Decimal(str(raw_price if raw_price is not None else '0'))
         sort_order = int(data.get('sort_order', 0) or 0)
     except (ValueError, TypeError):
         return jsonify(flag=False, msg='Invalid numeric fields')
@@ -3797,8 +3843,8 @@ def api_card_category_save():
         return jsonify(flag=False, msg='Category name is required')
     if duration_value <= 0:
         return jsonify(flag=False, msg='Duration value must be greater than 0')
-    if amount_yuan <= 0:
-        return jsonify(flag=False, msg='Price must be greater than 0')
+    if amount_yuan < 0:
+        return jsonify(flag=False, msg='Price must not be negative')
 
     if cid:
         obj = ActivationCardCategory.query.filter_by(id=cid, is_deleted=False).first()
@@ -3839,8 +3885,8 @@ def api_card_category_delete(cid):
 @login_required
 def api_cards_generate():
     """
-    批量生成激活卡。
-    服务器只存 SHA-256 哈希，明文卡号以 CSV 形式直接返回，之后不可再次获取。
+    生成单个多设备额度激活卡。
+    count 表示该卡密可激活的设备数量，不表示生成多少条卡密。
     """
     if not current_user.is_admin:
         return jsonify(flag=False, msg='Access denied'), 403
@@ -3850,11 +3896,14 @@ def api_cards_generate():
         count = int(data.get('count', 0))
     except (ValueError, TypeError):
         return jsonify(flag=False, msg='Invalid count')
+    generation_note = (data.get('generation_note') or data.get('note') or '').strip()
 
     if not category_id:
         return jsonify(flag=False, msg='Category is required')
-    if count <= 0 or count > 1000:
-        return jsonify(flag=False, msg='Count must be between 1 and 1000')
+    if count <= 0 or count > 10000:
+        return jsonify(flag=False, msg='Count must be between 1 and 10000')
+    if not generation_note:
+        return jsonify(flag=False, msg='用户备注不能为空')
 
     category = ActivationCardCategory.query.filter_by(id=category_id, is_deleted=False).first()
     if not category:
@@ -3863,44 +3912,51 @@ def api_cards_generate():
         return jsonify(flag=False, msg='Category is disabled')
 
     batch_tag = datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')
-    plaintext_codes = []
-
-    for _ in range(count):
-        # 修改时间：2026-05-31  修改原因：生成包含英文卡基础信息与签名的离线卡密，防篡改
-        plaintext = _build_signed_card_code(category)
+    seed = current_app.config.get('PAYMENT_FIELD_ENCRYPTION_KEY') or current_app.config.get('SECRET_KEY') or ''
+    for _ in range(10):
+        plaintext = _build_signed_card_code(category, count)
         code_hash = ActivationCard.hash_code(plaintext)
+        if not ActivationCard.query.filter_by(code_hash=code_hash).first():
+            break
+    else:
+        return jsonify(flag=False, msg='Generate failed, please retry')
 
-        card = ActivationCard(
-            category_id=category.id,
-            code_hash=code_hash,
-            batch_tag=batch_tag,
-            card_name_snapshot=category.name,
-            duration_value_snapshot=category.duration_value,
-            duration_unit_snapshot=category.duration_unit,
-            duration_days_snapshot=category.duration_days,
-            price_yuan_snapshot=category.price_yuan,
-        )
-        db.session.add(card)
-        plaintext_codes.append(plaintext)
+    card = ActivationCard(
+        category_id=category.id,
+        code_hash=code_hash,
+        batch_tag=batch_tag,
+        card_name_snapshot=category.name,
+        duration_value_snapshot=category.duration_value,
+        duration_unit_snapshot=category.duration_unit,
+        duration_days_snapshot=category.duration_days,
+        price_yuan_snapshot=Decimal('0'),
+        activation_limit=count,
+        generation_note=generation_note[:500],
+        plaintext_code_encrypted=encrypt_sensitive_text(plaintext, seed),
+    )
+    db.session.add(card)
 
     db.session.commit()
 
-    # 返回 CSV 内容（Base64 编码的 CSV 字符串），供前端下载
+    # 返回 CSV 内容（Base64 编码的 CSV 字符串），供前端下载。
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(['No', 'CardCode', 'CardType', 'DurationValue', 'DurationUnit', 'DurationLabel', 'DurationDays', 'PriceYuan', 'Batch'])
-    for idx, code in enumerate(plaintext_codes, 1):
-        writer.writerow([
-            idx,
-            code,
-            category.name,
-            category.duration_value,
-            category.duration_unit,
-            _duration_label_en(category.duration_value, category.duration_unit),
-            category.duration_days,
-            f'{Decimal(category.price_yuan or 0):.2f}',
-            batch_tag,
-        ])
+    writer.writerow([
+        'No', 'CardCode', 'CardType', 'DurationValue', 'DurationUnit',
+        'DurationLabel', 'DurationDays', 'ActivationLimit', 'Batch', 'GenerationNote',
+    ])
+    writer.writerow([
+        1,
+        plaintext,
+        category.name,
+        category.duration_value,
+        category.duration_unit,
+        _duration_label_en(category.duration_value, category.duration_unit),
+        category.duration_days,
+        count,
+        batch_tag,
+        generation_note,
+    ])
     csv_content = output.getvalue()
 
     import base64
@@ -3908,9 +3964,12 @@ def api_cards_generate():
 
     return jsonify(
         flag=True,
-        msg=f'Generated {count} card(s)',
+        msg='Generated 1 card',
         batch_tag=batch_tag,
-        count=count,
+        count=1,
+        activation_limit=count,
+        card_id=card.id,
+        card_code=plaintext,
         csv_filename=f'activation_cards_{batch_tag}.csv',
         csv_base64=csv_b64,
     )
@@ -3943,25 +4002,9 @@ def api_cards_list():
     total = query.count()
     cards = query.offset((page - 1) * per_page).limit(per_page).all()
 
-    return jsonify(flag=True, total=total, page=page, per_page=per_page, data=[{
-        'id': c.id,
-        'category': c.category.name if c.category else '',
-        'duration_value': c.duration_value_snapshot or (c.category.duration_value if c.category else 0),
-        'duration_unit': c.duration_unit_snapshot or (c.category.duration_unit if c.category else 'day'),
-        'duration_days': c.duration_days_snapshot or (c.category.duration_days if c.category else 0),
-        'duration_label': _duration_label_en(
-            c.duration_value_snapshot or (c.category.duration_value if c.category else 0),
-            c.duration_unit_snapshot or (c.category.duration_unit if c.category else 'day'),
-        ),
-        'price_yuan': float(c.price_yuan_snapshot if c.price_yuan_snapshot is not None else (c.category.price_yuan if c.category else 0)),
-        'batch_tag': c.batch_tag,
-        'is_used': c.is_used,
-        'is_disabled': c.is_disabled,
-        'disabled_at': c.disabled_at.strftime('%Y-%m-%d %H:%M') if c.disabled_at else None,
-        'disabled_reason': c.disabled_reason or '',
-        'used_by': c.used_by_user.login_name if c.used_by_user else None,
-        'used_at': c.used_at.strftime('%Y-%m-%d %H:%M') if c.used_at else None,
-    } for c in cards])
+    return jsonify(flag=True, total=total, page=page, per_page=per_page, data=[
+        _serialize_card_row(c) for c in cards
+    ])
 
 
 @admin_bp.route('/api/admin/membership/cards/summary', methods=['GET'])
@@ -3976,11 +4019,16 @@ def api_cards_summary():
     used = base.filter_by(is_used=True).count()
     disabled = base.filter_by(is_disabled=True).count()
     unused = base.filter_by(is_used=False, is_disabled=False).count()
+    activation_limit_total = sum(c.activation_limit_effective for c in base.all())
+    activated_total = ActivationCardUsage.query.filter_by(is_deleted=False).count()
     return jsonify(flag=True, data={
         'total': total,
         'used': used,
         'unused': unused,
         'disabled': disabled,
+        'activation_limit_total': activation_limit_total,
+        'activated_total': activated_total,
+        'remaining_total': max(0, activation_limit_total - activated_total),
     })
 
 
@@ -3997,11 +4045,33 @@ def api_cards_search():
     per_page = min(request.args.get('per_page', 20, type=int), 100)
 
     query = ActivationCard.query.filter_by(is_deleted=False)
+    used_count_sq = (
+        db.session.query(db.func.count(ActivationCardUsage.id))
+        .filter(
+            ActivationCardUsage.card_id == ActivationCard.id,
+            ActivationCardUsage.is_deleted.is_(False),
+        )
+        .correlate(ActivationCard)
+        .scalar_subquery()
+    )
+    limit_expr = db.func.coalesce(ActivationCard.activation_limit, 1)
 
-    if status == 'used':
-        query = query.filter_by(is_used=True)
+    if status == 'used' or status == 'used_up':
+        query = query.filter(
+            ActivationCard.is_disabled.is_(False),
+            db.or_(ActivationCard.is_used.is_(True), used_count_sq >= limit_expr),
+        )
     elif status == 'unused':
-        query = query.filter_by(is_used=False, is_disabled=False)
+        query = query.filter(
+            ActivationCard.is_disabled.is_(False),
+            used_count_sq == 0,
+        )
+    elif status == 'partial':
+        query = query.filter(
+            ActivationCard.is_disabled.is_(False),
+            used_count_sq > 0,
+            used_count_sq < limit_expr,
+        )
     elif status == 'disabled':
         query = query.filter_by(is_disabled=True)
 
@@ -4023,23 +4093,9 @@ def api_cards_search():
     total = query.count()
     rows = query.offset((page - 1) * per_page).limit(per_page).all()
 
-    return jsonify(flag=True, total=total, page=page, per_page=per_page, data=[{
-        'id': c.id,
-        'batch_tag': c.batch_tag,
-        'category': c.card_name_snapshot or (c.category.name if c.category else ''),
-        'duration_value': c.duration_value_snapshot or (c.category.duration_value if c.category else 0),
-        'duration_unit': c.duration_unit_snapshot or (c.category.duration_unit if c.category else 'day'),
-        'duration_days': c.duration_days_snapshot or (c.category.duration_days if c.category else 0),
-        'price_yuan': float(c.price_yuan_snapshot if c.price_yuan_snapshot is not None else (c.category.price_yuan if c.category else 0)),
-        'is_used': c.is_used,
-        'is_disabled': c.is_disabled,
-        'used_by': c.used_by_user.login_name if c.used_by_user else None,
-        'used_by_real_name': c.used_by_user.real_name if c.used_by_user else None,
-        'used_at': c.used_at.strftime('%Y-%m-%d %H:%M') if c.used_at else None,
-        'create_time': c.create_date_time.strftime('%Y-%m-%d %H:%M') if c.create_date_time else None,
-        'disabled_at': c.disabled_at.strftime('%Y-%m-%d %H:%M') if c.disabled_at else None,
-        'disabled_reason': c.disabled_reason or '',
-    } for c in rows])
+    return jsonify(flag=True, total=total, page=page, per_page=per_page, data=[
+        _serialize_card_row(c) for c in rows
+    ])
 
 
 @admin_bp.route('/api/admin/membership/cards/disable', methods=['POST'])
@@ -4059,8 +4115,6 @@ def api_cards_disable():
         return jsonify(flag=False, msg='Card not found')
     if card.is_disabled:
         return jsonify(flag=False, msg='Card is already disabled')
-    if card.is_used:
-        return jsonify(flag=False, msg='Card already used and cannot be disabled')
 
     card.is_disabled = True
     card.disabled_at = datetime.now(timezone.utc)
@@ -4085,8 +4139,6 @@ def api_cards_disable_by_id(card_id):
         return jsonify(flag=False, msg='Card not found')
     if card.is_disabled:
         return jsonify(flag=False, msg='Card is already disabled')
-    if card.is_used:
-        return jsonify(flag=False, msg='Card already used and cannot be disabled')
 
     card.is_disabled = True
     card.disabled_at = datetime.now(timezone.utc)
@@ -4346,30 +4398,54 @@ def api_card_detail(card_id):
     if not card:
         return jsonify(flag=False, msg='卡不存在'), 404
 
-    rec = MembershipRecord.query.filter_by(ref_card_id=card_id, is_deleted=False).first()
-    record_info = None
-    if rec:
-        record_info = {
-            'expire_before': rec.start_date.strftime('%Y-%m-%d %H:%M') if rec.start_date else '-',
-            'expire_after': rec.end_date.strftime('%Y-%m-%d %H:%M') if rec.end_date else '-',
-            'duration_days': rec.duration_days,
-        }
+    row = _serialize_card_row(card)
+    usages = ActivationCardUsage.query.filter_by(
+        card_id=card.id,
+        is_deleted=False,
+    ).order_by(ActivationCardUsage.id.desc()).all()
+    row['usages'] = [{
+        'id': u.id,
+        'device_id': u.device_id,
+        'device_name': u.device.name if u.device else '',
+        'business_device_id': u.device.business_device_id if u.device else '',
+        'hardware_id': u.device.hardware_id if u.device else '',
+        'user': u.user.login_name if u.user else '',
+        'user_real_name': u.user.real_name if u.user else '',
+        'activated_at': u.activated_at.strftime('%Y-%m-%d %H:%M:%S') if u.activated_at else '',
+        'expire_before': u.expire_before.strftime('%Y-%m-%d %H:%M:%S') if u.expire_before else '',
+        'expire_after': u.expire_after.strftime('%Y-%m-%d %H:%M:%S') if u.expire_after else '',
+        'note': u.note or '',
+    } for u in usages]
+    return jsonify(flag=True, data=row)
 
-    return jsonify(flag=True, data={
-        'id': card.id,
-        'batch_tag': card.batch_tag or '-',
-        'category': card.card_name_snapshot or (card.category.name if card.category else '-'),
-        'duration_value': card.duration_value_snapshot or (card.category.duration_value if card.category else 0),
-        'duration_unit': card.duration_unit_snapshot or (card.category.duration_unit if card.category else 'day'),
-        'duration_days': card.duration_days_snapshot or (card.category.duration_days if card.category else 0),
-        'price_yuan': float(card.price_yuan_snapshot if card.price_yuan_snapshot is not None else (card.category.price_yuan if card.category else 0)),
-        'create_time': card.create_date_time.strftime('%Y-%m-%d %H:%M:%S') if card.create_date_time else '-',
-        'is_used': card.is_used,
-        'used_by': card.used_by_user.login_name if card.used_by_user else None,
-        'used_by_real_name': card.used_by_user.real_name if card.used_by_user else None,
-        'used_at': card.used_at.strftime('%Y-%m-%d %H:%M:%S') if card.used_at else None,
-        'is_disabled': card.is_disabled,
-        'disabled_at': card.disabled_at.strftime('%Y-%m-%d %H:%M') if card.disabled_at else None,
-        'disabled_reason': card.disabled_reason or '',
-        'record': record_info,
-    })
+
+@admin_bp.route('/api/admin/membership/cards/<int:card_id>', methods=['POST'])
+@login_required
+def api_card_update(card_id):
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='无权限'), 403
+    card = ActivationCard.query.filter_by(id=card_id, is_deleted=False).first()
+    if not card:
+        return jsonify(flag=False, msg='卡不存在'), 404
+
+    data = request.get_json(silent=True) or {}
+    used_count = activation_card_usage_count(card.id)
+
+    if 'activation_limit' in data:
+        try:
+            next_limit = int(data.get('activation_limit'))
+        except (TypeError, ValueError):
+            return jsonify(flag=False, msg='总激活数格式错误')
+        if next_limit < used_count:
+            return jsonify(flag=False, msg=f'总激活数不能小于已激活数 {used_count}')
+        if next_limit <= 0:
+            return jsonify(flag=False, msg='总激活数必须大于0')
+        card.activation_limit = next_limit
+        card.is_used = used_count >= next_limit
+
+    if 'admin_note' in data:
+        card.admin_note = (data.get('admin_note') or '').strip()[:500]
+
+    card.update_date_time = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify(flag=True, msg='Saved', data=_serialize_card_row(card))

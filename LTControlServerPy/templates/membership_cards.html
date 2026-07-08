@@ -21,7 +21,6 @@
           <tr>
             <th data-zh="名称" data-en="Name">名称</th>
             <th data-zh="时长" data-en="Duration">时长</th>
-            <th data-zh="价格" data-en="Price">价格</th>
             <th data-zh="状态" data-en="Status">状态</th>
             <th data-zh="说明" data-en="Description">说明</th>
             <th data-zh="操作" data-en="Actions">操作</th>
@@ -29,10 +28,9 @@
         </thead>
         <tbody>
           {% for cat in categories %}
-          <tr data-id="{{ cat.id }}" data-name="{{ cat.name | e }}" data-duration-value="{{ cat.duration_value }}" data-duration-unit="{{ cat.duration_unit }}" data-price-yuan="{{ cat.price_yuan }}" data-desc="{{ (cat.description or '') | e }}" data-sort-order="{{ cat.sort_order }}" data-active="{{ 'true' if cat.is_active else 'false' }}">
+          <tr data-id="{{ cat.id }}" data-name="{{ cat.name | e }}" data-duration-value="{{ cat.duration_value }}" data-duration-unit="{{ cat.duration_unit }}" data-desc="{{ (cat.description or '') | e }}" data-sort-order="{{ cat.sort_order }}" data-active="{{ 'true' if cat.is_active else 'false' }}">
             <td><strong>{{ cat.name }}</strong></td>
             <td>{{ cat.duration_value }} {{ cat.duration_unit }}(s) ({{ cat.duration_days }} day(s))</td>
-            <td>{{ "%.2f"|format(cat.price_yuan) }} CNY</td>
             <td>
               {% if cat.is_active %}
               <span class="badge badge-active" data-zh="启用" data-en="Active">启用</span>
@@ -52,7 +50,7 @@
             </td>
           </tr>
           {% else %}
-          <tr><td colspan="6" class="text-center text-muted py-3" data-zh="暂无类别，请先添加" data-en="No category yet. Add one first.">暂无类别，请先添加</td></tr>
+          <tr><td colspan="5" class="text-center text-muted py-3" data-zh="暂无类别，请先添加" data-en="No category yet. Add one first.">暂无类别，请先添加</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -72,21 +70,17 @@
           <input type="text" id="catName" class="form-control" placeholder="Example: Pro Monthly Card">
         </div>
         <div class="row g-2 mb-3">
-          <div class="col-md-4">
+          <div class="col-md-6">
             <label class="form-label" data-zh="时长数值" data-en="Duration Value">时长数值 <span class="text-danger">*</span></label>
             <input type="number" id="catDurationValue" class="form-control" min="1" value="1">
           </div>
-          <div class="col-md-4">
+          <div class="col-md-6">
             <label class="form-label" data-zh="时长单位" data-en="Duration Unit">时长单位 <span class="text-danger">*</span></label>
             <select id="catDurationUnit" class="form-select">
               <option value="day">Day</option>
               <option value="month">Month</option>
               <option value="year">Year</option>
             </select>
-          </div>
-          <div class="col-md-4">
-            <label class="form-label" data-zh="价格（元）" data-en="Price (CNY)">价格（元） <span class="text-danger">*</span></label>
-            <input type="number" id="catPriceYuan" class="form-control" min="0.01" step="0.01" value="39.90">
           </div>
         </div>
         <div class="mb-3">
@@ -124,7 +118,12 @@
         <div class="mb-3"><strong data-zh="基础信息" data-en="Card Base Info">基础信息</strong>：<span id="genCatBaseInfo">-</span></div>
         <div class="mb-3">
           <label class="form-label" data-zh="生成数量" data-en="Count">生成数量</label>
-          <input type="number" id="genCount" class="form-control" min="1" max="1000" value="1">
+          <input type="number" id="genCount" class="form-control" min="1" max="10000" value="1">
+          <div class="form-text" data-zh="这里表示该卡密可激活的设备总数，本次只生成一个卡密。" data-en="This is the total device activation quota. Only one card key is generated.">这里表示该卡密可激活的设备总数，本次只生成一个卡密。</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" data-zh="用户备注" data-en="User Note">用户备注</label>
+          <textarea id="genNote" class="form-control" rows="2" maxlength="500" placeholder="客户/订单/项目用途"></textarea>
         </div>
         <div id="genResult" class="d-none">
           <div class="alert alert-success py-2 small" id="genSuccessMsg"></div>
@@ -138,7 +137,7 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal" data-zh="关闭" data-en="Close">关闭</button>
-        <button class="btn btn-success btn-sm" onclick="generateCards()"><i class="bi bi-key"></i> <span data-zh="生成" data-en="Generate">生成</span></button>
+        <button class="btn btn-success btn-sm" id="genSubmitBtn" onclick="generateCards()"><i class="bi bi-key"></i> <span data-zh="生成" data-en="Generate">生成</span></button>
       </div>
     </div>
   </div>
@@ -158,7 +157,6 @@ function showAddCatModal() {
   document.getElementById('catName').value = '';
   document.getElementById('catDurationValue').value = '1';
   document.getElementById('catDurationUnit').value = 'month';
-  document.getElementById('catPriceYuan').value = '39.90';
   document.getElementById('catDesc').value = '';
   document.getElementById('catSortOrder').value = '0';
   document.getElementById('catIsActive').checked = true;
@@ -172,7 +170,6 @@ function editCatFromRow(row) {
   document.getElementById('catName').value = d.name || '';
   document.getElementById('catDurationValue').value = d.durationValue || '1';
   document.getElementById('catDurationUnit').value = d.durationUnit || 'day';
-  document.getElementById('catPriceYuan').value = d.priceYuan || '0.01';
   document.getElementById('catDesc').value = d.desc || '';
   document.getElementById('catSortOrder').value = d.sortOrder || '0';
   document.getElementById('catIsActive').checked = d.active === 'true';
@@ -185,7 +182,7 @@ async function saveCat() {
     name: document.getElementById('catName').value.trim(),
     duration_value: parseInt(document.getElementById('catDurationValue').value, 10) || 0,
     duration_unit: document.getElementById('catDurationUnit').value,
-    price_yuan: parseFloat(document.getElementById('catPriceYuan').value) || 0,
+    price_yuan: 0,
     description: document.getElementById('catDesc').value.trim(),
     sort_order: parseInt(document.getElementById('catSortOrder').value, 10) || 0,
     is_active: document.getElementById('catIsActive').checked,
@@ -210,9 +207,13 @@ function openGenerateModal(row) {
   const d = row.dataset;
   selectedCatId = parseInt(d.id, 10);
   document.getElementById('genCatName').textContent = d.name || '-';
-  const baseInfo = `${d.durationValue || '-'} ${d.durationUnit || 'day'}(s), ${(parseFloat(d.priceYuan || '0') || 0).toFixed(2)} CNY`;
+  const baseInfo = `${d.durationValue || '-'} ${d.durationUnit || 'day'}(s)`;
   document.getElementById('genCatBaseInfo').textContent = baseInfo;
   document.getElementById('genCount').value = '1';
+  document.getElementById('genNote').value = '';
+  const btn = document.getElementById('genSubmitBtn');
+  btn.disabled = false;
+  btn.innerHTML = '<i class="bi bi-key"></i> <span data-zh="生成" data-en="Generate">生成</span>';
   document.getElementById('genResult').classList.add('d-none');
   _genModal().show();
 }
@@ -223,10 +224,18 @@ async function generateCards() {
     return;
   }
   const count = parseInt(document.getElementById('genCount').value, 10) || 1;
+  const generation_note = document.getElementById('genNote').value.trim();
+  if (!generation_note) {
+    alert('请输入用户备注');
+    return;
+  }
+  const btn = document.getElementById('genSubmitBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>生成中';
   const r = await fetch('/api/admin/membership/cards/generate', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ category_id: selectedCatId, count }),
+    body: JSON.stringify({ category_id: selectedCatId, count, generation_note }),
   });
   const d = await r.json();
   if (!d.flag) {
