@@ -85,23 +85,14 @@
         <select id="filterActionType" class="form-select form-select-sm">
           <option value="">全部类别</option>
           <option value="card">卡密激活</option>
-          <option value="payment">充值</option>
           <option value="admin_grant">管理员授予</option>
         </select>
       </div>
       <div class="col-md-2">
-        <label class="form-label small">充值渠道</label>
-        <select id="filterChannel" class="form-select form-select-sm">
-          <option value="">全部渠道</option>
-          <option value="wechat">微信充值</option>
-          <option value="alipay">支付宝充值</option>
-        </select>
-      </div>
-      <div class="col-md-1">
         <label class="form-label small">开始</label>
         <input type="date" id="filterStartDate" class="form-control form-control-sm">
       </div>
-      <div class="col-md-1">
+      <div class="col-md-2">
         <label class="form-label small">结束</label>
         <input type="date" id="filterEndDate" class="form-control form-control-sm">
       </div>
@@ -126,7 +117,6 @@
           <th>ID</th>
           <th>用户</th>
           <th>动作类别</th>
-          <th>充值信息</th>
           <th>激活信息</th>
           <th>有效期变化</th>
           <th>动作时间</th>
@@ -230,9 +220,9 @@ async function submitGrant() {
 }
 
 function actionBadge(t) {
-  if (t === 'payment') return '<span class="badge bg-primary">充值</span>';
   if (t === 'card') return '<span class="badge bg-success">卡密激活</span>';
   if (t === 'admin_grant') return '<span class="badge bg-warning text-dark">管理员授予</span>';
+  if (t === 'payment') return '<span class="badge bg-secondary">历史记录</span>';
   return `<span class="badge bg-secondary">${t || '-'}</span>`;
 }
 
@@ -240,7 +230,6 @@ function resetFilters() {
   document.getElementById('filterUserKeyword').value = '';
   document.getElementById('filterUser').value = '';
   document.getElementById('filterActionType').value = '';
-  document.getElementById('filterChannel').value = '';
   document.getElementById('filterStartDate').value = '';
   document.getElementById('filterEndDate').value = '';
   loadRecords(1);
@@ -250,7 +239,6 @@ async function loadRecords(page) {
   const userId = document.getElementById('filterUser').value;
   const userKeyword = document.getElementById('filterUserKeyword').value.trim();
   const actionType = document.getElementById('filterActionType').value;
-  const channel = document.getElementById('filterChannel').value;
   const startDate = document.getElementById('filterStartDate').value;
   const endDate = document.getElementById('filterEndDate').value;
 
@@ -258,7 +246,6 @@ async function loadRecords(page) {
   if (userId) q.set('user_id', userId);
   if (userKeyword) q.set('user_keyword', userKeyword);
   if (actionType) q.set('action_type', actionType);
-  if (channel) q.set('payment_channel', channel);
   if (startDate) q.set('start_date', startDate);
   if (endDate) q.set('end_date', endDate);
 
@@ -268,10 +255,6 @@ async function loadRecords(page) {
 
   const tbody = document.getElementById('recordTableBody');
   tbody.innerHTML = d.data.map(rec => {
-    const paymentInfo = rec.payment_channel_label && rec.payment_channel_label !== '-' ?
-      `${rec.payment_channel_label}<br><small class="text-muted">¥ ${(rec.amount_yuan || 0).toFixed(2)} | ${rec.order_no || '-'}</small>` :
-      '<span class="text-muted">—</span>';
-
     const cardInfo = rec.card_type ?
       `${rec.card_type}<br><small class="text-muted">卡ID: ${rec.card_id || '-'}</small>` :
       '<span class="text-muted">—</span>';
@@ -283,7 +266,6 @@ async function loadRecords(page) {
         <td>${rec.id}</td>
         <td><strong>${rec.user || '-'}</strong><br><small class="text-muted">${rec.user_real_name || '-'} | ${rec.user_email || '-'}</small></td>
         <td>${actionBadge(rec.action_type)}</td>
-        <td>${paymentInfo}</td>
         <td>${cardInfo}</td>
         <td>${expireChange}<br><small class="text-muted">+${rec.duration_days} 天</small></td>
         <td><small>${rec.action_time || '-'}</small></td>
@@ -291,7 +273,7 @@ async function loadRecords(page) {
         <td><small class="text-muted">${rec.note || '—'}</small></td>
       </tr>
     `;
-  }).join('') || '<tr><td colspan="9" class="text-center text-muted py-3">暂无记录</td></tr>';
+  }).join('') || '<tr><td colspan="8" class="text-center text-muted py-3">暂无记录</td></tr>';
 
   document.getElementById('recordTotalInfo').textContent = `共 ${d.total} 条`;
   renderPagination(d.total, page, d.per_page);
