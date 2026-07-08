@@ -17,7 +17,7 @@ from flask import (
     jsonify, send_file, current_app, session,
 )
 from flask_login import login_user, logout_user, login_required, current_user
-from account_lifecycle import move_user_scoped_string_data
+from account_lifecycle import hard_delete_user_account, move_user_scoped_string_data
 from extensions import db
 from models.user import User, Role, UserRole, Menu, RoleMenu
 from models.config import Language, SettingConfig, SystemConfig, UserProfileConfig
@@ -466,6 +466,23 @@ def api_user_enable(user_id):
     user.update_date_time = datetime.now(timezone.utc)
     db.session.commit()
     return jsonify(flag=True, msg='已启用')
+
+
+@admin_bp.route('/api/admin/users/<int:user_id>/delete', methods=['POST', 'DELETE'])
+@login_required
+def api_user_delete(user_id):
+    if user_id == current_user.id:
+        return jsonify(flag=False, msg='不能删除当前登录账号')
+
+    user = User.query.get_or_404(user_id)
+    try:
+        hard_delete_user_account(user)
+        db.session.delete(user)
+        db.session.commit()
+        return jsonify(flag=True, msg='用户及相关数据已删除')
+    except Exception as e:
+        db.session.rollback()
+        return jsonify(flag=False, msg=f'删除用户失败: {str(e)}'), 500
 
 
 @admin_bp.route('/api/admin/users/<int:user_id>/restore', methods=['POST'])

@@ -103,13 +103,17 @@ function loadUsers(page) {
             const disableLabel = lang==='en' ? 'Disable' : '禁用';
             const enableLabel = lang==='en' ? 'Enable' : '启用';
             const restoreLabel = lang==='en' ? 'Restore' : '恢复';
+            const deleteLabel = lang==='en' ? 'Delete' : '删除';
+            const deleteAction = `<button class="btn btn-outline-danger btn-sm" onclick="deleteUser(${u.id})"><i class="bi bi-trash"></i> <span data-zh="删除" data-en="Delete">${deleteLabel}</span></button>`;
             const actions = u.is_deleted
-                ? `<button class="btn btn-outline-success btn-sm" onclick="restoreUser(${u.id})"><i class="bi bi-arrow-counterclockwise"></i> <span data-zh="恢复" data-en="Restore">${restoreLabel}</span></button>`
+                ? `<button class="btn btn-outline-success btn-sm" onclick="restoreUser(${u.id})"><i class="bi bi-arrow-counterclockwise"></i> <span data-zh="恢复" data-en="Restore">${restoreLabel}</span></button>
+                    ${deleteAction}`
                 : `<button class="btn btn-outline-primary btn-sm" onclick="showEditModal(${u.id})"><i class="bi bi-pencil"></i></button>
                     ${u.status!==3 ?
                         `<button class="btn btn-outline-danger btn-sm" onclick="toggleUser(${u.id},'disable')"><i class="bi bi-x-circle"></i> <span data-zh="禁用" data-en="Disable">${disableLabel}</span></button>` :
                         `<button class="btn btn-outline-success btn-sm" onclick="toggleUser(${u.id},'enable')"><i class="bi bi-check-circle"></i> <span data-zh="启用" data-en="Enable">${enableLabel}</span></button>`
-                    }`;
+                    }
+                    ${deleteAction}`;
             tbody.innerHTML += `<tr>
                 <td>${u.id}</td><td>${u.login_name}</td><td>${u.real_name}</td><td>${u.email}</td>
                 <td>${statusBadge}</td><td>${u.create_date_time}</td><td>${u.deleted_at || '-'}</td>
@@ -200,6 +204,15 @@ function restoreUser(id) {
     if (!confirm(msg)) return;
     fetch(`/api/admin/users/${id}/restore`, {method:'POST'})
     .then(r=>r.json()).then(d=>{ alert(d.msg); loadUsers(currentPage); });
+}
+function deleteUser(id) {
+    const lang = getLang();
+    const msg = lang==='en'
+        ? 'Confirm delete this user? This will permanently delete the account and related data, same as account cancellation. This action cannot be restored.'
+        : '确认删除此用户？此操作将和用户注销账号一样，永久删除账号及相关数据，删除后不可恢复。';
+    if (!confirm(msg)) return;
+    fetch(`/api/admin/users/${id}/delete`, {method:'POST'})
+    .then(r=>r.json()).then(d=>{ alert(d.msg); if (d.flag) loadUsers(currentPage); });
 }
 document.getElementById('searchKeyword').addEventListener('keydown', e=>{ if(e.key==='Enter') loadUsers(); });
 loadUsers();
