@@ -315,6 +315,97 @@ class TestAdminUser:
         assert data['Success'], f'admin login failed: {data}'
         assert data.get('Token')
 
+    def test_admin_delete_user_hard_deletes_related_data(self, client, app):
+        from extensions import db
+        from models.data import DataCollectionPacket, DataCollectionRecord
+        from models.device import Device, DeviceBinding, DeviceStreamMeta
+        from models.measurement import MeasurementData, MonitorMeasurementSession
+        from models.membership import DeviceMembership, UserMembership
+        from models.user import User
+
+        code, _ = register_and_login(client, pwd='OldPass1234!')
+        with app.app_context():
+            user = User.query.filter_by(login_name=code, is_deleted=False).first()
+            user_id = user.id
+            device = Device(
+                source_type='manual',
+                business_device_id=f'{code}-admin-delete-device',
+                name='Admin Delete Test Device',
+                is_manual_created=True,
+            )
+            db.session.add(device)
+            db.session.flush()
+            session = MonitorMeasurementSession(
+                device_id=device.id,
+                user_id=user.id,
+                status='saved',
+            )
+            collection = DataCollectionRecord(
+                uid=f'{code}-admin-delete-record',
+                user_code=code,
+                show_name='admin delete data',
+            )
+            db.session.add_all([
+                DeviceBinding(user_id=user_id, device_id=device.id, is_owner=True),
+                DeviceStreamMeta(device_id=device.id, stream_id=f'{code}-admin-delete-stream'),
+                DeviceMembership(device_id=device.id),
+                UserMembership(user_id=user_id),
+                session,
+                collection,
+            ])
+            db.session.flush()
+            db.session.add_all([
+                MeasurementData(
+                    device_id=device.id,
+                    session_id=session.id,
+                    business_device_id=device.business_device_id,
+                    value=12.3,
+                ),
+                DataCollectionPacket(
+                    data_collection_record_uid=collection.uid,
+                    user_code=code,
+                    value=45.6,
+                ),
+            ])
+            db.session.commit()
+
+        login = client.post('/login', data={'login_name': 'admin', 'password': 'admin123'})
+        assert login.status_code in (302, 303)
+
+        deleted = client.post(f'/api/admin/users/{user_id}/delete')
+        assert deleted.status_code == 200
+        assert deleted.get_json()['flag'], deleted.get_json()
+
+        with app.app_context():
+            assert User.query.filter_by(login_name=code).first() is None
+            assert DataCollectionRecord.query.filter_by(uid=f'{code}-admin-delete-record').first() is None
+            assert DataCollectionPacket.query.filter_by(user_code=code).first() is None
+            assert Device.query.filter_by(business_device_id=f'{code}-admin-delete-device').first() is None
+            assert DeviceBinding.query.filter_by(user_id=user_id).first() is None
+            assert DeviceStreamMeta.query.filter_by(stream_id=f'{code}-admin-delete-stream').first() is None
+            assert MeasurementData.query.filter_by(business_device_id=f'{code}-admin-delete-device').first() is None
+            assert MonitorMeasurementSession.query.filter_by(user_id=user_id).first() is None
+            assert UserMembership.query.filter_by(user_id=user_id).first() is None
+
+    def test_admin_delete_user_rejects_current_login_user(self, client, app):
+        from models.user import User
+
+        login = client.post('/login', data={'login_name': 'admin', 'password': 'admin123'})
+        assert login.status_code in (302, 303)
+
+        with app.app_context():
+            admin = User.query.filter_by(login_name='admin', is_deleted=False).first()
+            admin_id = admin.id
+
+        response = client.post(f'/api/admin/users/{admin_id}/delete')
+        data = response.get_json()
+        assert response.status_code == 200
+        assert data['flag'] is False
+        assert '不能删除当前登录账号' in data['msg']
+
+        with app.app_context():
+            assert User.query.filter_by(id=admin_id, is_deleted=False).first() is not None
+
     def test_seed_data_recreates_admin_when_regular_users_exist(self, app):
         from app import _seed_data
         from extensions import db
