@@ -1,11 +1,11 @@
 from datetime import datetime, timezone
 import threading
 from extensions import db
-from models.device import Device, DeviceBinding, DeviceStreamMeta, RelayIngressRecord
-from models.measurement import MeasurementData
+from models.device import Device, DeviceBinding
 from models.user import User
+from dashboard.live_cache import upsert_live_session
 from dashboard.realtime import notify_dashboard_users
-from dashboard.measurement_session import apply_measurement_to_session, get_running_session
+from dashboard.measurement_session import get_running_session
 from i18n import device_message
 from membership.service import get_device_membership
 from .parser import parse_payload_hex, parse_measurement
@@ -80,50 +80,35 @@ class RelayIngestService:
         if not active_session:
             return True, 'discarded: measurement is not running', None
 
-        record = RelayIngressRecord(
-            device_id=device.id,
-            session_id=active_session.id,
-            hardware_id=hardware_id,
-            payload_hex=payload_hex,
-            parse_ok=parsed.parse_ok,
-            parse_message=parsed.message,
-        )
-        db.session.add(record)
+        measurement, _err = parse_measurement(payload_hex)
+        if measurement is not None:
+            packet_time = datetime.now(timezone.utc).replace(tzinfo=None)
+            upsert_live_session(
+                device=device,
+                user_id=active_session.user_id,
+                report_id=active_session.uid,
+                report_name=active_session.report_name or '',
+                status='running',
+                packets=[{
+                    'Time': packet_time.strftime('%Y-%m-%d %H:%M:%S'),
+                    'TimeIso': packet_time.isoformat(),
+                    'Value': measurement.value,
+                    'ShowValue': measurement.show_value,
+                    'DeviceCode': measurement.device_code,
+                    'UnitCode': measurement.unit_code,
+                    'DecimalPlaces': measurement.decimal_places,
+                    'PayloadHex': payload_hex,
+                    'RawPacketHex': measurement.raw_hex,
+                }],
+                source_type='relay',
+            )
 
-        stream_meta = DeviceStreamMeta.query.filter_by(device_id=device.id, is_deleted=False).first()
-        if stream_meta:
-            now = datetime.now(timezone.utc)
-            stream_meta.last_data_time = now
-            if not stream_meta.first_data_time:
-                stream_meta.first_data_time = now
-            stream_meta.total_packets = (stream_meta.total_packets or 0) + 1
-
-        if parsed.parse_ok:
-            measurement, _err = parse_measurement(payload_hex)
-            if measurement is not None:
-                md = MeasurementData(
-                    device_id=device.id,
-                    session_id=active_session.id,
-                    business_device_id=device.business_device_id,
-                    device_code=measurement.device_code,
-                    unit_code=measurement.unit_code,
-                    value=measurement.value,
-                    show_value=measurement.show_value,
-                    decimal_places=measurement.decimal_places,
-                    measured_at=datetime.now(timezone.utc),
-                    source='relay',
-                    raw_packet_hex=measurement.raw_hex,
-                )
-                db.session.add(md)
-                apply_measurement_to_session(active_session, measurement.value)
-
-        db.session.commit()
-        # 修改时间：2026-06-01  修改原因：中转数据入库后通知所有绑定用户看板，改为事件驱动实时推送
+        # 修改时间：2026-07-08  修改原因：远程中转运行中只写 Redis live cache，保存报告时才入库；仍通知看板刷新实时数据。
         affected_user_ids = [
             b.user_id for b in DeviceBinding.query.filter_by(device_id=device.id, is_deleted=False).all()
         ]
         notify_dashboard_users(affected_user_ids)
-        return True, 'ingested', record
+        return True, 'cached', None
 
 
 def _validate_timestamp(timestamp: str, tolerance_sec: int = 120):

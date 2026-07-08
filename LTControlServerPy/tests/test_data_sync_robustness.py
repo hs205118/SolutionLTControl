@@ -8,7 +8,7 @@
 
 from tests.conftest import register_and_login
 from extensions import db
-from models.data import DataCollectionRecord
+from models.data import DataCollectionRecord, DataInspectionRecord
 
 
 def _auth_header(token: str) -> dict:
@@ -112,6 +112,68 @@ class TestDataSyncRobustness:
         data = response.get_json() or {}
         assert response.status_code == 413
         assert data.get('Code') == 'PHOTO_TOO_LARGE'
+
+    def test_unsaved_inspection_upload_is_cached_not_persisted(self, client, app):
+        with app.app_context():
+            user_code, token = register_and_login(client)
+
+        response = client.post(
+            '/api/dataSync/inspection/upload',
+            json={
+                'Records': [{
+                    'UId': 'inspection-draft-cache',
+                    'Version': 1,
+                    'DataStatus': 0,
+                    'InspectionName': 'Draft Inspection',
+                    'Points': [{
+                        'UId': 'inspection-draft-point',
+                        'PointName': 'Point A',
+                        'Packets': [{
+                            'UId': 'inspection-draft-packet',
+                            'Value': 12.3,
+                            'ShowName': 'Draft Packet',
+                        }],
+                    }],
+                }],
+            },
+            headers=_auth_header(token),
+        )
+        data = response.get_json() or {}
+        assert response.status_code == 200
+        assert data['CachedCount'] == 1
+        assert data['NewCount'] == 0
+        with app.app_context():
+            assert DataInspectionRecord.query.filter_by(
+                uid='inspection-draft-cache',
+                user_code=user_code,
+            ).first() is None
+
+        saved = client.post(
+            '/api/dataSync/inspection/upload',
+            json={
+                'Records': [{
+                    'UId': 'inspection-draft-cache',
+                    'Version': 2,
+                    'DataStatus': 1,
+                    'InspectionName': 'Saved Inspection',
+                    'Points': [{
+                        'UId': 'inspection-draft-point',
+                        'PointName': 'Point A',
+                    }],
+                }],
+            },
+            headers=_auth_header(token),
+        )
+        saved_data = saved.get_json() or {}
+        assert saved.status_code == 200
+        assert saved_data['NewCount'] == 1
+        with app.app_context():
+            row = DataInspectionRecord.query.filter_by(
+                uid='inspection-draft-cache',
+                user_code=user_code,
+            ).first()
+            assert row is not None
+            assert row.data_status == 1
 
     def test_upload_is_idempotent_and_higher_version_updates(self, client, app):
         with app.app_context():

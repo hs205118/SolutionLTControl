@@ -2433,6 +2433,12 @@ def _build_monitor_payload(user_id: int, is_admin: bool) -> dict:
         live_session = get_live_session(device.id)
         live_latest = latest_live_packet(live_session) if live_session else None
         live_payload = serialize_live_session(live_session) if live_session else None
+        open_session = get_open_session(device.id)
+        if live_payload and open_session and open_session.uid == live_session.get('ReportId'):
+            live_payload['SessionId'] = open_session.id
+            live_payload['Status'] = open_session.status
+            live_payload['PausedAt'] = open_session.paused_at.isoformat() if open_session.paused_at else live_payload.get('PausedAt')
+            live_payload['EndedAt'] = open_session.ended_at.isoformat() if open_session.ended_at else live_payload.get('EndedAt')
         if live_session:
             show_value = (live_latest or {}).get('ShowValue') if live_latest else show_value
             live_time = _parse_monitor_live_time(
@@ -2465,7 +2471,7 @@ def _build_monitor_payload(user_id: int, is_admin: bool) -> dict:
             'isOwner': bool(binding.is_owner),
             'canMeasure': bool(binding.can_measure),
             'activation': activation,
-            'activeMeasurement': live_payload or serialize_session(get_open_session(device.id)),
+            'activeMeasurement': live_payload or serialize_session(open_session),
         })
 
     payload = {
@@ -2691,6 +2697,37 @@ def api_admin_monitor_session_detail(session_id):
     device, _binding = _admin_device_access(session.device_id)
     if not device:
         return jsonify(flag=False, msg='无权限'), 403
+    live_session = get_live_session(device.id)
+    if live_session and live_session.get('ReportId') == session.uid:
+        detail = serialize_live_session(live_session)
+        return jsonify(flag=True, **{
+            'report': {
+                'SessionId': session.id,
+                'SessionUid': session.uid,
+                'IsLive': True,
+                'DeviceId': device.id,
+                'UserId': session.user_id,
+                'SourceType': session.source_type,
+                'ReportName': session.report_name or detail.get('ReportName') or '',
+                'Status': session.status,
+                'StartedAt': detail.get('StartedAt'),
+                'PausedAt': session.paused_at.isoformat() if session.paused_at else detail.get('PausedAt'),
+                'EndedAt': session.ended_at.isoformat() if session.ended_at else detail.get('EndedAt'),
+                'SavedAt': None,
+                'PacketCount': detail.get('PacketCount') or 0,
+                'MinValue': detail.get('MinValue'),
+                'MaxValue': detail.get('MaxValue'),
+                'AvgValue': detail.get('AvgValue'),
+                'DecimalPlaces': detail.get('DecimalPlaces') or 0,
+                'DeviceName': device.name,
+                'HardwareId': device.hardware_id or '',
+            },
+            'data': detail.get('Data') or [],
+            'chartPoints': detail.get('ChartPoints') or [],
+            'total': detail.get('PacketCount') or 0,
+            'deviceName': device.name,
+            'hardwareId': device.hardware_id or '',
+        })
     detail = build_session_detail(session)
     return jsonify(flag=True, **{
         'report': detail['Report'],
