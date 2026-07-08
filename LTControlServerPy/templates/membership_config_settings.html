@@ -1,0 +1,39 @@
+{% extends "dashboard.html" %}
+{% block page_title %}<span data-zh="配置设置" data-en="Config Settings">配置设置</span>{% endblock %}
+{% block content %}
+<div class="card" style="max-width:700px;">
+    <div class="card-body">
+        <h6 data-zh="设备激活设置" data-en="Device Activation Settings">设备激活设置</h6>
+        <p class="text-muted small" data-zh="选择设备激活时是否必须输入卡密。不启用时，用户仍需在设备上点击激活，系统按规则赠送一年时长。" data-en="Choose whether a card key is required when activating a device. When disabled, users still need to click Activate on the device and the system grants one year according to the renewal rule.">选择设备激活时是否必须输入卡密。不启用时，用户仍需在设备上点击激活，系统按规则赠送一年时长。</p>
+        <div class="mb-3">
+            <label class="form-label" data-zh="激活码方式" data-en="Activation Code Mode">激活码方式</label>
+            <select id="activationCodeEnabled" class="form-select">
+                <option value="false" data-zh="不启用激活码" data-en="Do not require activation code">不启用激活码</option>
+                <option value="true" data-zh="启用激活码" data-en="Require activation code">启用激活码</option>
+            </select>
+        </div>
+        <button class="btn btn-primary" onclick="saveActivationSettings()" data-zh="保存激活设置" data-en="Save Activation Settings">保存激活设置</button>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+fetch('/api/admin/membership/config-settings/activation').then(r=>r.json()).then(d=>{
+    if (d.flag && d.data) {
+        document.getElementById('activationCodeEnabled').value =
+            d.data.activation_code_enabled ? 'true' : 'false';
+    }
+});
+
+function saveActivationSettings() {
+    var body = {
+        activation_code_enabled: document.getElementById('activationCodeEnabled').value === 'true',
+    };
+    fetch('/api/admin/membership/config-settings/activation', {
+        method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
+    }).then(r=>r.json()).then(d=>{
+        alert(d.msg);
+    });
+}
+</script>
+{% endblock %}

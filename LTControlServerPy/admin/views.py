@@ -1829,6 +1829,7 @@ def api_test_smtp():
         return jsonify(flag=False, msg=f'发送失败: {str(e)}')
 
 
+@admin_bp.route('/api/admin/membership/config-settings/activation', methods=['GET'])
 @admin_bp.route('/api/admin/system_settings/activation', methods=['GET'])
 @login_required
 def api_get_activation_settings():
@@ -1839,6 +1840,7 @@ def api_get_activation_settings():
     })
 
 
+@admin_bp.route('/api/admin/membership/config-settings/activation', methods=['POST'])
 @admin_bp.route('/api/admin/system_settings/activation', methods=['POST'])
 @login_required
 def api_save_activation_settings():
@@ -3756,6 +3758,15 @@ def membership_card_keys():
         flash('Access denied', 'danger')
         return redirect(url_for('admin.dashboard'))
     return render_template('membership_card_keys.html')
+
+
+@admin_bp.route('/membership/config-settings')
+@login_required
+def membership_config_settings():
+    if not current_user.is_admin:
+        flash('Access denied', 'danger')
+        return redirect(url_for('admin.dashboard'))
+    return render_template('membership_config_settings.html')
 
 
 @admin_bp.route('/api/admin/membership/card-categories', methods=['POST'])
