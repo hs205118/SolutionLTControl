@@ -151,3 +151,47 @@ class TestDataSyncRobustness:
             ).first()
             assert row.mt_name == 'new'
             assert row.version == 2
+
+    def test_deleted_records_upload_marks_multiple_records_in_one_request(self, client, app):
+        # 修改时间：2026-07-08  修改原因：删除同步上传改为批量事务提交，回归验证一次请求中的多条删除记录都能落库。
+        with app.app_context():
+            user_code, token = register_and_login(client)
+            db.session.add_all([
+                DataCollectionRecord(
+                    uid='delete-batch-a',
+                    user_code=user_code,
+                    data_status=1,
+                    sync_status=1,
+                    version=1,
+                ),
+                DataCollectionRecord(
+                    uid='delete-batch-b',
+                    user_code=user_code,
+                    data_status=1,
+                    sync_status=1,
+                    version=1,
+                ),
+            ])
+            db.session.commit()
+
+        response = client.post(
+            '/api/dataSync/deletedRecords/upload',
+            json={
+                'Records': [
+                    {'TableName': 'DataCollectionRecord', 'RecordUid': 'delete-batch-a'},
+                    {'TableName': 'DataCollectionRecord', 'RecordUid': 'delete-batch-b'},
+                ],
+            },
+            headers=_auth_header(token),
+        )
+        data = response.get_json() or {}
+        assert response.status_code == 200
+        assert data.get('Success') is True
+        assert data.get('ErrorCount') == 0
+
+        with app.app_context():
+            rows = DataCollectionRecord.query.filter(
+                DataCollectionRecord.uid.in_(('delete-batch-a', 'delete-batch-b'))
+            ).all()
+            assert len(rows) == 2
+            assert all(row.is_deleted for row in rows)

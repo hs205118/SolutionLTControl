@@ -1,3 +1,4 @@
+from extensions import db
 from models.data import (
     DataCollectionRecord,
     DataCollectionPacket,
@@ -20,6 +21,7 @@ from models.log import (
     CardActivationAttempt,
     LoginLog,
     PageView,
+    PaymentNotifyEvent,
     SyncLog,
     VerificationCode,
 )
@@ -32,6 +34,10 @@ from models.membership import (
 )
 from models.config import UserProfileConfig
 from models.user import UserRole
+
+
+class AccountDeletionInvariantError(RuntimeError):
+    """Raised when account deletion leaves scoped data behind."""
 
 
 def move_user_scoped_string_data(from_user_code: str, to_user_code: str, now):
@@ -67,6 +73,149 @@ def move_user_scoped_string_data(from_user_code: str, to_user_code: str, now):
     )
 
 
+def _count_residuals(label, query, residuals):
+    count = query.count()
+    if count:
+        residuals[label] = count
+
+
+def _assert_user_account_data_cleared(scope):
+    """Verify user scoped data is gone before the user row itself is deleted."""
+    user_id = scope['user_id']
+    user_code = scope['user_code']
+    user_email = scope['user_email']
+    owned_device_ids = scope['owned_device_ids']
+    owned_business_ids = scope['owned_business_ids']
+    user_session_ids = scope['user_session_ids']
+    user_order_nos = scope['user_order_nos']
+
+    residuals = {}
+    for label, model in (
+        ('采集记录', DataCollectionRecord),
+        ('采集数据包', DataCollectionPacket),
+        ('原始采集记录', RawDataCollectionRecord),
+        ('原始采集数据包', RawDataCollectionPacket),
+        ('巡检记录', DataInspectionRecord),
+        ('巡检点位', DataInspectionPoint),
+        ('巡检数据包', DataInspectionPacket),
+    ):
+        _count_residuals(label, model.query.filter_by(user_code=user_code), residuals)
+
+    _count_residuals('同步日志', SyncLog.query.filter_by(user_name=user_code), residuals)
+    _count_residuals(
+        '登录日志',
+        LoginLog.query.filter((LoginLog.user_id == str(user_id)) | (LoginLog.login_name == user_code)),
+        residuals,
+    )
+    _count_residuals(
+        '访问日志',
+        PageView.query.filter((PageView.user_id == str(user_id)) | (PageView.login_name == user_code)),
+        residuals,
+    )
+    if user_email:
+        _count_residuals('邮箱验证码', VerificationCode.query.filter_by(email=user_email), residuals)
+
+    _count_residuals('卡密激活尝试', CardActivationAttempt.query.filter_by(user_id=user_id), residuals)
+    _count_residuals('用户会员状态', UserMembership.query.filter_by(user_id=user_id), residuals)
+    _count_residuals('个人中心配置', UserProfileConfig.query.filter_by(user_id=user_id), residuals)
+    _count_residuals(
+        '会员激活记录',
+        MembershipRecord.query.filter(
+            (MembershipRecord.user_id == user_id)
+            | (MembershipRecord.operator_id == user_id)
+            | (MembershipRecord.device_id.in_(owned_device_ids))
+        ),
+        residuals,
+    )
+    _count_residuals('订单记录', BillingOrder.query.filter_by(user_id=user_id), residuals)
+    _count_residuals('激活码占用', ActivationCode.query.filter_by(used_by_user_id=user_id), residuals)
+    _count_residuals(
+        '激活卡占用',
+        ActivationCard.query.filter(
+            (ActivationCard.used_by_user_id == user_id)
+            | (ActivationCard.disabled_by_user_id == user_id)
+            | (ActivationCard.used_by_device_id.in_(owned_device_ids))
+        ),
+        residuals,
+    )
+    if user_order_nos:
+        _count_residuals(
+            '支付回调事件',
+            PaymentNotifyEvent.query.filter(PaymentNotifyEvent.order_no.in_(user_order_nos)),
+            residuals,
+        )
+
+    _count_residuals('测量会话', MonitorMeasurementSession.query.filter_by(user_id=user_id), residuals)
+    if user_session_ids:
+        _count_residuals(
+            '会话测量数据',
+            MeasurementData.query.filter(MeasurementData.session_id.in_(user_session_ids)),
+            residuals,
+        )
+        _count_residuals(
+            '会话中转上报',
+            RelayIngressRecord.query.filter(RelayIngressRecord.session_id.in_(user_session_ids)),
+            residuals,
+        )
+    if owned_device_ids:
+        _count_residuals('名下设备', Device.query.filter(Device.id.in_(owned_device_ids)), residuals)
+        _count_residuals(
+            '设备流元数据',
+            DeviceStreamMeta.query.filter(DeviceStreamMeta.device_id.in_(owned_device_ids)),
+            residuals,
+        )
+        _count_residuals(
+            '设备会员状态',
+            DeviceMembership.query.filter(DeviceMembership.device_id.in_(owned_device_ids)),
+            residuals,
+        )
+        _count_residuals(
+            '设备绑定',
+            DeviceBinding.query.filter(
+                (DeviceBinding.user_id == user_id) | (DeviceBinding.device_id.in_(owned_device_ids))
+            ),
+            residuals,
+        )
+        _count_residuals(
+            '设备共享邀请',
+            DeviceShareInvitation.query.filter(
+                (DeviceShareInvitation.device_id.in_(owned_device_ids))
+                | (DeviceShareInvitation.from_user_id == user_id)
+                | (DeviceShareInvitation.to_user_id == user_id)
+            ),
+            residuals,
+        )
+        _count_residuals(
+            '设备中转上报',
+            RelayIngressRecord.query.filter(RelayIngressRecord.device_id.in_(owned_device_ids)),
+            residuals,
+        )
+        _count_residuals(
+            '设备测量数据',
+            MeasurementData.query.filter(
+                (MeasurementData.device_id.in_(owned_device_ids))
+                | (MeasurementData.business_device_id.in_(owned_business_ids))
+            ),
+            residuals,
+        )
+    else:
+        _count_residuals(
+            '设备共享邀请',
+            DeviceShareInvitation.query.filter(
+                (DeviceShareInvitation.from_user_id == user_id)
+                | (DeviceShareInvitation.to_user_id == user_id)
+            ),
+            residuals,
+        )
+        _count_residuals('设备绑定', DeviceBinding.query.filter_by(user_id=user_id), residuals)
+
+    _count_residuals('用户角色', UserRole.query.filter_by(user_id=user_id), residuals)
+
+    if residuals:
+        detail = ', '.join(f'{label}:{count}' for label, count in sorted(residuals.items()))
+        raise AccountDeletionInvariantError(f'账号数据未完全清理，已回滚注销操作。残留: {detail}')
+
+
 def hard_delete_user_account(user):
     """Permanently delete a user and data owned by that account."""
     user_code = user.login_name
@@ -79,12 +228,33 @@ def hard_delete_user_account(user):
         .filter_by(user_id=user_id, is_owner=True)
         .all()
     ]
+    owned_business_ids = [
+        row[0]
+        for row in Device.query.with_entities(Device.business_device_id)
+        .filter(Device.id.in_(owned_device_ids))
+        .all()
+    ]
     user_session_ids = [
         row[0]
         for row in MonitorMeasurementSession.query.with_entities(MonitorMeasurementSession.id)
         .filter_by(user_id=user_id)
         .all()
     ]
+    user_order_nos = [
+        row[0]
+        for row in BillingOrder.query.with_entities(BillingOrder.order_no)
+        .filter_by(user_id=user_id)
+        .all()
+    ]
+    deletion_scope = {
+        'user_id': user_id,
+        'user_code': user_code,
+        'user_email': user_email,
+        'owned_device_ids': owned_device_ids,
+        'owned_business_ids': owned_business_ids,
+        'user_session_ids': user_session_ids,
+        'user_order_nos': user_order_nos,
+    }
 
     collection_record_uids = [
         row[0]
@@ -157,6 +327,11 @@ def hard_delete_user_account(user):
     ).delete(synchronize_session=False)
 
     BillingOrder.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+    if user_order_nos:
+        # 修改时间：2026-07-08  修改原因：账号注销事务中同步清理该账号订单对应的支付回调事件，避免订单已删但回调审计数据残留。
+        PaymentNotifyEvent.query.filter(PaymentNotifyEvent.order_no.in_(user_order_nos)).delete(
+            synchronize_session=False
+        )
     ActivationCode.query.filter_by(used_by_user_id=user_id).update(
         {'is_used': False, 'used_by_user_id': None, 'used_at': None},
         synchronize_session=False,
@@ -186,12 +361,6 @@ def hard_delete_user_account(user):
     )
 
     if owned_device_ids:
-        owned_business_ids = [
-            row[0]
-            for row in Device.query.with_entities(Device.business_device_id)
-            .filter(Device.id.in_(owned_device_ids))
-            .all()
-        ]
         MeasurementData.query.filter(
             (MeasurementData.device_id.in_(owned_device_ids))
             | (MeasurementData.business_device_id.in_(owned_business_ids))
@@ -227,3 +396,7 @@ def hard_delete_user_account(user):
 
     DeviceBinding.query.filter_by(user_id=user_id).delete(synchronize_session=False)
     UserRole.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+    # 修改时间：2026-07-08  修改原因：注销账号必须在同一事务内先确认账号作用域数据已清空，再允许上层删除 users 记录并提交。
+    db.session.flush()
+    _assert_user_account_data_cleared(deletion_scope)
+    return deletion_scope
