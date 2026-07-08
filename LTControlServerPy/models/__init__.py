@@ -30,6 +30,7 @@ from .membership import (
     MembershipPlan,
     ActivationCardCategory,
     ActivationCard,
+    ActivationCardUsage,
     MembershipRecord,
     UserMembership,
     DeviceMembership,

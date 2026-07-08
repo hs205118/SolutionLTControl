@@ -14,6 +14,8 @@ import io
 import uuid
 from datetime import datetime, timezone
 
+from extensions import db
+from models.config import SystemConfig
 from tests.conftest import (
     build_frame, make_relay_body, register_and_login,
     activate_device, start_measurement,
@@ -50,6 +52,7 @@ def _generate_card_code(client, category_id: int) -> str:
     r = client.post('/api/admin/membership/cards/generate', json={
         'category_id': category_id,
         'count': 1,
+        'generation_note': 'pytest generated card',
     })
     data = r.get_json() or {}
     assert data.get('flag'), data
@@ -64,6 +67,32 @@ def _activate_card(client, token: str, card_code: str):
     r = client.post('/api/membership/activateCard', json={'CardCode': card_code}, headers=_auth_header(token))
     data = r.get_json() or {}
     assert r.status_code == 200 and data.get('Success'), data
+
+
+def _enable_activation_code(app, enabled=True):
+    with app.app_context():
+        row = SystemConfig.query.filter_by(
+            category='activation_settings',
+            key='activation_code_enabled',
+        ).first()
+        if not row:
+            row = SystemConfig(
+                category='activation_settings',
+                key='activation_code_enabled',
+                description='pytest activation switch',
+            )
+            db.session.add(row)
+        row.value = 'true' if enabled else 'false'
+        db.session.commit()
+
+
+def _activate_device_with_card(client, token: str, business_device_id: str, card_code: str):
+    r = client.post(
+        '/api/monitorBoard/activate',
+        json={'BusinessDeviceId': business_device_id, 'CardCode': card_code},
+        headers=_auth_header(token),
+    )
+    return r, r.get_json() or {}
 
 
 class TestMembershipSyncWorkflow:
@@ -160,9 +189,9 @@ class TestMembershipSyncWorkflow:
             price_yuan=199.00,
         )
         card_code = _generate_card_code(client, category_id)
-        assert '-1Y-' in card_code
+        assert '-Y-1-' in card_code
 
-        tampered = card_code.replace('-1Y-', '-2Y-', 1)
+        tampered = card_code.replace('-Y-1-', '-Y-2-', 1)
         r = client.post('/api/membership/activateCard', json={'CardCode': tampered}, headers=_auth_header(token))
         data = r.get_json() or {}
         assert r.status_code == 400
@@ -207,7 +236,11 @@ class TestMembershipSyncWorkflow:
         d_disable = r_disable.get_json() or {}
         assert d_disable.get('flag'), d_disable
 
-        r_generate = client.post('/api/admin/membership/cards/generate', json={'category_id': category_id, 'count': 1})
+        r_generate = client.post('/api/admin/membership/cards/generate', json={
+            'category_id': category_id,
+            'count': 1,
+            'generation_note': 'pytest disabled category',
+        })
         d_generate = r_generate.get_json() or {}
         assert not d_generate.get('flag')
         assert d_generate.get('msg') == 'Category is disabled'
@@ -223,6 +256,7 @@ class TestMembershipSyncWorkflow:
         r_generate = client.post('/api/admin/membership/cards/generate', json={
             'category_id': category_id,
             'count': 1,
+            'generation_note': 'pytest record card',
         })
         gen_data = r_generate.get_json() or {}
         assert gen_data.get('flag'), gen_data
@@ -262,6 +296,71 @@ class TestMembershipSyncWorkflow:
         assert used_card['is_used'] is True
         assert used_card['used_by']
         assert used_card['used_at']
+
+    def test_multi_device_card_consumes_quota_and_shows_usage_detail(self, client, app):
+        _enable_activation_code(app, True)
+        try:
+            with app.app_context():
+                _, token = register_and_login(client)
+
+            _admin_login(client)
+            category_id = _create_card_category(
+                client,
+                name='两设备额度卡',
+                duration_value=7,
+                duration_unit='day',
+                duration_days=7,
+            )
+            r_generate = client.post('/api/admin/membership/cards/generate', json={
+                'category_id': category_id,
+                'count': 2,
+                'generation_note': 'pytest quota card',
+            })
+            gen_data = r_generate.get_json() or {}
+            assert gen_data.get('flag'), gen_data
+            assert gen_data['activation_limit'] == 2
+            assert gen_data['card_code'].startswith('LTMC-2-D-7-')
+            card_code = gen_data['card_code']
+
+            bids = []
+            for idx in range(3):
+                r_dev = client.post(
+                    '/api/deviceRegistry/createManualDevice',
+                    json={'Name': f'M-Quota-{idx}'},
+                    headers=_auth_header(token),
+                )
+                bids.append(r_dev.get_json()['Data']['BusinessDeviceId'])
+
+            r1, d1 = _activate_device_with_card(client, token, bids[0], card_code)
+            assert r1.status_code == 200 and d1.get('Success'), d1
+            r2, d2 = _activate_device_with_card(client, token, bids[1], card_code)
+            assert r2.status_code == 200 and d2.get('Success'), d2
+            r3, d3 = _activate_device_with_card(client, token, bids[2], card_code)
+            assert r3.status_code == 400
+            assert not d3.get('Success')
+            assert '数量已用完' in d3.get('Message', '')
+
+            r_cards = client.get('/api/admin/membership/cards/search', query_string={
+                'query': card_code,
+                'page': 1,
+                'per_page': 20,
+            })
+            cards_data = r_cards.get_json() or {}
+            assert cards_data.get('flag'), cards_data
+            card_row = cards_data['data'][0]
+            assert card_row['activation_limit'] == 2
+            assert card_row['used_count'] == 2
+            assert card_row['remaining_count'] == 0
+            assert card_row['status'] == 'used_up'
+            assert card_row['generation_note'] == 'pytest quota card'
+            assert card_row['card_code'] == card_code
+
+            r_detail = client.get(f"/api/admin/membership/cards/{card_row['id']}/detail")
+            detail = r_detail.get_json() or {}
+            assert detail.get('flag'), detail
+            assert len(detail['data']['usages']) == 2
+        finally:
+            _enable_activation_code(app, False)
 
     def test_activated_user_can_sync_manual_data(self, client, app):
         with app.app_context():

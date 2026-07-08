@@ -111,6 +111,11 @@ class ActivationCard(BaseModel):
     duration_unit_snapshot = db.Column(db.String(10), nullable=True)
     duration_days_snapshot = db.Column(db.Integer, nullable=True)
     price_yuan_snapshot = db.Column(db.Numeric(10, 2), nullable=True)
+    # 修改时间：2026-07-08  修改原因：卡密改为“单码多设备额度”，保存生成备注、管理员备注和加密明文便于后台查看
+    activation_limit = db.Column(db.Integer, nullable=False, default=1)
+    generation_note = db.Column(db.String(500), nullable=True)
+    admin_note = db.Column(db.String(500), nullable=True)
+    plaintext_code_encrypted = db.Column(db.Text, nullable=True)
     is_used = db.Column(db.Boolean, default=False, nullable=False)
     is_disabled = db.Column(db.Boolean, default=False, nullable=False)
     disabled_at = db.Column(db.DateTime, nullable=True)
@@ -137,6 +142,39 @@ class ActivationCard(BaseModel):
         if self.category and self.category.duration_days:
             return int(self.category.duration_days)
         return 0
+
+    @property
+    def activation_limit_effective(self) -> int:
+        try:
+            value = int(self.activation_limit or 0)
+        except (TypeError, ValueError):
+            value = 0
+        return max(1, value)
+
+
+class ActivationCardUsage(BaseModel):
+    """单个多设备额度卡密的设备/用户消费明细。"""
+    __tablename__ = 'activation_card_usages'
+    __table_args__ = (
+        db.Index('ix_activation_card_usages_card_deleted', 'card_id', 'is_deleted'),
+        db.Index('ix_activation_card_usages_device_deleted', 'device_id', 'is_deleted'),
+    )
+
+    card_id = db.Column(db.Integer, db.ForeignKey('activation_cards.id'), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    device_id = db.Column(db.Integer, db.ForeignKey('devices.id'), nullable=True, index=True)
+    membership_record_id = db.Column(
+        db.Integer, db.ForeignKey('membership_records.id'), nullable=True, index=True
+    )
+    activated_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    expire_before = db.Column(db.DateTime, nullable=True)
+    expire_after = db.Column(db.DateTime, nullable=True)
+    note = db.Column(db.String(500), nullable=True)
+
+    card = db.relationship('ActivationCard')
+    user = db.relationship('User', foreign_keys=[user_id])
+    device = db.relationship('Device', foreign_keys=[device_id])
+    membership_record = db.relationship('MembershipRecord', foreign_keys=[membership_record_id])
 
 
 class MembershipRecord(BaseModel):

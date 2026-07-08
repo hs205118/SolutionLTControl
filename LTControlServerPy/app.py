@@ -333,6 +333,59 @@ def _migrate_schema(app, strict=False):
                     _exec("ALTER TABLE activation_cards ADD COLUMN disabled_reason VARCHAR(255)")
                 if 'used_by_device_id' not in card_cols:
                     _exec("ALTER TABLE activation_cards ADD COLUMN used_by_device_id INTEGER")
+                if 'activation_limit' not in card_cols:
+                    _exec("ALTER TABLE activation_cards ADD COLUMN activation_limit INTEGER NOT NULL DEFAULT 1")
+                    card_cols.add('activation_limit')
+                if 'generation_note' not in card_cols:
+                    _exec("ALTER TABLE activation_cards ADD COLUMN generation_note VARCHAR(500)")
+                    card_cols.add('generation_note')
+                if 'admin_note' not in card_cols:
+                    _exec("ALTER TABLE activation_cards ADD COLUMN admin_note VARCHAR(500)")
+                    card_cols.add('admin_note')
+                if 'plaintext_code_encrypted' not in card_cols:
+                    _exec("ALTER TABLE activation_cards ADD COLUMN plaintext_code_encrypted TEXT")
+                    card_cols.add('plaintext_code_encrypted')
+
+            if 'activation_card_usages' not in table_names:
+                # db.create_all normally creates this table. This block keeps standalone schema migration robust.
+                if dialect == 'sqlite':
+                    _exec(
+                        "CREATE TABLE IF NOT EXISTS activation_card_usages ("
+                        "id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "
+                        "uid VARCHAR(64) NOT NULL, create_date_time DATETIME, "
+                        "update_date_time DATETIME, is_deleted BOOLEAN NOT NULL DEFAULT 0, "
+                        "card_id INTEGER NOT NULL, user_id INTEGER NOT NULL, device_id INTEGER, "
+                        "membership_record_id INTEGER, activated_at DATETIME NOT NULL, "
+                        "expire_before DATETIME, expire_after DATETIME, note VARCHAR(500))"
+                    )
+                    _exec("CREATE INDEX IF NOT EXISTS ix_activation_card_usages_card_id ON activation_card_usages(card_id)")
+                    _exec("CREATE INDEX IF NOT EXISTS ix_activation_card_usages_user_id ON activation_card_usages(user_id)")
+                    _exec("CREATE INDEX IF NOT EXISTS ix_activation_card_usages_device_id ON activation_card_usages(device_id)")
+                    _exec(
+                        "CREATE INDEX IF NOT EXISTS ix_activation_card_usages_card_deleted "
+                        "ON activation_card_usages(card_id, is_deleted)"
+                    )
+                    _exec(
+                        "CREATE INDEX IF NOT EXISTS ix_activation_card_usages_device_deleted "
+                        "ON activation_card_usages(device_id, is_deleted)"
+                    )
+                else:
+                    _exec(
+                        "CREATE TABLE IF NOT EXISTS activation_card_usages ("
+                        "id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, "
+                        "uid VARCHAR(64) NOT NULL, create_date_time DATETIME, "
+                        "update_date_time DATETIME, is_deleted TINYINT(1) NOT NULL DEFAULT 0, "
+                        "card_id INT NOT NULL, user_id INT NOT NULL, device_id INT, "
+                        "membership_record_id INT, activated_at DATETIME NOT NULL, "
+                        "expire_before DATETIME, expire_after DATETIME, note VARCHAR(500), "
+                        "KEY ix_activation_card_usages_uid (uid), "
+                        "KEY ix_activation_card_usages_card_id (card_id), "
+                        "KEY ix_activation_card_usages_user_id (user_id), "
+                        "KEY ix_activation_card_usages_device_id (device_id), "
+                        "KEY ix_activation_card_usages_card_deleted (card_id, is_deleted), "
+                        "KEY ix_activation_card_usages_device_deleted (device_id, is_deleted))"
+                    )
+                table_names.add('activation_card_usages')
 
             membership_record_cols = _get_cols('membership_records')
             if 'membership_records' in table_names:
@@ -433,6 +486,10 @@ def _migrate_schema(app, strict=False):
                     "UPDATE activation_cards "
                     "SET duration_days_snapshot = COALESCE(duration_days_snapshot, "
                     "(SELECT c.duration_days FROM activation_card_categories c WHERE c.id = activation_cards.category_id))"
+                )
+                _exec(
+                    "UPDATE activation_cards "
+                    "SET activation_limit = COALESCE(activation_limit, 1)"
                 )
 
             conn.commit()

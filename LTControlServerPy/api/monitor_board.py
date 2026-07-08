@@ -28,6 +28,7 @@ from gateway_ingest.parser import parse_payload_hex
 from membership.service import (
     FREE_ACTIVATION_DAYS,
     can_apply_free_activation,
+    consume_activation_card_for_device,
     extend_device_membership,
     get_device_membership,
     is_activation_code_enabled,
@@ -42,7 +43,7 @@ from monitor_board_cleanup import (
     unbind_monitor_device_binding,
 )
 from models.device import Device, DeviceBinding, DeviceShareInvitation, DeviceStreamMeta, RelayIngressRecord
-from models.membership import ActivationCard, MembershipRecord
+from models.membership import MembershipRecord
 from models.measurement import MeasurementData, MonitorMeasurementSession
 from models.user import User
 from utils import jwt_required
@@ -807,21 +808,13 @@ def activate():
     if is_activation_code_enabled():
         if not card_code:
             return jsonify(Success=False, Message='请输入激活码'), 400
-        card = ActivationCard.query.filter_by(code_hash=ActivationCard.hash_code(card_code), is_deleted=False).first()
-        if not card:
-            return jsonify(Success=False, Message='激活码无效'), 400
-        if card.is_used:
-            return jsonify(Success=False, Message='该激活码已被使用'), 400
-        if getattr(card, 'is_disabled', False):
-            return jsonify(Success=False, Message='该激活码已被禁用'), 400
-        duration_days = int(card.duration_days_effective or 0)
-        if duration_days <= 0:
-            return jsonify(Success=False, Message='激活码时长无效'), 400
-        card.is_used = True
-        card.used_by_user_id = g.jwt_user_id
-        card.used_by_device_id = device.id
-        card.used_at = datetime.now(timezone.utc)
-        extend_device_membership(device.id, g.jwt_user_id, duration_days, 'card', ref_card_id=card.id)
+        _card, _membership, _record, consume_err = consume_activation_card_for_device(
+            card_code=card_code,
+            user_id=g.jwt_user_id,
+            device_id=device.id,
+        )
+        if consume_err:
+            return jsonify(Success=False, Message=consume_err), 400
     else:
         if card_code:
             return jsonify(Success=False, Message='当前未启用激活码，不需要输入激活码'), 400

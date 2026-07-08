@@ -9,7 +9,12 @@ from sqlalchemy.orm import selectinload
 from extensions import db
 from models.config import SystemConfig
 from models.device import Device, DeviceBinding
-from models.membership import ActivationCard, DeviceMembership, MembershipRecord
+from models.membership import (
+    ActivationCard,
+    ActivationCardUsage,
+    DeviceMembership,
+    MembershipRecord,
+)
 
 
 FREE_ACTIVATION_DAYS = 365
@@ -181,6 +186,87 @@ def extend_device_membership(
     db.session.add(record)
     db.session.flush()
     return membership, record
+
+
+def activation_card_usage_count(card_id: int) -> int:
+    return ActivationCardUsage.query.filter_by(
+        card_id=card_id,
+        is_deleted=False,
+    ).count()
+
+
+def consume_activation_card_for_device(
+    *,
+    card_code: str,
+    user_id: int,
+    device_id: int,
+    note: str = None,
+):
+    """Consume one activation quota from a card and activate one concrete device."""
+    normalized_code = (card_code or '').strip().upper()
+    if not normalized_code:
+        return None, None, None, '请输入激活码'
+
+    card = (
+        ActivationCard.query.filter_by(
+            code_hash=ActivationCard.hash_code(normalized_code),
+            is_deleted=False,
+        )
+        .with_for_update()
+        .first()
+    )
+    if not card:
+        return None, None, None, '激活码无效'
+    if getattr(card, 'is_disabled', False):
+        return card, None, None, '该激活码已被禁用'
+
+    duration_days = int(card.duration_days_effective or 0)
+    if duration_days <= 0:
+        return card, None, None, '激活码时长无效'
+
+    existing = ActivationCardUsage.query.filter_by(
+        card_id=card.id,
+        device_id=device_id,
+        is_deleted=False,
+    ).first()
+    if existing:
+        return card, None, None, '该设备已使用过该激活码'
+
+    used_count = activation_card_usage_count(card.id)
+    limit = card.activation_limit_effective
+    if used_count >= limit:
+        card.is_used = True
+        return card, None, None, '该激活码可激活设备数量已用完'
+
+    membership, record = extend_device_membership(
+        device_id=device_id,
+        user_id=user_id,
+        duration_days=duration_days,
+        activation_type='card',
+        ref_card_id=card.id,
+        note=note or f'Card category: {card.card_name_snapshot or (card.category.name if card.category else "")}',
+    )
+
+    now = _utc_now()
+    usage = ActivationCardUsage(
+        card_id=card.id,
+        user_id=user_id,
+        device_id=device_id,
+        membership_record_id=record.id,
+        activated_at=now,
+        expire_before=record.start_date,
+        expire_after=record.end_date,
+        note=note,
+    )
+    db.session.add(usage)
+
+    next_count = used_count + 1
+    card.is_used = next_count >= limit
+    card.used_by_user_id = user_id
+    card.used_by_device_id = device_id
+    card.used_at = now
+    card.update_date_time = now
+    return card, membership, record, None
 
 
 def can_apply_free_activation(membership: Optional[DeviceMembership]):
