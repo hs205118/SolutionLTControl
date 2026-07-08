@@ -186,6 +186,27 @@ class TestMonitorBoardRefresh:
         assert 'serverTime' in data['data']
 
 
+class TestAdminMenuSettings:
+    """Admin sidebar and settings pages."""
+
+    def test_activation_settings_moved_to_membership_config(self, client):
+        _admin_login(client)
+
+        r = client.get('/membership/config-settings')
+        assert r.status_code == 200
+        body = r.data.decode('utf-8')
+        assert '配置设置' in body
+        assert '设备激活设置' in body
+        assert '/membership/config-settings' in body
+        assert '/api/admin/membership/config-settings/activation' in body
+
+        r = client.get('/system_settings')
+        assert r.status_code == 200
+        body = r.data.decode('utf-8')
+        assert 'SMTP邮箱服务器配置' in body
+        assert '设备激活设置' not in body
+
+
 class TestDashboardStreams:
     """GET /api/dashboard/streams  – requires auth"""
 
