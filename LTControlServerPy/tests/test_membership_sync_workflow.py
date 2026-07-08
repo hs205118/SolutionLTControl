@@ -297,7 +297,7 @@ class TestMembershipSyncWorkflow:
         assert used_card['used_by']
         assert used_card['used_at']
 
-    def test_multi_device_card_consumes_quota_and_shows_usage_detail(self, client, app):
+    def test_card_quota_allows_same_device_multiple_usage_and_shows_detail(self, client, app):
         _enable_activation_code(app, True)
         try:
             with app.app_context():
@@ -333,9 +333,9 @@ class TestMembershipSyncWorkflow:
 
             r1, d1 = _activate_device_with_card(client, token, bids[0], card_code)
             assert r1.status_code == 200 and d1.get('Success'), d1
-            r2, d2 = _activate_device_with_card(client, token, bids[1], card_code)
+            r2, d2 = _activate_device_with_card(client, token, bids[0], card_code)
             assert r2.status_code == 200 and d2.get('Success'), d2
-            r3, d3 = _activate_device_with_card(client, token, bids[2], card_code)
+            r3, d3 = _activate_device_with_card(client, token, bids[1], card_code)
             assert r3.status_code == 400
             assert not d3.get('Success')
             assert '数量已用完' in d3.get('Message', '')
@@ -355,10 +355,36 @@ class TestMembershipSyncWorkflow:
             assert card_row['generation_note'] == 'pytest quota card'
             assert card_row['card_code'] == card_code
 
+            r_note_search = client.get('/api/admin/membership/cards/search', query_string={
+                'query': 'quota card',
+                'page': 1,
+                'per_page': 20,
+            })
+            note_search_data = r_note_search.get_json() or {}
+            assert note_search_data.get('flag'), note_search_data
+            assert any(row['generation_note'] == 'pytest quota card' for row in note_search_data['data'])
+
+            r_update = client.post(f"/api/admin/membership/cards/{card_row['id']}", json={
+                'activation_limit': 2,
+                'admin_note': 'pytest admin note',
+            })
+            update_data = r_update.get_json() or {}
+            assert update_data.get('flag'), update_data
+
+            r_admin_note_search = client.get('/api/admin/membership/cards/search', query_string={
+                'query': 'admin note',
+                'page': 1,
+                'per_page': 20,
+            })
+            admin_note_search_data = r_admin_note_search.get_json() or {}
+            assert admin_note_search_data.get('flag'), admin_note_search_data
+            assert any(row['id'] == card_row['id'] for row in admin_note_search_data['data'])
+
             r_detail = client.get(f"/api/admin/membership/cards/{card_row['id']}/detail")
             detail = r_detail.get_json() or {}
             assert detail.get('flag'), detail
             assert len(detail['data']['usages']) == 2
+            assert [u['business_device_id'] for u in detail['data']['usages']].count(bids[0]) == 2
         finally:
             _enable_activation_code(app, False)
 

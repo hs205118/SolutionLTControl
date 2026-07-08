@@ -4035,7 +4035,7 @@ def api_cards_summary():
 @admin_bp.route('/api/admin/membership/cards/search', methods=['GET'])
 @login_required
 def api_cards_search():
-    # 修改时间：2026-05-31  修改原因：支持按卡密ID或卡密明文搜索，并在列表中执行单卡禁用
+    # 修改时间：2026-07-08  修改原因：卡密列表搜索支持生成备注和激活码备注
     if not current_user.is_admin:
         return jsonify(flag=False, msg='Access denied'), 403
 
@@ -4076,18 +4076,20 @@ def api_cards_search():
         query = query.filter_by(is_disabled=True)
 
     if query_text:
+        filters = [
+            ActivationCard.batch_tag.contains(query_text),
+            ActivationCard.generation_note.contains(query_text),
+            ActivationCard.admin_note.contains(query_text),
+            ActivationCardCategory.name.contains(query_text),
+        ]
         if query_text.isdigit():
-            query = query.filter(ActivationCard.id == int(query_text))
-        elif query_text.upper().startswith('LTMC-'):
-            query = query.filter(ActivationCard.code_hash == ActivationCard.hash_code(query_text))
-        else:
-            query = query.join(ActivationCardCategory, ActivationCard.category_id == ActivationCardCategory.id) \
-                .filter(
-                    db.or_(
-                        ActivationCard.batch_tag.contains(query_text),
-                        ActivationCardCategory.name.contains(query_text),
-                    )
-                )
+            filters.append(ActivationCard.id == int(query_text))
+        if query_text.upper().startswith('LTMC-'):
+            filters.append(ActivationCard.code_hash == ActivationCard.hash_code(query_text))
+        query = query.outerjoin(
+            ActivationCardCategory,
+            ActivationCard.category_id == ActivationCardCategory.id,
+        ).filter(db.or_(*filters))
 
     query = query.order_by(ActivationCard.id.desc())
     total = query.count()
@@ -4172,14 +4174,12 @@ def api_membership_records():
     user_id = request.args.get('user_id', type=int)
     user_keyword = (request.args.get('user_keyword') or '').strip()
     action_type = (request.args.get('action_type') or '').strip().lower()
-    payment_channel = (request.args.get('payment_channel') or '').strip().lower()
     start_date = (request.args.get('start_date') or '').strip()
     end_date = (request.args.get('end_date') or '').strip()
     page = request.args.get('page', 1, type=int)
     per_page = min(request.args.get('per_page', 20, type=int), 100)
 
-    # 修改时间：2026-05-31  修改原因：激活记录改为明细列表并支持多维过滤（账号/动作类型/支付渠道/时间）
-    from models.device import BillingOrder
+    # 修改时间：2026-07-08  修改原因：微信/支付宝功能下线后移除充值类型和充值渠道过滤
 
     query = MembershipRecord.query.filter_by(is_deleted=False)
     if user_id:
@@ -4194,13 +4194,8 @@ def api_membership_records():
             )
         )
 
-    if action_type in ('card', 'payment', 'admin_grant'):
+    if action_type in ('card', 'admin_grant', 'free_grant'):
         query = query.filter(MembershipRecord.activation_type == action_type)
-
-    if payment_channel in ('wechat', 'alipay'):
-        query = query.join(BillingOrder, MembershipRecord.ref_order_id == BillingOrder.id).filter(
-            BillingOrder.channel == payment_channel
-        )
 
     if start_date:
         try:
@@ -4222,17 +4217,14 @@ def api_membership_records():
 
     def _action_label(r):
         if r.activation_type == 'payment':
-            return '充值'
+            return '历史记录'
         if r.activation_type == 'card':
             return '卡密激活'
+        if r.activation_type == 'free_grant':
+            return '免费激活'
         if r.activation_type == 'admin_grant':
             return '管理员授予'
         return r.activation_type or '-'
-
-    def _channel_label(order):
-        if not order:
-            return '-'
-        return {'wechat': '微信充值', 'alipay': '支付宝充值'}.get(order.channel, order.channel)
 
     return jsonify(flag=True, total=total, page=page, per_page=per_page, data=[{
         'id': r.id,
@@ -4246,10 +4238,6 @@ def api_membership_records():
         'duration_days': r.duration_days,
         'expire_before': r.start_date.strftime('%Y-%m-%d %H:%M') if r.start_date else '-',
         'expire_after': r.end_date.strftime('%Y-%m-%d %H:%M') if r.end_date else '-',
-        'payment_channel': r.ref_order.channel if r.ref_order else None,
-        'payment_channel_label': _channel_label(r.ref_order),
-        'amount_yuan': (float(r.ref_order.amount_cent) / 100.0) if r.ref_order else None,
-        'order_no': r.ref_order.order_no if r.ref_order else None,
         'card_type': r.ref_card.card_name_snapshot if r.ref_card and r.ref_card.card_name_snapshot else (r.ref_card.category.name if r.ref_card and r.ref_card.category else None),
         'card_id': r.ref_card.id if r.ref_card else None,
         'action_time': r.create_date_time.strftime('%Y-%m-%d %H:%M:%S') if r.create_date_time else '',

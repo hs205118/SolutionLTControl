@@ -224,14 +224,6 @@ def consume_activation_card_for_device(
     if duration_days <= 0:
         return card, None, None, '激活码时长无效'
 
-    existing = ActivationCardUsage.query.filter_by(
-        card_id=card.id,
-        device_id=device_id,
-        is_deleted=False,
-    ).first()
-    if existing:
-        return card, None, None, '该设备已使用过该激活码'
-
     used_count = activation_card_usage_count(card.id)
     limit = card.activation_limit_effective
     if used_count >= limit:
