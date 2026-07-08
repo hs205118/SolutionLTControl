@@ -640,6 +640,58 @@ def history(device_id):
     start = request.args.get('start', '').strip()
     end = request.args.get('end', '').strip()
 
+    if not session_id:
+        live_session = get_live_session(device_id)
+        if live_session:
+            live_packets = list(live_session.get('Packets') or [])
+            start_dt = _parse_client_datetime(start, None) if start else None
+            end_dt = _parse_date_end(end) if end else None
+            filtered = []
+            for packet in live_packets:
+                packet_dt = _parse_client_datetime(packet.get('TimeIso'), None)
+                if start_dt and packet_dt and packet_dt < start_dt:
+                    continue
+                if end_dt and packet_dt and packet_dt > end_dt:
+                    continue
+                filtered.append(packet)
+
+            total = len(filtered)
+            if offset_arg is not None or limit_arg is not None:
+                offset = max(0, offset_arg or 0)
+                limit = min(max(1, limit_arg or per_page), 500)
+                page_packets = list(reversed(filtered))[offset:offset + limit]
+                pages = (total + limit - 1) // limit if limit else 1
+            else:
+                start_index = (page - 1) * per_page
+                page_packets = list(reversed(filtered))[start_index:start_index + per_page]
+                pages = (total + per_page - 1) // per_page if per_page else 1
+            items = [{
+                'Time': packet.get('Time') or '',
+                'TimeIso': packet.get('TimeIso') or '',
+                'Value': packet.get('Value'),
+                'ShowValue': packet.get('ShowValue'),
+                'DeviceCode': packet.get('DeviceCode'),
+                'UnitCode': packet.get('UnitCode'),
+            } for packet in page_packets]
+            chart_points = [{
+                'Time': packet.get('Time') or '',
+                'TimeIso': packet.get('TimeIso') or '',
+                'Value': packet.get('Value'),
+                'ShowValue': packet.get('ShowValue'),
+                'DeviceCode': packet.get('DeviceCode'),
+                'UnitCode': packet.get('UnitCode'),
+            } for packet in filtered]
+            return jsonify(
+                Success=True,
+                Data=items,
+                ChartPoints=chart_points,
+                Total=total,
+                Pages=pages,
+                DeviceName=device.name,
+                HardwareId=device.hardware_id or '',
+                IsLive=True,
+            )
+
     query = RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False, parse_ok=True)
     if session_id:
         session = MonitorMeasurementSession.query.filter_by(
@@ -1083,7 +1135,7 @@ def upload_local_relay_data():
         return jsonify(Success=False, Message='配置唯一标识不能为空'), 400
     if not isinstance(packets, list):
         return jsonify(Success=False, Message='Packets must be a list'), 400
-    if not report_name:
+    if not report_name and requested_status == 'saved':
         return jsonify(
             Success=True,
             Message='未提供报告名称，本次本地监听数据未保存',

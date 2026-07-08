@@ -16,6 +16,15 @@ def _auth_header(token: str) -> dict:
     return {'Authorization': f'Bearer {token}'}
 
 
+def _admin_login(client) -> None:
+    response = client.post(
+        '/login',
+        data={'login_name': 'admin', 'password': 'admin123'},
+        follow_redirects=False,
+    )
+    assert response.status_code in (302, 303)
+
+
 def _upsert_and_activate_local(client, token: str, hardware_id: str, name: str) -> dict:
     response = client.post(
         '/api/monitorBoard/upsertLocalRelay',
@@ -88,6 +97,57 @@ class TestMonitorBoardApi:
         assert running.status_code == 200
         assert running_data.get('Success'), running_data
         assert fake_redis.get(cache_key) is not None
+
+        with client.application.app_context():
+            assert RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False).count() == 0
+            assert MeasurementData.query.filter_by(device_id=device_id, is_deleted=False).count() == 0
+
+        snapshot = client.get(
+            '/api/monitorBoard/snapshot',
+            headers=_auth_header(token),
+        )
+        snapshot_data = snapshot.get_json() or {}
+        assert snapshot.status_code == 200
+        live_device = next(
+            item
+            for item in snapshot_data['Data']['Devices']
+            if item['DeviceId'] == device_id
+        )
+        assert live_device['IsOnline'] is True
+        assert live_device['ShowValue']
+        assert live_device['TotalPackets'] == 1
+        assert live_device['ActiveMeasurement']['IsLive'] is True
+
+        history = client.get(
+            f'/api/monitorBoard/history/{device_id}',
+            headers=_auth_header(token),
+        )
+        history_data = history.get_json() or {}
+        assert history.status_code == 200
+        assert history_data['IsLive'] is True
+        assert history_data['Total'] == 1
+        assert len(history_data['ChartPoints']) == 1
+
+        _admin_login(client)
+        admin_snapshot = client.get('/api/admin/monitor_snapshot')
+        admin_snapshot_data = admin_snapshot.get_json() or {}
+        assert admin_snapshot.status_code == 200
+        admin_device = next(
+            item
+            for item in admin_snapshot_data['data']['devices']
+            if item['deviceId'] == device_id
+        )
+        assert admin_device['isOnline'] is True
+        assert admin_device['showValue']
+        assert admin_device['totalPackets'] == 1
+        assert admin_device['activeMeasurement']['IsLive'] is True
+
+        admin_history = client.get(f'/api/admin/device_history/{device_id}')
+        admin_history_data = admin_history.get_json() or {}
+        assert admin_history.status_code == 200
+        assert admin_history_data['isLive'] is True
+        assert admin_history_data['total'] == 1
+        assert len(admin_history_data['chartPoints']) == 1
 
         with client.application.app_context():
             assert RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False).count() == 0

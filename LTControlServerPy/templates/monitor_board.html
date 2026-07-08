@@ -677,6 +677,7 @@
   let currentDeviceId = null;
   let currentBindingId = null;
   let currentActiveSessionId = null;
+  let currentActiveMeasurement = null;
   let currentSelectedSessionId = null;
   let currentSelectedSessionSaved = false;
   let currentDetailRows = [];
@@ -692,7 +693,8 @@
     const dev = typeof devJsonOrStr === 'string' ? JSON.parse(devJsonOrStr) : devJsonOrStr;
     currentDeviceId = dev.deviceId;
     currentBindingId = dev.bindingId;
-    currentActiveSessionId = dev.activeMeasurement ? dev.activeMeasurement.SessionId : null;
+    currentActiveMeasurement = dev.activeMeasurement || null;
+    currentActiveSessionId = currentActiveMeasurement ? currentActiveMeasurement.SessionId : null;
     currentSelectedSessionId = null;
     currentSelectedSessionSaved = false;
     currentDetailRows = [];
@@ -712,7 +714,8 @@
       : '--';
     {% endif %}
     setLiveValue(dev.showValue, dev.isOnline, dev.lastDataTime, dev.totalPackets);
-    document.getElementById('btnCurrentMeasurementDetail').style.display = currentActiveSessionId ? '' : 'none';
+    document.getElementById('btnCurrentMeasurementDetail').style.display =
+      (currentActiveSessionId || (currentActiveMeasurement && currentActiveMeasurement.IsLive)) ? '' : 'none';
     loadReports();
     bootstrap.Tab.getOrCreateInstance(document.querySelector('a[href="#tabReports"]')).show();
     const btnUnbind = document.getElementById('btnUnbind');
@@ -733,6 +736,7 @@
     stopLiveSse();
     currentDeviceId = null;
     currentBindingId = null;
+    currentActiveMeasurement = null;
     if (myChart) { myChart.destroy(); myChart = null; }
   });
 
@@ -798,6 +802,24 @@
   };
 
   window.openCurrentMeasurementDetail = function() {
+    if (currentActiveMeasurement && currentActiveMeasurement.IsLive) {
+      currentSelectedSessionId = currentActiveMeasurement.SessionUid || 'live';
+      currentSelectedSessionSaved = false;
+      currentDetailRows = currentActiveMeasurement.Data || currentActiveMeasurement.ChartPoints || [];
+      currentDetailPoints = currentActiveMeasurement.ChartPoints || currentActiveMeasurement.Data || [];
+      document.getElementById('detailValueLabel').textContent = '当前测量最新数值';
+      document.getElementById('dlPackets').textContent = currentActiveMeasurement.PacketCount || currentDetailRows.length || 0;
+      document.getElementById('dlMaxValue').textContent = currentActiveMeasurement.MaxValue ?? '--';
+      document.getElementById('dlMinValue').textContent = currentActiveMeasurement.MinValue ?? '--';
+      document.getElementById('dlAvgValue').textContent = currentActiveMeasurement.AvgValue ?? '--';
+      const latest = currentDetailPoints.length ? currentDetailPoints[currentDetailPoints.length - 1] : null;
+      if (latest) setLiveValue(latest.ShowValue, true, latest.TimeIso, currentActiveMeasurement.PacketCount || currentDetailRows.length || 0);
+      renderHistoryRows(1);
+      drawChart(currentDetailPoints);
+      document.getElementById('chartInfo').textContent = '共 ' + currentDetailRows.length + ' 条，图表显示 ' + currentDetailPoints.length + ' 条';
+      bootstrap.Tab.getOrCreateInstance(document.querySelector('a[href="#tabLive"]')).show();
+      return;
+    }
     if (!currentActiveSessionId) return;
     openSessionDetail(currentActiveSessionId, false);
   };
