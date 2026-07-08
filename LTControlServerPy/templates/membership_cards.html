@@ -211,6 +211,11 @@ function openGenerateModal(row) {
   document.getElementById('genCatBaseInfo').textContent = baseInfo;
   document.getElementById('genCount').value = '1';
   document.getElementById('genNote').value = '';
+  generatedCsvB64 = null;
+  generatedFilename = null;
+  latestCardCode = '';
+  document.getElementById('genCount').disabled = false;
+  document.getElementById('genNote').disabled = false;
   const btn = document.getElementById('genSubmitBtn');
   btn.disabled = false;
   btn.innerHTML = '<i class="bi bi-key"></i> <span data-zh="生成" data-en="Generate">生成</span>';
@@ -229,29 +234,49 @@ async function generateCards() {
     alert('请输入用户备注');
     return;
   }
+  const countInput = document.getElementById('genCount');
+  const noteInput = document.getElementById('genNote');
   const btn = document.getElementById('genSubmitBtn');
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>生成中';
-  const r = await fetch('/api/admin/membership/cards/generate', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ category_id: selectedCatId, count, generation_note }),
-  });
-  const d = await r.json();
-  if (!d.flag) {
-    alert(d.msg || 'Generate failed');
-    return;
+  countInput.disabled = true;
+  noteInput.disabled = true;
+  try {
+    const r = await fetch('/api/admin/membership/cards/generate', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ category_id: selectedCatId, count, generation_note }),
+    });
+    const d = await r.json();
+    if (!d.flag) {
+      alert(d.msg || 'Generate failed');
+      btn.disabled = false;
+      countInput.disabled = false;
+      noteInput.disabled = false;
+      btn.innerHTML = '<i class="bi bi-key"></i> <span data-zh="生成" data-en="Generate">生成</span>';
+      return;
+    }
+
+    generatedCsvB64 = d.csv_base64;
+    generatedFilename = d.csv_filename;
+    latestCardCode = d.card_code || '';
+    if (!latestCardCode && generatedCsvB64) {
+      const csvText = atob(generatedCsvB64);
+      const lines = csvText.split(/\r?\n/).filter(Boolean);
+      latestCardCode = lines.length >= 2 ? (lines[1].split(',')[1] || '') : '';
+    }
+
+    document.getElementById('genResult').classList.remove('d-none');
+    document.getElementById('genSuccessMsg').textContent = `${d.msg}. Batch: ${d.batch_tag}`;
+    document.getElementById('latestCardCode').textContent = latestCardCode || '-';
+    btn.innerHTML = '<i class="bi bi-check2"></i> <span data-zh="已生成" data-en="Generated">已生成</span>';
+  } catch (err) {
+    alert('Generate failed');
+    btn.disabled = false;
+    countInput.disabled = false;
+    noteInput.disabled = false;
+    btn.innerHTML = '<i class="bi bi-key"></i> <span data-zh="生成" data-en="Generate">生成</span>';
   }
-
-  generatedCsvB64 = d.csv_base64;
-  generatedFilename = d.csv_filename;
-  const csvText = atob(generatedCsvB64);
-  const lines = csvText.split(/\r?\n/).filter(Boolean);
-  latestCardCode = lines.length >= 2 ? (lines[1].split(',')[1] || '') : '';
-
-  document.getElementById('genResult').classList.remove('d-none');
-  document.getElementById('genSuccessMsg').textContent = `${d.msg}. Batch: ${d.batch_tag}`;
-  document.getElementById('latestCardCode').textContent = latestCardCode || '-';
 }
 
 function copyLatestCode() {
