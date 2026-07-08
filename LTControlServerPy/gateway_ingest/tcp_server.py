@@ -30,11 +30,11 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from extensions import db
-from models.device import Device, DeviceBinding, DeviceStreamMeta, RelayIngressRecord
-from models.measurement import MeasurementData
+from models.device import Device, DeviceBinding
 from models.user import User
+from dashboard.live_cache import upsert_live_session
 from dashboard.realtime import notify_dashboard_users
-from dashboard.measurement_session import apply_measurement_to_session, get_running_session
+from dashboard.measurement_session import get_running_session
 from gateway_ingest.parser import parse_measurement
 from membership.service import get_device_membership
 
@@ -267,44 +267,29 @@ def _write_measurement(device_id: int, imei: str, packet: ParsedTcpPacket) -> Op
             )
             return None
 
-        # 写入 RelayIngressRecord
-        record = RelayIngressRecord(
-            device_id=device_id,
-            session_id=active_session.id,
-            hardware_id=imei,
-            payload_hex=packet.measurement_hex,
-            parse_ok=True,
-            parse_message='tcp_relay_OK',
+        device = db.session.get(Device, device_id)
+        if not device:
+            return _ERR_NOT_REGISTERED
+        packet_time = datetime.now(timezone.utc).replace(tzinfo=None)
+        upsert_live_session(
+            device=device,
+            user_id=active_session.user_id,
+            report_id=active_session.uid,
+            report_name=active_session.report_name or '',
+            status='running',
+            packets=[{
+                'Time': packet_time.strftime('%Y-%m-%d %H:%M:%S'),
+                'TimeIso': packet_time.isoformat(),
+                'Value': measurement.value,
+                'ShowValue': measurement.show_value,
+                'DeviceCode': measurement.device_code,
+                'UnitCode': measurement.unit_code,
+                'DecimalPlaces': measurement.decimal_places,
+                'PayloadHex': packet.measurement_hex,
+                'RawPacketHex': measurement.raw_hex,
+            }],
+            source_type='relay',
         )
-        db.session.add(record)
-
-        # 更新 DeviceStreamMeta
-        stream_meta = DeviceStreamMeta.query.filter_by(device_id=device_id, is_deleted=False).first()
-        if stream_meta:
-            now = datetime.now(timezone.utc)
-            stream_meta.last_data_time = now
-            if not stream_meta.first_data_time:
-                stream_meta.first_data_time = now
-            stream_meta.total_packets = (stream_meta.total_packets or 0) + 1
-
-        # 写入 MeasurementData
-        md = MeasurementData(
-            device_id=device_id,
-            session_id=active_session.id,
-            business_device_id=Device.query.get(device_id).business_device_id,
-            device_code=measurement.device_code,
-            unit_code=measurement.unit_code,
-            value=measurement.value,
-            show_value=measurement.show_value,
-            decimal_places=measurement.decimal_places,
-            measured_at=datetime.now(timezone.utc),
-            source='relay',
-            raw_packet_hex=measurement.raw_hex,
-        )
-        db.session.add(md)
-        apply_measurement_to_session(active_session, measurement.value)
-
-        db.session.commit()
 
         # 通知看板用户
         affected_user_ids = [

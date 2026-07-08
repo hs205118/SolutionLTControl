@@ -17,6 +17,7 @@ from data_quota import (
     SCOPE_LOCAL_COLLECTION,
     get_quota_decision,
 )
+from dashboard.live_cache import cache_draft_record, clear_draft_record
 
 data_sync_bp = Blueprint('data_sync', __name__)
 logger = logging.getLogger(__name__)
@@ -277,6 +278,7 @@ def upload_inspection():
     success_uids = []
     failed_uids = []
     new_count = updated_count = skipped_count = error_count = 0
+    cached_count = 0
     total_points = 0
     total_packets = 0
 
@@ -285,6 +287,29 @@ def upload_inspection():
             rec = _normalize_key(rec)
             rec_uid = rec.get('UId', '')
             logger.debug(f'  Record [{i}] uid={rec_uid} version={rec.get("Version")} keys={list(rec.keys())}')
+            raw_status = rec.get('DataStatus', rec.get('dataStatus', rec.get('data_status', 1)))
+            try:
+                data_status = int(raw_status)
+            except (TypeError, ValueError):
+                data_status = 1
+            if data_status != 1:
+                cache_draft_record(
+                    'inspection',
+                    getattr(g, 'jwt_user_id', 0) or 0,
+                    rec_uid or f'inspection-{i}',
+                    rec,
+                )
+                cached_count += 1
+                skipped_count += 1
+                success_uids.append({
+                    'UId': rec_uid,
+                    'Version': rec.get('Version', 0),
+                    'Message': '巡检未保存，已暂存到 Redis，未写入数据库',
+                    'CachedOnly': True,
+                })
+                continue
+            if rec_uid:
+                clear_draft_record('inspection', getattr(g, 'jwt_user_id', 0) or 0, rec_uid)
 
             # 修改时间：2026-07-06  修改原因：巡检采集按点位配置限制 packet 数据量；超额配置不再写入新记录，避免单配置无限增长。
             blocked_decision = None
@@ -355,7 +380,7 @@ def upload_inspection():
             failed_uids.append({'UId': rec.get('UId', ''), 'Version': rec.get('Version', 0), 'Message': str(e)})
 
     duration = int((time.time() - start) * 1000)
-    logger.info(f'Upload DataInspectionRecord done: new={new_count} updated={updated_count} skipped={skipped_count} errors={error_count} points={total_points} packets={total_packets} duration={duration}ms')
+    logger.info(f'Upload DataInspectionRecord done: new={new_count} updated={updated_count} skipped={skipped_count} cached={cached_count} errors={error_count} points={total_points} packets={total_packets} duration={duration}ms')
     _log_sync('Upload', 'DataInspectionRecord', user_code, device_id, len(records),
               'Success' if error_count == 0 else 'Partial', duration)
 
@@ -363,6 +388,7 @@ def upload_inspection():
         Success=True,
         NewCount=new_count, UpdatedCount=updated_count,
         SkippedCount=skipped_count, ErrorCount=error_count,
+        CachedCount=cached_count,
         TotalCount=len(records),
         ServerTime=datetime.now(timezone.utc).isoformat(),
         Message='OK',

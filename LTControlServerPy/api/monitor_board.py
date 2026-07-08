@@ -11,6 +11,7 @@ from dashboard.live_cache import (
     clear_live_session,
     get_live_session,
     latest_live_packet,
+    live_stats,
     serialize_live_session,
     upsert_live_session,
 )
@@ -158,9 +159,14 @@ def _build_payload(user: User):
         activation['ActivationCodeEnabled'] = code_enabled
         live_session = get_live_session(device.id)
         live_latest = latest_live_packet(live_session) if live_session else None
-        active_session = None if live_session else get_open_session(device.id)
+        active_session = get_open_session(device.id)
         if live_session:
             active_payload = serialize_live_session(live_session)
+            if active_session and active_session.uid == live_session.get('ReportId'):
+                active_payload['SessionId'] = active_session.id
+                active_payload['Status'] = active_session.status
+                active_payload['PausedAt'] = active_session.paused_at.isoformat() if active_session.paused_at else active_payload.get('PausedAt')
+                active_payload['EndedAt'] = active_session.ended_at.isoformat() if active_session.ended_at else active_payload.get('EndedAt')
             stat_count = int(active_payload['PacketCount'] or 0)
             stat_min = active_payload['MinValue']
             stat_max = active_payload['MaxValue']
@@ -288,6 +294,92 @@ def _session_access(user: User, session_id: int):
     return session, device, binding
 
 
+def _live_session_matches_db_session(live_session, session: MonitorMeasurementSession) -> bool:
+    if not live_session or not session:
+        return False
+    return live_session.get('ReportId') == session.uid
+
+
+def _apply_live_stats_to_session(session: MonitorMeasurementSession, live_session) -> None:
+    if not _live_session_matches_db_session(live_session, session):
+        return
+    stats = live_stats(live_session)
+    session.packet_count = int(stats.get('PacketCount') or 0)
+    values = [float(p.get('Value') or 0) for p in (live_session.get('Packets') or [])]
+    session.min_value = min(values) if values else None
+    session.max_value = max(values) if values else None
+    session.avg_value = (sum(values) / len(values)) if values else None
+
+
+def _persist_live_session_to_database(device: Device, session: MonitorMeasurementSession, live_session) -> int:
+    if not _live_session_matches_db_session(live_session, session):
+        return 0
+    packets = live_session.get('Packets') or []
+    if not packets:
+        return 0
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    existing_count = RelayIngressRecord.query.filter_by(
+        session_id=session.id,
+        is_deleted=False,
+    ).count()
+    if existing_count > 0:
+        return 0
+    accepted = 0
+    stream_meta = DeviceStreamMeta.query.filter_by(device_id=device.id, is_deleted=False).first()
+    if not stream_meta:
+        stream_meta = DeviceStreamMeta(
+            device_id=device.id,
+            stream_id=f"stream-{uuid.uuid4().hex[:24]}",
+            total_packets=0,
+        )
+        db.session.add(stream_meta)
+    for item in packets:
+        payload_hex = (item.get('PayloadHex') or '').strip()
+        if not payload_hex:
+            continue
+        parsed = parse_payload_hex(payload_hex)
+        if not parsed.parse_ok:
+            continue
+        packet_time = _parse_client_datetime(item.get('TimeIso') or item.get('MeasuredAt'), now)
+        db.session.add(RelayIngressRecord(
+            device_id=device.id,
+            session_id=session.id,
+            hardware_id=device.hardware_id or '',
+            payload_hex=payload_hex,
+            recv_time=packet_time,
+            parse_ok=True,
+            parse_message=parsed.message,
+        ))
+        measurement, _err = parse_measurement(payload_hex)
+        if measurement is not None:
+            db.session.add(MeasurementData(
+                device_id=device.id,
+                session_id=session.id,
+                business_device_id=device.business_device_id,
+                device_code=measurement.device_code,
+                unit_code=measurement.unit_code,
+                value=measurement.value,
+                show_value=measurement.show_value,
+                decimal_places=measurement.decimal_places,
+                measured_at=packet_time,
+                source=session.source_type or live_session.get('SourceType') or 'relay',
+                raw_packet_hex=measurement.raw_hex,
+            ))
+            if not session.started_at or packet_time < session.started_at:
+                session.started_at = packet_time
+            if not session.ended_at or packet_time > session.ended_at:
+                session.ended_at = packet_time
+        accepted += 1
+    if accepted:
+        if not stream_meta.first_data_time:
+            stream_meta.first_data_time = session.started_at or now
+        stream_meta.last_data_time = session.ended_at or now
+        stream_meta.total_packets = (stream_meta.total_packets or 0) + accepted
+        stream_meta.update_date_time = now
+        recalculate_session_stats(session)
+    return accepted
+
+
 @monitor_board_bp.route('/snapshot', methods=['GET'])
 @jwt_required
 def snapshot():
@@ -319,6 +411,34 @@ def measurement_detail(session_id):
     session, device, _binding = _session_access(user, session_id)
     if not session or not device or session.status == 'discarded':
         return jsonify(Success=False, Message='测量不存在或无权限'), 404
+    live_session = get_live_session(device.id)
+    if _live_session_matches_db_session(live_session, session):
+        detail = serialize_live_session(live_session)
+        detail['Report'] = {
+            'SessionId': session.id,
+            'SessionUid': session.uid,
+            'IsLive': True,
+            'DeviceId': device.id,
+            'UserId': session.user_id,
+            'SourceType': session.source_type,
+            'ReportName': session.report_name or detail.get('ReportName') or '',
+            'Status': session.status,
+            'StartedAt': detail.get('StartedAt'),
+            'PausedAt': session.paused_at.isoformat() if session.paused_at else detail.get('PausedAt'),
+            'EndedAt': session.ended_at.isoformat() if session.ended_at else detail.get('EndedAt'),
+            'SavedAt': None,
+            'PacketCount': detail.get('PacketCount') or 0,
+            'MinValue': detail.get('MinValue'),
+            'MaxValue': detail.get('MaxValue'),
+            'AvgValue': detail.get('AvgValue'),
+            'DecimalPlaces': detail.get('DecimalPlaces') or 0,
+            'DeviceName': device.name,
+            'HardwareId': device.hardware_id or '',
+        }
+        detail['Total'] = detail.get('PacketCount') or 0
+        detail['DeviceName'] = device.name
+        detail['HardwareId'] = device.hardware_id or ''
+        return jsonify(Success=True, **detail)
     detail = build_session_detail(session)
     return jsonify(Success=True, **detail)
 
@@ -393,6 +513,17 @@ def measurement_pause():
     session.status = 'paused'
     session.paused_at = datetime.now(timezone.utc)
     session.update_date_time = session.paused_at
+    live_session = get_live_session(session.device_id)
+    if _live_session_matches_db_session(live_session, session):
+        upsert_live_session(
+            device=_device,
+            user_id=session.user_id,
+            report_id=session.uid,
+            report_name=session.report_name or '',
+            status='paused',
+            packets=[],
+            source_type=session.source_type or 'relay',
+        )
     db.session.commit()
     return jsonify(Success=True, Message='测量已暂停', Data=serialize_session(session))
 
@@ -415,6 +546,17 @@ def measurement_resume():
     session.status = 'running'
     session.paused_at = None
     session.update_date_time = datetime.now(timezone.utc)
+    live_session = get_live_session(session.device_id)
+    if _live_session_matches_db_session(live_session, session):
+        upsert_live_session(
+            device=_device,
+            user_id=session.user_id,
+            report_id=session.uid,
+            report_name=session.report_name or '',
+            status='running',
+            packets=[],
+            source_type=session.source_type or 'relay',
+        )
     db.session.commit()
     return jsonify(Success=True, Message='测量已继续', Data=serialize_session(session))
 
@@ -435,12 +577,17 @@ def measurement_finish():
     if session.status not in ('running', 'paused'):
         return jsonify(Success=False, Message='当前测量不能结束'), 400
     now = datetime.now(timezone.utc)
-    recalculate_session_stats(session)
+    live_session = get_live_session(session.device_id)
+    if _live_session_matches_db_session(live_session, session):
+        _apply_live_stats_to_session(session, live_session)
+    else:
+        recalculate_session_stats(session)
     if int(session.packet_count or 0) <= 0:
         session.status = 'discarded'
         session.ended_at = now
         session.is_deleted = True
         session.update_date_time = now
+        clear_live_session(session.device_id, session.uid)
         db.session.commit()
         return jsonify(
             Success=True,
@@ -450,6 +597,16 @@ def measurement_finish():
     session.status = 'ended'
     session.ended_at = now
     session.update_date_time = now
+    if _live_session_matches_db_session(live_session, session):
+        upsert_live_session(
+            device=_device,
+            user_id=session.user_id,
+            report_id=session.uid,
+            report_name=session.report_name or '',
+            status='ended',
+            packets=[],
+            source_type=session.source_type or 'relay',
+        )
     db.session.commit()
     return jsonify(Success=True, Message='测量已结束', Data=serialize_session(session))
 
@@ -473,12 +630,16 @@ def measurement_save():
     if session.status not in ('ended', 'running', 'paused'):
         return jsonify(Success=False, Message='当前测量不能保存'), 400
     now = datetime.now(timezone.utc)
+    live_session = get_live_session(session.device_id)
+    if _live_session_matches_db_session(live_session, session):
+        _persist_live_session_to_database(_device, session, live_session)
     recalculate_session_stats(session)
     if int(session.packet_count or 0) <= 0:
         session.status = 'discarded'
         session.is_deleted = True
         session.ended_at = now
         session.update_date_time = now
+        clear_live_session(session.device_id, session.uid)
         db.session.commit()
         return jsonify(Success=False, Message='当前没有数据，不生产报告'), 400
     if session.status in ('running', 'paused'):
@@ -488,6 +649,7 @@ def measurement_save():
     session.saved_at = now
     session.update_date_time = now
     recalculate_session_stats(session)
+    clear_live_session(session.device_id, session.uid)
     db.session.commit()
     return jsonify(Success=True, Message='报告已保存', Data=serialize_report(session))
 
@@ -517,6 +679,7 @@ def measurement_discard():
     session.status = 'discarded'
     session.is_deleted = True
     session.update_date_time = now
+    clear_live_session(session.device_id, session.uid)
     db.session.commit()
     return jsonify(Success=True, Message='本次测量数据已放弃')
 

@@ -3,6 +3,7 @@ import time
 from datetime import datetime, timezone
 from flask import Blueprint, jsonify, g, request, render_template, render_template_string, Response, current_app, stream_with_context, redirect, url_for
 from flask_login import login_user
+from dashboard.live_cache import get_live_session, latest_live_packet
 from dashboard.realtime import get_user_revision, wait_for_user_update
 from models.device import DeviceBinding, DeviceStreamMeta, Device, RelayIngressRecord
 from models.measurement import MeasurementData
@@ -253,13 +254,28 @@ def _get_summary():
 
 def _get_latest_rows(limit: int):
     # 娣囶喗鏁奸弮鍫曟？閿?026-05-27  娣囶喗鏁奸崢鐔锋礈閿涙艾顤冮崝鐘盒掗弸鎰倵閻ㄥ嫭绁撮柌蹇撯偓鐓庣摟濞堢绱檚howValue/deviceCode/unitCode閿?
+    out = []
+    for device in Device.query.filter_by(is_deleted=False).all():
+        live_session = get_live_session(device.id)
+        live_latest = latest_live_packet(live_session) if live_session else None
+        if not live_latest:
+            continue
+        out.append({
+            'recvTime': live_latest.get('TimeIso') or live_session.get('UpdatedAt'),
+            'hardwareId': device.hardware_id or '',
+            'businessDeviceId': device.business_device_id,
+            'parseOk': True,
+            'payloadHex': live_latest.get('PayloadHex'),
+            'showValue': live_latest.get('ShowValue'),
+            'deviceCode': live_latest.get('DeviceCode'),
+            'unitCode': live_latest.get('UnitCode'),
+        })
     rows = (
         RelayIngressRecord.query.filter_by(is_deleted=False)
         .order_by(RelayIngressRecord.recv_time.desc())
         .limit(limit)
         .all()
     )
-    out = []
     for row in rows:
         business_device_id = None
         if row.device:
@@ -286,7 +302,7 @@ def _get_latest_rows(limit: int):
                 'unitCode':         unit_code,
             }
         )
-    return out
+    return sorted(out, key=lambda item: item.get('recvTime') or '', reverse=True)[:limit]
 
 
 @dashboard_bp.route('/devices', methods=['GET'])

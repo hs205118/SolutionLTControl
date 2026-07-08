@@ -25,6 +25,12 @@ def _key(device_id: int) -> str:
     return f"ltcontrol:monitor:live:{int(device_id)}"
 
 
+def _draft_key(scope: str, user_id: int, record_uid: str) -> str:
+    safe_scope = ''.join(ch for ch in str(scope) if ch.isalnum() or ch in ('_', '-')) or 'default'
+    safe_uid = str(record_uid or 'unknown')[:128]
+    return f"ltcontrol:draft:{safe_scope}:{int(user_id)}:{safe_uid}"
+
+
 def _ttl() -> int:
     return int(current_app.config.get('MONITOR_LIVE_CACHE_TTL_SECONDS', 86400))
 
@@ -84,6 +90,34 @@ def clear_live_session(device_id: int, report_id: str | None = None) -> None:
         _memory_store.pop(key, None)
 
 
+def cache_draft_record(scope: str, user_id: int, record_uid: str, payload: dict) -> None:
+    key = _draft_key(scope, user_id, record_uid)
+    payload = {
+        'Scope': scope,
+        'UserId': int(user_id),
+        'RecordUid': record_uid,
+        'UpdatedAt': _now_iso(),
+        'Payload': payload,
+    }
+    client = _client()
+    if client is not None:
+        client.setex(key, _ttl(), json.dumps(payload, ensure_ascii=False))
+        return
+    with _memory_lock:
+        expire_at = datetime.now(timezone.utc).timestamp() + _ttl()
+        _memory_store[key] = (expire_at, json.loads(json.dumps(payload)))
+
+
+def clear_draft_record(scope: str, user_id: int, record_uid: str) -> None:
+    key = _draft_key(scope, user_id, record_uid)
+    client = _client()
+    if client is not None:
+        client.delete(key)
+        return
+    with _memory_lock:
+        _memory_store.pop(key, None)
+
+
 def get_live_session(device_id: int):
     return _load(device_id)
 
@@ -96,6 +130,7 @@ def upsert_live_session(
     report_name: str,
     status: str,
     packets: list[dict],
+    source_type: str = 'local',
 ):
     now_iso = _now_iso()
     existing = _load(device.id) or {}
@@ -117,7 +152,7 @@ def upsert_live_session(
         'UserId': int(user_id),
         'ReportId': report_id,
         'ReportName': report_name or existing.get('ReportName') or '',
-        'SourceType': 'local',
+        'SourceType': source_type or existing.get('SourceType') or 'local',
         'Status': status,
         'StartedAt': started_at,
         'PausedAt': now_iso if status == 'paused' else None,

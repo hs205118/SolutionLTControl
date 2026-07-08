@@ -925,6 +925,21 @@ class TestMonitorBoardApi:
         session_id = started.get_json()['Data']['SessionId']
         accepted = client.post('/api/relayIngest/upload', json=make_relay_body(hardware_id, build_frame(integer_value=322)))
         assert accepted.status_code == 200
+        assert accepted.get_json()['Message'] == 'cached'
+
+        with client.application.app_context():
+            assert RelayIngressRecord.query.filter_by(device_id=device['DeviceId'], is_deleted=False).count() == 0
+            assert MeasurementData.query.filter_by(device_id=device['DeviceId'], is_deleted=False).count() == 0
+            live_session = live_cache.get_live_session(device['DeviceId'])
+            assert live_session is not None
+            assert len(live_session['Packets']) == 1
+
+        live_history = client.get(
+            f"/api/monitorBoard/history/{device['DeviceId']}",
+            headers=_auth_header(token),
+        ).get_json()
+        assert live_history['IsLive'] is True
+        assert live_history['Total'] == 1
 
         finished = client.post(
             '/api/monitorBoard/measurement/finish',
@@ -938,6 +953,10 @@ class TestMonitorBoardApi:
             headers=_auth_header(token),
         )
         assert saved.status_code == 200
+        with client.application.app_context():
+            assert live_cache.get_live_session(device['DeviceId']) is None
+            assert RelayIngressRecord.query.filter_by(device_id=device['DeviceId'], is_deleted=False).count() == 1
+            assert MeasurementData.query.filter_by(device_id=device['DeviceId'], is_deleted=False).count() == 1
 
         detail = client.get(
             f'/api/monitorBoard/report/{session_id}',
