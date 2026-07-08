@@ -51,6 +51,75 @@ def _set_system_config(category: str, key: str, value: str):
     db.session.commit()
 
 
+class TestUploadRateLimitConfig:
+    def test_rate_limit_user_search_set_zero_override_and_delete(self, client, app):
+        with app.app_context():
+            user_code, _token = register_and_login(client)
+            user = User.query.filter_by(login_name=user_code, is_deleted=False).first()
+            assert user is not None
+            user_id = user.id
+
+        _admin_login(client)
+        page = client.get('/rate_limit_config')
+        assert page.status_code == 200
+        assert 'rateUserSearchKeyword' in page.get_data(as_text=True)
+
+        saved_global = client.post('/api/admin/rate_limit_config/global', json={'limitMs': 300})
+        assert saved_global.status_code == 200
+        assert saved_global.get_json()['flag']
+
+        searched = client.get(f'/api/admin/rate_limit_config/users/search?keyword={user_code}')
+        assert searched.status_code == 200
+        search_data = searched.get_json()['data']
+        assert [item['user_id'] for item in search_data] == [user_id]
+        assert search_data[0]['HasOverride'] is False
+        assert search_data[0]['globalMs'] == 300
+        assert search_data[0]['effectiveMs'] == 300
+
+        user_limit = client.get(f'/api/admin/rate_limit_config/user/{user_id}')
+        assert user_limit.status_code == 200
+        user_limit_data = user_limit.get_json()['data']
+        assert user_limit_data['HasOverride'] is False
+        assert user_limit_data['effectiveMs'] == 300
+
+        saved_override = client.post(
+            '/api/admin/rate_limit_config/user',
+            json={'userId': user_id, 'limitMs': 0},
+        )
+        assert saved_override.status_code == 200
+        assert saved_override.get_json()['flag']
+
+        user_limit = client.get(f'/api/admin/rate_limit_config/user/{user_id}')
+        user_limit_data = user_limit.get_json()['data']
+        assert user_limit_data['HasOverride'] is True
+        assert user_limit_data['limitMs'] == 0
+        assert user_limit_data['effectiveMs'] == 0
+
+        config = client.get('/api/admin/rate_limit_config')
+        config_data = config.get_json()
+        override_items = [
+            item for item in config_data['userOverrides']
+            if item['user_id'] == user_id
+        ]
+        assert len(override_items) == 1
+        assert override_items[0]['limitMs'] == 0
+
+        deleted = client.delete(f'/api/admin/rate_limit_config/user/{user_id}')
+        assert deleted.status_code == 200
+        assert deleted.get_json()['flag']
+
+        user_limit = client.get(f'/api/admin/rate_limit_config/user/{user_id}')
+        user_limit_data = user_limit.get_json()['data']
+        assert user_limit_data['HasOverride'] is False
+        assert user_limit_data['effectiveMs'] == 300
+
+        with app.app_context():
+            SystemConfig.query.filter_by(category='upload_rate_limit').delete()
+            db.session.commit()
+            from upload_rate_limit import clear_config_cache
+            clear_config_cache()
+
+
 class TestLocalSerialSyncLimit:
     def test_global_capacity_limits_sync_to_profile_and_user_override_has_priority(self, client, app):
         with app.app_context():
