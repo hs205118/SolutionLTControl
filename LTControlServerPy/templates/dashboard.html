@@ -50,6 +50,36 @@
         <a class="nav-link" href="{{ url_for('admin.language_list') }}"><i class="bi bi-translate"></i> <span data-zh="语言管理" data-en="Languages">语言管理</span></a>
         <a class="nav-link" href="{{ url_for('admin.config_list') }}"><i class="bi bi-file-earmark-code"></i> <span data-zh="配置管理" data-en="Configs">配置管理</span></a>
     </div>
+    
+    <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-system" aria-expanded="false">
+        <span data-zh="系统设置" data-en="System">系统设置</span><i class="bi bi-chevron-down toggle-icon"></i>
+    </button>
+    <div class="collapse nav-group-content" id="nav-system">
+        <a class="nav-link" href="{{ url_for('admin.system_settings_page') }}"><i class="bi bi-envelope-at"></i> <span data-zh="邮箱设置" data-en="Email Settings">邮箱设置</span></a>
+        <a class="nav-link" href="{{ url_for('admin.capacity_limits_page') }}"><i class="bi bi-hdd-stack"></i> <span data-zh="容量限制" data-en="Capacity Limits">容量限制</span></a>
+        <!-- 修改时间：2026-06-01  修改原因：新增数据重置菜单，支持管理员一键清空所有业务数据并保留管理员账号 -->
+        <a class="nav-link" href="{{ url_for('admin.data_reset_page') }}"><i class="bi bi-trash3"></i> <span data-zh="数据重置" data-en="Data Reset">数据重置</span></a>
+        <!-- 修改时间：2026-06-02  修改原因：新增上传频率限制配置菜单 -->
+        <a class="nav-link" href="{{ url_for('admin.rate_limit_config_page') }}"><i class="bi bi-speedometer2"></i> <span data-zh="频率限制" data-en="Rate Limiting">频率限制</span></a>
+    </div>
+    <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-userdata" aria-expanded="false">
+        <span data-zh="用户数据" data-en="User Data">用户数据</span><i class="bi bi-chevron-down toggle-icon"></i>
+    </button>
+    <div class="collapse nav-group-content" id="nav-userdata">
+        <!--<a class="nav-link" href="{{ url_for('admin.collection_records_page') }}"><i class="bi bi-database"></i> <span data-zh="采集记录" data-en="Collection Records">采集记录</span></a>-->
+        <a class="nav-link" href="{{ url_for('admin.inspection_records_page') }}"><i class="bi bi-clipboard-check"></i> <span data-zh="巡检记录" data-en="Inspection Records">巡检记录</span></a>
+        <!-- 修改时间：2026-06-12  修改原因：设备管理与共享邀请已并入数据看板，侧边栏仅保留统一入口 -->
+        <a class="nav-link" href="{{ url_for('admin.monitor_board_page') }}"><i class="bi bi-broadcast"></i> <span data-zh="数据看板" data-en="Live Board">数据看板</span></a>
+    </div>
+    {% endif %}
+    <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-password" aria-expanded="false">
+        <span data-zh="密码管理" data-en="Password">密码管理</span><i class="bi bi-chevron-down toggle-icon"></i>
+    </button>
+    <div class="collapse nav-group-content" id="nav-password">
+        <a class="nav-link" href="{{ url_for('admin.change_password_page') }}"><i class="bi bi-key"></i> <span data-zh="修改密码" data-en="Change Password">修改密码</span></a>
+    </div>
+    
+
     <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-logs" aria-expanded="false">
         <span data-zh="日志模块" data-en="Logs">日志模块</span><i class="bi bi-chevron-down toggle-icon"></i>
     </button>
@@ -63,33 +93,6 @@
     </button>
     <div class="collapse nav-group-content" id="nav-debug">
         <a class="nav-link" href="{{ url_for('admin.debug_receiver_page') }}"><i class="bi bi-reception-4"></i> <span data-zh="接收调试" data-en="Receive Debug">接收调试</span></a>
-    </div>
-    <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-system" aria-expanded="false">
-        <span data-zh="系统设置" data-en="System">系统设置</span><i class="bi bi-chevron-down toggle-icon"></i>
-    </button>
-    <div class="collapse nav-group-content" id="nav-system">
-        <a class="nav-link" href="{{ url_for('admin.system_settings_page') }}"><i class="bi bi-envelope-at"></i> <span data-zh="邮箱设置" data-en="Email Settings">邮箱设置</span></a>
-        <a class="nav-link" href="{{ url_for('admin.capacity_limits_page') }}"><i class="bi bi-hdd-stack"></i> <span data-zh="容量限制" data-en="Capacity Limits">容量限制</span></a>
-        <!-- 修改时间：2026-06-01  修改原因：新增数据重置菜单，支持管理员一键清空所有业务数据并保留管理员账号 -->
-        <a class="nav-link" href="{{ url_for('admin.data_reset_page') }}"><i class="bi bi-trash3"></i> <span data-zh="数据重置" data-en="Data Reset">数据重置</span></a>
-        <!-- 修改时间：2026-06-02  修改原因：新增上传频率限制配置菜单 -->
-        <a class="nav-link" href="{{ url_for('admin.rate_limit_config_page') }}"><i class="bi bi-speedometer2"></i> <span data-zh="频率限制" data-en="Rate Limiting">频率限制</span></a>
-    </div>
-    {% endif %}
-    <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-password" aria-expanded="false">
-        <span data-zh="密码管理" data-en="Password">密码管理</span><i class="bi bi-chevron-down toggle-icon"></i>
-    </button>
-    <div class="collapse nav-group-content" id="nav-password">
-        <a class="nav-link" href="{{ url_for('admin.change_password_page') }}"><i class="bi bi-key"></i> <span data-zh="修改密码" data-en="Change Password">修改密码</span></a>
-    </div>
-    <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-userdata" aria-expanded="false">
-        <span data-zh="用户数据" data-en="User Data">用户数据</span><i class="bi bi-chevron-down toggle-icon"></i>
-    </button>
-    <div class="collapse nav-group-content" id="nav-userdata">
-        <!--<a class="nav-link" href="{{ url_for('admin.collection_records_page') }}"><i class="bi bi-database"></i> <span data-zh="采集记录" data-en="Collection Records">采集记录</span></a>-->
-        <a class="nav-link" href="{{ url_for('admin.inspection_records_page') }}"><i class="bi bi-clipboard-check"></i> <span data-zh="巡检记录" data-en="Inspection Records">巡检记录</span></a>
-        <!-- 修改时间：2026-06-12  修改原因：设备管理与共享邀请已并入数据看板，侧边栏仅保留统一入口 -->
-        <a class="nav-link" href="{{ url_for('admin.monitor_board_page') }}"><i class="bi bi-broadcast"></i> <span data-zh="数据看板" data-en="Live Board">数据看板</span></a>
     </div>
 </div>
 <div class="main">
