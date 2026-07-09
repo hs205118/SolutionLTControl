@@ -14,6 +14,7 @@ import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/help/permission_purpose_dialog.dart';
 
 import '../../core/utils/log.dart';
+import 'widgets/inspection_loading_dialog.dart';
 
 // 自定义异常：不支持的图片格式
 class UnsupportedImageFormatException implements Exception {
@@ -119,7 +120,7 @@ class WatermarkHelper {
     bool showLoading = true,
     String? currentAddress,
   }) async {
-    BuildContext? loadingDialogContext;
+    InspectionLoadingDialogController? loading;
     final lang = context?.read<DownloadLanguageProvider>();
     try {
       // 1. 打开文件选择器让用户选择图片
@@ -144,40 +145,10 @@ class WatermarkHelper {
 
       // 2. 显示处理中提示（只在选择了照片后才显示）
       if (showLoading && context != null && context.mounted) {
-        // 不使用 await，让对话框异步显示
-        showDialog(
+        loading = await showInspectionLoadingDialog(
           context: context,
-          barrierDismissible: false,
-          builder: (dialogContext) {
-            loadingDialogContext = dialogContext;
-            return PopScope(
-              canPop: false,
-              child: Center(
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const CircularProgressIndicator(),
-                        const SizedBox(height: 16),
-                        Text(
-                          lang!.translate('watermark.processing'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        ).then((_) {
-          // 对话框被关闭时清理引用
-          loadingDialogContext = null;
-        });
-
-        // 等待一小段时间确保对话框已经显示
-        await Future.delayed(const Duration(milliseconds: 100));
+          message: lang!.translate('watermark.processing'),
+        );
       }
 
       // 3. 使用固定的模拟位置信息进行测试
@@ -203,12 +174,12 @@ class WatermarkHelper {
 
       if (watermarkedImage == null) {
         if (context != null && context.mounted) {
+          final message = '${context.read<DownloadLanguageProvider>().translate(
+                'watermark.add_watermark_failed',
+              )}\n可能原因：图片格式不支持或文件已损坏';
           _showMessage(
             context,
-            context.read<DownloadLanguageProvider>().translate(
-                      'watermark.add_watermark_failed',
-                    ) +
-                '\n可能原因：图片格式不支持或文件已损坏',
+            message,
           );
         }
         return null;
@@ -256,28 +227,7 @@ class WatermarkHelper {
       return null;
     } finally {
       // 确保关闭加载对话框
-      if (loadingDialogContext != null && context != null) {
-        try {
-          // 等待一小段时间确保对话框已经完全显示
-          await Future.delayed(const Duration(milliseconds: 50));
-
-          if (context.mounted) {
-            Navigator.of(loadingDialogContext!).pop();
-          }
-        } catch (e) {
-          debugPrint('[WatermarkHelper] Error closing dialog: $e');
-          // 如果第一次失败，再尝试一次
-          try {
-            await Future.delayed(const Duration(milliseconds: 100));
-            if (context.mounted) {
-              Navigator.of(loadingDialogContext!).pop();
-            }
-          } catch (e2) {
-            debugPrint('[WatermarkHelper] Error closing dialog (retry): $e2');
-          }
-        }
-        loadingDialogContext = null;
-      }
+      await loading?.close();
     }
   }
 
@@ -288,7 +238,7 @@ class WatermarkHelper {
     String? currentAddress,
   }) async {
     final lang = context.read<DownloadLanguageProvider>();
-    BuildContext? loadingDialogContext;
+    InspectionLoadingDialogController? loading;
 
     debugPrint('[WatermarkHelper] _takePictureWithWatermarkForMobile started');
 
@@ -396,36 +346,10 @@ class WatermarkHelper {
 
       // 3. 显示处理中提示
       if (showLoading && context.mounted) {
-        showDialog(
+        loading = await showInspectionLoadingDialog(
           context: context,
-          barrierDismissible: false,
-          builder: (dialogContext) {
-            loadingDialogContext = dialogContext;
-            return PopScope(
-              canPop: false,
-              child: Center(
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const CircularProgressIndicator(),
-                        const SizedBox(height: 16),
-                        Text(
-                          lang.translate('watermark.processing'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
+          message: lang.translate('watermark.processing'),
         );
-
-        // 等待一小段时间确保对话框已经显示并且 loadingDialogContext 已赋值
-        await Future.delayed(const Duration(milliseconds: 100));
       }
 
       // 4. 获取真实位置信息
@@ -496,18 +420,7 @@ class WatermarkHelper {
       return null;
     } finally {
       // 确保关闭加载对话框（无论成功还是失败）
-      if (loadingDialogContext != null) {
-        try {
-          await Future.delayed(const Duration(milliseconds: 50));
-          if (context.mounted) {
-            Navigator.of(loadingDialogContext!).pop();
-          }
-        } catch (e) {
-          debugPrint(
-              '[WatermarkHelper] Error closing mobile loading dialog: $e');
-        }
-        loadingDialogContext = null;
-      }
+      await loading?.close();
     }
   }
 
@@ -1073,6 +986,9 @@ class WatermarkHelper {
             ],
           );
           if (!userAccepted) {
+            if (!context.mounted) {
+              return LocationResult.failure('位置权限被拒绝');
+            }
             final lang = context.read<DownloadLanguageProvider>();
             return LocationResult.failure(
               lang.translate('watermark.location.permission_denied_short'),

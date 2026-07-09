@@ -11,6 +11,7 @@ import '../../../data/datasources/communication/i_comm_manager.dart';
 import '../../scan/widgets/platform_scan_widget.dart';
 import '../inspection_view_model.dart';
 import 'inspection_base_widget.dart';
+import 'inspection_loading_dialog.dart';
 import 'inspection_test_point_select_dialog.dart';
 
 class InspectionTestPointWidget extends InspectionBaseWidget {
@@ -693,7 +694,7 @@ class _InspectionTestPointWidgetState
   // 优化导入测试点功能
   Future<void> _importTestPoint(
       InspectionViewModel viewModel, DownloadLanguageProvider lang) async {
-    BuildContext? loadingDialogContext;
+    InspectionLoadingDialogController? loading;
     try {
       final result = await InspectionTreeDialog.show(
         lang: lang,
@@ -703,32 +704,9 @@ class _InspectionTestPointWidgetState
       );
 
       if (result == null || !mounted) return;
-      // 显示导入中的加载对话框，保存对话框的 context
-
-      showDialog(
+      loading = await showInspectionLoadingDialog(
         context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) {
-          loadingDialogContext = dialogContext;
-          return PopScope(
-            canPop: false,
-            child: Center(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CircularProgressIndicator(),
-                      const SizedBox(height: 16),
-                      Text(lang.translate('inspection.tp.import.loading')),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
+        message: lang.translate('inspection.tp.import.loading'),
       );
 
       // 执行导入
@@ -740,14 +718,12 @@ class _InspectionTestPointWidgetState
         );
       } finally {
         // 确保加载对话框被关闭
-        if (loadingDialogContext?.mounted == true) {
-          Navigator.of(loadingDialogContext!, rootNavigator: true).pop();
-          loadingDialogContext = null;
-        }
+        await loading?.close();
+        loading = null;
       }
 
       // 显示结果
-      if (!context.mounted) return;
+      if (!mounted) return;
 
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -774,17 +750,9 @@ class _InspectionTestPointWidgetState
       debugPrint("导入测试点出错: $e");
 
       // 确保关闭可能打开的加载对话框
+      await loading?.close();
+      loading = null;
       if (mounted) {
-        // 尝试关闭可能存在的加载对话框
-        try {
-          if (loadingDialogContext?.mounted == true) {
-            Navigator.of(loadingDialogContext!, rootNavigator: true).pop();
-            loadingDialogContext = null;
-          }
-        } catch (_) {
-          // 忽略关闭失败的错误
-        }
-
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -974,33 +942,10 @@ class _InspectionTestPointWidgetState
       });
     }
 
-    // 可选：显示简单的加载提示
-    BuildContext? dialogCtx;
-    showDialog(
+    final loading = await showInspectionLoadingDialog(
       context: context,
-      barrierDismissible: false,
-      builder: (c) {
-        dialogCtx = c;
-        return Center(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(lang.translate('inspection.tp.deleting')),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+      message: lang.translate('inspection.tp.deleting'),
+      compact: true,
     );
 
     bool ok = true;
@@ -1026,14 +971,7 @@ class _InspectionTestPointWidgetState
       ok = false;
       err = e.toString();
     } finally {
-      // 关闭加载提示
-      try {
-        if (dialogCtx != null) {
-          Navigator.of(dialogCtx!, rootNavigator: true).pop();
-        } else {
-          Navigator.of(context, rootNavigator: true).pop();
-        }
-      } catch (_) {}
+      await loading?.close();
     }
 
     if (!mounted) return;

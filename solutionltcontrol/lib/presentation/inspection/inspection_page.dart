@@ -22,6 +22,7 @@ import 'package:solutionltcontrol/services/export/word_export_service.dart';
 import 'package:solutionltcontrol/presentation/report/widgets/data_inspection_detail_page.dart';
 import 'inspection_view_model.dart';
 import 'widgets/inspection_base_infomation_widget.dart';
+import 'widgets/inspection_loading_dialog.dart';
 import 'widgets/inspection_test_point_widget.dart';
 
 class InspectionPage extends StatefulWidget {
@@ -661,31 +662,9 @@ class _InspectionPageState extends State<InspectionPage>
 
     if (confirm != true || !mounted) return;
 
-    BuildContext? submittingDialogContext;
-    showDialog(
+    final loading = await showInspectionLoadingDialog(
       context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) {
-        submittingDialogContext = dialogContext;
-        return PopScope(
-          canPop: false,
-          child: Center(
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const CircularProgressIndicator(),
-                    const SizedBox(height: 16),
-                    Text(lang.translate('inspection.tp.submitting')),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+      message: lang.translate('inspection.tp.submitting'),
     );
 
     bool success = false;
@@ -706,11 +685,7 @@ class _InspectionPageState extends State<InspectionPage>
       Log.e('提交巡检记录失败', error: e, stackTrace: stackTrace);
       success = false;
     } finally {
-      try {
-        if (submittingDialogContext?.mounted == true) {
-          Navigator.of(submittingDialogContext!, rootNavigator: true).pop();
-        }
-      } catch (_) {}
+      await loading?.close();
     }
 
     if (!mounted) return;
