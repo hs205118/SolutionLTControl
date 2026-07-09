@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,8 @@ import 'package:solutionltcontrol/core/utils/share_utils.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
+import 'package:solutionltcontrol/data/entity/root_sync_entity.dart';
+import 'package:solutionltcontrol/services/sync/sync_service.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 
@@ -39,6 +42,8 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
   final int pageSize = 20;
   int totalCount = 0;
   bool isQueryPanelExpanded = false;
+  bool isUploadingUnsynced = false;
+  String uploadProgressMessage = '';
 
   @override
   void initState() {
@@ -169,6 +174,25 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
           ),
         ),
       ],
+    );
+  }
+
+  Widget buildSyncStatusIcon(Object item) {
+    if (item is! RootSyncEntity) return const SizedBox.shrink();
+
+    final lang = context.watch<DownloadLanguageProvider>();
+    final isSynced = item.syncStatus == 1;
+    final color = isSynced ? Colors.green : Colors.orange;
+    final icon = isSynced ? Icons.cloud_done : Icons.cloud_upload_outlined;
+    final tooltipKey =
+        isSynced ? 'report.sync_status.synced' : 'report.sync_status.unsynced';
+
+    return Tooltip(
+      message: lang.translate(tooltipKey),
+      child: Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: Icon(icon, size: 18, color: color),
+      ),
     );
   }
 
@@ -590,6 +614,67 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
     }
   }
 
+  bool get supportsServerSync => true;
+
+  Future<void> uploadUnsyncedReports() async {
+    if (isUploadingUnsynced) return;
+
+    final lang = context.read<DownloadLanguageProvider>();
+    setState(() {
+      isUploadingUnsynced = true;
+      uploadProgressMessage = lang.translate('report.sync.uploading_unsynced');
+    });
+
+    try {
+      final result = await context
+          .read<SyncService>()
+          .syncUploadToServer(
+            showProgress: true,
+            onProgress: (message) {
+              if (!mounted) return;
+              setState(() => uploadProgressMessage = message);
+            },
+          )
+          .timeout(
+        const Duration(seconds: 60),
+        onTimeout: () {
+          Log.e('报告批量同步到服务器超时');
+          return SyncResult(
+            success: false,
+            message: lang.translate('report.sync.upload_timeout'),
+          );
+        },
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.message),
+          backgroundColor: result.success ? Colors.green : Colors.red,
+        ),
+      );
+      await queryData();
+    } catch (e, stackTrace) {
+      Log.e('报告批量同步到服务器失败', error: e, stackTrace: stackTrace);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${lang.translate('report.sync.upload_failed_prefix')}: $e',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isUploadingUnsynced = false;
+          uploadProgressMessage = '';
+        });
+      }
+    }
+  }
+
   void onSelectionChanged() {
     setState(() {
       // 当有选中项时自动展开查询面板
@@ -715,8 +800,37 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
                           foregroundColor: Colors.red,
                         ),
                       ),
+                      if (supportsServerSync)
+                        FilledButton.icon(
+                          onPressed: isUploadingUnsynced
+                              ? null
+                              : uploadUnsyncedReports,
+                          icon: isUploadingUnsynced
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.cloud_upload, size: 18),
+                          label: Text(
+                            lang.translate('report.sync.upload_unsynced'),
+                          ),
+                        ),
                     ],
                   ),
+                  if (isUploadingUnsynced &&
+                      uploadProgressMessage.trim().isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        uploadProgressMessage,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

@@ -541,6 +541,7 @@
 "inspection.tp.submit.success_title": "Inspection completed",
 "inspection.tp.submit.success_content": "Inspection data saved successfully!",
 "inspection.tp.submit.failed": "Failed to complete inspection. Please retry.",
+"inspection.tp.submit.timeout": "Submitting inspection timed out. Please check the device connection or retry later.",
 "inspection.tp.cancel_confirm.title": "Confirm cancel",
 "inspection.tp.cancel_confirm.content": "Cancel this inspection? All data will be deleted and cannot be restored.",
 "inspection.tp.cancel_confirm.keep": "Keep",
@@ -725,6 +726,12 @@
 "report.export_word_success": "Word document exported successfully",
 "report.export_word_failed": "Failed to export Word document",
 "report.open_file": "Open File",
+"report.sync_status.synced": "Synced to server",
+"report.sync_status.unsynced": "Not synced to server",
+"report.sync.upload_unsynced": "Sync Unsynced",
+"report.sync.uploading_unsynced": "Uploading unsynced data...",
+"report.sync.upload_timeout": "Upload timed out. Please check your network and retry later.",
+"report.sync.upload_failed_prefix": "Failed to upload unsynced data",
 
 
 "page_report_report_page":"report_page start",

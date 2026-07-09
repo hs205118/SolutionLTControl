@@ -755,6 +755,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
+            buildSyncStatusIcon(item),
             buildReportActionMenu(
               onSelected: (value) {
                 switch (value) {

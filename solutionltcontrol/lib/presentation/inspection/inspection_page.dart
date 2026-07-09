@@ -689,17 +689,20 @@ class _InspectionPageState extends State<InspectionPage>
     );
 
     bool success = false;
+    bool submitTimedOut = false;
     try {
       await _markInspectionConnectionsFinished(vm)
           .timeout(_finishConnectionsTimeout);
       success = await vm.completeInspection().timeout(
         _submitInspectionTimeout,
         onTimeout: () {
+          submitTimedOut = true;
           Log.e('提交巡检记录超时');
           return false;
         },
       );
     } catch (e, stackTrace) {
+      submitTimedOut = e is TimeoutException;
       Log.e('提交巡检记录失败', error: e, stackTrace: stackTrace);
       success = false;
     } finally {
@@ -738,7 +741,13 @@ class _InspectionPageState extends State<InspectionPage>
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(lang.translate('inspection.tp.submit.failed')),
+          content: Text(
+            lang.translate(
+              submitTimedOut
+                  ? 'inspection.tp.submit.timeout'
+                  : 'inspection.tp.submit.failed',
+            ),
+          ),
           backgroundColor: Colors.red,
         ),
       );

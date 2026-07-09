@@ -417,9 +417,17 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
             });
           },
         ),
-        title: Text(
-          item.showName ?? item.uid, // 新增多语言键
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                item.showName ?? item.uid,
+                style:
+                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+            ),
+            buildSyncStatusIcon(item),
+          ],
         ),
         trailing: buildReportActionMenu(
           onSelected: (value) {
