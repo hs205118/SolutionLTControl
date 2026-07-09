@@ -35,14 +35,43 @@ def _ensure_utc(dt):
     return dt
 
 
+# 修改时间：2026-07-09  修改原因：is_activation_code_enabled 在每次 snapshot 缓存失效时都会被调用，
+# 原来直接查询 SystemConfig 表，高频下会造成不必要的 DB 压力。
+# 改为优先读 Redis 缓存（TTL 60s），只有缓存不存在时才落库，大幅减少 DB 查询次数。
+_ACTIVATION_CODE_ENABLED_CACHE_KEY = 'ltcontrol:config:activation_code_enabled'
+
+
+def _clear_activation_code_enabled_cache() -> None:
+    """管理员修改激活码开关后调用此函数使缓存立即失效。"""
+    try:
+        from dashboard.live_cache import clear_json_cache
+        clear_json_cache(_ACTIVATION_CODE_ENABLED_CACHE_KEY)
+    except Exception:
+        pass
+
+
 def is_activation_code_enabled() -> bool:
+    try:
+        from dashboard.live_cache import get_redis_only_cache, set_redis_only_cache
+        cached = get_redis_only_cache(_ACTIVATION_CODE_ENABLED_CACHE_KEY)
+        if cached is not None:
+            return bool(cached.get('v'))
+    except Exception:
+        pass
     row = SystemConfig.query.filter_by(
         category=ACTIVATION_SETTINGS_CATEGORY,
         key='activation_code_enabled',
     ).first()
     if not row or row.value is None:
-        return False
-    return str(row.value).lower() in ('true', '1', 'yes')
+        result = False
+    else:
+        result = str(row.value).lower() in ('true', '1', 'yes')
+    try:
+        from dashboard.live_cache import set_redis_only_cache
+        set_redis_only_cache(_ACTIVATION_CODE_ENABLED_CACHE_KEY, {'v': result}, 60)
+    except Exception:
+        pass
+    return result
 
 
 def get_device_membership(device_id: int) -> Optional[DeviceMembership]:

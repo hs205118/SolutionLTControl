@@ -136,7 +136,36 @@ def recalculate_session_stats(session: MonitorMeasurementSession):
     return session
 
 
+# 修改时间：2026-07-09  修改原因：build_session_detail 每次都查询所有 RelayIngressRecord 并逐条
+# 调用 parse_measurement 解析，对于包含大量数据包的已保存报告（status='saved'）耗时明显。
+# 已保存报告数据不可变，故对其结果用 Redis 缓存 600s，避免重复 DB 查询和 CPU 解析。
+# 报告删除/更新时通过 clear_session_detail_cache 主动失效。
+
+
+def _session_detail_cache_key(session_id: int) -> str:
+    return f'ltcontrol:session:detail:{int(session_id)}'
+
+
+def clear_session_detail_cache(session_id: int) -> None:
+    """报告删除/更新时调用，主动清除已缓存的报告详情。"""
+    try:
+        from dashboard.live_cache import clear_json_cache
+        clear_json_cache(_session_detail_cache_key(session_id))
+    except Exception:
+        pass
+
+
 def build_session_detail(session: MonitorMeasurementSession):
+    # 仅对已保存报告（status='saved'）使用缓存，进行中的 session 不缓存
+    is_saved = getattr(session, 'status', None) == 'saved'
+    if is_saved:
+        try:
+            from dashboard.live_cache import get_redis_only_cache
+            cached = get_redis_only_cache(_session_detail_cache_key(session.id))
+            if cached is not None:
+                return cached
+        except Exception:
+            pass
     recalculate_session_stats(session)
     records = RelayIngressRecord.query.filter_by(
         session_id=session.id,
@@ -156,7 +185,7 @@ def build_session_detail(session: MonitorMeasurementSession):
             'DeviceCode': m.device_code,
             'UnitCode': m.unit_code,
         })
-    return {
+    result = {
         'Report': serialize_report(session),
         'Data': list(reversed(items)),
         'ChartPoints': items,
@@ -164,3 +193,10 @@ def build_session_detail(session: MonitorMeasurementSession):
         'DeviceName': session.device.name if session.device else '',
         'HardwareId': (session.device.hardware_id or '') if session.device else '',
     }
+    if is_saved:
+        try:
+            from dashboard.live_cache import set_redis_only_cache
+            set_redis_only_cache(_session_detail_cache_key(session.id), result, 600)
+        except Exception:
+            pass
+    return result

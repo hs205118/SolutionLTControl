@@ -49,9 +49,8 @@ def _client():
     return _redis_client
 
 
-def _load(device_id: int):
+def get_json_cache(key: str):
     client = _client()
-    key = _key(device_id)
     if client is not None:
         raw = client.get(key)
         return json.loads(raw) if raw else None
@@ -66,15 +65,56 @@ def _load(device_id: int):
         return json.loads(json.dumps(payload))
 
 
-def _save(device_id: int, payload: dict):
+def set_json_cache(key: str, payload: dict, ttl_seconds: int) -> None:
+    ttl = max(1, int(ttl_seconds or 1))
     client = _client()
-    key = _key(device_id)
     if client is not None:
-        client.setex(key, _ttl(), json.dumps(payload, ensure_ascii=False))
+        client.setex(key, ttl, json.dumps(payload, ensure_ascii=False))
         return
     with _memory_lock:
-        expire_at = datetime.now(timezone.utc).timestamp() + _ttl()
+        expire_at = datetime.now(timezone.utc).timestamp() + ttl
         _memory_store[key] = (expire_at, json.loads(json.dumps(payload)))
+
+
+def clear_json_cache(key: str) -> None:
+    client = _client()
+    if client is not None:
+        client.delete(key)
+        return
+    with _memory_lock:
+        _memory_store.pop(key, None)
+
+
+# 修改时间：2026-07-09  修改原因：为 activation_code_enabled / languages / configs /
+# session_detail / history_items 等"仅应在生产 Redis 环境下缓存"的场景提供专用函数。
+# 与 get_json_cache/set_json_cache 的区别：这两个函数 **不回退到进程内存**，
+# 当 Redis 不可用时（开发/测试环境）直接返回 None / 不写入，保证测试隔离性，
+# 避免进程内缓存导致跨 test-case 的数据污染。
+def get_redis_only_cache(key: str):
+    """仅从 Redis 读取缓存，无 Redis 时返回 None（不使用内存回退）。"""
+    client = _client()
+    if client is None:
+        return None
+    raw = client.get(key)
+    return json.loads(raw) if raw else None
+
+
+def set_redis_only_cache(key: str, payload: dict, ttl_seconds: int) -> bool:
+    """仅写入 Redis，无 Redis 时为 no-op，返回是否写入成功。"""
+    client = _client()
+    if client is None:
+        return False
+    ttl = max(1, int(ttl_seconds or 1))
+    client.setex(key, ttl, json.dumps(payload, ensure_ascii=False))
+    return True
+
+
+def _load(device_id: int):
+    return get_json_cache(_key(device_id))
+
+
+def _save(device_id: int, payload: dict):
+    set_json_cache(_key(device_id), payload, _ttl())
 
 
 def clear_live_session(device_id: int, report_id: str | None = None) -> None:
@@ -86,8 +126,7 @@ def clear_live_session(device_id: int, report_id: str | None = None) -> None:
     if client is not None:
         client.delete(key)
         return
-    with _memory_lock:
-        _memory_store.pop(key, None)
+    clear_json_cache(key)
 
 
 def cache_draft_record(scope: str, user_id: int, record_uid: str, payload: dict) -> None:
@@ -103,9 +142,7 @@ def cache_draft_record(scope: str, user_id: int, record_uid: str, payload: dict)
     if client is not None:
         client.setex(key, _ttl(), json.dumps(payload, ensure_ascii=False))
         return
-    with _memory_lock:
-        expire_at = datetime.now(timezone.utc).timestamp() + _ttl()
-        _memory_store[key] = (expire_at, json.loads(json.dumps(payload)))
+    set_json_cache(key, payload, _ttl())
 
 
 def clear_draft_record(scope: str, user_id: int, record_uid: str) -> None:
@@ -114,8 +151,7 @@ def clear_draft_record(scope: str, user_id: int, record_uid: str) -> None:
     if client is not None:
         client.delete(key)
         return
-    with _memory_lock:
-        _memory_store.pop(key, None)
+    clear_json_cache(key)
 
 
 def get_live_session(device_id: int):

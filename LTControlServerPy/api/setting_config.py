@@ -6,6 +6,11 @@ from utils import get_optional_jwt_user
 
 setting_config_bp = Blueprint('setting_config', __name__)
 
+# 修改时间：2026-07-09  修改原因：getConfigs 与 getLanguages 同类，客户端启动及轮询时频繁请求，
+# 配置列表几乎只有管理员发布时才变动。对非管理员请求使用 Redis 缓存 300s，
+# 降低数据库负载，减少手机端超时概率。
+_CONFIGS_CACHE_KEY = 'ltcontrol:catalog:configs:published'
+
 
 def _is_admin_request():
     user = get_optional_jwt_user()
@@ -33,6 +38,15 @@ def get_version():
 @setting_config_bp.route('/getConfigs', methods=['GET'])
 def get_configs():
     # 2026-04-16: Exclude PrivacyPolicyVersion from config list to fix APP showing privacy policy in config downloads
+    is_admin = _is_admin_request()
+    if not is_admin:
+        try:
+            from dashboard.live_cache import get_redis_only_cache
+            cached = get_redis_only_cache(_CONFIGS_CACHE_KEY)
+            if cached is not None:
+                return jsonify(success=True, data=cached)
+        except Exception:
+            pass
     configs = _setting_config_query().all()
     data = []
     for c in configs:
@@ -43,6 +57,12 @@ def get_configs():
             'IsPublished': bool(c.is_published),
             'CreateDateTime': c.create_date_time.isoformat() if c.create_date_time else None,
         })
+    if not is_admin:
+        try:
+            from dashboard.live_cache import set_redis_only_cache
+            set_redis_only_cache(_CONFIGS_CACHE_KEY, data, 300)
+        except Exception:
+            pass
     return jsonify(success=True, data=data)
 
 

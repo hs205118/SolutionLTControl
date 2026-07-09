@@ -24,6 +24,10 @@ class Device(BaseModel):
 
 class DeviceBinding(BaseModel):
     __tablename__ = 'device_bindings'
+    __table_args__ = (
+        db.Index('ix_device_bindings_user_deleted', 'user_id', 'is_deleted'),
+        db.Index('ix_device_bindings_device_deleted', 'device_id', 'is_deleted'),
+    )
 
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
     device_id = db.Column(db.Integer, db.ForeignKey('devices.id'), nullable=False, index=True)

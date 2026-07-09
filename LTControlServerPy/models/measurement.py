@@ -5,6 +5,9 @@ from models.base import BaseModel
 
 class MeasurementData(BaseModel):
     __tablename__ = 'measurement_data'
+    __table_args__ = (
+        db.Index('ix_measurement_data_device_deleted_time', 'device_id', 'is_deleted', 'measured_at'),
+    )
 
     device_id = db.Column(db.Integer, db.ForeignKey('devices.id'), nullable=True, index=True)
     session_id = db.Column(db.Integer, db.ForeignKey('monitor_measurement_sessions.id'), nullable=True, index=True)
@@ -25,6 +28,15 @@ class MeasurementData(BaseModel):
 
 class MonitorMeasurementSession(BaseModel):
     __tablename__ = 'monitor_measurement_sessions'
+    __table_args__ = (
+        db.Index(
+            'ix_monitor_measurement_sessions_device_deleted_status_id',
+            'device_id',
+            'is_deleted',
+            'status',
+            'id',
+        ),
+    )
 
     device_id = db.Column(db.Integer, db.ForeignKey('devices.id'), nullable=False, index=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
