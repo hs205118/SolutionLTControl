@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import '../../../../services/data/data_processor.dart';
 import 'dart:async';
+import 'utils/display_utils.dart';
 
 class DeviceMonitorViewModel extends ChangeNotifier {
   final SimpleDataProcessor dataProcessor;
@@ -163,7 +164,8 @@ class MergedDeviceGroupData {
         if (!lineGroups.containsKey(lineGroupId)) {
           lineGroups[lineGroupId] = LineGroupData(
             lineGroupId: lineGroupId,
-            unitName: data.material,
+            unitName: data.unitName,
+            material: data.material,
           );
         }
         lineGroups[lineGroupId]!.addData(data);
@@ -184,6 +186,7 @@ class MergedDeviceGroupData {
       lineGroups[lineGroupId] = LineGroupData(
         lineGroupId: lineGroupId,
         unitName: data.unitName,
+        material: data.material,
       );
     }
     lineGroups[lineGroupId]!.addData(data);
@@ -243,6 +246,9 @@ class LineGroupData {
   /// 该曲线的单位名称 (如 "dBA", "dBC")
   final String unitName;
 
+  /// 该曲线的材料/测量项名称
+  final String material;
+
   /// 该曲线的所有数据点，按时间顺序排列
   final List<ParsedData> data = [];
 
@@ -252,6 +258,7 @@ class LineGroupData {
   LineGroupData({
     required this.lineGroupId,
     required this.unitName,
+    this.material = '',
   });
 
   /// 添加数据点到该曲线
@@ -264,7 +271,10 @@ class LineGroupData {
   ParsedData? get latestData => data.isNotEmpty ? data.last : null;
 
   /// 获取曲线显示名称（使用单位名称）
-  String get displayName => unitName.isNotEmpty ? unitName : lineGroupId;
+  String get displayUnitName => formatUnitMaterial(unitName, material);
+
+  String get displayName =>
+      displayUnitName.isNotEmpty ? displayUnitName : lineGroupId;
 }
 
 // 图表视图状态

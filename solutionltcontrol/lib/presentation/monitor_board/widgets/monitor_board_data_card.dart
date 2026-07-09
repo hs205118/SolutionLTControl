@@ -175,7 +175,8 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
         key,
         () => LineGroupData(
           lineGroupId: key,
-          unitName: item.material.isNotEmpty ? item.material : item.unitName,
+          unitName: item.unitName,
+          material: item.material,
         ),
       );
       groups[key]!.addData(item);
@@ -410,7 +411,7 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
     final valueText = data.strValue.trim().isNotEmpty
         ? data.strValue.trim()
         : data.dValue.toStringAsFixed(data.nDecimalPlaces.clamp(0, 6).toInt());
-    final unit = data.unitName.trim();
+    final unit = formatUnitMaterial(data.unitName, data.material);
     return unit.isEmpty ? valueText : '$valueText $unit';
   }
 
@@ -752,7 +753,7 @@ class _MonitorBoardLineChartState extends State<_MonitorBoardLineChart> {
             },
             child: _ChartBox(
               data: data,
-              unit: widget.lineGroup.unitName,
+              unit: widget.lineGroup.displayUnitName,
               chartState: widget.chartState,
             ),
           ),
@@ -810,7 +811,7 @@ class _MonitorBoardChartDetailPage extends StatelessWidget {
             height: 360,
             child: _ChartBox(
               data: lineGroup.data,
-              unit: lineGroup.unitName,
+              unit: lineGroup.displayUnitName,
               chartState: ChartViewState(),
             ),
           ),

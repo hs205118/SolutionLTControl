@@ -799,7 +799,18 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
             });
           },
         ),
-        title: Text(item.title),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                item.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            _buildReportSyncStatusIcon(item),
+          ],
+        ),
         subtitle: Text(
           '${item.deviceName}  ${lang.translate('mb_server.record_count').replaceAll('{count}', '${item.packetCount}')}\n${_formatTime(item.time)}  ${_sourceLabel(item.source, lang)}',
         ),
@@ -871,6 +882,30 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
         ),
       ),
     );
+  }
+
+  Widget _buildReportSyncStatusIcon(_BoardReportItem item) {
+    final lang = context.watch<DownloadLanguageProvider>();
+    final isSynced = _isReportSynced(item);
+    return Tooltip(
+      message: lang.translate(
+        isSynced ? 'report.sync_status.synced' : 'report.sync_status.unsynced',
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: Icon(
+          isSynced ? Icons.cloud_done : Icons.cloud_upload_outlined,
+          size: 18,
+          color: isSynced ? Colors.green : Colors.orange,
+        ),
+      ),
+    );
+  }
+
+  bool _isReportSynced(_BoardReportItem item) {
+    if (item.source == _BoardReportSource.server) return true;
+    final status = item.report['syncStatus']?.toString().toLowerCase();
+    return status == 'synced';
   }
 }
 
