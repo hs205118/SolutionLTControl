@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
+import 'package:solutionltcontrol/services/api/auth_expiration.dart';
 
 /// 错误处理工具类
 /// 提供统一的错误处理和用户友好的错误消息
@@ -95,6 +96,11 @@ class ErrorHandler {
 
     final String errorStr = error.toString();
 
+    if (error is AuthExpiredException ||
+        errorStr.contains(authExpiredMessage)) {
+      return authExpiredMessage;
+    }
+
     // 获取翻译键
     String translationKey;
 
@@ -153,7 +159,7 @@ class ErrorHandler {
     // 默认错误消息
     else {
       final shortError =
-          errorStr.length > 100 ? errorStr.substring(0, 100) + '...' : errorStr;
+          errorStr.length > 100 ? '${errorStr.substring(0, 100)}...' : errorStr;
       return context != null
           ? '${context.read<DownloadLanguageProvider>().translate('error.operation_failed')}: $shortError'
           : 'Operation failed: $shortError';

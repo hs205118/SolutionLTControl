@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:solutionltcontrol/config/app_config.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
+import 'package:solutionltcontrol/services/api/auth_expiration.dart';
 
 class MonitorBoardApi {
   static const Duration _defaultTimeout = Duration(seconds: 10);
@@ -89,6 +90,10 @@ class MonitorBoardApi {
           .timeout(const Duration(seconds: 30));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final text = utf8.decode(response.bodyBytes, allowMalformed: true);
+        if (isAuthExpiredResponse(response.statusCode, message: text)) {
+          await userProvider.handleAuthExpired();
+          throw const AuthExpiredException();
+        }
         Log.e(
           'MonitorBoardApi export failed: GET $uri, HTTP ${response.statusCode}, body=${_bodySummary(text)}',
           error: Exception('HTTP ${response.statusCode}'),
@@ -382,6 +387,11 @@ class MonitorBoardApi {
     final text = response.bodyBytes.isEmpty
         ? ''
         : utf8.decode(response.bodyBytes, allowMalformed: true);
+
+    if (isAuthExpiredResponse(response.statusCode, message: text)) {
+      unawaited(userProvider.handleAuthExpired());
+      throw const AuthExpiredException();
+    }
 
     if (!_looksLikeJson(contentType, text)) {
       final message =

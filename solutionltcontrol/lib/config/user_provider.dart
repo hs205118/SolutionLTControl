@@ -6,13 +6,16 @@ import 'package:http/http.dart' as http;
 import 'package:solutionltcontrol/config/app_config.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/config/user_aware_provider.dart';
+import 'package:solutionltcontrol/core/utils/global_keys.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
+import 'package:solutionltcontrol/services/api/auth_expiration.dart';
 
 class UserProvider extends ChangeNotifier {
   String? _username = "";
   String? _userCode = "";
   String? _token;
   bool _isLoggedIn = false;
+  DateTime? _lastAuthExpiredPromptAt;
 
   // 需要监听用户状态的配置提供者列表
   final List<UserAwareProvider> _watchers = [];
@@ -78,6 +81,32 @@ class UserProvider extends ChangeNotifier {
 
     await _notifyWatchers();
     notifyListeners();
+  }
+
+  Future<void> handleAuthExpired() async {
+    final hadLoginState = _isLoggedIn || (_token?.isNotEmpty ?? false);
+    if (hadLoginState) {
+      await logout();
+    }
+    _showAuthExpiredPrompt();
+  }
+
+  void _showAuthExpiredPrompt() {
+    final now = DateTime.now();
+    final last = _lastAuthExpiredPromptAt;
+    if (last != null && now.difference(last) < const Duration(seconds: 3)) {
+      return;
+    }
+    _lastAuthExpiredPromptAt = now;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final messenger = appScaffoldMessengerKey.currentState;
+      if (messenger == null) return;
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        const SnackBar(content: Text(authExpiredMessage)),
+      );
+    });
   }
 
   // 修改时间：2026-06-04  修改原因：账号删除后清理本地缓存（包含用户作用域配置与设备台账缓存）
