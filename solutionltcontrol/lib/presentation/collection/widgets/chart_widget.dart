@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import '../../../services/data/data_processor.dart';
 import '../device_monitor_view_model.dart';
 import '../pages/chart_detail_page.dart';
+import '../utils/display_utils.dart';
 
 // LineGroupData 从 device_monitor_view_model.dart 导出
 // 用于基于 lineGroupId 的曲线绘制
@@ -152,7 +153,10 @@ class _ChartWidgetState extends State<ChartWidget> {
                   size: Size.infinite,
                   painter: InteractiveLineChartPainter(
                     widget.device.data,
-                    widget.device.data.last.unitName,
+                    formatUnitMaterial(
+                      widget.device.data.last.unitName,
+                      widget.device.data.last.material,
+                    ),
                     chartState: chartState,
                     lineColor: scheme.primary,
                     fillTopColor: scheme.primary.withValues(alpha: 0.3),
@@ -577,7 +581,7 @@ class _ChartWidgetForLineGroupState extends State<ChartWidgetForLineGroup> {
                   size: Size.infinite,
                   painter: InteractiveLineChartPainter(
                     data,
-                    widget.lineGroup.unitName,
+                    widget.lineGroup.displayUnitName,
                     chartState: chartState,
                     lineColor: scheme.primary,
                     fillTopColor: scheme.primary.withValues(alpha: 0.3),
@@ -770,7 +774,7 @@ class _ChartDetailPageForLineGroupState
                           size: Size.infinite,
                           painter: InteractiveLineChartPainter(
                             data,
-                            widget.lineGroup.unitName,
+                            widget.lineGroup.displayUnitName,
                             chartState: chartState,
                             lineColor: scheme.primary,
                             fillTopColor: scheme.primary.withValues(alpha: 0.3),

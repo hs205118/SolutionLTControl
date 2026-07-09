@@ -190,7 +190,7 @@ class DeviceCardWidget extends StatelessWidget {
           )
         : scheme.primary;
     final realtimeText = showCollapsedRealtime
-        ? '${formatValue(vLast.dValue, vLast.nDecimalPlaces)} ${vLast.unitName}'
+        ? '${formatValue(vLast.dValue, vLast.nDecimalPlaces)} ${formatUnitMaterial(vLast.unitName, vLast.material)}'
             .trim()
         : '';
 

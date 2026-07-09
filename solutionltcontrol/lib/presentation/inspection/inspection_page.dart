@@ -14,6 +14,7 @@ import 'package:provider/provider.dart';
 
 import 'package:solutionltcontrol/core/utils/share_utils.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
+import 'package:solutionltcontrol/data/models/device_type.dart';
 import 'package:solutionltcontrol/data/entity/data_inspection_point_entity.dart';
 import 'package:solutionltcontrol/data/entity/data_inspection_record_entity.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
@@ -380,6 +381,14 @@ class _InspectionPageState extends State<InspectionPage>
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildSyncStatusIcon(item.syncStatus == 1),
+            const SizedBox(width: 8),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Column(
@@ -435,8 +444,21 @@ class _InspectionPageState extends State<InspectionPage>
             ],
           ),
         ),
-        trailing: const Icon(Icons.chevron_right),
         onTap: () => _openInspectionReport(item),
+      ),
+    );
+  }
+
+  Widget _buildSyncStatusIcon(bool isSynced) {
+    final lang = context.watch<DownloadLanguageProvider>();
+    return Tooltip(
+      message: lang.translate(
+        isSynced ? 'report.sync_status.synced' : 'report.sync_status.unsynced',
+      ),
+      child: Icon(
+        isSynced ? Icons.cloud_done : Icons.cloud_upload_outlined,
+        size: 18,
+        color: isSynced ? Colors.green : Colors.orange,
       ),
     );
   }
@@ -636,6 +658,12 @@ class _InspectionPageState extends State<InspectionPage>
       return;
     }
 
+    final disconnectRequired =
+        await _showDisconnectBluetoothRequiredDialogIfNeeded(vm);
+    if (!mounted || disconnectRequired) {
+      return;
+    }
+
     final confirm = await showDialog<bool>(
       context: context,
       builder: (confirmDialogContext) {
@@ -732,6 +760,12 @@ class _InspectionPageState extends State<InspectionPage>
   Future<void> _cancelInspection(InspectionViewModel vm) async {
     final lang = context.read<DownloadLanguageProvider>();
 
+    final disconnectRequired =
+        await _showDisconnectBluetoothRequiredDialogIfNeeded(vm);
+    if (!mounted || disconnectRequired) {
+      return;
+    }
+
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -777,6 +811,73 @@ class _InspectionPageState extends State<InspectionPage>
         backgroundColor: success ? Colors.orange : Colors.red,
       ),
     );
+  }
+
+  Future<bool> _showDisconnectBluetoothRequiredDialogIfNeeded(
+    InspectionViewModel vm,
+  ) async {
+    final managers = await _getConnectedInspectionBluetoothManagers(vm);
+    if (managers.isEmpty || !mounted) return false;
+
+    final lang = context.read<DownloadLanguageProvider>();
+    final deviceNames = managers
+        .map((manager) => manager.getShowName().trim())
+        .where((name) => name.isNotEmpty)
+        .toSet()
+        .join('\n');
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Row(
+          children: [
+            const Icon(Icons.bluetooth_disabled, color: Colors.orange),
+            const SizedBox(width: 8),
+            Text(lang.translate('inspection.tp.disconnect_ble.title')),
+          ],
+        ),
+        content: Text(
+          deviceNames.isEmpty
+              ? lang.translate('inspection.tp.disconnect_ble.content')
+              : '${lang.translate('inspection.tp.disconnect_ble.content')}\n\n$deviceNames',
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(lang.translate('common.ok')),
+          ),
+        ],
+      ),
+    );
+    return true;
+  }
+
+  Future<List<ICommManager>> _getConnectedInspectionBluetoothManagers(
+    InspectionViewModel vm,
+  ) async {
+    final managers = vm.getInspectionSupportDevice().where(
+          (manager) =>
+              manager.usage == CommManagerUsage.inspection &&
+              manager.getDeviceType() == DeviceType.bluetoothClient &&
+              manager.status == CommStatus.connected,
+        );
+
+    final connectedManagers = <ICommManager>[];
+    for (final manager in managers) {
+      try {
+        if (await manager.isConnected()) {
+          connectedManagers.add(manager);
+        }
+      } catch (e, stackTrace) {
+        Log.e(
+          '检查巡检蓝牙连接状态失败: ${manager.getShowName()}(${manager.connectionId})',
+          error: e,
+          stackTrace: stackTrace,
+        );
+        connectedManagers.add(manager);
+      }
+    }
+    return connectedManagers;
   }
 
   Future<void> _markInspectionConnectionsFinished(

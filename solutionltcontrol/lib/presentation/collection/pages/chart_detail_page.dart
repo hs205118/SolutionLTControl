@@ -173,7 +173,7 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                       ),
                       const SizedBox(width: 12),
                       Text(
-                        vLast.unitName,
+                        formatUnitMaterial(vLast.unitName, vLast.material),
                         style: theme.textTheme.headlineSmall?.copyWith(
                           color: realtimeColor,
                         ),
@@ -316,7 +316,10 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                       size: Size.infinite,
                       painter: DetailChartPainter(
                         device.data,
-                        device.data.last.unitName,
+                        formatUnitMaterial(
+                          device.data.last.unitName,
+                          device.data.last.material,
+                        ),
                         chartState: _localChartState,
                         lineColor: scheme.primary,
                         fillTopColor: scheme.primary.withValues(alpha: 0.3),

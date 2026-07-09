@@ -19,6 +19,7 @@ import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
+import 'package:solutionltcontrol/presentation/collection/utils/display_utils.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/collection_shared_widgets.dart';
 import 'package:solutionltcontrol/presentation/report/widgets/monitor_board_report_widget.dart';
 import 'package:solutionltcontrol/presentation/scan/widgets/platform_scan_widget.dart';
@@ -3256,7 +3257,8 @@ String _localConfigParsedDeviceName(
 }
 
 String _showValue(ParsedData data) {
-  final unit = data.unitName.isEmpty ? '' : ' ${data.unitName}';
+  final unitText = formatUnitMaterial(data.unitName, data.material);
+  final unit = unitText.isEmpty ? '' : ' $unitText';
   return '${data.strValue}$unit';
 }
 

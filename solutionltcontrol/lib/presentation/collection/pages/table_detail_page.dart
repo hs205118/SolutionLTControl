@@ -576,7 +576,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                       Expanded(
                         flex: 1,
                         child: Text(
-                          record.unitName,
+                          formatUnitMaterial(record.unitName, record.material),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),

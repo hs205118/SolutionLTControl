@@ -238,7 +238,7 @@ class DataTableWidget extends StatelessWidget {
                 Expanded(
                   flex: 1,
                   child: Text(
-                    record.unitName,
+                    formatUnitMaterial(record.unitName, record.material),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),

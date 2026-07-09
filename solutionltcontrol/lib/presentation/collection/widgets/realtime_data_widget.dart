@@ -106,7 +106,7 @@ class RealtimeDataWidget extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        vLast.unitName,
+                        formatUnitMaterial(vLast.unitName, vLast.material),
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: realtimeColor,
                           fontSize: isWindowsDesktop ? 24 : null,

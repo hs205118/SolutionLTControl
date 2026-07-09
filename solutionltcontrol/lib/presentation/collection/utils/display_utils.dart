@@ -41,3 +41,13 @@ Color parseColor(String colorStr, Color defaultColor) {
 String formatValue(double value, int decimalPlaces) {
   return value.toStringAsFixed(decimalPlaces);
 }
+
+String formatUnitMaterial(String unitName, String material) {
+  final trimmedUnit = unitName.trim();
+  final trimmedMaterial = material.trim();
+  if (trimmedMaterial.isEmpty) return trimmedUnit;
+  if (trimmedUnit.isEmpty || trimmedUnit == trimmedMaterial) {
+    return trimmedMaterial;
+  }
+  return '$trimmedMaterial $trimmedUnit';
+}

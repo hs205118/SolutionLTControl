@@ -542,6 +542,8 @@
 "inspection.tp.submit.success_content": "Inspection data saved successfully!",
 "inspection.tp.submit.failed": "Failed to complete inspection. Please retry.",
 "inspection.tp.submit.timeout": "Submitting inspection timed out. Please check the device connection or retry later.",
+"inspection.tp.disconnect_ble.title": "Disconnect Bluetooth first",
+"inspection.tp.disconnect_ble.content": "Bluetooth devices are still connected for this inspection. Disconnect them before completing or canceling the inspection.",
 "inspection.tp.cancel_confirm.title": "Confirm cancel",
 "inspection.tp.cancel_confirm.content": "Cancel this inspection? All data will be deleted and cannot be restored.",
 "inspection.tp.cancel_confirm.keep": "Keep",
