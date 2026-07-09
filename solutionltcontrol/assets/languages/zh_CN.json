@@ -540,6 +540,7 @@
 "inspection.tp.submit.success_title": "巡检完成",
 "inspection.tp.submit.success_content": "巡检数据已保存成功！",
 "inspection.tp.submit.failed": "完成巡检失败，请重试",
+"inspection.tp.submit.timeout": "提交巡检超时，请检查设备连接或稍后重试",
 "inspection.tp.cancel_confirm.title": "确认取消",
 "inspection.tp.cancel_confirm.content": "确定要取消本次巡检吗？所有数据将被删除且无法恢复。",
 "inspection.tp.cancel_confirm.keep": "不取消",
@@ -720,6 +721,12 @@
 "report.export_word_success": "Word文档导出成功",
 "report.export_word_failed": "Word文档导出失败",
 "report.open_file": "打开文件",
+"report.sync_status.synced": "已同步到服务器",
+"report.sync_status.unsynced": "未同步到服务器",
+"report.sync.upload_unsynced": "同步未同步数据",
+"report.sync.uploading_unsynced": "正在上传未同步数据...",
+"report.sync.upload_timeout": "上传超时，请检查网络后稍后重试",
+"report.sync.upload_failed_prefix": "上传未同步数据失败",
 
 
 "page_report_report_page":"report_page start",
