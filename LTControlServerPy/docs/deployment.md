@@ -79,6 +79,7 @@ DB_NAME=ltcontrol
 ADMIN_LOGIN=adminlt
 ADMIN_PASSWORD=admin123
 ADMIN_EMAIL=admin@ltcontrol.com
+API_DOCS_ENABLED=true
 EOF
 ```
 
@@ -150,7 +151,30 @@ tail -f /opt/ltcontrol/logs/access.log
 tail -f /opt/ltcontrol/logs/gunicorn_error.log
 ```
 
-## 6. API 接口列表
+## 6. API 文档
+
+部署后可以在浏览器访问：
+
+```text
+http://8.136.101.9/swagger
+```
+
+OpenAPI JSON 地址：
+
+```text
+http://8.136.101.9/openapi.json
+```
+
+正式发布后如需关闭接口文档，在服务器修改 `/opt/ltcontrol/.env`：
+
+```bash
+API_DOCS_ENABLED=false
+systemctl restart ltcontrol
+```
+
+关闭后 `/swagger`、`/api/docs`、`/openapi.json` 不再注册访问。
+
+## 7. API 接口列表
 
 | 功能 | 方法 | 路径 | 认证 |
 |------|------|------|------|
@@ -171,7 +195,7 @@ tail -f /opt/ltcontrol/logs/gunicorn_error.log
 | 巡检记录下载 | POST | /api/dataSync/inspectionRecords/download | Bearer Token |
 | 上传错误日志 | POST | /api/errorLog/upload | Bearer Token |
 
-## 7. 日志说明
+## 8. 日志说明
 
 日志文件位于 `/opt/ltcontrol/logs/server.log`，使用 RotatingFileHandler（10MB x 10 备份）。
 

@@ -50,7 +50,59 @@ table_count: 42
 
 
 
+已加好 Swagger/OpenAPI 接口展示，并改了部署脚本。
 
+改动点：
+
+- 新增 [api/docs.py](/Volumes/E/Project/SolutionLTControl/LTControlServerPy/api/docs.py)，提供：
+  - `http://服务器/swagger`
+  - `http://服务器/api/docs`
+  - `http://服务器/openapi.json`
+- 在 [app.py](/Volumes/E/Project/SolutionLTControl/LTControlServerPy/app.py:61) 按配置开关注册文档路由。
+- 在 [config.py](/Volumes/E/Project/SolutionLTControl/LTControlServerPy/config.py:25) 新增：
+  ```env
+  API_DOCS_ENABLED=true
+  API_DOCS_TITLE=LTControl Server API
+  ```
+- 修改了 Mac/Windows 部署脚本，服务器 `.env` 缺少 `API_DOCS_ENABLED` 时会自动追加 `true`。
+- 更新了 [docs/deployment.md](/Volumes/E/Project/SolutionLTControl/LTControlServerPy/docs/deployment.md:151) 的访问和关闭说明。
+- 新增测试 [tests/test_api_docs.py](/Volumes/E/Project/SolutionLTControl/LTControlServerPy/tests/test_api_docs.py:1)。
+
+部署后访问：
+
+```text
+http://8.136.101.9/swagger
+```
+
+部署命令还是原来的：
+
+```bash
+cd /Volumes/E/Project/SolutionLTControl/LTControlServerPy
+./tools/deploy_from_mac.sh
+```
+
+正式发布后关闭它，在服务器执行：
+
+```bash
+ssh root@8.136.101.9
+sed -i 's/^API_DOCS_ENABLED=.*/API_DOCS_ENABLED=false/' /opt/ltcontrol/.env
+systemctl restart ltcontrol
+```
+
+关闭后 `/swagger`、`/api/docs`、`/openapi.json` 都会变成不可访问。
+
+验证已跑过：
+
+```text
+python3 -m pytest tests/test_api_docs.py -q
+3 passed
+
+python3 -m py_compile api/docs.py app.py config.py
+bash -n tools/deploy_from_mac.sh
+git diff --check
+```
+
+小提醒：现在的 OpenAPI 是从 Flask 路由自动生成的，所以能显示接口路径、方法、路径参数和通用 JSON 请求体；具体字段结构仍以现有 markdown 文档和代码实现为准。
 
 
 #### 介绍

@@ -25,6 +25,9 @@ class Config:
     DEBUG_RECEIVER_TCP_HOST = os.getenv('DEBUG_RECEIVER_TCP_HOST', '0.0.0.0')
     DASHBOARD_BASE_URL = os.getenv('DASHBOARD_BASE_URL', '/api/dashboard/board')
     REDIS_URL = os.getenv('REDIS_URL', '')
+    # 修改时间：2026-07-09  修改原因：支持部署后临时查看 Swagger/OpenAPI 接口文档，正式发布可通过环境变量关闭。
+    API_DOCS_ENABLED = os.getenv('API_DOCS_ENABLED', 'true').lower() == 'true'
+    API_DOCS_TITLE = os.getenv('API_DOCS_TITLE', 'LTControl Server API')
     MONITOR_LIVE_CACHE_TTL_SECONDS = int(os.getenv('MONITOR_LIVE_CACHE_TTL_SECONDS', '86400'))
     MONITOR_LIVE_CACHE_MAX_PACKETS = int(os.getenv('MONITOR_LIVE_CACHE_MAX_PACKETS', '5000'))
     # 修改时间：2026-05-31  修改原因：增加卡密防暴力与支付回调安全控制配置

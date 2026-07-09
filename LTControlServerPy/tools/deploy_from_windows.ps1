@@ -16,6 +16,7 @@ param(
     [string]$ServiceName = $env:SERVICE_NAME,
     [string]$AppPort = $env:APP_PORT,
     [string]$PublicUrl = $env:PUBLIC_URL,
+    [string]$ApiDocsEnabled = $env:API_DOCS_ENABLED,
     [int]$SshPort = $(if ($env:SSH_PORT) { [int]$env:SSH_PORT } else { 22 }),
     [string[]]$SshOption = @(),
     [string]$DeployEnvFile = $env:DEPLOY_ENV_FILE,
@@ -64,6 +65,7 @@ $RemoteDir = Use-Default $RemoteDir "/opt/ltcontrol"
 $ServiceName = Use-Default $ServiceName "ltcontrol"
 $AppPort = Use-Default $AppPort "6688"
 $PublicUrl = Use-Default $PublicUrl "http://$RemoteHost"
+$ApiDocsEnabled = Use-Default $ApiDocsEnabled "true"
 
 if (($SshOption.Count -eq 0) -and -not [string]::IsNullOrWhiteSpace($env:SSH_OPTS)) {
     $SshOption = $env:SSH_OPTS -split "\s+" | Where-Object { $_ }
@@ -193,6 +195,15 @@ else
   log "Keeping existing remote .env"
 fi
 
+if grep -q '^API_DOCS_ENABLED=' "${REMOTE_DIR}/.env"; then
+  API_DOCS_EFFECTIVE="$(grep -m1 '^API_DOCS_ENABLED=' "${REMOTE_DIR}/.env" | cut -d= -f2-)"
+  log "Keeping existing API_DOCS_ENABLED"
+else
+  printf '\nAPI_DOCS_ENABLED=%s\n' "${API_DOCS_ENABLED}" >> "${REMOTE_DIR}/.env"
+  API_DOCS_EFFECTIVE="${API_DOCS_ENABLED}"
+  log "Remote .env did not configure API_DOCS_ENABLED; appended default: ${API_DOCS_ENABLED}"
+fi
+
 if [[ -d "${REMOTE_DIR}" && -n "$(find "${REMOTE_DIR}" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
   BACKUP_DIR="${REMOTE_DIR}/deploy_backups/${STAMP}"
   mkdir -p "${BACKUP_DIR}"
@@ -249,6 +260,10 @@ systemctl is-active --quiet "${SERVICE_NAME}"
 log "Verifying endpoint from remote localhost"
 curl -fsS "http://127.0.0.1:${APP_PORT}/api/verifyServer/verify"
 printf '\n'
+if [[ "${API_DOCS_EFFECTIVE}" == "true" ]]; then
+  log "Verifying Swagger/OpenAPI docs from remote localhost"
+  curl -fsS "http://127.0.0.1:${APP_PORT}/openapi.json" >/dev/null
+fi
 
 rm -rf "${TMP_DIR}" "${REMOTE_PACKAGE}"
 if [[ "${HAS_ENV_FILE}" == "1" ]]; then
@@ -265,6 +280,7 @@ $remoteEnv = @(
     "APP_PORT=$(Quote-RemoteValue $AppPort)",
     "APP_NAME=$(Quote-RemoteValue $AppName)",
     "STAMP=$(Quote-RemoteValue $Stamp)",
+    "API_DOCS_ENABLED=$(Quote-RemoteValue $ApiDocsEnabled)",
     "HAS_ENV_FILE=$(Quote-RemoteValue $hasEnvFile)"
 ) -join " "
 $remoteCommand = "$remoteEnv bash -s"
@@ -293,5 +309,7 @@ Write-Host $verifyResponse
 if ($verifyResponse -notlike "*VerifyPass*") {
     throw "Public verification endpoint did not return VerifyPass. Check PUBLIC_URL, Nginx, or service status."
 }
+
+Write-Log "Swagger URL when API_DOCS_ENABLED=true: $($PublicUrl.TrimEnd('/'))/swagger"
 
 Write-Log "Done"
