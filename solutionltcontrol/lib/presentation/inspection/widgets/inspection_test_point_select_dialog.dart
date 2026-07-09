@@ -3,6 +3,7 @@ import 'package:solutionltcontrol/config/download_language_provider.dart';
 
 import '../../../../data/entity/data_inspection_point_entity.dart';
 import '../../../../data/entity/data_inspection_record_entity.dart';
+import 'inspection_loading_dialog.dart';
 
 // 选择结果类
 class InspectionSelectionResult {
@@ -48,52 +49,17 @@ class InspectionTreeDialog extends StatefulWidget {
     required Future<List<DataInspectionPointEntity>?> Function(String recordId)
         fetchPointsForRecord,
   }) async {
-    BuildContext? loadingDialogContext;
-    var loadingShown = false;
-
-    Future<void> closeLoading() async {
-      if (!loadingShown) return;
-      try {
-        if (loadingDialogContext != null) {
-          Navigator.of(loadingDialogContext!, rootNavigator: true).pop();
-        } else {
-          Navigator.of(context, rootNavigator: true).pop();
-        }
-      } catch (_) {
-      } finally {
-        loadingDialogContext = null;
-        loadingShown = false;
-        await Future.delayed(const Duration(milliseconds: 10));
-      }
-    }
+    InspectionLoadingDialogController? loading;
 
     try {
-      showDialog(
+      loading = await showInspectionLoadingDialog(
         context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) {
-          loadingDialogContext = dialogContext;
-          return Center(
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const CircularProgressIndicator(),
-                    const SizedBox(height: 16),
-                    Text(lang.translate('inspection_tree.loading_records')),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
+        message: lang.translate('inspection_tree.loading_records'),
       );
-      loadingShown = true;
 
       final records = await fetchRecords();
-      await closeLoading();
+      await loading?.close();
+      loading = null;
 
       if (records == null || records.isEmpty) {
         if (context.mounted) {
@@ -121,7 +87,7 @@ class InspectionTreeDialog extends StatefulWidget {
 
       return null;
     } catch (e) {
-      await closeLoading();
+      await loading?.close();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
