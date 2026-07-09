@@ -365,19 +365,19 @@ class _ScanBluetoothWidgetState
                     return '${e.key}: [$bytes]';
                   }).join('; ');
 
-            Log.i('│ ──────────────────────────────────────────');
-            Log.i('│ 设备名    : "${r.device.platformName}"');
-            Log.i('│ remoteId  : ${r.device.remoteId}');
-            Log.i('│ RSSI      : ${r.rssi} dBm');
-            Log.i('│ advName   : "${ad.advName}"');
-            Log.i('│ connectable: ${ad.connectable}');
-            Log.i('│ txPower   : ${ad.txPowerLevel ?? "(无)"}');
-            Log.i(
-                '│ serviceUUIDs(${ad.serviceUuids.length}): ${ad.serviceUuids.isEmpty ? "(无)" : ad.serviceUuids.join(", ")}');
-            Log.i('│ serviceData: $svcDataStr');
-            Log.i('│ mfgData   : $mfgStr');
+            //Log.i('│ ──────────────────────────────────────────');
+            //Log.i('│ 设备名    : "${r.device.platformName}"');
+            //Log.i('│ remoteId  : ${r.device.remoteId}');
+            //Log.i('│ RSSI      : ${r.rssi} dBm');
+            //Log.i('│ advName   : "${ad.advName}"');
+            //Log.i('│ connectable: ${ad.connectable}');
+            //Log.i('│ txPower   : ${ad.txPowerLevel ?? "(无)"}');
+            //Log.i(
+            //    '│ serviceUUIDs(${ad.serviceUuids.length}): ${ad.serviceUuids.isEmpty ? "(无)" : ad.serviceUuids.join(", ")}');
+            //Log.i('│ serviceData: $svcDataStr');
+            //Log.i('│ mfgData   : $mfgStr');
           }
-          Log.i('└─────────────────────────────────────────────');
+          //Log.i('└─────────────────────────────────────────────');
 
           // ─── 过滤 ───
           final enableFilter =
