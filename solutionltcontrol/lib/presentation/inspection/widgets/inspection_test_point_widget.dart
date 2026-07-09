@@ -304,18 +304,22 @@ class _InspectionTestPointWidgetState
     ICommManager manager,
   ) async {
     final lang = context.read<DownloadLanguageProvider>();
-    if (_hasCollectingPoint(viewModel) ||
-        manager.recvStatus == CommDataRecvStatus.recving ||
-        manager.recvStatus == CommDataRecvStatus.stopped) {
-      _showSnack(lang.translate('inspection.tp.stop_before_disconnect'));
-      return;
-    }
     try {
+      if (manager.recvStatus == CommDataRecvStatus.recving ||
+          manager.recvStatus == CommDataRecvStatus.stopped) {
+        await manager.pauseReceivingData();
+      }
       await viewModel.multi.disconnectManager(manager);
       if (!mounted) return;
       setState(() {
+        for (final point in viewModel.currentInspection?.testPoints ?? []) {
+          point.isCollecting = false;
+        }
+        viewModel.currentCollectingPointIndex = null;
         selectedDevice = '';
         viewModel.setSelectedDevice('');
+        viewModel.currentProcessor.runningSectionProvider
+            .setInspectionTestPointUId('', '');
         viewModel.currentProcessor.runningSectionProvider
             .setInspectionConnectionId('');
       });
