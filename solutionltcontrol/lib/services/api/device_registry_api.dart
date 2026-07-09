@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import '../../core/utils/log.dart';
 import '../../config/app_config.dart';
 import '../../config/user_provider.dart';
+import 'auth_expiration.dart';
 
 class DeviceRegistryApi {
   final UserProvider _userProvider;
@@ -21,6 +22,7 @@ class DeviceRegistryApi {
         .get(uri, headers: _headers)
         .timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
+      await _handleAuthExpiredIfNeeded(response, 'getMyDevices');
       throw Exception(_extractErrorMessage(response, 'getMyDevices'));
     }
     final data = _decodeJsonObjectResponse(response, 'getMyDevices');
@@ -43,6 +45,7 @@ class DeviceRegistryApi {
         )
         .timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
+      await _handleAuthExpiredIfNeeded(response, 'createManualDevice');
       throw Exception(_extractErrorMessage(response, 'createManualDevice'));
     }
     final data = _decodeJsonObjectResponse(response, 'createManualDevice');
@@ -64,6 +67,7 @@ class DeviceRegistryApi {
         )
         .timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
+      await _handleAuthExpiredIfNeeded(response, 'bindRelayDevice');
       throw Exception(_extractErrorMessage(response, 'bindRelayDevice'));
     }
     final data = _decodeJsonObjectResponse(response, 'bindRelayDevice');
@@ -85,7 +89,12 @@ class DeviceRegistryApi {
         .timeout(const Duration(seconds: 10));
     final data = _decodeJsonObjectResponse(response, 'activateCode');
     if (response.statusCode != 200 || data['Success'] != true) {
-      throw Exception(data['Message'] ?? 'activate failed');
+      final message = data['Message']?.toString();
+      if (isAuthExpiredResponse(response.statusCode, message: message)) {
+        await _userProvider.handleAuthExpired();
+        throw const AuthExpiredException();
+      }
+      throw Exception(message ?? 'activate failed');
     }
     return data['Message']?.toString() ?? 'ok';
   }
@@ -131,6 +140,29 @@ class DeviceRegistryApi {
   }
 
   String _extractErrorMessage(http.Response response, String operation) {
+    final errorMessage = _tryExtractErrorMessage(response, operation);
+    if (isAuthExpiredResponse(response.statusCode, message: errorMessage)) {
+      return authExpiredMessage;
+    }
+    if (errorMessage != null && errorMessage.isNotEmpty) {
+      return errorMessage;
+    }
+
+    return '$operation failed: HTTP ${response.statusCode}';
+  }
+
+  Future<void> _handleAuthExpiredIfNeeded(
+    http.Response response,
+    String operation,
+  ) async {
+    final message = _tryExtractErrorMessage(response, operation);
+    if (!isAuthExpiredResponse(response.statusCode, message: message)) return;
+
+    await _userProvider.handleAuthExpired();
+    throw const AuthExpiredException();
+  }
+
+  String? _tryExtractErrorMessage(http.Response response, String operation) {
     try {
       final data = _decodeJsonObjectResponse(response, operation);
       final message = data['Message'] ?? data['message'];
@@ -140,7 +172,7 @@ class DeviceRegistryApi {
     } catch (_) {
       // Decode helper already logged the response.
     }
-    return '$operation failed: HTTP ${response.statusCode}';
+    return null;
   }
 
   String _summarizeBody(String text, {int maxLength = 300}) {

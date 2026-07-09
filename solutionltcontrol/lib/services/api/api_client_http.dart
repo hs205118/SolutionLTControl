@@ -17,6 +17,7 @@ import '../../data/entity/data_deleted_record_entity.dart';
 import '../../data/entity/data_inspection_record_entity.dart';
 import '../../data/entity/raw_data_collection_record_entity.dart';
 import 'api_response.dart';
+import 'auth_expiration.dart';
 
 class ApiClientHttp {
   String? _deviceId;
@@ -82,9 +83,15 @@ class ApiClientHttp {
                 final json = _decodeJsonObjectResponse(response, endpoint);
                 return UploadResponse.fromJson(json);
               } else {
+                await _handleAuthExpiredIfNeeded(response, endpoint);
                 final message = _extractErrorMessage(response, endpoint);
                 throw Exception(message);
               }
+            } on AuthExpiredException {
+              return UploadResponse(
+                success: false,
+                message: authExpiredMessage,
+              );
             } on http.ClientException catch (e, stackTrace) {
               Log.e('HTTP客户端错误', error: e, stackTrace: stackTrace);
               throw Exception('网络连接失败: $e');
@@ -147,9 +154,15 @@ class ApiClientHttp {
                 final json = _decodeJsonObjectResponse(response, endpoint);
                 return PagedResponse<T>.fromJson(json, fromJson);
               } else {
+                await _handleAuthExpiredIfNeeded(response, endpoint);
                 final message = _extractErrorMessage(response, endpoint);
                 throw Exception(message);
               }
+            } on AuthExpiredException {
+              return PagedResponse<T>(
+                success: false,
+                message: authExpiredMessage,
+              );
             } on http.ClientException catch (e, stackTrace) {
               Log.e('HTTP客户端错误', error: e, stackTrace: stackTrace);
               throw Exception('网络连接失败: $e');
@@ -283,9 +296,16 @@ class ApiClientHttp {
           hasMore: _boolValue(data ?? const {}, 'hasMore', 'HasMore'),
         );
       } else {
+        await _handleAuthExpiredIfNeeded(
+            response, '/api/dataSync/getDeletedIds');
         throw Exception(
             _extractErrorMessage(response, '/api/dataSync/getDeletedIds'));
       }
+    } on AuthExpiredException {
+      return PagedResponse<String>(
+        success: false,
+        message: authExpiredMessage,
+      );
     } catch (e, stackTrace) {
       Log.e('下载删除记录失败', error: e, stackTrace: stackTrace);
       return PagedResponse<String>(
@@ -322,9 +342,16 @@ class ApiClientHttp {
             response, '/api/dataSync/notifyDeletions');
         return ApiResponse<void>.fromJson(json, null);
       } else {
+        await _handleAuthExpiredIfNeeded(
+            response, '/api/dataSync/notifyDeletions');
         throw Exception(
             _extractErrorMessage(response, '/api/dataSync/notifyDeletions'));
       }
+    } on AuthExpiredException {
+      return ApiResponse<void>(
+        success: false,
+        message: authExpiredMessage,
+      );
     } catch (e, stackTrace) {
       Log.e('通知删除失败', error: e, stackTrace: stackTrace);
       return ApiResponse<void>(
@@ -402,6 +429,13 @@ class ApiClientHttp {
   }
 
   String _extractErrorMessage(http.Response response, String endpoint) {
+    if (isAuthExpiredResponse(
+      response.statusCode,
+      message: _tryExtractErrorMessage(response, endpoint),
+    )) {
+      return authExpiredMessage;
+    }
+
     try {
       final json = _decodeJsonObjectResponse(response, endpoint);
       final message = _stringValue(json, 'Message', 'message');
@@ -423,6 +457,32 @@ class ApiClientHttp {
       'contentType=$contentType, body=$summary',
     );
     return '请求失败: HTTP ${response.statusCode}';
+  }
+
+  Future<void> _handleAuthExpiredIfNeeded(
+    http.Response response,
+    String endpoint,
+  ) async {
+    final message = _tryExtractErrorMessage(response, endpoint);
+    if (!isAuthExpiredResponse(response.statusCode, message: message)) {
+      return;
+    }
+
+    await _userProvider.handleAuthExpired();
+    throw const AuthExpiredException();
+  }
+
+  String? _tryExtractErrorMessage(http.Response response, String endpoint) {
+    try {
+      final json = _decodeJsonObjectResponse(response, endpoint);
+      final message = _value(json, 'message', 'Message');
+      if (message != null && message.toString().isNotEmpty) {
+        return message.toString();
+      }
+    } catch (_) {
+      // Decode helper already logs malformed responses where useful.
+    }
+    return null;
   }
 
   String _summarizeBody(String text, {int maxLength = 300}) {

@@ -73,7 +73,7 @@ def jwt_required(f):
             g.jwt_user_name = user.real_name
             g.jwt_user_code = user.login_name
         except jwt.ExpiredSignatureError:
-            return jsonify(Success=False, Message='Token expired'), 401
+            return jsonify(Success=False, Message='认证过期，请重新登录'), 401
         except Exception:
             return jsonify(Success=False, Message='Invalid token'), 401
         return f(*args, **kwargs)

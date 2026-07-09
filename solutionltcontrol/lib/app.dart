@@ -44,6 +44,7 @@ class MyApp extends StatelessWidget {
         builder: (context, themeProvider, langProvider, child) {
           return MaterialApp(
             navigatorKey: appNavigatorKey,
+            scaffoldMessengerKey: appScaffoldMessengerKey,
             debugShowCheckedModeBanner: false,
             title: langProvider.translate('app_name'),
             theme: themeProvider.theme,
