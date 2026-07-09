@@ -1,6 +1,7 @@
 # 修改时间：2026-06-01  修改原因：新增看板实时通知中心，供 SSE 长连接按事件触发推送，减少空轮询
 from __future__ import annotations
 
+import logging
 import threading
 from typing import Iterable
 
@@ -14,6 +15,12 @@ def notify_dashboard_users(user_ids: Iterable[int] | None = None) -> None:
     """Notify SSE subscribers that dashboard data changed."""
     global _admin_revision
     unique_ids = {int(x) for x in (user_ids or []) if x is not None}
+    try:
+        from dashboard.monitor_snapshot_cache import clear_monitor_snapshot_cache
+
+        clear_monitor_snapshot_cache(unique_ids)
+    except Exception as exc:
+        logging.getLogger(__name__).debug('clear monitor snapshot cache skipped: %s', exc)
     with _cond:
         _admin_revision += 1
         for uid in unique_ids:
