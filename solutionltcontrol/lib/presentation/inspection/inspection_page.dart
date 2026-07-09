@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:get_it/get_it.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../../services/data/data_processor.dart';
@@ -46,6 +48,9 @@ class _InspectionPageState extends State<InspectionPage>
   Offset? _inspectionActionOffset;
   int _reportsPage = 0;
   int _reportsTotal = 0;
+  static const Duration _connectionPauseTimeout = Duration(seconds: 3);
+  static const Duration _finishConnectionsTimeout = Duration(seconds: 8);
+  static const Duration _submitInspectionTimeout = Duration(seconds: 12);
 
   AppDatabase get _database => GetIt.I<AppDatabase>();
 
@@ -685,8 +690,18 @@ class _InspectionPageState extends State<InspectionPage>
 
     bool success = false;
     try {
-      await _markInspectionConnectionsFinished(vm);
-      success = await vm.completeInspection();
+      await _markInspectionConnectionsFinished(vm)
+          .timeout(_finishConnectionsTimeout);
+      success = await vm.completeInspection().timeout(
+        _submitInspectionTimeout,
+        onTimeout: () {
+          Log.e('提交巡检记录超时');
+          return false;
+        },
+      );
+    } catch (e, stackTrace) {
+      Log.e('提交巡检记录失败', error: e, stackTrace: stackTrace);
+      success = false;
     } finally {
       try {
         if (submittingDialogContext?.mounted == true) {
@@ -757,7 +772,12 @@ class _InspectionPageState extends State<InspectionPage>
 
     if (confirm != true || !mounted) return;
 
-    await _markInspectionConnectionsFinished(vm);
+    try {
+      await _markInspectionConnectionsFinished(vm)
+          .timeout(_finishConnectionsTimeout);
+    } catch (e, stackTrace) {
+      Log.e('取消巡检前停止巡检连接失败', error: e, stackTrace: stackTrace);
+    }
     final success = await vm.cancelInspection();
     if (!mounted) return;
 
@@ -783,10 +803,24 @@ class _InspectionPageState extends State<InspectionPage>
       try {
         if (manager.recvStatus == CommDataRecvStatus.recving ||
             manager.recvStatus == CommDataRecvStatus.stopped) {
-          await manager.pauseReceivingData();
+          await manager.pauseReceivingData().timeout(
+            _connectionPauseTimeout,
+            onTimeout: () {
+              Log.e(
+                '暂停巡检连接超时: ${manager.getShowName()}(${manager.connectionId})',
+              );
+              return false;
+            },
+          );
         }
         manager.recvStatus = CommDataRecvStatus.waitStart;
-      } catch (_) {}
+      } catch (e, stackTrace) {
+        Log.e(
+          '停止巡检连接失败: ${manager.getShowName()}(${manager.connectionId})',
+          error: e,
+          stackTrace: stackTrace,
+        );
+      }
     }
   }
 
