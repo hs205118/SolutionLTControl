@@ -76,6 +76,7 @@ DB_USER=root
 DB_PASSWORD=admin123
 DB_NAME=ltcontrol
 RELAY_SHARED_SECRET=replace-this-relay-secret
+API_DOCS_ENABLED=true
 ```
 
 ---

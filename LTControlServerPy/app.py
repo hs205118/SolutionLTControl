@@ -61,6 +61,9 @@ def create_app(test_config=None):
     register_api_blueprints(app)
     register_admin_blueprint(app)
     app.register_blueprint(welcome_bp)
+    if app.config.get('API_DOCS_ENABLED'):
+        from api.docs import register_api_docs
+        register_api_docs(app)
 
     # Request logging middleware
     @app.before_request

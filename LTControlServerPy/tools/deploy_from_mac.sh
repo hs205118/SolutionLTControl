@@ -18,6 +18,7 @@ DEPLOY_ENV_FILE="${DEPLOY_ENV_FILE:-}"
 SSH_PREFLIGHT="${SSH_PREFLIGHT:-1}"
 CURL_INSECURE="${CURL_INSECURE:-1}"
 REDIS_URL="${REDIS_URL:-redis://127.0.0.1:6379/0}"
+API_DOCS_ENABLED="${API_DOCS_ENABLED:-true}"
 
 STAMP="$(date +%Y%m%d_%H%M%S)"
 PACKAGE_NAME="${APP_NAME}_${STAMP}.tar.gz"
@@ -118,7 +119,7 @@ else
   SSH_RUN=(ssh -p "${SSH_PORT}")
 fi
 "${SSH_RUN[@]}" ${SSH_OPTS} "${REMOTE_USER}@${REMOTE_HOST}" \
-  "REMOTE_PACKAGE='${REMOTE_PACKAGE}' REMOTE_DIR='${REMOTE_DIR}' SERVICE_NAME='${SERVICE_NAME}' APP_PORT='${APP_PORT}' GUNICORN_WORKERS='${GUNICORN_WORKERS}' APP_NAME='${APP_NAME}' STAMP='${STAMP}' REDIS_URL='${REDIS_URL}' HAS_ENV_FILE='$(if [[ -n "${DEPLOY_ENV_FILE}" ]]; then echo 1; else echo 0; fi)' bash -s" <<'REMOTE_SCRIPT'
+  "REMOTE_PACKAGE='${REMOTE_PACKAGE}' REMOTE_DIR='${REMOTE_DIR}' SERVICE_NAME='${SERVICE_NAME}' APP_PORT='${APP_PORT}' GUNICORN_WORKERS='${GUNICORN_WORKERS}' APP_NAME='${APP_NAME}' STAMP='${STAMP}' REDIS_URL='${REDIS_URL}' API_DOCS_ENABLED='${API_DOCS_ENABLED}' HAS_ENV_FILE='$(if [[ -n "${DEPLOY_ENV_FILE}" ]]; then echo 1; else echo 0; fi)' bash -s" <<'REMOTE_SCRIPT'
 set -euo pipefail
 
 log() {
@@ -185,6 +186,15 @@ else
   log "服务器 .env 未配置 REDIS_URL，已追加默认值"
 fi
 
+if grep -q '^API_DOCS_ENABLED=' "${REMOTE_DIR}/.env"; then
+  API_DOCS_EFFECTIVE="$(grep -m1 '^API_DOCS_ENABLED=' "${REMOTE_DIR}/.env" | cut -d= -f2-)"
+  log "保留服务器现有 API_DOCS_ENABLED"
+else
+  printf '\nAPI_DOCS_ENABLED=%s\n' "${API_DOCS_ENABLED}" >> "${REMOTE_DIR}/.env"
+  API_DOCS_EFFECTIVE="${API_DOCS_ENABLED}"
+  log "服务器 .env 未配置 API_DOCS_ENABLED，已追加默认值：${API_DOCS_ENABLED}"
+fi
+
 if [[ -d "${REMOTE_DIR}" && -n "$(find "${REMOTE_DIR}" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
   BACKUP_DIR="${REMOTE_DIR}/deploy_backups/${STAMP}"
   mkdir -p "${BACKUP_DIR}"
@@ -242,6 +252,10 @@ redis-cli -u "${REDIS_URL}" ping | grep -q '^PONG$'
 log "服务器本机验证接口"
 curl -fsS "http://127.0.0.1:${APP_PORT}/api/verifyServer/verify"
 printf '\n'
+if [[ "${API_DOCS_EFFECTIVE}" == "true" ]]; then
+  log "服务器本机验证 Swagger/OpenAPI 文档"
+  curl -fsS "http://127.0.0.1:${APP_PORT}/openapi.json" >/dev/null
+fi
 
 rm -rf "${TMP_DIR}" "${REMOTE_PACKAGE}"
 if [[ "${HAS_ENV_FILE}" == "1" ]]; then
@@ -261,5 +275,7 @@ if [[ "${VERIFY_RESPONSE}" != *"VerifyPass"* ]]; then
   echo "公网验证接口未返回 VerifyPass，请检查 PUBLIC_URL、Nginx 或服务状态。" >&2
   exit 1
 fi
+
+log "Swagger 页面地址（API_DOCS_ENABLED=true 时）：${PUBLIC_URL%/}/swagger"
 
 log "完成"
