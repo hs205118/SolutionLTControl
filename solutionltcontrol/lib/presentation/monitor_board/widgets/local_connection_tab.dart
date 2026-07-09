@@ -1228,11 +1228,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         ),
       );
       if (confirm == true) {
-        await _database.deleteMonitorBoardLocalRelayReport(reportId);
-        await _database.markMonitorBoardLocalRelayReportPacketsStatus(
-          reportId,
-          'discarded',
-        );
+        await _discardMeasurementData(config, reportId);
         setState(() => config.resetMeasurement());
         await _saveConfigs();
       }
@@ -1288,6 +1284,16 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     setState(() => config.resetMeasurement());
     await _saveConfigs();
     _snack('测量报告已保存');
+  }
+
+  Future<void> _discardMeasurementData(
+    _LocalRelayConfig config,
+    String reportId,
+  ) async {
+    await _database.discardMonitorBoardLocalRelayMeasurement(
+      config.id,
+      reportId,
+    );
   }
 
   ICommManager? _managerForConfig(_LocalRelayConfig config) {
@@ -1561,8 +1567,9 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
         ),
       );
       if (confirm == true) {
-        await _database.deleteMonitorBoardLocalRelayReport(reportId);
+        await _discardMeasurementData(config, reportId);
         if (mounted) setState(() => config.resetMeasurement());
+        await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
       }
       return;
     }
@@ -1609,6 +1616,16 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
       }
     }
     if (mounted) setState(() => config.resetMeasurement());
+  }
+
+  Future<void> _discardMeasurementData(
+    _LocalRelayConfig config,
+    String reportId,
+  ) async {
+    await _database.discardMonitorBoardLocalRelayMeasurement(
+      config.id,
+      reportId,
+    );
   }
 
   ICommManager? _resolveCurrentManager(List<ICommManager> managers) {
@@ -3058,10 +3075,10 @@ class _LocalMonitorChartPainter extends CustomPainter {
   final Color gridColor;
 
   _LocalMonitorChartPainter(
-    this.packets, {
+    List<_LocalRelayPacket> packets, {
     required this.colorScheme,
     required this.gridColor,
-  });
+  }) : packets = List.unmodifiable(packets);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -3196,7 +3213,9 @@ class _LocalMonitorChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _LocalMonitorChartPainter oldDelegate) =>
-      oldDelegate.packets != packets;
+      oldDelegate.packets != packets ||
+      oldDelegate.colorScheme != colorScheme ||
+      oldDelegate.gridColor != gridColor;
 }
 
 String _localConfigParsedDeviceName(

@@ -306,6 +306,39 @@ mixin MonitorBoardLocalRelayDaoMixin on DatabaseBase
     });
   }
 
+  Future<int> discardMonitorBoardLocalRelayMeasurement(
+    String configId,
+    String reportId,
+  ) async {
+    final db = await database;
+    return await db.transaction((txn) async {
+      final deletedPackets = await txn.delete(
+        'MonitorBoardLocalRelayPacket',
+        where: '''
+          reportId = ?
+          OR (
+            configId = ?
+            AND syncStatus IN (?, ?, ?)
+            AND (reportId IS NULL OR reportId = '')
+          )
+        ''',
+        whereArgs: [
+          reportId,
+          configId,
+          'draft',
+          'draft_pending',
+          'draft_local',
+        ],
+      );
+      await txn.delete(
+        'MonitorBoardLocalRelayReport',
+        where: 'id = ?',
+        whereArgs: [reportId],
+      );
+      return deletedPackets;
+    });
+  }
+
   Future<int> markMonitorBoardLocalRelayPacketsSynced(
     String configId,
     List<String> payloads,
