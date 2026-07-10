@@ -117,17 +117,21 @@ class SyncLogDetailPage extends StatelessWidget {
             ),
             const Divider(height: 24),
             _buildInfoRow(translate('sync_log.field.sync_id'), log.uid),
-            _buildInfoRow(translate('sync_log.field.table'), log.getTableDisplayName(translate)),
-            _buildInfoRow(translate('sync_log.field.record_count'), '${log.recordCount} ${translate("sync_log.field.record_count_suffix")}'),
+            _buildInfoRow(translate('sync_log.field.table'),
+                log.getTableDisplayName(translate)),
+            _buildInfoRow(translate('sync_log.field.record_count'),
+                '${log.recordCount} ${translate("sync_log.field.record_count_suffix")}'),
             _buildInfoRow(
               translate('sync_log.field.sync_time'),
               DateFormat('yyyy-MM-dd HH:mm:ss').format(log.syncTime),
             ),
-            _buildInfoRow(translate('sync_log.field.duration'), log.getFormattedDuration()),
+            _buildInfoRow(translate('sync_log.field.duration'),
+                log.getFormattedDuration()),
             if (log.userCode != null && log.userCode!.isNotEmpty)
               _buildInfoRow(translate('sync_log.field.user'), log.userCode!),
             if (log.deviceId != null && log.deviceId!.isNotEmpty)
-              _buildInfoRow(translate('sync_log.field.device_id'), log.deviceId!),
+              _buildInfoRow(
+                  translate('sync_log.field.device_id'), log.deviceId!),
           ],
         ),
       ),
@@ -333,17 +337,28 @@ class SyncLogDetailPage extends StatelessWidget {
     final translate = context.read<DownloadLanguageProvider>().translate;
     final buffer = StringBuffer();
     buffer.writeln(translate('sync_log.copy.header'));
-    buffer.writeln('${translate("sync_log.copy.status")}: ${log.getStatusText(translate)}');
-    buffer.writeln('${translate("sync_log.copy.type")}: ${log.getSyncTypeText(translate)}');
-    buffer.writeln('${translate("sync_log.copy.table")}: ${log.getTableDisplayName(translate)}');
-    buffer.writeln('${translate("sync_log.copy.record_count")}: ${log.recordCount}');
+    buffer.writeln(
+        '${translate("sync_log.copy.status")}: ${log.getStatusText(translate)}');
+    buffer.writeln(
+        '${translate("sync_log.copy.type")}: ${log.getSyncTypeText(translate)}');
+    buffer.writeln(
+        '${translate("sync_log.copy.table")}: ${log.getTableDisplayName(translate)}');
+    buffer.writeln(
+        '${translate("sync_log.copy.record_count")}: ${log.recordCount}');
     buffer.writeln(
         '${translate("sync_log.copy.sync_time")}: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(log.syncTime)}');
-    buffer.writeln('${translate("sync_log.copy.duration")}: ${log.getFormattedDuration()}');
-    if (log.userCode != null) buffer.writeln('${translate("sync_log.copy.user")}: ${log.userCode}');
-    if (log.deviceId != null) buffer.writeln('${translate("sync_log.copy.device_id")}: ${log.deviceId}');
-    if (log.details != null) buffer.writeln('${translate("sync_log.copy.details")}: ${log.details}');
-    if (log.errorMessage != null) buffer.writeln('${translate("sync_log.copy.error")}: ${log.errorMessage}');
+    buffer.writeln(
+        '${translate("sync_log.copy.duration")}: ${log.getFormattedDuration()}');
+    if (log.userCode != null)
+      buffer.writeln('${translate("sync_log.copy.user")}: ${log.userCode}');
+    if (log.deviceId != null)
+      buffer
+          .writeln('${translate("sync_log.copy.device_id")}: ${log.deviceId}');
+    if (log.details != null)
+      buffer.writeln('${translate("sync_log.copy.details")}: ${log.details}');
+    if (log.errorMessage != null)
+      buffer
+          .writeln('${translate("sync_log.copy.error")}: ${log.errorMessage}');
 
     Clipboard.setData(ClipboardData(text: buffer.toString()));
     ScaffoldMessenger.of(context).showSnackBar(

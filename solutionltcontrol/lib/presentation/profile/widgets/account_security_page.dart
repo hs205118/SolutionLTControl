@@ -29,82 +29,81 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
     var hasPassword = false;
 
     final result = await showDialog<String>(
-          context: context,
-          builder: (dialogContext) => StatefulBuilder(
-            builder: (context, setDialogState) => AlertDialog(
-              title:
-                  Text(lang.translate('account_security.delete_confirm_title')),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  RichText(
-                    text: TextSpan(
-                      style: Theme.of(context).textTheme.bodyMedium,
-                      children: [
-                        TextSpan(
-                          text: lang.translate(
-                            'account_security.delete_confirm_content',
-                          ),
-                        ),
-                        TextSpan(
-                          text: lang.translate(
-                            'account_security.delete_confirm_irreversible',
-                          ),
-                          style: const TextStyle(
-                            color: Colors.red,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    lang.translate(
-                      'account_security.delete_confirm_password_prompt',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: controller,
-                    autofocus: true,
-                    obscureText: true,
-                    keyboardType: TextInputType.visiblePassword,
-                    decoration: InputDecoration(
-                      labelText: lang.translate(
-                        'account_security.delete_confirm_password_label',
-                      ),
-                      hintText: lang.translate(
-                        'account_security.delete_confirm_password_hint',
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(lang.translate('account_security.delete_confirm_title')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              RichText(
+                text: TextSpan(
+                  style: Theme.of(context).textTheme.bodyMedium,
+                  children: [
+                    TextSpan(
+                      text: lang.translate(
+                        'account_security.delete_confirm_content',
                       ),
                     ),
-                    onChanged: (value) {
-                      setDialogState(() {
-                        hasPassword = value.trim().isNotEmpty;
-                      });
-                    },
-                  ),
-                ],
+                    TextSpan(
+                      text: lang.translate(
+                        'account_security.delete_confirm_irreversible',
+                      ),
+                      style: const TextStyle(
+                        color: Colors.red,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: Text(lang.translate('common.cancel')),
+              const SizedBox(height: 16),
+              Text(
+                lang.translate(
+                  'account_security.delete_confirm_password_prompt',
                 ),
-                ElevatedButton(
-                  onPressed: hasPassword
-                      ? () => Navigator.of(dialogContext).pop(controller.text)
-                      : null,
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                  child: Text(
-                    lang.translate('account_security.delete_confirm_btn'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                obscureText: true,
+                keyboardType: TextInputType.visiblePassword,
+                decoration: InputDecoration(
+                  labelText: lang.translate(
+                    'account_security.delete_confirm_password_label',
+                  ),
+                  hintText: lang.translate(
+                    'account_security.delete_confirm_password_hint',
                   ),
                 ),
-              ],
-            ),
+                onChanged: (value) {
+                  setDialogState(() {
+                    hasPassword = value.trim().isNotEmpty;
+                  });
+                },
+              ),
+            ],
           ),
-        );
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(lang.translate('common.cancel')),
+            ),
+            ElevatedButton(
+              onPressed: hasPassword
+                  ? () => Navigator.of(dialogContext).pop(controller.text)
+                  : null,
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+              child: Text(
+                lang.translate('account_security.delete_confirm_btn'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
 
     controller.dispose();
     return result;

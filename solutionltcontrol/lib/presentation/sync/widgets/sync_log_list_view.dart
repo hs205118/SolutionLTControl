@@ -130,8 +130,12 @@ class _SyncLogListViewState extends State<SyncLogListView> {
             const SizedBox(height: 16),
             Text(
               widget.syncType == 'Upload'
-                  ? context.read<DownloadLanguageProvider>().translate('sync_log.no_upload_records')
-                  : context.read<DownloadLanguageProvider>().translate('sync_log.no_download_records'),
+                  ? context
+                      .read<DownloadLanguageProvider>()
+                      .translate('sync_log.no_upload_records')
+                  : context
+                      .read<DownloadLanguageProvider>()
+                      .translate('sync_log.no_download_records'),
               style: TextStyle(color: Colors.grey[600]),
             ),
           ],
@@ -201,7 +205,8 @@ class _SyncLogListViewState extends State<SyncLogListView> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      log.getTableDisplayName(context.read<DownloadLanguageProvider>().translate),
+                      log.getTableDisplayName(
+                          context.read<DownloadLanguageProvider>().translate),
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 14,

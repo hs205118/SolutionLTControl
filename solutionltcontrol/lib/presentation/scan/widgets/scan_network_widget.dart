@@ -74,13 +74,16 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
       if (bSuccess == false) {
         _showMessage(lang.translate('scan_network.connection_failed'));
       } else {
-        _showMessage(lang.translate('scan_network.connection_success').replaceAll('{host}', '$ip:$port'));
+        _showMessage(lang
+            .translate('scan_network.connection_success')
+            .replaceAll('{host}', '$ip:$port'));
         _ipController.clear();
         _portController.clear();
         _refreshNetworkDevices();
       }
     } catch (e) {
-      _showMessage('${lang.translate('scan_network.connection_failed_msg').replaceAll('{error}', e.toString())}');
+      _showMessage(
+          '${lang.translate('scan_network.connection_failed_msg').replaceAll('{error}', e.toString())}');
     } finally {
       setState(() {
         _isConnecting = false;
@@ -95,7 +98,8 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
       _showMessage(lang.translate('scan_network.disconnected_ok'));
       _refreshNetworkDevices();
     } catch (e) {
-      _showMessage('${lang.translate('scan_network.disconnect_failed_msg').replaceAll('{error}', e.toString())}');
+      _showMessage(
+          '${lang.translate('scan_network.disconnect_failed_msg').replaceAll('{error}', e.toString())}');
     }
   }
 
@@ -116,7 +120,8 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
     final lang = context.read<DownloadLanguageProvider>();
 
     return Scaffold(
-      appBar: AppBar(title: Text(lang.translate('scan_network.network_connection'))),
+      appBar: AppBar(
+          title: Text(lang.translate('scan_network.network_connection'))),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -188,7 +193,8 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
               child: _networkDevices.isEmpty
                   ? Center(
                       child: Text(
-                        lang.translate('scan_network.no_connected_network_devices'),
+                        lang.translate(
+                            'scan_network.no_connected_network_devices'),
                         style: TextStyle(color: Colors.grey, fontSize: 16),
                       ),
                     )

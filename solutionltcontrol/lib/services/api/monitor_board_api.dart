@@ -43,6 +43,7 @@ class MonitorBoardApi {
     int perPage = 100,
     int? offset,
     int? limit,
+    int? sessionId,
     String? start,
     String? end,
   }) async {
@@ -51,6 +52,7 @@ class MonitorBoardApi {
       'per_page': '$perPage',
       'offset': offset == null ? null : '$offset',
       'limit': limit == null ? null : '$limit',
+      'SessionId': sessionId == null ? null : '$sessionId',
       'start': start,
       'end': end,
     });

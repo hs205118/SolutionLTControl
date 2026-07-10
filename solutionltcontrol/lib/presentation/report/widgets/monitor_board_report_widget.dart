@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +18,8 @@ import 'package:solutionltcontrol/presentation/monitor_board/widgets/monitor_boa
 import 'package:solutionltcontrol/presentation/monitor_board/widgets/server_native_tab.dart';
 import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
 import 'package:solutionltcontrol/services/database/app_database.dart';
+import 'package:solutionltcontrol/services/export/report_excel_export_service.dart';
+import 'package:solutionltcontrol/services/export/report_export_loading.dart';
 
 enum _BoardReportSource { local, server }
 
@@ -470,40 +470,51 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
 
   Future<void> _exportItems(List<_BoardReportItem> items) async {
     final lang = context.read<DownloadLanguageProvider>();
-    final content = await _buildExportContent(items, lang);
-
-    final directory = await getApplicationDocumentsDirectory();
-    final path =
-        '${directory.path}/monitor_board_reports_${DateTime.now().millisecondsSinceEpoch}.txt';
-    final file = File(path);
-    await file.writeAsString(content, flush: true);
-    if (!mounted) return;
-    await ShareUtils.shareXFiles(
-      context,
-      [XFile(path)],
-      subject: lang.translate('mb_server.measurement_reports'),
-      text: lang
-          .translate('report.export_count_message')
-          .replaceAll('{count}', '${items.length}'),
-    );
+    try {
+      final bytes = await runWithReportExportLoading(context, () async {
+        final rows = await _buildExportRows(items, lang);
+        return ReportExcelExportService.build(rows);
+      });
+      final directory = await getApplicationDocumentsDirectory();
+      final path =
+          '${directory.path}/monitor_board_reports_${DateTime.now().millisecondsSinceEpoch}.xlsx';
+      await File(path).writeAsBytes(bytes, flush: true);
+      if (!mounted) return;
+      await ShareUtils.shareXFiles(
+        context,
+        [XFile(path)],
+        subject: lang.translate('mb_server.measurement_reports'),
+        text: lang
+            .translate('report.export_count_message')
+            .replaceAll('{count}', '${items.length}'),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${lang.translate('report.export_failed_prefix')}: $e'),
+        ));
+      }
+    }
   }
 
   Future<void> _saveItems(List<_BoardReportItem> items) async {
     final lang = context.read<DownloadLanguageProvider>();
-    final content = await _buildExportContent(items, lang);
-    final data = Uint8List.fromList(utf8.encode(content));
+    final data = await runWithReportExportLoading(context, () async {
+      final rows = await _buildExportRows(items, lang);
+      return ReportExcelExportService.build(rows);
+    });
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     String? outputFile = await FilePicker.platform.saveFile(
       dialogTitle: lang.translate('common.save'),
-      fileName: 'monitor_board_reports_$timestamp.txt',
+      fileName: 'monitor_board_reports_$timestamp.xlsx',
       type: FileType.custom,
-      allowedExtensions: ['txt'],
+      allowedExtensions: ['xlsx'],
       bytes: data,
     );
     if (outputFile == null) return;
     if (!Platform.isAndroid && !Platform.isIOS) {
-      if (!outputFile.toLowerCase().endsWith('.txt')) {
-        outputFile = '$outputFile.txt';
+      if (!outputFile.toLowerCase().endsWith('.xlsx')) {
+        outputFile = '$outputFile.xlsx';
       }
       await File(outputFile).writeAsBytes(data, flush: true);
     }
@@ -513,54 +524,71 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
     );
   }
 
-  Future<String> _buildExportContent(
+  Future<List<ReportExcelRow>> _buildExportRows(
     List<_BoardReportItem> items,
     DownloadLanguageProvider lang,
   ) async {
-    final buffer = StringBuffer();
+    final result = <ReportExcelRow>[];
     for (final item in items) {
-      buffer.writeln('========================================');
-      buffer
-          .writeln('${lang.translate('mb_server.report_name')}: ${item.title}');
-      buffer.writeln(
-          '${lang.translate('mb_server.device_name')}: ${item.deviceName}');
-      buffer.writeln(
-        '${lang.translate('scan.connection_source')}: ${_sourceLabel(item.source, lang)}',
-      );
-      buffer.writeln(
-          '${lang.translate('mb_server.time')}: ${_formatTime(item.time)}');
-      buffer.writeln(
-        '${lang.translate('mb_server.record_count_label')}: ${item.packetCount}',
-      );
-      buffer.writeln('----------------------------------------');
       if (item.source == _BoardReportSource.local) {
-        final rows = await _database.getMonitorBoardLocalRelayPackets(
+        final packets = await _database.getMonitorBoardLocalRelayPackets(
           item.configId!,
           reportId: item.id,
-          limit: 5000,
+          limit: 1000000,
         );
-        for (final row in rows) {
-          buffer.writeln(
-            '${row['measuredAt'] ?? ''}\t${row['showValue'] ?? ''}\t${row['rawPayloadHex'] ?? ''}',
+        for (final packet in packets) {
+          final parsed = _localPacketRowToParsed(
+            packet,
+            item.deviceName,
+            localDataText: lang.translate('mb_report.local_data'),
           );
+          result.add(ReportExcelRow(
+            unitCode: parsed.dtypeCode,
+            device:
+                parsed.deviceName.isEmpty ? item.deviceName : parsed.deviceName,
+            generatedAt: parsed.timestamp,
+            value: parsed.strValue,
+            material: parsed.material,
+            unit: parsed.unitName,
+          ));
         }
       } else {
         final deviceId = (item.device?['DeviceId'] as num?)?.toInt();
-        if (deviceId != null) {
-          buffer.writeln(
-            '${lang.translate('report.export_link')}: ${_api.exportUri(deviceId, sessionId: int.parse(item.id))}',
+        if (deviceId == null) continue;
+        var offset = 0;
+        const pageSize = 500;
+        while (true) {
+          final page = await _api.history(
+            deviceId,
+            sessionId: int.parse(item.id),
+            offset: offset,
+            limit: pageSize,
           );
-        }
-        try {
-          final detail = await _api.reportDetail(int.parse(item.id));
-          buffer.writeln(jsonEncode(detail));
-        } catch (e) {
-          buffer.writeln('${lang.translate('fetch_details_failed')}: $e');
+          final packets = ((page['Data'] as List?) ?? const [])
+              .cast<Map<String, dynamic>>();
+          for (final packet in packets) {
+            final deviceCode = _safeInt(packet['DeviceCode']);
+            final unitCode = _safeInt(packet['UnitCode']);
+            final unit = _localReportUnitName(deviceCode, unitCode);
+            result.add(ReportExcelRow(
+              unitCode: unitCode,
+              device: _localReportDeviceConfigName(deviceCode, item.deviceName),
+              generatedAt: DateTime.tryParse(packet['TimeIso']?.toString() ??
+                  packet['Time']?.toString() ??
+                  ''),
+              value: packet['ShowValue']?.toString() ??
+                  packet['Value']?.toString() ??
+                  '',
+              material: unit,
+              unit: unit,
+            ));
+          }
+          if (packets.length < pageSize) break;
+          offset += packets.length;
         }
       }
-      buffer.writeln();
     }
-    return buffer.toString();
+    return result;
   }
 
   String _sourceLabel(

@@ -15,12 +15,12 @@ class IgnoreConfig {
   });
 
   Map<String, dynamic> toJson() => {
-    'deviceCode': deviceCode,
-    'enableMaxIgnore': enableMaxIgnore,
-    'maxValue': maxValue,
-    'enableMinIgnore': enableMinIgnore,
-    'minValue': minValue,
-  };
+        'deviceCode': deviceCode,
+        'enableMaxIgnore': enableMaxIgnore,
+        'maxValue': maxValue,
+        'enableMinIgnore': enableMinIgnore,
+        'minValue': minValue,
+      };
 
   // copyWith 方法，用于创建IgnoreConfig的新实例并修改部分属性
   IgnoreConfig copyWith({
@@ -39,10 +39,10 @@ class IgnoreConfig {
   }
 
   factory IgnoreConfig.fromJson(Map<String, dynamic> json) => IgnoreConfig(
-    deviceCode: json['deviceCode'],
-    enableMaxIgnore: json['enableMaxIgnore'],
-    maxValue: json['maxValue'],
-    enableMinIgnore: json['enableMinIgnore'],
-    minValue: json['minValue'],
-  );
+        deviceCode: json['deviceCode'],
+        enableMaxIgnore: json['enableMaxIgnore'],
+        maxValue: json['maxValue'],
+        enableMinIgnore: json['enableMinIgnore'],
+        minValue: json['minValue'],
+      );
 }
