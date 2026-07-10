@@ -28,11 +28,12 @@ from models.log import (
 from models.measurement import MeasurementData, MonitorMeasurementSession
 from models.membership import (
     ActivationCard,
+    ActivationCardUsage,
     DeviceMembership,
     MembershipRecord,
     UserMembership,
 )
-from models.config import UserProfileConfig
+from models.config import DataQuotaStat, Language, SettingConfig, UserProfileConfig
 from models.user import UserRole
 
 
@@ -118,6 +119,21 @@ def _assert_user_account_data_cleared(scope):
     _count_residuals('卡密激活尝试', CardActivationAttempt.query.filter_by(user_id=user_id), residuals)
     _count_residuals('用户会员状态', UserMembership.query.filter_by(user_id=user_id), residuals)
     _count_residuals('个人中心配置', UserProfileConfig.query.filter_by(user_id=user_id), residuals)
+    _count_residuals(
+        '数据容量统计',
+        DataQuotaStat.query.filter(
+            (DataQuotaStat.user_id == user_id) | (DataQuotaStat.user_code == user_code)
+        ),
+        residuals,
+    )
+    _count_residuals(
+        '卡密使用明细',
+        ActivationCardUsage.query.filter(
+            (ActivationCardUsage.user_id == user_id)
+            | (ActivationCardUsage.device_id.in_(owned_device_ids))
+        ),
+        residuals,
+    )
     _count_residuals(
         '会员激活记录',
         MembershipRecord.query.filter(
@@ -210,6 +226,10 @@ def _assert_user_account_data_cleared(scope):
         _count_residuals('设备绑定', DeviceBinding.query.filter_by(user_id=user_id), residuals)
 
     _count_residuals('用户角色', UserRole.query.filter_by(user_id=user_id), residuals)
+    _count_residuals('语言包发布人', Language.query.filter_by(published_by_user_id=user_id), residuals)
+    _count_residuals(
+        '配置发布人', SettingConfig.query.filter_by(published_by_user_id=user_id), residuals
+    )
 
     if residuals:
         detail = ', '.join(f'{label}:{count}' for label, count in sorted(residuals.items()))
@@ -320,11 +340,31 @@ def hard_delete_user_account(user):
     UserMembership.query.filter_by(user_id=user_id).delete(synchronize_session=False)
     # 修改时间：2026-07-06  修改原因：账号硬删除时同步删除账号级个人中心配置，避免新注册同名账号继承旧账号设置。
     UserProfileConfig.query.filter_by(user_id=user_id).delete(synchronize_session=False)
-    MembershipRecord.query.filter(
+    # 修改时间：2026-07-10  修改原因：容量统计同时按 user_id 和账号名作用域保存，注销时必须一并清理，避免外键阻止删除或同名新账号继承旧缓存。
+    DataQuotaStat.query.filter(
+        (DataQuotaStat.user_id == user_id) | (DataQuotaStat.user_code == user_code)
+    ).delete(synchronize_session=False)
+
+    membership_record_query = MembershipRecord.query.filter(
         (MembershipRecord.user_id == user_id)
         | (MembershipRecord.operator_id == user_id)
         | (MembershipRecord.device_id.in_(owned_device_ids))
-    ).delete(synchronize_session=False)
+    )
+    membership_record_ids = [row[0] for row in membership_record_query.with_entities(MembershipRecord.id).all()]
+
+    # 修改时间：2026-07-10  修改原因：卡密使用明细外键关联用户、设备和会员记录，必须在这些父记录之前删除，否则 MySQL 会返回外键约束错误并导致注销 500。
+    usage_query = ActivationCardUsage.query.filter(
+        (ActivationCardUsage.user_id == user_id)
+        | (ActivationCardUsage.device_id.in_(owned_device_ids))
+        | (ActivationCardUsage.membership_record_id.in_(membership_record_ids))
+    )
+    affected_card_ids = list({
+        row[0]
+        for row in usage_query.with_entities(ActivationCardUsage.card_id).all()
+        if row[0] is not None
+    })
+    usage_query.delete(synchronize_session=False)
+    membership_record_query.delete(synchronize_session=False)
 
     BillingOrder.query.filter_by(user_id=user_id).delete(synchronize_session=False)
     if user_order_nos:
@@ -336,21 +376,38 @@ def hard_delete_user_account(user):
         {'is_used': False, 'used_by_user_id': None, 'used_at': None},
         synchronize_session=False,
     )
-    ActivationCard.query.filter(
-        (ActivationCard.used_by_user_id == user_id)
-        | (ActivationCard.used_by_device_id.in_(owned_device_ids))
-    ).update(
-        {
-            'is_used': False,
-            'used_by_user_id': None,
-            'used_by_device_id': None,
-            'used_at': None,
-        },
-        synchronize_session=False,
-    )
+    legacy_card_ids = [
+        row[0]
+        for row in ActivationCard.query.with_entities(ActivationCard.id)
+        .filter(
+            (ActivationCard.used_by_user_id == user_id)
+            | (ActivationCard.used_by_device_id.in_(owned_device_ids))
+        )
+        .all()
+    ]
+    # 多设备卡可能仍被其他账号使用；删除本账号的明细后按剩余明细重建兼容字段，不能把整张卡误标成未使用。
+    for card_id in set(affected_card_ids + legacy_card_ids):
+        card = db.session.get(ActivationCard, card_id)
+        if not card:
+            continue
+        remaining_query = ActivationCardUsage.query.filter_by(card_id=card_id, is_deleted=False)
+        remaining_count = remaining_query.count()
+        latest_usage = remaining_query.order_by(ActivationCardUsage.id.desc()).first()
+        card.is_used = remaining_count >= card.activation_limit_effective
+        card.used_by_user_id = latest_usage.user_id if latest_usage else None
+        card.used_by_device_id = latest_usage.device_id if latest_usage else None
+        card.used_at = latest_usage.activated_at if latest_usage else None
     ActivationCard.query.filter_by(disabled_by_user_id=user_id).update(
         {'disabled_by_user_id': None},
         synchronize_session=False,
+    )
+
+    # 语言包和系统配置属于全局数据，只解除已删除用户的发布人引用，不删除全局内容。
+    Language.query.filter_by(published_by_user_id=user_id).update(
+        {'published_by_user_id': None}, synchronize_session=False
+    )
+    SettingConfig.query.filter_by(published_by_user_id=user_id).update(
+        {'published_by_user_id': None}, synchronize_session=False
     )
 
     MeasurementData.query.filter(MeasurementData.session_id.in_(user_session_ids)).delete(
@@ -399,4 +456,7 @@ def hard_delete_user_account(user):
     # 修改时间：2026-07-08  修改原因：注销账号必须在同一事务内先确认账号作用域数据已清空，再允许上层删除 users 记录并提交。
     db.session.flush()
     _assert_user_account_data_cleared(deletion_scope)
+    # 删除持久化容量统计后同步失效进程内缓存，确保同名账号重新注册时从空数据重新计算。
+    from data_quota import clear_quota_cache
+    clear_quota_cache()
     return deletion_scope

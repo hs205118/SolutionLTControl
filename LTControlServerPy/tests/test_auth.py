@@ -2,6 +2,8 @@
 """
 测试 /api/auth/* 全部接口：注册、登录、Token 验证、修改密码等。
 """
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from tests.conftest import make_user_code, register_and_login
 from utils import md5_hash
@@ -201,12 +203,23 @@ class TestAccountDeletion:
         from extensions import db
         from models.data import DataCollectionPacket, DataCollectionRecord
         from models.device import Device, DeviceBinding, DeviceStreamMeta
+        from models.config import DataQuotaStat
         from models.measurement import MeasurementData, MonitorMeasurementSession
-        from models.membership import DeviceMembership, UserMembership
+        from models.membership import (
+            ActivationCard,
+            ActivationCardCategory,
+            ActivationCardUsage,
+            DeviceMembership,
+            MembershipRecord,
+            UserMembership,
+        )
         from models.user import User
+        from sqlalchemy import text
 
         code, token = register_and_login(client, pwd='OldPass1234!')
         with app.app_context():
+            # SQLite 默认不校验外键；此用例显式开启，以复现生产 MySQL 的删除顺序约束。
+            db.session.execute(text('PRAGMA foreign_keys = ON'))
             user = User.query.filter_by(login_name=code, is_deleted=False).first()
             user_id = user.id
             device = Device(
@@ -227,6 +240,12 @@ class TestAccountDeletion:
                 user_code=code,
                 show_name='old data',
             )
+            card_category = ActivationCardCategory(
+                name=f'{code}-category',
+                duration_value=30,
+                duration_unit='day',
+                duration_days=30,
+            )
             db.session.add_all([
                 DeviceBinding(user_id=user_id, device_id=device.id, is_owner=True),
                 DeviceStreamMeta(device_id=device.id, stream_id=f'{code}-stream'),
@@ -234,7 +253,36 @@ class TestAccountDeletion:
                 UserMembership(user_id=user_id),
                 session,
                 collection,
+                card_category,
+                DataQuotaStat(
+                    user_code=code,
+                    user_id=user_id,
+                    scope='local_collection',
+                    config_key='delete-test',
+                    record_count=1,
+                    limit_count=10,
+                ),
             ])
+            db.session.flush()
+            now = datetime.now(timezone.utc)
+            card = ActivationCard(
+                category_id=card_category.id,
+                code_hash=ActivationCard.hash_code(f'{code}-card'),
+                activation_limit=1,
+                is_used=True,
+                used_by_user_id=user_id,
+                used_by_device_id=device.id,
+                used_at=now,
+            )
+            membership_record = MembershipRecord(
+                user_id=user_id,
+                device_id=device.id,
+                activation_type='card',
+                duration_days=30,
+                start_date=now,
+                end_date=now + timedelta(days=30),
+            )
+            db.session.add_all([card, membership_record])
             db.session.flush()
             db.session.add_all([
                 MeasurementData(
@@ -248,7 +296,15 @@ class TestAccountDeletion:
                     user_code=code,
                     value=45.6,
                 ),
+                ActivationCardUsage(
+                    card_id=card.id,
+                    user_id=user_id,
+                    device_id=device.id,
+                    membership_record_id=membership_record.id,
+                    activated_at=now,
+                ),
             ])
+            card_id = card.id
             db.session.commit()
 
         missing_password = client.post(
@@ -304,6 +360,13 @@ class TestAccountDeletion:
             assert MeasurementData.query.filter_by(business_device_id=f'{code}-device').first() is None
             assert MonitorMeasurementSession.query.filter_by(user_id=user_id).first() is None
             assert UserMembership.query.filter_by(user_id=user_id).first() is None
+            assert ActivationCardUsage.query.filter_by(user_id=user_id).first() is None
+            assert DataQuotaStat.query.filter_by(user_code=code).first() is None
+            card = db.session.get(ActivationCard, card_id)
+            assert card is not None
+            assert card.is_used is False
+            assert card.used_by_user_id is None
+            assert card.used_by_device_id is None
 
 
 class TestAdminUser:
