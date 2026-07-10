@@ -11,6 +11,7 @@ import '../../../data/datasources/communication/i_comm_manager.dart';
 import '../../../data/entity/data_inspection_point_entity.dart';
 import '../../../data/entity/data_inspection_record_entity.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
+import 'package:solutionltcontrol/services/sync/sync_service.dart';
 import 'models/inspection_models.dart';
 import 'watermark_help.dart';
 
@@ -20,6 +21,8 @@ class InspectionViewModel extends ChangeNotifier {
 
   final MultiCommManager _multi;
   MultiCommManager get multi => _multi;
+
+  final SyncService? _syncService;
 
   InspectionInfo? _currentInspection;
   InspectionInfo? get currentInspection => _currentInspection;
@@ -46,7 +49,7 @@ class InspectionViewModel extends ChangeNotifier {
   // 订阅巡检数据追加事件
   StreamSubscription<InspectionDataAppendEvent>? _inspectionDataSub;
 
-  InspectionViewModel(this._processor, this._multi) {
+  InspectionViewModel(this._processor, this._multi, [this._syncService]) {
     _loadLastUnfinishedInspection();
     _subscribeInspectionDataAppend();
   }
@@ -536,6 +539,26 @@ class InspectionViewModel extends ChangeNotifier {
       bool bRet = await _processor.submitInspection(strInspectionUId);
 
       if (bRet) {
+        // syncUploadToServer 会检查用户是否登录以及是否启用了数据同步。
+        // 同步失败不影响本地巡检完成状态，记录会保持未同步并可在之后重试。
+        if (_syncService != null) {
+          try {
+            final syncResult = await _syncService.syncUploadToServer(
+              includeInspectionReports: true,
+            );
+            if (!syncResult.success) {
+              Log.i(
+                  '[InspectionViewModel] 完成巡检后自动同步未执行: ${syncResult.message}');
+            }
+          } catch (e, stackTrace) {
+            Log.e(
+              '[InspectionViewModel] 完成巡检后自动同步失败',
+              error: e,
+              stackTrace: stackTrace,
+            );
+          }
+        }
+
         _currentInspection = null;
         _selectedDevice = '';
         _processor.runningSectionProvider.setInspectionTestPointUId('', '');
