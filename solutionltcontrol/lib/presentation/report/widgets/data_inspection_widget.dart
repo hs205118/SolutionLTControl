@@ -18,6 +18,7 @@ import 'package:open_filex/open_filex.dart';
 import '../../../../data/entity/data_inspection_record_entity.dart';
 import '../../../../services/database/app_database.dart';
 import '../../../../services/export/word_export_service.dart';
+import '../../../../services/report/inspection_report_change_notifier.dart';
 import 'base_data_query_widget.dart';
 import 'data_inspection_detail_page.dart';
 
@@ -94,6 +95,13 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
       _pointsCache.remove(uid);
       _loadedRecordIds.remove(uid);
     }
+    InspectionReportChangeNotifier.instance.notifyReportsChanged();
+  }
+
+  @override
+  Future<void> uploadUnsyncedReports() async {
+    await super.uploadUnsyncedReports();
+    InspectionReportChangeNotifier.instance.notifyReportsChanged();
   }
 
   @override

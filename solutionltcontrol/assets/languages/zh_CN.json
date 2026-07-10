@@ -815,6 +815,7 @@
     "sync.completed": "同步完成",
     "sync.failed": "同步失败",
     "sync.login_required": "需要先登录",
+    "sync.enable_required": "请先在个人中心启用数据同步",
     "sync.not_logged_in": "未登录",
     "sync.upload_completed": "上传完成",
     "sync.upload_failed": "上传失败",

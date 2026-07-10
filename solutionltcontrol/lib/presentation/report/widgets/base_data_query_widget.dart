@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:solutionltcontrol/core/utils/share_utils.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/entity/root_sync_entity.dart';
 import 'package:solutionltcontrol/services/sync/sync_service.dart';
@@ -620,21 +621,37 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
     if (isUploadingUnsynced) return;
 
     final lang = context.read<DownloadLanguageProvider>();
+    final userProvider = context.read<UserProvider>();
+    final userConfigProvider = context.read<UserConfigProvider>();
+    final syncService = context.read<SyncService>();
+    if (!userProvider.isLoggedIn) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(lang.translate('sync.login_required'))),
+      );
+      return;
+    }
+    if (!await userConfigProvider.getSyncData()) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(lang.translate('sync.enable_required'))),
+      );
+      return;
+    }
     setState(() {
       isUploadingUnsynced = true;
       uploadProgressMessage = lang.translate('report.sync.uploading_unsynced');
     });
 
     try {
-      final result = await context
-          .read<SyncService>()
+      final result = await syncService
           .syncUploadToServer(
-            showProgress: true,
-            onProgress: (message) {
-              if (!mounted) return;
-              setState(() => uploadProgressMessage = message);
-            },
-          )
+        showProgress: true,
+        includeInspectionReports: true,
+        onProgress: (message) {
+          if (!mounted) return;
+          setState(() => uploadProgressMessage = message);
+        },
+      )
           .timeout(
         const Duration(seconds: 60),
         onTimeout: () {
