@@ -415,6 +415,7 @@
 "table.header.time": "时间",
 "table.header.value": "数值",
 "table.header.unit": "单位",
+"table.header.material": "材料",
 
 "page_device_chart_widget":"start",
 "chart.title": "数值趋势曲线",

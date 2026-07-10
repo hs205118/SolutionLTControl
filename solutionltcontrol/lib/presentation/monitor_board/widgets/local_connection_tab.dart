@@ -1291,6 +1291,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     _LocalRelayConfig config,
     String reportId,
   ) async {
+    await _discardRemoteMeasurementIfSynced(context, config, reportId);
     await _database.discardMonitorBoardLocalRelayMeasurement(
       config.id,
       reportId,
@@ -1623,6 +1624,7 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
     _LocalRelayConfig config,
     String reportId,
   ) async {
+    await _discardRemoteMeasurementIfSynced(context, config, reportId);
     await _database.discardMonitorBoardLocalRelayMeasurement(
       config.id,
       reportId,
@@ -1685,6 +1687,10 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
             const SizedBox(height: 12),
             _ConnectedDeviceCard(
               manager: selectedManager,
+              hasActiveMeasurement:
+                  widget.config.activeReportId?.isNotEmpty == true ||
+                      widget.config.measurementStatus == 'running' ||
+                      widget.config.measurementStatus == 'paused',
               onDisconnect: () => _disconnectDevice(selectedManager),
               onPause: () => _pauseReceiving(selectedManager),
               onResume: () => _resumeReceiving(selectedManager),
@@ -1750,6 +1756,7 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
 
 class _ConnectedDeviceCard extends StatelessWidget {
   final ICommManager? manager;
+  final bool hasActiveMeasurement;
   final VoidCallback onDisconnect;
   final VoidCallback onPause;
   final VoidCallback onResume;
@@ -1757,6 +1764,7 @@ class _ConnectedDeviceCard extends StatelessWidget {
 
   const _ConnectedDeviceCard({
     required this.manager,
+    required this.hasActiveMeasurement,
     required this.onDisconnect,
     required this.onPause,
     required this.onResume,
@@ -1769,9 +1777,6 @@ class _ConnectedDeviceCard extends StatelessWidget {
     final currentManager = manager;
     final connected = currentManager?.status == CommStatus.connected;
     final isSerial = currentManager?.getDeviceType() == DeviceType.serial;
-    final hasActiveMeasurement = currentManager != null &&
-        (currentManager.recvStatus == CommDataRecvStatus.recving ||
-            currentManager.recvStatus == CommDataRecvStatus.stopped);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -3380,6 +3385,33 @@ bool _looksLikeWindowsSerialPortName(String? value) {
 
 bool _isWindowsSerialDeviceId(String? value) {
   return (value ?? '').trim().toLowerCase().startsWith('win-serial-');
+}
+
+// 本地草稿已经同步展示到远程采集后，放弃保存也必须显式通知服务端清除
+// Redis 实时会话。即使通知失败，本机数据仍照常清理，避免网络问题阻塞用户操作。
+Future<void> _discardRemoteMeasurementIfSynced(
+  BuildContext context,
+  _LocalRelayConfig config,
+  String reportId,
+) async {
+  final user = context.read<UserProvider>();
+  final wasSynced = (config.serverDeviceId ?? '').isNotEmpty;
+  if (!user.isLoggedIn || (!config.syncToServer && !wasSynced)) return;
+  try {
+    await MonitorBoardApi(user).uploadLocalRelayData(
+      hardwareId: config.connectionMac ?? config.id,
+      name: config.name,
+      reportId: reportId,
+      reportName: config.name,
+      packets: const [],
+      status: 'discarded',
+    );
+  } catch (error, stackTrace) {
+    Log.w(
+      '[MonitorBoardLocal] 通知服务端放弃本地采集失败: '
+      'config=${config.id}, reportId=$reportId, error=$error\n$stackTrace',
+    );
+  }
 }
 
 bool _hasActiveMeasurement(_LocalRelayConfig config, ICommManager? manager) {

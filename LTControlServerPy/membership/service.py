@@ -358,14 +358,22 @@ def serialize_activation_record(record: MembershipRecord) -> dict:
             or (record.ref_card.category.name if record.ref_card.category else None)
         )
 
+    # 修改时间：2026-07-10  修改原因：数据库时间按 UTC 保存；旧接口输出不带时区的字符串，
+    # Flutter 会误认为它是手机本地时间，导致远程采集激活时间与服务器实际时间产生时区偏差。
+    # 统一输出带 Z 的 ISO-8601 UTC 时间，让客户端可可靠转换为本地时区。
+    def utc_iso(value):
+        if not value:
+            return ''
+        return _ensure_utc(value).isoformat().replace('+00:00', 'Z')
+
     return {
         'Id': record.id,
         'ActivationType': record.activation_type,
         'ActivationTypeLabel': activation_type_label(record.activation_type),
         'DurationDays': record.duration_days,
-        'StartDate': record.start_date.strftime('%Y-%m-%d %H:%M:%S') if record.start_date else '',
-        'EndDate': record.end_date.strftime('%Y-%m-%d %H:%M:%S') if record.end_date else '',
-        'ActionTime': record.create_date_time.strftime('%Y-%m-%d %H:%M:%S') if record.create_date_time else '',
+        'StartDate': utc_iso(record.start_date),
+        'EndDate': utc_iso(record.end_date),
+        'ActionTime': utc_iso(record.create_date_time),
         'CardType': card_type or '-',
         'CardId': record.ref_card.id if record.ref_card else None,
         'User': record.user.login_name if record.user else '',

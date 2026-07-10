@@ -2638,17 +2638,27 @@ void _decorateParsedFromServer(
   Map<String, dynamic> device,
   dynamic showValue,
 ) {
-  final unit = _unitFromShowValue(showValue);
+  final valueUnit = _unitFromShowValue(showValue);
   final lang = GetIt.I<DownloadLanguageProvider>();
+  final config = GetIt.I<DownloadConfigProvider>();
   parsed.deviceName = _serverDeviceConfigName(
     device,
     parsed.mtypeCode,
     fallback: lang.translate('mb_server.server_connection_default'),
   );
   parsed.showName = parsed.deviceName;
-  parsed.unitName = unit;
-  parsed.material =
-      unit.isEmpty ? lang.translate('mb_server.server_data') : unit;
+  // 修改时间：2026-07-10  修改原因：远程历史记录必须与本地采集使用同一份配置语义；
+  // 单位取配置 unit 的 name 字段，材料取 material 字段，不能再用“服务器数据”或数值后缀冒充材料。
+  parsed.unitName = config.getUniteName(
+    parsed.mtypeCode,
+    parsed.dtypeCode,
+    valueUnit,
+  );
+  parsed.material = config.getMaterialName(
+    parsed.mtypeCode,
+    parsed.dtypeCode,
+    '',
+  );
   parsed.deviceGroupId =
       '${parsed.connectionId}_${parsed.mtypeCode}_${parsed.dtypeCode}';
 }

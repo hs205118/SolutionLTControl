@@ -355,7 +355,9 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
                         style: const TextStyle(color: Colors.red),
                       ),
                     ),
-                  DataTableWidget(device: group),
+                  // 修改时间：2026-07-10  修改原因：本地采集与远程采集历史记录需按配置字段
+                  // 分别显示单位(name)和材料(material)，避免合并后无法辨认字段来源。
+                  DataTableWidget(device: group, showMaterialColumn: true),
                   if (widget.showChart) ...[
                     _buildChartToggle(context, data.isNotEmpty),
                     AnimatedCrossFade(
