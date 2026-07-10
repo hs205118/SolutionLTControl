@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify, g, request
+from flask import Blueprint, current_app, jsonify, g, request
 
 from account_lifecycle import hard_delete_user_account
 from extensions import db
@@ -40,4 +40,5 @@ def delete_account():
         return jsonify(Success=True, Message='账号删除成功')
     except Exception as e:
         db.session.rollback()
+        current_app.logger.exception('delete account failed for user_id=%s', g.jwt_user_id)
         return jsonify(Success=False, Message=f'删除账号失败: {str(e)}'), 500

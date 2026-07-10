@@ -545,6 +545,7 @@ def api_user_delete(user_id):
         return jsonify(flag=True, msg='用户及相关数据已删除')
     except Exception as e:
         db.session.rollback()
+        current_app.logger.exception('admin hard delete failed for user_id=%s', user_id)
         return jsonify(flag=False, msg=f'删除用户失败: {str(e)}'), 500
 
 
