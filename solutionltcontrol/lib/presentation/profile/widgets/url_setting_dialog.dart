@@ -97,7 +97,9 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
 
   // 处理URL验证和保存
   Future<void> _handleUrlValidation() async {
-    final url = _urlController.text.trim()..replaceAll(RegExp(r'/+$'), '');
+    // 修改时间：2026-07-10  修改原因：String.replaceAll 不会原地修改字符串，
+    // 原写法会保留用户输入的尾部斜杠，从而拼出 //api/... 并导致验证失败。
+    final url = _urlController.text.trim().replaceAll(RegExp(r'/+$'), '');
 
     // 清除之前的错误信息
     setState(() {
@@ -129,8 +131,14 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
       // 测试连接
       final isValid = await _testUrlConnection(url);
 
+      // 修改时间：2026-07-10  修改原因：HTTP 请求返回时对话框可能已被关闭，
+      // 此时不能继续 setState/Navigator，避免异步竞态触发已 dispose 异常。
+      if (!mounted) return;
+
       if (isValid) {
         await _saveUrl(url);
+
+        if (!mounted) return;
 
         // 显示成功消息
         if (context.mounted) {
@@ -159,14 +167,17 @@ class _UrlSettingDialogState extends State<UrlSettingDialog> {
         });
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage =
             '${widget.languageProvider.translate('url_test_failed_prefix')}: ${e.toString()}';
       });
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 

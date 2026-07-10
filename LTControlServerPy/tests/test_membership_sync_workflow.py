@@ -18,7 +18,7 @@ from extensions import db
 from models.config import SystemConfig
 from tests.conftest import (
     build_frame, make_relay_body, register_and_login,
-    activate_device, start_measurement,
+    activate_device, start_measurement, save_measurement,
 )
 
 
@@ -431,12 +431,15 @@ class TestMembershipSyncWorkflow:
         r_bind = client.post('/api/deviceRegistry/bindRelay', json={'HardwareId': hw_id, 'Name': 'Relay-Activated'}, headers=_auth_header(token))
         bid = r_bind.get_json()['Data']['BusinessDeviceId']
         activate_device(client, token, bid)
-        start_measurement(client, token, bid)
+        session = start_measurement(client, token, bid)
 
         frame = build_frame(device_code=0x01, unit_code=0x01, integer_value=456, decimal_places=2)
         body = make_relay_body(hw_id, frame)
         r_upload = client.post('/api/relayIngest/upload', json=body)
         assert r_upload.get_json()['Success']
+
+        # 修改时间：2026-07-10  修改原因：远程包在测量中只缓存，保存报告后才能从持久化测量流查询。
+        save_measurement(client, token, session['Data']['SessionId'], '中转同步报告')
 
         r_stream = client.get(f'/api/measurement/stream/{bid}', headers=_auth_header(token))
         values = [x['Value'] for x in r_stream.get_json()['Data']]
@@ -463,13 +466,18 @@ class TestMembershipSyncWorkflow:
         bid2 = r2.get_json()['Data']['BusinessDeviceId']
         activate_device(client, token_a, bid1)
         activate_device(client, token_b, bid2)
-        start_measurement(client, token_a, bid1)
-        start_measurement(client, token_b, bid2)
+        session1 = start_measurement(client, token_a, bid1)
+        session2 = start_measurement(client, token_b, bid2)
 
         # 交错上传，模拟“同时刷新”
         for iv in (100, 101, 102):
             client.post('/api/relayIngest/upload', json=make_relay_body(hw_1, build_frame(integer_value=iv, decimal_places=1)))
             client.post('/api/relayIngest/upload', json=make_relay_body(hw_2, build_frame(integer_value=iv + 50, decimal_places=1)))
+
+        # 修改时间：2026-07-10  修改原因：设备列表的持久化包数在报告保存时更新，
+        # 先保存两个会话再断言多端看到一致的包数。
+        save_measurement(client, token_a, session1['Data']['SessionId'], '并发报告-1')
+        save_measurement(client, token_b, session2['Data']['SessionId'], '并发报告-2')
 
         r_latest = client.get('/api/dashboard/latest?limit=100')
         rows = r_latest.get_json()['Data']['rows']

@@ -9,6 +9,12 @@
 # packages, and plugins designed to encourage good coding practices.
 include: package:flutter_lints/flutter.yaml
 
+# 修改时间：2026-07-10  修改原因：本地依赖包是单独的 Flutter 插件工程，其 example/test
+# 不参与主应用发布；排除后主项目静态检查不再被第三方示例代码的错误阻断。
+analyzer:
+  exclude:
+    - flutter_blue_plus_ohos_local/**
+
 linter:
   # The lint rules applied to this project can be customized in the
   # section below to disable rules from the `package:flutter_lints/flutter.yaml`

@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import pytest
 from tests.conftest import (
     register_and_login, build_frame, make_relay_body,
-    make_user_code, activate_device, start_measurement
+    make_user_code, activate_device, start_measurement, save_measurement
 )
 
 
@@ -38,7 +38,7 @@ class TestE2ERelayFlow:
 
         # Step 2.5: activate this concrete device (no activation => no sync)
         activate_device(client, token, bid)
-        start_measurement(client, token, bid)
+        session = start_measurement(client, token, bid)
 
         # Step 3: Relay ingests 5 packets with known values
         ingested_values = [123, 456, 789, 100, 250]  # integer_value with 2 decimal places
@@ -48,6 +48,10 @@ class TestE2ERelayFlow:
             body = make_relay_body(hw_id, frame)
             r = client.post('/api/relayIngest/upload', json=body)
             assert r.get_json()['Success'], f'ingest failed for value {iv}: {r.get_json()}'
+
+        # 修改时间：2026-07-10  修改原因：运行中数据按设计仅位于 Redis，
+        # 保存后再验证测量流与设备统计，完整覆盖真实用户操作链路。
+        save_measurement(client, token, session['Data']['SessionId'], 'E2E Relay Report')
 
         # Step 4: Owner queries measurement data
         r_data = client.get(f'/api/measurement/stream/{bid}',

@@ -338,32 +338,10 @@ class _ScanBluetoothWidgetState
           // ─── 详细打印每个扫描结果 ───
           Log.i('┌─────────────────────────────────────────────');
           Log.i('│ [ScanBluetooth] 累计发现 ${results.length} 个设备');
-          for (var r in results) {
-            final ad = r.advertisementData;
-
-            // manufacturerData: Map<int, List<int>>
-            final mfgStr = ad.manufacturerData.isEmpty
-                ? '(无)'
-                : ad.manufacturerData.entries.map((e) {
-                    final companyId =
-                        '0x${e.key.toRadixString(16).padLeft(4, '0').toUpperCase()}';
-                    final bytes = e.value
-                        .map((b) => '0x${b.toRadixString(16).padLeft(2, '0')}')
-                        .join(' ');
-                    final ascii = String.fromCharCodes(
-                        e.value.where((b) => b >= 0x20 && b < 0x7F));
-                    return '$companyId [$bytes] ascii="$ascii"';
-                  }).join('; ');
-
-            // serviceData: Map<Guid, List<int>>
-            final svcDataStr = ad.serviceData.isEmpty
-                ? '(无)'
-                : ad.serviceData.entries.map((e) {
-                    final bytes = e.value
-                        .map((b) => '0x${b.toRadixString(16).padLeft(2, '0')}')
-                        .join(' ');
-                    return '${e.key}: [$bytes]';
-                  }).join('; ');
+          // 修改时间：2026-07-10  修改原因：调试字段已全部注释，不再遍历扫描结果做空操作。
+          if (results.isNotEmpty) {
+            // 修改时间：2026-07-10  修改原因：制造商/服务数据的调试输出已关闭，
+            // 不再每次扫描构造未使用的字符串，减少高频回调中的 CPU 和内存开销。
 
             //Log.i('│ ──────────────────────────────────────────');
             //Log.i('│ 设备名    : "${r.device.platformName}"');

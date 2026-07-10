@@ -3,7 +3,6 @@ import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/services/api/device_registry_api.dart';
-import 'package:solutionltcontrol/services/device/device_registry_cache_service.dart';
 
 class DeviceRegistryPage extends StatefulWidget {
   const DeviceRegistryPage({super.key});
