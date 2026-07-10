@@ -9,9 +9,14 @@ import '../utils/display_utils.dart';
 
 class DataTableWidget extends StatelessWidget {
   final DeviceGroupData device;
+  final bool showMaterialColumn;
   static const int maxDisplayRows = 20; // 最多显示20条
 
-  const DataTableWidget({super.key, required this.device});
+  const DataTableWidget({
+    super.key,
+    required this.device,
+    this.showMaterialColumn = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -157,6 +162,18 @@ class DataTableWidget extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
           ),
+          if (showMaterialColumn)
+            Expanded(
+              flex: 1,
+              child: Text(
+                lang.translate('table.header.material'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
         ],
       ),
     );
@@ -203,13 +220,22 @@ class DataTableWidget extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // 修改时间：2026-07-10  修改原因：日期使用更小字号并与时间分行，
+                      // 缩短本地/远程历史记录时间列的横向占用。
                       Text(
-                        _formatDateTime(record.timestamp),
+                        _formatTime(record.timestamp),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: isLatest ? scheme.primary : scheme.onSurface,
                           fontWeight: isLatest
                               ? FontWeight.w600
                               : FontWeight.normal,
+                        ),
+                      ),
+                      Text(
+                        _formatDate(record.timestamp),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 10,
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                       if (isLatest)
@@ -238,13 +264,24 @@ class DataTableWidget extends StatelessWidget {
                 Expanded(
                   flex: 1,
                   child: Text(
-                    formatUnitMaterial(record.unitName, record.material),
+                    record.unitName,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
                     textAlign: TextAlign.center,
                   ),
                 ),
+                if (showMaterialColumn)
+                  Expanded(
+                    flex: 1,
+                    child: Text(
+                      record.material,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
               ],
             ),
           );
@@ -297,7 +334,9 @@ class DataTableWidget extends StatelessWidget {
     );
   }
 
-  String _formatDateTime(DateTime time) {
-    return '${time.month.toString().padLeft(2, '0')}-${time.day.toString().padLeft(2, '0')} ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}:${time.second.toString().padLeft(2, '0')}';
-  }
+  String _formatDate(DateTime time) =>
+      '${time.year}-${time.month.toString().padLeft(2, '0')}-${time.day.toString().padLeft(2, '0')}';
+
+  String _formatTime(DateTime time) =>
+      '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}:${time.second.toString().padLeft(2, '0')}';
 }

@@ -280,6 +280,19 @@ class TestMonitorBoardApi:
         assert second_data.get('Success') is True
         assert second_data.get('Message') == '设备已激活'
 
+        # 修改时间：2026-07-10  修改原因：激活时间必须明确标识为 UTC，防止客户端把 UTC
+        # 无时区字符串当成本地时间，造成远程采集页面与服务器时间不一致。
+        records_response = client.get(
+            f"/api/monitorBoard/activationRecords/{data['Data']['DeviceId']}",
+            headers=_auth_header(token),
+        )
+        records_data = records_response.get_json() or {}
+        assert records_response.status_code == 200
+        assert records_data['Total'] == 1
+        assert records_data['Data'][0]['ActionTime'].endswith('Z')
+        assert records_data['Data'][0]['StartDate'].endswith('Z')
+        assert records_data['Data'][0]['EndDate'].endswith('Z')
+
     def test_history_returns_json_with_chart_points(self, auth_client):
         client, token, _ = auth_client
         hardware_id = 'MB-HIST-001'
@@ -454,6 +467,8 @@ class TestMonitorBoardApi:
         snapshot = client.get('/api/monitorBoard/snapshot', headers=_auth_header(token)).get_json()
         device = next(item for item in snapshot['Data']['Devices'] if item['HardwareId'] == hardware_id)
         assert device['ActiveMeasurement'] is None
+        assert device['ShowValue'] is None
+        assert device['PacketCount'] == 0
         reports = client.get(
             f"/api/monitorBoard/reports/{device['DeviceId']}",
             headers=_auth_header(token),

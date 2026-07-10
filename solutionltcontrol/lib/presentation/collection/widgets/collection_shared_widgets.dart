@@ -97,13 +97,15 @@ class CollectionDeviceActions extends StatelessWidget {
                   : lang.translate('mb.local.start_receiving'),
             ),
           ),
-        if (hasActiveMeasurement)
-          OutlinedButton.icon(
-            onPressed: onFinish,
-            icon: const Icon(Icons.stop_circle_outlined),
-            label: Text(lang.translate('mb.local.finish_receiving')),
-          ),
       ],
+      // 修改时间：2026-07-10  修改原因：蓝牙可能在采集中被设备端主动断开；
+      // “结束检测”属于测量会话操作，不应依赖当前连接状态，否则重连失败时用户无法结束并保存/放弃本次检测。
+      if (hasActiveMeasurement)
+        OutlinedButton.icon(
+          onPressed: onFinish,
+          icon: const Icon(Icons.stop_circle_outlined),
+          label: Text(lang.translate('mb.local.finish_receiving')),
+        ),
     ];
 
     return Wrap(
