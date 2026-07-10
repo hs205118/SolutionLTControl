@@ -130,13 +130,19 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage> {
       final count = result.first['count'];
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(lang.translate('database_debug.records_count').replaceAll('{table}', tableName).replaceAll('{count}', '$count'))),
+          SnackBar(
+              content: Text(lang
+                  .translate('database_debug.records_count')
+                  .replaceAll('{table}', tableName)
+                  .replaceAll('{count}', '$count'))),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${context.read<DownloadLanguageProvider>().translate('database_debug.query_failed').replaceAll('{error}', e.toString())}')),
+          SnackBar(
+              content: Text(
+                  '${context.read<DownloadLanguageProvider>().translate('database_debug.query_failed').replaceAll('{error}', e.toString())}')),
         );
       }
     }
@@ -196,7 +202,8 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage> {
                             children: [
                               TextField(
                                 decoration: InputDecoration(
-                                  hintText: lang.translate('database_debug.enter_sql'),
+                                  hintText: lang
+                                      .translate('database_debug.enter_sql'),
                                   border: const OutlineInputBorder(),
                                 ),
                                 maxLines: 3,
@@ -205,11 +212,15 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage> {
                               const SizedBox(height: 8),
                               ElevatedButton(
                                 onPressed: _executeCustomQuery,
-                                child: Text(lang.translate('database_debug.execute_query')),
+                                child: Text(lang
+                                    .translate('database_debug.execute_query')),
                               ),
                               if (_queryResult.isNotEmpty) ...[
                                 const SizedBox(height: 8),
-                                Text(lang.translate('database_debug.query_result').replaceAll('{count}', '${_queryResult.length}')),
+                                Text(lang
+                                    .translate('database_debug.query_result')
+                                    .replaceAll(
+                                        '{count}', '${_queryResult.length}')),
                                 SizedBox(
                                   height: 200,
                                   child: _buildDataTable(
@@ -226,7 +237,9 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage> {
                     Padding(
                       padding: const EdgeInsets.all(8.0),
                       child: Text(
-                        lang.translate('database_debug.db_tables').replaceAll('{count}', '${_tables.length}'),
+                        lang
+                            .translate('database_debug.db_tables')
+                            .replaceAll('{count}', '${_tables.length}'),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ),
@@ -279,12 +292,16 @@ class _DatabaseDebugPageState extends State<DatabaseDebugPage> {
                       ),
                       Expanded(
                         child: _tableData.isEmpty
-                            ? Center(child: Text(lang.translate('database_debug.no_data_in_table')))
+                            ? Center(
+                                child: Text(lang.translate(
+                                    'database_debug.no_data_in_table')))
                             : _buildDataTable(_columns, _tableData),
                       ),
                     ] else
                       Expanded(
-                        child: Center(child: Text(lang.translate('database_debug.select_table'))),
+                        child: Center(
+                            child: Text(
+                                lang.translate('database_debug.select_table'))),
                       ),
                   ],
                 ),

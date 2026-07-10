@@ -39,7 +39,8 @@ class _ServerWebMonitorTabState extends State<ServerWebMonitorTab> {
     final lang = context.read<DownloadLanguageProvider>();
     final user = context.watch<UserProvider>();
     if (!user.isLoggedIn || (user.token ?? '').isEmpty) {
-      return Center(child: Text(lang.translate('mb_server_web.please_login_first')));
+      return Center(
+          child: Text(lang.translate('mb_server_web.please_login_first')));
     }
     if (kIsWeb || _controller == null) {
       return Center(

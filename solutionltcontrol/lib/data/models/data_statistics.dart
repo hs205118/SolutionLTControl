@@ -16,11 +16,11 @@ class DataStatistics {
   });
 
   factory DataStatistics.empty(String dataType) => DataStatistics(
-    maxValue: 0,
-    minValue: 0,
-    avgValue: 0,
-    totalCount: 0,
-    lastUpdate: DateTime.now(),
-    dataType: dataType,
-  );
+        maxValue: 0,
+        minValue: 0,
+        avgValue: 0,
+        totalCount: 0,
+        lastUpdate: DateTime.now(),
+        dataType: dataType,
+      );
 }

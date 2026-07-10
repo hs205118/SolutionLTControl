@@ -17,6 +17,8 @@ import 'package:solutionltcontrol/core/utils/format_utils.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/entity/raw_data_collection_record_entity.dart';
 import 'package:solutionltcontrol/services/database/app_database.dart';
+import 'package:solutionltcontrol/services/export/report_excel_export_service.dart';
+import 'package:solutionltcontrol/services/export/report_export_loading.dart';
 import 'base_data_query_widget.dart';
 import 'raw_data_record_detail_page.dart'; // 我们将创建这个详情页
 
@@ -382,14 +384,65 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
   @override
   Future<void> exportToExcel(DownloadConfigProvider downloadConfigProvider,
       {List<RawDataCollectionRecordEntity>? items}) async {
-    // 对于 raw_data，导出为 TXT 而不是 Excel
-    await exportToTxt(downloadConfigProvider, items: items);
+    final exportList = items ?? dataList;
+    if (exportList.isEmpty) return;
+    for (final item in exportList) {
+      item.packets ??=
+          await _database.getRawDataCollectionPacketsById(item.uid);
+    }
+    final bytes = await runWithReportExportLoading(context,
+        () => ReportExcelExportService.build(_rawExcelRows(exportList)));
+    final directory = await getApplicationDocumentsDirectory();
+    final path =
+        '${directory.path}/raw_data_${DateTime.now().millisecondsSinceEpoch}.xlsx';
+    await File(path).writeAsBytes(bytes, flush: true);
+    if (!mounted) return;
+    await ShareUtils.shareXFiles(context, [XFile(path)],
+        subject: getRecordTypeText());
   }
 
   @override
   Future<void> saveToExcel(DownloadConfigProvider downloadConfigProvider,
       {List<RawDataCollectionRecordEntity>? items}) async {
-    await saveToTxt(downloadConfigProvider, items: items);
+    final exportList = items ?? dataList;
+    if (exportList.isEmpty) return;
+    for (final item in exportList) {
+      item.packets ??=
+          await _database.getRawDataCollectionPacketsById(item.uid);
+    }
+    final bytes = await runWithReportExportLoading(context,
+        () => ReportExcelExportService.build(_rawExcelRows(exportList)));
+    String? outputFile = await FilePicker.platform.saveFile(
+      dialogTitle: 'Export',
+      fileName: 'raw_data_${DateTime.now().millisecondsSinceEpoch}.xlsx',
+      type: FileType.custom,
+      allowedExtensions: ['xlsx'],
+      bytes: bytes,
+    );
+    if (outputFile != null && !Platform.isAndroid && !Platform.isIOS) {
+      if (!outputFile.toLowerCase().endsWith('.xlsx')) {
+        outputFile = '$outputFile.xlsx';
+      }
+      await File(outputFile).writeAsBytes(bytes, flush: true);
+    }
+  }
+
+  List<ReportExcelRow> _rawExcelRows(
+      List<RawDataCollectionRecordEntity> records) {
+    final rows = <ReportExcelRow>[];
+    for (final record in records) {
+      for (final packet in record.packets ?? const []) {
+        rows.add(ReportExcelRow(
+          unitCode: 0,
+          device: record.showName ?? record.uid,
+          generatedAt: packet.createDateTime ?? record.createDateTime,
+          value: FormatUtils.bytesToAsciiString(packet.rawData),
+          material: '',
+          unit: '',
+        ));
+      }
+    }
+    return rows;
   }
 
   @override

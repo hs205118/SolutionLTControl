@@ -18,6 +18,8 @@ import 'package:open_filex/open_filex.dart';
 import '../../../../data/entity/data_inspection_record_entity.dart';
 import '../../../../services/database/app_database.dart';
 import '../../../../services/export/word_export_service.dart';
+import '../../../../services/export/report_excel_export_service.dart';
+import '../../../../services/export/report_export_loading.dart';
 import '../../../../services/report/inspection_report_change_notifier.dart';
 import 'base_data_query_widget.dart';
 import 'data_inspection_detail_page.dart';
@@ -131,21 +133,9 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
 
   @override
   List<CellValue> getExcelHeaders() {
-    final lang = context.read<DownloadLanguageProvider>();
-    return [
-      TextCellValue(lang.translate('data_inspection.header.name')),
-      TextCellValue(lang.translate('data_inspection.header.time')),
-      TextCellValue(lang.translate('data_inspection.header.person')),
-      TextCellValue(lang.translate('data_inspection.header.address')),
-      TextCellValue(lang.translate('data_inspection.header.remark')),
-      TextCellValue(lang.translate('data_inspection.header.point')),
-      TextCellValue(lang.translate('data_inspection.header.device')),
-      TextCellValue(lang.translate('data_inspection.header.point_remark')),
-      TextCellValue(lang.translate('data_inspection.header.measure_item')),
-      TextCellValue(lang.translate('data_inspection.header.unit')),
-      TextCellValue(lang.translate('data_inspection.header.value')),
-      TextCellValue(lang.translate('data_inspection.header.measure_time')),
-    ];
+    return ReportExcelExportService.headers
+        .map<CellValue>(TextCellValue.new)
+        .toList();
   }
 
   @override
@@ -158,58 +148,36 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
         if (point.packets != null && point.packets!.isNotEmpty) {
           for (var packet in point.packets!) {
             rows.add([
-              TextCellValue(item.inspectionName ?? ''),
+              const IntCellValue(0),
+              TextCellValue(downloadConfigProvider.getDeviceName(
+                  point.mtCode, point.mtName)),
               TextCellValue(
-                item.inspectionTime?.toString().substring(0, 19) ?? '',
-              ),
-              TextCellValue(item.inspectionPerson ?? ''),
-              TextCellValue(item.location ?? ''),
-              TextCellValue(item.inspectionMark ?? ''),
+                  packet.createDateTime?.toString().substring(0, 19) ?? ''),
+              TextCellValue(packet.value?.toString() ?? ''),
               TextCellValue(point.pointName ?? ''),
-              TextCellValue(downloadConfigProvider.getDeviceName(
-                  point.mtCode, point.mtName)),
-              TextCellValue(point.pointMark ?? ''),
-              TextCellValue(downloadConfigProvider.getDeviceName(
-                  point.mtCode, point.mtName)),
               TextCellValue(downloadConfigProvider.getUniteName(
                   point.mtCode, point.uniteCode, point.uniteName)),
-              TextCellValue(packet.value?.toString() ?? ''),
-              TextCellValue(
-                packet.createDateTime?.toString().substring(0, 19) ?? '',
-              ),
             ]);
           }
         } else {
           rows.add([
-            TextCellValue(item.inspectionName ?? ''),
-            TextCellValue(
-              item.inspectionTime?.toString().substring(0, 19) ?? '',
-            ),
-            TextCellValue(item.inspectionPerson ?? ''),
-            TextCellValue(item.location ?? ''),
-            TextCellValue(item.inspectionMark ?? ''),
-            TextCellValue(point.pointName ?? ''),
+            const IntCellValue(0),
             TextCellValue(downloadConfigProvider.getDeviceName(
                 point.mtCode, point.mtName)),
-            TextCellValue(point.pointMark ?? ''),
+            TextCellValue(
+                point.createDateTime?.toString().substring(0, 19) ?? ''),
             TextCellValue(''),
-            TextCellValue(''),
-            TextCellValue(''),
-            TextCellValue(''),
+            TextCellValue(point.pointName ?? ''),
+            TextCellValue(downloadConfigProvider.getUniteName(
+                point.mtCode, point.uniteCode, point.uniteName)),
           ]);
         }
       }
     } else {
       rows.add([
-        TextCellValue(item.inspectionName ?? ''),
+        const IntCellValue(0),
+        TextCellValue(''),
         TextCellValue(item.inspectionTime?.toString().substring(0, 19) ?? ''),
-        TextCellValue(item.inspectionPerson ?? ''),
-        TextCellValue(item.location ?? ''),
-        TextCellValue(item.inspectionMark ?? ''),
-        TextCellValue(''),
-        TextCellValue(''),
-        TextCellValue(''),
-        TextCellValue(''),
         TextCellValue(''),
         TextCellValue(''),
         TextCellValue(''),
@@ -259,6 +227,44 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
     }
   }
 
+  String _materialName(
+      DownloadConfigProvider provider, int? deviceCode, int? unitCode) {
+    try {
+      if (deviceCode == null || unitCode == null) return '';
+      final device = provider.currentSettingsConfigData.deviceList
+          .firstWhere((item) => item.deviceCode == deviceCode);
+      return device.listUnit
+          .firstWhere((item) => item.unitCode == unitCode)
+          .material;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  List<ReportExcelRow> _reportExcelRows(
+    List<DataInspectionRecordEntity> records,
+    DownloadConfigProvider provider,
+  ) {
+    final rows = <ReportExcelRow>[];
+    for (final record in records) {
+      for (final point
+          in record.points ?? const <DataInspectionPointEntity>[]) {
+        for (final packet in point.packets ?? const []) {
+          rows.add(ReportExcelRow(
+            unitCode: point.uniteCode ?? 0,
+            device: provider.getDeviceName(point.mtCode, point.mtName),
+            generatedAt: packet.createDateTime ?? record.inspectionTime,
+            value: packet.value?.toString() ?? '',
+            material: _materialName(provider, point.mtCode, point.uniteCode),
+            unit: provider.getUniteName(
+                point.mtCode, point.uniteCode, point.uniteName),
+          ));
+        }
+      }
+    }
+    return rows;
+  }
+
   @override
   Future<void> exportToExcel(DownloadConfigProvider downloadConfigProvider,
       {List<DataInspectionRecordEntity>? items}) async {
@@ -298,9 +304,12 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
       final filePath =
           '${directory.path}/${getExcelFileName()}_$timestamp.xlsx';
 
-      File(filePath)
-        ..createSync(recursive: true)
-        ..writeAsBytesSync(excel.encode()!);
+      final reportBytes = await runWithReportExportLoading(
+        context,
+        () => ReportExcelExportService.build(
+            _reportExcelRows(exportList, downloadConfigProvider)),
+      );
+      await File(filePath).writeAsBytes(reportBytes, flush: true);
 
       if (!mounted) return;
       await ShareUtils.shareXFiles(
@@ -364,8 +373,12 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
         }
       }
 
-      var fileBytes = excel.encode();
-      if (fileBytes != null) {
+      var fileBytes = await runWithReportExportLoading(
+        context,
+        () => ReportExcelExportService.build(
+            _reportExcelRows(exportList, downloadConfigProvider)),
+      );
+      {
         Uint8List data = Uint8List.fromList(fileBytes);
 
         // 获取对话框标题，使用默认值作为备选

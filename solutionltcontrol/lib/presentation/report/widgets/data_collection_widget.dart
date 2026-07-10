@@ -19,6 +19,8 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:solutionltcontrol/core/utils/share_utils.dart';
+import 'package:solutionltcontrol/services/export/report_excel_export_service.dart';
+import 'package:solutionltcontrol/services/export/report_export_loading.dart';
 
 class DataCollectionWidget
     extends BaseDataQueryWidget<DataCollectionRecordEntity> {
@@ -107,15 +109,9 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
 
   @override
   List<CellValue> getExcelHeaders() {
-    final lang = context.read<DownloadLanguageProvider>();
-    return [
-      TextCellValue(lang.translate('data_collection.header.index')),
-      TextCellValue(lang.translate('data_collection.header.device_name')),
-      TextCellValue(lang.translate('data_collection.header.created_at')),
-      TextCellValue(lang.translate('data_collection.header.value')),
-      TextCellValue(lang.translate('data_collection.header.material_name')),
-      TextCellValue(lang.translate('data_collection.header.unit')),
-    ];
+    return ReportExcelExportService.headers
+        .map<CellValue>(TextCellValue.new)
+        .toList();
   }
 
   String _getMaterialName(
@@ -129,6 +125,36 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
     } catch (e) {
       return '';
     }
+  }
+
+  String _sheetDateTime(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}'
+      '${date.month.toString().padLeft(2, '0')}'
+      '${date.day.toString().padLeft(2, '0')}'
+      '${date.hour.toString().padLeft(2, '0')}'
+      '${date.minute.toString().padLeft(2, '0')}'
+      '${date.second.toString().padLeft(2, '0')}';
+
+  List<ReportExcelRow> _reportExcelRows(
+    List<DataCollectionRecordEntity> records,
+    DownloadConfigProvider provider,
+  ) {
+    final rows = <ReportExcelRow>[];
+    for (final record in records) {
+      for (final packet
+          in record.packets ?? const <DataCollectionPacketEntity>[]) {
+        rows.add(ReportExcelRow(
+          unitCode: packet.uniteCode ?? 0,
+          device: provider.getDeviceName(record.mtCode, record.mtName),
+          generatedAt: packet.createDateTime ?? record.createDateTime,
+          value: packet.value?.toString() ?? '',
+          material: _getMaterialName(provider, record.mtCode, packet.uniteCode),
+          unit: provider.getUniteName(
+              record.mtCode, packet.uniteCode, packet.uniteName),
+        ));
+      }
+    }
+    return rows;
   }
 
   @override
@@ -220,8 +246,7 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
         final firstRecord =
             groupItems.first['record'] as DataCollectionRecordEntity;
         final date = firstRecord.createDateTime ?? DateTime.now();
-        final dateStr =
-            "${date.year}${date.month.toString().padLeft(2, '0')}${date.day.toString().padLeft(2, '0')}";
+        final dateStr = _sheetDateTime(date);
 
         // Sheet Name: (SheetIndex) + "_" + UnitCode + "_" + yyyyMMdd
         final sheetName = "${sheetIndex}_${firstPacket.uniteCode}_$dateStr";
@@ -265,9 +290,12 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
       final filePath =
           '${directory.path}/${getExcelFileName()}_$timestamp.xlsx';
 
-      File(filePath)
-        ..createSync(recursive: true)
-        ..writeAsBytesSync(excel.encode()!);
+      final reportBytes = await runWithReportExportLoading(
+        context,
+        () => ReportExcelExportService.build(
+            _reportExcelRows(exportList, downloadConfigProvider)),
+      );
+      await File(filePath).writeAsBytes(reportBytes, flush: true);
 
       if (!mounted) return;
       await ShareUtils.shareXFiles(
@@ -347,8 +375,7 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
         final firstRecord =
             groupItems.first['record'] as DataCollectionRecordEntity;
         final date = firstRecord.createDateTime ?? DateTime.now();
-        final dateStr =
-            "${date.year}${date.month.toString().padLeft(2, '0')}${date.day.toString().padLeft(2, '0')}";
+        final dateStr = _sheetDateTime(date);
 
         // Sheet Name: (SheetIndex) + "_" + UnitCode + "_" + yyyyMMdd
         final sheetName = "${sheetIndex}_${firstPacket.uniteCode}_$dateStr";
@@ -387,8 +414,12 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
         excel.delete('Sheet1');
       }
 
-      var fileBytes = excel.encode();
-      if (fileBytes != null) {
+      var fileBytes = await runWithReportExportLoading(
+        context,
+        () => ReportExcelExportService.build(
+            _reportExcelRows(exportList, downloadConfigProvider)),
+      );
+      {
         Uint8List data = Uint8List.fromList(fileBytes);
 
         // 获取对话框标题，使用默认值作为备选

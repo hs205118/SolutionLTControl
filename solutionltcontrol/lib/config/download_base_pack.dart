@@ -74,11 +74,11 @@ class ConfigPack extends DownloadBasePack {
   });
 
   factory ConfigPack.fromJson(Map<String, dynamic> json) => ConfigPack(
-    code: json['Code'] ?? "",
-    name: json['Name'] ?? "",
-    version: json['Version'] ?? "",
-    uId: json['UId'] ?? "",
-  );
+        code: json['Code'] ?? "",
+        name: json['Name'] ?? "",
+        version: json['Version'] ?? "",
+        uId: json['UId'] ?? "",
+      );
 }
 
 class LanguagePack extends DownloadBasePack {
@@ -90,9 +90,9 @@ class LanguagePack extends DownloadBasePack {
   });
 
   factory LanguagePack.fromJson(Map<String, dynamic> json) => LanguagePack(
-    code: json['Code'] ?? "",
-    name: json['Name'] ?? "",
-    version: json['Version'] ?? "",
-    uId: json['UId'] ?? "",
-  );
+        code: json['Code'] ?? "",
+        name: json['Name'] ?? "",
+        version: json['Version'] ?? "",
+        uId: json['UId'] ?? "",
+      );
 }

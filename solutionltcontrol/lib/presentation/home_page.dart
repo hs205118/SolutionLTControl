@@ -78,15 +78,15 @@ class _HomePageState extends State<HomePage> {
     if (!mounted) return;
     themeProvider.setTheme(userConfigProvider.getThemeIndex());
     await languageProvider.changePackage(
-          userConfigProvider.getLanguageCode(),
-          userConfigProvider,
-          false,
-        );
+      userConfigProvider.getLanguageCode(),
+      userConfigProvider,
+      false,
+    );
     await configProvider.changePackage(
-          userConfigProvider.getConfigLanguageCode(),
-          userConfigProvider,
-          false,
-        );
+      userConfigProvider.getConfigLanguageCode(),
+      userConfigProvider,
+      false,
+    );
   }
 
   @override

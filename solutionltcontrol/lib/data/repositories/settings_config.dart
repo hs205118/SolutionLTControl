@@ -55,7 +55,8 @@ class DeviceConfig {
           _listEquals(listUnit, other.listUnit);
 
   @override
-  int get hashCode => Object.hash(deviceCode, deviceName, Object.hashAll(listUnit));
+  int get hashCode =>
+      Object.hash(deviceCode, deviceName, Object.hashAll(listUnit));
 
   bool _listEquals(List<UnitConfig> a, List<UnitConfig> b) {
     if (a.length != b.length) return false;

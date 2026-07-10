@@ -40,22 +40,22 @@ class AlarmConfig {
   }
 
   Map<String, dynamic> toJson() => {
-    'deviceCode': deviceCode,
-    'enableMaxAlarm': enableMaxAlarm,
-    'maxValue': maxValue,
-    'maxAlarmColor': maxAlarmColor,
-    'enableMinAlarm': enableMinAlarm,
-    'minValue': minValue,
-    'minAlarmColor': minAlarmColor,
-  };
+        'deviceCode': deviceCode,
+        'enableMaxAlarm': enableMaxAlarm,
+        'maxValue': maxValue,
+        'maxAlarmColor': maxAlarmColor,
+        'enableMinAlarm': enableMinAlarm,
+        'minValue': minValue,
+        'minAlarmColor': minAlarmColor,
+      };
 
   factory AlarmConfig.fromJson(Map<String, dynamic> json) => AlarmConfig(
-    deviceCode: json['deviceCode'],
-    enableMaxAlarm: json['enableMaxAlarm'],
-    maxValue: json['maxValue'],
-    maxAlarmColor: json['maxAlarmColor'],
-    enableMinAlarm: json['enableMinAlarm'],
-    minValue: json['minValue'],
-    minAlarmColor: json['minAlarmColor'],
-  );
+        deviceCode: json['deviceCode'],
+        enableMaxAlarm: json['enableMaxAlarm'],
+        maxValue: json['maxValue'],
+        maxAlarmColor: json['maxAlarmColor'],
+        enableMinAlarm: json['enableMinAlarm'],
+        minValue: json['minValue'],
+        minAlarmColor: json['minAlarmColor'],
+      );
 }

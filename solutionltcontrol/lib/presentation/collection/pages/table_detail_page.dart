@@ -83,9 +83,8 @@ class _TableDetailPageState extends State<TableDetailPage> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final device = _currentDevice;
-    final vLast = device.data.isNotEmpty
-        ? device.data.last
-        : widget.device.data.last;
+    final vLast =
+        device.data.isNotEmpty ? device.data.last : widget.device.data.last;
     final filteredData = _filteredAndSortedData;
     final lang = context.watch<DownloadLanguageProvider>();
     final configStorageProvider = context.watch<ConfigStorageProvider>();
@@ -125,7 +124,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: scheme.tertiary.withValues(alpha:0.5),
+                          color: scheme.tertiary.withValues(alpha: 0.5),
                           blurRadius: 4,
                           spreadRadius: 1,
                         ),
@@ -224,7 +223,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                  color: theme.shadowColor.withValues(alpha:0.2),
+                  color: theme.shadowColor.withValues(alpha: 0.2),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),
@@ -303,7 +302,8 @@ class _TableDetailPageState extends State<TableDetailPage> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 filled: true,
-                fillColor: scheme.surfaceContainerHighest.withValues(alpha:0.5),
+                fillColor:
+                    scheme.surfaceContainerHighest.withValues(alpha: 0.5),
               ),
             ),
           ),
@@ -350,7 +350,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
                         Icon(
                           Icons.search_off,
                           size: 64,
-                          color: scheme.onSurfaceVariant.withValues(alpha:0.5),
+                          color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
                         ),
                         const SizedBox(height: 16),
                         Text(
@@ -402,7 +402,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
         Text(
           label,
           style: theme.textTheme.labelSmall?.copyWith(
-            color: valueColor.withValues(alpha:0.8),
+            color: valueColor.withValues(alpha: 0.8),
           ),
         ),
       ],
@@ -432,7 +432,7 @@ class _TableDetailPageState extends State<TableDetailPage> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest.withValues(alpha:0.7),
+              color: scheme.surfaceContainerHighest.withValues(alpha: 0.7),
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(12),
               ),
@@ -515,10 +515,10 @@ class _TableDetailPageState extends State<TableDetailPage> {
                   decoration: BoxDecoration(
                     color: isEven
                         ? Colors.transparent
-                        : scheme.surfaceContainerHighest.withValues(alpha:0.3),
+                        : scheme.surfaceContainerHighest.withValues(alpha: 0.3),
                     border: Border(
                       bottom: BorderSide(
-                        color: theme.dividerColor.withValues(alpha:0.5),
+                        color: theme.dividerColor.withValues(alpha: 0.5),
                         width: 0.5,
                       ),
                     ),
@@ -554,8 +554,8 @@ class _TableDetailPageState extends State<TableDetailPage> {
                             color: isMax
                                 ? scheme.errorContainer
                                 : isMin
-                                ? scheme.primaryContainer
-                                : Colors.transparent,
+                                    ? scheme.primaryContainer
+                                    : Colors.transparent,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -566,8 +566,8 @@ class _TableDetailPageState extends State<TableDetailPage> {
                               color: valueColor,
                               fontWeight:
                                   (isMax || isMin || alarmConfig != null)
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
                             ),
                             textAlign: TextAlign.center,
                           ),
