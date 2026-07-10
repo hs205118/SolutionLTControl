@@ -1154,7 +1154,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
 
   Future<void> _finishConfig(_LocalRelayConfig config) async {
     final manager = _managerForConfig(config);
-    if (manager != null) {
+    // 设备端主动断开后，连接已经不存在，结束当前测量不能再要求对
+    // 蓝牙执行“暂停”。否则底层操作失败会阻断保存/放弃报告流程。
+    if (manager != null && manager.status == CommStatus.connected) {
       await manager.pauseReceivingData();
     }
     config.activeReportId ??= const Uuid().v4();
@@ -1494,7 +1496,9 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
   }
 
   Future<void> _finishReceiving(ICommManager? manager) async {
-    if (manager != null) {
+    // “结束测量”是会话操作。蓝牙被设备端主动断开时，只结束本地
+    // 会话并进入保存/放弃流程，不再对已断开的连接执行暂停操作。
+    if (manager != null && manager.status == CommStatus.connected) {
       await manager.pauseReceivingData();
     }
     widget.config.activeReportId ??= const Uuid().v4();
@@ -2447,8 +2451,9 @@ class _LocalRelayConfigCard extends StatelessWidget {
         manager: manager,
         connected: online,
         receiving: config.localReceiving,
-        hasActiveMeasurement:
-            manager != null && _hasActiveMeasurement(config, manager),
+        // 活动测量属于配置本身，不依赖 manager 是否仍留在连接列表中。
+        // 因此设备主动断开、甚至连接对象暂时不可用时，仍保留“结束”。
+        hasActiveMeasurement: _hasActiveMeasurement(config, manager),
         resumeLabel: config.measurementStatus == 'paused',
         onConnect: manager == null ? onConnect : onResume,
         onDisconnect: onDisconnect,
