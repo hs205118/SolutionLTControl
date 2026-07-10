@@ -149,6 +149,20 @@ def start_measurement(client, token: str, business_device_id: str) -> dict:
     return data
 
 
+# 修改时间：2026-07-10  修改原因：远程采集运行中只写 Redis，保存报告后才持久化；
+# 端到端用例必须显式保存会话，避免继续按“上传即入库”的旧语义产生误报。
+def save_measurement(client, token: str, session_id: int,
+                     report_name: str = 'Pytest Relay Report') -> dict:
+    r = client.post(
+        '/api/monitorBoard/measurement/save',
+        json={'SessionId': session_id, 'ReportName': report_name},
+        headers={'Authorization': f'Bearer {token}'},
+    )
+    data = r.get_json() or {}
+    assert r.status_code == 200 and data.get('Success'), f'save measurement failed: {data}'
+    return data
+
+
 # ---------------------------------------------------------------------------
 # Helper: build a valid 11-byte measurement frame
 # ---------------------------------------------------------------------------
