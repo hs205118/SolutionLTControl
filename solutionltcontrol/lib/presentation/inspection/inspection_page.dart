@@ -20,6 +20,7 @@ import 'package:solutionltcontrol/data/entity/data_inspection_record_entity.dart
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 import 'package:solutionltcontrol/services/database/app_database.dart';
 import 'package:solutionltcontrol/services/export/word_export_service.dart';
+import 'package:solutionltcontrol/services/report/inspection_report_change_notifier.dart';
 import 'package:solutionltcontrol/presentation/report/widgets/data_inspection_detail_page.dart';
 import 'inspection_view_model.dart';
 import 'widgets/inspection_base_infomation_widget.dart';
@@ -61,6 +62,9 @@ class _InspectionPageState extends State<InspectionPage>
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _reportScrollController.addListener(_onReportScroll);
+    InspectionReportChangeNotifier.instance.addListener(
+      _onInspectionReportsChanged,
+    );
   }
 
   @override
@@ -74,9 +78,17 @@ class _InspectionPageState extends State<InspectionPage>
 
   @override
   void dispose() {
+    InspectionReportChangeNotifier.instance.removeListener(
+      _onInspectionReportsChanged,
+    );
     _reportScrollController.dispose();
     _tabController.dispose();
     super.dispose();
+  }
+
+  void _onInspectionReportsChanged() {
+    if (!mounted || _wasShowingInspection) return;
+    _loadInspectionReports();
   }
 
   void _onReportScroll() {

@@ -222,11 +222,21 @@ class SyncService extends UserAwareProvider {
   Future<SyncResult> syncUploadToServer({
     bool showProgress = false,
     Function(String)? onProgress,
+    bool includeInspectionReports = false,
   }) async {
-    if (_userProvider.userCode == null || _userProvider.userCode == '') {
+    if (!_userProvider.isLoggedIn ||
+        _userProvider.userCode == null ||
+        _userProvider.userCode == '') {
       return SyncResult(
         success: false,
         message: _languageProvider.translate('sync.login_required'),
+        uploadCount: 0,
+      );
+    }
+    if (!await _userConfigProvider.getSyncData()) {
+      return SyncResult(
+        success: false,
+        message: _languageProvider.translate('sync.enable_required'),
         uploadCount: 0,
       );
     }
@@ -276,27 +286,29 @@ class SyncService extends UserAwareProvider {
       );
       totalUploaded += rawResult;
 
-      if (showProgress) {
-        onProgress?.call('正在上传巡检记录...');
+      // 巡检报告只允许由报告页的手动同步入口上传。
+      if (includeInspectionReports) {
+        if (showProgress) {
+          onProgress?.call('正在上传巡检记录...');
+        }
+        final inspectionResult =
+            await _uploadTableOptimized<DataInspectionRecordEntity>(
+          tableName: 'DataInspectionRecord',
+          getUnsyncedRecords: (page, pageSize, excludeUids) =>
+              _db.getUnsyncedInspectionRecordsPaged(
+            _userProvider.userCode,
+            page: page,
+            pageSize: pageSize,
+            excludeUids: excludeUids,
+          ),
+          uploadRecords: (records) =>
+              _apiClient.uploadInspectionRecords(records),
+          batchMarkAsSynced: (uids) =>
+              _db.batchMarkInspectionRecordsAsSynced(uids),
+          pageSize: UploadConfig.inspectionPageSize,
+        );
+        totalUploaded += inspectionResult;
       }
-
-      // 上传巡检记录
-      final inspectionResult =
-          await _uploadTableOptimized<DataInspectionRecordEntity>(
-        tableName: 'DataInspectionRecord',
-        getUnsyncedRecords: (page, pageSize, excludeUids) =>
-            _db.getUnsyncedInspectionRecordsPaged(
-          _userProvider.userCode,
-          page: page,
-          pageSize: pageSize,
-          excludeUids: excludeUids,
-        ),
-        uploadRecords: (records) => _apiClient.uploadInspectionRecords(records),
-        batchMarkAsSynced: (uids) =>
-            _db.batchMarkInspectionRecordsAsSynced(uids),
-        pageSize: UploadConfig.inspectionPageSize,
-      );
-      totalUploaded += inspectionResult;
 
       return SyncResult(
         success: true,
@@ -571,20 +583,6 @@ class SyncService extends UserAwareProvider {
             _apiClient.uploadRawCollectionRecords(records),
         batchMarkAsSynced: (uids) =>
             _db.batchMarkRawCollectionRecordsAsSynced(uids),
-      );
-
-      await _uploadTableOptimized<DataInspectionRecordEntity>(
-        tableName: 'DataInspectionRecord',
-        getUnsyncedRecords: (page, pageSize, excludeUids) =>
-            _db.getUnsyncedInspectionRecordsPaged(
-          _userProvider.userCode,
-          page: page,
-          pageSize: pageSize,
-          excludeUids: excludeUids,
-        ),
-        uploadRecords: (records) => _apiClient.uploadInspectionRecords(records),
-        batchMarkAsSynced: (uids) =>
-            _db.batchMarkInspectionRecordsAsSynced(uids),
       );
 
       Log.i('[SyncService] 本地数据上传完成');

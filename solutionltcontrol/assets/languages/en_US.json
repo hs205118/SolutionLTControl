@@ -824,6 +824,7 @@
     "sync.downloaded": "downloaded",
     "sync.critical_error": "Critical error during sync",
     "sync.login_required": "Login required",
+    "sync.enable_required": "Enable data sync in Profile first",
     "sync.not_logged_in": "Not logged in",
     "sync.upload_completed": "Upload completed",
     "sync.upload_failed": "Upload failed",
