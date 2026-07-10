@@ -21,6 +21,7 @@ import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart
 import 'package:solutionltcontrol/services/database/app_database.dart';
 import 'package:solutionltcontrol/services/export/word_export_service.dart';
 import 'package:solutionltcontrol/services/report/inspection_report_change_notifier.dart';
+import 'package:solutionltcontrol/services/sync/sync_service.dart';
 import 'package:solutionltcontrol/presentation/report/widgets/data_inspection_detail_page.dart';
 import 'inspection_view_model.dart';
 import 'widgets/inspection_base_infomation_widget.dart';
@@ -191,6 +192,7 @@ class _InspectionPageState extends State<InspectionPage>
         // 如果ViewModel需要依赖其他服务，可以从上层Provider读取
         context.read<SimpleDataProcessor>(),
         widget.multi, // 将 multi manager 传递给 ViewModel
+        context.read<SyncService>(),
       ),
       // `ChangeNotifierProvider` 的 child 是页面的实际UI
       child: Scaffold(
