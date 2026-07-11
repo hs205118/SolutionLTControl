@@ -62,16 +62,15 @@
         <!-- 修改时间：2026-06-02  修改原因：新增上传频率限制配置菜单 -->
         <a class="nav-link" href="{{ url_for('admin.rate_limit_config_page') }}"><i class="bi bi-speedometer2"></i> <span data-zh="频率限制" data-en="Rate Limiting">频率限制</span></a>
     </div>
+    {% endif %}
+    <!-- 修改时间：2026-07-11  修改原因：普通用户网页端也需要访问本人巡检记录和本人数据看板 -->
     <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-userdata" aria-expanded="false">
         <span data-zh="用户数据" data-en="User Data">用户数据</span><i class="bi bi-chevron-down toggle-icon"></i>
     </button>
     <div class="collapse nav-group-content" id="nav-userdata">
-        <!--<a class="nav-link" href="{{ url_for('admin.collection_records_page') }}"><i class="bi bi-database"></i> <span data-zh="采集记录" data-en="Collection Records">采集记录</span></a>-->
         <a class="nav-link" href="{{ url_for('admin.inspection_records_page') }}"><i class="bi bi-clipboard-check"></i> <span data-zh="巡检记录" data-en="Inspection Records">巡检记录</span></a>
-        <!-- 修改时间：2026-06-12  修改原因：设备管理与共享邀请已并入数据看板，侧边栏仅保留统一入口 -->
         <a class="nav-link" href="{{ url_for('admin.monitor_board_page') }}"><i class="bi bi-broadcast"></i> <span data-zh="数据看板" data-en="Live Board">数据看板</span></a>
     </div>
-    {% endif %}
     <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-password" aria-expanded="false">
         <span data-zh="密码管理" data-en="Password">密码管理</span><i class="bi bi-chevron-down toggle-icon"></i>
     </button>
@@ -80,6 +79,7 @@
     </div>
     
 
+    {% if current_user.is_admin %}
     <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-logs" aria-expanded="false">
         <span data-zh="日志模块" data-en="Logs">日志模块</span><i class="bi bi-chevron-down toggle-icon"></i>
     </button>
@@ -94,6 +94,7 @@
     <div class="collapse nav-group-content" id="nav-debug">
         <a class="nav-link" href="{{ url_for('admin.debug_receiver_page') }}"><i class="bi bi-reception-4"></i> <span data-zh="接收调试" data-en="Receive Debug">接收调试</span></a>
     </div>
+    {% endif %}
 </div>
 <div class="main">
     <div class="topbar">
