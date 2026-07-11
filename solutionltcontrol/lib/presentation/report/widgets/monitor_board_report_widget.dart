@@ -274,6 +274,7 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
         MaterialPageRoute(
           builder: (_) => ServerReportDetailPage(
             report: item.report,
+            device: item.device!,
             api: _api,
             saved: true,
             deviceId: deviceId,
@@ -282,7 +283,6 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
       );
       return;
     }
-    final lang = context.read<DownloadLanguageProvider>();
     final rows = await _database.getMonitorBoardLocalRelayPackets(
       item.configId!,
       reportId: item.id,
@@ -293,7 +293,6 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
           (row) => _localPacketRowToParsed(
             row,
             item.deviceName,
-            localDataText: lang.translate('mb_report.local_data'),
           ),
         )
         .toList();
@@ -472,7 +471,7 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
     final lang = context.read<DownloadLanguageProvider>();
     try {
       final bytes = await runWithReportExportLoading(context, () async {
-        final rows = await _buildExportRows(items, lang);
+        final rows = await _buildExportRows(items);
         return ReportExcelExportService.build(rows);
       });
       final directory = await getApplicationDocumentsDirectory();
@@ -500,7 +499,7 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
   Future<void> _saveItems(List<_BoardReportItem> items) async {
     final lang = context.read<DownloadLanguageProvider>();
     final data = await runWithReportExportLoading(context, () async {
-      final rows = await _buildExportRows(items, lang);
+      final rows = await _buildExportRows(items);
       return ReportExcelExportService.build(rows);
     });
     final timestamp = DateTime.now().millisecondsSinceEpoch;
@@ -526,7 +525,6 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
 
   Future<List<ReportExcelRow>> _buildExportRows(
     List<_BoardReportItem> items,
-    DownloadLanguageProvider lang,
   ) async {
     final result = <ReportExcelRow>[];
     for (final item in items) {
@@ -540,7 +538,6 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
           final parsed = _localPacketRowToParsed(
             packet,
             item.deviceName,
-            localDataText: lang.translate('mb_report.local_data'),
           );
           result.add(ReportExcelRow(
             unitCode: parsed.dtypeCode,
@@ -570,6 +567,7 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
             final deviceCode = _safeInt(packet['DeviceCode']);
             final unitCode = _safeInt(packet['UnitCode']);
             final unit = _localReportUnitName(deviceCode, unitCode);
+            final material = _localReportMaterialName(deviceCode, unitCode);
             result.add(ReportExcelRow(
               unitCode: unitCode,
               device: _localReportDeviceConfigName(deviceCode, item.deviceName),
@@ -579,7 +577,9 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
               value: packet['ShowValue']?.toString() ??
                   packet['Value']?.toString() ??
                   '',
-              material: unit,
+              // 修改时间：2026-07-11  修改原因：远程采集 Excel 的材料列必须取
+              // 配置 unit.material，不能再把 unit.name（例如 mil）同时写入单位和材料。
+              material: material,
               unit: unit,
             ));
           }
@@ -1033,9 +1033,8 @@ class _LocalBoardReportDetailPage extends StatelessWidget {
 
 ParsedData _localPacketRowToParsed(
   Map<String, dynamic> row,
-  String deviceName, {
-  required String localDataText,
-}) {
+  String deviceName,
+) {
   final value = _safeDouble(row['parsedValue']) ?? 0;
   final decimalPlaces = _safeInt(row['decimalPlaces']);
   final deviceCode = _safeInt(row['deviceCode']);
@@ -1059,7 +1058,9 @@ ParsedData _localPacketRowToParsed(
   parsed.deviceName = parsedDeviceName;
   parsed.showName = deviceName;
   parsed.unitName = _localReportUnitName(deviceCode, unitCode);
-  parsed.material = parsed.unitName.isEmpty ? localDataText : parsed.unitName;
+  // 修改时间：2026-07-11  修改原因：本地采集报告的材料必须读取配置
+  // unit.material，避免历史记录和 Excel 导出把单位名称错误地当成材料。
+  parsed.material = _localReportMaterialName(deviceCode, unitCode);
   parsed.deviceGroupId =
       '${parsed.connectionId}_${parsed.mtypeCode}_${parsed.dtypeCode}';
   unawaited(GetIt.I<ConfigStorageProvider>().recordObservedDevice(
@@ -1119,6 +1120,16 @@ String _localReportUnitName(int deviceCode, int unitCode) {
         .trim();
   } catch (_) {
     return fallback;
+  }
+}
+
+String _localReportMaterialName(int deviceCode, int unitCode) {
+  try {
+    return GetIt.I<DownloadConfigProvider>()
+        .getMaterialName(deviceCode, unitCode, '')
+        .trim();
+  } catch (_) {
+    return '';
   }
 }
 
