@@ -326,7 +326,8 @@ def login():
     login_user(user)
     if user.is_admin:
         return redirect(url_for('admin.dashboard'))
-    return redirect(url_for('admin.collection_records_page'))
+    # 普通用户网页端默认进入本人巡检记录；侧栏同时提供本人数据看板和密码修改。
+    return redirect(url_for('admin.inspection_records_page'))
 
 
 @admin_bp.route('/logout')

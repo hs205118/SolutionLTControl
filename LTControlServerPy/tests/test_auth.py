@@ -519,7 +519,18 @@ class TestAdminUser:
         }, follow_redirects=False)
 
         assert response.status_code == 302
-        assert response.headers['Location'].endswith('/collection_records')
+        assert response.headers['Location'].endswith('/inspection_records')
+
+        user_panel = client.get('/inspection_records')
+        panel_html = user_panel.get_data(as_text=True)
+        assert user_panel.status_code == 200
+        assert '用户数据' in panel_html
+        assert '巡检记录' in panel_html
+        assert '数据看板' in panel_html
+        assert '密码管理' in panel_html
+        assert '修改密码' in panel_html
+        assert '日志模块' not in panel_html
+        assert '程序调试' not in panel_html
 
         allowed_page = client.get('/change_password')
         assert allowed_page.status_code == 200
