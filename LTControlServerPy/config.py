@@ -26,7 +26,7 @@ class Config:
     DASHBOARD_BASE_URL = os.getenv('DASHBOARD_BASE_URL', '/api/dashboard/board')
     REDIS_URL = os.getenv('REDIS_URL', '')
     # 修改时间：2026-07-09  修改原因：支持部署后临时查看 Swagger/OpenAPI 接口文档，正式发布可通过环境变量关闭。
-    API_DOCS_ENABLED = os.getenv('API_DOCS_ENABLED', 'true').lower() == 'true'
+    API_DOCS_ENABLED = os.getenv('API_DOCS_ENABLED', 'false').lower() == 'true'
     API_DOCS_TITLE = os.getenv('API_DOCS_TITLE', 'LTControl Server API')
     MONITOR_LIVE_CACHE_TTL_SECONDS = int(os.getenv('MONITOR_LIVE_CACHE_TTL_SECONDS', '86400'))
     MONITOR_LIVE_CACHE_MAX_PACKETS = int(os.getenv('MONITOR_LIVE_CACHE_MAX_PACKETS', '5000'))
@@ -42,6 +42,8 @@ class Config:
     PAYMENT_NOTIFY_FAIL_BLOCK_THRESHOLD = int(os.getenv('PAYMENT_NOTIFY_FAIL_BLOCK_THRESHOLD', '10'))
     PAYMENT_NOTIFY_FAIL_WINDOW_SECONDS = int(os.getenv('PAYMENT_NOTIFY_FAIL_WINDOW_SECONDS', '300'))
     PAYMENT_NOTIFY_BLOCK_SECONDS = int(os.getenv('PAYMENT_NOTIFY_BLOCK_SECONDS', '900'))
+    RELAY_ACTIVATION_CACHE_TTL_SECONDS = int(os.getenv('RELAY_ACTIVATION_CACHE_TTL_SECONDS', '60'))
+    RELAY_MAX_CONNECTIONS = int(os.getenv('RELAY_MAX_CONNECTIONS', '200'))
 
     # 默认管理员账号。数据库初始化时会幂等创建，不会覆盖已存在账号。
     ADMIN_LOGIN = os.getenv('ADMIN_LOGIN', 'admin')
@@ -107,3 +109,11 @@ class Config:
             raise RuntimeError(f'Missing required secret config: {", ".join(missing)}')
         if cls.SECRET_KEY == cls.JWT_SECRET_KEY:
             raise RuntimeError('SECRET_KEY and JWT_SECRET_KEY must be different')
+        if os.getenv('FLASK_ENV', 'production').lower() == 'production':
+            weak = []
+            if cls.ADMIN_PASSWORD == 'admin123':
+                weak.append('ADMIN_PASSWORD')
+            if cls.DB_PASSWORD == 'root':
+                weak.append('DB_PASSWORD')
+            if weak:
+                raise RuntimeError(f'Insecure production default config: {", ".join(weak)}')

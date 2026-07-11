@@ -60,6 +60,7 @@ class TcpConnState:
     first_imei: Optional[str] = None    # 该连接首次校验成功的 IMEI
     device_id_cache: Optional[int] = None  # 缓存已查询到的 device_id
     activation_cached: Optional[bool] = None  # 缓存激活状态（True=已激活）
+    activation_checked_at: float = 0.0
     created_at: float = 0.0
 
     def __post_init__(self):
@@ -176,9 +177,16 @@ def _process_valid_packet(packet: ParsedTcpPacket, state: TcpConnState) -> tuple
         # 清除缓存以便重新查询
         state.device_id_cache = None
         state.activation_cached = None
+        state.activation_checked_at = 0.0
 
     # ── 如果已缓存设备信息，跳过数据库查询 ──
-    if state.device_id_cache is not None and state.activation_cached:
+    from flask import current_app
+    cache_ttl = max(0, int(current_app.config.get('RELAY_ACTIVATION_CACHE_TTL_SECONDS', 60)))
+    if (
+        state.device_id_cache is not None
+        and state.activation_cached
+        and time.monotonic() - state.activation_checked_at < cache_ttl
+    ):
         # 已缓存成功，直接使用
         device_id = state.device_id_cache
         return _write_measurement(device_id, imei, packet), 'cached_device'
@@ -226,6 +234,7 @@ def _process_valid_packet(packet: ParsedTcpPacket, state: TcpConnState) -> tuple
 
     # ── 激活状态缓存 ──
     state.activation_cached = True
+    state.activation_checked_at = time.monotonic()
 
     # ── 写入测量数据 ──
     return _write_measurement(device_id, imei, packet), 'written'
@@ -396,6 +405,7 @@ tcp_server_state: dict = {
     'server_thread': None,
     'active_connections': 0,
     'start_time': None,
+    'connection_slots': None,
 }
 
 
@@ -423,6 +433,15 @@ def start_tcp_relay_server(app, host: str = '0.0.0.0', port: int = 5001):
     tcp_server_state['running'] = True
     tcp_server_state['server_socket'] = server_socket
     tcp_server_state['start_time'] = time.time()
+    max_connections = max(1, int(app.config.get('RELAY_MAX_CONNECTIONS', 200)))
+    connection_slots = threading.BoundedSemaphore(max_connections)
+    tcp_server_state['connection_slots'] = connection_slots
+
+    def _run_client(conn, addr):
+        try:
+            handle_client_connection(conn, addr, app)
+        finally:
+            connection_slots.release()
 
     def _accept_loop():
         log.info(f'TCP relay server started on {host}:{port}')
@@ -436,9 +455,17 @@ def start_tcp_relay_server(app, host: str = '0.0.0.0', port: int = 5001):
                     log.exception('TCP relay server accept error')
                 break
 
+            if not connection_slots.acquire(blocking=False):
+                log.warning(f'TCP relay connection limit reached; rejected {addr}')
+                try:
+                    conn.close()
+                except OSError:
+                    pass
+                continue
+
             tcp_server_state['active_connections'] += 1
             client_thread = threading.Thread(
-                target=handle_client_connection,
+                target=_run_client,
                 args=(conn, addr, app),
                 daemon=True,
                 name=f'tcp-relay-{addr}',

@@ -150,7 +150,7 @@ class TestAuthToken:
         assert data['Success']
         assert data.get('UserId')
         assert data.get('UserCode')
-        assert data.get('Token')
+        assert data.get('Token') == token
 
     def test_missing_token(self, client):
         r = client.get('/api/auth/authToken')
@@ -174,7 +174,7 @@ class TestAuthToken:
         })
         assert not r.get_json()['Success']
 
-    def test_expired_cached_token_can_be_refreshed(self, client, app):
+    def test_expired_cached_token_is_rejected(self, client, app):
         code, _ = register_and_login(client)
 
         from models.user import User
@@ -191,9 +191,9 @@ class TestAuthToken:
             'Authorization': f'Bearer {expired_token}'
         })
         data = r.get_json()
-        assert data['Success']
-        assert data.get('Token')
-        assert data['Token'] != expired_token
+        assert r.status_code == 401
+        assert data['Success'] is False
+        assert 'Token' not in data
 
 
 class TestAccountDeletion:

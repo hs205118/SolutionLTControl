@@ -6,6 +6,7 @@ from models.log import VerificationCode
 from i18n import message
 from utils import hash_password, needs_password_upgrade, verify_password, generate_jwt, decode_jwt, jwt_required
 from profile_config import get_user_profile_config
+from security_rate_limit import login_attempts, verification_attempts
 import logging
 
 logger = logging.getLogger(__name__)
@@ -22,11 +23,17 @@ def login():
         logger.warning(f'Login attempt with empty credentials from {request.remote_addr}')
         return jsonify(Success=False, Message=message('auth.credentials_required'))
 
+    rate_key = (request.remote_addr or '-', user_code.lower())
+    retry_after = login_attempts.retry_after(rate_key)
+    if retry_after:
+        return jsonify(Success=False, Message=f'Too many login attempts. Retry in {retry_after} seconds.'), 429
+
     # Support login by account or email
     user = User.query.filter_by(login_name=user_code, is_deleted=False).first()
     if not user and '@' in user_code:
         user = User.query.filter_by(email=user_code, is_deleted=False).first()
     if not user:
+        login_attempts.record_failure(rate_key)
         logger.warning(f'Login failed: user not found [{user_code}] from {request.remote_addr}')
         return jsonify(Success=False, Message=message('auth.user_not_found'))
     if user.status == 3:
@@ -37,9 +44,11 @@ def login():
         return jsonify(Success=False, Message=message('auth.user_not_activated'))
 
     if not verify_password(user.password, user_pwd):
+        login_attempts.record_failure(rate_key)
         logger.warning(f'Login failed: wrong password [{user_code}] from {request.remote_addr}')
         return jsonify(Success=False, Message=message('auth.password_incorrect'))
 
+    login_attempts.clear(rate_key)
     if needs_password_upgrade(user.password):
         user.password = hash_password(user_pwd)
         user.update_date_time = datetime.now(timezone.utc)
@@ -69,10 +78,7 @@ def auth_token():
     try:
         payload = decode_jwt(token)
     except Exception:
-        try:
-            payload = decode_jwt(token, verify_exp=False)
-        except Exception:
-            return jsonify(Success=False, Message='Invalid or expired token')
+        return jsonify(Success=False, Message='Invalid or expired token'), 401
 
     try:
         user = User.query.filter_by(id=int(payload['sub']), is_deleted=False).first()
@@ -84,7 +90,9 @@ def auth_token():
             UserId=str(user.id),
             UserName=user.real_name,
             UserCode=user.login_name,
-            Token=generate_jwt(user.id, user.real_name, user.login_name),
+            # Validation must not extend the access-token lifetime. A separate,
+            # revocable refresh-token flow is required for persistent sessions.
+            Token=token,
             # 修改时间：2026-07-06  修改原因：token 自动校验也是一次隐式登录入口，需要顺带同步账号个人中心配置。
             ProfileConfig=get_user_profile_config(user.id),
         )
@@ -186,11 +194,18 @@ def api_forgot_password_reset():
     if len(new_pwd) < 6:
         return jsonify(Success=False, Message=message('auth.password_too_short'))
 
+    attempt_key = (request.remote_addr or '-', email.lower())
+    retry_after = verification_attempts.retry_after(attempt_key)
+    if retry_after:
+        return jsonify(Success=False, Message=f'Too many verification attempts. Retry in {retry_after} seconds.'), 429
+
     vc = VerificationCode.query.filter_by(email=email, code=code, used=False).order_by(
         VerificationCode.created_at.desc()).first()
     if not vc:
+        verification_attempts.record_failure(attempt_key)
         return jsonify(Success=False, Message=message('auth.verification_invalid'))
     if vc.is_expired:
+        verification_attempts.record_failure(attempt_key)
         return jsonify(Success=False, Message=message('auth.verification_expired'))
 
     user = User.query.filter_by(email=email, is_deleted=False).first()
@@ -200,6 +215,7 @@ def api_forgot_password_reset():
     user.password = hash_password(new_pwd)
     user.update_date_time = datetime.now(timezone.utc)
     vc.used = True
+    verification_attempts.clear(attempt_key)
     db.session.commit()
 
     logger.info(f'Password reset success for [{email}] user=[{user.login_name}]')

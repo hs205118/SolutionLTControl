@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:solutionltcontrol/services/security/token_storage.dart';
 import 'package:solutionltcontrol/config/app_config.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 
@@ -463,8 +463,7 @@ class UserConfigProvider extends UserAwareProvider {
     // 修改时间：2026-07-06  修改原因：用户每次进入个人中心时，如果账号已登录，需要从服务端静默拉取账号最新配置同步到当前设备。
     if (!isLogin()) return;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('token');
+      final token = await TokenStorage.read();
       if (token == null || token.isEmpty) return;
       final response = await http.get(
         Uri.parse('${AppConfig.instance.urlServer}/api/userProfileConfig'),
@@ -626,8 +625,7 @@ class UserConfigProvider extends UserAwareProvider {
 
   Future<void> _uploadProfileConfigSilently() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('token');
+      final token = await TokenStorage.read();
       if (token == null || token.isEmpty) return;
       await http
           .put(

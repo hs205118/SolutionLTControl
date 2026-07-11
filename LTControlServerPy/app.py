@@ -40,15 +40,6 @@ def create_app(test_config=None):
     db.init_app(app)
     login_manager.init_app(app)
 
-    with app.app_context():
-        if app.config['SQLALCHEMY_DATABASE_URI'].startswith('mysql'):
-            from sqlalchemy import text
-            try:
-                db.session.execute(text('ALTER TABLE users MODIFY password VARCHAR(255) NOT NULL'))
-                db.session.commit()
-            except Exception:
-                db.session.rollback()
-
     @login_manager.user_loader
     def load_user(user_id):
         from models.user import User
@@ -61,9 +52,10 @@ def create_app(test_config=None):
     register_api_blueprints(app)
     register_admin_blueprint(app)
     app.register_blueprint(welcome_bp)
-    if app.config.get('API_DOCS_ENABLED'):
-        from api.docs import register_api_docs
-        register_api_docs(app)
+    # Routes stay registered so the administrator can enable docs at runtime.
+    # The docs blueprint itself returns 404 while the feature is disabled.
+    from api.docs import register_api_docs
+    register_api_docs(app)
 
     # Request logging middleware
     @app.before_request

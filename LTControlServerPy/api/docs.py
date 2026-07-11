@@ -1,9 +1,27 @@
 import re
 
-from flask import Blueprint, Response, current_app, jsonify, request
+from flask import Blueprint, Response, abort, current_app, jsonify, request
 
 
 api_docs_bp = Blueprint('api_docs', __name__)
+
+
+def is_api_docs_enabled():
+    try:
+        from models.config import SystemConfig
+        row = SystemConfig.query.filter_by(category='security_settings', key='api_docs_enabled').first()
+        if row is not None:
+            return str(row.value).lower() == 'true'
+    except Exception:
+        # Database may be unavailable during maintenance; retain the safe env default.
+        pass
+    return bool(current_app.config.get('API_DOCS_ENABLED', False))
+
+
+@api_docs_bp.before_request
+def require_docs_enabled():
+    if not is_api_docs_enabled():
+        abort(404)
 
 
 def _converter_type(converter):

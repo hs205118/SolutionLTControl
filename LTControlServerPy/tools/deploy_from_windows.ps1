@@ -65,7 +65,7 @@ $RemoteDir = Use-Default $RemoteDir "/opt/ltcontrol"
 $ServiceName = Use-Default $ServiceName "ltcontrol"
 $AppPort = Use-Default $AppPort "6688"
 $PublicUrl = Use-Default $PublicUrl "http://$RemoteHost"
-$ApiDocsEnabled = Use-Default $ApiDocsEnabled "true"
+$ApiDocsEnabled = Use-Default $ApiDocsEnabled "false"
 
 if (($SshOption.Count -eq 0) -and -not [string]::IsNullOrWhiteSpace($env:SSH_OPTS)) {
     $SshOption = $env:SSH_OPTS -split "\s+" | Where-Object { $_ }

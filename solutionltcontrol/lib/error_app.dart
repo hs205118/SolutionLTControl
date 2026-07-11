@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 import 'config/app_config.dart';
 import 'config/download_language_provider.dart';
 import 'core/utils/log.dart';
+import 'services/security/token_storage.dart';
 
 class ErrorApp extends StatefulWidget {
   final String error;
@@ -500,6 +501,11 @@ class _ErrorAppState extends State<ErrorApp> {
       final url =
           Uri.parse('${AppConfig.instance.urlServer}/api/errorLog/upload');
       final request = http.MultipartRequest('POST', url);
+      final token = await TokenStorage.read();
+      if (token == null || token.isEmpty) {
+        throw Exception('Authentication required');
+      }
+      request.headers['Authorization'] = 'Bearer $token';
       request.files.add(await http.MultipartFile.fromPath('file', file.path));
       if (remark.isNotEmpty) {
         request.fields['remark'] = remark;

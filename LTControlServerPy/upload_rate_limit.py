@@ -25,6 +25,21 @@ _device_last: dict[str, float] = {}
 # 配置缓存：key=(user_id or None) → (limit_ms, expire_at)
 _config_cache: dict[Optional[int], tuple[int, float]] = {}
 _CACHE_TTL = 60.0  # 秒
+_LAST_SEEN_TTL = 3600.0
+_last_cleanup = 0.0
+
+
+def _cleanup_last_seen(now: float) -> None:
+    """定期删除已远超冷却窗口的键，避免字典随历史设备数持续增长。"""
+    global _last_cleanup
+    if now - _last_cleanup < _CACHE_TTL:
+        return
+    cutoff = now - _LAST_SEEN_TTL
+    for values in (_user_last, _device_last):
+        for key, seen_at in list(values.items()):
+            if seen_at < cutoff:
+                values.pop(key, None)
+    _last_cleanup = now
 
 
 # ─── 配置读取 ──────────────────────────────────────────────────────────────────
@@ -59,6 +74,7 @@ def get_limit_ms(user_id: Optional[int]) -> int:
     cache_key = user_id
     now = time.monotonic()
     with _lock:
+        _cleanup_last_seen(now)
         if cache_key in _config_cache:
             val, exp = _config_cache[cache_key]
             if now < exp:
@@ -89,6 +105,7 @@ def check_user_limit(user_id: int) -> tuple[bool, int]:
         return True, 0
     now = time.monotonic()
     with _lock:
+        _cleanup_last_seen(now)
         last = _user_last.get(user_id, 0.0)
         elapsed_ms = (now - last) * 1000.0
         if elapsed_ms < limit_ms:
@@ -107,6 +124,7 @@ def check_device_limit(hardware_id: str, owner_user_id: Optional[int]) -> tuple[
         return True, 0
     now = time.monotonic()
     with _lock:
+        _cleanup_last_seen(now)
         last = _device_last.get(hardware_id, 0.0)
         elapsed_ms = (now - last) * 1000.0
         if elapsed_ms < limit_ms:

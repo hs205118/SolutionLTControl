@@ -204,7 +204,22 @@ class TestAdminMenuSettings:
         assert r.status_code == 200
         body = r.data.decode('utf-8')
         assert 'SMTP邮箱服务器配置' in body
+        assert 'API 文档安全开关' in body
         assert '设备激活设置' not in body
+
+    def test_admin_can_toggle_api_docs_immediately(self, client):
+        _admin_login(client)
+        disabled = client.post(
+            '/api/admin/system_settings/api_docs', json={'enabled': False}
+        )
+        assert disabled.get_json()['flag'] is True
+        assert client.get('/swagger').status_code == 404
+
+        enabled = client.post(
+            '/api/admin/system_settings/api_docs', json={'enabled': True}
+        )
+        assert enabled.get_json()['flag'] is True
+        assert client.get('/swagger').status_code == 200
 
 
 class TestDashboardStreams:

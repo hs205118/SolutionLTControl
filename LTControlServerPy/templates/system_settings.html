@@ -1,6 +1,17 @@
 {% extends "dashboard.html" %}
 {% block page_title %}<span data-zh="系统设置" data-en="System Settings">系统设置</span>{% endblock %}
 {% block content %}
+<div class="card mb-3" style="max-width:700px;">
+    <div class="card-body">
+        <h6 data-zh="API 文档安全开关" data-en="API Documentation">API 文档安全开关</h6>
+        <p class="text-muted small" data-zh="默认关闭。仅在需要调试 Swagger/OpenAPI 时临时启用。" data-en="Disabled by default. Enable temporarily when Swagger/OpenAPI access is required.">默认关闭。仅在需要调试 Swagger/OpenAPI 时临时启用。</p>
+        <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" id="apiDocsEnabled">
+            <label class="form-check-label" for="apiDocsEnabled" data-zh="允许访问 /swagger 和 /openapi.json" data-en="Allow /swagger and /openapi.json">允许访问 /swagger 和 /openapi.json</label>
+        </div>
+        <button class="btn btn-primary" onclick="saveApiDocs()" data-zh="保存开关" data-en="Save">保存开关</button>
+    </div>
+</div>
 <div class="card" style="max-width:700px;">
     <div class="card-body">
         <h6 data-zh="SMTP邮箱服务器配置" data-en="SMTP Email Server Configuration">SMTP邮箱服务器配置</h6>
@@ -70,6 +81,17 @@
 {% block extra_js %}
 <script>
 function getLang() { return localStorage.getItem('adminLang') || 'zh'; }
+
+fetch('/api/admin/system_settings/api_docs').then(r=>r.json()).then(d=>{
+    if (d.flag) document.getElementById('apiDocsEnabled').checked = d.data.enabled === true;
+});
+
+function saveApiDocs() {
+    fetch('/api/admin/system_settings/api_docs', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({enabled: document.getElementById('apiDocsEnabled').checked})
+    }).then(r=>r.json()).then(d=>alert(d.msg));
+}
 
 // Load current settings
 fetch('/api/admin/system_settings/smtp').then(r=>r.json()).then(d=>{

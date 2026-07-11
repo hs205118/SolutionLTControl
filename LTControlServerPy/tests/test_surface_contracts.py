@@ -191,7 +191,12 @@ def test_error_log_upload_rejects_missing_file_and_accepts_log(
     original_dir = app.config['ERROR_LOG_DIR']
     app.config['ERROR_LOG_DIR'] = str(tmp_path)
     try:
-        missing = client.post('/api/errorLog/upload', data={'remark': 'no file'})
+        _, token = register_and_login(client)
+        headers = _auth_header(token)
+        unauthorized = client.post('/api/errorLog/upload', data={'remark': 'no file'})
+        assert unauthorized.status_code == 401
+
+        missing = client.post('/api/errorLog/upload', data={'remark': 'no file'}, headers=headers)
         assert missing.status_code == 200
         assert missing.get_json()['Success'] is False
 
@@ -203,10 +208,22 @@ def test_error_log_upload_rejects_missing_file_and_accepts_log(
                 'file': (BytesIO(b'test client error'), 'client.log'),
             },
             content_type='multipart/form-data',
+            headers=headers,
         )
         assert uploaded.status_code == 200
         assert uploaded.get_json()['Success'] is True
         assert len(list(tmp_path.iterdir())) == 1
+
+        traversal = client.post(
+            '/api/errorLog/upload',
+            data={
+                'fileName': '../../outside.py',
+                'file': (BytesIO(b'unsafe'), 'outside.py'),
+            },
+            content_type='multipart/form-data',
+            headers=headers,
+        )
+        assert traversal.status_code == 400
     finally:
         app.config['ERROR_LOG_DIR'] = original_dir
         db.session.rollback()

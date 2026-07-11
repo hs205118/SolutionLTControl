@@ -54,6 +54,7 @@ from membership.service import (
 from monitor_board_cleanup import unbind_monitor_device_binding
 from profile_config import get_user_profile_config, upsert_admin_managed_profile_config
 from utils import hash_password, needs_password_upgrade, verify_password
+from security_rate_limit import login_attempts, verification_attempts
 
 
 _DURATION_FACTORS = {
@@ -295,19 +296,28 @@ def login():
         flash('请输入用户名和密码', 'danger')
         return render_template('login.html')
 
+    rate_key = (request.remote_addr or '-', login_name.lower())
+    retry_after = login_attempts.retry_after(rate_key)
+    if retry_after:
+        flash(f'登录失败次数过多，请 {retry_after} 秒后再试', 'danger')
+        return render_template('login.html'), 429
+
     # Support login by account or email
     user = User.query.filter_by(login_name=login_name, is_deleted=False).first()
     if not user and '@' in login_name:
         user = User.query.filter_by(email=login_name, is_deleted=False).first()
     if not user:
+        login_attempts.record_failure(rate_key)
         flash('用户不存在', 'danger')
         return render_template('login.html')
     if user.status == 3:
         flash('用户已被禁用', 'danger')
         return render_template('login.html')
     if not verify_password(user.password, password):
+        login_attempts.record_failure(rate_key)
         flash('密码错误', 'danger')
         return render_template('login.html')
+    login_attempts.clear(rate_key)
     if needs_password_upgrade(user.password):
         user.password = hash_password(password)
         user.update_date_time = datetime.now(timezone.utc)
@@ -388,11 +398,18 @@ def api_reset_password():
     if len(new_pwd) < 6:
         return jsonify(flag=False, msg='密码长度不能少于6位')
 
+    attempt_key = (request.remote_addr or '-', email.lower())
+    retry_after = verification_attempts.retry_after(attempt_key)
+    if retry_after:
+        return jsonify(flag=False, msg=f'验证码尝试次数过多，请 {retry_after} 秒后再试'), 429
+
     vc = VerificationCode.query.filter_by(email=email, code=code, used=False).order_by(
         VerificationCode.created_at.desc()).first()
     if not vc:
+        verification_attempts.record_failure(attempt_key)
         return jsonify(flag=False, msg='验证码无效')
     if vc.is_expired:
+        verification_attempts.record_failure(attempt_key)
         return jsonify(flag=False, msg='验证码已过期，请重新获取')
 
     user = User.query.filter_by(email=email, is_deleted=False).first()
@@ -402,6 +419,7 @@ def api_reset_password():
     user.password = hash_password(new_pwd)
     user.update_date_time = datetime.now(timezone.utc)
     vc.used = True
+    verification_attempts.clear(attempt_key)
     db.session.commit()
 
     return jsonify(flag=True, msg='密码重置成功，请使用新密码登录')
@@ -1886,6 +1904,39 @@ def api_get_smtp_settings():
     if settings.get('smtp_password'):
         settings['smtp_password'] = '******'
     return jsonify(flag=True, data=settings)
+
+
+@admin_bp.route('/api/admin/system_settings/api_docs', methods=['GET', 'POST'])
+@login_required
+def api_docs_settings():
+    if not current_user.is_admin:
+        return jsonify(flag=False, msg='权限不足'), 403
+    row = SystemConfig.query.filter_by(
+        category='security_settings', key='api_docs_enabled'
+    ).first()
+    if request.method == 'GET':
+        enabled = (
+            str(row.value).lower() == 'true'
+            if row is not None
+            else bool(current_app.config.get('API_DOCS_ENABLED', False))
+        )
+        return jsonify(flag=True, data={'enabled': enabled})
+
+    data = request.get_json(silent=True) or {}
+    enabled = data.get('enabled') is True
+    value = 'true' if enabled else 'false'
+    if row:
+        row.value = value
+        row.update_date_time = datetime.now(timezone.utc)
+    else:
+        db.session.add(SystemConfig(
+            category='security_settings',
+            key='api_docs_enabled',
+            value=value,
+            description='是否公开 Swagger/OpenAPI 接口文档',
+        ))
+    db.session.commit()
+    return jsonify(flag=True, msg='API 文档已启用' if enabled else 'API 文档已关闭')
 
 
 @admin_bp.route('/api/admin/system_settings/smtp', methods=['POST'])
