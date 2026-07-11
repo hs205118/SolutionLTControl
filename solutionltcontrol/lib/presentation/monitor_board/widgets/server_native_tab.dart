@@ -1126,6 +1126,7 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
       MaterialPageRoute(
         builder: (_) => ServerReportDetailPage(
           report: active,
+          device: _device,
           api: widget.api,
           saved: false,
           deviceId: _deviceId,
@@ -1141,6 +1142,7 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
       MaterialPageRoute(
         builder: (_) => ServerReportDetailPage(
           report: report,
+          device: _device,
           api: widget.api,
           saved: true,
           deviceId: _deviceId,
@@ -1457,6 +1459,7 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
 
 class ServerReportDetailPage extends StatefulWidget {
   final Map<String, dynamic> report;
+  final Map<String, dynamic> device;
   final MonitorBoardApi api;
   final bool saved;
   final int deviceId;
@@ -1464,6 +1467,7 @@ class ServerReportDetailPage extends StatefulWidget {
   const ServerReportDetailPage({
     super.key,
     required this.report,
+    required this.device,
     required this.api,
     this.saved = true,
     required this.deviceId,
@@ -1584,10 +1588,17 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
     final lang = context.watch<DownloadLanguageProvider>();
     final report =
         (_detail?['Report'] as Map?)?.cast<String, dynamic>() ?? widget.report;
-    final rows =
+    final detailRows =
         ((_detail?['Data'] as List?) ?? const []).cast<Map<String, dynamic>>();
-    final points = ((_detail?['ChartPoints'] as List?) ?? const [])
+    final chartRows = ((_detail?['ChartPoints'] as List?) ?? const [])
         .cast<Map<String, dynamic>>();
+    // 修改时间：2026-07-11  修改原因：部分远程报告接口只返回 ChartPoints，
+    // 统一数据卡必须选择实际有数据且更完整的集合，否则实时值和历史记录会显示为空。
+    final rows = chartRows.length > detailRows.length ? chartRows : detailRows;
+    final parsedRows = rows
+        .map((row) => _serverHistoryRowToParsed(widget.device, row))
+        .whereType<ParsedData>()
+        .toList(growable: false);
     final reportName = report['ReportName']?.toString() ?? '';
     final fallbackTitle = widget.saved
         ? lang.translate('mb_server.measurement_report')
@@ -1613,160 +1624,70 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
         children: [
           if (_loading) const LinearProgressIndicator(),
           if (_error != null)
-            Text(_error!, style: const TextStyle(color: Colors.red)),
-          Text(
-            reportName.isNotEmpty ? reportName : fallbackTitle,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${_formatDateTimeText(report['StartedAt'])} - ${_formatDateTimeText(report['EndedAt'] ?? report['SavedAt'])}',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 12),
-          _MetricGrid(
-            items: [
-              _MetricItem(lang.translate('mb_server.record_count_label'),
-                  '${report['PacketCount'] ?? 0}',
-                  emphasized: true),
-              _MetricItem(lang.translate('mb_server.max_value'),
-                  _valueText(report['MaxValue'])),
-              _MetricItem(lang.translate('mb_server.min_value'),
-                  _valueText(report['MinValue'])),
-              _MetricItem(lang.translate('mb_server.avg_value'),
-                  _valueText(report['AvgValue'])),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _ReportSectionCard(
-            title: lang.translate('mb_server.history_chart'),
-            child: SizedBox(
-              height: 240,
-              child: CustomPaint(
-                painter: _ChartPainter(
-                  points,
-                  colorScheme: Theme.of(context).colorScheme,
-                  gridColor: Theme.of(context).dividerColor,
-                ),
-                size: Size.infinite,
-              ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(_error!, style: const TextStyle(color: Colors.red)),
             ),
-          ),
-          const SizedBox(height: 16),
-          _ReportSectionCard(
-            title: lang.translate('mb_server.history_records'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: rows.isEmpty
-                ? null
-                : () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ServerReportRecordsPage(rows: rows),
-                      ),
-                    ),
-            child: Column(
-              children:
-                  rows.take(8).map((row) => _ReportRecordTile(row)).toList(),
+          // 修改时间：2026-07-11  修改原因：数据报告中的远程采集详情需与
+          // 远程采集实时页及本地采集报告共用数据卡，统一设备名称、实时值、
+          // 最大/最小/平均值、记录数、历史记录和历史曲线的展示与交互。
+          if (!_loading || parsedRows.isNotEmpty)
+            MonitorBoardDataCard(
+              id: 'server_report_${widget.deviceId}_$_sessionId',
+              title: reportName.isNotEmpty ? reportName : fallbackTitle,
+              subtitle: _serverReportDetailSubtitle(widget.device, report),
+              online: false,
+              data: parsedRows,
+              stats: _serverReportStats(report, parsedRows),
+              loadHistory: () async => parsedRows,
             ),
-          ),
         ],
       ),
     );
   }
 }
 
-class _ReportSectionCard extends StatelessWidget {
-  final String title;
-  final Widget child;
-  final Widget? trailing;
-  final VoidCallback? onTap;
-
-  const _ReportSectionCard({
-    required this.title,
-    required this.child,
-    this.trailing,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  if (trailing != null) trailing!,
-                ],
-              ),
-              const SizedBox(height: 12),
-              child,
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+String _serverReportDetailSubtitle(
+  Map<String, dynamic> device,
+  Map<String, dynamic> report,
+) {
+  final deviceCode = _safeInt(report['DeviceCode'] ?? device['DeviceCode']);
+  final deviceName = _serverDeviceConfigName(device, deviceCode);
+  final timeRange =
+      '${_formatDateTimeText(report['StartedAt'])} - ${_formatDateTimeText(report['EndedAt'] ?? report['SavedAt'])}';
+  return deviceName.isEmpty ? timeRange : '$deviceName  $timeRange';
 }
 
-class _ReportRecordTile extends StatelessWidget {
-  final Map<String, dynamic> row;
-
-  const _ReportRecordTile(this.row);
-
-  @override
-  Widget build(BuildContext context) {
-    final lang = context.watch<DownloadLanguageProvider>();
-    return ListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      title: Text(
-        _valueText(row['ShowValue']),
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
-      subtitle: Text(
-        '${_formatDateTimeText(row['TimeIso'] ?? row['Time'])}  ${lang.translate('mb_server.device_code')}:${row['DeviceCode'] ?? '-'}  ${lang.translate('mb_server.unit_code')}:${row['UnitCode'] ?? '-'}',
-      ),
-    );
-  }
+MonitorBoardStats? _serverReportStats(
+  Map<String, dynamic> report,
+  List<ParsedData> rows,
+) {
+  if (rows.isEmpty && _safeInt(report['PacketCount']) <= 0) return null;
+  final fallback = rows.isEmpty ? null : _statsForServerReportRows(rows);
+  return MonitorBoardStats(
+    min: _safeDouble(report['MinValue']) ?? fallback?.min,
+    max: _safeDouble(report['MaxValue']) ?? fallback?.max,
+    avg: _safeDouble(report['AvgValue']) ?? fallback?.avg,
+    count: _safeInt(report['PacketCount']) > 0
+        ? _safeInt(report['PacketCount'])
+        : fallback?.count,
+    decimalPlaces:
+        rows.isEmpty ? 2 : rows.last.nDecimalPlaces.clamp(0, 6).toInt(),
+  );
 }
 
-class ServerReportRecordsPage extends StatelessWidget {
-  final List<Map<String, dynamic>> rows;
-
-  const ServerReportRecordsPage({super.key, required this.rows});
-
-  @override
-  Widget build(BuildContext context) {
-    final lang = context.watch<DownloadLanguageProvider>();
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-            '${lang.translate('mb_server.history_records')} (${rows.length})'),
-      ),
-      body: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: rows.length,
-        separatorBuilder: (_, __) => const Divider(height: 1),
-        itemBuilder: (context, index) => _ReportRecordTile(rows[index]),
-      ),
-    );
-  }
+MonitorBoardStats _statsForServerReportRows(List<ParsedData> rows) {
+  final values = rows.map((row) => row.dValue).toList(growable: false);
+  return MonitorBoardStats(
+    min: values.reduce(math.min),
+    max: values.reduce(math.max),
+    avg: values.reduce((a, b) => a + b) / values.length,
+    count: values.length,
+    decimalPlaces: rows.last.nDecimalPlaces.clamp(0, 6).toInt(),
+  );
 }
 
 class _DeviceDetailPageState extends State<DeviceDetailPage> {
@@ -2295,154 +2216,6 @@ class _MetricGrid extends StatelessWidget {
   }
 }
 
-class _ChartPainter extends CustomPainter {
-  final List<Map<String, dynamic>> points;
-  final ColorScheme colorScheme;
-  final Color gridColor;
-
-  _ChartPainter(
-    this.points, {
-    required this.colorScheme,
-    required this.gridColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final bg = Paint()..color = colorScheme.surface;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12)),
-      bg,
-    );
-    final values = points
-        .map((p) => double.tryParse('${p['Value'] ?? ''}'))
-        .whereType<double>()
-        .toList();
-    if (values.isEmpty) return;
-
-    const leftPadding = 60.0;
-    const rightPadding = 20.0;
-    const topPadding = 20.0;
-    const bottomPadding = 24.0;
-    final drawRect = Rect.fromLTWH(
-      leftPadding,
-      topPadding,
-      math.max(1, size.width - leftPadding - rightPadding),
-      math.max(1, size.height - topPadding - bottomPadding),
-    );
-
-    var minValue = values.reduce(math.min);
-    var maxValue = values.reduce(math.max);
-    var range = maxValue - minValue;
-    if (range == 0) range = 1;
-    final padding = range * 0.1;
-    minValue -= padding;
-    maxValue += padding;
-    range = maxValue - minValue;
-
-    final grid = Paint()
-      ..color = gridColor
-      ..strokeWidth = 0.5;
-    for (var i = 0; i <= 10; i++) {
-      final y = drawRect.top + (i / 10) * drawRect.height;
-      canvas.drawLine(
-        Offset(drawRect.left, y),
-        Offset(drawRect.right, y),
-        grid,
-      );
-    }
-    for (var i = 0; i <= 8; i++) {
-      final x = drawRect.left + (i / 8) * drawRect.width;
-      canvas.drawLine(
-        Offset(x, drawRect.top),
-        Offset(x, drawRect.bottom),
-        grid,
-      );
-    }
-
-    final decimalPlaces = _decimalPlacesFromRows(points);
-    final textPainter = TextPainter(textDirection: TextDirection.ltr);
-    for (var i = 0; i <= 10; i++) {
-      final value = minValue + (range * (10 - i) / 10);
-      final y = drawRect.top + (i / 10) * drawRect.height;
-      textPainter.text = TextSpan(
-        text: value.toStringAsFixed(decimalPlaces),
-        style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 11),
-      );
-      textPainter.layout();
-      textPainter.paint(
-        canvas,
-        Offset(
-          drawRect.left - textPainter.width - 10,
-          y - textPainter.height / 2,
-        ),
-      );
-    }
-
-    if (values.length == 1) {
-      canvas.drawCircle(
-        drawRect.center,
-        4,
-        Paint()..color = colorScheme.secondary,
-      );
-      return;
-    }
-
-    final path = Path();
-    final fillPath = Path();
-    for (var i = 0; i < values.length; i++) {
-      final x = drawRect.left + drawRect.width * i / (values.length - 1);
-      final y =
-          drawRect.bottom - ((values[i] - minValue) / range * drawRect.height);
-      if (i == 0) {
-        path.moveTo(x, y);
-        fillPath.moveTo(x, drawRect.bottom);
-        fillPath.lineTo(x, y);
-      } else {
-        path.lineTo(x, y);
-        fillPath.lineTo(x, y);
-      }
-    }
-    fillPath.lineTo(drawRect.right, drawRect.bottom);
-    fillPath.close();
-
-    canvas.save();
-    canvas.clipRect(drawRect);
-    canvas.drawPath(
-      fillPath,
-      Paint()
-        ..shader = LinearGradient(
-          colors: [
-            colorScheme.primary.withValues(alpha: 0.3),
-            Colors.transparent,
-          ],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ).createShader(drawRect),
-    );
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = colorScheme.primary
-        ..strokeWidth = 2.5
-        ..style = PaintingStyle.stroke,
-    );
-    final pointPaint = Paint()
-      ..color = colorScheme.secondary
-      ..style = PaintingStyle.fill;
-    for (var i = 0; i < values.length; i++) {
-      final x = drawRect.left + drawRect.width * i / (values.length - 1);
-      final y =
-          drawRect.bottom - ((values[i] - minValue) / range * drawRect.height);
-      canvas.drawCircle(Offset(x, y), 3, pointPaint);
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _ChartPainter oldDelegate) =>
-      oldDelegate.points != points;
-}
-
 String _formatDateTimeText(dynamic value) {
   final text = value?.toString() ?? '';
   if (text.isEmpty) return '-';
@@ -2701,16 +2474,4 @@ int? _decimalPlacesFromText(dynamic value) {
   final number = match.group(0)!;
   final dot = number.indexOf('.');
   return dot < 0 ? 0 : number.length - dot - 1;
-}
-
-int _decimalPlacesFromRows(List<Map<String, dynamic>> rows) {
-  var places = 0;
-  for (final row in rows) {
-    final text = row['ShowValue']?.toString() ?? '';
-    final dot = text.indexOf('.');
-    if (dot >= 0) {
-      places = math.max(places, text.length - dot - 1);
-    }
-  }
-  return places;
 }
