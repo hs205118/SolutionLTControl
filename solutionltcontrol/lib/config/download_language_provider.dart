@@ -121,7 +121,10 @@ class DownloadLanguageProvider extends DownloadBaseProvider<LanguagePack> {
   }
 
   // 翻译方法
-  String translate(String key) {
+  String translate(
+    String key, [
+    Map<String, Object?> parameters = const {},
+  ]) {
     if (key.isEmpty) {
       Log.w('LanguageProvider.translate: 传入的翻译键为空');
       return key;
@@ -133,6 +136,10 @@ class DownloadLanguageProvider extends DownloadBaseProvider<LanguagePack> {
       return key; // 如果找不到翻译，返回原始键
     }
 
-    return translation;
+    var result = translation;
+    parameters.forEach((name, value) {
+      result = result.replaceAll('{$name}', value?.toString() ?? '');
+    });
+    return result;
   }
 }

@@ -25,6 +25,7 @@ class RawDeviceCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.read<DownloadLanguageProvider>();
     final device = entry.manager;
     final connected = device?.status == CommStatus.connected;
     final receiving = device?.recvStatus == CommDataRecvStatus.recving;
@@ -106,6 +107,7 @@ class RawDeviceCardWidget extends StatelessWidget {
         },
       ),
       footer: _formatBluetoothFooter(
+        lang: lang,
         name: device?.getDeviceName() ?? deviceName,
         id: device?.getDeviceId() ?? entry.deviceId,
         manager: device,
@@ -160,7 +162,7 @@ class RawDeviceCardWidget extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               SelectableText(
-                _formatConnectionIdentity(entry.manager, entry.deviceId),
+                _formatConnectionIdentity(entry.manager, entry.deviceId, lang),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -198,20 +200,22 @@ class RawDeviceCardWidget extends StatelessWidget {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('保存测量报告'),
+        title: Text(lang.translate('measurement.save_report')),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(labelText: '报告名称'),
+          decoration: InputDecoration(
+            labelText: lang.translate('measurement.report_name'),
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, 'discard'),
-            child: const Text('放弃保存'),
+            child: Text(lang.translate('measurement.discard')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, 'cancel'),
-            child: const Text('稍后处理'),
+            child: Text(lang.translate('measurement.handle_later')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, 'save'),
@@ -228,8 +232,8 @@ class RawDeviceCardWidget extends StatelessWidget {
       final confirm = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('确认放弃保存'),
-          content: const Text('确认不保存将丢失这次测量的数据。'),
+          title: Text(lang.translate('measurement.confirm_discard_title')),
+          content: Text(lang.translate('measurement.confirm_discard_message')),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -237,7 +241,7 @@ class RawDeviceCardWidget extends StatelessWidget {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('确认放弃'),
+              child: Text(lang.translate('measurement.confirm_discard')),
             ),
           ],
         ),
@@ -250,13 +254,13 @@ class RawDeviceCardWidget extends StatelessWidget {
     }
     if (action != 'save') return;
     if (reportName.isEmpty) {
-      _snack(context, '请输入报告名称');
+      _snack(context, lang.translate('mb_server.enter_report_name'));
       await _finishReceiving(context);
       return;
     }
     await viewModel.finishReceiving(entry, reportName);
     if (!context.mounted) return;
-    _snack(context, '测量报告已保存');
+    _snack(context, lang.translate('mb_server.report_saved'));
   }
 
   Future<void> _openReports(BuildContext context) async {
@@ -308,7 +312,7 @@ class RawDeviceCardWidget extends StatelessWidget {
     final manager = entry.manager;
     if (manager != null &&
         manager.status != CommStatus.disconnectedAfterConnected) {
-      _snack(context, '请先断开当前蓝牙连接，再删除本地连接配置');
+      _snack(context, lang.translate('mb.local.disconnect_before_delete'));
       return;
     }
     final confirmed = await showDialog<bool>(
@@ -337,6 +341,7 @@ class RawDeviceCardWidget extends StatelessWidget {
 }
 
 String _formatBluetoothFooter({
+  required DownloadLanguageProvider lang,
   required String? name,
   required String id,
   required ICommManager? manager,
@@ -348,26 +353,36 @@ String _formatBluetoothFooter({
       _isWindowsSerialDeviceId(identity);
   if (isSerial) {
     final parts = <String>[
-      if (displayName.isNotEmpty) '串口名: $displayName',
-      if (identity.isNotEmpty && identity != displayName) '设备ID: $identity',
+      if (displayName.isNotEmpty)
+        lang.translate('connection.serial_name', {'name': displayName}),
+      if (identity.isNotEmpty && identity != displayName)
+        lang.translate('connection.device_id', {'id': identity}),
     ];
     return parts.join('\n');
   }
   final parts = <String>[
-    if (displayName.isNotEmpty) '蓝牙名: $displayName',
-    if (identity.isNotEmpty) 'MAC: $identity',
+    if (displayName.isNotEmpty)
+      lang.translate('connection.bluetooth_name', {'name': displayName}),
+    if (identity.isNotEmpty)
+      lang.translate('connection.mac', {'mac': identity}),
   ];
   return parts.join('\n');
 }
 
-String _formatConnectionIdentity(ICommManager? manager, String fallbackId) {
+String _formatConnectionIdentity(
+  ICommManager? manager,
+  String fallbackId,
+  DownloadLanguageProvider lang,
+) {
   final id = manager?.getDeviceId().trim() ?? fallbackId.trim();
   if (manager?.getDeviceType() == DeviceType.serial) {
     final portName = manager?.getDeviceName()?.trim() ?? '';
-    if (portName.isNotEmpty) return '串口名: $portName';
-    return '设备ID: $id';
+    if (portName.isNotEmpty) {
+      return lang.translate('connection.serial_name', {'name': portName});
+    }
+    return lang.translate('connection.device_id', {'id': id});
   }
-  return 'MAC: $id';
+  return lang.translate('connection.mac', {'mac': id});
 }
 
 bool _looksLikeWindowsSerialPortName(String? value) {

@@ -371,7 +371,12 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
             setState(() {
               config.syncing = false;
               config.nextSyncRetryAt = retryAt;
-              config.lastSyncError = '$errText (${backoffSeconds}s后重试)';
+              config.lastSyncError = context
+                  .read<DownloadLanguageProvider>()
+                  .translate('mb.local.retry_after_seconds', {
+                'error': errText,
+                'seconds': backoffSeconds,
+              });
             });
           }
           await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
@@ -488,7 +493,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     // 这里的早退会直接影响“服务器同步配置失败: {error}”的展示。
     // 每个失败分支都要写入 lastSyncError，并打日志，避免 UI 只显示空错误。
     if (!config.syncToServer) {
-      config.lastSyncError = '同步开关未开启，已跳过服务器同步';
+      config.lastSyncError = lang.translate('mb.local.sync_disabled_skipped');
       Log.w(
         '[MonitorBoardLocal] 跳过同步本地连接配置: syncToServer=false, '
         'config=${config.id}, hardwareId=$hardwareId, force=$force',
@@ -544,7 +549,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
             lang.translate('mb.local.device_bound_other');
         config.syncToServer = false;
       }
-      config.lastSyncError = errMsg.trim().isEmpty ? '未知错误，请查看客户端日志' : errMsg;
+      config.lastSyncError = errMsg.trim().isEmpty
+          ? lang.translate('mb.local.unknown_error_check_logs')
+          : errMsg;
       Log.e(
         '[MonitorBoardLocal] 同步本地连接配置失败: '
         'config=${config.id}, hardwareId=$hardwareId, name=$deviceName, '
@@ -930,7 +937,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     if (config.syncToServer) {
       final synced = await _syncLocalDeviceInfoIfNeeded(config, force: true);
       if (synced) {
-        _snack('配置已同步，请到服务器激活');
+        _snack(lang.translate('mb.local.synced_activate_on_server'));
       } else {
         _snack(config.syncBlockedReason ??
             lang
@@ -986,7 +993,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       final synced =
           await _syncLocalDeviceInfoIfNeeded(config, name: name, force: true);
       if (synced) {
-        _snack('配置已同步，请到服务器激活');
+        _snack(lang.translate('mb.local.synced_activate_on_server'));
       } else {
         config.name = oldName;
         config.syncToServer = oldSyncToServer;
@@ -1008,7 +1015,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     final manager = _managerForConfig(config);
     if (manager != null &&
         manager.status != CommStatus.disconnectedAfterConnected) {
-      _snack('请先断开当前蓝牙连接，再删除本地连接配置');
+      _snack(lang.translate('mb.local.disconnect_before_delete'));
       return;
     }
     final ok = await showDialog<bool>(
@@ -1092,7 +1099,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       }
       await _saveConfigs();
       if (targetConfig != config) {
-        _snack('检测到新的MAC地址，已为该设备切换到对应配置');
+        _snack(lang.translate('mb.local.mac_config_switched'));
       }
     } catch (e) {
       _snack(lang
@@ -1236,6 +1243,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   }
 
   Future<void> _promptSaveMeasurement(_LocalRelayConfig config) async {
+    final lang = context.read<DownloadLanguageProvider>();
     final reportId = config.activeReportId;
     if (reportId == null || reportId.isEmpty) return;
     final userConfigProvider = context.read<UserConfigProvider>();
@@ -1246,24 +1254,26 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('保存测量报告'),
+        title: Text(lang.translate('measurement.save_report')),
         content: TextField(
           controller: nameCtrl,
           autofocus: true,
-          decoration: const InputDecoration(labelText: '报告名称'),
+          decoration: InputDecoration(
+            labelText: lang.translate('measurement.report_name'),
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, 'discard'),
-            child: const Text('放弃保存'),
+            child: Text(lang.translate('measurement.discard')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, 'cancel'),
-            child: const Text('稍后处理'),
+            child: Text(lang.translate('measurement.handle_later')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, 'save'),
-            child: const Text('保存'),
+            child: Text(lang.translate('common.save')),
           ),
         ],
       ),
@@ -1273,16 +1283,16 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       final confirm = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('确认放弃保存'),
-          content: const Text('确认不保存将丢失这次测量的数据。'),
+          title: Text(lang.translate('measurement.confirm_discard_title')),
+          content: Text(lang.translate('measurement.confirm_discard_message')),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消'),
+              child: Text(lang.translate('common.cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('确认放弃'),
+              child: Text(lang.translate('measurement.confirm_discard')),
             ),
           ],
         ),
@@ -1297,7 +1307,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     if (action != 'save') return;
     final reportName = nameCtrl.text.trim();
     if (reportName.isEmpty) {
-      _snack('请输入报告名称');
+      _snack(lang.translate('mb_server.enter_report_name'));
       await _promptSaveMeasurement(config);
       return;
     }
@@ -1343,7 +1353,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     }
     setState(() => config.resetMeasurement());
     await _saveConfigs();
-    _snack('测量报告已保存');
+    _snack(lang.translate('mb_server.report_saved'));
   }
 
   Future<void> _discardMeasurementData(
@@ -1366,11 +1376,16 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   }
 
   Future<void> _openConfig(_LocalRelayConfig config) async {
+    final lang = context.read<DownloadLanguageProvider>();
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: Text('${config.name} 报告')),
+          appBar: AppBar(
+            title: Text(lang.translate('measurement.reports_for', {
+              'name': config.name,
+            })),
+          ),
           body: MonitorBoardReportWidget.localReports(
             localConfigId: config.id,
             localConfigName: config.name,
@@ -1591,6 +1606,7 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
   }
 
   Future<void> _promptSaveMeasurement() async {
+    final lang = context.read<DownloadLanguageProvider>();
     final config = widget.config;
     final reportId = config.activeReportId;
     if (reportId == null || reportId.isEmpty) return;
@@ -1602,24 +1618,26 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('保存测量报告'),
+        title: Text(lang.translate('measurement.save_report')),
         content: TextField(
           controller: nameCtrl,
           autofocus: true,
-          decoration: const InputDecoration(labelText: '报告名称'),
+          decoration: InputDecoration(
+            labelText: lang.translate('measurement.report_name'),
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, 'discard'),
-            child: const Text('放弃保存'),
+            child: Text(lang.translate('measurement.discard')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, 'cancel'),
-            child: const Text('稍后处理'),
+            child: Text(lang.translate('measurement.handle_later')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, 'save'),
-            child: const Text('保存'),
+            child: Text(lang.translate('common.save')),
           ),
         ],
       ),
@@ -1629,16 +1647,16 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
       final confirm = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('确认放弃保存'),
-          content: const Text('确认不保存将丢失这次测量的数据。'),
+          title: Text(lang.translate('measurement.confirm_discard_title')),
+          content: Text(lang.translate('measurement.confirm_discard_message')),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消'),
+              child: Text(lang.translate('common.cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('确认放弃'),
+              child: Text(lang.translate('measurement.confirm_discard')),
             ),
           ],
         ),
@@ -1689,7 +1707,8 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
         ..clear()
         ..addAll(pendingPayloads);
       if (!config.serverActivated && mounted) {
-        setState(() => _syncError = '配置已同步，请到服务器激活');
+        setState(() =>
+            _syncError = lang.translate('mb.local.synced_activate_on_server'));
       }
     }
     if (mounted) setState(() => config.resetMeasurement());
@@ -1814,11 +1833,16 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
   }
 
   Future<void> _showReports() async {
+    final lang = context.read<DownloadLanguageProvider>();
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: Text('${widget.config.name} 报告')),
+          appBar: AppBar(
+            title: Text(lang.translate('measurement.reports_for', {
+              'name': widget.config.name,
+            })),
+          ),
           body: MonitorBoardReportWidget.localReports(
             localConfigId: widget.config.id,
             localConfigName: widget.config.name,
@@ -2012,25 +2036,28 @@ class _LocalRelayReportsPageState extends State<_LocalRelayReportsPage> {
   }
 
   Future<void> _renameReport(Map<String, dynamic> report) async {
+    final lang = context.read<DownloadLanguageProvider>();
     final ctrl =
         TextEditingController(text: report['reportName']?.toString() ?? '');
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('编辑报告'),
+        title: Text(lang.translate('mb_report.edit_report')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration: const InputDecoration(labelText: '报告名称'),
+          decoration: InputDecoration(
+            labelText: lang.translate('measurement.report_name'),
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(lang.translate('common.cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('保存'),
+            child: Text(lang.translate('common.save')),
           ),
         ],
       ),
@@ -2046,20 +2073,21 @@ class _LocalRelayReportsPageState extends State<_LocalRelayReportsPage> {
   }
 
   Future<void> _deleteReport(Map<String, dynamic> report) async {
+    final lang = context.read<DownloadLanguageProvider>();
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('确认删除'),
-        content: const Text('确认删除该看板报告及其历史数据？'),
+        title: Text(lang.translate('mb_server.delete_report_title')),
+        content: Text(lang.translate('mb.local.delete_report_content')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(lang.translate('common.cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('删除'),
+            child: Text(lang.translate('common.delete')),
           ),
         ],
       ),
@@ -2073,9 +2101,12 @@ class _LocalRelayReportsPageState extends State<_LocalRelayReportsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.read<DownloadLanguageProvider>();
     return Scaffold(
       appBar: AppBar(
-        title: Text('${widget.config.name} 报告'),
+        title: Text(lang.translate('measurement.reports_for', {
+          'name': widget.config.name,
+        })),
         actions: [
           IconButton(onPressed: _reload, icon: const Icon(Icons.refresh)),
         ],
@@ -2094,21 +2125,26 @@ class _LocalRelayReportsPageState extends State<_LocalRelayReportsPage> {
               children: [
                 Expanded(
                   child: Text(
-                    '报告列表',
+                    lang.translate('measurement.report_list'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
                 Text(
-                  '共 ${_reports.length} 条',
+                  lang.translate('common.total_items', {
+                    'count': _reports.length,
+                  }),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
             ),
             const SizedBox(height: 8),
             if (!_loading && _reports.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 36),
-                child: Center(child: Text('暂无测量报告')),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 36),
+                child: Center(
+                  child:
+                      Text(lang.translate('mb_server.no_measurement_reports')),
+                ),
               )
             else
               ..._reports.map(_buildReportTile),
@@ -2119,12 +2155,13 @@ class _LocalRelayReportsPageState extends State<_LocalRelayReportsPage> {
   }
 
   Widget _buildFilters() {
+    final lang = context.read<DownloadLanguageProvider>();
     return Card(
       child: Column(
         children: [
           ListTile(
             leading: const Icon(Icons.filter_list),
-            title: const Text('查询条件'),
+            title: Text(lang.translate('report.query_conditions')),
             trailing: Icon(
               _filtersExpanded
                   ? Icons.keyboard_arrow_up
@@ -2143,10 +2180,10 @@ class _LocalRelayReportsPageState extends State<_LocalRelayReportsPage> {
                         child: TextField(
                           controller: _startCtrl,
                           readOnly: true,
-                          decoration: const InputDecoration(
-                            prefixIcon: Icon(Icons.date_range),
-                            labelText: '开始时间',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            prefixIcon: const Icon(Icons.date_range),
+                            labelText: lang.translate('report.start_time'),
+                            border: const OutlineInputBorder(),
                             isDense: true,
                           ),
                           onTap: () => _pickDate(_startCtrl),
@@ -2157,10 +2194,10 @@ class _LocalRelayReportsPageState extends State<_LocalRelayReportsPage> {
                         child: TextField(
                           controller: _endCtrl,
                           readOnly: true,
-                          decoration: const InputDecoration(
-                            prefixIcon: Icon(Icons.event_available),
-                            labelText: '结束时间',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            prefixIcon: const Icon(Icons.event_available),
+                            labelText: lang.translate('report.end_time'),
+                            border: const OutlineInputBorder(),
                             isDense: true,
                           ),
                           onTap: () => _pickDate(_endCtrl),
@@ -2171,10 +2208,10 @@ class _LocalRelayReportsPageState extends State<_LocalRelayReportsPage> {
                   const SizedBox(height: 8),
                   TextField(
                     controller: _keywordCtrl,
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
-                      labelText: '报告名称',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search),
+                      labelText: lang.translate('measurement.report_name'),
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                     onSubmitted: (_) => _reload(),
@@ -2191,7 +2228,7 @@ class _LocalRelayReportsPageState extends State<_LocalRelayReportsPage> {
                             _reload();
                           },
                           icon: const Icon(Icons.clear),
-                          label: const Text('清空'),
+                          label: Text(lang.translate('common.clear')),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -2199,7 +2236,7 @@ class _LocalRelayReportsPageState extends State<_LocalRelayReportsPage> {
                         child: OutlinedButton.icon(
                           onPressed: _reload,
                           icon: const Icon(Icons.search),
-                          label: const Text('搜索'),
+                          label: Text(lang.translate('report.search')),
                         ),
                       ),
                     ],
@@ -2213,12 +2250,19 @@ class _LocalRelayReportsPageState extends State<_LocalRelayReportsPage> {
   }
 
   Widget _buildReportTile(Map<String, dynamic> report) {
+    final lang = context.read<DownloadLanguageProvider>();
     return Card(
       child: ListTile(
         leading: const Icon(Icons.description_outlined),
         title: Text(report['reportName']?.toString() ?? '-'),
         subtitle: Text(
-          '记录数: ${report['packetCount'] ?? 0}  状态: ${report['syncStatus'] ?? '-'}\n${_formatDateTime(DateTime.tryParse(report['endedAt']?.toString() ?? ''))}',
+          '${lang.translate('measurement.record_count', {
+                'count': report['packetCount'] ?? 0
+              })}  '
+          '${lang.translate('measurement.status', {
+                'status': report['syncStatus'] ?? '-'
+              })}\n'
+          '${_formatDateTime(DateTime.tryParse(report['endedAt']?.toString() ?? ''))}',
         ),
         isThreeLine: true,
         onTap: () => _openReport(report),
@@ -2228,10 +2272,19 @@ class _LocalRelayReportsPageState extends State<_LocalRelayReportsPage> {
             if (value == 'delete') _deleteReport(report);
             if (value == 'open') _openReport(report);
           },
-          itemBuilder: (context) => const [
-            PopupMenuItem(value: 'open', child: Text('查看')),
-            PopupMenuItem(value: 'edit', child: Text('编辑')),
-            PopupMenuItem(value: 'delete', child: Text('删除')),
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: 'open',
+              child: Text(lang.translate('common.view')),
+            ),
+            PopupMenuItem(
+              value: 'edit',
+              child: Text(lang.translate('common.edit')),
+            ),
+            PopupMenuItem(
+              value: 'delete',
+              child: Text(lang.translate('common.delete')),
+            ),
           ],
         ),
       ),
@@ -2323,6 +2376,7 @@ class _LocalReportDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.read<DownloadLanguageProvider>();
     final values = packets.map((e) => e.data.dValue).toList();
     final minValue = values.isEmpty ? '-' : values.reduce(math.min).toString();
     final maxValue = values.isEmpty ? '-' : values.reduce(math.max).toString();
@@ -2344,10 +2398,13 @@ class _LocalReportDetailPage extends StatelessWidget {
         children: [
           _MetricGrid(
             items: [
-              _MetricItem('记录数', '${packets.length}', emphasized: true),
-              _MetricItem('最大值', maxValue),
-              _MetricItem('最小值', minValue),
-              _MetricItem('平均值', avgValue),
+              _MetricItem(lang.translate('measurement.metric.count'),
+                  '${packets.length}',
+                  emphasized: true),
+              _MetricItem(lang.translate('measurement.metric.max'), maxValue),
+              _MetricItem(lang.translate('measurement.metric.min'), minValue),
+              _MetricItem(
+                  lang.translate('measurement.metric.average'), avgValue),
             ],
           ),
           const SizedBox(height: 16),
@@ -2383,7 +2440,9 @@ class _LocalReportDetailPage extends StatelessWidget {
       return '"$escaped"';
     }
 
-    final buffer = StringBuffer()..writeln('序号,报告名称,时间,数值,原始值,设备码,单位码');
+    final lang = context.read<DownloadLanguageProvider>();
+    final buffer = StringBuffer()
+      ..writeln(lang.translate('measurement.csv_header'));
     for (var i = 0; i < packets.length; i++) {
       final item = packets[i];
       buffer.writeln([

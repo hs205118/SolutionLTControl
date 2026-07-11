@@ -34,7 +34,6 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
       CommStatus.connected,
     );
     debugPrint("网络设备：${_networkDevices.length}");
-    ("网络设备2222：${_networkDevices.length}");
     setState(() {
       _networkDevices = managers
           .whereType<GenericCommManager>() // 更安全
@@ -82,8 +81,10 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
         _refreshNetworkDevices();
       }
     } catch (e) {
-      _showMessage(
-          '${lang.translate('scan_network.connection_failed_msg').replaceAll('{error}', e.toString())}');
+      _showMessage(lang.translate(
+        'scan_network.connection_failed_msg',
+        {'error': e},
+      ));
     } finally {
       setState(() {
         _isConnecting = false;
@@ -98,8 +99,10 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
       _showMessage(lang.translate('scan_network.disconnected_ok'));
       _refreshNetworkDevices();
     } catch (e) {
-      _showMessage(
-          '${lang.translate('scan_network.disconnect_failed_msg').replaceAll('{error}', e.toString())}');
+      _showMessage(lang.translate(
+        'scan_network.disconnect_failed_msg',
+        {'error': e},
+      ));
     }
   }
 
@@ -178,7 +181,10 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
               children: [
                 Text(
                   lang.translate('scan_network.connected_network_devices'),
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 IconButton(
                   icon: const Icon(Icons.refresh),
@@ -195,7 +201,10 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
                       child: Text(
                         lang.translate(
                             'scan_network.no_connected_network_devices'),
-                        style: TextStyle(color: Colors.grey, fontSize: 16),
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 16,
+                        ),
                       ),
                     )
                   : ListView.builder(
@@ -210,12 +219,10 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
                             ),
                             title: Text(_getDeviceDisplayName(device)),
                             subtitle: Text(
-                              '${lang.translate('common.status')}: ', //${device.isConnected ? '已连接' : '未连接'}',
-                              style: TextStyle(
+                              '${lang.translate('common.status')}: '
+                              '${lang.translate('common.connected')}',
+                              style: const TextStyle(
                                 color: Colors.green,
-                                //color: device.isConnected
-                                //    ? Colors.green
-                                //    : Colors.red,
                               ),
                             ),
                             trailing: ElevatedButton(
@@ -224,7 +231,8 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
                                 backgroundColor: Colors.red,
                                 foregroundColor: Colors.white,
                               ),
-                              child: const Text("断开"),
+                              child:
+                                  Text(lang.translate('mb.local.disconnect')),
                             ),
                           ),
                         );
@@ -238,15 +246,19 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
   }
 
   void _showDisconnectDialog(GenericCommManager manager) {
+    final lang = context.read<DownloadLanguageProvider>();
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("确认断开连接"),
-        content: Text("确定要断开与 ${_getDeviceDisplayName(manager)} 的连接吗？"),
+        title: Text(lang.translate('scan_network.confirm_disconnect_title')),
+        content:
+            Text(lang.translate('scan_network.confirm_disconnect_message', {
+          'name': _getDeviceDisplayName(manager),
+        })),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text("取消"),
+            child: Text(lang.translate('common.cancel')),
           ),
           ElevatedButton(
             onPressed: () {
@@ -254,7 +266,7 @@ class _ScanNetworkWidgetState extends State<ScanNetworkWidget> {
               _disconnect(manager);
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text("断开"),
+            child: Text(lang.translate('mb.local.disconnect')),
           ),
         ],
       ),

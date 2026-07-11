@@ -61,10 +61,11 @@ class _SyncManagementPageState extends State<SyncManagementPage>
 
   Future<void> _handleUpload() async {
     if (_isSyncing) return;
+    final lang = context.read<DownloadLanguageProvider>();
 
     setState(() {
       _isSyncing = true;
-      _syncMessage = '正在上传数据到服务器...';
+      _syncMessage = lang.translate('sync_management.uploading_to_server');
     });
 
     try {
@@ -111,10 +112,11 @@ class _SyncManagementPageState extends State<SyncManagementPage>
 
   Future<void> _handleDownload() async {
     if (_isSyncing) return;
+    final lang = context.read<DownloadLanguageProvider>();
 
     setState(() {
       _isSyncing = true;
-      _syncMessage = '正在从服务器下载数据...';
+      _syncMessage = lang.translate('sync_management.downloading_from_server');
     });
 
     try {
