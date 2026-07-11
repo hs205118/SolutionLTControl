@@ -57,6 +57,7 @@ class RawDataMonitorViewModel extends ChangeNotifier {
   static const _uuid = Uuid();
   // 修改：现在只需要一个订阅
   StreamSubscription? _subscription;
+  final Map<ICommManager, StreamSubscription> _managerStateSubs = {};
   bool _disposed = false;
 
   final List<LiteCollectionDeviceConfig> _configs = [];
@@ -75,12 +76,35 @@ class RawDataMonitorViewModel extends ChangeNotifier {
     // 修改：调用新的监听方法
     _listenToRawDataStream();
     _dataProcessor.multiCommManager.addListener(_handleManagerChanged);
+    _attachManagerStateListeners();
   }
 
   void _handleManagerChanged() {
+    _attachManagerStateListeners();
     _ensureConfigsForCurrentManagers();
     _rememberParsedDeviceNamesForManagers();
     if (!_disposed) notifyListeners();
+  }
+
+  void _attachManagerStateListeners() {
+    final currentManagers = _dataProcessor.multiCommManager.managers.toSet();
+    final removedManagers = _managerStateSubs.keys
+        .where((manager) => !currentManagers.contains(manager))
+        .toList();
+    for (final manager in removedManagers) {
+      _managerStateSubs.remove(manager)?.cancel();
+    }
+    for (final manager in currentManagers.where(
+      (manager) =>
+          manager.usage == CommManagerUsage.liteCollection &&
+          manager is GenericCommManager,
+    )) {
+      if (_managerStateSubs.containsKey(manager)) continue;
+      final genericManager = manager as GenericCommManager;
+      _managerStateSubs[manager] = genericManager.connectionEvents.listen((_) {
+        if (!_disposed) notifyListeners();
+      });
+    }
   }
 
   /// 公开设备配置列表，并附着当前同 MAC 的连接。
@@ -521,6 +545,10 @@ class RawDataMonitorViewModel extends ChangeNotifier {
     // 修改：取消单个订阅
     _disposed = true;
     _subscription?.cancel();
+    for (final subscription in _managerStateSubs.values) {
+      subscription.cancel();
+    }
+    _managerStateSubs.clear();
     _dataProcessor.multiCommManager.removeListener(_handleManagerChanged);
     super.dispose();
   }
