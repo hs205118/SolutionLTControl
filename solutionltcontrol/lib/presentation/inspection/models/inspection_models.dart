@@ -27,6 +27,10 @@ class TestPoint {
   bool isCollecting;
   bool isExpanded;
   String uId;
+  int? deviceCode;
+  int? unitCode;
+  String unitName;
+  String material;
 
   TestPoint({
     required this.name,
@@ -34,12 +38,19 @@ class TestPoint {
     List<TestData> data = const [],
     this.isCollecting = false,
     this.isExpanded = true,
+    this.deviceCode,
+    this.unitCode,
+    this.unitName = '',
+    this.material = '',
   }) : data = List.from(data);
 
   factory TestPoint.fromEntity(DataInspectionPointEntity entity) {
     return TestPoint(
       uId: entity.uid,
       name: entity.pointName ?? '',
+      deviceCode: entity.mtCode,
+      unitCode: entity.uniteCode,
+      unitName: entity.uniteName ?? '',
       data: const [],
       isCollecting: false,
       isExpanded: true, // 测试点将在后续单独加载

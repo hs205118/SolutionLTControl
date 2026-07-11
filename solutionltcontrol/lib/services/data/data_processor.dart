@@ -249,6 +249,10 @@ class SimpleDataProcessor extends ChangeNotifier {
                   packetUId: packetUId,
                   receiveTime: DateTime.now(),
                   value: parseData.dValue,
+                  deviceCode: parseData.mtypeCode,
+                  unitCode: parseData.dtypeCode,
+                  unitName: parseData.unitName,
+                  material: parseData.material,
                 ),
               );
             }

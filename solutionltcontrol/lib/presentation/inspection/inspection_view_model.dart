@@ -68,6 +68,13 @@ class InspectionViewModel extends ChangeNotifier {
 
         final point = _currentInspection!.testPoints[pointIndex];
 
+        // 巡检表中的单位和材料属于当前测点。实时数据到达时同步刷新，
+        // 这样首次采集无需退出并重新进入页面即可看到完整信息。
+        point.deviceCode = event.deviceCode;
+        point.unitCode = event.unitCode;
+        point.unitName = event.unitName;
+        point.material = event.material;
+
         // 追加新数据（使用数据库返回的真实 packetUId）
         point.data.add(
           TestData(

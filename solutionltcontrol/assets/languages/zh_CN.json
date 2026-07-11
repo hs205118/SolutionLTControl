@@ -509,6 +509,8 @@
 "inspection.tp.stop_collect": "停止采集",
 "inspection.tp.table.time": "时间",
 "inspection.tp.table.value": "数值",
+"inspection.tp.table.unit": "单位",
+"inspection.tp.table.material_type": "材料类型",
 "inspection.tp.table.action": "操作",
 "inspection.tp.no_data": "暂无数据，请开始采集",
 "inspection.tp.add_dialog.title": "添加测试点",
