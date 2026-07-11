@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
@@ -394,12 +395,35 @@ class _InspectionTestPointWidgetState
 
   // 测试点卡片
 
+  Widget _tableCell(String text, {bool isHeader = false}) {
+    return Padding(
+      padding: const EdgeInsets.all(8),
+      child: Text(
+        text,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: isHeader ? const TextStyle(fontWeight: FontWeight.bold) : null,
+      ),
+    );
+  }
+
   // 测试点卡片
   Widget _buildTestPointCard(InspectionViewModel viewModel, int index) {
     final point = viewModel.currentInspection!.testPoints[index];
     final isCurrentlyCollecting =
         viewModel.currentCollectingPointIndex == index;
     final lang = context.read<DownloadLanguageProvider>();
+    final config = context.read<DownloadConfigProvider>();
+    final unitName = config.getUniteName(
+      point.deviceCode,
+      point.unitCode,
+      point.unitName,
+    );
+    final material = config.getMaterialName(
+      point.deviceCode,
+      point.unitCode,
+      point.material,
+    );
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       elevation: 2,
@@ -581,66 +605,82 @@ class _InspectionTestPointWidgetState
           if (point.isExpanded && point.data.isNotEmpty)
             Container(
               margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Table(
-                border: TableBorder.all(color: Colors.grey),
-                children: [
-                  // 表头
-                  TableRow(
-                    decoration: BoxDecoration(color: Colors.grey[200]),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Text(
-                          lang.translate('inspection.tp.table.time'),
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Text(
-                          lang.translate('inspection.tp.table.value'),
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Text(
-                          lang.translate('inspection.tp.table.action'),
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ],
-                  ),
-                  // 数据行
-                  ...point.data.map(
-                    (data) => TableRow(
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width:
+                        constraints.maxWidth < 560 ? 560 : constraints.maxWidth,
+                    child: Table(
+                      border: TableBorder.all(color: Colors.grey),
+                      columnWidths: const {
+                        0: FixedColumnWidth(90),
+                        1: FixedColumnWidth(75),
+                        2: FixedColumnWidth(90),
+                        3: FlexColumnWidth(),
+                        4: FixedColumnWidth(58),
+                      },
                       children: [
-                        Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Text(
-                            DateFormat('HH:mm:ss').format(data.receiveTime),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Text(data.value.toStringAsFixed(2)),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: IconButton(
-                            icon: const Icon(
-                              Icons.delete,
-                              size: 18,
-                              color: Colors.red,
+                        // 表头
+                        TableRow(
+                          decoration: BoxDecoration(color: Colors.grey[200]),
+                          children: [
+                            _tableCell(
+                              lang.translate('inspection.tp.table.time'),
+                              isHeader: true,
                             ),
-                            onPressed: () =>
-                                _deleteTestData(viewModel, index, data.id),
+                            _tableCell(
+                              lang.translate('inspection.tp.table.value'),
+                              isHeader: true,
+                            ),
+                            _tableCell(
+                              lang.translate('inspection.tp.table.unit'),
+                              isHeader: true,
+                            ),
+                            _tableCell(
+                              lang.translate(
+                                'inspection.tp.table.material_type',
+                              ),
+                              isHeader: true,
+                            ),
+                            _tableCell(
+                              lang.translate('inspection.tp.table.action'),
+                              isHeader: true,
+                            ),
+                          ],
+                        ),
+                        // 数据行
+                        ...point.data.map(
+                          (data) => TableRow(
+                            children: [
+                              _tableCell(
+                                DateFormat('HH:mm:ss').format(data.receiveTime),
+                              ),
+                              _tableCell(data.value.toStringAsFixed(2)),
+                              _tableCell(unitName),
+                              _tableCell(material),
+                              Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: IconButton(
+                                  icon: const Icon(
+                                    Icons.delete,
+                                    size: 18,
+                                    color: Colors.red,
+                                  ),
+                                  onPressed: () => _deleteTestData(
+                                    viewModel,
+                                    index,
+                                    data.id,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           if (point.isExpanded && point.data.isEmpty)

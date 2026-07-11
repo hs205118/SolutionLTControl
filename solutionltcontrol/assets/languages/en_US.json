@@ -510,6 +510,8 @@
 "inspection.tp.stop_collect": "Stop",
 "inspection.tp.table.time": "Time",
 "inspection.tp.table.value": "Value",
+"inspection.tp.table.unit": "Unit",
+"inspection.tp.table.material_type": "Material Type",
 "inspection.tp.table.action": "Action",
 "inspection.tp.no_data": "No data. Start collecting.",
 "inspection.tp.add_dialog.title": "Add test point",
