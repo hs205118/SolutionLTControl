@@ -88,7 +88,10 @@ class RawDeviceCardWidget extends StatelessWidget {
         onStartOrResume: () => _startOrResume(context),
         onStop: () => viewModel.pauseReceiving(entry),
         onFinish: () => _finishReceiving(context),
-        showDisconnectedStatusIcon: false,
+        // 设备端主动断开且本次检测尚未结束时，保留红色断开图标。
+        // 检测保存/放弃后 manager 会被移除，页面自然恢复为初始未连接状态。
+        showDisconnectedStatusIcon: hasActiveMeasurement &&
+            device?.status == CommStatus.disconnectByRemote,
       ),
       content: _RawDataEditor(
         rawData: rawData,

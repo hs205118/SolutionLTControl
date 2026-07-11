@@ -262,8 +262,13 @@ class RawDataMonitorViewModel extends ChangeNotifier {
   ) async {
     final device = entry.manager;
     if (device == null) return;
+    final disconnectedByRemote = device.status == CommStatus.disconnectByRemote;
     final recordId = device.activeRawDataCollectionRecordId;
-    await device.pauseReceivingData();
+    // 蓝牙已经被设备端主动断开时，连接本身已不存在。结束检测只需
+    // 完成本地报告流程，不能再要求用户断开，也不能再操作该蓝牙连接。
+    if (device.status == CommStatus.connected) {
+      await device.pauseReceivingData();
+    }
     if (recordId != null && recordId.isNotEmpty) {
       await GetIt.I<AppDatabase>().update(
         'RawDataCollectionRecord',
@@ -280,21 +285,39 @@ class RawDataMonitorViewModel extends ChangeNotifier {
       device.dataCollectionHaveSaved = true;
     }
     device.activeRawDataCollectionRecordId = null;
+    device.recvStatus = CommDataRecvStatus.waitStart;
+    await _removeRemotelyDisconnectedManager(device, disconnectedByRemote);
     if (!_disposed) notifyListeners();
   }
 
   Future<void> discardReceiving(LiteCollectionDeviceEntry entry) async {
     final device = entry.manager;
     if (device == null) return;
+    final disconnectedByRemote = device.status == CommStatus.disconnectByRemote;
     final recordId = device.activeRawDataCollectionRecordId;
-    await device.pauseReceivingData();
+    if (device.status == CommStatus.connected) {
+      await device.pauseReceivingData();
+    }
     if (recordId != null && recordId.isNotEmpty) {
       await _dataProcessor.deleteRawCollectionData(recordId);
     }
     device.activeRawDataCollectionRecordId = null;
     device.dataCollectionHaveSaved = false;
+    device.recvStatus = CommDataRecvStatus.waitStart;
     _rawDataBuffers[entry.deviceId] = StringBuffer();
+    await _removeRemotelyDisconnectedManager(device, disconnectedByRemote);
     if (!_disposed) notifyListeners();
+  }
+
+  Future<void> _removeRemotelyDisconnectedManager(
+    ICommManager device,
+    bool disconnectedByRemote,
+  ) async {
+    if (!disconnectedByRemote) return;
+
+    // 本次检测已经真正结束，不再保留 disconnectByRemote 状态对象。
+    // 配置仍然保留，移除 manager 后卡片显示为最初的“连接设备”状态。
+    await _dataProcessor.multiCommManager.removeManager(device);
   }
 
   Future<RawDataCollectionRecordEntity?> loadDeviceRecord(
