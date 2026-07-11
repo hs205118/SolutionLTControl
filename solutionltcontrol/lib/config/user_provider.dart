@@ -9,6 +9,7 @@ import 'package:solutionltcontrol/config/user_aware_provider.dart';
 import 'package:solutionltcontrol/core/utils/global_keys.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/services/api/auth_expiration.dart';
+import 'package:solutionltcontrol/services/security/token_storage.dart';
 
 class UserProvider extends ChangeNotifier {
   String? _username = "";
@@ -61,7 +62,7 @@ class UserProvider extends ChangeNotifier {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString('userCode', userCode);
     await prefs.setString('username', username);
-    await prefs.setString('token', token);
+    await TokenStorage.write(token);
 
     await _notifyWatchers();
     await _applyRemoteProfileConfig(profileConfig);
@@ -77,7 +78,7 @@ class UserProvider extends ChangeNotifier {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.remove('userCode');
     await prefs.remove('username');
-    await prefs.remove('token');
+    await TokenStorage.delete();
 
     await _notifyWatchers();
     notifyListeners();
@@ -131,7 +132,7 @@ class UserProvider extends ChangeNotifier {
 
   Future<void> tryAutoLogin() async {
     final prefs = await SharedPreferences.getInstance();
-    final savedToken = prefs.getString('token');
+    final savedToken = await TokenStorage.read();
     final savedUser = prefs.getString('username');
     final savedUserCode = prefs.getString('userCode');
     if (savedToken == null || savedToken.isEmpty) {
@@ -179,7 +180,7 @@ class UserProvider extends ChangeNotifier {
 
           await prefs.setString('username', resolvedUserName);
           await prefs.setString('userCode', resolvedUserCode);
-          await prefs.setString('token', refreshedToken);
+          await TokenStorage.write(refreshedToken);
 
           await _notifyWatchers();
           await _applyRemoteProfileConfig(body['ProfileConfig']);

@@ -31,22 +31,6 @@ class ErrorHandler {
       );
       onError?.call(e, stackTrace);
       return defaultValue;
-    } on Error catch (e, stackTrace) {
-      Log.e(
-        '[$operationName] 发生错误',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      onError?.call(e, stackTrace);
-      return defaultValue;
-    } catch (e, stackTrace) {
-      Log.e(
-        '[$operationName] 发生未知错误',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      onError?.call(e, stackTrace);
-      return defaultValue;
     }
   }
 
@@ -62,22 +46,6 @@ class ErrorHandler {
     } on Exception catch (e, stackTrace) {
       Log.e(
         '[$operationName] 发生异常',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      onError?.call(e, stackTrace);
-      return defaultValue;
-    } on Error catch (e, stackTrace) {
-      Log.e(
-        '[$operationName] 发生错误',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      onError?.call(e, stackTrace);
-      return defaultValue;
-    } catch (e, stackTrace) {
-      Log.e(
-        '[$operationName] 发生未知错误',
         error: e,
         stackTrace: stackTrace,
       );

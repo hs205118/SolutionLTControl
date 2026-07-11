@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solutionltcontrol/core/utils/error_handler.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/entity/base_sync_entity.dart';
@@ -31,18 +32,18 @@ class ApiClientHttp {
 
     _deviceId = await ErrorHandler.safeExecute(
       operation: () async {
-        final deviceInfo = DeviceInfoPlugin();
         if (defaultTargetPlatform == TargetPlatform.android) {
-          final androidInfo = await deviceInfo.androidInfo;
-          return androidInfo.id;
+          return _loadOrCreateInstallId();
         } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+          final deviceInfo = DeviceInfoPlugin();
           final iosInfo = await deviceInfo.iosInfo;
-          return iosInfo.identifierForVendor ?? const Uuid().v4();
+          return iosInfo.identifierForVendor ?? await _loadOrCreateInstallId();
         } else if (defaultTargetPlatform == TargetPlatform.windows) {
+          final deviceInfo = DeviceInfoPlugin();
           final windowsInfo = await deviceInfo.windowsInfo;
           return windowsInfo.deviceId;
         } else {
-          return const Uuid().v4();
+          return _loadOrCreateInstallId();
         }
       },
       operationName: 'ApiClient.getDeviceId',
@@ -50,6 +51,16 @@ class ApiClientHttp {
     );
 
     return _deviceId!;
+  }
+
+  Future<String> _loadOrCreateInstallId() async {
+    const key = 'api_installation_id_v1';
+    final prefs = await SharedPreferences.getInstance();
+    final existing = prefs.getString(key);
+    if (existing != null && existing.isNotEmpty) return existing;
+    final generated = const Uuid().v4();
+    await prefs.setString(key, generated);
+    return generated;
   }
 
   /// 通用上传模板方法
