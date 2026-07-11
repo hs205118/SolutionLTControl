@@ -10,10 +10,11 @@ import 'package:solutionltcontrol/data/models/device_type.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/collection_shared_widgets.dart';
 
 void main() {
-  testWidgets('远端断开且检测进行中时同时显示红色断开图标、连接设备和结束检测', (tester) async {
+  testWidgets('远端断开且检测进行中时只显示重新连接和结束', (tester) async {
     final manager = _TestCommManager()
       ..status = CommStatus.disconnectByRemote
       ..activeRawDataCollectionRecordId = 'active-record';
+    var reconnectCount = 0;
     var finishCount = 0;
 
     await tester.pumpWidget(
@@ -24,24 +25,52 @@ void main() {
           receiving: true,
           hasActiveMeasurement: true,
           resumeLabel: false,
-          onConnect: () {},
+          onConnect: () => reconnectCount++,
           onFinish: () => finishCount++,
           showDisconnectedStatusIcon: true,
         ),
       ),
     );
 
-    expect(find.byIcon(Icons.bluetooth_disabled), findsOneWidget);
-    final disconnectedIcon = tester.widget<Icon>(
-      find.byIcon(Icons.bluetooth_disabled),
-    );
-    expect(disconnectedIcon.color, Colors.red);
-    expect(find.text('mb.local.connect_device'), findsOneWidget);
+    expect(find.byIcon(Icons.bluetooth_disabled), findsNothing);
+    expect(find.text('mb.local.reconnect'), findsOneWidget);
     expect(find.text('mb.local.finish_receiving'), findsOneWidget);
     expect(find.text('mb.local.disconnect'), findsNothing);
+    expect(find.text('mb.local.start_receiving'), findsNothing);
+    expect(find.text('mb.local.pause_receiving'), findsNothing);
 
+    await tester.tap(find.text('mb.local.reconnect'));
+    expect(reconnectCount, 1);
     await tester.tap(find.text('mb.local.finish_receiving'));
     expect(finishCount, 1);
+  });
+
+  testWidgets('重新连接成功后显示断开、开始和结束', (tester) async {
+    final manager = _TestCommManager()
+      ..status = CommStatus.connected
+      ..recvStatus = CommDataRecvStatus.waitStart
+      ..activeRawDataCollectionRecordId = 'active-record';
+
+    await tester.pumpWidget(
+      _testApp(
+        CollectionDeviceActions(
+          manager: manager,
+          connected: true,
+          receiving: false,
+          hasActiveMeasurement: true,
+          resumeLabel: false,
+          onConnect: () {},
+          onDisconnect: () {},
+          onStartOrResume: () {},
+          onFinish: () {},
+        ),
+      ),
+    );
+
+    expect(find.text('mb.local.disconnect'), findsOneWidget);
+    expect(find.text('mb.local.start_receiving'), findsOneWidget);
+    expect(find.text('mb.local.finish_receiving'), findsOneWidget);
+    expect(find.text('mb.local.reconnect'), findsNothing);
   });
 
   testWidgets('远端断开的检测结束后恢复初始未连接操作状态', (tester) async {

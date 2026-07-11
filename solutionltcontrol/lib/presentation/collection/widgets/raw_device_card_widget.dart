@@ -81,9 +81,7 @@ class RawDeviceCardWidget extends StatelessWidget {
         hasActiveMeasurement: hasActiveMeasurement,
         resumeLabel: device?.recvStatus == CommDataRecvStatus.stopped &&
             hasActiveMeasurement,
-        onConnect: device?.status == CommStatus.disconnectByRemote
-            ? () => _startOrResume(context)
-            : onConnectDevice,
+        onConnect: onConnectDevice,
         onDisconnect: () => _disconnect(context, hasActiveMeasurement),
         onStartOrResume: () => _startOrResume(context),
         onStop: () => viewModel.pauseReceiving(entry),

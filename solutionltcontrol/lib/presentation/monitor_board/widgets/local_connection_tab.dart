@@ -24,6 +24,7 @@ import 'package:solutionltcontrol/presentation/collection/widgets/collection_sha
 import 'package:solutionltcontrol/presentation/report/widgets/monitor_board_report_widget.dart';
 import 'package:solutionltcontrol/presentation/scan/widgets/platform_scan_widget.dart';
 import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
+import 'package:solutionltcontrol/services/communication/generic_comm_manager.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 import 'package:solutionltcontrol/services/communication/parsers/protocol_parser.dart';
 import 'package:solutionltcontrol/services/database/app_database.dart';
@@ -48,6 +49,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   final List<_LocalRelayConfig> _configs = [];
   final ProtocolParser _parser = SimpleProtocolParser();
   StreamSubscription? _connectionSub;
+  final Map<ICommManager, StreamSubscription> _managerStateSubs = {};
   Timer? _syncTimer;
   bool _loading = true;
   bool _syncFlushInProgress = false;
@@ -66,6 +68,8 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   void initState() {
     super.initState();
     _loadConfigs();
+    widget.multi.addListener(_handleManagerStateChanged);
+    _attachManagerStateListeners();
     _connectionSub = widget.multi.connectionDataStream.listen(_handleLocalData);
     _syncTimer =
         Timer.periodic(const Duration(seconds: 3), (_) => _flushSync());
@@ -92,9 +96,40 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
 
   @override
   void dispose() {
+    widget.multi.removeListener(_handleManagerStateChanged);
     _connectionSub?.cancel();
+    for (final subscription in _managerStateSubs.values) {
+      subscription.cancel();
+    }
+    _managerStateSubs.clear();
     _syncTimer?.cancel();
     super.dispose();
+  }
+
+  void _handleManagerStateChanged() {
+    _attachManagerStateListeners();
+    if (mounted) setState(() {});
+  }
+
+  void _attachManagerStateListeners() {
+    final currentManagers = widget.multi.managers.toSet();
+    final removedManagers = _managerStateSubs.keys
+        .where((manager) => !currentManagers.contains(manager))
+        .toList();
+    for (final manager in removedManagers) {
+      _managerStateSubs.remove(manager)?.cancel();
+    }
+    for (final manager in currentManagers.where(
+      (manager) =>
+          manager.usage == CommManagerUsage.monitorBoardLocal &&
+          manager is GenericCommManager,
+    )) {
+      if (_managerStateSubs.containsKey(manager)) continue;
+      final genericManager = manager as GenericCommManager;
+      _managerStateSubs[manager] = genericManager.connectionEvents.listen((_) {
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   void _handleLocalData(dynamic event) {
@@ -1005,6 +1040,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   }
 
   Future<void> _openConnectPage(_LocalRelayConfig config) async {
+    final previousManager = _managerForConfig(config);
     final beforeIds = widget.multi
         .getManagerNotDisconnect()
         .map((manager) => manager.connectionId)
@@ -1049,6 +1085,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       setState(() {
         _attachManagerToConfig(targetConfig, manager);
       });
+      if (previousManager != null &&
+          previousManager != manager &&
+          previousManager.status == CommStatus.disconnectByRemote) {
+        await widget.multi.removeManager(previousManager);
+      }
       await _saveConfigs();
       if (targetConfig != config) {
         _snack('检测到新的MAC地址，已为该设备切换到对应配置');
@@ -1154,6 +1195,8 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
 
   Future<void> _finishConfig(_LocalRelayConfig config) async {
     final manager = _managerForConfig(config);
+    final disconnectedByRemote =
+        manager?.status == CommStatus.disconnectByRemote;
     // 设备端主动断开后，连接已经不存在，结束当前测量不能再要求对
     // 蓝牙执行“暂停”。否则底层操作失败会阻断保存/放弃报告流程。
     if (manager != null && manager.status == CommStatus.connected) {
@@ -1173,9 +1216,23 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     await _ensureRealtimeReportForConfig(config);
     unawaited(_flushSync());
     await _promptSaveMeasurement(config);
+
     if (manager != null) {
       manager.recvStatus = CommDataRecvStatus.waitStart;
     }
+    final measurementFinalized =
+        config.activeReportId == null && config.measurementStatus == 'idle';
+    if (measurementFinalized && disconnectedByRemote && manager != null) {
+      // 保存或确认放弃后，本次检测已经结束。远端断开的连接对象不能再
+      // 用于“连接设备”，否则按钮仍会尝试重启一个失效 manager。
+      config.connectionId = null;
+      config.connectionName = null;
+      await widget.multi.removeManager(manager);
+    }
+    // resetMeasurement 发生时 manager.recvStatus 还保留旧值，必须在
+    // recvStatus 与失效连接都清理后再次刷新，否则“结束检测”会重新出现。
+    if (mounted) setState(() {});
+    await _saveConfigs();
   }
 
   Future<void> _promptSaveMeasurement(_LocalRelayConfig config) async {
@@ -1496,6 +1553,8 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
   }
 
   Future<void> _finishReceiving(ICommManager? manager) async {
+    final disconnectedByRemote =
+        manager?.status == CommStatus.disconnectByRemote;
     // “结束测量”是会话操作。蓝牙被设备端主动断开时，只结束本地
     // 会话并进入保存/放弃流程，不再对已断开的连接执行暂停操作。
     if (manager != null && manager.status == CommStatus.connected) {
@@ -1517,6 +1576,18 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
     if (manager != null) {
       manager.recvStatus = CommDataRecvStatus.waitStart;
     }
+    final measurementFinalized = widget.config.activeReportId == null &&
+        widget.config.measurementStatus == 'idle';
+    if (measurementFinalized && disconnectedByRemote && manager != null) {
+      widget.config.connectionId = null;
+      widget.config.connectionName = null;
+      _selectedConnectionId = null;
+      await widget.multi.removeManager(manager);
+      await _database.upsertMonitorBoardLocalRelayConfig(
+        widget.config.toDbMap(),
+      );
+    }
+    if (mounted) setState(() {});
   }
 
   Future<void> _promptSaveMeasurement() async {
@@ -2455,7 +2526,10 @@ class _LocalRelayConfigCard extends StatelessWidget {
         // 因此设备主动断开、甚至连接对象暂时不可用时，仍保留“结束”。
         hasActiveMeasurement: _hasActiveMeasurement(config, manager),
         resumeLabel: config.measurementStatus == 'paused',
-        onConnect: manager == null ? onConnect : onResume,
+        onConnect:
+            manager == null || manager?.status == CommStatus.disconnectByRemote
+                ? onConnect
+                : onResume,
         onDisconnect: onDisconnect,
         onStartOrResume: onResume,
         onStop: onStop,

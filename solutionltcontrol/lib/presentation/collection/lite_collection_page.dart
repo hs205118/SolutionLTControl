@@ -58,9 +58,14 @@ class _LiteCollectionConnectPage extends StatelessWidget {
                   item != manager &&
                   item.usage == CommManagerUsage.liteCollection &&
                   item.getDeviceId() == manager.getDeviceId() &&
-                  item.status == CommStatus.disconnectedAfterConnected)
+                  item.status != CommStatus.connected)
               .toList();
           for (final stale in staleManagers) {
+            // 重新选择并连接同一设备时，本次未结束的检测仍归属于新连接。
+            manager.activeRawDataCollectionRecordId ??=
+                stale.activeRawDataCollectionRecordId;
+            manager.dataCollectionHaveSaved = stale.dataCollectionHaveSaved;
+            manager.recvStatus = CommDataRecvStatus.waitStart;
             await multi.removeManager(stale);
           }
           if (context.mounted) Navigator.pop(context);
