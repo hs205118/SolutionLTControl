@@ -495,6 +495,7 @@ class _CollapsedRealtimeValue extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final lang = context.read<DownloadLanguageProvider>();
     if (desktopProminent) {
       return Tooltip(
         message: '$label: $valueText',
@@ -515,8 +516,9 @@ class _CollapsedRealtimeValue extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 360;
-        final labelText =
-            label == 'chart_detail.realtime_value' ? '实时值' : label;
+        final labelText = label == 'chart_detail.realtime_value'
+            ? lang.translate('chart_detail.realtime_value')
+            : label;
         final valueStyle =
             (compact ? theme.textTheme.bodyMedium : theme.textTheme.titleSmall)
                 ?.copyWith(

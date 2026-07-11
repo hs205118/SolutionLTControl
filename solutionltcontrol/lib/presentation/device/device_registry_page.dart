@@ -195,8 +195,12 @@ class _DeviceRegistryPageState extends State<DeviceRegistryPage> {
                       title: Text(item['Name']?.toString() ?? '-'),
                       subtitle: Text(
                         'ID: ${item['BusinessDeviceId'] ?? '-'}\n'
-                        '类型: ${item['SourceType'] ?? '-'}'
-                        '${item['HardwareId'] != null ? '\n硬件ID: ${item['HardwareId']}' : ''}',
+                        '${lang.translate('device_ledger.source_type', {
+                              'type': item['SourceType'] ?? '-'
+                            })}'
+                        '${item['HardwareId'] != null ? '\n${lang.translate('device_ledger.hardware_id', {
+                                'id': item['HardwareId']
+                              })}' : ''}',
                       ),
                       isThreeLine: true,
                     );

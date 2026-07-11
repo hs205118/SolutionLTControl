@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!-- 修改时间：2026-05-28  修改原因：新增用户看板登录页，支持 token 存入 localStorage 后跳转到总览页 -->
-<html lang="zh-CN">
+<html lang="{{ 'zh-CN' if current_language == 'zh' else 'en' }}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>登录 - MeterHelper</title>
+  <title>{{ t('auth.sign_in') }} - MeterHelper</title>
   <style>
     :root {
       --bg: #f5f6fa;
@@ -136,24 +136,24 @@
   <div class="login-wrap">
     <div class="brand">
       <div class="brand-name">MeterHelper</div>
-      <div class="brand-sub">设备数据管理平台</div>
+      <div class="brand-sub">{{ t('auth.platform_subtitle') }}</div>
     </div>
     <div class="card">
-      <h2>登录账号</h2>
+      <h2>{{ t('auth.login_account') }}</h2>
       <div id="alert" class="alert"></div>
       <form id="login-form" onsubmit="doLogin(event)">
         <div class="form-group">
-          <label for="user-code">用户名 / 邮箱</label>
-          <input type="text" id="user-code" placeholder="请输入用户名或邮箱" autocomplete="username" required />
+          <label for="user-code">{{ t('auth.username_or_email') }}</label>
+          <input type="text" id="user-code" placeholder="{{ t('auth.username_or_email_placeholder') }}" autocomplete="username" required />
         </div>
         <div class="form-group">
-          <label for="user-pwd">密码</label>
-          <input type="password" id="user-pwd" placeholder="请输入密码" autocomplete="current-password" required />
+          <label for="user-pwd">{{ t('auth.password') }}</label>
+          <input type="password" id="user-pwd" placeholder="{{ t('auth.password_placeholder') }}" autocomplete="current-password" required />
         </div>
-        <button type="submit" class="btn" id="login-btn">登 录</button>
+        <button type="submit" class="btn" id="login-btn">{{ t('auth.sign_in') }}</button>
       </form>
     </div>
-    <div class="admin-hint">演示账号：admin / admin123</div>
+    <div class="admin-hint">{{ t('auth.demo_account') }}</div>
   </div>
 
   <script>
@@ -173,10 +173,10 @@
       e.preventDefault();
       var code = document.getElementById('user-code').value.trim();
       var pwd  = document.getElementById('user-pwd').value;
-      if (!code || !pwd) { showAlert('请填写用户名和密码', 'error'); return; }
+      if (!code || !pwd) { showAlert({{ t('auth.fill_credentials')|tojson }}, 'error'); return; }
       var btn = document.getElementById('login-btn');
       btn.disabled = true;
-      btn.textContent = '登录中…';
+      btn.textContent = {{ t('auth.signing_in')|tojson }};
       fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -186,20 +186,20 @@
         .then(function(data) {
           if (data.Success && data.Token) {
             localStorage.setItem('mh_token', data.Token);
-            showAlert('登录成功，跳转中…', 'success');
+            showAlert({{ t('auth.login_redirecting')|tojson }}, 'success');
             setTimeout(function() {
               window.location.href = '/api/dashboard/overview';
             }, 500);
           } else {
-            showAlert(data.Message || '登录失败', 'error');
+            showAlert(data.Message || {{ t('auth.login_failed')|tojson }}, 'error');
             btn.disabled = false;
-            btn.textContent = '登 录';
+            btn.textContent = {{ t('auth.sign_in')|tojson }};
           }
         })
         .catch(function() {
-          showAlert('网络错误，请重试', 'error');
+          showAlert({{ t('common.network_retry')|tojson }}, 'error');
           btn.disabled = false;
-          btn.textContent = '登 录';
+          btn.textContent = {{ t('auth.sign_in')|tojson }};
         });
     }
   </script>

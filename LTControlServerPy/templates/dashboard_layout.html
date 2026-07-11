@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ 'zh-CN' if current_language == 'zh' else 'en' }}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -166,10 +166,10 @@
     <div class="header-inner">
       <a class="brand" href="/api/dashboard/overview">MeterHelper</a>
       <nav>
-        <a href="/api/dashboard/overview" id="nav-overview">总览</a>
-        <a href="/api/dashboard/devices" id="nav-devices">设备</a>
-        <a href="/api/dashboard/activate" id="nav-activate">激活</a>
-        <a href="/api/dashboard/payment" id="nav-payment">套餐</a>
+        <a href="/api/dashboard/overview" id="nav-overview">{{ t('nav.overview') }}</a>
+        <a href="/api/dashboard/devices" id="nav-devices">{{ t('nav.devices') }}</a>
+        <a href="/api/dashboard/activate" id="nav-activate">{{ t('nav.activate') }}</a>
+        <a href="/api/dashboard/payment" id="nav-payment">{{ t('nav.plans') }}</a>
       </nav>
       <span class="user-info" id="user-info"></span>
     </div>

@@ -55,6 +55,7 @@ from monitor_board_cleanup import unbind_monitor_device_binding
 from profile_config import get_user_profile_config, upsert_admin_managed_profile_config
 from utils import hash_password, needs_password_upgrade, verify_password
 from security_rate_limit import login_attempts, verification_attempts
+from i18n import ui_message
 
 
 _DURATION_FACTORS = {
@@ -272,14 +273,14 @@ def enforce_admin_access():
         return None
     if not current_user.is_authenticated:
         if request.path.startswith('/api/admin/'):
-            return jsonify(flag=False, msg='请先登录'), 401
+            return jsonify(flag=False, msg=ui_message('auth.login_required')), 401
         return redirect(url_for('admin.login'))
     if current_user.is_admin:
         return None
     if request.endpoint in _USER_ALLOWED_ENDPOINTS:
         return None
     if request.path.startswith('/api/admin/'):
-        return jsonify(flag=False, msg='无管理员权限'), 403
+        return jsonify(flag=False, msg=ui_message('auth.admin_required')), 403
     return redirect(url_for('admin.login'))
 
 
@@ -293,13 +294,13 @@ def login():
     login_name = request.form.get('login_name', '').strip()
     password = request.form.get('password', '').strip()
     if not login_name or not password:
-        flash('请输入用户名和密码', 'danger')
+        flash(ui_message('auth.credentials_required'), 'danger')
         return render_template('login.html')
 
     rate_key = (request.remote_addr or '-', login_name.lower())
     retry_after = login_attempts.retry_after(rate_key)
     if retry_after:
-        flash(f'登录失败次数过多，请 {retry_after} 秒后再试', 'danger')
+        flash(ui_message('auth.login_rate_limited', seconds=retry_after), 'danger')
         return render_template('login.html'), 429
 
     # Support login by account or email
@@ -308,14 +309,14 @@ def login():
         user = User.query.filter_by(email=login_name, is_deleted=False).first()
     if not user:
         login_attempts.record_failure(rate_key)
-        flash('用户不存在', 'danger')
+        flash(ui_message('auth.user_not_found'), 'danger')
         return render_template('login.html')
     if user.status == 3:
-        flash('用户已被禁用', 'danger')
+        flash(ui_message('auth.user_disabled'), 'danger')
         return render_template('login.html')
     if not verify_password(user.password, password):
         login_attempts.record_failure(rate_key)
-        flash('密码错误', 'danger')
+        flash(ui_message('auth.password_incorrect'), 'danger')
         return render_template('login.html')
     login_attempts.clear(rate_key)
     if needs_password_upgrade(user.password):

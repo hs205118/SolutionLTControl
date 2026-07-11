@@ -52,6 +52,26 @@ def create_app(test_config=None):
     register_api_blueprints(app)
     register_admin_blueprint(app)
     app.register_blueprint(welcome_bp)
+
+    from i18n import resolve_language, ui_message
+
+    @app.context_processor
+    def inject_ui_i18n():
+        return {
+            't': ui_message,
+            'current_language': resolve_language(default='zh'),
+        }
+
+    @app.route('/language/<language>')
+    def set_language(language):
+        from flask import redirect, request
+        if language not in ('en', 'zh'):
+            language = 'zh'
+        session['language'] = language
+        target = request.args.get('next') or request.referrer or '/'
+        response = redirect(target)
+        response.set_cookie('language', language, max_age=31536000, samesite='Lax')
+        return response
     # Routes stay registered so the administrator can enable docs at runtime.
     # The docs blueprint itself returns 404 while the feature is disabled.
     from api.docs import register_api_docs
@@ -71,6 +91,12 @@ def create_app(test_config=None):
     @app.after_request
     def log_response(response):
         from flask import g, request
+        if response.mimetype == 'text/html' and not response.direct_passthrough:
+            from i18n import translate_legacy_html
+            body = response.get_data(as_text=True)
+            translated = translate_legacy_html(body)
+            if translated != body:
+                response.set_data(translated)
         level = 'WARNING' if response.status_code >= 400 else 'DEBUG'
         getattr(app.logger, level.lower())(
             f'<<< {request.method} {request.path} -> {response.status_code}'
