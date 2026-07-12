@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
@@ -12,6 +11,7 @@ import '../../../data/datasources/communication/i_comm_manager.dart';
 import '../../scan/widgets/platform_scan_widget.dart';
 import '../inspection_view_model.dart';
 import 'inspection_base_widget.dart';
+import 'inspection_history_table.dart';
 import 'inspection_loading_dialog.dart';
 import 'inspection_test_point_select_dialog.dart';
 
@@ -394,20 +394,6 @@ class _InspectionTestPointWidgetState
   }
 
   // 测试点卡片
-
-  Widget _tableCell(String text, {bool isHeader = false}) {
-    return Padding(
-      padding: const EdgeInsets.all(8),
-      child: Text(
-        text,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: isHeader ? const TextStyle(fontWeight: FontWeight.bold) : null,
-      ),
-    );
-  }
-
-  // 测试点卡片
   Widget _buildTestPointCard(InspectionViewModel viewModel, int index) {
     final point = viewModel.currentInspection!.testPoints[index];
     final isCurrentlyCollecting =
@@ -601,86 +587,27 @@ class _InspectionTestPointWidgetState
               ],
             ),
           ),
-          // 数据表格（可折叠）
+          // 修改时间：2026-07-12  修改原因：巡检采集测试点数据改用与
+          // 本地/远程历史记录一致的共用表格，统一时间、数值、单位、材料和
+          // 删除操作的布局，并让最新数据优先显示。
           if (point.isExpanded && point.data.isNotEmpty)
-            Container(
-              margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: LayoutBuilder(
-                builder: (context, constraints) => SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width:
-                        constraints.maxWidth < 560 ? 560 : constraints.maxWidth,
-                    child: Table(
-                      border: TableBorder.all(color: Colors.grey),
-                      columnWidths: const {
-                        0: FixedColumnWidth(90),
-                        1: FixedColumnWidth(75),
-                        2: FixedColumnWidth(90),
-                        3: FlexColumnWidth(),
-                        4: FixedColumnWidth(58),
-                      },
-                      children: [
-                        // 表头
-                        TableRow(
-                          decoration: BoxDecoration(color: Colors.grey[200]),
-                          children: [
-                            _tableCell(
-                              lang.translate('inspection.tp.table.time'),
-                              isHeader: true,
-                            ),
-                            _tableCell(
-                              lang.translate('inspection.tp.table.value'),
-                              isHeader: true,
-                            ),
-                            _tableCell(
-                              lang.translate('inspection.tp.table.unit'),
-                              isHeader: true,
-                            ),
-                            _tableCell(
-                              lang.translate(
-                                'inspection.tp.table.material_type',
-                              ),
-                              isHeader: true,
-                            ),
-                            _tableCell(
-                              lang.translate('inspection.tp.table.action'),
-                              isHeader: true,
-                            ),
-                          ],
-                        ),
-                        // 数据行
-                        ...point.data.map(
-                          (data) => TableRow(
-                            children: [
-                              _tableCell(
-                                DateFormat('HH:mm:ss').format(data.receiveTime),
-                              ),
-                              _tableCell(data.value.toStringAsFixed(2)),
-                              _tableCell(unitName),
-                              _tableCell(material),
-                              Padding(
-                                padding: const EdgeInsets.all(4),
-                                child: IconButton(
-                                  icon: const Icon(
-                                    Icons.delete,
-                                    size: 18,
-                                    color: Colors.red,
-                                  ),
-                                  onPressed: () => _deleteTestData(
-                                    viewModel,
-                                    index,
-                                    data.id,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: InspectionHistoryTable(
+                rows: point.data
+                    .map(
+                      (data) => InspectionHistoryRow(
+                        id: data.id,
+                        timestamp: data.receiveTime,
+                        value: data.value.toStringAsFixed(2),
+                      ),
+                    )
+                    .toList(),
+                unit: unitName,
+                material: material,
+                onDelete: (row) async {
+                  _deleteTestData(viewModel, index, row.id);
+                },
               ),
             ),
           if (point.isExpanded && point.data.isEmpty)
