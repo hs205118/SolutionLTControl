@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/core/utils/platform_utils.dart';
 
 import '../../../config/config_storage_provider.dart';
 import '../../../services/data/data_processor.dart';
@@ -19,8 +19,7 @@ class RealtimeDataWidget extends StatelessWidget {
     final vLast = device.data.isNotEmpty ? device.data.last : null;
     final lang = context.watch<DownloadLanguageProvider>();
     final configStorageProvider = context.watch<ConfigStorageProvider>();
-    final isWindowsDesktop =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+    final isDesktop = isDesktopGridPlatform;
 
     if (vLast == null) {
       return Container(
@@ -99,7 +98,7 @@ class RealtimeDataWidget extends StatelessWidget {
                         formatValue(vLast.dValue, vLast.nDecimalPlaces),
                         style: theme.textTheme.displaySmall?.copyWith(
                           color: realtimeColor,
-                          fontSize: isWindowsDesktop ? 64 : 48,
+                          fontSize: isDesktop ? 56 : 48,
                           fontWeight: FontWeight.bold,
                           height: 1.05,
                         ),
@@ -109,7 +108,7 @@ class RealtimeDataWidget extends StatelessWidget {
                         formatUnitMaterial(vLast.unitName, vLast.material),
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: realtimeColor,
-                          fontSize: isWindowsDesktop ? 24 : null,
+                          fontSize: isDesktop ? 24 : null,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -204,8 +203,7 @@ class RealtimeDataWidget extends StatelessWidget {
   ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isWindowsDesktop =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+    final isDesktop = isDesktopGridPlatform;
 
     return Column(
       children: [
@@ -226,7 +224,7 @@ class RealtimeDataWidget extends StatelessWidget {
             key: ValueKey(value),
             style: theme.textTheme.titleLarge?.copyWith(
               color: color,
-              fontSize: isWindowsDesktop ? 26 : null,
+              fontSize: isDesktop ? 26 : null,
               fontWeight: FontWeight.bold,
             ),
           ),
