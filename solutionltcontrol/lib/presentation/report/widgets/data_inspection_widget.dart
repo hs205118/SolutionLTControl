@@ -21,6 +21,7 @@ import '../../../../services/export/word_export_service.dart';
 import '../../../../services/export/report_excel_export_service.dart';
 import '../../../../services/export/report_export_loading.dart';
 import '../../../../services/report/inspection_report_change_notifier.dart';
+import '../../inspection/widgets/inspection_history_table.dart';
 import 'base_data_query_widget.dart';
 import 'data_inspection_detail_page.dart';
 
@@ -973,140 +974,74 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                         ),
                       )
                     : null,
-                children: point.packets != null && point.packets!.isNotEmpty
-                    ? point.packets!
-                        .map(
-                          (packet) => ListTile(
-                            dense: true,
-                            leading: const Icon(Icons.data_usage, size: 18),
-                            title: Row(
-                              children: [
-                                Text(
-                                  '${packet.value ?? ''}',
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                children: [
+                  // 修改时间：2026-07-12  修改原因：数据报告列表展开后的每个
+                  // 巡检测试点改用共用历史表格，确保与巡检采集页、报告详情页
+                  // 以及本地/远程历史记录采用一致的数据列和时间布局。
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: InspectionHistoryTable(
+                      rows: (point.packets ?? const [])
+                          .map(
+                            (packet) => InspectionHistoryRow(
+                              id: packet.uid,
+                              timestamp: packet.createDateTime,
+                              value: '${packet.value ?? ''}',
+                            ),
+                          )
+                          .toList(),
+                      unit: downloadConfigProvider.getUniteName(
+                        point.mtCode,
+                        point.uniteCode,
+                        point.uniteName,
+                      ),
+                      material: _materialName(
+                        downloadConfigProvider,
+                        point.mtCode,
+                        point.uniteCode,
+                      ),
+                      onDelete: (row) async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        final confirmed = await _confirmPacketDelete(lang);
+                        if (!confirmed) return;
+                        try {
+                          await deletePacket(row.id);
+                          if (!mounted) return;
+                          setState(() {
+                            point.packets?.removeWhere(
+                              (packet) => packet.uid == row.id,
+                            );
+                            if (item.points != null) {
+                              _pointsCache[item.uid] = List.from(item.points!);
+                            }
+                          });
+                          messenger
+                            ..clearSnackBars()
+                            ..showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  lang.translate('report.delete_success'),
                                 ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  downloadConfigProvider.getUniteName(
-                                    point.mtCode,
-                                    point.uniteCode,
-                                    point.uniteName,
-                                  ),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey[600],
-                                  ),
+                                duration: const Duration(seconds: 1),
+                              ),
+                            );
+                        } catch (e) {
+                          if (!mounted) return;
+                          messenger
+                            ..clearSnackBars()
+                            ..showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  '${lang.translate('report.delete_failed_prefix')}: $e',
                                 ),
-                              ],
-                            ),
-                            subtitle: Text(
-                              packet.createDateTime
-                                      ?.toString()
-                                      .substring(0, 19) ??
-                                  '',
-                              style: const TextStyle(fontSize: 11),
-                            ),
-                            trailing: IconButton(
-                              icon: const Icon(
-                                Icons.delete_outline,
-                                color: Colors.red,
-                                size: 20,
+                                duration: const Duration(seconds: 2),
                               ),
-                              onPressed: () async {
-                                final confirmed = await showDialog<bool>(
-                                  context: context,
-                                  builder: (dialogCtx) => AlertDialog(
-                                    title: Text(
-                                      lang.translate('report.confirm_delete'),
-                                    ),
-                                    content: Text(
-                                      lang.translate(
-                                        'data_collection.confirm_delete_packet',
-                                      ),
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () =>
-                                            Navigator.of(dialogCtx).pop(false),
-                                        child: Text(
-                                            lang.translate('common.cancel')),
-                                      ),
-                                      TextButton(
-                                        onPressed: () =>
-                                            Navigator.of(dialogCtx).pop(true),
-                                        style: TextButton.styleFrom(
-                                          foregroundColor: Colors.red,
-                                        ),
-                                        child: Text(
-                                            lang.translate('common.confirm')),
-                                      ),
-                                    ],
-                                  ),
-                                );
-
-                                if (confirmed == true) {
-                                  try {
-                                    await deletePacket(packet.uid);
-                                    if (context.mounted) {
-                                      setState(() {
-                                        point.packets?.removeWhere(
-                                            (p) => p.uid == packet.uid);
-                                        // 更新缓存
-                                        if (item.points != null) {
-                                          _pointsCache[item.uid] =
-                                              List.from(item.points!);
-                                        }
-                                      });
-                                      ScaffoldMessenger.of(context)
-                                          .clearSnackBars();
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            lang.translate(
-                                                'report.delete_success'),
-                                          ),
-                                          duration: const Duration(seconds: 1),
-                                        ),
-                                      );
-                                    }
-                                  } catch (e) {
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(context)
-                                          .clearSnackBars();
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            '${lang.translate('report.delete_failed_prefix')}: $e',
-                                          ),
-                                          duration: const Duration(seconds: 2),
-                                        ),
-                                      );
-                                    }
-                                  }
-                                }
-                              },
-                            ),
-                          ),
-                        )
-                        .toList()
-                    : [
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Center(
-                            child: Text(
-                              lang.translate(
-                                'data_collection.no_measurement_data',
-                              ),
-                              style: TextStyle(color: Colors.grey[600]),
-                            ),
-                          ),
-                        ),
-                      ],
+                            );
+                        }
+                      },
+                    ),
+                  ),
+                ],
               ),
             )
           else
@@ -1122,6 +1057,30 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
         ],
       ),
     );
+  }
+
+  Future<bool> _confirmPacketDelete(DownloadLanguageProvider lang) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(lang.translate('report.confirm_delete')),
+        content: Text(
+          lang.translate('data_collection.confirm_delete_packet'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: Text(lang.translate('common.cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: Text(lang.translate('common.confirm')),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
   }
 }
 // ...existing code...

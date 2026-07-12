@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../../data/entity/data_inspection_record_entity.dart';
 import '../../../config/download_config_provider.dart';
 import '../../../config/download_language_provider.dart';
+import '../../inspection/widgets/inspection_history_table.dart';
 import 'dart:typed_data';
 
 class DataInspectionDetailPage extends StatefulWidget {
@@ -186,131 +187,45 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
                                 )
                               : null,
                       children: [
-                        if (point.packets != null && point.packets!.isNotEmpty)
-                          ListView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: point.packets!.length,
-                            itemBuilder: (context, packetIndex) {
-                              final packet = point.packets![packetIndex];
-                              return ListTile(
-                                dense: true,
-                                leading: Container(
-                                  width: 32,
-                                  height: 32,
-                                  decoration: BoxDecoration(
-                                    color: Colors.blue..withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(4),
+                        // 修改时间：2026-07-12  修改原因：巡检报告详情中的
+                        // 测试点数据复用巡检历史表格，与采集页及本地/远程历史
+                        // 记录保持一致，同时继续保留单条报告数据删除能力。
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                          child: InspectionHistoryTable(
+                            rows: (point.packets ?? const [])
+                                .map(
+                                  (packet) => InspectionHistoryRow(
+                                    id: packet.uid,
+                                    timestamp: packet.createDateTime,
+                                    value: '${packet.value ?? ''}',
                                   ),
-                                  child: Center(
-                                    child: Text(
-                                      '${packetIndex + 1}',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.blue,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                title: Row(
-                                  children: [
-                                    Text(
-                                      '${packet.value ?? ''}',
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      downloadConfigProvider.getUniteName(
-                                        point.mtCode,
-                                        point.uniteCode,
-                                        point.uniteName,
-                                      ),
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: Colors.grey[600],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                subtitle: Text(
-                                  packet.createDateTime
-                                          ?.toString()
-                                          .substring(0, 19) ??
-                                      '',
-                                  style: const TextStyle(fontSize: 11),
-                                ),
-                                trailing: IconButton(
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    color: Colors.red,
-                                    size: 20,
-                                  ),
-                                  onPressed: () async {
-                                    final confirmed = await showDialog<bool>(
-                                      context: context,
-                                      builder: (dialogCtx) => AlertDialog(
-                                        title: Text(
-                                          lang.translate(
-                                              'report.confirm_delete'),
-                                        ),
-                                        content: Text(
-                                          lang.translate(
-                                            'data_collection.confirm_delete_packet',
-                                          ),
-                                        ),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () =>
-                                                Navigator.of(dialogCtx)
-                                                    .pop(false),
-                                            child: Text(lang
-                                                .translate('common.cancel')),
-                                          ),
-                                          TextButton(
-                                            onPressed: () =>
-                                                Navigator.of(dialogCtx)
-                                                    .pop(true),
-                                            style: TextButton.styleFrom(
-                                              foregroundColor: Colors.red,
-                                            ),
-                                            child: Text(lang
-                                                .translate('common.confirm')),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-
-                                    if (confirmed != true) return;
-
-                                    final ok =
-                                        await widget.onPacketDelete(packet.uid);
-                                    if (ok) {
-                                      setState(() {
-                                        point.packets?.removeWhere(
-                                            (p) => p.uid == packet.uid);
-                                      });
-                                    }
-                                  },
-                                ),
-                              );
-                            },
-                          )
-                        else
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            child: Center(
-                              child: Text(
-                                lang.translate(
-                                  'data_collection.no_measurement_data',
-                                ),
-                                style: TextStyle(color: Colors.grey[600]),
-                              ),
+                                )
+                                .toList(),
+                            unit: downloadConfigProvider.getUniteName(
+                              point.mtCode,
+                              point.uniteCode,
+                              point.uniteName,
                             ),
+                            material: downloadConfigProvider.getMaterialName(
+                              point.mtCode,
+                              point.uniteCode,
+                              '',
+                            ),
+                            onDelete: (row) async {
+                              final confirmed =
+                                  await _confirmPacketDelete(lang);
+                              if (!confirmed) return;
+                              final ok = await widget.onPacketDelete(row.id);
+                              if (ok && mounted) {
+                                setState(() {
+                                  point.packets?.removeWhere(
+                                      (packet) => packet.uid == row.id);
+                                });
+                              }
+                            },
                           ),
+                        ),
                       ],
                     ),
                   );
@@ -322,6 +237,30 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
         ),
       ),
     );
+  }
+
+  Future<bool> _confirmPacketDelete(DownloadLanguageProvider lang) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(lang.translate('report.confirm_delete')),
+        content: Text(
+          lang.translate('data_collection.confirm_delete_packet'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: Text(lang.translate('common.cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: Text(lang.translate('common.confirm')),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
   }
 
   Widget _buildBasicInfoCard(
