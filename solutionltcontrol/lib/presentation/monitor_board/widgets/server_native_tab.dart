@@ -11,7 +11,9 @@ import 'package:solutionltcontrol/config/config_storage_provider.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/core/utils/platform_utils.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
+import 'package:solutionltcontrol/presentation/collection/widgets/adaptive_device_grid.dart';
 import 'package:solutionltcontrol/presentation/report/widgets/monitor_board_report_widget.dart';
 import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -667,57 +669,115 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
                             child: Text(
                                 lang.translate('mb_server.no_bound_devices'))))
                   ])
-                : ListView.separated(
-                    padding: const EdgeInsets.all(12),
-                    itemCount: _devices.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
-                      final device = _deviceWithDisplayName(_devices[index]);
-                      final title = _serverDevicePresentedName(device);
-                      return _DeviceCard(
-                        device: device,
-                        api: _api,
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => Scaffold(
-                              appBar: AppBar(
-                                title: Text(
-                                  title.isNotEmpty
-                                      ? title
-                                      : lang.translate(
-                                          'mb_server.measurement_reports'),
+                : isDesktopGridPlatform
+                    ? AdaptiveDeviceGrid<Map<String, dynamic>>(
+                        items: _devices,
+                        storageKey: 'remote_collection',
+                        keyOf: (device) =>
+                            (device['DeviceId'] ?? device['Id']).toString(),
+                        cardBuilder: (context, rawDevice, index) {
+                          final device = _deviceWithDisplayName(rawDevice);
+                          final title = _serverDevicePresentedName(device);
+                          return _DeviceCard(
+                            device: device,
+                            api: _api,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => Scaffold(
+                                  appBar: AppBar(
+                                    title: Text(
+                                      title.isNotEmpty
+                                          ? title
+                                          : lang.translate(
+                                              'mb_server.measurement_reports'),
+                                    ),
+                                  ),
+                                  body: MonitorBoardReportWidget.serverReports(
+                                    serverDevice: device,
+                                    api: _api,
+                                  ),
                                 ),
                               ),
-                              body: MonitorBoardReportWidget.serverReports(
-                                serverDevice: device,
-                                api: _api,
+                            ),
+                            onActivate: () => _activate(device),
+                            onUnbind: () => _unbind(device),
+                            onStartMeasurement: () => _startMeasurement(device),
+                            onPauseMeasurement: () => _pauseMeasurement(device),
+                            onResumeMeasurement: () =>
+                                _resumeMeasurement(device),
+                            onFinishMeasurement: () =>
+                                _finishMeasurement(device),
+                            onReports: () => _showReports(device),
+                            isBusy: _pendingDeviceIds.contains(
+                              device['DeviceId'] as int,
+                            ),
+                            onActivationRecords: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ActivationRecordsPage(
+                                  device: device,
+                                  api: _api,
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                        onActivate: () => _activate(device),
-                        onUnbind: () => _unbind(device),
-                        onStartMeasurement: () => _startMeasurement(device),
-                        onPauseMeasurement: () => _pauseMeasurement(device),
-                        onResumeMeasurement: () => _resumeMeasurement(device),
-                        onFinishMeasurement: () => _finishMeasurement(device),
-                        onReports: () => _showReports(device),
-                        isBusy: _pendingDeviceIds.contains(
-                          device['DeviceId'] as int,
-                        ),
-                        onActivationRecords: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => ActivationRecordsPage(
-                              device: device,
-                              api: _api,
+                          );
+                        },
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(12),
+                        itemCount: _devices.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (context, index) {
+                          final device =
+                              _deviceWithDisplayName(_devices[index]);
+                          final title = _serverDevicePresentedName(device);
+                          return _DeviceCard(
+                            device: device,
+                            api: _api,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => Scaffold(
+                                  appBar: AppBar(
+                                    title: Text(
+                                      title.isNotEmpty
+                                          ? title
+                                          : lang.translate(
+                                              'mb_server.measurement_reports'),
+                                    ),
+                                  ),
+                                  body: MonitorBoardReportWidget.serverReports(
+                                    serverDevice: device,
+                                    api: _api,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+                            onActivate: () => _activate(device),
+                            onUnbind: () => _unbind(device),
+                            onStartMeasurement: () => _startMeasurement(device),
+                            onPauseMeasurement: () => _pauseMeasurement(device),
+                            onResumeMeasurement: () =>
+                                _resumeMeasurement(device),
+                            onFinishMeasurement: () =>
+                                _finishMeasurement(device),
+                            onReports: () => _showReports(device),
+                            isBusy: _pendingDeviceIds.contains(
+                              device['DeviceId'] as int,
+                            ),
+                            onActivationRecords: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ActivationRecordsPage(
+                                  device: device,
+                                  api: _api,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
           ),
         ),
       ],

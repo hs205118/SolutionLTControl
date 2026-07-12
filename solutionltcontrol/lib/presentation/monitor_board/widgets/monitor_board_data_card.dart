@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/config_storage_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/core/utils/platform_utils.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'package:solutionltcontrol/presentation/collection/device_monitor_view_model.dart';
 import 'package:solutionltcontrol/presentation/collection/utils/display_utils.dart';
@@ -195,8 +195,7 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
     final realtimeText =
         widget.realtimeValueText ?? _formatRealtimeText(latestData);
     final realtimeColor = _resolveRealtimeColor(context, scheme, latestData);
-    final isWindowsDesktop =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+    final isDesktop = isDesktopGridPlatform;
     final showCollapsedRealtime = _collapsed &&
         widget.receiving &&
         realtimeText != null &&
@@ -261,7 +260,7 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
                             ),
                           ),
                         ],
-                        if (showCollapsedRealtime && !isWindowsDesktop) ...[
+                        if (showCollapsedRealtime && !isDesktop) ...[
                           const SizedBox(height: 8),
                           _CollapsedRealtimeValue(
                             valueText: realtimeText,
@@ -273,7 +272,7 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
                       ],
                     ),
                   ),
-                  if (showCollapsedRealtime && isWindowsDesktop) ...[
+                  if (showCollapsedRealtime && isDesktop) ...[
                     const SizedBox(width: 12),
                     Expanded(
                       flex: 3,
@@ -506,7 +505,7 @@ class _CollapsedRealtimeValue extends StatelessWidget {
           textAlign: TextAlign.center,
           style: theme.textTheme.headlineSmall?.copyWith(
             color: color,
-            fontSize: 30,
+            fontSize: 48,
             fontWeight: FontWeight.w800,
             height: 1.05,
           ),

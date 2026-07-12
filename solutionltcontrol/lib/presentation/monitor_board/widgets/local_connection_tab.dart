@@ -14,12 +14,14 @@ import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/config/user_provider.dart';
+import 'package:solutionltcontrol/core/utils/platform_utils.dart';
 import 'package:solutionltcontrol/core/utils/share_utils.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/datasources/communication/i_comm_manager.dart';
 import 'package:solutionltcontrol/data/models/device_type.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'package:solutionltcontrol/presentation/collection/utils/display_utils.dart';
+import 'package:solutionltcontrol/presentation/collection/widgets/adaptive_device_grid.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/collection_shared_widgets.dart';
 import 'package:solutionltcontrol/presentation/report/widgets/monitor_board_report_widget.dart';
 import 'package:solutionltcontrol/presentation/scan/widgets/platform_scan_widget.dart';
@@ -1473,28 +1475,50 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
                       hasConfigs: false,
                       onConnect: _connectNewDevice,
                     )
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(12),
-                      itemCount: _configs.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final config = _configs[index];
-                        return _LocalRelayConfigCard(
-                          config: config,
-                          manager: _managerForConfig(config),
-                          onTap: () => _openConfig(config),
-                          onConnect: () => _openConnectPage(config),
-                          onDisconnect: () => _disconnectConfig(config),
-                          onResume: () => _resumeConfig(config),
-                          onStop: () => _stopConfig(config),
-                          onFinish: () => _finishConfig(config),
-                          onReports: () => _openConfig(config),
-                          onEdit: () => _editConfig(config),
-                          onDelete: () => _deleteConfig(config),
-                          globalSyncEnabled: _globalSyncEnabled,
-                        );
-                      },
-                    ),
+                  : isDesktopGridPlatform
+                      ? AdaptiveDeviceGrid<_LocalRelayConfig>(
+                          items: _configs,
+                          storageKey: 'local_collection',
+                          keyOf: (config) => config.id,
+                          cardBuilder: (context, config, index) =>
+                              _LocalRelayConfigCard(
+                            config: config,
+                            manager: _managerForConfig(config),
+                            onTap: () => _openConfig(config),
+                            onConnect: () => _openConnectPage(config),
+                            onDisconnect: () => _disconnectConfig(config),
+                            onResume: () => _resumeConfig(config),
+                            onStop: () => _stopConfig(config),
+                            onFinish: () => _finishConfig(config),
+                            onReports: () => _openConfig(config),
+                            onEdit: () => _editConfig(config),
+                            onDelete: () => _deleteConfig(config),
+                            globalSyncEnabled: _globalSyncEnabled,
+                          ),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.all(12),
+                          itemCount: _configs.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final config = _configs[index];
+                            return _LocalRelayConfigCard(
+                              config: config,
+                              manager: _managerForConfig(config),
+                              onTap: () => _openConfig(config),
+                              onConnect: () => _openConnectPage(config),
+                              onDisconnect: () => _disconnectConfig(config),
+                              onResume: () => _resumeConfig(config),
+                              onStop: () => _stopConfig(config),
+                              onFinish: () => _finishConfig(config),
+                              onReports: () => _openConfig(config),
+                              onEdit: () => _editConfig(config),
+                              onDelete: () => _deleteConfig(config),
+                              globalSyncEnabled: _globalSyncEnabled,
+                            );
+                          },
+                        ),
         ),
       ],
     );
