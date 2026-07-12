@@ -12,6 +12,7 @@ import 'package:solutionltcontrol/services/api/auth_expiration.dart';
 import 'package:solutionltcontrol/services/security/token_storage.dart';
 
 class UserProvider extends ChangeNotifier {
+  final Future<void> Function(String userCode) _purgeUserData;
   String? _username = "";
   String? _userCode = "";
   String? _token;
@@ -40,7 +41,9 @@ class UserProvider extends ChangeNotifier {
     }
   }
 
-  UserProvider();
+  UserProvider({
+    required Future<void> Function(String userCode) purgeUserData,
+  }) : _purgeUserData = purgeUserData;
 
   Future<void> _loadUserInfo() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -70,6 +73,16 @@ class UserProvider extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    // 修改时间：2026-07-11  修改原因：退出登录前必须使用当前 userCode
+    // 精确清理该账号在当前手机的采集报告等缓存；先清空登录态会丢失
+    // 用户标识，并可能误删未登录或其他账号的数据。
+    final loggingOutUserCode = _userCode?.trim();
+    final loggingOutUsername = _username;
+    if (loggingOutUserCode != null && loggingOutUserCode.isNotEmpty) {
+      await _purgeUserData(loggingOutUserCode);
+    }
+    await clearLocalAccountArtifacts(username: loggingOutUsername);
+
     _username = null;
     _userCode = null;
     _token = null;
