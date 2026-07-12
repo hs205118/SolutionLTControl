@@ -20,6 +20,9 @@ import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
 import 'package:solutionltcontrol/services/database/app_database.dart';
 import 'package:solutionltcontrol/services/export/report_excel_export_service.dart';
 import 'package:solutionltcontrol/services/export/report_export_loading.dart';
+import 'package:solutionltcontrol/services/sync/monitor_board_report_sync_service.dart';
+
+import '../report_sync_visibility.dart';
 
 enum _BoardReportSource { local, server }
 
@@ -84,6 +87,8 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
   final TextEditingController _endCtrl = TextEditingController();
   bool _filtersExpanded = false;
   bool _loading = false;
+  bool _uploadingUnsynced = false;
+  String _uploadProgressMessage = '';
   String? _error;
   late _BoardReportSource _source;
   List<_BoardReportItem> _items = const [];
@@ -467,6 +472,73 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
     await _saveItems(items);
   }
 
+  Future<void> _uploadUnsyncedLocalReports() async {
+    if (_uploadingUnsynced) return;
+    final user = context.read<UserProvider>();
+    final lang = context.read<DownloadLanguageProvider>();
+    final userCode = user.userCode?.trim() ?? '';
+    if (!user.isLoggedIn || userCode.isEmpty) return;
+    if (!await context.read<UserConfigProvider>().getSyncData()) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(lang.translate('sync.enable_required'))),
+      );
+      return;
+    }
+
+    setState(() {
+      _uploadingUnsynced = true;
+      _uploadProgressMessage = lang.translate('report.sync.uploading_unsynced');
+    });
+    try {
+      final result = await MonitorBoardReportSyncService(
+        database: _database,
+        api: _api,
+      ).uploadUnsynced(
+        userCode: userCode,
+        onProgress: (deviceName) {
+          if (!mounted) return;
+          setState(() {
+            _uploadProgressMessage =
+                '${lang.translate('report.sync.uploading_unsynced')} $deviceName';
+          });
+        },
+      );
+      if (!mounted) return;
+      final failureDetail =
+          (result.lastError ?? '').contains('DEVICE_MEMBERSHIP_REQUIRED')
+              ? lang.translate('mb.local.sync_activate_hint')
+              : result.lastError ?? '';
+      final message = result.success
+          ? '${lang.translate('sync.upload_completed')}: ${result.uploadedReports} ${lang.translate('records')}'
+          : '${lang.translate('sync.partial_upload_failed')}: $failureDetail';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: result.success ? Colors.green : Colors.red,
+        ),
+      );
+      await _reload();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${lang.translate('report.sync.upload_failed_prefix')}: $error',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _uploadingUnsynced = false;
+          _uploadProgressMessage = '';
+        });
+      }
+    }
+  }
+
   Future<void> _exportItems(List<_BoardReportItem> items) async {
     final lang = context.read<DownloadLanguageProvider>();
     try {
@@ -800,8 +872,45 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
                           foregroundColor: Colors.red,
                         ),
                       ),
+                      // 修改时间：2026-07-11  修改原因：数据报告的
+                      // 本地采集子页需要与其他报告页一致提供手动补传；
+                      // 该入口只在登录后显示，但不以同步开关控制显隐，
+                      // 以便未启用时点击能明确提示用户先去个人中心启用。
+                      if (_source == _BoardReportSource.local &&
+                          shouldShowReportSyncButton(
+                            isLoggedIn: user.isLoggedIn,
+                            supportsServerSync: true,
+                          ))
+                        FilledButton.icon(
+                          onPressed: _uploadingUnsynced
+                              ? null
+                              : _uploadUnsyncedLocalReports,
+                          icon: _uploadingUnsynced
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.cloud_upload, size: 18),
+                          label: Text(
+                            lang.translate('report.sync.upload_unsynced'),
+                          ),
+                        ),
                     ],
                   ),
+                  if (_uploadingUnsynced &&
+                      _uploadProgressMessage.trim().isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _uploadProgressMessage,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

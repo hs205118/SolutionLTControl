@@ -17,6 +17,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 
 import '../../../config/download_language_provider.dart';
+import '../report_sync_visibility.dart';
 
 /// 数据查询Widget的抽象基类
 abstract class BaseDataQueryWidget<T> extends StatefulWidget {
@@ -717,6 +718,7 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
 
   Widget _buildQueryPanel() {
     final lang = context.watch<DownloadLanguageProvider>();
+    final user = context.watch<UserProvider>();
     DownloadConfigProvider downloadConfigProvider =
         context.read<DownloadConfigProvider>();
     return Card(
@@ -817,7 +819,14 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
                           foregroundColor: Colors.red,
                         ),
                       ),
-                      if (supportsServerSync)
+                      // 修改时间：2026-07-11  修改原因：同步按钮仅对
+                      // 已登录账号有意义，未登录时直接隐藏；已登录但
+                      // 未启用同步时仍显示，点击后由 uploadUnsyncedReports
+                      // 给出“请先启用数据同步”提示。
+                      if (shouldShowReportSyncButton(
+                        isLoggedIn: user.isLoggedIn,
+                        supportsServerSync: supportsServerSync,
+                      ))
                         FilledButton.icon(
                           onPressed: isUploadingUnsynced
                               ? null
