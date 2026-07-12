@@ -64,7 +64,7 @@ class CollectionDeviceActions extends StatelessWidget {
     final lang = context.read<DownloadLanguageProvider>();
     final disconnectedByRemote =
         manager?.status == CommStatus.disconnectByRemote;
-    if (disconnectedByRemote) {
+    if (disconnectedByRemote && hasActiveMeasurement) {
       // 设备端主动断开时操作必须收敛为“重新连接、结束”两项。
       // 重新连接由调用页面打开设备选择页，不能直接重启旧 manager。
       return Wrap(
