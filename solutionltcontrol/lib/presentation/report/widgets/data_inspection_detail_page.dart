@@ -116,117 +116,50 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
                 itemCount: _record.points!.length,
                 itemBuilder: (context, pointIndex) {
                   final point = _record.points![pointIndex];
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: ExpansionTile(
+                  // 修改时间：2026-07-12  修改原因：报告详情页同步取消
+                  // 测试点外层折叠卡片，使测试点、设备名称和数据表格组成
+                  // 一个可折叠区域，与报告列表及巡检采集页保持一致。
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: InspectionHistoryTable(
+                      key: ValueKey(point.uid),
                       initiallyExpanded: true,
-                      leading: CircleAvatar(
-                        backgroundColor: Theme.of(context).primaryColor
-                          ..withValues(alpha: 0.1),
-                        child: Icon(
-                          Icons.location_on,
-                          color: Theme.of(context).primaryColor,
-                        ),
+                      pointName: point.pointName ??
+                          lang.translate('data_inspection.unnamed_point'),
+                      deviceName: downloadConfigProvider.getDeviceName(
+                        point.mtCode,
+                        point.mtName,
                       ),
-                      title: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  point.pointName ??
-                                      lang.translate(
-                                          'data_inspection.unnamed_point'),
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).primaryColor
-                                    ..withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  '${point.packets?.length ?? 0} ${lang.translate('common.items_suffix')}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: Theme.of(context).primaryColor,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            downloadConfigProvider.getDeviceName(
-                              point.mtCode,
-                              point.mtName,
+                      rows: (point.packets ?? const [])
+                          .map(
+                            (packet) => InspectionHistoryRow(
+                              id: packet.uid,
+                              timestamp: packet.createDateTime,
+                              value: '${packet.value ?? ''}',
                             ),
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.grey[600],
-                            ),
-                          ),
-                        ],
+                          )
+                          .toList(),
+                      unit: downloadConfigProvider.getUniteName(
+                        point.mtCode,
+                        point.uniteCode,
+                        point.uniteName,
                       ),
-                      subtitle:
-                          point.pointMark != null && point.pointMark!.isNotEmpty
-                              ? Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Text(
-                                    point.pointMark!,
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                )
-                              : null,
-                      children: [
-                        // 修改时间：2026-07-12  修改原因：巡检报告详情中的
-                        // 测试点数据复用巡检历史表格，与采集页及本地/远程历史
-                        // 记录保持一致，同时继续保留单条报告数据删除能力。
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                          child: InspectionHistoryTable(
-                            rows: (point.packets ?? const [])
-                                .map(
-                                  (packet) => InspectionHistoryRow(
-                                    id: packet.uid,
-                                    timestamp: packet.createDateTime,
-                                    value: '${packet.value ?? ''}',
-                                  ),
-                                )
-                                .toList(),
-                            unit: downloadConfigProvider.getUniteName(
-                              point.mtCode,
-                              point.uniteCode,
-                              point.uniteName,
-                            ),
-                            material: downloadConfigProvider.getMaterialName(
-                              point.mtCode,
-                              point.uniteCode,
-                              '',
-                            ),
-                            onDelete: (row) async {
-                              final confirmed =
-                                  await _confirmPacketDelete(lang);
-                              if (!confirmed) return;
-                              final ok = await widget.onPacketDelete(row.id);
-                              if (ok && mounted) {
-                                setState(() {
-                                  point.packets?.removeWhere(
-                                      (packet) => packet.uid == row.id);
-                                });
-                              }
-                            },
-                          ),
-                        ),
-                      ],
+                      material: downloadConfigProvider.getMaterialName(
+                        point.mtCode,
+                        point.uniteCode,
+                        '',
+                      ),
+                      onDelete: (row) async {
+                        final confirmed = await _confirmPacketDelete(lang);
+                        if (!confirmed) return;
+                        final ok = await widget.onPacketDelete(row.id);
+                        if (ok && mounted) {
+                          setState(() {
+                            point.packets
+                                ?.removeWhere((packet) => packet.uid == row.id);
+                          });
+                        }
+                      },
                     ),
                   );
                 },

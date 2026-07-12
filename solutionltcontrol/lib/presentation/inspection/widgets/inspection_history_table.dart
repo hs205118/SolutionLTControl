@@ -16,29 +16,64 @@ class InspectionHistoryRow {
   });
 }
 
-/// 巡检采集与巡检报告共用的历史记录表格。
-class InspectionHistoryTable extends StatelessWidget {
+/// 巡检采集与巡检报告共用的测试点数据表格。
+class InspectionHistoryTable extends StatefulWidget {
+  final String pointName;
+  final String deviceName;
   final List<InspectionHistoryRow> rows;
   final String unit;
   final String material;
   final Future<void> Function(InspectionHistoryRow row)? onDelete;
   final double maxBodyHeight;
+  final bool initiallyExpanded;
+  final bool? expanded;
+  final ValueChanged<bool>? onExpansionChanged;
+  final Widget? toolbar;
 
   const InspectionHistoryTable({
     super.key,
+    required this.pointName,
+    required this.deviceName,
     required this.rows,
     required this.unit,
     required this.material,
     this.onDelete,
     this.maxBodyHeight = 320,
+    this.initiallyExpanded = false,
+    this.expanded,
+    this.onExpansionChanged,
+    this.toolbar,
   });
+
+  @override
+  State<InspectionHistoryTable> createState() => _InspectionHistoryTableState();
+}
+
+class _InspectionHistoryTableState extends State<InspectionHistoryTable> {
+  late bool _expanded;
+
+  @override
+  void initState() {
+    super.initState();
+    _expanded = widget.expanded ?? widget.initiallyExpanded;
+  }
+
+  bool get _isExpanded => widget.expanded ?? _expanded;
+
+  void _toggleExpanded() {
+    final next = !_isExpanded;
+    if (widget.expanded == null) {
+      setState(() => _expanded = next);
+    }
+    widget.onExpansionChanged?.call(next);
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final lang = context.watch<DownloadLanguageProvider>();
-    final displayRows = List<InspectionHistoryRow>.from(rows)
+    final displayRows = List<InspectionHistoryRow>.from(widget.rows)
       ..sort((a, b) {
         if (a.timestamp == null && b.timestamp == null) return 0;
         if (a.timestamp == null) return 1;
@@ -46,9 +81,9 @@ class InspectionHistoryTable extends StatelessWidget {
         return b.timestamp!.compareTo(a.timestamp!);
       });
 
-    // 修改时间：2026-07-12  修改原因：巡检采集测试点、巡检报告列表和
-    // 报告详情共用本地/远程历史记录风格的表格，避免三个入口继续使用不同的
-    // Table/ListTile 布局，并通过固定最大高度保证大量数据不会撑高整个页面。
+    // 修改时间：2026-07-12  修改原因：按用户要求将测试点、设备名称、
+    // 数据条数和折叠按钮直接放入原灰色“历史记录”区域，由该共用
+    // 组件统一管理展开状态，避免数据报告和巡检采集出现两层折叠标题。
     return Container(
       decoration: BoxDecoration(
         color: scheme.surface,
@@ -59,42 +94,70 @@ class InspectionHistoryTable extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          Material(
             color: scheme.surfaceContainerHighest.withValues(
               alpha: theme.brightness == Brightness.dark ? 0.5 : 0.8,
             ),
-            child: Row(
-              children: [
-                Icon(Icons.table_chart, color: scheme.primary, size: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    lang.translate('table.history'),
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
+            child: InkWell(
+              onTap: _toggleExpanded,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Row(
+                  children: [
+                    Icon(Icons.location_on, color: scheme.primary, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.pointName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          if (widget.deviceName.isNotEmpty)
+                            Text(
+                              widget.deviceName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '${rows.length}${lang.translate('table.records')}',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: scheme.onPrimaryContainer,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${widget.rows.length}${lang.translate('table.records')}',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      _isExpanded ? Icons.expand_less : Icons.expand_more,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-          _Header(showAction: onDelete != null),
-          if (displayRows.isEmpty)
+          if (_isExpanded && widget.toolbar != null) widget.toolbar!,
+          if (_isExpanded) _Header(showAction: widget.onDelete != null),
+          if (_isExpanded && displayRows.isEmpty)
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
@@ -104,9 +167,9 @@ class InspectionHistoryTable extends StatelessWidget {
                 ),
               ),
             )
-          else
+          else if (_isExpanded)
             ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: maxBodyHeight),
+              constraints: BoxConstraints(maxHeight: widget.maxBodyHeight),
               child: ListView.builder(
                 shrinkWrap: true,
                 physics: const ClampingScrollPhysics(),
@@ -115,10 +178,10 @@ class InspectionHistoryTable extends StatelessWidget {
                   final row = displayRows[index];
                   return _HistoryRow(
                     row: row,
-                    unit: unit,
-                    material: material,
+                    unit: widget.unit,
+                    material: widget.material,
                     isLatest: index == 0,
-                    onDelete: onDelete,
+                    onDelete: widget.onDelete,
                   );
                 },
               ),

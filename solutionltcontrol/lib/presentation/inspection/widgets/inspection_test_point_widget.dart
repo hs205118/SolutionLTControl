@@ -410,215 +410,100 @@ class _InspectionTestPointWidgetState
       point.unitCode,
       point.material,
     );
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      elevation: 2,
-      child: Column(
-        children: [
-          // 测试点头部 - 优化布局
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 第一行：名称 + 采集状态徽章
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        point.name,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+    final deviceName = config.getDeviceName(point.deviceCode, '');
+
+    // 修改时间：2026-07-12  修改原因：巡检采集页取消“测试点头部
+    // + 历史记录头部”的两层结构，测试点和设备名称直接作为表格
+    // 折叠标题；采集与删除操作放在展开后的同一内容区，不改变原业务逻辑。
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: InspectionHistoryTable(
+        key: ValueKey(point.uId),
+        pointName: point.name,
+        deviceName: deviceName,
+        expanded: point.isExpanded,
+        onExpansionChanged: (expanded) {
+          setState(() => point.isExpanded = expanded);
+        },
+        toolbar: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              if (isCurrentlyCollecting)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.green,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    lang.translate('inspection.tp.collecting_badge'),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
                     ),
-                    if (isCurrentlyCollecting)
-                      Container(
-                        margin: const EdgeInsets.only(left: 8),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.green,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.white.withValues(alpha: 0.5),
-                                    blurRadius: 4,
-                                    spreadRadius: 1,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              lang.translate('inspection.tp.collecting_badge'),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
-                const SizedBox(height: 8),
-                // 第二行：数据条数 + 操作按钮
-                Row(
-                  children: [
-                    // 数据条数
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.blue.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: Colors.blue.withValues(alpha: 0.3),
-                          width: 1,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.bar_chart,
-                            size: 16,
-                            color: Colors.blue,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            '${point.data.length}',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              color: Colors.blue,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Spacer(),
-                    // 开始/停止采集按钮
-                    ElevatedButton.icon(
-                      onPressed:
-                          _selectedInspectionConnectionId(viewModel) != null
-                              ? () => _toggleDataCollection(viewModel, index)
-                              : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor:
-                            point.isCollecting ? Colors.red : Colors.green,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      icon: Icon(
-                        point.isCollecting ? Icons.stop : Icons.play_arrow,
-                        size: 16,
-                      ),
-                      label: Text(
-                        point.isCollecting
-                            ? lang.translate('inspection.tp.stop_collect')
-                            : lang.translate('inspection.tp.start_collect'),
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // 删除按钮
-                    OutlinedButton.icon(
-                      onPressed: () =>
-                          _confirmDeleteTestPoint(viewModel, index),
-                      icon:
-                          const Icon(Icons.delete, size: 16, color: Colors.red),
-                      label: Text(
-                        lang.translate('report.delete'),
-                        style: const TextStyle(fontSize: 12, color: Colors.red),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        side: const BorderSide(color: Colors.red),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // 展开/收起按钮
-                    IconButton(
-                      icon: Icon(
-                        point.isExpanded
-                            ? Icons.expand_less
-                            : Icons.expand_more,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          point.isExpanded = !point.isExpanded;
-                        });
-                      },
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
+              const Spacer(),
+              ElevatedButton.icon(
+                onPressed: _selectedInspectionConnectionId(viewModel) != null
+                    ? () => _toggleDataCollection(viewModel, index)
+                    : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor:
+                      point.isCollecting ? Colors.red : Colors.green,
+                  foregroundColor: Colors.white,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-              ],
-            ),
+                icon: Icon(
+                  point.isCollecting ? Icons.stop : Icons.play_arrow,
+                  size: 16,
+                ),
+                label: Text(
+                  point.isCollecting
+                      ? lang.translate('inspection.tp.stop_collect')
+                      : lang.translate('inspection.tp.start_collect'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: () => _confirmDeleteTestPoint(viewModel, index),
+                icon: const Icon(Icons.delete, size: 16, color: Colors.red),
+                label: Text(
+                  lang.translate('report.delete'),
+                  style: const TextStyle(fontSize: 12, color: Colors.red),
+                ),
+                style: OutlinedButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  side: const BorderSide(color: Colors.red),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ],
           ),
-          // 修改时间：2026-07-12  修改原因：巡检采集测试点数据改用与
-          // 本地/远程历史记录一致的共用表格，统一时间、数值、单位、材料和
-          // 删除操作的布局，并让最新数据优先显示。
-          if (point.isExpanded && point.data.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: InspectionHistoryTable(
-                rows: point.data
-                    .map(
-                      (data) => InspectionHistoryRow(
-                        id: data.id,
-                        timestamp: data.receiveTime,
-                        value: data.value.toStringAsFixed(2),
-                      ),
-                    )
-                    .toList(),
-                unit: unitName,
-                material: material,
-                onDelete: (row) async {
-                  _deleteTestData(viewModel, index, row.id);
-                },
+        ),
+        rows: point.data
+            .map(
+              (data) => InspectionHistoryRow(
+                id: data.id,
+                timestamp: data.receiveTime,
+                value: data.value.toStringAsFixed(2),
               ),
-            ),
-          if (point.isExpanded && point.data.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Text(
-                lang.translate('inspection.tp.no_data'),
-                style: TextStyle(color: Colors.grey[600]),
-              ),
-            ),
-        ],
+            )
+            .toList(),
+        unit: unitName,
+        material: material,
+        onDelete: (row) async {
+          _deleteTestData(viewModel, index, row.id);
+        },
       ),
     );
   }

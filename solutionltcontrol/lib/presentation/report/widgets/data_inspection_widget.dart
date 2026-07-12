@@ -911,137 +911,78 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
             )
           else if (item.points != null && item.points!.isNotEmpty)
             ...item.points!.map(
-              (point) => ExpansionTile(
-                leading: const Icon(Icons.location_on, size: 20),
-                title: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            point.pointName ??
-                                lang.translate('data_inspection.unnamed_point'),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context)
-                                .primaryColor
-                                .withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '${point.packets?.length ?? 0}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Theme.of(context).primaryColor,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      downloadConfigProvider.getDeviceName(
-                        point.mtCode,
-                        point.mtName,
-                      ),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey[600],
-                      ),
-                    ),
-                  ],
-                ),
-                subtitle: point.pointMark != null && point.pointMark!.isNotEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          point.pointMark!,
-                          style: const TextStyle(fontSize: 12),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+              // 修改时间：2026-07-12  修改原因：移除数据报告中测试点的
+              // 外层 ExpansionTile，由灰色表格标题直接显示测试点、设备名称
+              // 和折叠按钮，避免“测试点 + 历史记录”两层展示。
+              (point) => Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: InspectionHistoryTable(
+                  key: ValueKey(point.uid),
+                  pointName: point.pointName ??
+                      lang.translate('data_inspection.unnamed_point'),
+                  deviceName: downloadConfigProvider.getDeviceName(
+                    point.mtCode,
+                    point.mtName,
+                  ),
+                  rows: (point.packets ?? const [])
+                      .map(
+                        (packet) => InspectionHistoryRow(
+                          id: packet.uid,
+                          timestamp: packet.createDateTime,
+                          value: '${packet.value ?? ''}',
                         ),
                       )
-                    : null,
-                children: [
-                  // 修改时间：2026-07-12  修改原因：数据报告列表展开后的每个
-                  // 巡检测试点改用共用历史表格，确保与巡检采集页、报告详情页
-                  // 以及本地/远程历史记录采用一致的数据列和时间布局。
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: InspectionHistoryTable(
-                      rows: (point.packets ?? const [])
-                          .map(
-                            (packet) => InspectionHistoryRow(
-                              id: packet.uid,
-                              timestamp: packet.createDateTime,
-                              value: '${packet.value ?? ''}',
-                            ),
-                          )
-                          .toList(),
-                      unit: downloadConfigProvider.getUniteName(
-                        point.mtCode,
-                        point.uniteCode,
-                        point.uniteName,
-                      ),
-                      material: _materialName(
-                        downloadConfigProvider,
-                        point.mtCode,
-                        point.uniteCode,
-                      ),
-                      onDelete: (row) async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        final confirmed = await _confirmPacketDelete(lang);
-                        if (!confirmed) return;
-                        try {
-                          await deletePacket(row.id);
-                          if (!mounted) return;
-                          setState(() {
-                            point.packets?.removeWhere(
-                              (packet) => packet.uid == row.id,
-                            );
-                            if (item.points != null) {
-                              _pointsCache[item.uid] = List.from(item.points!);
-                            }
-                          });
-                          messenger
-                            ..clearSnackBars()
-                            ..showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  lang.translate('report.delete_success'),
-                                ),
-                                duration: const Duration(seconds: 1),
-                              ),
-                            );
-                        } catch (e) {
-                          if (!mounted) return;
-                          messenger
-                            ..clearSnackBars()
-                            ..showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  '${lang.translate('report.delete_failed_prefix')}: $e',
-                                ),
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                        }
-                      },
-                    ),
+                      .toList(),
+                  unit: downloadConfigProvider.getUniteName(
+                    point.mtCode,
+                    point.uniteCode,
+                    point.uniteName,
                   ),
-                ],
+                  material: _materialName(
+                    downloadConfigProvider,
+                    point.mtCode,
+                    point.uniteCode,
+                  ),
+                  onDelete: (row) async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final confirmed = await _confirmPacketDelete(lang);
+                    if (!confirmed) return;
+                    try {
+                      await deletePacket(row.id);
+                      if (!mounted) return;
+                      setState(() {
+                        point.packets?.removeWhere(
+                          (packet) => packet.uid == row.id,
+                        );
+                        if (item.points != null) {
+                          _pointsCache[item.uid] = List.from(item.points!);
+                        }
+                      });
+                      messenger
+                        ..clearSnackBars()
+                        ..showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              lang.translate('report.delete_success'),
+                            ),
+                            duration: const Duration(seconds: 1),
+                          ),
+                        );
+                    } catch (e) {
+                      if (!mounted) return;
+                      messenger
+                        ..clearSnackBars()
+                        ..showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              '${lang.translate('report.delete_failed_prefix')}: $e',
+                            ),
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
+                    }
+                  },
+                ),
               ),
             )
           else
