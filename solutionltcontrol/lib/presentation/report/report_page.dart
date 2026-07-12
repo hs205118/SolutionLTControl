@@ -39,7 +39,8 @@ class _ReportPageState extends State<ReportPage>
       tabs.add(Tab(text: lang.translate('lite_collection')));
       pages.add(const RawDataReportWidget());
     }
-    if (userConfigProvider.getShowDataInspectionFeatures()) {
+    // 修改时间：2026-07-12  修改原因：Windows 只禁用巡检采集操作，不应禁止已登录且开启巡检的用户查看巡检报告；此处使用独立的报告可见性判断。
+    if (userConfigProvider.getShowDataInspectionReportFeatures()) {
       tabs.add(Tab(text: lang.translate('inspection')));
       pages.add(const DataInspectionWidget());
     }

@@ -61,7 +61,8 @@ void main() {
     expect(parsed.hasFailures, isTrue);
   });
 
-  test('Data inspection features are hidden on Windows', () async {
+  test('Windows hides inspection collection but shows enabled reports',
+      () async {
     SharedPreferences.setMockInitialValues({});
     final config = UserConfigProvider();
 
@@ -69,12 +70,21 @@ void main() {
     await config.updateUserState('tester', true);
     expect(config.getCanUseDataInspectionFeatures(), isTrue);
     expect(config.getShowDataInspectionFeatures(), isTrue);
+    expect(config.getShowDataInspectionReportFeatures(), isTrue);
     expect(await config.getEnableInspection(), isTrue);
 
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     expect(config.getCanUseDataInspectionFeatures(), isFalse);
     expect(config.getShowDataInspectionFeatures(), isFalse);
+    // 修改时间：2026-07-12  修改原因：锁定电脑端“不支持巡检采集、但支持查看已启用的巡检报告”的业务边界。
+    expect(config.getShowDataInspectionReportFeatures(), isTrue);
     expect(await config.getEnableInspection(), isFalse);
+
+    await config.setEnableDataInspection(false);
+    expect(config.getShowDataInspectionReportFeatures(), isFalse);
+
+    await config.updateUserState(null, false);
+    expect(config.getShowDataInspectionReportFeatures(), isFalse);
   });
 
   test('Monitor board local configs exclude remote synced configs by default',

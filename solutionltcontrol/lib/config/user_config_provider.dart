@@ -381,9 +381,14 @@ class UserConfigProvider extends UserAwareProvider {
     return getCanUseDataInspectionFeatures() && isLogin() && _enableInspection;
   }
 
+  // 修改时间：2026-07-12  修改原因：电脑端暂不支持执行巡检采集，但已登录且开启巡检的用户仍需在数据报告中查看已有巡检数据；拆分报告可见性与采集能力判断，避免 Windows 禁用采集时误隐藏报告。
+  bool getShowDataInspectionReportFeatures() {
+    return isLogin() && _enableInspection;
+  }
+
   bool getShowReportFeatures() {
     return getShowDataCollectionFeatures() ||
-        getShowDataInspectionFeatures() ||
+        getShowDataInspectionReportFeatures() ||
         getShowMonitorBoardFeatures();
   }
 
