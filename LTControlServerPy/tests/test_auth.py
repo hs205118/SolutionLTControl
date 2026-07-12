@@ -650,6 +650,10 @@ class TestUserProfileConfig:
             'themeIndex': 1,
             'languageCode': 'zh_CN',
             'configLanguageCode': 'en_US',
+            # 修改时间：2026-07-12  修改原因：验证电脑端布局与字号可随个人中心配置完整往返。
+            'desktopGridRows': 2,
+            'desktopGridColumns': 2,
+            'desktopRealtimeFontSize': 64,
         }
 
         saved = client.put(
@@ -662,6 +666,9 @@ class TestUserProfileConfig:
         assert saved_data['Success']
         assert saved_data['ProfileConfig']['syncData'] is True
         assert saved_data['ProfileConfig']['deviceQuantity'] == -1
+        assert saved_data['ProfileConfig']['desktopGridRows'] == 2
+        assert saved_data['ProfileConfig']['desktopGridColumns'] == 2
+        assert saved_data['ProfileConfig']['desktopRealtimeFontSize'] == 64
 
         fetched = client.get(
             '/api/userProfileConfig',
@@ -696,6 +703,9 @@ class TestUserProfileConfig:
                     'dataLimitRemoteCollection': 20,
                     'dataLimitInspection': 30,
                     'enableBleFilter': False,
+                    'desktopGridRows': 0,
+                    'desktopGridColumns': 3,
+                    'desktopRealtimeFontSize': 200,
                 }
             },
             headers={'Authorization': f'Bearer {token}'},

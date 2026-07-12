@@ -57,6 +57,15 @@ class UserConfigProvider extends UserAwareProvider {
   ///是否启用BLE设备过滤（过滤掉无名设备）
   static const String _enableBleFilterKey = 'enable_ble_filter';
 
+  // 修改时间：2026-07-12  修改原因：电脑端采集页的布局与实时值字号改为个人中心统一设置，需持久化并在三个采集入口间共享。
+  static const String _desktopGridRowsKey = 'desktop_grid_rows';
+  static const String _desktopGridColumnsKey = 'desktop_grid_columns';
+  static const String _desktopRealtimeFontSizeKey =
+      'desktop_realtime_font_size';
+  static const int defaultDesktopRealtimeFontSize = 56;
+  static const int minDesktopRealtimeFontSize = 32;
+  static const int maxDesktopRealtimeFontSize = 96;
+
   //使用精简模式
   bool _useLiteMode = false;
   bool _enableInspection = true;
@@ -79,6 +88,11 @@ class UserConfigProvider extends UserAwareProvider {
   bool _enableMockDevice = false;
 
   bool _enableBleFilter = true; // 默认启用过滤
+
+  // 0 表示自动布局；自定义布局时行、列都为 1～4。
+  int _desktopGridRows = 0;
+  int _desktopGridColumns = 0;
+  int _desktopRealtimeFontSize = defaultDesktopRealtimeFontSize;
 
   bool _isApplyingRemoteProfileConfig = false;
 
@@ -124,6 +138,23 @@ class UserConfigProvider extends UserAwareProvider {
     _enableMockDevice = await getValue<bool>(_enableMockDeviceKey) ?? false;
 
     _enableBleFilter = await getValue<bool>(_enableBleFilterKey) ?? true;
+
+    // 修改时间：2026-07-12  修改原因：登录与未登录的电脑端都应恢复上次布局偏好，同时对旧版或异常值做边界保护。
+    final savedRows = await getValue<int>(_desktopGridRowsKey) ?? 0;
+    final savedColumns = await getValue<int>(_desktopGridColumnsKey) ?? 0;
+    final savedFontSize = await getValue<int>(_desktopRealtimeFontSizeKey) ??
+        defaultDesktopRealtimeFontSize;
+    _desktopGridRows = savedRows >= 0 && savedRows <= 4 ? savedRows : 0;
+    _desktopGridColumns =
+        savedColumns >= 0 && savedColumns <= 4 ? savedColumns : 0;
+    if (_desktopGridRows == 0 || _desktopGridColumns == 0) {
+      _desktopGridRows = 0;
+      _desktopGridColumns = 0;
+    }
+    _desktopRealtimeFontSize = savedFontSize.clamp(
+      minDesktopRealtimeFontSize,
+      maxDesktopRealtimeFontSize,
+    );
 
     await _normalizeFeatureEnableSettings();
   }
@@ -440,6 +471,55 @@ class UserConfigProvider extends UserAwareProvider {
     return _enableBleFilter;
   }
 
+  int getDesktopGridRows() => _desktopGridRows;
+
+  int getDesktopGridColumns() => _desktopGridColumns;
+
+  bool getUseAutomaticDesktopGrid() =>
+      _desktopGridRows == 0 || _desktopGridColumns == 0;
+
+  int getDesktopRealtimeFontSize() => _desktopRealtimeFontSize;
+
+  Future<void> setDesktopGridAutomatic() async {
+    // 修改时间：2026-07-12  修改原因：自动是新布局的默认状态，行列同时归零可避免出现“自动行+手动列”的混合状态。
+    if (getUseAutomaticDesktopGrid()) return;
+    _desktopGridRows = 0;
+    _desktopGridColumns = 0;
+    await saveValue<int>(_desktopGridRowsKey, 0);
+    await saveValue<int>(_desktopGridColumnsKey, 0);
+    _scheduleProfileConfigUpload();
+    notifyListeners();
+  }
+
+  Future<void> setDesktopGridCustom({
+    required int rows,
+    required int columns,
+  }) async {
+    final safeRows = rows.clamp(1, 4);
+    final safeColumns = columns.clamp(1, 4);
+    if (_desktopGridRows == safeRows && _desktopGridColumns == safeColumns) {
+      return;
+    }
+    _desktopGridRows = safeRows;
+    _desktopGridColumns = safeColumns;
+    await saveValue<int>(_desktopGridRowsKey, safeRows);
+    await saveValue<int>(_desktopGridColumnsKey, safeColumns);
+    _scheduleProfileConfigUpload();
+    notifyListeners();
+  }
+
+  Future<void> setDesktopRealtimeFontSize(int size) async {
+    final safeSize = size.clamp(
+      minDesktopRealtimeFontSize,
+      maxDesktopRealtimeFontSize,
+    );
+    if (_desktopRealtimeFontSize == safeSize) return;
+    _desktopRealtimeFontSize = safeSize;
+    await saveValue<int>(_desktopRealtimeFontSizeKey, safeSize);
+    _scheduleProfileConfigUpload();
+    notifyListeners();
+  }
+
   Map<String, dynamic> toProfileConfigJson() {
     return {
       'useLiteMode': _useLiteMode,
@@ -456,6 +536,9 @@ class UserConfigProvider extends UserAwareProvider {
       'configLanguageCode': getConfigLanguageCode(),
       'enableMockDevice': _enableMockDevice,
       'enableBleFilter': _enableBleFilter,
+      'desktopGridRows': _desktopGridRows,
+      'desktopGridColumns': _desktopGridColumns,
+      'desktopRealtimeFontSize': _desktopRealtimeFontSize,
     };
   }
 
@@ -562,6 +645,20 @@ class UserConfigProvider extends UserAwareProvider {
         _enableBleFilter = config['enableBleFilter'] as bool;
         await saveValue<bool>(_enableBleFilterKey, _enableBleFilter);
       }
+      if (config.containsKey('desktopGridRows') &&
+          config.containsKey('desktopGridColumns')) {
+        _desktopGridRows = config['desktopGridRows'] as int;
+        _desktopGridColumns = config['desktopGridColumns'] as int;
+        await saveValue<int>(_desktopGridRowsKey, _desktopGridRows);
+        await saveValue<int>(_desktopGridColumnsKey, _desktopGridColumns);
+      }
+      if (config.containsKey('desktopRealtimeFontSize')) {
+        _desktopRealtimeFontSize = config['desktopRealtimeFontSize'] as int;
+        await saveValue<int>(
+          _desktopRealtimeFontSizeKey,
+          _desktopRealtimeFontSize,
+        );
+      }
       await _normalizeFeatureEnableSettings();
       notifyListeners();
     } catch (e) {
@@ -591,6 +688,27 @@ class UserConfigProvider extends UserAwareProvider {
     putBool('syncData');
     putBool('enableMockDevice');
     putBool('enableBleFilter');
+
+    // 修改时间：2026-07-12  修改原因：账号端下发的布局只允许完整的自动组合或 1～4 行列组合，防止异常配置导致网格除零或越界。
+    final desktopRows = raw['desktopGridRows'];
+    final desktopColumns = raw['desktopGridColumns'];
+    if (desktopRows is int && desktopColumns is int) {
+      final automatic = desktopRows == 0 && desktopColumns == 0;
+      final custom = desktopRows >= 1 &&
+          desktopRows <= 4 &&
+          desktopColumns >= 1 &&
+          desktopColumns <= 4;
+      if (automatic || custom) {
+        config['desktopGridRows'] = desktopRows;
+        config['desktopGridColumns'] = desktopColumns;
+      }
+    }
+    final desktopFontSize = raw['desktopRealtimeFontSize'];
+    if (desktopFontSize is int &&
+        desktopFontSize >= minDesktopRealtimeFontSize &&
+        desktopFontSize <= maxDesktopRealtimeFontSize) {
+      config['desktopRealtimeFontSize'] = desktopFontSize;
+    }
 
     final deviceQuantity = raw['deviceQuantity'];
     if (deviceQuantity is int &&

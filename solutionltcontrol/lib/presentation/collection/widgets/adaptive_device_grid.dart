@@ -1,14 +1,15 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:provider/provider.dart';
+
+import '../../../config/user_config_provider.dart';
 
 import 'device_card_fullscreen_page.dart';
 
 const double _minCardWidth = 400;
 const double _cardExtent = 440;
 const double _gridSpacing = 12;
-const double _gridChromeHeight = 76;
 
 int suggestedDesktopGridColumns(int itemCount) {
   if (itemCount <= 1) return 1;
@@ -23,9 +24,9 @@ int resolveDesktopGridColumns({
   required double availableWidth,
   required int selectedColumns,
 }) {
-  final requested = selectedColumns == 0
-      ? suggestedDesktopGridColumns(itemCount)
-      : selectedColumns.clamp(1, 4);
+  // 修改时间：2026-07-12  修改原因：用户在个人中心明确指定列数时必须严格分成该列数；最小卡片宽度仅用于自动模式。
+  if (selectedColumns > 0) return selectedColumns.clamp(1, 4).toInt();
+  final requested = suggestedDesktopGridColumns(itemCount);
   final widthLimited = math.max(1, (availableWidth / _minCardWidth).floor());
   return math.min(requested, math.min(4, widthLimited));
 }
@@ -34,13 +35,20 @@ double resolveDesktopGridCardExtent({
   required int itemCount,
   required int columns,
   required double availableHeight,
+  int selectedRows = 0,
 }) {
   if (!availableHeight.isFinite || itemCount <= 0) return _cardExtent;
+  if (selectedRows > 0) {
+    // 修改时间：2026-07-12  修改原因：自定义行数表示“当前屏幕可见几行”，扣除网格内边距和行间距后均分高度。
+    final rows = selectedRows.clamp(1, 4).toInt();
+    final usableHeight =
+        availableHeight - 16 - math.max(0, rows - 1) * _gridSpacing;
+    return math.max(1, usableHeight / rows);
+  }
   final rows = (itemCount / columns).ceil();
   if (rows > 2) return _cardExtent;
-  final usableHeight = availableHeight -
-      _gridChromeHeight -
-      math.max(0, rows - 1) * _gridSpacing;
+  final usableHeight =
+      availableHeight - 16 - math.max(0, rows - 1) * _gridSpacing;
   return (usableHeight / rows).clamp(360.0, 620.0);
 }
 
@@ -66,49 +74,55 @@ class AdaptiveDeviceGrid<T> extends StatefulWidget {
 }
 
 class _AdaptiveDeviceGridState<T> extends State<AdaptiveDeviceGrid<T>> {
-  int _selectedColumns = 0;
-
-  String get _preferenceKey => 'desktop_grid_columns_${widget.storageKey}';
-
-  @override
-  void initState() {
-    super.initState();
-    _loadSelectedColumns();
-  }
+  // 修改时间：2026-07-12  修改原因：全屏路由与原网格不在同一重建树中，用修订通知让全屏卡片在采集数据到达时同步重建。
+  final ValueNotifier<int> _itemsRevision = ValueNotifier<int>(0);
 
   @override
   void didUpdateWidget(covariant AdaptiveDeviceGrid<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.storageKey != widget.storageKey) {
-      _selectedColumns = 0;
-      _loadSelectedColumns();
-    }
+    // 延后到当前帧构建完成再通知全屏路由，避免在父组件 build 期间标记另一条路由重建。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _itemsRevision.value++;
+    });
   }
 
-  Future<void> _loadSelectedColumns() async {
-    final preferences = await SharedPreferences.getInstance();
-    final value = preferences.getInt(_preferenceKey) ?? 0;
-    if (!mounted || value < 0 || value > 4) return;
-    setState(() => _selectedColumns = value);
-  }
-
-  Future<void> _setSelectedColumns(int value) async {
-    if (_selectedColumns == value) return;
-    setState(() => _selectedColumns = value);
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.setInt(_preferenceKey, value);
+  @override
+  void dispose() {
+    _itemsRevision.dispose();
+    super.dispose();
   }
 
   void _openFullscreen(T item, int index) {
+    final openedKey = widget.keyOf?.call(item);
     Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => DeviceCardFullscreenPage(
-          cardBuilder: (fullscreenContext) =>
-              (widget.fullscreenBuilder ?? widget.cardBuilder)(
-            fullscreenContext,
-            item,
-            index,
-          ),
+          refreshListenable: _itemsRevision,
+          cardBuilder: (fullscreenContext) {
+            // 修改时间：2026-07-12  修改原因：每次刷新都从最新 items 中按稳定键重新取设备，避免全屏页持有打开瞬间的旧对象。
+            if (widget.items.isEmpty) {
+              return Center(
+                child: Text(
+                  Localizations.localeOf(fullscreenContext).languageCode == 'zh'
+                      ? '设备已移除'
+                      : 'Device removed',
+                ),
+              );
+            }
+            var latestIndex = index.clamp(0, widget.items.length - 1).toInt();
+            if (openedKey != null && widget.keyOf != null) {
+              final matchedIndex = widget.items.indexWhere(
+                (candidate) => widget.keyOf!(candidate) == openedKey,
+              );
+              if (matchedIndex >= 0) latestIndex = matchedIndex;
+            }
+            final latestItem = widget.items[latestIndex];
+            return (widget.fullscreenBuilder ?? widget.cardBuilder)(
+              fullscreenContext,
+              latestItem,
+              latestIndex,
+            );
+          },
         ),
       ),
     );
@@ -117,110 +131,50 @@ class _AdaptiveDeviceGridState<T> extends State<AdaptiveDeviceGrid<T>> {
   @override
   Widget build(BuildContext context) {
     final isChinese = Localizations.localeOf(context).languageCode == 'zh';
+    final config = context.watch<UserConfigProvider?>();
+    final selectedRows = config?.getDesktopGridRows() ?? 0;
+    final selectedColumns = config?.getDesktopGridColumns() ?? 0;
     return LayoutBuilder(
       builder: (context, constraints) {
         final gridWidth = math.max(0.0, constraints.maxWidth - 24);
         final columns = resolveDesktopGridColumns(
           itemCount: widget.items.length,
           availableWidth: gridWidth,
-          selectedColumns: _selectedColumns,
+          selectedColumns: selectedColumns,
         );
         final cardExtent = resolveDesktopGridCardExtent(
           itemCount: widget.items.length,
           columns: columns,
           availableHeight: constraints.maxHeight,
+          selectedRows: selectedRows,
         );
-        return Column(
-          children: [
-            _GridLayoutSelector(
-              selectedColumns: _selectedColumns,
-              onChanged: _setSelectedColumns,
-              isChinese: isChinese,
-            ),
-            Expanded(
-              child: GridView.builder(
-                key: PageStorageKey<String>(
-                  'desktop_device_grid_${widget.storageKey}',
-                ),
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  mainAxisSpacing: _gridSpacing,
-                  crossAxisSpacing: _gridSpacing,
-                  mainAxisExtent: cardExtent,
-                ),
-                itemCount: widget.items.length,
-                itemBuilder: (context, index) {
-                  final item = widget.items[index];
-                  final itemKey = widget.keyOf?.call(item) ?? index.toString();
-                  return KeyedSubtree(
-                    key: ValueKey<String>(itemKey),
-                    child: _DeviceGridCell(
-                      onOpenFullscreen: () => _openFullscreen(item, index),
-                      fullscreenTooltip: isChinese ? '全屏查看' : 'View fullscreen',
-                      child: widget.cardBuilder(context, item, index),
-                    ),
-                  );
-                },
+        // 修改时间：2026-07-12  修改原因：主页顶部不再显示 Auto/1 col/2 col 选择器，网格直接使用个人中心的统一设置。
+        return GridView.builder(
+          key: PageStorageKey<String>(
+            'desktop_device_grid_${widget.storageKey}',
+          ),
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            mainAxisSpacing: _gridSpacing,
+            crossAxisSpacing: _gridSpacing,
+            mainAxisExtent: cardExtent,
+          ),
+          itemCount: widget.items.length,
+          itemBuilder: (context, index) {
+            final item = widget.items[index];
+            final itemKey = widget.keyOf?.call(item) ?? index.toString();
+            return KeyedSubtree(
+              key: ValueKey<String>(itemKey),
+              child: _DeviceGridCell(
+                onOpenFullscreen: () => _openFullscreen(item, index),
+                fullscreenTooltip: isChinese ? '全屏查看' : 'View fullscreen',
+                child: widget.cardBuilder(context, item, index),
               ),
-            ),
-          ],
+            );
+          },
         );
       },
-    );
-  }
-}
-
-class _GridLayoutSelector extends StatelessWidget {
-  final int selectedColumns;
-  final ValueChanged<int> onChanged;
-  final bool isChinese;
-
-  const _GridLayoutSelector({
-    required this.selectedColumns,
-    required this.onChanged,
-    required this.isChinese,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        border: Border(
-          bottom: BorderSide(color: Theme.of(context).dividerColor),
-        ),
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            Icon(Icons.grid_view_rounded, size: 20, color: scheme.primary),
-            const SizedBox(width: 8),
-            Text(isChinese ? '布局' : 'Layout'),
-            const SizedBox(width: 12),
-            SegmentedButton<int>(
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(value: 0, label: Text(isChinese ? '自动' : 'Auto')),
-                for (var count = 1; count <= 4; count++)
-                  ButtonSegment(
-                    value: count,
-                    label: Text(isChinese ? '$count列' : '$count col'),
-                  ),
-              ],
-              selected: {selectedColumns},
-              onSelectionChanged: (selection) => onChanged(selection.first),
-              style: const ButtonStyle(
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
