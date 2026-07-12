@@ -61,13 +61,18 @@ Uint8List _buildWorkbook(List<Map<String, Object?>> rows) {
     var rowIndex = 1;
     for (final row in entry.value) {
       final time = DateTime.tryParse(row['generatedAt']?.toString() ?? '');
+      final value = row['value']?.toString() ?? '';
+      final material = row['material']?.toString() ?? '';
+      final unit = row['unit']?.toString() ?? '';
       sheet.appendRow([
         IntCellValue(rowIndex++),
         TextCellValue(row['device']?.toString() ?? ''),
         TextCellValue(time == null ? '' : _displayTime(time)),
-        TextCellValue(row['value']?.toString() ?? ''),
-        TextCellValue(row['material']?.toString() ?? ''),
-        TextCellValue(row['unit']?.toString() ?? ''),
+        // 修改时间：2026-07-11  修改原因：值、材料、单位已有独立列，
+        // D 列只导出数值，兼容历史数据中 ShowValue 已拼接单位和材料的情况。
+        TextCellValue(_measurementValueOnly(value, material, unit)),
+        TextCellValue(material),
+        TextCellValue(unit),
       ]);
     }
     sheetIndex++;
@@ -84,6 +89,19 @@ Uint8List _buildWorkbook(List<Map<String, Object?>> rows) {
     excel.delete('Sheet1');
   }
   return Uint8List.fromList(excel.encode()!);
+}
+
+String _measurementValueOnly(String value, String material, String unit) {
+  final text = value.trim();
+  if (text.isEmpty || (material.trim().isEmpty && unit.trim().isEmpty)) {
+    return text;
+  }
+
+  // 支持正负数、小数及科学计数法；无法识别的状态值（例如 OL）保持原样。
+  final match = RegExp(
+    r'[-+]?(?:(?:\d+(?:\.\d*)?)|(?:\.\d+))(?:[eE][-+]?\d+)?',
+  ).firstMatch(text);
+  return match?.group(0) ?? text;
 }
 
 String _sheetName(int index, int unitCode, DateTime time) {

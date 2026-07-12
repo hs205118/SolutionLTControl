@@ -9,7 +9,7 @@ void main() {
         unitCode: 16,
         device: '透光率仪',
         generatedAt: DateTime(2026, 7, 10, 9, 8, 7),
-        value: '88.6',
+        value: '88.6 % 玻璃',
         material: '玻璃',
         unit: '%',
       ),
@@ -32,6 +32,8 @@ void main() {
       ReportExcelExportService.headers,
     );
     expect(first.rows[1][1]?.value.toString(), '透光率仪');
+    expect(first.rows[1][3]?.value.toString(), '88.6');
     expect(first.rows[1][4]?.value.toString(), '玻璃');
+    expect(first.rows[1][5]?.value.toString(), '%');
   });
 }
