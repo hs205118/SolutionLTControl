@@ -4,6 +4,7 @@ import 'package:solutionltcontrol/config/download_language_provider.dart';
 import 'package:solutionltcontrol/core/utils/platform_utils.dart';
 
 import '../../../config/config_storage_provider.dart';
+import '../../../config/user_config_provider.dart';
 import '../../../services/data/data_processor.dart';
 import '../utils/display_utils.dart';
 
@@ -20,6 +21,12 @@ class RealtimeDataWidget extends StatelessWidget {
     final lang = context.watch<DownloadLanguageProvider>();
     final configStorageProvider = context.watch<ConfigStorageProvider>();
     final isDesktop = isDesktopGridPlatform;
+    // 修改时间：2026-07-12  修改原因：电脑端实时值字号由个人中心布局设置统一控制，监听 Provider 后点击加减按钮可立即更新已打开的卡片。
+    final desktopFontSize = context
+            .watch<UserConfigProvider?>()
+            ?.getDesktopRealtimeFontSize()
+            .toDouble() ??
+        UserConfigProvider.defaultDesktopRealtimeFontSize.toDouble();
 
     if (vLast == null) {
       return Container(
@@ -98,7 +105,7 @@ class RealtimeDataWidget extends StatelessWidget {
                         formatValue(vLast.dValue, vLast.nDecimalPlaces),
                         style: theme.textTheme.displaySmall?.copyWith(
                           color: realtimeColor,
-                          fontSize: isDesktop ? 56 : 48,
+                          fontSize: isDesktop ? desktopFontSize : 48,
                           fontWeight: FontWeight.bold,
                           height: 1.05,
                         ),
@@ -108,7 +115,7 @@ class RealtimeDataWidget extends StatelessWidget {
                         formatUnitMaterial(vLast.unitName, vLast.material),
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: realtimeColor,
-                          fontSize: isDesktop ? 24 : null,
+                          fontSize: isDesktop ? desktopFontSize * 0.43 : null,
                           fontWeight: FontWeight.w600,
                         ),
                       ),

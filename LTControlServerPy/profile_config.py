@@ -19,7 +19,10 @@ BOOL_FIELDS = {
     'enableBleFilter',
 }
 LANGUAGE_RE = re.compile(r'^[A-Za-z0-9_-]{2,20}$')
-INT_LIMIT_FIELDS = {}
+# 修改时间：2026-07-12  修改原因：电脑端布局和实时值字号已纳入个人中心配置，需允许在同账号的电脑设备间安全同步。
+INT_LIMIT_FIELDS = {
+    'desktopRealtimeFontSize': 96,
+}
 ADMIN_MANAGED_INT_LIMIT_FIELDS = {
     'localSerialSyncConfigLimit': 10000,
     'dataLimitLocalCollection': 10000000,
@@ -58,8 +61,28 @@ def sanitize_profile_config(value, include_admin_managed=True):
     if isinstance(device_quantity, int) and (device_quantity == -1 or 1 <= device_quantity <= 10):
         result['deviceQuantity'] = device_quantity
 
+    desktop_rows = value.get('desktopGridRows')
+    desktop_columns = value.get('desktopGridColumns')
+    automatic_grid = (
+        type(desktop_rows) is int
+        and type(desktop_columns) is int
+        and desktop_rows == 0
+        and desktop_columns == 0
+    )
+    custom_grid = (
+        type(desktop_rows) is int
+        and type(desktop_columns) is int
+        and 1 <= desktop_rows <= 4
+        and 1 <= desktop_columns <= 4
+    )
+    if automatic_grid or custom_grid:
+        result['desktopGridRows'] = desktop_rows
+        result['desktopGridColumns'] = desktop_columns
+
     # 修改时间：2026-07-06  修改原因：新增账号级上传容量限制配置，允许客户端读取后同步到同账号其他设备。
     result.update(_sanitize_int_fields(value, INT_LIMIT_FIELDS))
+    if result.get('desktopRealtimeFontSize', 0) < 32:
+        result.pop('desktopRealtimeFontSize', None)
     if include_admin_managed:
         # 修改时间：2026-07-06  修改原因：本地串口同步数量上限改为管理员后台配置，普通用户接口只能读取不能写入。
         result.update(_sanitize_int_fields(value, ADMIN_MANAGED_INT_LIMIT_FIELDS))

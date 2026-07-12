@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/adaptive_device_grid.dart';
 
 void main() {
@@ -29,12 +28,12 @@ void main() {
       }
     });
 
-    test('minimum card width reduces the requested columns', () {
+    test('minimum card width only reduces automatic columns', () {
       expect(
         resolveDesktopGridColumns(
           itemCount: 6,
           availableWidth: 799,
-          selectedColumns: 3,
+          selectedColumns: 0,
         ),
         1,
       );
@@ -44,7 +43,7 @@ void main() {
           availableWidth: 800,
           selectedColumns: 4,
         ),
-        2,
+        4,
       );
     });
 
@@ -59,6 +58,27 @@ void main() {
           4,
         );
       }
+    });
+
+    test('custom rows divide the available viewport height exactly', () {
+      expect(
+        resolveDesktopGridCardExtent(
+          itemCount: 8,
+          columns: 2,
+          availableHeight: 800,
+          selectedRows: 2,
+        ),
+        386,
+      );
+      expect(
+        resolveDesktopGridCardExtent(
+          itemCount: 2,
+          columns: 2,
+          availableHeight: 800,
+          selectedRows: 1,
+        ),
+        784,
+      );
     });
 
     test('one or two rows use the viewport without growing excessively', () {
@@ -76,7 +96,7 @@ void main() {
           columns: 3,
           availableHeight: 1080,
         ),
-        496,
+        526,
       );
       expect(
         resolveDesktopGridCardExtent(
@@ -89,34 +109,43 @@ void main() {
     });
   });
 
-  testWidgets('selection is persisted and a card can open fullscreen',
+  testWidgets('main-page selector is removed and fullscreen keeps refreshing',
       (tester) async {
-    SharedPreferences.setMockInitialValues({});
     await tester.binding.setSurfaceSize(const Size(1200, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    final devices = ValueNotifier<List<String>>(
+      ['one:old', 'two:old', 'three:old'],
+    );
+    addTearDown(devices.dispose);
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: AdaptiveDeviceGrid<int>(
-            items: const [1, 2, 3],
-            storageKey: 'test_collection',
-            keyOf: (item) => item.toString(),
-            cardBuilder: (context, item, index) => Text('Device $item'),
+          body: ValueListenableBuilder<List<String>>(
+            valueListenable: devices,
+            builder: (context, values, _) => AdaptiveDeviceGrid<String>(
+              items: values,
+              storageKey: 'test_collection',
+              keyOf: (item) => item.split(':').first,
+              cardBuilder: (context, item, index) => Text('Device $item'),
+            ),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('2 col'));
-    await tester.pumpAndSettle();
-    final preferences = await SharedPreferences.getInstance();
-    expect(preferences.getInt('desktop_grid_columns_test_collection'), 2);
+    expect(find.text('Layout'), findsNothing);
+    expect(find.text('Auto'), findsNothing);
 
     await tester.tap(find.byIcon(Icons.open_in_full).first);
     await tester.pumpAndSettle();
     expect(find.text('Device details'), findsOneWidget);
-    expect(find.text('Device 1'), findsOneWidget);
+    expect(find.text('Device one:old'), findsOneWidget);
+
+    devices.value = ['one:new', 'two:new', 'three:new'];
+    await tester.pumpAndSettle();
+    expect(find.text('Device one:old'), findsNothing);
+    expect(find.text('Device one:new'), findsOneWidget);
   });
 }

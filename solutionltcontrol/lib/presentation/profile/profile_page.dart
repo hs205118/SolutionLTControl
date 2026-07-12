@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/running_section_provider.dart';
 import 'package:solutionltcontrol/config/user_config_provider.dart';
+import 'package:solutionltcontrol/core/utils/platform_utils.dart';
 import 'package:solutionltcontrol/presentation/common/user_utils.dart';
 import 'package:solutionltcontrol/presentation/sync/data_sync_page.dart';
 import '../../error_app.dart';
 import 'feature_enable_settings_page.dart';
+import 'desktop_layout_settings_page.dart';
 import 'widgets/account_security_page.dart';
 import 'widgets/setting_section_current_theme_dialog.dart';
 import 'widgets/upgrade_language_page.dart';
@@ -232,6 +234,11 @@ class _ProfilePageState extends State<ProfilePage> {
 
           _buildSettingSectionFeatureEnableSettings(languageProvider),
           const Divider(),
+          // 修改时间：2026-07-12  修改原因：布局选择器从采集主页迁移到个人中心，且手机端不应看到电脑端专用设置。
+          if (isDesktopGridPlatform) ...[
+            _buildDesktopLayoutSettings(languageProvider),
+            const Divider(),
+          ],
           // 仅在用户登录后才显示的设置项。
           if (userProvider.isLoggedIn) ...[
             // 数据同步开关。
@@ -381,6 +388,25 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildDesktopLayoutSettings(
+    DownloadLanguageProvider languageProvider,
+  ) {
+    final isChinese = Localizations.localeOf(context).languageCode == 'zh';
+    return ListTile(
+      leading: const Icon(Icons.grid_view_rounded),
+      title: Text(isChinese ? '布局设置' : 'Layout settings'),
+      subtitle: Text(
+        isChinese ? '行列布局与实时值字号' : 'Grid layout and realtime value size',
+      ),
+      trailing: const Icon(Icons.arrow_forward_ios),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const DesktopLayoutSettingsPage(),
+        ),
+      ),
     );
   }
 

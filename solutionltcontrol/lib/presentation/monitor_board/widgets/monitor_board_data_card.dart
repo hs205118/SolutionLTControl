@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/config_storage_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
+import 'package:solutionltcontrol/config/user_config_provider.dart';
 import 'package:solutionltcontrol/core/utils/platform_utils.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'package:solutionltcontrol/presentation/collection/device_monitor_view_model.dart';
@@ -496,6 +497,12 @@ class _CollapsedRealtimeValue extends StatelessWidget {
     final scheme = theme.colorScheme;
     final lang = context.read<DownloadLanguageProvider>();
     if (desktopProminent) {
+      // 修改时间：2026-07-12  修改原因：电脑端卡片折叠后的主实时值也应跟随“布局设置”字号，避免展开与折叠状态大小不一致。
+      final configuredSize = context
+              .watch<UserConfigProvider?>()
+              ?.getDesktopRealtimeFontSize()
+              .toDouble() ??
+          UserConfigProvider.defaultDesktopRealtimeFontSize.toDouble();
       return Tooltip(
         message: '$label: $valueText',
         child: Text(
@@ -505,7 +512,7 @@ class _CollapsedRealtimeValue extends StatelessWidget {
           textAlign: TextAlign.center,
           style: theme.textTheme.headlineSmall?.copyWith(
             color: color,
-            fontSize: 48,
+            fontSize: configuredSize * 0.86,
             fontWeight: FontWeight.w800,
             height: 1.05,
           ),
