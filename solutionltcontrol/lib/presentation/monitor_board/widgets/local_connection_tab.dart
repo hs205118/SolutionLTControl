@@ -50,6 +50,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   final ProtocolParser _parser = SimpleProtocolParser();
   StreamSubscription? _connectionSub;
   final Map<ICommManager, StreamSubscription> _managerStateSubs = {};
+  final Set<ICommManager> _idleDisconnectCleanups = {};
   Timer? _syncTimer;
   bool _loading = true;
   bool _syncFlushInProgress = false;
@@ -102,13 +103,26 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       subscription.cancel();
     }
     _managerStateSubs.clear();
+    _idleDisconnectCleanups.clear();
     _syncTimer?.cancel();
     super.dispose();
   }
 
   void _handleManagerStateChanged() {
     _attachManagerStateListeners();
+    _cleanupAlreadyDisconnectedManagers();
     if (mounted) setState(() {});
+  }
+
+  void _cleanupAlreadyDisconnectedManagers() {
+    if (_loading) return;
+    for (final manager in widget.multi.managers.where(
+      (manager) =>
+          manager.usage == CommManagerUsage.monitorBoardLocal &&
+          manager.status != CommStatus.connected,
+    )) {
+      unawaited(_handleDisconnectedLocalManager(manager));
+    }
   }
 
   void _attachManagerStateListeners() {
@@ -126,9 +140,46 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     )) {
       if (_managerStateSubs.containsKey(manager)) continue;
       final genericManager = manager as GenericCommManager;
-      _managerStateSubs[manager] = genericManager.connectionEvents.listen((_) {
+      _managerStateSubs[manager] =
+          genericManager.connectionEvents.listen((event) {
+        if (!event.connected) {
+          unawaited(_handleDisconnectedLocalManager(manager));
+        }
         if (mounted) setState(() {});
       });
+    }
+  }
+
+  Future<void> _handleDisconnectedLocalManager(ICommManager manager) async {
+    final configs = _configs
+        .where((config) => config.connectionId == manager.connectionId)
+        .toList();
+    if (configs.any((config) => _hasActiveMeasurement(config, manager)) ||
+        !widget.multi.managers.contains(manager) ||
+        !_idleDisconnectCleanups.add(manager)) {
+      return;
+    }
+    try {
+      manager.recvStatus = CommDataRecvStatus.waitStart;
+      if (mounted) {
+        setState(() {
+          for (final config in configs) {
+            config.connectionId = null;
+            config.connectionName = null;
+            config.localReceiving = false;
+          }
+        });
+      } else {
+        for (final config in configs) {
+          config.connectionId = null;
+          config.connectionName = null;
+          config.localReceiving = false;
+        }
+      }
+      await _saveConfigs();
+      await widget.multi.removeManager(manager);
+    } finally {
+      _idleDisconnectCleanups.remove(manager);
     }
   }
 
@@ -692,6 +743,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
           ..addAll(configs);
         _loading = false;
       });
+      _cleanupAlreadyDisconnectedManagers();
     } catch (e) {
       debugPrint('[MonitorBoardLocal] 加载本地监听配置失败，尝试兼容旧配置: $e');
       final configs = await _loadLegacyConfigs();
@@ -703,6 +755,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
           ..addAll(configs);
         _loading = false;
       });
+      _cleanupAlreadyDisconnectedManagers();
     }
   }
 
@@ -1013,8 +1066,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   Future<void> _deleteConfig(_LocalRelayConfig config) async {
     final lang = context.read<DownloadLanguageProvider>();
     final manager = _managerForConfig(config);
-    if (manager != null &&
-        manager.status != CommStatus.disconnectedAfterConnected) {
+    if (_hasActiveMeasurement(config, manager)) {
+      _snack(lang.translate('mb.local.finish_receiving_before_disconnect'));
+      return;
+    }
+    if (manager?.status == CommStatus.connected) {
       _snack(lang.translate('mb.local.disconnect_before_delete'));
       return;
     }
@@ -1202,8 +1258,6 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
 
   Future<void> _finishConfig(_LocalRelayConfig config) async {
     final manager = _managerForConfig(config);
-    final disconnectedByRemote =
-        manager?.status == CommStatus.disconnectByRemote;
     // 设备端主动断开后，连接已经不存在，结束当前测量不能再要求对
     // 蓝牙执行“暂停”。否则底层操作失败会阻断保存/放弃报告流程。
     if (manager != null && manager.status == CommStatus.connected) {
@@ -1229,7 +1283,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     }
     final measurementFinalized =
         config.activeReportId == null && config.measurementStatus == 'idle';
-    if (measurementFinalized && disconnectedByRemote && manager != null) {
+    final disconnected =
+        manager != null && manager.status != CommStatus.connected;
+    if (measurementFinalized && disconnected) {
       // 保存或确认放弃后，本次检测已经结束。远端断开的连接对象不能再
       // 用于“连接设备”，否则按钮仍会尝试重启一个失效 manager。
       config.connectionId = null;
@@ -1458,6 +1514,7 @@ class _LocalRelayDetailPage extends StatefulWidget {
 class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
   String? _selectedConnectionId;
   String? _syncError;
+  final Map<ICommManager, StreamSubscription> _managerStateSubs = {};
 
   AppDatabase get _database => GetIt.I<AppDatabase>();
 
@@ -1465,6 +1522,44 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
   void initState() {
     super.initState();
     _selectedConnectionId = widget.config.connectionId;
+    widget.multi.addListener(_handleManagerChanged);
+    _attachManagerStateListeners();
+  }
+
+  @override
+  void dispose() {
+    widget.multi.removeListener(_handleManagerChanged);
+    for (final subscription in _managerStateSubs.values) {
+      subscription.cancel();
+    }
+    _managerStateSubs.clear();
+    super.dispose();
+  }
+
+  void _handleManagerChanged() {
+    _attachManagerStateListeners();
+    if (mounted) setState(() {});
+  }
+
+  void _attachManagerStateListeners() {
+    final currentManagers = widget.multi.managers.toSet();
+    final removedManagers = _managerStateSubs.keys
+        .where((manager) => !currentManagers.contains(manager))
+        .toList();
+    for (final manager in removedManagers) {
+      _managerStateSubs.remove(manager)?.cancel();
+    }
+    for (final manager in currentManagers.where(
+      (manager) =>
+          manager.usage == CommManagerUsage.monitorBoardLocal &&
+          manager is GenericCommManager,
+    )) {
+      if (_managerStateSubs.containsKey(manager)) continue;
+      final genericManager = manager as GenericCommManager;
+      _managerStateSubs[manager] = genericManager.connectionEvents.listen((_) {
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   Future<void> _chooseDevice(ICommManager manager) async {
@@ -1568,8 +1663,6 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
   }
 
   Future<void> _finishReceiving(ICommManager? manager) async {
-    final disconnectedByRemote =
-        manager?.status == CommStatus.disconnectByRemote;
     // “结束测量”是会话操作。蓝牙被设备端主动断开时，只结束本地
     // 会话并进入保存/放弃流程，不再对已断开的连接执行暂停操作。
     if (manager != null && manager.status == CommStatus.connected) {
@@ -1593,7 +1686,9 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
     }
     final measurementFinalized = widget.config.activeReportId == null &&
         widget.config.measurementStatus == 'idle';
-    if (measurementFinalized && disconnectedByRemote && manager != null) {
+    final disconnected =
+        manager != null && manager.status != CommStatus.connected;
+    if (measurementFinalized && disconnected) {
       widget.config.connectionId = null;
       widget.config.connectionName = null;
       _selectedConnectionId = null;
