@@ -80,7 +80,11 @@ Future<void> configureDependencies() async {
     // -------------------
     // 2. 注册服务和 Provider (从底层到上层)
     // -------------------
-    final userProvider = UserProvider();
+    // 修改时间：2026-07-11  修改原因：将已预初始化的本地数据库清理能力注入
+    // UserProvider，保证手机端退出登录时只清理当前 userCode 所属缓存。
+    final userProvider = UserProvider(
+      purgeUserData: sl<AppDatabase>().purgeUserData,
+    );
     final configStorageProvider = ConfigStorageProvider();
     final userConfigProvider = UserConfigProvider();
     final multiCommManager = MultiCommManager([]);

@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:solutionltcontrol/config/app_config.dart';
@@ -10,7 +9,6 @@ import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/presentation/common/login_page.dart';
 import 'package:solutionltcontrol/presentation/common/user_utils.dart';
-import 'package:solutionltcontrol/services/database/app_database.dart';
 
 /// 账号与安全页面
 /// 提供删除账号（注销账号）功能，满足 Apple App Store 审核要求。
@@ -140,9 +138,6 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
     });
 
     // 修改时间：2026-06-04  修改原因：实现账号删除完整链路，调用后端删除接口并清理本地数据后返回登录页
-    final deletingUserCode = userProvider.userCode;
-    final deletingUserName = userProvider.username;
-
     try {
       final response = await http
           .post(
@@ -182,13 +177,9 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
           return;
         }
 
-        // 清理本地数据
-        if (deletingUserCode != null && deletingUserCode.isNotEmpty) {
-          await GetIt.I<AppDatabase>().purgeUserData(deletingUserCode);
-        }
-        await userProvider.clearLocalAccountArtifacts(
-          username: deletingUserName,
-        );
+        // 修改时间：2026-07-11  修改原因：账号删除与普通退出统一通过 logout
+        // 清理当前 userCode 的数据库和偏好缓存，避免重复清理，同时确保两种注销入口
+        // 都遵循“只删除当前用户本机缓存”的相同规则。
         await userProvider.logout();
         await applyUserScope();
 

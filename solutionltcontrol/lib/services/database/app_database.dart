@@ -179,6 +179,33 @@ class AppDatabase extends DatabaseBase
         where: 'userCode = ?',
         whereArgs: [userCode],
       );
+
+      // 修改时间：2026-07-11  修改原因：本地采集报告的报告表和数据包表
+      // 没有 userCode，必须先通过当前用户的配置 id 级联删除子数据，
+      // 再删除配置；子查询严格使用 userCode = ?，不会波及其他账号或匿名数据。
+      await txn.rawDelete(
+        '''
+        DELETE FROM MonitorBoardLocalRelayPacket
+        WHERE configId IN (
+          SELECT id FROM MonitorBoardLocalRelayConfig WHERE userCode = ?
+        )
+        ''',
+        [userCode],
+      );
+      await txn.rawDelete(
+        '''
+        DELETE FROM MonitorBoardLocalRelayReport
+        WHERE configId IN (
+          SELECT id FROM MonitorBoardLocalRelayConfig WHERE userCode = ?
+        )
+        ''',
+        [userCode],
+      );
+      await txn.delete(
+        'MonitorBoardLocalRelayConfig',
+        where: 'userCode = ?',
+        whereArgs: [userCode],
+      );
     });
   }
 

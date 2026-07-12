@@ -112,4 +112,88 @@ void main() {
     expect(localRows.map((row) => row['id']), ['device-a-local']);
     expect(remoteRows.map((row) => row['id']), ['device-a-remote']);
   });
+
+  test('Purging a user removes only that user local collection cache',
+      () async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    final database = AppDatabase()
+      ..dbName =
+          'logout_user_cache_test_${DateTime.now().microsecondsSinceEpoch}.db';
+
+    Future<void> insertCollection(String suffix, String? userCode) async {
+      final configId = 'config-$suffix';
+      final reportId = 'report-$suffix';
+      await database.upsertMonitorBoardLocalRelayConfig({
+        'id': configId,
+        'name': '本地采集-$suffix',
+        'createdAt': '2026-07-11T10:00:00',
+        'userCode': userCode,
+        'deviceScope': 'local',
+      });
+      await database.insertMonitorBoardLocalRelayReport({
+        'id': reportId,
+        'configId': configId,
+        'reportName': '报告-$suffix',
+        'createdAt': '2026-07-11T10:01:00',
+      });
+      await database.insertMonitorBoardLocalRelayPacket({
+        'id': 'packet-$suffix',
+        'configId': configId,
+        'reportId': reportId,
+        'rawPayloadHex': '1008010203040506070809',
+        'measuredAt': '2026-07-11T10:01:01',
+      });
+    }
+
+    await insertCollection('user-a', 'user-a');
+    await insertCollection('user-b', 'user-b');
+    await insertCollection('anonymous', null);
+
+    // 修改时间：2026-07-11  修改原因：覆盖多账号共用同一手机数据库的
+    // 退出场景，验证只删除当前用户 A，不删除用户 B 和未登录数据。
+    await database.purgeUserData('user-a');
+
+    final db = await database.database;
+    for (final entry in {
+      'MonitorBoardLocalRelayConfig': 'config-user-a',
+      'MonitorBoardLocalRelayReport': 'report-user-a',
+      'MonitorBoardLocalRelayPacket': 'packet-user-a',
+    }.entries) {
+      expect(
+        await db.query(entry.key, where: 'id = ?', whereArgs: [entry.value]),
+        isEmpty,
+      );
+    }
+    expect(
+      await db.query('MonitorBoardLocalRelayConfig',
+          where: 'id = ?', whereArgs: ['config-user-b']),
+      isNotEmpty,
+    );
+    expect(
+      await db.query('MonitorBoardLocalRelayReport',
+          where: 'id = ?', whereArgs: ['report-user-b']),
+      isNotEmpty,
+    );
+    expect(
+      await db.query('MonitorBoardLocalRelayPacket',
+          where: 'id = ?', whereArgs: ['packet-user-b']),
+      isNotEmpty,
+    );
+    expect(
+      await db.query('MonitorBoardLocalRelayConfig',
+          where: 'id = ?', whereArgs: ['config-anonymous']),
+      isNotEmpty,
+    );
+    expect(
+      await db.query('MonitorBoardLocalRelayReport',
+          where: 'id = ?', whereArgs: ['report-anonymous']),
+      isNotEmpty,
+    );
+    expect(
+      await db.query('MonitorBoardLocalRelayPacket',
+          where: 'id = ?', whereArgs: ['packet-anonymous']),
+      isNotEmpty,
+    );
+  });
 }
