@@ -959,7 +959,20 @@
     "common.unbind": "Unbind",
     "common.please_login_first": "Please login first to use this feature",
 
-    "running_log": "Running Log",
+    "running_log": "Run Logs",
+    "layout_settings.title": "Layout Settings",
+    "layout_settings.collection_layout": "Collection Page Layout",
+    "layout_settings.layout_description": "Auto mode arranges cards by device count. Custom mode divides the visible area into the selected rows and columns.",
+    "layout_settings.auto": "Auto",
+    "layout_settings.custom": "Custom",
+    "layout_settings.rows": "Rows",
+    "layout_settings.columns": "Columns",
+    "layout_settings.current_grid": "Current: {rows} rows × {columns} columns, {count} visible areas per screen",
+    "layout_settings.realtime_font_size": "Realtime Value Font Size",
+    "layout_settings.font_description": "Only changes realtime values in desktop collection cards.",
+    "layout_settings.decrease": "Decrease",
+    "layout_settings.increase": "Increase",
+    "layout_settings.reset_default": "Reset to Default",
 
     "dashboard.title": "Data Dashboard",
 

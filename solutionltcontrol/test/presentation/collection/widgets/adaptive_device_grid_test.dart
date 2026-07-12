@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/adaptive_device_grid.dart';
+import 'package:solutionltcontrol/presentation/collection/widgets/device_grid_fullscreen_scope.dart';
 
 void main() {
   group('desktop device grid columns', () {
@@ -127,7 +128,8 @@ void main() {
               items: values,
               storageKey: 'test_collection',
               keyOf: (item) => item.split(':').first,
-              cardBuilder: (context, item, index) => Text('Device $item'),
+              cardBuilder: (context, item, index) =>
+                  _TestGridCard(label: 'Device $item'),
             ),
           ),
         ),
@@ -137,6 +139,14 @@ void main() {
 
     expect(find.text('Layout'), findsNothing);
     expect(find.text('Auto'), findsNothing);
+
+    final fullscreenCenter = tester.getCenter(
+      find.byIcon(Icons.open_in_full).first,
+    );
+    final collapseCenter =
+        tester.getCenter(find.byIcon(Icons.expand_less).first);
+    expect(fullscreenCenter.dy, collapseCenter.dy);
+    expect(fullscreenCenter.dx, lessThan(collapseCenter.dx));
 
     await tester.tap(find.byIcon(Icons.open_in_full).first);
     await tester.pumpAndSettle();
@@ -148,4 +158,29 @@ void main() {
     expect(find.text('Device one:old'), findsNothing);
     expect(find.text('Device one:new'), findsOneWidget);
   });
+}
+
+class _TestGridCard extends StatelessWidget {
+  final String label;
+
+  const _TestGridCard({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final fullscreen = DeviceGridFullscreenScope.maybeOf(context);
+    return Row(
+      children: [
+        Expanded(child: Text(label)),
+        if (fullscreen != null)
+          IconButton(
+            onPressed: fullscreen.onOpenFullscreen,
+            icon: const Icon(Icons.open_in_full),
+          ),
+        IconButton(
+          onPressed: () {},
+          icon: const Icon(Icons.expand_less),
+        ),
+      ],
+    );
+  }
 }

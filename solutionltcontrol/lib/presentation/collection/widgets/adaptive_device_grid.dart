@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../config/user_config_provider.dart';
 
 import 'device_card_fullscreen_page.dart';
+import 'device_grid_fullscreen_scope.dart';
 
 const double _minCardWidth = 400;
 const double _cardExtent = 440;
@@ -209,35 +210,17 @@ class _DeviceGridCell extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
-        child: Column(
-          children: [
-            SizedBox(
-              height: 38,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: fullscreenTooltip,
-                  onPressed: onOpenFullscreen,
-                  icon: const Icon(Icons.open_in_full, size: 19),
-                ),
-              ),
+        // 修改时间：2026-07-12  修改原因：全屏按钮应与卡片折叠按钮同行靠右，通过 Scope 把操作传入卡片标题行，移除原先单独的 38px 工具栏。
+        child: SingleChildScrollView(
+          primary: false,
+          child: SizedBox(
+            width: double.infinity,
+            child: DeviceGridFullscreenScope(
+              onOpenFullscreen: onOpenFullscreen,
+              tooltip: fullscreenTooltip,
+              child: child,
             ),
-            Divider(height: 1, color: theme.dividerColor),
-            Expanded(
-              child: SingleChildScrollView(
-                primary: false,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onDoubleTap: onOpenFullscreen,
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: child,
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

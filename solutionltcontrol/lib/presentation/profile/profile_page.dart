@@ -394,13 +394,9 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget _buildDesktopLayoutSettings(
     DownloadLanguageProvider languageProvider,
   ) {
-    final isChinese = Localizations.localeOf(context).languageCode == 'zh';
     return ListTile(
-      leading: const Icon(Icons.grid_view_rounded),
-      title: Text(isChinese ? '布局设置' : 'Layout settings'),
-      subtitle: Text(
-        isChinese ? '行列布局与实时值字号' : 'Grid layout and realtime value size',
-      ),
+      // 修改时间：2026-07-12  修改原因：布局设置入口需与启用设置保持同样的纯文字列表样式，中英文统一从语言包读取。
+      title: Text(languageProvider.translate('layout_settings.title')),
       trailing: const Icon(Icons.arrow_forward_ios),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(
@@ -486,7 +482,7 @@ class _ProfilePageState extends State<ProfilePage> {
     DownloadLanguageProvider languageProvider,
   ) {
     return ListTile(
-      leading: const Icon(Icons.bug_report),
+      // 修改时间：2026-07-12  修改原因：个人中心设置入口保持对齐，运行日志不再单独显示左侧图标。
       title: Text(languageProvider.translate('running_log')),
       trailing: const Icon(Icons.arrow_forward_ios),
       onTap: () => _navigateToRunLog(),

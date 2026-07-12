@@ -952,6 +952,19 @@
     "common.please_login_first": "请先登录使用此功能",
 
     "running_log": "运行日志",
+    "layout_settings.title": "布局设置",
+    "layout_settings.collection_layout": "采集页布局",
+    "layout_settings.layout_description": "自动模式按设备数量排列；自定义模式将当前可视区域均分为指定的行和列。",
+    "layout_settings.auto": "自动",
+    "layout_settings.custom": "自定义",
+    "layout_settings.rows": "行数",
+    "layout_settings.columns": "列数",
+    "layout_settings.current_grid": "当前：{rows} 行 × {columns} 列，每屏可见 {count} 个显示区域",
+    "layout_settings.realtime_font_size": "实时值字号",
+    "layout_settings.font_description": "仅调整电脑端采集卡片中的实时值。",
+    "layout_settings.decrease": "缩小",
+    "layout_settings.increase": "放大",
+    "layout_settings.reset_default": "恢复默认",
 
     "dashboard.title": "数据看板",
 

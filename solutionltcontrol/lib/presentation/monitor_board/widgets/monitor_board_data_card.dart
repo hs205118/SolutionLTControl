@@ -12,6 +12,7 @@ import 'package:solutionltcontrol/presentation/collection/device_monitor_view_mo
 import 'package:solutionltcontrol/presentation/collection/utils/display_utils.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/chart_widget.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/data_table_widget.dart';
+import 'package:solutionltcontrol/presentation/collection/widgets/device_grid_fullscreen_scope.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/realtime_data_widget.dart';
 import 'package:solutionltcontrol/services/data/data_processor.dart';
 
@@ -201,6 +202,7 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
         widget.receiving &&
         realtimeText != null &&
         realtimeText.trim().isNotEmpty;
+    final fullscreenAction = DeviceGridFullscreenScope.maybeOf(context);
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -291,6 +293,14 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
                     const SizedBox(width: 8),
                     widget.trailing!,
                   ],
+                  // 修改时间：2026-07-12  修改原因：电脑端网格卡的全屏与折叠操作需在标题行右侧并排，全屏路由内没有 Scope，因此不会重复显示该按钮。
+                  if (fullscreenAction != null)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: fullscreenAction.tooltip,
+                      onPressed: fullscreenAction.onOpenFullscreen,
+                      icon: Icon(Icons.open_in_full, color: scheme.primary),
+                    ),
                   IconButton(
                     onPressed: () async {
                       final expanding = _collapsed;

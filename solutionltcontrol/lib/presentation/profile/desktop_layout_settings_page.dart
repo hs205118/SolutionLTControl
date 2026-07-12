@@ -12,7 +12,6 @@ class DesktopLayoutSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final config = context.watch<UserConfigProvider>();
     final lang = context.watch<DownloadLanguageProvider>();
-    final isChinese = lang.getLanguageCode(config).startsWith('zh');
     final automatic = config.getUseAutomaticDesktopGrid();
     final rows = automatic ? 1 : config.getDesktopGridRows();
     final columns = automatic ? 2 : config.getDesktopGridColumns();
@@ -20,7 +19,7 @@ class DesktopLayoutSettingsPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isChinese ? '布局设置' : 'Layout settings'),
+        title: Text(lang.translate('layout_settings.title')),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -32,14 +31,12 @@ class DesktopLayoutSettingsPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    isChinese ? '采集页布局' : 'Collection page layout',
+                    lang.translate('layout_settings.collection_layout'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    isChinese
-                        ? '自动模式按设备数量排列；自定义模式将当前可视区域均分为指定的行和列。'
-                        : 'Auto arranges by device count. Custom divides the visible area into the selected rows and columns.',
+                    lang.translate('layout_settings.layout_description'),
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 16),
@@ -48,12 +45,12 @@ class DesktopLayoutSettingsPage extends StatelessWidget {
                       ButtonSegment<bool>(
                         value: true,
                         icon: const Icon(Icons.auto_awesome),
-                        label: Text(isChinese ? '自动' : 'Auto'),
+                        label: Text(lang.translate('layout_settings.auto')),
                       ),
                       ButtonSegment<bool>(
                         value: false,
                         icon: const Icon(Icons.grid_view_rounded),
-                        label: Text(isChinese ? '自定义' : 'Custom'),
+                        label: Text(lang.translate('layout_settings.custom')),
                       ),
                     ],
                     selected: {automatic},
@@ -70,7 +67,7 @@ class DesktopLayoutSettingsPage extends StatelessWidget {
                   if (!automatic) ...[
                     const SizedBox(height: 20),
                     _CountSetting(
-                      label: isChinese ? '行数' : 'Rows',
+                      label: lang.translate('layout_settings.rows'),
                       value: rows,
                       onChanged: (value) => config.setDesktopGridCustom(
                         rows: value,
@@ -79,7 +76,7 @@ class DesktopLayoutSettingsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     _CountSetting(
-                      label: isChinese ? '列数' : 'Columns',
+                      label: lang.translate('layout_settings.columns'),
                       value: columns,
                       onChanged: (value) => config.setDesktopGridCustom(
                         rows: rows,
@@ -88,9 +85,14 @@ class DesktopLayoutSettingsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      isChinese
-                          ? '当前：$rows 行 × $columns 列，每屏可见 ${rows * columns} 个显示区域'
-                          : 'Current: $rows rows × $columns columns, ${rows * columns} visible areas per screen',
+                      lang.translate(
+                        'layout_settings.current_grid',
+                        {
+                          'rows': rows,
+                          'columns': columns,
+                          'count': rows * columns,
+                        },
+                      ),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
@@ -106,21 +108,19 @@ class DesktopLayoutSettingsPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    isChinese ? '实时值字号' : 'Realtime value font size',
+                    lang.translate('layout_settings.realtime_font_size'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    isChinese
-                        ? '仅调整电脑端采集卡片中的实时值。'
-                        : 'Only changes realtime values in desktop collection cards.',
+                    lang.translate('layout_settings.font_description'),
                   ),
                   const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       IconButton.filledTonal(
-                        tooltip: isChinese ? '缩小' : 'Decrease',
+                        tooltip: lang.translate('layout_settings.decrease'),
                         onPressed: fontSize <=
                                 UserConfigProvider.minDesktopRealtimeFontSize
                             ? null
@@ -138,7 +138,7 @@ class DesktopLayoutSettingsPage extends StatelessWidget {
                         ),
                       ),
                       IconButton.filledTonal(
-                        tooltip: isChinese ? '放大' : 'Increase',
+                        tooltip: lang.translate('layout_settings.increase'),
                         onPressed: fontSize >=
                                 UserConfigProvider.maxDesktopRealtimeFontSize
                             ? null
@@ -159,7 +159,9 @@ class DesktopLayoutSettingsPage extends StatelessWidget {
                                 UserConfigProvider
                                     .defaultDesktopRealtimeFontSize,
                               ),
-                      child: Text(isChinese ? '恢复默认' : 'Reset to default'),
+                      child: Text(
+                        lang.translate('layout_settings.reset_default'),
+                      ),
                     ),
                   ),
                 ],
