@@ -310,8 +310,16 @@ class RawDeviceCardWidget extends StatelessWidget {
   Future<void> _deleteConfig(BuildContext context) async {
     final lang = context.read<DownloadLanguageProvider>();
     final manager = entry.manager;
-    if (manager != null &&
-        manager.status != CommStatus.disconnectedAfterConnected) {
+    // disconnectByRemote 表示物理连接已经断开，不能再按“仍在连接”拦截。
+    // 只有连接确实存在，或测量尚未结束时，才禁止删除配置。
+    if (manager?.activeRawDataCollectionRecordId?.isNotEmpty == true) {
+      _snack(
+        context,
+        lang.translate('lite_collection.finish_before_disconnect'),
+      );
+      return;
+    }
+    if (manager?.status == CommStatus.connected) {
       _snack(context, lang.translate('mb.local.disconnect_before_delete'));
       return;
     }

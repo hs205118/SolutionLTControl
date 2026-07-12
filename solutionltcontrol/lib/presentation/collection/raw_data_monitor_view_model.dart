@@ -58,6 +58,7 @@ class RawDataMonitorViewModel extends ChangeNotifier {
   // 修改：现在只需要一个订阅
   StreamSubscription? _subscription;
   final Map<ICommManager, StreamSubscription> _managerStateSubs = {};
+  final Set<ICommManager> _idleDisconnectCleanups = {};
   bool _disposed = false;
 
   final List<LiteCollectionDeviceConfig> _configs = [];
@@ -101,9 +102,32 @@ class RawDataMonitorViewModel extends ChangeNotifier {
     )) {
       if (_managerStateSubs.containsKey(manager)) continue;
       final genericManager = manager as GenericCommManager;
-      _managerStateSubs[manager] = genericManager.connectionEvents.listen((_) {
+      _managerStateSubs[manager] =
+          genericManager.connectionEvents.listen((event) {
+        if (!event.connected) {
+          unawaited(_removeDisconnectedManagerWithoutMeasurement(manager));
+        }
         if (!_disposed) notifyListeners();
       });
+    }
+  }
+
+  Future<void> _removeDisconnectedManagerWithoutMeasurement(
+    ICommManager manager,
+  ) async {
+    // 断连后仅在测量仍未结束时保留 manager，供用户重新连接或结束检测。
+    // 报告已经保存/放弃（或从未开始测量）时，连接对象不再代表活动会话，
+    // 应移除并让卡片恢复为最初的未连接状态。
+    if (manager.activeRawDataCollectionRecordId?.isNotEmpty == true ||
+        !_dataProcessor.multiCommManager.managers.contains(manager) ||
+        !_idleDisconnectCleanups.add(manager)) {
+      return;
+    }
+    try {
+      manager.recvStatus = CommDataRecvStatus.waitStart;
+      await _dataProcessor.multiCommManager.removeManager(manager);
+    } finally {
+      _idleDisconnectCleanups.remove(manager);
     }
   }
 
@@ -549,6 +573,7 @@ class RawDataMonitorViewModel extends ChangeNotifier {
       subscription.cancel();
     }
     _managerStateSubs.clear();
+    _idleDisconnectCleanups.clear();
     _dataProcessor.multiCommManager.removeListener(_handleManagerChanged);
     super.dispose();
   }

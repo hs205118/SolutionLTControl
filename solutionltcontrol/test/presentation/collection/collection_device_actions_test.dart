@@ -93,6 +93,32 @@ void main() {
     expect(find.byIcon(Icons.bluetooth_disabled), findsNothing);
     expect(find.text('mb.local.disconnect'), findsNothing);
   });
+
+  testWidgets('无进行中检测的断连 manager 不显示重新连接', (tester) async {
+    final manager = _TestCommManager()
+      ..status = CommStatus.disconnectByRemote
+      ..recvStatus = CommDataRecvStatus.waitStart
+      ..activeRawDataCollectionRecordId = null;
+
+    await tester.pumpWidget(
+      _testApp(
+        CollectionDeviceActions(
+          manager: manager,
+          connected: false,
+          receiving: false,
+          hasActiveMeasurement: false,
+          resumeLabel: false,
+          onConnect: () {},
+          showDisconnectedStatusIcon: false,
+        ),
+      ),
+    );
+
+    expect(find.text('mb.local.connect_device'), findsOneWidget);
+    expect(find.text('mb.local.reconnect'), findsNothing);
+    expect(find.text('mb.local.finish_receiving'), findsNothing);
+    expect(find.byIcon(Icons.bluetooth_disabled), findsNothing);
+  });
 }
 
 Widget _testApp(Widget child) {
