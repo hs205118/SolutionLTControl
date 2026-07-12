@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第十三章：安全建议与常见问题 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">管理员手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《管理员手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-login-security/index.html">1. 登录与账号安全</a>
+<a class="" href="../ch02-dashboard-overview/index.html">2. 首页概览</a>
+<a class="" href="../ch03-user-management/index.html">3. 用户管理</a>
+<a class="" href="../ch04-device-management/index.html">4. 设备管理与绑定</a>
+<a class="" href="../ch05-data-records/index.html">5. 采集/巡检记录</a>
+<a class="" href="../ch06-membership-cards/index.html">6. 会员卡密管理</a>
+<a class="" href="../ch07-membership-plans-payment/index.html">7. 会员套餐与收款账户</a>
+<a class="" href="../ch08-membership-records/index.html">8. 会员记录与用量容量</a>
+<a class="" href="../ch09-monitor-board/index.html">9. 实时监控看板</a>
+<a class="" href="../ch10-system-settings/index.html">10. 系统设置</a>
+<a class="" href="../ch11-rate-capacity-limits/index.html">11. 频率与容量限制</a>
+<a class="" href="../ch12-logs-share/index.html">12. 日志、共享与数据重置</a>
+<a class="active" href="../ch13-security-recommendations/index.html">13. 安全建议与常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第十三章：安全建议与常见问题</h1>
+    <div class="chapter-meta">管理员手册 · 第 13 章<span class="tag">必读</span></div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>本章不是某个具体菜单功能，而是结合系统当前的技术实现，汇总给管理员的一份“上线前 / 日常运维中应该做的安全检查清单”，建议作为固定的巡检项定期回顾。</div>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>立即修改默认管理员密码</h4>
+        <div class="op-detail">参照第一章「1.2 修改密码」，将默认密码修改为至少 12 位、包含大小写字母/数字/符号的强密码，并妥善保管，不要以明文形式发送在聊天工具、邮件正文等未加密渠道中。</div>
+        
+        <div class="danger-box"><span class="label">🛑 风险提示</span>如果当前仍在使用系统自带的默认管理员口令，请视为最高优先级事项立即处理。</div>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>系统首次部署时会用配置文件里的默认账号密码自动创建管理员账号，如果部署后未及时修改，任何知道这套系统惯用默认口令的人都可能尝试直接登录后台。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>关闭生产环境下不必要的调试入口</h4>
+        <div class="op-detail">请与开发/运维人员确认：正式环境下 API 文档展示、调试接收接口等非必需的调试类功能均已关闭，仅在需要临时排查问题时按需短暂开启，用完即关。</div>
+        
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>系统提供了 API 文档展示、调试接收接口等便于开发排查问题的功能，这些功能默认可能处于开启状态，在正式对外提供服务后，多暴露一个入口就多一分被扫描/试探的风险。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h4>定期检查账号与设备绑定关系</h4>
+        <div class="op-detail">结合用户管理、设备管理页面的搜索/筛选功能定期核查，发现异常及时禁用相关账号或解绑相关设备。</div>
+        
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>结合第三章和第四章，建议定期（如每月）巡检一次账号列表和设备绑定列表，重点关注长期未登录但仍为“已激活”状态的账号、以及归属异常（如同一设备短时间内被反复迁移）的绑定记录，及时发现被盗号或被恶意共享账号密码的迹象。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <h4>妥善保管支付渠道密钥</h4>
+        <div class="op-detail">建议为拥有支付渠道配置权限的管理员账号单独设置更高强度的密码，并尽量减少共用同一管理员账号的人数。</div>
+        
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>第七章配置的微信/支付宝商户私钥属于系统内最高敏感级别的信息之一，虽然存储时已加密，但维护这些信息的后台账号本身的安全性就变得格外重要——账号一旦被攻破，攻击者依然可以通过后台界面直接查看/修改支付渠道配置。</div>
+      </div>
+    </div><h2>13.1 常见问题</h2><div class="faq-item"><div class="q">Q：忘记了后台密码怎么办？</div><div class="a">A：在登录页使用“忘记密码”流程，通过绑定邮箱接收验证码重置；如果连绑定邮箱也无法访问，需要联系系统开发/运维人员在服务器数据库层面协助处理。</div></div><div class="faq-item"><div class="q">Q：为什么修改了套餐/卡类别价格，老订单的金额却没变？</div><div class="a">A：这是有意为之的设计：套餐/卡类别信息在订单产生时会被“定格”保存，后续调整不会影响已经完成的历史订单，保证账目可追溯、不被追溯性修改。</div></div><div class="faq-item"><div class="q">Q：能不能把“设备管理”里的解绑操作恢复？</div><div class="a">A：不能。解绑、永久删除、永久清空类操作均不提供撤销/回收站能力，执行前请务必再次确认。</div></div>
+    <div class="chapter-nav">
+      <div><a href="../ch12-logs-share/index.html">&larr; 上一章：日志、共享与数据重置</a></div>
+      <div><a href="../index.html">返回目录 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

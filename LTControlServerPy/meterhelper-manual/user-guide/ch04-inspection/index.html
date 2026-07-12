@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第四章：巡检 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">普通用户手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《普通用户手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-register-login/index.html">1. 注册与登录</a>
+<a class="" href="../ch02-device-connect-scan/index.html">2. 连接设备</a>
+<a class="" href="../ch03-realtime-monitor/index.html">3. 实时采集与监控</a>
+<a class="active" href="../ch04-inspection/index.html">4. 巡检</a>
+<a class="" href="../ch05-report-export/index.html">5. 报表查询</a>
+<a class="" href="../ch06-data-sync/index.html">6. 数据同步</a>
+<a class="" href="../ch07-membership-activation/index.html">7. 会员激活</a>
+<a class="" href="../ch08-monitor-board-app/index.html">8. APP端监控看板</a>
+<a class="" href="../ch09-profile-settings/index.html">9. 个人中心与设置</a>
+<a class="" href="../ch10-device-sharing/index.html">10. 设备共享</a>
+<a class="" href="../ch11-faq/index.html">11. 常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第四章：巡检</h1>
+    <div class="chapter-meta">普通用户手册 · 第 4 章<span class="tag">核心功能</span></div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>「巡检」面向“一个人带着设备，按预定路线依次测量多个既定点位”的场景（如厂区多点位定期巡检），与第三章“实时采集”最大的不同在于：巡检强调的是“任务化”——一次巡检有明确的起止、有一组预先规划好的测点，系统需要跟踪“这次任务测完了几个点、还剩几个点”。</div>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>新建巡检任务</h4>
+        <div class="op-detail">在 APP 首页进入“巡检”模块，点击“新建巡检”，填写基础信息。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：新建巡检基础信息页面<br>
+      <code>images/13-inspection-base-info.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>创建巡检时填写“巡检名称”“地点”“巡检人”等基础信息，这些字段和第三章简易采集相比明显更丰富，正是为了满足巡检场景下事后追溯“谁、在哪、测了什么”的合规/管理需求。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>选择测点</h4>
+        <div class="op-detail">点击“选择测点”，从测点列表中勾选本次巡检需要测量的点位。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：测点选择弹窗<br>
+      <code>images/14-inspection-point-select.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>巡检任务通常对应一组预先规划好的测点（例如“1号车间-3号阀门”“1号车间-4号阀门”…），选择测点后系统会按顺序引导你逐一完成测量，避免漏测或测量顺序混乱。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h4>逐点测量并记录</h4>
+        <div class="op-detail">按提示依次完成各测点的测量，每个测点测量完成后会自动保存该点位数据。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：巡检测点测量界面<br>
+      <code>images/15-inspection-point-widget.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>完成一个测点后，系统会自动提示进入下一个测点，实时展示“已测/总数”的进度，让你在多点位场景下清楚知道任务完成度，不需要自己拿纸笔记录“测到第几个了”。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <h4>添加水印（如适用）</h4>
+        <div class="op-detail">在巡检拍照环节按提示开启水印功能，查看水印帮助说明了解具体包含哪些信息。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：巡检拍照水印效果<br>
+      <code>images/16-inspection-watermark.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>部分巡检场景要求现场拍照留证，APP 支持给巡检照片添加包含时间、地点等信息的水印，这是为了防止事后有人用非现场拍摄的照片冒充巡检凭证，提升巡检记录的可信度。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">5</div>
+      <div class="step-body">
+        <h4>完成并提交巡检</h4>
+        <div class="op-detail">确认所有测点已完成，点击“完成巡检”提交本次任务。</div>
+        
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>全部测点完成后点击“完成巡检”，任务状态会标记为已完成，数据进入本地“巡检记录”，后续可在第六章「数据同步」中上传到云端，供管理员在后台“巡检记录”页面查看（见管理员手册第五章）。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div><a href="../ch03-realtime-monitor/index.html">&larr; 上一章：实时采集与监控</a></div>
+      <div><a href="../ch05-report-export/index.html">下一章：报表查询 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

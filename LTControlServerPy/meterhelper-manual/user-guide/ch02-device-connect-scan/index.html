@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第二章：连接设备（扫描） - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">普通用户手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《普通用户手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-register-login/index.html">1. 注册与登录</a>
+<a class="active" href="../ch02-device-connect-scan/index.html">2. 连接设备</a>
+<a class="" href="../ch03-realtime-monitor/index.html">3. 实时采集与监控</a>
+<a class="" href="../ch04-inspection/index.html">4. 巡检</a>
+<a class="" href="../ch05-report-export/index.html">5. 报表查询</a>
+<a class="" href="../ch06-data-sync/index.html">6. 数据同步</a>
+<a class="" href="../ch07-membership-activation/index.html">7. 会员激活</a>
+<a class="" href="../ch08-monitor-board-app/index.html">8. APP端监控看板</a>
+<a class="" href="../ch09-profile-settings/index.html">9. 个人中心与设置</a>
+<a class="" href="../ch10-device-sharing/index.html">10. 设备共享</a>
+<a class="" href="../ch11-faq/index.html">11. 常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第二章：连接设备（扫描）</h1>
+    <div class="chapter-meta">普通用户手册 · 第 2 章</div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>在采集/巡检数据之前，首先需要让 APP 和硬件测量设备建立连接。系统支持多种连接方式，覆盖了从“随身携带的蓝牙测量仪”到“固定安装、通过网络上报的远程设备”等不同硬件形态，理解各连接方式的差异有助于你根据实际使用的硬件选择正确的连接入口。</div><h2>2.1 连接方式总览</h2><table class="compare"><thead><tr><th>连接方式</th><th>适用场景</th><th>特点</th></tr></thead><tbody><tr><td>蓝牙连接</td><td>随身携带的手持测量设备，与手机通过蓝牙配对</td><td>APP 主动扫描附近蓝牙设备，需要设备处于可被发现状态</td></tr><tr><td>串口 / USB 连接</td><td>通过数据线与手机/平板/电脑直接连接的设备</td><td>适合 Windows 端或支持 USB-OTG 的设备</td></tr><tr><td>网络连接</td><td>已接入 WiFi/局域网，通过 IP 地址通信的设备</td><td>适合固定安装、不便随身携带的设备</td></tr><tr><td>模拟设备</td><td>没有实体硬件时用于演示、培训或功能测试</td><td>由 APP 内部生成模拟数据，不对应真实测量值，仅用于熟悉操作流程</td></tr></tbody></table><h2>2.2 扫描并连接蓝牙设备</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>进入扫描页面</h4>
+        <div class="op-detail">在 APP 首页点击“扫描/连接设备”，选择“蓝牙”标签页。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：蓝牙扫描列表<br>
+      <code>images/06-scan-bluetooth.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>扫描页面会实时列出附近可发现的蓝牙设备，并支持按设备类型/名称过滤，避免在设备较多的环境下（例如展会、多台同型号设备并排摆放的场景）难以分辨目标设备。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>选择目标设备并连接</h4>
+        <div class="op-detail">点击目标设备名称，等待连接建立成功的提示。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：蓝牙设备连接成功状态<br>
+      <code>images/07-scan-bluetooth-connected.png</code>
+    </div>
+        <div class="warn-box"><span class="label">⚠️ 注意</span>如果长时间搜索不到设备，请确认设备电源已开启、手机蓝牙权限已授权，并让手机靠近设备。</div>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>点击列表中的目标设备发起连接请求；连接成功后设备状态会从“未连接”变为“已连接”，此时才能进行下一步的实时采集或巡检操作。</div>
+      </div>
+    </div><h2>2.3 设备台账（已绑定设备管理）</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>查看设备台账</h4>
+        <div class="op-detail">在 APP 中进入“设备”页面查看设备台账列表。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：设备台账列表<br>
+      <code>images/08-device-registry.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>“设备台账”保存的是你名下所有已经绑定过的设备记录（对应后台的“设备管理”），即便设备当前不在身边、蓝牙未连接，也能在这里看到设备的历史归属信息，方便管理多台设备。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>理解设备绑定与连接的区别</h4>
+        <div class="op-detail">首次使用新设备时按 APP 内提示完成“连接 → 绑定”流程。</div>
+        
+        <table class="compare"><thead><tr><th>操作</th><th>作用范围</th><th>有效期</th></tr></thead><tbody><tr><td>连接</td><td>本次使用会话内的通信链路</td><td>断开连接/关闭 APP 后失效，下次使用需重新连接</td></tr><tr><td>绑定</td><td>设备与账号在服务器上的归属关系</td><td>长期有效，除非管理员/用户主动解绑</td></tr></tbody></table>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>“连接”是指手机和设备之间建立的临时通信链路（关闭 APP 或设备断电后即断开），“绑定”是指该设备的数据归属权已经在服务器上记录为属于你的账号（长期有效，与是否连接无关）。首次使用某台新设备时，通常需要先连接，再完成绑定，之后才能上传数据到云端。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div><a href="../ch01-register-login/index.html">&larr; 上一章：注册与登录</a></div>
+      <div><a href="../ch03-realtime-monitor/index.html">下一章：实时采集与监控 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

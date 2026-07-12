@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第七章：会员激活 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">普通用户手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《普通用户手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-register-login/index.html">1. 注册与登录</a>
+<a class="" href="../ch02-device-connect-scan/index.html">2. 连接设备</a>
+<a class="" href="../ch03-realtime-monitor/index.html">3. 实时采集与监控</a>
+<a class="" href="../ch04-inspection/index.html">4. 巡检</a>
+<a class="" href="../ch05-report-export/index.html">5. 报表查询</a>
+<a class="" href="../ch06-data-sync/index.html">6. 数据同步</a>
+<a class="active" href="../ch07-membership-activation/index.html">7. 会员激活</a>
+<a class="" href="../ch08-monitor-board-app/index.html">8. APP端监控看板</a>
+<a class="" href="../ch09-profile-settings/index.html">9. 个人中心与设置</a>
+<a class="" href="../ch10-device-sharing/index.html">10. 设备共享</a>
+<a class="" href="../ch11-faq/index.html">11. 常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第七章：会员激活</h1>
+    <div class="chapter-meta">普通用户手册 · 第 7 章</div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>系统的部分能力（如更多设备额度、更大数据容量）需要开通会员后才能使用。APP 内提供了两种开通方式：使用管理员/经销商提供的“激活码（卡密）”，或者直接在 APP 内在线支付购买套餐，两种方式最终效果相同，只是流程和适用人群不同。</div>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>查看当前会员状态</h4>
+        <div class="op-detail">进入“个人中心”→“会员/激活”页面，查看当前会员状态与到期时间。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：会员状态页面<br>
+      <code>images/23-membership-status.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>在个人中心可以看到当前设备的会员到期时间，这是判断“我还能不能正常使用”的最直接依据，临近到期时 APP 通常也会有到期提醒，避免因为忘记续费导致数据同步/采集功能突然受限。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>使用激活码开通</h4>
+        <div class="op-detail">在“激活码”输入框粘贴或手动输入激活码，点击“激活”。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：输入激活码页面<br>
+      <code>images/24-activate-with-code.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>如果你是从经销商/管理员那里获得了一张激活码（卡密），可以直接在这里输入并立即生效，不需要走支付流程，适合线下购买、企业统一采购分发激活码的场景。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h4>在线支付开通</h4>
+        <div class="op-detail">在“会员套餐”页面选择套餐，点击“立即购买”，按提示完成微信/支付宝支付。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：在线支付套餐选择与支付页面<br>
+      <code>images/25-activation-payment.png</code>
+    </div>
+        <table class="compare"><thead><tr><th>开通方式</th><th>适用场景</th><th>到账速度</th><th>是否需要网络支付环境</th></tr></thead><tbody><tr><td>激活码（卡密）</td><td>线下购买、企业批量采购、活动赠送</td><td>输入后立即生效</td><td>不需要，仅需网络提交激活请求</td></tr><tr><td>在线支付</td><td>个人用户自助续费/购买</td><td>支付成功后自动开通（通常几秒内）</td><td>需要，依赖微信/支付宝支付环境</td></tr></tbody></table>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>如果没有现成的激活码，可以直接在 APP 内选择一个会员套餐，通过微信/支付宝在线支付，支付成功后系统会在几秒内自动为设备开通对应时长的会员，无需等待人工审核。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div><a href="../ch06-data-sync/index.html">&larr; 上一章：数据同步</a></div>
+      <div><a href="../ch08-monitor-board-app/index.html">下一章：APP端监控看板 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

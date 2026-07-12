@@ -10,6 +10,7 @@ import 'package:solutionltcontrol/presentation/sync/data_sync_page.dart';
 import '../../error_app.dart';
 import 'feature_enable_settings_page.dart';
 import 'desktop_layout_settings_page.dart';
+import 'user_manual_page.dart';
 import 'widgets/account_security_page.dart';
 import 'widgets/setting_section_current_theme_dialog.dart';
 import 'widgets/upgrade_language_page.dart';
@@ -664,7 +665,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  /// 构建"其他"部分的UI，包含"关于"和"退出登录"。
+  /// 构建"其他"部分的UI，包含"用户手册"和"退出登录"。
   Widget _buildOtherSection(
       UserProvider userProvider,
       DownloadLanguageProvider languageProvider,
@@ -684,10 +685,10 @@ class _ProfilePageState extends State<ProfilePage> {
           const Divider(),
           */
           ListTile(
-            leading: const Icon(Icons.info),
-            title: Text(languageProvider.translate('about')),
+            leading: const Icon(Icons.menu_book_outlined),
+            title: Text(languageProvider.translate('user_manual')),
             trailing: const Icon(Icons.arrow_forward_ios),
-            onTap: () => _showAboutDialog(languageProvider),
+            onTap: () => UserManualPage.open(context),
           ),
           /*
           //20260526: 999999999999999
@@ -782,28 +783,6 @@ class _ProfilePageState extends State<ProfilePage> {
             }
           },
         ),
-      ),
-    );
-  }
-
-  /// 显示“关于”对话框。
-  void _showAboutDialog(DownloadLanguageProvider languageProvider) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(languageProvider.translate('about')),
-        content: Text(
-          '${languageProvider.translate('app_name')}\n\n'
-          //version 1.1.0.  vvvvvvvvvvvvvvvvvv
-          'version:1.1.0\n'
-          '${languageProvider.translate('features_desc')}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(languageProvider.translate('common.confirm')),
-          ),
-        ],
       ),
     );
   }

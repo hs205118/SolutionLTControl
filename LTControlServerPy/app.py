@@ -49,9 +49,11 @@ def create_app(test_config=None):
     from api import register_api_blueprints
     from admin import register_admin_blueprint
     from welcome import welcome_bp
+    from help_manual import register_help_blueprint
     register_api_blueprints(app)
     register_admin_blueprint(app)
     app.register_blueprint(welcome_bp)
+    register_help_blueprint(app)
 
     from i18n import resolve_language, ui_message
 

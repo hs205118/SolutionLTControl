@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第九章：个人中心与设置 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">普通用户手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《普通用户手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-register-login/index.html">1. 注册与登录</a>
+<a class="" href="../ch02-device-connect-scan/index.html">2. 连接设备</a>
+<a class="" href="../ch03-realtime-monitor/index.html">3. 实时采集与监控</a>
+<a class="" href="../ch04-inspection/index.html">4. 巡检</a>
+<a class="" href="../ch05-report-export/index.html">5. 报表查询</a>
+<a class="" href="../ch06-data-sync/index.html">6. 数据同步</a>
+<a class="" href="../ch07-membership-activation/index.html">7. 会员激活</a>
+<a class="" href="../ch08-monitor-board-app/index.html">8. APP端监控看板</a>
+<a class="active" href="../ch09-profile-settings/index.html">9. 个人中心与设置</a>
+<a class="" href="../ch10-device-sharing/index.html">10. 设备共享</a>
+<a class="" href="../ch11-faq/index.html">11. 常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第九章：个人中心与设置</h1>
+    <div class="chapter-meta">普通用户手册 · 第 9 章</div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>「个人中心」汇总了与账号强相关、但又不属于具体业务操作的各类设置，按“账号安全 / 报警 / 忽略规则 / 界面偏好 / 语言与升级”分组，方便你按需查找。</div><h2>9.1 账号安全</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>修改密码</h4>
+        <div class="op-detail">进入“个人中心”→“账号安全”，输入旧密码和新密码后保存。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：账号安全-修改密码页面<br>
+      <code>images/28-account-security.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>与后台管理员一样，修改密码需要先输入旧密码验证身份，防止手机被他人短暂拿到时被恶意改密码锁死原主人。</div>
+      </div>
+    </div><h2>9.2 报警设置</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>设置报警阈值</h4>
+        <div class="op-detail">进入“个人中心”→“报警设置”，按设备/参数设置阈值。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：报警设置页面<br>
+      <code>images/29-alarm-settings.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>报警设置允许你为测量数值设定上下限，一旦实时采集/监控中的数值超出范围，APP 会主动提示，避免需要一直盯着屏幕看数字才能发现异常，尤其适合长时间监测的场景。</div>
+      </div>
+    </div><h2>9.3 忽略设置</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>设置忽略规则</h4>
+        <div class="op-detail">进入“个人中心”→“忽略设置”，按需配置忽略规则。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：忽略设置页面<br>
+      <code>images/30-ignore-settings.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>忽略设置用于过滤掉不希望被记录/提醒的特定情况（例如设备刚上电时的不稳定读数），避免这些“噪声”数据干扰正常的记录和报警判断。</div>
+      </div>
+    </div><h2>9.4 界面主题与语言</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>切换主题</h4>
+        <div class="op-detail">进入“个人中心”→“当前主题”，选择喜欢的主题风格。</div>
+        
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>支持切换深色/浅色等界面主题，纯粹的显示偏好设置，不影响任何数据逻辑。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>升级语言包</h4>
+        <div class="op-detail">进入“个人中心”→“语言升级”，点击检查更新。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：语言升级页面<br>
+      <code>images/31-upgrade-language.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>对应管理员后台「语言管理」章节：当后台发布了新的语言文件后，APP 端可以在这里主动检查并下载更新，不需要重新安装 APP 就能获得最新的界面翻译。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h4>升级配置</h4>
+        <div class="op-detail">进入“个人中心”→“升级配置”，点击检查更新。</div>
+        
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>类似语言包，APP 内部分业务配置（如测点模板、单位换算规则等）也支持从服务器端拉取更新，无需每次都通过应用商店发布新版本才能调整这些配置，缩短了配置生效的周期。</div>
+      </div>
+    </div><h2>9.5 URL 设置（高级）</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>了解服务器地址配置</h4>
+        <div class="op-detail">如非技术支持人员指导，不建议自行修改此设置。</div>
+        
+        <div class="warn-box"><span class="label">⚠️ 注意</span>误改服务器地址可能导致 APP 无法登录或数据同步失败，如需修改请先确认新地址的正确性。</div>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>该设置决定了 APP 连接的是哪一个后端服务器地址，正常情况下无需改动；该入口主要面向企业私有化部署或测试环境场景，普通用户一般使用出厂默认地址即可。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div><a href="../ch08-monitor-board-app/index.html">&larr; 上一章：APP端监控看板</a></div>
+      <div><a href="../ch10-device-sharing/index.html">下一章：设备共享 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

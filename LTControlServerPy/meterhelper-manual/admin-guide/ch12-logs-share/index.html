@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第十二章：错误日志、共享邀请与数据重置 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">管理员手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《管理员手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-login-security/index.html">1. 登录与账号安全</a>
+<a class="" href="../ch02-dashboard-overview/index.html">2. 首页概览</a>
+<a class="" href="../ch03-user-management/index.html">3. 用户管理</a>
+<a class="" href="../ch04-device-management/index.html">4. 设备管理与绑定</a>
+<a class="" href="../ch05-data-records/index.html">5. 采集/巡检记录</a>
+<a class="" href="../ch06-membership-cards/index.html">6. 会员卡密管理</a>
+<a class="" href="../ch07-membership-plans-payment/index.html">7. 会员套餐与收款账户</a>
+<a class="" href="../ch08-membership-records/index.html">8. 会员记录与用量容量</a>
+<a class="" href="../ch09-monitor-board/index.html">9. 实时监控看板</a>
+<a class="" href="../ch10-system-settings/index.html">10. 系统设置</a>
+<a class="" href="../ch11-rate-capacity-limits/index.html">11. 频率与容量限制</a>
+<a class="active" href="../ch12-logs-share/index.html">12. 日志、共享与数据重置</a>
+<a class="" href="../ch13-security-recommendations/index.html">13. 安全建议与常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第十二章：错误日志、共享邀请与数据重置</h1>
+    <div class="chapter-meta">管理员手册 · 第 12 章<span class="tag">含高危操作</span></div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>本章覆盖三个偏运维性质的功能：错误日志（问题排查）、共享邀请（设备的多人协作授权）、数据重置（危险的全量清空操作），它们的共同点是使用频率不高，但一旦需要用到，往往是在处理紧急问题，因此格外强调“操作前先看清楚提示文字”。</div><h2>12.1 错误日志</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>查看客户端上报的错误日志</h4>
+        <div class="op-detail">点击左侧菜单「错误日志」，可按“已处理/未处理”筛选，点击具体记录下载日志文件查看。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：错误日志列表<br>
+      <code>images/35-error-logs.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>手机 APP 在遇到异常崩溃或严重错误时，会把日志文件上传到服务器（对应 <code class='inline'>/api/errorLog/upload</code> 接口），方便开发/运维人员在用户无法准确描述问题现象时，直接拿到第一手日志定位问题根因。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>标记为已处理</h4>
+        <div class="op-detail">在日志详情中填写处理备注，点击“确认”标记为已处理。</div>
+        
+        <div class="warn-box"><span class="label">⚠️ 注意</span>该错误日志上传接口目前<b>未做登录鉴权校验</b>，属于后端待加固项（详见配套的《代码问题分析报告》），建议开发团队尽快补充身份校验与文件名安全过滤，避免被用于恶意批量上传。</div>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>处理完一条错误日志后，填写“处理备注”并点击“标记为已处理”，可以避免同一个问题被反复排查，也便于团队内部交接时快速了解“这个问题之前谁看过、结论是什么”。</div>
+      </div>
+    </div><h2>12.2 共享邀请</h2><div class="purpose-box"><span class="label">📌 本章目的</span>很多计量/巡检设备存在“一台设备多人共用”的场景（例如班组共用一台设备），「共享邀请」允许设备的所有者邀请其他账号共同查看/使用该设备数据，而不需要把设备直接过户给别人（过户对应的是第四章的“迁移设备”）。</div>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>查看邀请记录</h4>
+        <div class="op-detail">点击左侧菜单「共享邀请」查看全部邀请记录。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：共享邀请列表<br>
+      <code>images/36-share-invitations.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>列表展示分享人、设备名称、硬件 ID、邀请时间及状态（待处理 / 已接受 / 已拒绝），管理员在此主要承担监督和排障作用，例如用户反馈“邀请一直没收到”时协助核实邀请记录是否存在。</div>
+      </div>
+    </div><h2>12.3 数据重置（高危操作）</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>了解该功能的用途</h4>
+        <div class="op-detail">非必要不要进入此页面操作；确需执行前请务必先完成数据导出备份（见第五章）。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：数据重置确认页面<br>
+      <code>images/37-data-reset.png</code>
+    </div>
+        <div class="danger-box"><span class="label">🛑 极高风险</span>该操作会清空系统数据，属于不可逆的破坏性操作，仅建议在完全理解后果、且已充分备份的前提下由核心管理员执行。</div>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>「数据重置」提供的是“立即重置所有数据”的能力，通常只在测试环境初始化、或客户明确要求彻底清空重来的极端场景下使用。操作前页面会要求再次确认“管理员账号和密码”，这是在前面已经登录的基础上增加的第二重身份确认，专门针对影响范围最大、最不可逆的操作。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div><a href="../ch11-rate-capacity-limits/index.html">&larr; 上一章：频率与容量限制</a></div>
+      <div><a href="../ch13-security-recommendations/index.html">下一章：安全建议与常见问题 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

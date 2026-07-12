@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第九章：实时监控看板 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">管理员手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《管理员手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-login-security/index.html">1. 登录与账号安全</a>
+<a class="" href="../ch02-dashboard-overview/index.html">2. 首页概览</a>
+<a class="" href="../ch03-user-management/index.html">3. 用户管理</a>
+<a class="" href="../ch04-device-management/index.html">4. 设备管理与绑定</a>
+<a class="" href="../ch05-data-records/index.html">5. 采集/巡检记录</a>
+<a class="" href="../ch06-membership-cards/index.html">6. 会员卡密管理</a>
+<a class="" href="../ch07-membership-plans-payment/index.html">7. 会员套餐与收款账户</a>
+<a class="" href="../ch08-membership-records/index.html">8. 会员记录与用量容量</a>
+<a class="active" href="../ch09-monitor-board/index.html">9. 实时监控看板</a>
+<a class="" href="../ch10-system-settings/index.html">10. 系统设置</a>
+<a class="" href="../ch11-rate-capacity-limits/index.html">11. 频率与容量限制</a>
+<a class="" href="../ch12-logs-share/index.html">12. 日志、共享与数据重置</a>
+<a class="" href="../ch13-security-recommendations/index.html">13. 安全建议与常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第九章：实时监控看板</h1>
+    <div class="chapter-meta">管理员手册 · 第 9 章</div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>「监控看板」把设备实时上报的数据（无论是 APP 直连上传，还是硬件通过 TCP 中转上报）汇聚成一个可视化的实时页面，让管理员/运营人员不需要登录每个用户的 APP，就能远程查看某台设备当前的测量状态，是巡检、售后远程支持场景的核心工具。</div>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>进入监控看板</h4>
+        <div class="op-detail">点击左侧菜单「监控看板」进入看板页面。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：监控看板整体界面<br>
+      <code>images/26-monitor-board.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>监控看板数据存在两层缓存：一层是“实时缓存”（默认保留最近 5000 个数据包、最长 24 小时），另一层是“快照缓存”（默认 3 秒刷新一次），这样设计是为了在“数据实时性”和“数据库压力”之间取得平衡——看板不需要每次刷新都直接查数据库，减少高频访问对主库的压力。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>选择设备查看实时数据</h4>
+        <div class="op-detail">在设备列表中选择目标设备，右侧会展示该设备最近的测量数值、时间序列等信息。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：设备数据卡片/曲线<br>
+      <code>images/27-monitor-device-card.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>看板会区分数据来源展示（本地连接 / 服务器原生上报 / 服务器网页端上报等标签页），这是因为不同来源的数据在“新鲜度”和“可信度”上不完全一样：中转上报的数据只要设备在线就会持续更新，而 APP 端上传的数据依赖用户主动打开 APP 并处于采集状态。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h4>理解“正在运行”的判断依据</h4>
+        <div class="op-detail">如果某设备明明在上报数据，但看板长时间没有更新，可提示用户在 APP 端确认对应的采集任务是否处于“运行中”状态。</div>
+        
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>服务器只有在确认对应设备存在“正在运行的采集任务（Session）”时，才会把中转上报的数据推送到看板，这是为了避免设备待机时产生的无效数据也被当成“正在测量”展示出来，干扰管理员判断。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div><a href="../ch08-membership-records/index.html">&larr; 上一章：会员记录与用量容量</a></div>
+      <div><a href="../ch10-system-settings/index.html">下一章：系统设置 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

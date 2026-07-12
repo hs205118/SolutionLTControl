@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第五章：报表查询 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">普通用户手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《普通用户手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-register-login/index.html">1. 注册与登录</a>
+<a class="" href="../ch02-device-connect-scan/index.html">2. 连接设备</a>
+<a class="" href="../ch03-realtime-monitor/index.html">3. 实时采集与监控</a>
+<a class="" href="../ch04-inspection/index.html">4. 巡检</a>
+<a class="active" href="../ch05-report-export/index.html">5. 报表查询</a>
+<a class="" href="../ch06-data-sync/index.html">6. 数据同步</a>
+<a class="" href="../ch07-membership-activation/index.html">7. 会员激活</a>
+<a class="" href="../ch08-monitor-board-app/index.html">8. APP端监控看板</a>
+<a class="" href="../ch09-profile-settings/index.html">9. 个人中心与设置</a>
+<a class="" href="../ch10-device-sharing/index.html">10. 设备共享</a>
+<a class="" href="../ch11-faq/index.html">11. 常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第五章：报表查询</h1>
+    <div class="chapter-meta">普通用户手册 · 第 5 章</div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>「报表」是对已保存数据（采集记录、巡检记录、原始数据记录、监控看板历史）的统一查询入口，让你不需要重新回到采集/巡检的操作流程，也能随时回看历史数据、核对某一次测量结果。</div>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>选择数据类型</h4>
+        <div class="op-detail">进入“报表”页面，选择需要查看的数据类型标签页。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：报表页面数据类型切换<br>
+      <code>images/17-report-tabs.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>报表按数据来源分了几个子模块（采集记录、巡检记录、原始数据记录、监控看板历史），拆分的原因是每种数据的字段结构差异较大（例如巡检记录有“测点”维度，采集记录没有），统一放在一个列表里反而不便于查看。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>按条件查询</h4>
+        <div class="op-detail">设置查询条件后点击“查询”，列表会刷新为符合条件的记录。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：报表查询条件与结果列表<br>
+      <code>images/18-report-query.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>支持按时间范围、材料名称/巡检名称等条件筛选，用于快速定位某一段时间或某个对象的历史数据，避免在数据量较大时逐条翻找。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h4>查看详情</h4>
+        <div class="op-detail">点击列表中的目标记录，进入详情页查看完整信息。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：记录详情页<br>
+      <code>images/19-report-detail.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>点击某条记录可以查看该次测量/巡检的完整详情（包括当时记录的全部字段、如有照片也会展示），详情页是排查“这条数据具体是怎么测出来的”问题时最重要的信息来源。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div><a href="../ch04-inspection/index.html">&larr; 上一章：巡检</a></div>
+      <div><a href="../ch06-data-sync/index.html">下一章：数据同步 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第一章：登录与账号安全 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">管理员手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《管理员手册》目录</a>
+    <nav>
+      <a class="active" href="../ch01-login-security/index.html">1. 登录与账号安全</a>
+<a class="" href="../ch02-dashboard-overview/index.html">2. 首页概览</a>
+<a class="" href="../ch03-user-management/index.html">3. 用户管理</a>
+<a class="" href="../ch04-device-management/index.html">4. 设备管理与绑定</a>
+<a class="" href="../ch05-data-records/index.html">5. 采集/巡检记录</a>
+<a class="" href="../ch06-membership-cards/index.html">6. 会员卡密管理</a>
+<a class="" href="../ch07-membership-plans-payment/index.html">7. 会员套餐与收款账户</a>
+<a class="" href="../ch08-membership-records/index.html">8. 会员记录与用量容量</a>
+<a class="" href="../ch09-monitor-board/index.html">9. 实时监控看板</a>
+<a class="" href="../ch10-system-settings/index.html">10. 系统设置</a>
+<a class="" href="../ch11-rate-capacity-limits/index.html">11. 频率与容量限制</a>
+<a class="" href="../ch12-logs-share/index.html">12. 日志、共享与数据重置</a>
+<a class="" href="../ch13-security-recommendations/index.html">13. 安全建议与常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第一章：登录与账号安全</h1>
+    <div class="chapter-meta">管理员手册 · 第 1 章<span class="tag">必读</span></div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>后台管理系统掌握着全部用户数据、设备绑定关系和支付渠道密钥，登录安全是所有其它章节的前提。本章介绍如何登录、如何修改初始密码、以及登录相关的安全注意事项。</div><h2>1.1 登录后台</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>打开登录页面</h4>
+        <div class="op-detail">在浏览器地址栏输入 <code class='inline'>https://meterhelper.cn/login</code> 并回车，进入后台登录页。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：登录页整体截图（用户名/密码输入框、登录按钮）<br>
+      <code>images/01-login-page.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>登录页固定路径 <code class='inline'>/login</code>，与手机 APP 使用的登录接口（<code class='inline'>/api/auth/login</code>）在后端是两套独立入口，但校验的是同一张用户表，因此同一账号密码在网页后台和手机 APP 上是通用的；区别在于网页登录成功后使用浏览器 Cookie 会话（Session），APP 登录成功后使用的是 Token（有效期由服务器配置，默认 60 分钟，到期后 APP 会静默换取新 Token）。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>输入账号密码并登录</h4>
+        <div class="op-detail">在“登录账号”栏输入初始管理员账号 <code class='inline'>admin</code>，在“密码”栏输入初始密码，点击“登 录”按钮。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：填写好账号密码、鼠标悬停在登录按钮上的状态<br>
+      <code>images/02-login-filled.png</code>
+    </div>
+        <div class="danger-box"><span class="label">🛑 重要安全提醒</span>系统当前使用的是安装时自动创建的默认管理员账号（<code class='inline'>admin</code>），初始密码是系统自带的默认弱口令。<b>请在完成首次登录后立即前往「1.2 修改密码」将密码改为高强度密码</b>，并避免将账号密码明文保存在聊天记录、文档等未加密的地方。</div>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>系统同时支持“用户名”和“邮箱”两种方式登录（输入框标注为“用户名 / 邮箱”），系统会自动判断输入内容里是否包含“@”来决定按哪种方式查找账号，这样管理员和普通用户都不需要记住自己是用哪种方式注册的。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h4>登录失败时的提示</h4>
+        <div class="op-detail">根据页面提示的错误原因核对账号或密码后重试。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：密码错误时的红色提示条<br>
+      <code>images/03-login-error.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>系统会分别提示“用户不存在”“用户已被禁用”“密码错误”等不同原因，方便管理员自查，但这也意味着系统目前<b>没有对连续登录失败次数做限制</b>（不会因为多次输错密码而暂时锁定账号）。在没有升级这部分能力之前，建议管理员密码设置得足够复杂（建议 12 位以上，包含大小写字母、数字、符号），降低被暴力猜测的风险。</div>
+      </div>
+    </div><h2>1.2 修改密码</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>进入修改密码页面</h4>
+        <div class="op-detail">登录后台后，在页面右上角（或个人菜单）找到“修改密码”入口并点击进入。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：修改密码入口位置（通常在顶部导航右侧头像/用户名菜单）<br>
+      <code>images/04-change-pwd-entry.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>把“修改密码”单独作为一个独立页面（而不是和其它资料混在一个“个人设置”页里），是为了让这个高敏感操作有更清晰、更不容易被误触的入口。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>输入旧密码与新密码</h4>
+        <div class="op-detail">依次填写“当前密码”“新密码”“确认新密码”，确认无误后提交。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：修改密码表单<br>
+      <code>images/05-change-pwd-form.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>要求输入旧密码而不是直接改密码，是为了防止管理员离开电脑忘记锁屏时，被他人直接坐在电脑前把密码改掉、从而把真正的管理员“挤出”系统。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h4>密码存储方式说明（供理解，非操作步骤）</h4>
+        <div class="op-detail">无需手动操作，了解即可。</div>
+        
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>系统使用带盐值的 <code class='inline'>PBKDF2-SHA256</code> 算法存储密码摘要，管理员或任何人都无法从数据库反查出明文密码；如果某个账号是很早期创建、且此后一直未登录过的老账号，其密码在数据库里可能仍是升级前的旧格式，系统会在该账号<b>下一次成功登录时自动无感升级</b>为新格式，不需要额外操作。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div></div>
+      <div><a href="../ch02-dashboard-overview/index.html">下一章：首页概览 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

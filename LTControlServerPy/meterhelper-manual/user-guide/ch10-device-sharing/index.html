@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第十章：设备共享 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">普通用户手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《普通用户手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-register-login/index.html">1. 注册与登录</a>
+<a class="" href="../ch02-device-connect-scan/index.html">2. 连接设备</a>
+<a class="" href="../ch03-realtime-monitor/index.html">3. 实时采集与监控</a>
+<a class="" href="../ch04-inspection/index.html">4. 巡检</a>
+<a class="" href="../ch05-report-export/index.html">5. 报表查询</a>
+<a class="" href="../ch06-data-sync/index.html">6. 数据同步</a>
+<a class="" href="../ch07-membership-activation/index.html">7. 会员激活</a>
+<a class="" href="../ch08-monitor-board-app/index.html">8. APP端监控看板</a>
+<a class="" href="../ch09-profile-settings/index.html">9. 个人中心与设置</a>
+<a class="active" href="../ch10-device-sharing/index.html">10. 设备共享</a>
+<a class="" href="../ch11-faq/index.html">11. 常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第十章：设备共享</h1>
+    <div class="chapter-meta">普通用户手册 · 第 10 章</div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>「设备共享」让设备所有者可以邀请其他账号共同使用/查看同一台设备的数据，而不需要把设备的归属权转让出去，适合班组共用设备、上下级协作查看数据等场景。这与第二章的“绑定”是完全不同的机制：绑定是归属关系，共享是在保留归属权前提下的“授权访问”。</div>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>发起共享邀请</h4>
+        <div class="op-detail">在“设备”页面选择目标设备，点击“共享”，输入被邀请人账号后发送邀请。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：发起共享邀请页面<br>
+      <code>images/32-share-invite-send.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>设备所有者在设备台账中选择目标设备，发起共享邀请并指定被邀请人的账号，这一步只是“发出邀请”，需要对方确认接受后才会真正生效，避免被单方面强行共享。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>接受 / 拒绝共享邀请</h4>
+        <div class="op-detail">进入“个人中心”→“共享邀请”，对收到的邀请点击“接受”或“拒绝”。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：共享邀请处理页面<br>
+      <code>images/33-share-invite-respond.png</code>
+    </div>
+        <table class="compare"><thead><tr><th>角色</th><th>能看到的入口</th><th>对设备的权限</th></tr></thead><tbody><tr><td>发起人（原所有者）</td><td>“发起共享”入口</td><td>保留完整归属权，可随时撤销共享</td></tr><tr><td>被邀请人</td><td>“共享邀请”待处理列表</td><td>接受后可查看/使用该设备数据，但不改变设备原归属</td></tr></tbody></table>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>被邀请人会在自己的账号内收到待处理邀请，可以选择接受（该设备数据将出现在自己的设备列表中，但归属权仍在原所有者名下）或拒绝，整个过程双方都有明确的知情和确认环节。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div><a href="../ch09-profile-settings/index.html">&larr; 上一章：个人中心与设置</a></div>
+      <div><a href="../ch11-faq/index.html">下一章：常见问题 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

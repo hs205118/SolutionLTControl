@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第三章：实时采集与监控 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">普通用户手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《普通用户手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-register-login/index.html">1. 注册与登录</a>
+<a class="" href="../ch02-device-connect-scan/index.html">2. 连接设备</a>
+<a class="active" href="../ch03-realtime-monitor/index.html">3. 实时采集与监控</a>
+<a class="" href="../ch04-inspection/index.html">4. 巡检</a>
+<a class="" href="../ch05-report-export/index.html">5. 报表查询</a>
+<a class="" href="../ch06-data-sync/index.html">6. 数据同步</a>
+<a class="" href="../ch07-membership-activation/index.html">7. 会员激活</a>
+<a class="" href="../ch08-monitor-board-app/index.html">8. APP端监控看板</a>
+<a class="" href="../ch09-profile-settings/index.html">9. 个人中心与设置</a>
+<a class="" href="../ch10-device-sharing/index.html">10. 设备共享</a>
+<a class="" href="../ch11-faq/index.html">11. 常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第三章：实时采集与监控</h1>
+    <div class="chapter-meta">普通用户手册 · 第 3 章<span class="tag">核心功能</span></div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>「实时采集」是 APP 最核心的功能：设备连接成功后，测量数据会实时显示在屏幕上，并可选择保存为一条“采集记录”留档。系统区分了“简易采集”和“原始数据监控”两种模式，分别面向不同深度的使用需求。</div><h2>3.1 简易采集</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>开始采集</h4>
+        <div class="op-detail">设备连接成功后，进入“设备监控”页面，点击“开始采集”。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：简易采集界面<br>
+      <code>images/09-lite-collection.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>简易采集面向日常使用场景，界面只展示经过换算的最终读数（如“当前值 12.34 mm”），屏蔽掉设备通信协议层面的原始字节等技术细节，降低普通用户的理解门槛。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>填写材料名称并保存</h4>
+        <div class="op-detail">采集完成后填写材料名称，点击“保存”，该条记录会出现在本地“采集记录”中。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：保存采集记录<br>
+      <code>images/10-lite-collection-save.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>为一次采集填写“材料名称”，是为了在后续查看报表（第五章）时能够按材料快速筛选、区分不同批次/对象的测量数据，而不是只能看到一堆没有上下文的数字。</div>
+      </div>
+    </div><h2>3.2 原始数据监控</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>进入原始数据监控</h4>
+        <div class="op-detail">在设备监控页面切换到“原始数据”标签页。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：原始数据监控界面（表格/曲线）<br>
+      <code>images/11-raw-data-monitor.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>该模式面向需要查看设备原始通信报文/多组测量参数（如原始码值、单位代码、小数位数等）的进阶用户，例如设备调试人员排查“为什么读数不对”时需要看到换算前的原始数据。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>查看图表与表格两种视图</h4>
+        <div class="op-detail">点击页面上的图表/表格切换按钮，或进入“图表详情”“数据表详情”查看放大视图。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：图表详情页<br>
+      <code>images/12-chart-detail.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>曲线图适合观察数值随时间的变化趋势（如判断读数是否稳定），表格适合逐条核对具体数值，两种视图服务的是不同的判断需求，可以根据当前关注点自由切换。</div>
+      </div>
+    </div><h2>3.3 简易采集 与 原始数据监控 的差异</h2><table class="compare"><thead><tr><th>模式</th><th>面向对象</th><th>展示内容</th><th>典型用途</th></tr></thead><tbody><tr><td>简易采集</td><td>日常使用的普通用户</td><td>换算后的最终读数</td><td>快速记录一次测量结果</td></tr><tr><td>原始数据监控</td><td>调试/深度分析用户</td><td>原始码值、多参数、时间序列曲线</td><td>设备调试、数据异常排查、连续监测</td></tr></tbody></table>
+    <div class="chapter-nav">
+      <div><a href="../ch02-device-connect-scan/index.html">&larr; 上一章：连接设备</a></div>
+      <div><a href="../ch04-inspection/index.html">下一章：巡检 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

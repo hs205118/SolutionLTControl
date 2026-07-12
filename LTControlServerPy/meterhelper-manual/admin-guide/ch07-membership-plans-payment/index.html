@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第七章：会员套餐与收款账户 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">管理员手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《管理员手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-login-security/index.html">1. 登录与账号安全</a>
+<a class="" href="../ch02-dashboard-overview/index.html">2. 首页概览</a>
+<a class="" href="../ch03-user-management/index.html">3. 用户管理</a>
+<a class="" href="../ch04-device-management/index.html">4. 设备管理与绑定</a>
+<a class="" href="../ch05-data-records/index.html">5. 采集/巡检记录</a>
+<a class="" href="../ch06-membership-cards/index.html">6. 会员卡密管理</a>
+<a class="active" href="../ch07-membership-plans-payment/index.html">7. 会员套餐与收款账户</a>
+<a class="" href="../ch08-membership-records/index.html">8. 会员记录与用量容量</a>
+<a class="" href="../ch09-monitor-board/index.html">9. 实时监控看板</a>
+<a class="" href="../ch10-system-settings/index.html">10. 系统设置</a>
+<a class="" href="../ch11-rate-capacity-limits/index.html">11. 频率与容量限制</a>
+<a class="" href="../ch12-logs-share/index.html">12. 日志、共享与数据重置</a>
+<a class="" href="../ch13-security-recommendations/index.html">13. 安全建议与常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第七章：会员套餐与收款账户</h1>
+    <div class="chapter-meta">管理员手册 · 第 7 章<span class="tag">重要 · 涉及资金</span></div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>如果说第六章的“卡密”是线下/离线分发的会员获取方式，那么本章的「会员套餐」+「收款账户」则是让用户可以直接在 APP 内在线支付、系统自动开通会员的“线上自助”通道，两者服务的是同一个会员体系，只是入口和自动化程度不同。</div><h2>7.1 会员套餐管理</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>查看/新增套餐</h4>
+        <div class="op-detail">点击左侧菜单「会员套餐管理」，点击“添加套餐”填写名称、金额、激活天数、说明等信息后保存。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：会员套餐列表与新增表单<br>
+      <code>images/21-membership-plans.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>套餐定义了用户在线支付时能看到的“商品”：套餐名称、金额（元）、激活天数、说明、排序、启用状态。把金额和激活天数直接绑定在套餐里（而不是让用户自己填），是为了保证支付金额和获得的会员时长严格一一对应，避免因为客户端传参被篡改而产生“少付钱多得时长”的漏洞。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>停用套餐而非删除</h4>
+        <div class="op-detail">在套餐列表对应行点击“停用”即可让该套餐从用户可见的购买列表中下架，但不影响历史订单查询。</div>
+        
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>和用户管理类似，套餐也提供“停用”而不是直接删除——已经购买过该套餐的历史订单需要保留可追溯的套餐信息，直接删除会让历史订单里的“套餐名称”变成空值，不利于对账。只有确认该套餐从未被购买过时，才建议使用“删除”。</div>
+      </div>
+    </div><h2>7.2 收款账户管理（微信 / 支付宝）</h2><div class="purpose-box"><span class="label">📌 本章目的</span>收款账户保存的是与第三方支付平台对接所需的商户密钥信息（如微信支付的 APPID、商户 ID、商户私钥），这些字段属于高度敏感信息，系统在数据库层面对其做了加密存储（即便数据库文件泄露，没有服务器上的加密密钥也无法还原出明文密钥），后台展示时也只显示“已配置/未完成”的状态而不回显明文密钥。</div>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>添加收款账户</h4>
+        <div class="op-detail">填写完成后点击“保存”，系统会将敏感字段加密后入库，列表中的“密钥状态”会显示为“已配置”。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：添加收款账户表单<br>
+      <code>images/22-payment-account-add.png</code>
+    </div>
+        <div class="danger-box"><span class="label">🛑 风险提示</span>商户私钥、APIv3 Key 等信息一旦泄露，可能被用于伪造支付回调、篡改到账金额，请只在可信网络环境下维护此页面，并定期在支付平台侧轮换密钥。</div>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>点击“添加账户”，选择渠道（微信 / 支付宝），填写商户 ID、AppId、密钥文件/私钥内容、回调地址、收款人姓名等信息。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>回调地址的作用</h4>
+        <div class="op-detail">回调地址一般由系统自动生成并展示，只需要按提示原样复制到对应支付平台的商户后台配置即可，无需手动拼写。</div>
+        
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>“回调地址”是提供给微信/支付宝平台的一个服务器接口地址，用户支付成功后，支付平台会主动调用这个地址通知服务器“这笔订单钱到账了”，服务器验证签名通过后自动给对应用户的设备开通会员——这个过程不需要人工干预，也是「在线支付」相比「卡密」响应更快的原因。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h4>启用 / 停用账户</h4>
+        <div class="op-detail">在账户列表对应行切换“启用/停用”状态。</div>
+        
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>同一渠道可以配置多个收款账户（比如公司主体变更后新增了新的商户号），通过“启用/停用”控制当前实际生效的是哪一个，而不需要删除旧配置，方便随时切回。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div><a href="../ch06-membership-cards/index.html">&larr; 上一章：会员卡密管理</a></div>
+      <div><a href="../ch08-membership-records/index.html">下一章：会员记录与用量容量 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

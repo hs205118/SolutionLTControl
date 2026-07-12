@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第八章：会员记录与用量容量 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">管理员手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《管理员手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-login-security/index.html">1. 登录与账号安全</a>
+<a class="" href="../ch02-dashboard-overview/index.html">2. 首页概览</a>
+<a class="" href="../ch03-user-management/index.html">3. 用户管理</a>
+<a class="" href="../ch04-device-management/index.html">4. 设备管理与绑定</a>
+<a class="" href="../ch05-data-records/index.html">5. 采集/巡检记录</a>
+<a class="" href="../ch06-membership-cards/index.html">6. 会员卡密管理</a>
+<a class="" href="../ch07-membership-plans-payment/index.html">7. 会员套餐与收款账户</a>
+<a class="active" href="../ch08-membership-records/index.html">8. 会员记录与用量容量</a>
+<a class="" href="../ch09-monitor-board/index.html">9. 实时监控看板</a>
+<a class="" href="../ch10-system-settings/index.html">10. 系统设置</a>
+<a class="" href="../ch11-rate-capacity-limits/index.html">11. 频率与容量限制</a>
+<a class="" href="../ch12-logs-share/index.html">12. 日志、共享与数据重置</a>
+<a class="" href="../ch13-security-recommendations/index.html">13. 安全建议与常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第八章：会员记录与用量容量</h1>
+    <div class="chapter-meta">管理员手册 · 第 8 章</div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>本章是对前两章“开通动作”的结果追溯与统计：无论会员是通过卡密激活的，还是在线支付开通的，还是管理员手动授予的，最终都会汇总在「会员记录」里，形成一份完整、可审计的会员变更历史；「用量容量」则是从另一个维度（存储/设备数）衡量每个用户对系统资源的占用情况。</div><h2>8.1 会员记录 / 激活动作明细</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>查看激活记录</h4>
+        <div class="op-detail">点击左侧菜单「会员记录」，可通过“过滤条件”按用户/类别筛选。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：会员记录/激活动作明细列表<br>
+      <code>images/23-membership-records.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>每一条记录包含：用户/账号、类别、动作类别（卡密激活 / 管理员授予）、动作时间、操作人、有效期变化（开始→结束）、当前到期时间、状态（有效 / 已过期未激活）等，是排查“为什么这个设备显示未激活”一类问题时最直接的证据来源。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>手动授予会员</h4>
+        <div class="op-detail">点击“手动授予会员”，选择目标用户（支持多选“已选用户”）、类别，设置“授予到期日”，填写备注后提交。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：手动授予会员弹窗<br>
+      <code>images/24-manual-grant.png</code>
+    </div>
+        <div class="warn-box"><span class="label">⚠️ 注意</span>手动授予属于绕过正常支付/卡密流程的特权操作，建议在备注中写清楚授予原因，便于日后审计对账。</div>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>除了卡密和在线支付，后台还保留了“手动授予会员”的兜底通道，用于处理客服场景（例如系统故障导致用户支付成功但未自动开通、或客情维护需要赠送体验期），这类操作会在“动作类别”中明确标记为“管理员授予”，并记录“操作人”，保证每一次人工干预都可追溯到具体是谁操作的。</div>
+      </div>
+    </div><h2>8.2 用量容量</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>查看用户容量占用</h4>
+        <div class="op-detail">点击左侧菜单「用量容量」，输入用户关键字搜索，查看该用户各类设备的记录数明细。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：用户容量占用页面<br>
+      <code>images/25-usage-capacity.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>该页面按用户汇总“本地串口设备 / 本地蓝牙设备 / 远程采集设备”的记录条数及总记录数，是判断某用户是否接近或超出其套餐容量上限（见第十一章“容量限制”）的直接依据。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div><a href="../ch07-membership-plans-payment/index.html">&larr; 上一章：会员套餐与收款账户</a></div>
+      <div><a href="../ch09-monitor-board/index.html">下一章：实时监控看板 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

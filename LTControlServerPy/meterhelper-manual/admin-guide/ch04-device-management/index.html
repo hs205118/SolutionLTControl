@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第四章：设备管理与绑定 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">管理员手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《管理员手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-login-security/index.html">1. 登录与账号安全</a>
+<a class="" href="../ch02-dashboard-overview/index.html">2. 首页概览</a>
+<a class="" href="../ch03-user-management/index.html">3. 用户管理</a>
+<a class="active" href="../ch04-device-management/index.html">4. 设备管理与绑定</a>
+<a class="" href="../ch05-data-records/index.html">5. 采集/巡检记录</a>
+<a class="" href="../ch06-membership-cards/index.html">6. 会员卡密管理</a>
+<a class="" href="../ch07-membership-plans-payment/index.html">7. 会员套餐与收款账户</a>
+<a class="" href="../ch08-membership-records/index.html">8. 会员记录与用量容量</a>
+<a class="" href="../ch09-monitor-board/index.html">9. 实时监控看板</a>
+<a class="" href="../ch10-system-settings/index.html">10. 系统设置</a>
+<a class="" href="../ch11-rate-capacity-limits/index.html">11. 频率与容量限制</a>
+<a class="" href="../ch12-logs-share/index.html">12. 日志、共享与数据重置</a>
+<a class="" href="../ch13-security-recommendations/index.html">13. 安全建议与常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第四章：设备管理与绑定</h1>
+    <div class="chapter-meta">管理员手册 · 第 4 章<span class="tag">重要</span></div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>「设备管理」维护的是所有硬件设备（以 IMEI / 硬件 ID 为唯一标识）与用户账号之间的绑定关系。这一关系是数据归属、会员计费、监控看板权限判断的核心依据——服务器在接收到一条测量数据时，首先要靠这里的绑定关系判断“这条数据是谁的”“这个设备是否已激活”，才能决定是否写入数据库。</div><h2>4.1 查看设备绑定列表</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>进入设备管理页面</h4>
+        <div class="op-detail">点击左侧菜单「设备管理」。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：设备绑定列表<br>
+      <code>images/10-device-list.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>列表展示每台设备的硬件 ID、设备名称、当前归属账户、绑定类型（手动 / 中转）、绑定时间、数据包数等信息，“数据包数”可以帮助管理员快速判断一台设备是否在正常上报数据（长期为 0 通常意味着设备离线或未激活）。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>理解“绑定类型”：手动 vs 中转</h4>
+        <div class="op-detail">在列表“类型”列查看该设备当前的接入方式。</div>
+        
+        <table class="compare"><thead><tr><th>绑定类型</th><th>典型场景</th><th>特点</th></tr></thead><tbody><tr><td>手动</td><td>用户在 APP 上通过蓝牙/串口直接扫描并添加设备</td><td>由 APP 端发起，数据经过用户登录鉴权后上传，可信度较高</td></tr><tr><td>中转</td><td>设备通过 DTU/网关以 TCP 长连接方式直接上报到服务器 5001 端口</td><td>识别依据仅为设备自身携带的硬件 ID（IMEI），不经过用户账号登录鉴权，接入门槛低但对硬件 ID 的保密性要求更高</td></tr></tbody></table>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>系统支持两种设备接入方式，对应两种不同的绑定类型标签，二者在数据可信度和典型使用场景上有明显差异：</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h4>搜索指定设备</h4>
+        <div class="op-detail">在搜索框输入硬件 ID 或设备名称关键字，回车或点击“搜索”。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：搜索框及搜索结果<br>
+      <code>images/11-device-search.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>当设备数量较多时，靠肉眼翻页查找效率很低，因此列表提供了按“硬件ID / 设备名称”关键字搜索的能力，方便客服在处理用户报障时快速定位到具体设备。</div>
+      </div>
+    </div><h2>4.2 绑定新设备</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>点击“绑定新设备”</h4>
+        <div class="op-detail">点击“绑定新设备”按钮，在弹窗中输入硬件 ID、设备名称，选择要绑定到的目标账户。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：绑定新设备弹窗<br>
+      <code>images/12-device-bind.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>后台手动绑定通常用于处理客服场景：用户反馈设备无法自行绑定，管理员核实硬件 ID 后代为绑定。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>理解“绑定账户”与“迁移设备”的区别</h4>
+        <div class="op-detail">在需要更换设备归属人时，请优先使用“迁移设备”而不是先解绑再重新绑定，以避免历史数据归属出现空档期。</div>
+        
+        <table class="compare"><thead><tr><th>操作</th><th>作用</th><th>对历史数据的影响</th></tr></thead><tbody><tr><td>绑定新设备</td><td>把一个全新的、此前从未出现在系统里的硬件 ID 关联到某个账户</td><td>无历史数据，相当于“开卡”</td></tr><tr><td>迁移设备</td><td>把一台已经绑定过的设备，从原账户转移给另一个账户</td><td>设备名下已产生的采集/巡检历史记录仍归属原有归属逻辑，迁移后的新数据归新账户，用于设备转卖/工位调整等场景</td></tr><tr><td>解绑（永久删除绑定）</td><td>彻底切断设备与当前账户的关联</td><td>属于不可逆的破坏性操作，通常仅用于设备报废或数据合规清理</td></tr></tbody></table>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>这是后台里最容易混淆的一组操作，二者虽然界面相邻，但业务含义完全不同：</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h4>解绑设备</h4>
+        <div class="op-detail">核对确认框中的设备信息无误后，点击“确认解绑”。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：解绑确认弹窗<br>
+      <code>images/13-device-unbind-confirm.png</code>
+    </div>
+        <div class="danger-box"><span class="label">🛑 风险提示</span>解绑属于中高风险操作，建议先与用户确认无误再执行，避免正在使用中的设备被误解绑导致数据丢失。</div>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>点击某设备“操作”列下的“解绑”按钮，会弹出确认框，明确提示当前归属账户和即将解绑的设备信息，这一步“二次确认”设计的目的是防止误触——设备解绑后，该设备在中转模式下上报的数据将无法再匹配到用户，服务器会返回“设备未绑定”的错误响应并丢弃数据。</div>
+      </div>
+    </div><h2>4.3 “永久删除 / 永久清空”类操作</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>认识危险操作的视觉提示</h4>
+        <div class="op-detail">非必要不要点击此类按钮；确需清理数据时，建议先导出备份（见第五章）再执行。</div>
+        
+        <div class="danger-box"><span class="label">🛑 风险提示</span>“永久删除”“永久清空”类操作没有回收站，一旦确认将直接从数据库物理删除，请务必谨慎。</div>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>列表中带有“永久删除”“永久清空”字样的按钮通常会用醒目的红色标识，并在点击后要求二次确认，这是系统在 UI 层面对不可逆操作做的风险提示设计，管理员看到红色按钮应默认将其理解为“数据无法恢复”。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div><a href="../ch03-user-management/index.html">&larr; 上一章：用户管理</a></div>
+      <div><a href="../ch05-data-records/index.html">下一章：采集/巡检记录 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

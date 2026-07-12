@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第十一章：频率限制与容量限制 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">管理员手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《管理员手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-login-security/index.html">1. 登录与账号安全</a>
+<a class="" href="../ch02-dashboard-overview/index.html">2. 首页概览</a>
+<a class="" href="../ch03-user-management/index.html">3. 用户管理</a>
+<a class="" href="../ch04-device-management/index.html">4. 设备管理与绑定</a>
+<a class="" href="../ch05-data-records/index.html">5. 采集/巡检记录</a>
+<a class="" href="../ch06-membership-cards/index.html">6. 会员卡密管理</a>
+<a class="" href="../ch07-membership-plans-payment/index.html">7. 会员套餐与收款账户</a>
+<a class="" href="../ch08-membership-records/index.html">8. 会员记录与用量容量</a>
+<a class="" href="../ch09-monitor-board/index.html">9. 实时监控看板</a>
+<a class="" href="../ch10-system-settings/index.html">10. 系统设置</a>
+<a class="active" href="../ch11-rate-capacity-limits/index.html">11. 频率与容量限制</a>
+<a class="" href="../ch12-logs-share/index.html">12. 日志、共享与数据重置</a>
+<a class="" href="../ch13-security-recommendations/index.html">13. 安全建议与常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第十一章：频率限制与容量限制</h1>
+    <div class="chapter-meta">管理员手册 · 第 11 章</div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>本章两个功能都是为了保护服务器不被异常高频的写入请求压垮，同时兼顾正常业务的差异化需求，因此都采用了“全局默认 + 用户级覆盖”的两层配置结构——这是一种常见且值得理解的配置模式，后续如果要新增其它限流类配置，也建议沿用同样的思路。</div><h2>11.1 频率限制</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>设置全局默认限制</h4>
+        <div class="op-detail">点击左侧菜单「频率限制」，在“全局默认限制”输入间隔毫秒数，点击“保存全局默认”。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：全局默认限制配置区域<br>
+      <code>images/32-rate-limit-global.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>“全局默认限制”设定的是所有用户/设备共享的最小上传间隔（毫秒），默认值为 0 表示不限制。这个值应对的是“恶意或异常设备高频灌数据”的通用场景。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>添加用户级覆盖</h4>
+        <div class="op-detail">点击“添加用户级覆盖”，搜索目标账号，设置该账号专属的最小上传间隔后保存。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：用户级覆盖列表<br>
+      <code>images/33-rate-limit-user.png</code>
+    </div>
+        <table class="compare"><thead><tr><th>配置层级</th><th>生效范围</th><th>典型用途</th></tr></thead><tbody><tr><td>全局默认限制</td><td>未被单独配置的所有用户/设备</td><td>基础防护，防止异常高频写入</td></tr><tr><td>用户级覆盖</td><td>指定账号</td><td>为个别有特殊上报频率需求的客户单独放开或收紧限制</td></tr></tbody></table>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>某些特殊客户（例如需要高频秒级上报的工业监测场景）可能需要突破全局限制，这时不必放开全局限制（那样会让防护对所有人失效），而是为该账号单独设置一条“用户级限制”，其优先级高于全局默认值，实现“统一保护 + 个别放开”的精细化控制。</div>
+      </div>
+    </div><h2>11.2 容量限制</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>设置设备记录条数限制</h4>
+        <div class="op-detail">点击左侧菜单「容量限制」，设置“设备记录条数限制”的全局默认值并保存；如需为个别用户单独放宽，点击“添加用户单独限制”进行配置。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：容量限制配置页面<br>
+      <code>images/34-capacity-limit.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>容量限制约束的是每台设备/每个用户可以保存的记录条数上限，用于防止单一账号无限占用存储空间。与频率限制同理，也支持“全局默认 + 用户单独限制”两层结构。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div><a href="../ch10-system-settings/index.html">&larr; 上一章：系统设置</a></div>
+      <div><a href="../ch12-logs-share/index.html">下一章：日志、共享与数据重置 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

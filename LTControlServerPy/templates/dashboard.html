@@ -104,6 +104,11 @@
                 <button class="btn btn-outline-secondary btn-sm active" data-lang="zh">中文</button>
                 <button class="btn btn-outline-secondary btn-sm" data-lang="en">EN</button>
             </div>
+            <a href="{{ url_for('help_manual.help_home') }}" target="_blank" rel="noopener"
+               class="btn btn-outline-primary btn-sm me-3">
+                <i class="bi bi-question-circle"></i>
+                <span data-zh="帮助文档" data-en="Help">帮助文档</span>
+            </a>
             <span class="me-3"><i class="bi bi-person-circle"></i> {{ current_user.real_name }}
             {% if current_user.is_admin %}<span class="badge bg-warning text-dark" data-zh="管理员" data-en="Admin">管理员</span>{% endif %}</span>
             <a href="{{ url_for('admin.logout') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-box-arrow-right"></i> <span data-zh="退出" data-en="Logout">退出</span></a>

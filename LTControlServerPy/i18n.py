@@ -83,6 +83,7 @@ UI_MESSAGES = {
     'nav.devices': {'en': 'Devices', 'zh': '设备'},
     'nav.activate': {'en': 'Activate', 'zh': '激活'},
     'nav.plans': {'en': 'Plans', 'zh': '套餐'},
+    'nav.help': {'en': 'Help', 'zh': '帮助文档'},
 }
 
 

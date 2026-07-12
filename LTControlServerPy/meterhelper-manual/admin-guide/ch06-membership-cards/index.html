@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第六章：会员卡密管理 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">管理员手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《管理员手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-login-security/index.html">1. 登录与账号安全</a>
+<a class="" href="../ch02-dashboard-overview/index.html">2. 首页概览</a>
+<a class="" href="../ch03-user-management/index.html">3. 用户管理</a>
+<a class="" href="../ch04-device-management/index.html">4. 设备管理与绑定</a>
+<a class="" href="../ch05-data-records/index.html">5. 采集/巡检记录</a>
+<a class="active" href="../ch06-membership-cards/index.html">6. 会员卡密管理</a>
+<a class="" href="../ch07-membership-plans-payment/index.html">7. 会员套餐与收款账户</a>
+<a class="" href="../ch08-membership-records/index.html">8. 会员记录与用量容量</a>
+<a class="" href="../ch09-monitor-board/index.html">9. 实时监控看板</a>
+<a class="" href="../ch10-system-settings/index.html">10. 系统设置</a>
+<a class="" href="../ch11-rate-capacity-limits/index.html">11. 频率与容量限制</a>
+<a class="" href="../ch12-logs-share/index.html">12. 日志、共享与数据重置</a>
+<a class="" href="../ch13-security-recommendations/index.html">13. 安全建议与常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第六章：会员卡密管理</h1>
+    <div class="chapter-meta">管理员手册 · 第 6 章<span class="tag">重要</span></div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>系统的会员/付费能力通过「卡密」体系实现：管理员先定义“卡类别”（相当于商品规格，例如“月卡”“年卡”），再批量生成对应类别的“激活码”，用户拿到激活码后在 APP 内输入即可为设备开通对应时长的会员资格。这一体系与第七章的“在线支付自动开通”是两条并行的会员获取渠道，可以按需同时启用。</div><h2>6.1 卡类别管理</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>查看卡类别列表</h4>
+        <div class="op-detail">点击左侧菜单「会员卡密管理」→「卡类别列表」查看已有类别。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：卡类别列表<br>
+      <code>images/16-card-category-list.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>卡类别是卡密的“模板”，定义了这一类卡密激活后能获得的会员时长（时长数值 + 时长单位：Day / Month / Year）以及是否启用。把“规格定义”和“具体卡密”拆成两层，是为了同一规格可以反复批量生成，不需要每次都重新填时长参数。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>新增卡类别</h4>
+        <div class="op-detail">填写完成后点击“保存”；如暂不希望该类别对外可用，可以先保存为“禁用”状态。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：新增卡类别表单<br>
+      <code>images/17-card-category-add.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>点击“新增类别”，填写类别名称（如“季卡”）、时长数值（如 3）、时长单位（Month）、说明、排序等信息后保存。“排序”字段影响的是该类别在列表/前端展示中的先后顺序，方便把主推的套餐排在前面。</div>
+      </div>
+    </div><h2>6.2 生成激活卡（卡密）</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>选择类别并生成</h4>
+        <div class="op-detail">确认类别、数量、备注无误后提交，系统会一次性生成对应数量的唯一激活码。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：生成激活卡弹窗与生成结果<br>
+      <code>images/18-card-generate.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>在某个卡类别行点击“生成激活卡”，输入“生成数量”和“生成备注”（如“2026年618活动-500张”），点击“生成”。批量生成而不是逐张手工创建，是为了配合线下经销、活动分发等一次性需要几十上百张激活码的场景。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>复制卡密</h4>
+        <div class="op-detail">生成完成后点击结果区域的“复制卡密”按钮。</div>
+        
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>生成后可以直接点击“复制卡密”把激活码复制到剪贴板，方便管理员粘贴到聊天工具/文档中分发给客户，减少手工抄写激活码时出错（激活码通常是无规律的随机字符串，人工誊抄很容易抄错）。</div>
+      </div>
+    </div><h2>6.3 卡密列表与详情</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>查看卡密总体统计</h4>
+        <div class="op-detail">点击「会员卡密管理」→「卡密列表」，可按“批次”“类别”“状态”等条件筛选。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：卡密列表统计区域<br>
+      <code>images/19-card-key-stats.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>列表顶部会汇总“总卡密 / 已用完 / 部分使用 / 未使用 / 已禁用”等状态数量，让管理员不用逐条数数就能了解一批激活码的整体消耗情况，常用于活动结束后核对“到底用出去了多少张”。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>理解卡密状态</h4>
+        <div class="op-detail">在“卡密详情”中查看该卡密关联的“激活设备”列表，每一条记录包含设备 ID/名称、用户、激活时间、激活前到期、激活后到期等信息，可以清晰追溯这张卡密的每一次使用记录。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：卡密详情弹窗（含激活设备列表）<br>
+      <code>images/20-card-key-detail.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>一张卡密可以支持“多台设备分次激活”（总/已/剩三个数字分别表示总激活次数、已使用次数、剩余可用次数），这种设计是为了支持“一张年卡買了三台设备的用户，可以用同一张卡分别给三台设备各开通一段时间”这类场景，而不是一张卡只能绑死一台设备。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h4>禁用卡密</h4>
+        <div class="op-detail">在卡密详情中点击“禁用”，选择禁用类型并填写备注后确认。</div>
+        
+        <div class="warn-box"><span class="label">⚠️ 注意</span>禁用操作不会撤销该卡密“已经生效”的激活记录，只影响其“尚未使用的剩余次数”。</div>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>对尚未使用完的卡密，管理员可以手动“禁用”并填写“禁用信息”说明原因（如“客户申请退款”），禁用后的卡密即使持有人再输入也无法激活成功，这是防止卡密外泄或订单纠纷后被继续滥用的兜底手段。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div><a href="../ch05-data-records/index.html">&larr; 上一章：采集/巡检记录</a></div>
+      <div><a href="../ch07-membership-plans-payment/index.html">下一章：会员套餐与收款账户 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

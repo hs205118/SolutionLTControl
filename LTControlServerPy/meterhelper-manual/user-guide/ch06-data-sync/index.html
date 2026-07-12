@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第六章：数据同步 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">普通用户手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《普通用户手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-register-login/index.html">1. 注册与登录</a>
+<a class="" href="../ch02-device-connect-scan/index.html">2. 连接设备</a>
+<a class="" href="../ch03-realtime-monitor/index.html">3. 实时采集与监控</a>
+<a class="" href="../ch04-inspection/index.html">4. 巡检</a>
+<a class="" href="../ch05-report-export/index.html">5. 报表查询</a>
+<a class="active" href="../ch06-data-sync/index.html">6. 数据同步</a>
+<a class="" href="../ch07-membership-activation/index.html">7. 会员激活</a>
+<a class="" href="../ch08-monitor-board-app/index.html">8. APP端监控看板</a>
+<a class="" href="../ch09-profile-settings/index.html">9. 个人中心与设置</a>
+<a class="" href="../ch10-device-sharing/index.html">10. 设备共享</a>
+<a class="" href="../ch11-faq/index.html">11. 常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第六章：数据同步</h1>
+    <div class="chapter-meta">普通用户手册 · 第 6 章<span class="tag">重要</span></div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>APP 内产生的数据默认先保存在手机本地数据库中，只有完成「数据同步」才会上传到云端服务器。这种“先本地、后云端”的设计是为了保证即使手机暂时没有网络（比如在信号不好的厂区现场），采集/巡检工作依然可以正常进行，不会因为断网而中断，等恢复网络后再统一同步即可。</div>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>进入数据同步页面</h4>
+        <div class="op-detail">在 APP 首页进入「数据同步」页面。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：数据同步页面总览<br>
+      <code>images/20-data-sync-page.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>同步页面会展示待上传、待下载的数据数量，以及最近一次同步的时间和结果（成功/失败），帮助你判断“我刚才采集的数据到底传上去没有”。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>手动触发同步</h4>
+        <div class="op-detail">点击“立即同步”按钮，等待同步完成提示。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：手动同步按钮与进度提示<br>
+      <code>images/21-data-sync-manual.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>系统通常会在有网络时自动尝试同步，但也保留了手动同步入口，用于希望立即确认数据已上传（例如巡检任务刚完成，马上就要给客户/上级汇报）的场景。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h4>理解上传与下载的区别</h4>
+        <div class="op-detail">如果更换了新手机重新登录，可以通过“下载”把历史数据找回。</div>
+        
+        <table class="compare"><thead><tr><th>方向</th><th>作用</th><th>触发时机</th></tr></thead><tbody><tr><td>上传</td><td>把本机新增/修改的记录同步到云端服务器</td><td>采集、巡检任务完成后</td></tr><tr><td>下载</td><td>把云端已有、但本机还没有的数据同步下来</td><td>更换设备、多端协作、重新登录后</td></tr></tbody></table>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>同步是双向的：把本机新产生的数据“上传”到服务器，同时把在其它设备/被授权共享的数据从服务器“下载”到本机，两者共同保证多设备之间数据的一致性。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <h4>查看同步日志</h4>
+        <div class="op-detail">进入“同步管理”→“同步日志”，点击具体记录查看失败原因等详情。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：同步日志详情页<br>
+      <code>images/22-sync-log-detail.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>如果某次同步失败（例如网络异常），可以在“同步管理”页面查看详细的同步日志，定位是哪一批数据、什么原因导致失败，而不是只看到一个笼统的“同步失败”提示。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div><a href="../ch05-report-export/index.html">&larr; 上一章：报表查询</a></div>
+      <div><a href="../ch07-membership-activation/index.html">下一章：会员激活 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

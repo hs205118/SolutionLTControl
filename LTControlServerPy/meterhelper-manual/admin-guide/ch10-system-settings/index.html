@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第十章：系统设置 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">管理员手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《管理员手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-login-security/index.html">1. 登录与账号安全</a>
+<a class="" href="../ch02-dashboard-overview/index.html">2. 首页概览</a>
+<a class="" href="../ch03-user-management/index.html">3. 用户管理</a>
+<a class="" href="../ch04-device-management/index.html">4. 设备管理与绑定</a>
+<a class="" href="../ch05-data-records/index.html">5. 采集/巡检记录</a>
+<a class="" href="../ch06-membership-cards/index.html">6. 会员卡密管理</a>
+<a class="" href="../ch07-membership-plans-payment/index.html">7. 会员套餐与收款账户</a>
+<a class="" href="../ch08-membership-records/index.html">8. 会员记录与用量容量</a>
+<a class="" href="../ch09-monitor-board/index.html">9. 实时监控看板</a>
+<a class="active" href="../ch10-system-settings/index.html">10. 系统设置</a>
+<a class="" href="../ch11-rate-capacity-limits/index.html">11. 频率与容量限制</a>
+<a class="" href="../ch12-logs-share/index.html">12. 日志、共享与数据重置</a>
+<a class="" href="../ch13-security-recommendations/index.html">13. 安全建议与常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第十章：系统设置</h1>
+    <div class="chapter-meta">管理员手册 · 第 10 章</div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>「系统设置」集中管理与业务逻辑无关、但支撑系统正常运转的基础设施配置（邮件发送、隐私政策版本、多语言包），这些配置项的共同特点是“改动频率低，但一旦出错影响面广”，因此都做了独立页面并保留“测试/预览”的能力，避免管理员改完之后要靠“猜”来验证是否生效。</div><h2>10.1 邮件（SMTP）设置</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>配置 SMTP 参数</h4>
+        <div class="op-detail">点击左侧菜单「系统设置」，在“启用邮件服务”开关打开的前提下填写以上参数，点击“保存配置”。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：SMTP 配置表单<br>
+      <code>images/28-smtp-config.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>邮件服务用于发送“找回密码”验证码等系统通知，需要配置 SMTP 服务器地址、端口、是否使用 SSL、发件账号及授权码（不是邮箱登录密码，而是邮箱服务商单独生成的“客户端授权码”）、发件人显示名称。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>发送测试邮件</h4>
+        <div class="op-detail">在“收件人邮箱”中填写自己的邮箱地址，点击“发送测试邮件”，检查是否收到。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：发送测试邮件区域<br>
+      <code>images/29-smtp-test.png</code>
+    </div>
+        <div class="warn-box"><span class="label">⚠️ 注意</span>默认使用 465 端口 + SSL 是较通用的安全配置；如更换服务商，请以对方文档为准调整端口和 SSL 选项。</div>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>配置保存后不代表一定能正常发信（常见问题包括授权码填错、服务商对新 IP 有限速策略等），因此提供了“发送测试邮件”功能，让管理员在正式上线前先自测一遍，而不是等真实用户来投诉“收不到验证码”才发现配置有问题。</div>
+      </div>
+    </div><h2>10.2 隐私政策版本管理</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>执行隐私升级</h4>
+        <div class="op-detail">确认隐私政策文本（见 templates 中的隐私政策页面内容）已更新后，点击「隐私配置」页面的“执行隐私升级”。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：隐私升级页面<br>
+      <code>images/30-privacy-upgrade.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>系统记录“当前隐私政策版本”和“上次升级时间”，当隐私政策文本发生实质性变化（如新增数据收集项）时，点击“执行隐私升级”会让 APP 端在用户下次打开时重新弹出隐私协议确认弹窗，这是合规层面“用户对隐私政策变更享有知情权”要求的技术落地方式，而不是一次性的形式化操作。</div>
+      </div>
+    </div><h2>10.3 语言管理</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>上传语言包</h4>
+        <div class="op-detail">点击左侧菜单「语言管理」→「上传语言文件」，选择语言代码、上传对应文件。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：语言管理列表与上传弹窗<br>
+      <code>images/31-language-upload.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>APP 端的多语言文案通过服务器统一下发（而不是把所有语言都硬编码进 APP 安装包），这样后续新增语言或修正某条翻译文案时，只需要在后台上传新的语言文件，用户 APP 端会自动同步，无需重新发版。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>理解“发布状态”</h4>
+        <div class="op-detail">确认语言文件内容无误后，将其“发布状态”设置为已发布。</div>
+        
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>新上传的语言文件不会立即对所有用户生效，需要显式发布，这个“先上传、后发布”的两段式流程是为了给管理员一个校对文案的缓冲期，避免翻译错误直接影响到全部用户。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div><a href="../ch09-monitor-board/index.html">&larr; 上一章：实时监控看板</a></div>
+      <div><a href="../ch11-rate-capacity-limits/index.html">下一章：频率与容量限制 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

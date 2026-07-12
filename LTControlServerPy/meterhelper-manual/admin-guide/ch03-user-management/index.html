@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第三章：用户管理 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">管理员手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《管理员手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-login-security/index.html">1. 登录与账号安全</a>
+<a class="" href="../ch02-dashboard-overview/index.html">2. 首页概览</a>
+<a class="active" href="../ch03-user-management/index.html">3. 用户管理</a>
+<a class="" href="../ch04-device-management/index.html">4. 设备管理与绑定</a>
+<a class="" href="../ch05-data-records/index.html">5. 采集/巡检记录</a>
+<a class="" href="../ch06-membership-cards/index.html">6. 会员卡密管理</a>
+<a class="" href="../ch07-membership-plans-payment/index.html">7. 会员套餐与收款账户</a>
+<a class="" href="../ch08-membership-records/index.html">8. 会员记录与用量容量</a>
+<a class="" href="../ch09-monitor-board/index.html">9. 实时监控看板</a>
+<a class="" href="../ch10-system-settings/index.html">10. 系统设置</a>
+<a class="" href="../ch11-rate-capacity-limits/index.html">11. 频率与容量限制</a>
+<a class="" href="../ch12-logs-share/index.html">12. 日志、共享与数据重置</a>
+<a class="" href="../ch13-security-recommendations/index.html">13. 安全建议与常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第三章：用户管理</h1>
+    <div class="chapter-meta">管理员手册 · 第 3 章</div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>「用户管理」维护的是所有能够登录 APP / 后台的账号主体（既包含普通用户，也包含管理员账号本身）。这里的“用户”和第四章「设备管理」里的“设备”是两个独立的实体，一个用户可以绑定多台设备，这种“账号-设备”多对多关系是整个系统权限与计费体系的基础。</div><h2>3.1 查看用户列表</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>进入用户管理页面</h4>
+        <div class="op-detail">点击左侧菜单「用户管理」。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：用户列表页面（含搜索框、表格、分页）<br>
+      <code>images/08-user-list.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>用户列表默认按创建时间排列，字段包括 ID、用户名、姓名、邮箱、角色（管理员/普通用户）、状态（未激活/已激活/已禁用）、创建时间、删除时间等，管理员可以据此快速判断某个账号目前处于什么阶段。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>理解“状态”字段的三种取值</h4>
+        <div class="op-detail">在列表“状态”列查看对应用户当前处于“未激活 / 已激活 / 已禁用”中的哪一种。</div>
+        
+        <table class="field-table"><tbody><tr><th>未激活</th><td>账号已创建但还未完成激活步骤，通常无法正常登录 APP。</td></tr><tr><th>已激活</th><td>正常状态，可以登录使用系统全部功能（受会员/权限限制）。</td></tr><tr><th>已禁用</th><td>管理员主动封禁，该账号将无法登录（登录接口会返回“用户已被禁用”）。</td></tr></tbody></table>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>状态字段之所以设计成三态而不是简单的“启用/禁用”开关，是因为业务上需要区分“用户刚注册、还没走完激活流程”和“账号曾经正常使用、后来被管理员主动封禁”这两种完全不同的场景，处理方式也不同（前者通常是等待用户激活或由管理员手动激活，后者需要人工审核后才能恢复）。</div>
+      </div>
+    </div><h2>3.2 新增用户</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>点击“添加用户”</h4>
+        <div class="op-detail">点击列表上方的“添加用户”按钮，弹出新增表单。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：新增用户弹窗<br>
+      <code>images/09-user-add.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>后台允许管理员直接创建账号（不通过用户自己在 APP 上注册），常用于给客户/员工预先开好账号，或者在批量导入客户信息时使用。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>填写用户名、姓名、密码、角色等信息</h4>
+        <div class="op-detail">填写完成后点击“保存”。</div>
+        
+        <table class="field-table"><tbody><tr><th>用户名</th><td>登录账号，需唯一，不可与已有账号重复。</td></tr><tr><th>姓名</th><td>展示名称，用于界面显示和日志记录，可与用户名不同。</td></tr><tr><th>邮箱</th><td>用于找回密码时接收验证码，建议必填。</td></tr><tr><th>密码</th><td>初始密码，建议要求用户首次登录后自行修改。</td></tr><tr><th>角色</th><td>管理员 / 普通用户，决定权限范围。</td></tr></tbody></table>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>“角色”字段决定了这个账号登录后台/APP 后能看到哪些功能——“管理员”拥有后台全部权限，“普通用户”只能使用 APP 端功能且只能管理自己名下绑定的设备与数据，这是系统权限体系里最基础的一道分界线。</div>
+      </div>
+    </div><h2>3.3 编辑与禁用用户</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>编辑已有用户信息</h4>
+        <div class="op-detail">在列表某一行点击“操作”列下的编辑按钮，修改后保存。</div>
+        
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>编辑功能主要用于纠正资料错误（如邮箱填错）或临时提升/降低某账号的角色权限，属于低频但重要的运维操作。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>禁用而非删除</h4>
+        <div class="op-detail">如需让某账号立即无法登录，将其状态设置为“已禁用”并保存，而不是做删除操作。</div>
+        
+        <div class="warn-box"><span class="label">⚠️ 注意</span>如果误禁用了正在使用的账号，用户登录 APP 时会看到“用户已被禁用”的提示，需要管理员重新把状态改回“已激活”。</div>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>系统对“禁用”和“删除”做了区分：禁用只是让账号无法登录，但保留其历史数据（采集记录、巡检记录等）完整可查，这是为了满足数据留痕/审计的需要——很多计量、巡检类业务对历史数据有合规保存的要求，不能因为账号被封禁就把数据一起抹掉。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div><a href="../ch02-dashboard-overview/index.html">&larr; 上一章：首页概览</a></div>
+      <div><a href="../ch04-device-management/index.html">下一章：设备管理与绑定 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

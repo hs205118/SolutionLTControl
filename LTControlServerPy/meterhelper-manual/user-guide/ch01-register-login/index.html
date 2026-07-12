@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第一章：注册与登录 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">普通用户手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《普通用户手册》目录</a>
+    <nav>
+      <a class="active" href="../ch01-register-login/index.html">1. 注册与登录</a>
+<a class="" href="../ch02-device-connect-scan/index.html">2. 连接设备</a>
+<a class="" href="../ch03-realtime-monitor/index.html">3. 实时采集与监控</a>
+<a class="" href="../ch04-inspection/index.html">4. 巡检</a>
+<a class="" href="../ch05-report-export/index.html">5. 报表查询</a>
+<a class="" href="../ch06-data-sync/index.html">6. 数据同步</a>
+<a class="" href="../ch07-membership-activation/index.html">7. 会员激活</a>
+<a class="" href="../ch08-monitor-board-app/index.html">8. APP端监控看板</a>
+<a class="" href="../ch09-profile-settings/index.html">9. 个人中心与设置</a>
+<a class="" href="../ch10-device-sharing/index.html">10. 设备共享</a>
+<a class="" href="../ch11-faq/index.html">11. 常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第一章：注册与登录</h1>
+    <div class="chapter-meta">普通用户手册 · 第 1 章<span class="tag">必读</span></div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>账号体系是 APP 内数据归属、云端同步、会员权益的基础——你在这台手机上采集的数据，只有在登录状态下才能上传到云端并在更换手机后找回；未登录状态下数据仅保存在本机。</div><h2>1.1 注册账号</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>打开注册页面</h4>
+        <div class="op-detail">在登录页点击“注册”，进入注册表单。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：注册页面表单<br>
+      <code>images/01-register-page.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>注册需要填写账号、姓名、邮箱、密码，其中邮箱是后续“找回密码”流程的唯一凭证，强烈建议填写真实且长期可用的邮箱，避免以后忘记密码时无法找回。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>填写信息并提交</h4>
+        <div class="op-detail">填写完整信息后点击“注册”，注册成功后会提示前往登录页登录。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：注册成功提示<br>
+      <code>images/02-register-success.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>系统会校验账号、邮箱是否已被占用，如果提示“用户名已存在”或“邮箱已存在”，说明该账号/邮箱此前已注册过，应改用登录而不是重复注册。</div>
+      </div>
+    </div><h2>1.2 登录</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>输入账号密码登录</h4>
+        <div class="op-detail">在登录页输入账号/邮箱和密码，点击“登录”。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：登录页面<br>
+      <code>images/03-login-page.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>登录时既可以输入“账号”也可以输入“邮箱”，系统会自动识别，登录成功后 APP 会在本地安全保存登录凭证，下次打开 APP 时无需重新输入密码即可自动登录（详见下一步说明）。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>理解“自动登录”的工作原理</h4>
+        <div class="op-detail">正常使用无需手动操作，APP 会在启动时自动完成校验。</div>
+        
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>APP 每次启动都会用上次保存的登录凭证向服务器确认“我是否仍然有效”，服务器确认无误后会返回一个刷新过的凭证，这样你不需要每天重复登录；但如果长时间未使用 APP 或者更换了新设备，出于安全考虑仍然可能需要重新登录一次。</div>
+      </div>
+    </div><h2>1.3 找回密码</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>申请验证码</h4>
+        <div class="op-detail">打开邮箱查收验证码（注意检查垃圾邮件箱）。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：忘记密码-发送验证码页面<br>
+      <code>images/04-forgot-password.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>在登录页点击“忘记密码”，输入注册时使用的邮箱，点击“发送验证码”，系统会向该邮箱发送一个 10 分钟内有效的 6 位验证码。限制 60 秒才能重新发送一次，是为了防止验证码接口被恶意频繁调用。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>输入验证码并设置新密码</h4>
+        <div class="op-detail">输入收到的验证码和新密码（建议设置更高强度的密码，不局限于最低 6 位要求），点击“重置密码”。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：重置密码页面<br>
+      <code>images/05-reset-password.png</code>
+    </div>
+        <div class="warn-box"><span class="label">⚠️ 注意</span>验证码 10 分钟内有效，超时需要重新申请；短时间内多次输错验证码请耐心等待，不建议连续尝试猜测。</div>
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>新密码要求至少 6 位，验证码使用一次后立即失效，避免被重复利用。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div></div>
+      <div><a href="../ch02-device-connect-scan/index.html">下一章：连接设备 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

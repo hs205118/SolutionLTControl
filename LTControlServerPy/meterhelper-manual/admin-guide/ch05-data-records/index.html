@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第五章：采集记录与巡检记录 - MeterHelper 手册</title>
+<link rel="stylesheet" href="../../assets/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <a href="../../index.html">MeterHelper 手册</a>
+      <div class="sub">管理员手册</div>
+    </div>
+    <a class="back-link" href="../index.html">&larr; 返回《管理员手册》目录</a>
+    <nav>
+      <a class="" href="../ch01-login-security/index.html">1. 登录与账号安全</a>
+<a class="" href="../ch02-dashboard-overview/index.html">2. 首页概览</a>
+<a class="" href="../ch03-user-management/index.html">3. 用户管理</a>
+<a class="" href="../ch04-device-management/index.html">4. 设备管理与绑定</a>
+<a class="active" href="../ch05-data-records/index.html">5. 采集/巡检记录</a>
+<a class="" href="../ch06-membership-cards/index.html">6. 会员卡密管理</a>
+<a class="" href="../ch07-membership-plans-payment/index.html">7. 会员套餐与收款账户</a>
+<a class="" href="../ch08-membership-records/index.html">8. 会员记录与用量容量</a>
+<a class="" href="../ch09-monitor-board/index.html">9. 实时监控看板</a>
+<a class="" href="../ch10-system-settings/index.html">10. 系统设置</a>
+<a class="" href="../ch11-rate-capacity-limits/index.html">11. 频率与容量限制</a>
+<a class="" href="../ch12-logs-share/index.html">12. 日志、共享与数据重置</a>
+<a class="" href="../ch13-security-recommendations/index.html">13. 安全建议与常见问题</a>
+
+    </nav>
+  </aside>
+  <main class="content">
+    <h1>第五章：采集记录与巡检记录</h1>
+    <div class="chapter-meta">管理员手册 · 第 5 章</div>
+    <div class="purpose-box"><span class="label">📌 本章目的</span>「采集记录」「巡检记录」是用户在 APP 端实际产生的业务数据在后台的只读呈现。管理员在这里主要承担“查证”和“导出”的角色，而不直接编辑原始测量数据，以保证原始数据的真实性不被后台人为篡改。</div><h2>5.1 采集记录</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>查看采集记录列表</h4>
+        <div class="op-detail">点击左侧菜单「采集记录」，可按“用户”“设备名称”“材料名称”等条件搜索，也可选择“全部用户”查看所有人的数据。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：采集记录列表及筛选条件<br>
+      <code>images/14-collection-records.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>列表字段包括用户、设备名称、材料名称、采集时间等，对应 APP 端“设备实时采集”功能产生的数据，是最基础的一类原始测量记录。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>导出数据</h4>
+        <div class="op-detail">在筛选出目标数据后，点击“导出”按钮，浏览器会下载对应的 CSV 文件。</div>
+        
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>导出功能把原始数据落地为 CSV 文件，主要用于两类场景：一是客户需要把测量数据导入自己的 Excel/第三方系统做二次分析，二是管理员在处理数据纠纷（比如用户反馈“数据对不上”）时，先导出一份快照留档，避免争议过程中数据被继续修改。</div>
+      </div>
+    </div><h2>5.2 巡检记录</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>查看巡检记录列表</h4>
+        <div class="op-detail">点击左侧菜单「巡检记录」，可按用户、巡检名称等条件筛选。</div>
+        
+    <div class="screenshot-placeholder">
+      <span class="icon">🖼️</span>
+      建议在此插入截图：巡检记录列表<br>
+      <code>images/15-inspection-records.png</code>
+    </div>
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>巡检记录比采集记录多了“巡检人”“地点”“测点数”等字段，因为巡检业务的场景是“一个人带着设备，按预设路线依次测量多个点位”，需要额外记录“谁在什么地方测了几个点”，这是和普通采集最大的业务差异。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>查看测点数</h4>
+        <div class="op-detail">在列表中查看对应巡检记录的“测点数”列。</div>
+        
+        
+        <div class="why"><b>设计目的 / 为什么这样设计：</b>“测点数”反映了一次巡检任务的完整度，用于快速判断某次巡检是否漏测（例如约定要测 20 个点，实际只有 12 条测点数据）。</div>
+      </div>
+    </div>
+    <div class="chapter-nav">
+      <div><a href="../ch04-device-management/index.html">&larr; 上一章：设备管理与绑定</a></div>
+      <div><a href="../ch06-membership-cards/index.html">下一章：会员卡密管理 &rarr;</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>
