@@ -437,7 +437,26 @@ def measurement_start():
         started_at=now,
     )
     db.session.add(session)
-    db.session.commit()
+    # 测量启动即创建会话 SQLite。目录月份以首次创建（started_at）为准，
+    # 即使测量跨月或服务重启，后续数据和封存版本仍保留在同一目录。
+    db.session.flush()
+    store = get_session_data_store()
+    try:
+        store.ensure_session(session.id, {
+            'session_id': session.id,
+            'test_name': '',
+            'start_time_ms': int(now.replace(tzinfo=timezone.utc).timestamp() * 1000),
+            'created_at': now.replace(tzinfo=timezone.utc).isoformat(),
+            'status': 'RUNNING',
+        })
+        db.session.commit()
+    except Exception:
+        current_app.logger.exception(
+            'Failed to initialize measurement SQLite session_id=%s', session.id
+        )
+        store.discard(session.id)
+        db.session.rollback()
+        return jsonify(Success=False, Message='报告数据库创建失败，请稍后重试'), 503
     return jsonify(Success=True, Message='测量已启动', Data=serialize_session(session))
 
 
@@ -524,13 +543,18 @@ def measurement_finish():
         return jsonify(Success=False, Message='当前测量不能结束'), 400
     now = datetime.now(timezone.utc)
     live_session = get_live_session(session.device_id)
-    if not get_session_data_store().has_session(session.id) and _live_session_matches_db_session(live_session, session):
+    store = get_session_data_store()
+    if not store.has_session(session.id) and _live_session_matches_db_session(live_session, session):
         _apply_live_stats_to_session(session, live_session)
-    if int(session.record_count or 0) <= 0 or not get_session_data_store().has_session(session.id):
+    durable_count = store.record_count(session.id)
+    if durable_count > 0 and durable_count != int(session.record_count or 0):
+        session.record_count = durable_count
+    if durable_count <= 0:
         session.status = 'discarded'
         session.ended_at = now
         session.is_deleted = True
         session.update_date_time = now
+        store.discard(session.id)
         clear_live_session(session.device_id, session.uid)
         db.session.commit()
         return jsonify(
@@ -576,11 +600,15 @@ def measurement_save():
     now = datetime.now(timezone.utc)
     live_session = get_live_session(session.device_id)
     store = get_session_data_store()
-    if int(session.record_count or 0) <= 0 or not store.has_session(session.id):
+    durable_count = store.record_count(session.id)
+    if durable_count > 0 and durable_count != int(session.record_count or 0):
+        session.record_count = durable_count
+    if durable_count <= 0:
         session.status = 'discarded'
         session.is_deleted = True
         session.ended_at = now
         session.update_date_time = now
+        store.discard(session.id)
         clear_live_session(session.device_id, session.uid)
         db.session.commit()
         return jsonify(Success=False, Message='当前没有数据，不生产报告'), 400

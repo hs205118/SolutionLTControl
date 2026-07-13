@@ -935,6 +935,12 @@ class TestMonitorBoardApi:
             live_session = live_cache.get_live_session(device['DeviceId'])
             assert live_session is not None
             assert len(live_session['Packets']) == 1
+            # 保存判断以 SQLite 实际记录为准；即使关系库计数暂时落后，
+            # 已经可靠提交的数据也不能被误判成空报告。
+            session = db.session.get(MonitorMeasurementSession, session_id)
+            assert get_session_data_store().record_count(session_id) == 1
+            session.record_count = 0
+            db.session.commit()
 
         live_history = client.get(
             f"/api/monitorBoard/history/{device['DeviceId']}",

@@ -137,14 +137,18 @@ class SessionSqliteWriter:
     def is_alive(self) -> bool:
         return self._thread.is_alive()
 
+    def wait_ready(self, timeout: float = 10.0) -> None:
+        """Wait until the SQLite file and schema have been created."""
+        self._ready.result(timeout=timeout)
+
     def append(self, batch: dict, timeout: float = 30.0) -> dict:
-        self._ready.result(timeout=min(timeout, 10.0))
+        self.wait_ready(timeout=min(timeout, 10.0))
         return self._submit('append', batch).result(timeout=timeout)
 
     def seal(self, version_path: Path, report_version: int, completed_at_ms: int,
              final_meta: dict | None = None,
              timeout: float = 300.0) -> dict:
-        self._ready.result(timeout=min(timeout, 10.0))
+        self.wait_ready(timeout=min(timeout, 10.0))
         return self._submit('seal', {
             'version_path': version_path,
             'report_version': report_version,
@@ -155,7 +159,7 @@ class SessionSqliteWriter:
     def close(self, timeout: float = 10.0) -> None:
         if not self._thread.is_alive():
             return
-        self._ready.result(timeout=timeout)
+        self.wait_ready(timeout=timeout)
         self._submit('close', None).result(timeout=timeout)
         self._thread.join(timeout=timeout)
 

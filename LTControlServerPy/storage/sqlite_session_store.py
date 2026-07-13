@@ -4,6 +4,7 @@ import os
 import shutil
 import sqlite3
 import threading
+from datetime import datetime, timezone
 from pathlib import Path
 
 from flask import current_app
@@ -16,13 +17,45 @@ class SessionDataStore:
     def __init__(self, root_dir: str | os.PathLike):
         self.root_dir = Path(root_dir).resolve()
         self._writers: dict[int, SessionSqliteWriter] = {}
+        self._session_dirs: dict[int, Path] = {}
         self._lock = threading.RLock()
 
-    def session_dir(self, session_id: int) -> Path:
-        return self.root_dir / f'session_{int(session_id)}'
+    @staticmethod
+    def _month_name(value=None) -> str:
+        if isinstance(value, (int, float)):
+            # Storage metadata uses epoch milliseconds.
+            value = datetime.fromtimestamp(float(value) / 1000, tz=timezone.utc)
+        elif isinstance(value, str):
+            try:
+                value = datetime.fromisoformat(value.replace('Z', '+00:00'))
+            except ValueError:
+                value = None
+        if not isinstance(value, datetime):
+            value = datetime.now(timezone.utc)
+        return value.strftime('%Y%m')
 
-    def active_path(self, session_id: int) -> Path:
-        return self.session_dir(session_id) / 'active' / 'report.sqlite'
+    def _find_existing_session_dir(self, session_id: int) -> Path | None:
+        name = f'session_{int(session_id)}'
+        # Keep reports produced before monthly partitioning readable.
+        legacy = self.root_dir / name
+        if legacy.exists():
+            return legacy
+        candidates = sorted(self.root_dir.glob(f'[0-9][0-9][0-9][0-9][0-9][0-9]/{name}'))
+        return candidates[0] if candidates else None
+
+    def session_dir(self, session_id: int, created_at=None) -> Path:
+        session_id = int(session_id)
+        with self._lock:
+            cached = self._session_dirs.get(session_id)
+            if cached is not None:
+                return cached
+            existing = self._find_existing_session_dir(session_id)
+            result = existing or self.root_dir / self._month_name(created_at) / f'session_{session_id}'
+            self._session_dirs[session_id] = result
+            return result
+
+    def active_path(self, session_id: int, created_at=None) -> Path:
+        return self.session_dir(session_id, created_at) / 'active' / 'report.sqlite'
 
     def version_path(self, session_id: int, report_version: int) -> Path:
         return self.session_dir(session_id) / 'versions' / f'report_v{int(report_version)}.sqlite'
@@ -31,9 +64,15 @@ class SessionDataStore:
         with self._lock:
             writer = self._writers.get(int(session_id))
             if writer is None or not writer.is_alive:
-                writer = SessionSqliteWriter(int(session_id), self.active_path(session_id), meta)
+                created_at = (meta or {}).get('start_time_ms') or (meta or {}).get('created_at')
+                writer = SessionSqliteWriter(
+                    int(session_id), self.active_path(session_id, created_at), meta
+                )
                 self._writers[int(session_id)] = writer
-            return writer
+        # Creation is part of starting a measurement, so callers must not receive
+        # success before the database file and schema are durable.
+        writer.wait_ready()
+        return writer
 
     def append_batch(self, session_id: int, batch: dict, meta: dict | None = None) -> dict:
         writer = self.ensure_session(session_id, meta)
@@ -120,6 +159,17 @@ class SessionDataStore:
         finally:
             connection.close()
 
+    def record_count(self, session_id: int) -> int:
+        path = self._read_path(session_id)
+        if not path.exists():
+            return 0
+        connection = sqlite3.connect(f'file:{path}?mode=ro', uri=True, timeout=5.0)
+        try:
+            row = connection.execute('SELECT COUNT(*) FROM measurement_records').fetchone()
+            return int(row[0]) if row else 0
+        finally:
+            connection.close()
+
     def list_streams(self, session_id: int) -> list[dict]:
         path = self._read_path(session_id)
         if not path.exists():
@@ -152,6 +202,8 @@ class SessionDataStore:
         if writer is not None:
             writer.close()
         shutil.rmtree(self.session_dir(session_id), ignore_errors=True)
+        with self._lock:
+            self._session_dirs.pop(int(session_id), None)
 
     def has_session(self, session_id: int) -> bool:
         return self.active_path(session_id).exists() or self._read_path(session_id).exists()

@@ -1,11 +1,12 @@
 import hashlib
 import sqlite3
 import uuid
+from datetime import datetime, timezone
 
 from extensions import db
 from models.device import Device
 from models.measurement import MeasurementReport, MonitorMeasurementSession
-from storage.sqlite_session_store import get_session_data_store
+from storage.sqlite_session_store import SessionDataStore, get_session_data_store
 from storage.redis_hot_cache import hot_cache
 from tests.conftest import activate_device
 
@@ -36,6 +37,27 @@ def _create_local_session(client, token):
     )
     assert running.status_code == 200
     return created, running.get_json()['Data']['SessionId']
+
+
+def test_session_sqlite_uses_first_creation_month_across_month_and_restart(tmp_path):
+    store = SessionDataStore(tmp_path)
+    session_id = 701
+    may_created_at = datetime(2026, 5, 31, 23, 59, tzinfo=timezone.utc)
+    writer = store.ensure_session(session_id, {'created_at': may_created_at.isoformat()})
+
+    expected_dir = tmp_path.resolve() / '202605' / f'session_{session_id}'
+    assert store.active_path(session_id) == expected_dir / 'active' / 'report.sqlite'
+    assert store.active_path(session_id).is_file()
+
+    # A later call must not move the database into June.
+    june = datetime(2026, 6, 1, 0, 1, tzinfo=timezone.utc)
+    assert store.session_dir(session_id, june) == expected_dir
+    writer.close()
+
+    # A fresh process discovers the originally created month from disk.
+    restarted_store = SessionDataStore(tmp_path)
+    assert restarted_store.session_dir(session_id, june) == expected_dir
+    assert restarted_store.active_path(session_id).is_file()
 
 
 def test_v2_batch_dedup_sync_seal_and_range_download(auth_client):
