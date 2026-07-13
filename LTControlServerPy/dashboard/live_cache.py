@@ -174,6 +174,22 @@ def upsert_live_session(
         existing = {}
     all_packets = list(existing.get('Packets') or [])
     all_packets.extend(packets)
+    # 连续写入会刷新 Redis key 的 TTL，因此还需按包时间主动裁掉 60 秒以前的数据。
+    cutoff = datetime.now(timezone.utc).timestamp() - _ttl()
+    recent_packets = []
+    for packet in all_packets:
+        try:
+            packet_time = datetime.fromisoformat(
+                str(packet.get('TimeIso') or '').replace('Z', '+00:00')
+            )
+            if packet_time.tzinfo is None:
+                packet_time = packet_time.replace(tzinfo=timezone.utc)
+            if packet_time.timestamp() < cutoff:
+                continue
+        except (TypeError, ValueError):
+            pass
+        recent_packets.append(packet)
+    all_packets = recent_packets
     max_packets = _max_packets()
     if len(all_packets) > max_packets:
         all_packets = all_packets[-max_packets:]

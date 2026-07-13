@@ -33,6 +33,33 @@ def _exchange(app, payload: bytes) -> bytes:
         thread.join(timeout=2)
 
 
+def test_tcp_accept_loop_passes_expected_client_arguments(app, monkeypatch):
+    handled = threading.Event()
+
+    def fake_handle(conn, _addr, received_app):
+        try:
+            assert received_app is app
+            handled.set()
+        finally:
+            conn.close()
+            tcp_server.tcp_server_state['active_connections'] -= 1
+
+    monkeypatch.setattr(tcp_server, 'handle_client_connection', fake_handle)
+    tcp_server.start_tcp_relay_server(app, host='127.0.0.1', port=0)
+    server_socket = tcp_server.tcp_server_state['server_socket']
+    port = server_socket.getsockname()[1]
+
+    try:
+        with socket.create_connection(('127.0.0.1', port), timeout=2):
+            assert handled.wait(timeout=2)
+    finally:
+        tcp_server.stop_tcp_relay_server()
+        thread = tcp_server.tcp_server_state.get('server_thread')
+        if thread:
+            thread.join(timeout=2)
+        tcp_server.tcp_server_state['active_connections'] = 0
+
+
 def test_tcp_unknown_imei_returns_not_registered(app):
     imei = f'86{uuid.uuid4().int % 10**13:013d}'
 

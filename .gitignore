@@ -5,6 +5,7 @@
 
 # Runtime logs
 LTControlServerPy/logs/
+LTControlServerPy/data/measurement_reports/
 LTControlServerPy/.env
 LTControlServerPy/venv/
 .pytest_cache/
@@ -24,4 +25,3 @@ ComTest/ComTest/obj/*
 ComTest/packages/*
 __pycache__/
 *.py[cod]
-

@@ -168,14 +168,16 @@ def _count_inspection(user_code: str, config_key: str) -> int:
 
 
 def _count_remote_collection(config_key: str) -> int:
-    from models.measurement import MeasurementData
+    from models.device import Device, DeviceStreamMeta
 
     key = _normalize_key(config_key)
     return int((
-        db.session.query(db.func.count(MeasurementData.id))
+        db.session.query(db.func.coalesce(db.func.sum(DeviceStreamMeta.total_packets), 0))
+        .join(Device, DeviceStreamMeta.device_id == Device.id)
         .filter(
-            MeasurementData.business_device_id == key,
-            MeasurementData.is_deleted == False,
+            Device.business_device_id == key,
+            Device.is_deleted == False,
+            DeviceStreamMeta.is_deleted == False,
         )
         .scalar()
     ) or 0)

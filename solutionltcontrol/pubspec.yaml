@@ -89,6 +89,8 @@ dependencies:
   path: ^1.8.3
   # 基础网络请求: Dart 官方的基础 HTTP 库，相比 Dio 更轻量
   http: ^1.2.2
+  # 报告 SQLite 下载完成后执行 SHA-256 完整性校验
+  crypto: ^3.0.3
   # 图表库 (FL Chart): 一个高度可定制的 Flutter 图表库 (折线图、饼图等)
   fl_chart: ^0.64.0
   # 图表库 (Syncfusion): 商业级图表库，提供丰富的图表类型和交互功能

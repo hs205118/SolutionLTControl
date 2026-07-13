@@ -15,7 +15,6 @@ from models.device import (
     DeviceBinding,
     DeviceShareInvitation,
     DeviceStreamMeta,
-    RelayIngressRecord,
 )
 from models.log import (
     CardActivationAttempt,
@@ -25,7 +24,8 @@ from models.log import (
     SyncLog,
     VerificationCode,
 )
-from models.measurement import MeasurementData, MonitorMeasurementSession
+from models.measurement import MeasurementReport, MonitorMeasurementSession
+from storage.sqlite_session_store import get_session_data_store
 from models.membership import (
     ActivationCard,
     ActivationCardUsage,
@@ -164,13 +164,8 @@ def _assert_user_account_data_cleared(scope):
     _count_residuals('测量会话', MonitorMeasurementSession.query.filter_by(user_id=user_id), residuals)
     if user_session_ids:
         _count_residuals(
-            '会话测量数据',
-            MeasurementData.query.filter(MeasurementData.session_id.in_(user_session_ids)),
-            residuals,
-        )
-        _count_residuals(
-            '会话中转上报',
-            RelayIngressRecord.query.filter(RelayIngressRecord.session_id.in_(user_session_ids)),
+            '测量报告元数据',
+            MeasurementReport.query.filter(MeasurementReport.session_id.in_(user_session_ids)),
             residuals,
         )
     if owned_device_ids:
@@ -198,19 +193,6 @@ def _assert_user_account_data_cleared(scope):
                 (DeviceShareInvitation.device_id.in_(owned_device_ids))
                 | (DeviceShareInvitation.from_user_id == user_id)
                 | (DeviceShareInvitation.to_user_id == user_id)
-            ),
-            residuals,
-        )
-        _count_residuals(
-            '设备中转上报',
-            RelayIngressRecord.query.filter(RelayIngressRecord.device_id.in_(owned_device_ids)),
-            residuals,
-        )
-        _count_residuals(
-            '设备测量数据',
-            MeasurementData.query.filter(
-                (MeasurementData.device_id.in_(owned_device_ids))
-                | (MeasurementData.business_device_id.in_(owned_business_ids))
             ),
             residuals,
         )
@@ -254,10 +236,16 @@ def hard_delete_user_account(user):
         .filter(Device.id.in_(owned_device_ids))
         .all()
     ]
+    session_filter = MonitorMeasurementSession.user_id == user_id
+    if owned_device_ids:
+        session_filter = db.or_(
+            session_filter,
+            MonitorMeasurementSession.device_id.in_(owned_device_ids),
+        )
     user_session_ids = [
         row[0]
         for row in MonitorMeasurementSession.query.with_entities(MonitorMeasurementSession.id)
-        .filter_by(user_id=user_id)
+        .filter(session_filter)
         .all()
     ]
     user_order_nos = [
@@ -410,21 +398,13 @@ def hard_delete_user_account(user):
         {'published_by_user_id': None}, synchronize_session=False
     )
 
-    MeasurementData.query.filter(MeasurementData.session_id.in_(user_session_ids)).delete(
-        synchronize_session=False
-    )
-    RelayIngressRecord.query.filter(RelayIngressRecord.session_id.in_(user_session_ids)).delete(
+    for session_id in user_session_ids:
+        get_session_data_store().discard(session_id)
+    MeasurementReport.query.filter(MeasurementReport.session_id.in_(user_session_ids)).delete(
         synchronize_session=False
     )
 
     if owned_device_ids:
-        MeasurementData.query.filter(
-            (MeasurementData.device_id.in_(owned_device_ids))
-            | (MeasurementData.business_device_id.in_(owned_business_ids))
-        ).delete(synchronize_session=False)
-        RelayIngressRecord.query.filter(
-            RelayIngressRecord.device_id.in_(owned_device_ids)
-        ).delete(synchronize_session=False)
         MonitorMeasurementSession.query.filter(
             (MonitorMeasurementSession.user_id == user_id)
             | (MonitorMeasurementSession.device_id.in_(owned_device_ids))

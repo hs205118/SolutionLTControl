@@ -1,7 +1,5 @@
 # 修改时间：2026-06-01  修改原因：补充设备授权 CRUD 与导出权限回归测试，覆盖测试计划 TS-PERM/TS-DASH 关键场景
-from datetime import datetime, timezone
-
-from tests.conftest import register_and_login, activate_device
+from tests.conftest import register_and_login
 
 
 def _auth_header(token: str) -> dict:
@@ -19,24 +17,6 @@ def _create_manual_device(client, token: str, name: str = 'Permission Device') -
     return data['Data']['BusinessDeviceId']
 
 
-def _upload_measurement(client, token: str, business_device_id: str, value: float = 12.3):
-    response = client.post(
-        '/api/measurement/upload',
-        json={
-            'BusinessDeviceId': business_device_id,
-            'Measurements': [{
-                'DeviceCode': 1,
-                'UnitCode': 1,
-                'Value': value,
-                'ShowValue': str(value),
-                'DecimalPlaces': 1,
-                'MeasuredAt': datetime.now(timezone.utc).isoformat(),
-            }],
-        },
-        headers=_auth_header(token),
-    )
-    data = response.get_json() or {}
-    assert response.status_code == 200 and data.get('Success'), data
 
 
 class TestDevicePermissions:
@@ -102,62 +82,6 @@ class TestDevicePermissions:
         assert f'{owner_code}@test.com' in emails
         assert f'{guest_code}@test.com' in emails
 
-    def test_granted_user_can_view_stream(self, client, app):
-        with app.app_context():
-            _, owner_token = register_and_login(client)
-            guest_code, guest_token = register_and_login(client)
-
-        business_device_id = _create_manual_device(client, owner_token, name='View Device')
-        activate_device(client, owner_token, business_device_id)
-        _upload_measurement(client, owner_token, business_device_id, value=45.6)
-
-        client.post(
-            '/api/deviceRegistry/grantAccess',
-            json={
-                'BusinessDeviceId': business_device_id,
-                'TargetEmail': f'{guest_code}@test.com',
-                'Permissions': ['view'],
-            },
-            headers=_auth_header(owner_token),
-        )
-
-        response = client.get(
-            f'/api/measurement/stream/{business_device_id}',
-            headers=_auth_header(guest_token),
-        )
-        data = response.get_json() or {}
-        assert response.status_code == 200
-        assert data.get('Success'), data
-        assert len(data['Data']) >= 1
-
-    def test_granted_user_without_download_permission_cannot_export(self, client, app):
-        with app.app_context():
-            _, owner_token = register_and_login(client)
-            guest_code, guest_token = register_and_login(client)
-
-        business_device_id = _create_manual_device(client, owner_token, name='Export Permission Device')
-        activate_device(client, owner_token, business_device_id)
-        _upload_measurement(client, owner_token, business_device_id, value=88.8)
-
-        client.post(
-            '/api/deviceRegistry/grantAccess',
-            json={
-                'BusinessDeviceId': business_device_id,
-                'TargetEmail': f'{guest_code}@test.com',
-                'Permissions': ['view'],
-            },
-            headers=_auth_header(owner_token),
-        )
-
-        response = client.get(
-            f'/api/measurement/export/{business_device_id}',
-            headers=_auth_header(guest_token),
-        )
-        data = response.get_json() or {}
-        assert response.status_code == 403
-        assert data.get('Success') is False
-        assert 'download' in (data.get('Message') or '').lower()
-
     def test_owner_can_revoke_access(self, client, app):
         with app.app_context():
             _, owner_token = register_and_login(client)
@@ -183,11 +107,15 @@ class TestDevicePermissions:
         assert revoke_response.status_code == 200
         assert revoke_data.get('Success'), revoke_data
 
-        stream_response = client.get(
-            f'/api/measurement/stream/{business_device_id}',
+        devices_response = client.get(
+            '/api/deviceRegistry/myDevices',
             headers=_auth_header(guest_token),
         )
-        assert stream_response.status_code == 403
+        guest_devices = devices_response.get_json()['Data']
+        assert all(
+            row['BusinessDeviceId'] != business_device_id
+            for row in guest_devices
+        )
 
     def test_non_owner_cannot_grant_access(self, client, app):
         with app.app_context():

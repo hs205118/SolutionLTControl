@@ -204,7 +204,7 @@ class TestAccountDeletion:
         from models.data import DataCollectionPacket, DataCollectionRecord
         from models.device import Device, DeviceBinding, DeviceStreamMeta
         from models.config import DataQuotaStat
-        from models.measurement import MeasurementData, MonitorMeasurementSession
+        from models.measurement import MeasurementReport, MonitorMeasurementSession
         from models.membership import (
             ActivationCard,
             ActivationCardCategory,
@@ -285,11 +285,12 @@ class TestAccountDeletion:
             db.session.add_all([card, membership_record])
             db.session.flush()
             db.session.add_all([
-                MeasurementData(
-                    device_id=device.id,
+                MeasurementReport(
                     session_id=session.id,
-                    business_device_id=device.business_device_id,
-                    value=12.3,
+                    report_version=1,
+                    report_schema_version=1,
+                    status='READY',
+                    record_count=1,
                 ),
                 DataCollectionPacket(
                     data_collection_record_uid=collection.uid,
@@ -305,6 +306,7 @@ class TestAccountDeletion:
                 ),
             ])
             card_id = card.id
+            session_id = session.id
             db.session.commit()
 
         missing_password = client.post(
@@ -357,7 +359,7 @@ class TestAccountDeletion:
             assert Device.query.filter_by(business_device_id=f'{code}-device').first() is None
             assert DeviceBinding.query.filter_by(user_id=user_id).first() is None
             assert DeviceStreamMeta.query.filter_by(stream_id=f'{code}-stream').first() is None
-            assert MeasurementData.query.filter_by(business_device_id=f'{code}-device').first() is None
+            assert MeasurementReport.query.filter_by(session_id=session_id).first() is None
             assert MonitorMeasurementSession.query.filter_by(user_id=user_id).first() is None
             assert UserMembership.query.filter_by(user_id=user_id).first() is None
             assert ActivationCardUsage.query.filter_by(user_id=user_id).first() is None
@@ -382,7 +384,7 @@ class TestAdminUser:
         from extensions import db
         from models.data import DataCollectionPacket, DataCollectionRecord
         from models.device import Device, DeviceBinding, DeviceStreamMeta
-        from models.measurement import MeasurementData, MonitorMeasurementSession
+        from models.measurement import MeasurementReport, MonitorMeasurementSession
         from models.membership import DeviceMembership, UserMembership
         from models.user import User
 
@@ -418,11 +420,12 @@ class TestAdminUser:
             ])
             db.session.flush()
             db.session.add_all([
-                MeasurementData(
-                    device_id=device.id,
+                MeasurementReport(
                     session_id=session.id,
-                    business_device_id=device.business_device_id,
-                    value=12.3,
+                    report_version=1,
+                    report_schema_version=1,
+                    status='READY',
+                    record_count=1,
                 ),
                 DataCollectionPacket(
                     data_collection_record_uid=collection.uid,
@@ -430,6 +433,7 @@ class TestAdminUser:
                     value=45.6,
                 ),
             ])
+            session_id = session.id
             db.session.commit()
 
         login = client.post('/login', data={'login_name': 'admin', 'password': 'admin123'})
@@ -446,7 +450,7 @@ class TestAdminUser:
             assert Device.query.filter_by(business_device_id=f'{code}-admin-delete-device').first() is None
             assert DeviceBinding.query.filter_by(user_id=user_id).first() is None
             assert DeviceStreamMeta.query.filter_by(stream_id=f'{code}-admin-delete-stream').first() is None
-            assert MeasurementData.query.filter_by(business_device_id=f'{code}-admin-delete-device').first() is None
+            assert MeasurementReport.query.filter_by(session_id=session_id).first() is None
             assert MonitorMeasurementSession.query.filter_by(user_id=user_id).first() is None
             assert UserMembership.query.filter_by(user_id=user_id).first() is None
 

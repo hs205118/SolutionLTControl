@@ -1,6 +1,6 @@
 # 服务端数据库结构说明
 
-本文档根据 `LTControlServerPy/models/*.py`、`app.py` 中的迁移逻辑，以及相关 API/Service 使用方式整理。当前服务端使用 Flask-SQLAlchemy 定义数据模型，启动时通过 `db.create_all()` 创建缺失表，并通过 `_migrate_schema()` 补齐历史库字段。
+本文档根据 `LTControlServerPy/models/*.py`、`app.py` 以及相关 API/Service 使用方式整理。当前服务端使用 Flask-SQLAlchemy 定义数据模型，全新环境启动时通过 `db.create_all()` 创建表结构，不再包含历史库字段迁移逻辑。
 
 ## 总览
 
@@ -9,7 +9,7 @@
 | 模块 | 表 |
 | --- | --- |
 | 账号与权限 | `users`, `roles`, `user_roles`, `menus`, `role_menus` |
-| 设备与监控看板 | `devices`, `device_bindings`, `device_stream_meta`, `relay_ingress_records`, `device_share_invitations`, `monitor_measurement_sessions`, `measurement_data` |
+| 设备与监控看板 | `devices`, `device_bindings`, `device_stream_meta`, `device_share_invitations`, `monitor_measurement_sessions`, `measurement_reports` |
 | 客户端数据同步 | `data_collection_records`, `data_collection_packets`, `raw_data_collection_records`, `raw_data_collection_packets`, `data_inspection_records`, `data_inspection_points`, `data_inspection_packets`, `sync_logs`, `data_quota_stats` |
 | 会员、激活与支付 | `payment_accounts`, `membership_plans`, `activation_card_categories`, `activation_cards`, `activation_codes`, `billing_orders`, `membership_records`, `device_memberships`, `user_memberships`, `card_activation_attempts`, `payment_notify_events`, `payment_notify_ip_blocks` |
 | 配置与发布 | `languages`, `setting_configs`, `apps`, `system_configs`, `user_profile_configs` |
@@ -63,12 +63,9 @@ erDiagram
     users ||--o{ device_bindings : binds
     devices ||--o{ device_bindings : bound_to
     devices ||--o| device_stream_meta : stream_meta
-    devices ||--o{ relay_ingress_records : receives
     devices ||--o{ monitor_measurement_sessions : measures
     users ||--o{ monitor_measurement_sessions : starts
-    monitor_measurement_sessions ||--o{ measurement_data : contains
-    devices ||--o{ measurement_data : produces
-    monitor_measurement_sessions ||--o{ relay_ingress_records : raw_packets
+    monitor_measurement_sessions ||--o{ measurement_reports : versions
 
     users ||--o{ device_share_invitations : sends
     users ||--o{ device_share_invitations : receives
@@ -217,21 +214,26 @@ erDiagram
 
 关系：与 `devices` 为一对一关系。
 
-### 9. `relay_ingress_records`
+### 9. `measurement_reports`
 
-中转设备接入原始包记录表。继承通用字段。
+会话 SQLite 正式报告的版本元数据表。原始数据、流定义、聚合结果和配置快照均保存在对应的不可变 SQLite 文件中。
 
 | 字段 | 类型 | 约束 | 含义 |
 | --- | --- | --- | --- |
-| `device_id` | Integer | 可空，索引，外键 `devices.id` | 解析后匹配到的设备。解析失败或未绑定时可为空。 |
-| `session_id` | Integer | 可空，索引，外键 `monitor_measurement_sessions.id` | 该原始包所属测量会话。 |
-| `hardware_id` | String(100) | 非空，索引 | 上传原始包的硬件标识。 |
-| `payload_hex` | Text | 非空 | 原始载荷十六进制字符串。 |
-| `recv_time` | DateTime | 非空，索引，默认当前 UTC 时间 | 服务端接收时间。 |
-| `parse_ok` | Boolean | 非空，默认 `true` | 解析是否成功。 |
-| `parse_message` | String(255) | 可空 | 解析错误或提示信息。 |
-
-关系：可关联 `devices` 和 `monitor_measurement_sessions`，并与 `measurement_data.raw_packet_hex` 在业务上对应。
+| `session_id` | Integer | 非空，索引，外键 `monitor_measurement_sessions.id` | 所属测量会话。 |
+| `report_version` | Integer | 非空，与 `session_id` 联合唯一 | 会话内单调递增的报告版本。 |
+| `report_schema_version` | Integer | 非空，默认 `1` | SQLite 报告结构版本。 |
+| `app_min_version` | String(32) | 非空，默认 `1.1.0` | 可读取该报告的最低客户端版本。 |
+| `status` | String(32) | 非空，索引 | 报告生成状态。 |
+| `file_path` | String(512) | 可空 | 服务端受控报告文件路径。 |
+| `file_size` | BigInteger | 可空 | 报告文件字节数。 |
+| `file_sha256` | String(64) | 可空 | 报告文件完整性摘要。 |
+| `etag` | String(128) | 可空 | HTTP 断点下载校验标识。 |
+| `record_count` | BigInteger | 非空，默认 `0` | 数据记录数。 |
+| `stream_count` | Integer | 非空，默认 `0` | 数据流数量。 |
+| `start_time_ms` | BigInteger | 可空 | 报告数据起始毫秒时间戳。 |
+| `end_time_ms` | BigInteger | 可空 | 报告数据结束毫秒时间戳。 |
+| `completed_at` | DateTime | 可空 | 报告完成时间。 |
 
 ### 10. `device_share_invitations`
 
@@ -261,33 +263,16 @@ erDiagram
 | `paused_at` | DateTime | 可空 | 暂停时间。 |
 | `ended_at` | DateTime | 可空 | 结束时间。 |
 | `saved_at` | DateTime | 可空 | 保存为报告的时间。 |
-| `packet_count` | Integer | 非空，默认 `0` | 会话内数据包数量。 |
-| `min_value` | Float | 可空 | 会话内最小值。 |
-| `max_value` | Float | 可空 | 会话内最大值。 |
-| `avg_value` | Float | 可空 | 会话内平均值。 |
+| `current_report_version` | Integer | 非空，默认 `0` | 当前正式报告版本。 |
+| `report_status` | String(32) | 非空，索引，默认 `ACTIVE` | SQLite 会话或报告生命周期状态。 |
+| `last_data_time` | DateTime | 可空 | 最近一条已提交记录时间。 |
+| `record_count` | BigInteger | 非空，默认 `0` | SQLite 中已提交的数据记录数。 |
 
-关系：一条会话包含多条 `measurement_data` 和可选多条 `relay_ingress_records`。
+关系：一条会话可生成多个不可变版本的 `measurement_reports`；运行数据保存在该会话专属 SQLite 中。
 
-### 12. `measurement_data`
+### 会话 SQLite 数据文件
 
-监控看板解析后的测量数据表。继承通用字段。
-
-| 字段 | 类型 | 约束 | 含义 |
-| --- | --- | --- | --- |
-| `device_id` | Integer | 可空，索引，外键 `devices.id` | 关联设备。历史或异常数据可为空。 |
-| `session_id` | Integer | 可空，索引，外键 `monitor_measurement_sessions.id` | 所属测量会话。 |
-| `business_device_id` | String(64) | 非空，索引 | 业务设备 ID，冗余保存，便于跨端查询和历史追溯。 |
-| `device_code` | Integer | 可空 | 协议中的测量设备/表计代码。 |
-| `unit_code` | Integer | 可空 | 协议中的单位代码。 |
-| `unit_name` | String(200) | 可空 | 单位名称。 |
-| `value` | Float | 非空，默认 `0.0` | 解析后的数值。 |
-| `show_value` | String(50) | 可空 | 前端展示用格式化数值。 |
-| `decimal_places` | Integer | 默认 `0` | 小数位数。 |
-| `measured_at` | DateTime | 非空，索引，默认当前 UTC 时间 | 数据测量或服务端接收时间。 |
-| `source` | String(20) | 非空，默认 `relay` | 数据来源，如中转设备、本地同步等。 |
-| `raw_packet_hex` | String(100) | 可空 | 对应原始包十六进制摘要/内容。 |
-
-关系：属于一台 `devices`，也可属于一个 `monitor_measurement_sessions`。
+每个测量会话对应一个独立 SQLite。其核心表为 `report_meta`、`streams`、`measurement_records`、`upload_batches`、`config_snapshots` 和 `measurement_aggregates`。写入以事务批次提交，并通过批次 ID 及来源序号保证幂等；完成报告时执行 WAL checkpoint，再生成只读版本文件和完整性摘要。
 
 ### 13. `data_collection_records`
 
@@ -757,8 +742,8 @@ erDiagram
 | `roles` -> `role_menus` -> `menus` | 多对多 | 角色拥有菜单/按钮权限。 |
 | `users` -> `device_bindings` -> `devices` | 多对多 | 用户与设备绑定，同时记录查看、测量、删除、下载权限。 |
 | `devices` -> `device_stream_meta` | 一对一 | 设备数据流摘要，`device_id` 唯一。 |
-| `devices` -> `monitor_measurement_sessions` -> `measurement_data` | 一对多 | 设备测量会话及解析后的数据点。 |
-| `monitor_measurement_sessions` -> `relay_ingress_records` | 一对多 | 会话内收到的原始中转数据包。 |
+| `devices` -> `monitor_measurement_sessions` | 一对多 | 设备的测量会话；原始记录保存在会话专属 SQLite。 |
+| `monitor_measurement_sessions` -> `measurement_reports` | 一对多 | 会话生成的不可变报告版本。 |
 | `devices` -> `device_memberships` | 一对一 | 设备当前激活状态。 |
 | `devices` -> `membership_records` | 一对多 | 设备激活历史流水。 |
 | `activation_card_categories` -> `activation_cards` | 一对多 | 激活卡分类批量生成卡。 |
@@ -800,5 +785,5 @@ erDiagram
 1. 软删除优先：多数业务表有 `is_deleted`，删除时应设置软删除和 `update_date_time`，避免破坏历史审计。
 2. 支付和激活流水不可随意硬删：`billing_orders`、`payment_notify_events`、`membership_records` 是审计链路，应通过状态或软删除处理异常。
 3. 同步数据清理要按 `user_code` 和软关联树一起处理：删除根记录时，应同步处理对应 packet/point 数据，避免孤儿数据影响下载和配额统计。
-4. 设备删除需考虑关联表：`device_bindings`、`device_stream_meta`、`measurement_data`、`relay_ingress_records`、`device_memberships`、`membership_records` 都可能引用设备。
+4. 设备删除需同时处理 `device_bindings`、`device_stream_meta`、`monitor_measurement_sessions`、`measurement_reports`、对应 SQLite 文件、`device_memberships` 和 `membership_records`。
 5. 密钥字段已支持加密迁移：`payment_accounts.api_v3_key`、`merchant_private_key_pem` 不应再保存明文。

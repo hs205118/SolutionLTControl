@@ -492,7 +492,7 @@ def start_tcp_relay_server(app, host: str = '0.0.0.0', port: int = 5001):
             tcp_server_state['active_connections'] += 1
             client_thread = threading.Thread(
                 target=_run_client,
-                args=(conn, addr, app),
+                args=(conn, addr),
                 daemon=True,
                 name=f'tcp-relay-{addr}',
             )

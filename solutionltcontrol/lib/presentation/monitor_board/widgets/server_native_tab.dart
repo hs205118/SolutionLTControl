@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solutionltcontrol/config/config_storage_provider.dart';
 import 'package:solutionltcontrol/config/download_config_provider.dart';
 import 'package:solutionltcontrol/config/download_language_provider.dart';
@@ -16,6 +17,9 @@ import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/adaptive_device_grid.dart';
 import 'package:solutionltcontrol/presentation/report/widgets/monitor_board_report_widget.dart';
 import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
+import 'package:solutionltcontrol/services/report/measurement_report_cache_service.dart';
+import 'package:solutionltcontrol/services/report/measurement_live_sync_service.dart';
+import 'package:uuid/uuid.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'monitor_board_data_card.dart';
@@ -70,6 +74,16 @@ String _csvFileName(String suggestedName) {
       ? safeName.substring(0, safeName.length - 4)
       : safeName;
   return '${baseName}_${DateTime.now().millisecondsSinceEpoch}.csv';
+}
+
+Future<String> _loadMeasurementClientInstanceId() async {
+  const key = 'measurement_client_instance_id_v1';
+  final preferences = await SharedPreferences.getInstance();
+  final existing = preferences.getString(key);
+  if (existing?.isNotEmpty == true) return existing!;
+  final generated = const Uuid().v4();
+  await preferences.setString(key, generated);
+  return generated;
 }
 
 class ServerNativeMonitorTab extends StatefulWidget {
@@ -1553,9 +1567,28 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final data = widget.saved
-          ? await widget.api.reportDetail(_sessionId)
-          : await widget.api.measurementDetail(_sessionId);
+      final reportStatus = widget.report['ReportStatus']?.toString();
+      final reportVersion = _safeInt(widget.report['ReportVersion']);
+      final Map<String, dynamic> data;
+      if (widget.saved && reportStatus == 'READY' && reportVersion > 0) {
+        final rows =
+            await MeasurementReportCacheService(widget.api).readMeasurementRows(
+          sessionId: _sessionId,
+          streamId: widget.deviceId,
+        );
+        data = {
+          'Success': true,
+          'Report': widget.report,
+          'Data': rows,
+          'ChartPoints': rows,
+          'Total': _safeInt(widget.report['RecordCount']),
+          'Storage': 'local_sqlite',
+        };
+      } else {
+        data = widget.saved
+            ? await widget.api.reportDetail(_sessionId)
+            : await widget.api.measurementDetail(_sessionId);
+      }
       final detail = await _hydrateReportDetailIfTruncated(data);
       unawaited(_recordObservedDeviceFromDetail(detail));
       if (!mounted) return;
@@ -1595,6 +1628,7 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
   Future<Map<String, dynamic>> _hydrateReportDetailIfTruncated(
     Map<String, dynamic> data,
   ) async {
+    if (data['Storage'] == 'local_sqlite') return data;
     final report =
         (data['Report'] as Map?)?.cast<String, dynamic>() ?? widget.report;
     final rows =
@@ -1764,6 +1798,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
   List<Map<String, dynamic>> _rows = const [];
   int _historyTotal = 0;
   int _historyOffset = 0;
+  String? _clientInstanceId;
 
   int get _deviceId => widget.device['DeviceId'] as int;
 
@@ -1774,8 +1809,40 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     _scrollController = ScrollController()..addListener(_maybeLoadMoreHistory);
     _reloadHistory();
     _summaryTimer = Timer.periodic(const Duration(seconds: 3), (_) {
-      if (mounted) _refreshDeviceSummary();
+      if (mounted) _syncAndRefresh();
     });
+  }
+
+  Future<void> _syncAndRefresh() async {
+    await _refreshDeviceSummary();
+    final active =
+        (_device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
+    final sessionId = _safeInt(active?['SessionId']);
+    if (sessionId <= 0) return;
+    try {
+      _clientInstanceId ??= await _loadMeasurementClientInstanceId();
+      final service = MeasurementLiveSyncService(widget.api);
+      await service.syncOnce(
+        sessionId: sessionId,
+        consumerDeviceId: widget.api.userProvider.userCode ?? 'client',
+        clientInstanceId: _clientInstanceId!,
+        streamIds: [_deviceId],
+      );
+      final rows = await service.readRecent(
+        sessionId: sessionId,
+        streamId: _deviceId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _rows = List<Map<String, dynamic>>.from(rows.reversed);
+        _historyTotal =
+            _safeInt(active?['RecordCount'] ?? active?['PacketCount']);
+        _historyOffset = rows.length;
+        _hasMoreHistory = _historyOffset < _historyTotal;
+      });
+    } catch (_) {
+      // 保留上次已提交到本地 SQLite 的数据，下一轮继续按游标重试。
+    }
   }
 
   @override

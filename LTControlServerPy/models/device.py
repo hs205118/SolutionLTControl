@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 from extensions import db
 from models.base import BaseModel
 
@@ -53,21 +52,6 @@ class DeviceStreamMeta(BaseModel):
     total_packets = db.Column(db.BigInteger, default=0, nullable=False)
 
     device = db.relationship('Device')
-
-
-class RelayIngressRecord(BaseModel):
-    __tablename__ = 'relay_ingress_records'
-
-    device_id = db.Column(db.Integer, db.ForeignKey('devices.id'), nullable=True, index=True)
-    session_id = db.Column(db.Integer, db.ForeignKey('monitor_measurement_sessions.id'), nullable=True, index=True)
-    hardware_id = db.Column(db.String(100), nullable=False, index=True)
-    payload_hex = db.Column(db.Text, nullable=False)
-    recv_time = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True)
-    parse_ok = db.Column(db.Boolean, default=True, nullable=False)
-    parse_message = db.Column(db.String(255), nullable=True)
-
-    device = db.relationship('Device')
-    session = db.relationship('MonitorMeasurementSession', foreign_keys=[session_id])
 
 
 # 修改时间：2026-05-28  修改原因：新增设备分享邀请模型，支持用户间设备共享

@@ -150,12 +150,15 @@ class MonitorBoardApi {
     required List<Map<String, String?>> packets,
     String status = 'saved',
   }) async {
+    final batchId =
+        '$reportId-${DateTime.now().microsecondsSinceEpoch}-${packets.length}';
     final data = await _postJson('/api/monitorBoard/uploadLocalRelayData', {
       'HardwareId': hardwareId,
       'Name': name,
       'ReportId': reportId,
       'ReportName': reportName,
       'Status': status,
+      'BatchId': batchId,
       'Packets': packets
           .map((packet) => {
                 'PayloadHex': packet['PayloadHex'],
@@ -164,6 +167,58 @@ class MonitorBoardApi {
           .toList(),
     });
     return _message(data);
+  }
+
+  Future<Map<String, dynamic>> uploadMeasurementBatch(
+    Map<String, dynamic> batch,
+  ) {
+    return _postJson('/api/v2/measurement/batches', batch);
+  }
+
+  Future<Map<String, dynamic>> syncMeasurements(
+    Map<String, dynamic> cursors,
+  ) {
+    return _postJson('/api/v2/measurement/sync', cursors);
+  }
+
+  Future<Map<String, dynamic>> completeMeasurementV2(
+    int sessionId, {
+    String? reportName,
+  }) {
+    return _postJson('/api/v2/sessions/$sessionId/complete', {
+      if (reportName?.isNotEmpty == true) 'report_name': reportName,
+    });
+  }
+
+  Future<Map<String, dynamic>> reportManifest(int sessionId) {
+    return _getJson('/api/v2/reports/$sessionId/manifest');
+  }
+
+  Future<http.StreamedResponse> openReportDownload({
+    required int sessionId,
+    required int version,
+    int startByte = 0,
+    String? etag,
+  }) async {
+    final uri = _uri('/api/v2/reports/$sessionId/versions/$version/download');
+    final request = http.Request('GET', uri)
+      ..headers.addAll(_headers)
+      ..headers.remove('Content-Type');
+    if (startByte > 0) {
+      request.headers['Range'] = 'bytes=$startByte-';
+      if (etag?.isNotEmpty == true) request.headers['If-Range'] = etag!;
+    }
+    final response =
+        await http.Client().send(request).timeout(const Duration(seconds: 60));
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      final body = await response.stream.bytesToString();
+      if (isAuthExpiredResponse(response.statusCode, message: body)) {
+        await userProvider.handleAuthExpired();
+        throw const AuthExpiredException();
+      }
+      throw Exception('报告下载无权限 (HTTP ${response.statusCode})');
+    }
+    return response;
   }
 
   Future<Map<String, dynamic>?> activeMeasurement(int deviceId) async {

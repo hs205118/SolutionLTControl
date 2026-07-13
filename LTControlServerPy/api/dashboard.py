@@ -3,14 +3,16 @@ import time
 from datetime import datetime, timezone
 from flask import Blueprint, jsonify, g, request, render_template, render_template_string, Response, current_app, stream_with_context, redirect, url_for
 from flask_login import login_user
+from extensions import db
 from dashboard.live_cache import get_live_session, latest_live_packet
 from dashboard.realtime import get_user_revision, wait_for_user_update
-from models.device import DeviceBinding, DeviceStreamMeta, Device, RelayIngressRecord
-from models.measurement import MeasurementData
+from models.device import DeviceBinding, DeviceStreamMeta, Device
+from models.measurement import MonitorMeasurementSession
 from models.user import User
 from utils import jwt_required
 # 修改时间：2026-06-01  修改原因：恢复被损坏的解析器导入，避免 dashboard latest/userstream 因 NameError 失败
-from gateway_ingest.parser import parse_measurement
+from storage.measurement_records import read_measurement_items
+from storage.sqlite_session_store import get_session_data_store
 
 dashboard_bp = Blueprint('dashboard', __name__)
 
@@ -247,7 +249,9 @@ def stream():
 def _get_summary():
     return {
         'deviceCount': Device.query.filter_by(is_deleted=False).count(),
-        'recordCount': RelayIngressRecord.query.filter_by(is_deleted=False).count(),
+        'recordCount': int(db.session.query(db.func.sum(MonitorMeasurementSession.record_count)).filter(
+            MonitorMeasurementSession.is_deleted == False,
+        ).scalar() or 0),
         'serverTime': datetime.now(timezone.utc).isoformat(),
     }
 
@@ -259,9 +263,29 @@ def _get_latest_rows(limit: int):
         live_session = get_live_session(device.id)
         live_latest = latest_live_packet(live_session) if live_session else None
         if not live_latest:
+            session = MonitorMeasurementSession.query.filter(
+                MonitorMeasurementSession.device_id == device.id,
+                MonitorMeasurementSession.status.in_(('running', 'paused', 'ended', 'saved')),
+                MonitorMeasurementSession.is_deleted == False,
+            ).order_by(MonitorMeasurementSession.id.desc()).first()
+            if session and get_session_data_store().has_session(session.id):
+                _first, last_seq = get_session_data_store().get_stream_range(session.id, device.id)
+                items, _has_more = read_measurement_items(
+                    session.id,
+                    device.id,
+                    after_seq=max(0, int(last_seq or 1) - 1),
+                    limit=1,
+                )
+                live_latest = items[-1] if items else None
+                if live_latest:
+                    live_latest = {
+                        **live_latest,
+                        'PayloadHex': live_latest.get('PayloadHex'),
+                    }
+        if not live_latest:
             continue
         out.append({
-            'recvTime': live_latest.get('TimeIso') or live_session.get('UpdatedAt'),
+            'recvTime': live_latest.get('TimeIso') or (live_session or {}).get('UpdatedAt'),
             'hardwareId': device.hardware_id or '',
             'businessDeviceId': device.business_device_id,
             'parseOk': True,
@@ -270,49 +294,12 @@ def _get_latest_rows(limit: int):
             'deviceCode': live_latest.get('DeviceCode'),
             'unitCode': live_latest.get('UnitCode'),
         })
-    rows = (
-        RelayIngressRecord.query.filter_by(is_deleted=False)
-        .order_by(RelayIngressRecord.recv_time.desc())
-        .limit(limit)
-        .all()
-    )
-    for row in rows:
-        business_device_id = None
-        if row.device:
-            business_device_id = row.device.business_device_id
-        # 鐏忔繆鐦崷銊у殠鐟欙絾鐎藉ù瀣櫤閸?
-        show_value  = None
-        device_code = None
-        unit_code   = None
-        if row.parse_ok and row.payload_hex:
-            m, _ = parse_measurement(row.payload_hex)
-            if m:
-                show_value  = m.show_value
-                device_code = m.device_code
-                unit_code   = m.unit_code
-        out.append(
-            {
-                'recvTime':         row.recv_time.isoformat() if row.recv_time else None,
-                'hardwareId':       row.hardware_id,
-                'businessDeviceId': business_device_id,
-                'parseOk':          row.parse_ok,
-                'payloadHex':       row.payload_hex,
-                'showValue':        show_value,
-                'deviceCode':       device_code,
-                'unitCode':         unit_code,
-            }
-        )
     return sorted(out, key=lambda item: item.get('recvTime') or '', reverse=True)[:limit]
 
 
 @dashboard_bp.route('/devices', methods=['GET'])
 def dashboard_devices_page():
     return render_template('dashboard_devices.html')
-
-
-@dashboard_bp.route('/device/<business_device_id>', methods=['GET'])
-def dashboard_device_detail_page(business_device_id):
-    return render_template('dashboard_device_detail.html', business_device_id=business_device_id)
 
 
 @dashboard_bp.route('/activate', methods=['GET'])
@@ -876,61 +863,59 @@ def _build_user_stream_payload(user_id: int):
         if not device or device.is_deleted:
             continue
         stream_meta = DeviceStreamMeta.query.filter_by(
-            device_id=device.id, is_deleted=False
+            device_id=device.id,
+            is_deleted=False,
         ).first()
-        latest_record = (
-            RelayIngressRecord.query
-            .filter_by(device_id=device.id, is_deleted=False)
-            .order_by(RelayIngressRecord.recv_time.desc())
-            .first()
-        )
-        latest_measurement = (
-            MeasurementData.query
-            .filter_by(device_id=device.id, is_deleted=False)
-            .order_by(MeasurementData.measured_at.desc())
-            .first()
-        )
-        show_value = None
         last_data_time = stream_meta.last_data_time if stream_meta else None
         if last_data_time and last_data_time.tzinfo is None:
             last_data_time = last_data_time.replace(tzinfo=timezone.utc)
-        relay_time = latest_record.recv_time if latest_record else None
-        measurement_time = latest_measurement.measured_at if latest_measurement else None
-        if relay_time and relay_time.tzinfo is None:
-            relay_time = relay_time.replace(tzinfo=timezone.utc)
-        if measurement_time and measurement_time.tzinfo is None:
-            measurement_time = measurement_time.replace(tzinfo=timezone.utc)
 
-        if latest_measurement:
-            show_value = latest_measurement.show_value or str(latest_measurement.value)
-            if not last_data_time or (measurement_time and measurement_time > last_data_time):
-                last_data_time = measurement_time
+        live_session = get_live_session(device.id)
+        latest = latest_live_packet(live_session) if live_session else None
+        if latest is None:
+            session = (
+                MonitorMeasurementSession.query.filter_by(
+                    device_id=device.id,
+                    is_deleted=False,
+                )
+                .order_by(MonitorMeasurementSession.id.desc())
+                .first()
+            )
+            if session and get_session_data_store().has_session(session.id):
+                _first, last_seq = get_session_data_store().get_stream_range(
+                    session.id,
+                    device.id,
+                )
+                items, _has_more = read_measurement_items(
+                    session.id,
+                    device.id,
+                    after_seq=max(0, int(last_seq or 1) - 1),
+                    limit=1,
+                )
+                latest = items[-1] if items else None
 
-        if latest_record:
-            if not last_data_time:
-                last_data_time = relay_time
-            elif relay_time and relay_time > last_data_time:
-                last_data_time = relay_time
-            if latest_record.parse_ok and latest_record.payload_hex and (
-                not measurement_time or (relay_time and relay_time >= measurement_time)
-            ):
-                try:
-                    m, _ = parse_measurement(latest_record.payload_hex)
-                    if m:
-                        show_value = m.show_value
-                except Exception:
-                    pass
+        show_value = (latest or {}).get('ShowValue')
+        latest_time = None
+        if latest and latest.get('TimeIso'):
+            try:
+                latest_time = datetime.fromisoformat(
+                    str(latest['TimeIso']).replace('Z', '+00:00')
+                )
+                if latest_time.tzinfo is None:
+                    latest_time = latest_time.replace(tzinfo=timezone.utc)
+            except ValueError:
+                latest_time = None
+        if latest_time and (last_data_time is None or latest_time > last_data_time):
+            last_data_time = latest_time
 
-        is_online = bool(
-            last_data_time and
-            (now - last_data_time).total_seconds() < 60
-        )
         devices.append({
             'businessDeviceId': device.business_device_id,
             'name': device.name,
             'hardwareId': device.hardware_id,
             'sourceType': device.source_type,
-            'isOnline': is_online,
+            'isOnline': bool(
+                last_data_time and (now - last_data_time).total_seconds() < 60
+            ),
             'lastDataTime': last_data_time.isoformat() if last_data_time else None,
             'showValue': show_value,
             'totalPackets': stream_meta.total_packets if stream_meta else 0,
@@ -940,7 +925,6 @@ def _build_user_stream_payload(user_id: int):
         'serverTime': now.isoformat(),
         'userId': user_id,
     }
-
 
 @dashboard_bp.route('/userstream', methods=['GET'])
 @jwt_required

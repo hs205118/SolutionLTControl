@@ -21,11 +21,9 @@ from dashboard.live_cache import (
 )
 from dashboard.measurement_session import (
     OPEN_STATUSES,
-    apply_measurement_to_session,
     build_session_detail,
     clear_session_detail_cache,
     get_open_session,
-    recalculate_session_stats,
     serialize_report,
     serialize_session,
 )
@@ -48,11 +46,18 @@ from monitor_board_cleanup import (
     clear_rebound_activation_if_stale,
     unbind_monitor_device_binding,
 )
-from models.device import Device, DeviceBinding, DeviceShareInvitation, DeviceStreamMeta, RelayIngressRecord
+from models.device import Device, DeviceBinding, DeviceShareInvitation, DeviceStreamMeta
 from models.membership import DeviceMembership, MembershipRecord
-from models.measurement import MeasurementData, MonitorMeasurementSession
+from models.measurement import MeasurementReport, MonitorMeasurementSession
 from models.user import User
 from utils import jwt_required
+from storage.measurement_records import (
+    append_measurement_packets,
+    deterministic_batch_id,
+    read_measurement_items,
+)
+from storage.report_service import seal_session_report, serialize_manifest
+from storage.sqlite_session_store import get_session_data_store
 
 
 monitor_board_bp = Blueprint('monitor_board_api', __name__)
@@ -114,38 +119,16 @@ def _build_payload(user: User):
                 DeviceStreamMeta.is_deleted == False,
             ).all()
         }
-        latest_time_subq = (
-            db.session.query(
-                MeasurementData.device_id.label('device_id'),
-                db.func.max(MeasurementData.measured_at).label('latest_time'),
-            )
-            .filter(MeasurementData.device_id.in_(device_ids), MeasurementData.is_deleted == False)
-            .group_by(MeasurementData.device_id)
-            .subquery()
-        )
-        latest_rows = (
-            db.session.query(MeasurementData)
-            .join(
-                latest_time_subq,
-                (MeasurementData.device_id == latest_time_subq.c.device_id)
-                & (MeasurementData.measured_at == latest_time_subq.c.latest_time),
-            )
-            .filter(MeasurementData.is_deleted == False)
-            .all()
-        )
-        latest_by_device = {m.device_id: m for m in latest_rows}
         membership_by_device = {
             row.device_id: row
             for row in DeviceMembership.query.filter(
                 DeviceMembership.device_id.in_(device_ids),
                 DeviceMembership.is_deleted == False,
-            )
-            .all()
+            ).all()
         }
-        open_sessions = (
+        sessions = (
             MonitorMeasurementSession.query.filter(
                 MonitorMeasurementSession.device_id.in_(device_ids),
-                MonitorMeasurementSession.status.in_(OPEN_STATUSES),
                 MonitorMeasurementSession.is_deleted == False,
             )
             .order_by(
@@ -154,8 +137,25 @@ def _build_payload(user: User):
             )
             .all()
         )
-        for session in open_sessions:
-            open_session_by_device.setdefault(session.device_id, session)
+        seen_latest = set()
+        store = get_session_data_store()
+        for session in sessions:
+            if session.status in OPEN_STATUSES:
+                open_session_by_device.setdefault(session.device_id, session)
+            if session.device_id in seen_latest:
+                continue
+            seen_latest.add(session.device_id)
+            if not store.has_session(session.id):
+                continue
+            _first, last_seq = store.get_stream_range(session.id, session.device_id)
+            items, _has_more = read_measurement_items(
+                session.id,
+                session.device_id,
+                after_seq=max(0, int(last_seq or 1) - 1),
+                limit=1,
+            )
+            if items:
+                latest_by_device[session.device_id] = items[-1]
 
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     code_enabled = is_activation_code_enabled()
@@ -165,7 +165,7 @@ def _build_payload(user: User):
         latest = latest_by_device.get(device.id)
         last_data_time = meta.last_data_time if meta else None
         last_data_time = _parse_client_datetime(last_data_time, None)
-        latest_time = latest.measured_at if latest else None
+        latest_time = (latest or {}).get('TimeIso')
         latest_time = _parse_client_datetime(latest_time, None)
         if latest_time and (not last_data_time or latest_time > last_data_time):
             last_data_time = latest_time
@@ -180,6 +180,9 @@ def _build_payload(user: User):
             if active_session and active_session.uid == live_session.get('ReportId'):
                 active_payload['SessionId'] = active_session.id
                 active_payload['Status'] = active_session.status
+                active_payload['RecordCount'] = int(
+                    active_session.record_count or 0
+                )
                 active_payload['PausedAt'] = active_session.paused_at.isoformat() if active_session.paused_at else active_payload.get('PausedAt')
                 active_payload['EndedAt'] = active_session.ended_at.isoformat() if active_session.ended_at else active_payload.get('EndedAt')
             stat_count = int(active_payload['PacketCount'] or 0)
@@ -202,7 +205,7 @@ def _build_payload(user: User):
             stat_decimal_places = int(active_payload.get('DecimalPlaces') or 0)
         else:
             stat_count = int(meta.total_packets or 0) if meta else 0
-            stat_decimal_places = int(latest.decimal_places or 0) if latest else 0
+            stat_decimal_places = int((latest or {}).get('DecimalPlaces') or 0)
             stat_min, stat_max, stat_avg = None, None, None
         devices.append({
             'DeviceId': device.id,
@@ -213,9 +216,9 @@ def _build_payload(user: User):
             'SourceType': device.source_type,
             'IsOnline': bool(last_data_time and (now - last_data_time).total_seconds() < 60),
             'LastDataTime': last_data_time.isoformat() if last_data_time else None,
-            'ShowValue': (live_latest or {}).get('ShowValue') if live_latest else (latest.show_value if latest else None),
-            'DeviceCode': (live_latest or {}).get('DeviceCode') if live_latest else (latest.device_code if latest else None),
-            'UnitCode': (live_latest or {}).get('UnitCode') if live_latest else (latest.unit_code if latest else None),
+            'ShowValue': (live_latest or latest or {}).get('ShowValue'),
+            'DeviceCode': (live_latest or latest or {}).get('DeviceCode'),
+            'UnitCode': (live_latest or latest or {}).get('UnitCode'),
             'TotalPackets': stat_count,
             'PacketCount': stat_count,
             'MinValue': stat_min,
@@ -312,81 +315,10 @@ def _apply_live_stats_to_session(session: MonitorMeasurementSession, live_sessio
     if not _live_session_matches_db_session(live_session, session):
         return
     stats = live_stats(live_session)
-    session.packet_count = int(stats.get('PacketCount') or 0)
-    values = [float(p.get('Value') or 0) for p in (live_session.get('Packets') or [])]
-    session.min_value = min(values) if values else None
-    session.max_value = max(values) if values else None
-    session.avg_value = (sum(values) / len(values)) if values else None
-
-
-def _persist_live_session_to_database(device: Device, session: MonitorMeasurementSession, live_session) -> int:
-    if not _live_session_matches_db_session(live_session, session):
-        return 0
-    packets = live_session.get('Packets') or []
-    if not packets:
-        return 0
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    existing_count = RelayIngressRecord.query.filter_by(
-        session_id=session.id,
-        is_deleted=False,
-    ).count()
-    if existing_count > 0:
-        return 0
-    accepted = 0
-    stream_meta = DeviceStreamMeta.query.filter_by(device_id=device.id, is_deleted=False).first()
-    if not stream_meta:
-        stream_meta = DeviceStreamMeta(
-            device_id=device.id,
-            stream_id=f"stream-{uuid.uuid4().hex[:24]}",
-            total_packets=0,
-        )
-        db.session.add(stream_meta)
-    for item in packets:
-        payload_hex = (item.get('PayloadHex') or '').strip()
-        if not payload_hex:
-            continue
-        parsed = parse_payload_hex(payload_hex)
-        if not parsed.parse_ok:
-            continue
-        packet_time = _parse_client_datetime(item.get('TimeIso') or item.get('MeasuredAt'), now)
-        db.session.add(RelayIngressRecord(
-            device_id=device.id,
-            session_id=session.id,
-            hardware_id=device.hardware_id or '',
-            payload_hex=payload_hex,
-            recv_time=packet_time,
-            parse_ok=True,
-            parse_message=parsed.message,
-        ))
-        measurement, _err = parse_measurement(payload_hex)
-        if measurement is not None:
-            db.session.add(MeasurementData(
-                device_id=device.id,
-                session_id=session.id,
-                business_device_id=device.business_device_id,
-                device_code=measurement.device_code,
-                unit_code=measurement.unit_code,
-                value=measurement.value,
-                show_value=measurement.show_value,
-                decimal_places=measurement.decimal_places,
-                measured_at=packet_time,
-                source=session.source_type or live_session.get('SourceType') or 'relay',
-                raw_packet_hex=measurement.raw_hex,
-            ))
-            if not session.started_at or packet_time < session.started_at:
-                session.started_at = packet_time
-            if not session.ended_at or packet_time > session.ended_at:
-                session.ended_at = packet_time
-        accepted += 1
-    if accepted:
-        if not stream_meta.first_data_time:
-            stream_meta.first_data_time = session.started_at or now
-        stream_meta.last_data_time = session.ended_at or now
-        stream_meta.total_packets = (stream_meta.total_packets or 0) + accepted
-        stream_meta.update_date_time = now
-        recalculate_session_stats(session)
-    return accepted
-
+    session.record_count = max(
+        int(session.record_count or 0),
+        int(stats.get('PacketCount') or 0),
+    )
 
 @monitor_board_bp.route('/snapshot', methods=['GET'])
 @jwt_required
@@ -592,11 +524,9 @@ def measurement_finish():
         return jsonify(Success=False, Message='当前测量不能结束'), 400
     now = datetime.now(timezone.utc)
     live_session = get_live_session(session.device_id)
-    if _live_session_matches_db_session(live_session, session):
+    if not get_session_data_store().has_session(session.id) and _live_session_matches_db_session(live_session, session):
         _apply_live_stats_to_session(session, live_session)
-    else:
-        recalculate_session_stats(session)
-    if int(session.packet_count or 0) <= 0:
+    if int(session.record_count or 0) <= 0 or not get_session_data_store().has_session(session.id):
         session.status = 'discarded'
         session.ended_at = now
         session.is_deleted = True
@@ -645,10 +575,8 @@ def measurement_save():
         return jsonify(Success=False, Message='当前测量不能保存'), 400
     now = datetime.now(timezone.utc)
     live_session = get_live_session(session.device_id)
-    if _live_session_matches_db_session(live_session, session):
-        _persist_live_session_to_database(_device, session, live_session)
-    recalculate_session_stats(session)
-    if int(session.packet_count or 0) <= 0:
+    store = get_session_data_store()
+    if int(session.record_count or 0) <= 0 or not store.has_session(session.id):
         session.status = 'discarded'
         session.is_deleted = True
         session.ended_at = now
@@ -658,14 +586,20 @@ def measurement_save():
         return jsonify(Success=False, Message='当前没有数据，不生产报告'), 400
     if session.status in ('running', 'paused'):
         session.ended_at = now
-    session.status = 'saved'
     session.report_name = report_name[:120]
-    session.saved_at = now
+    session.status = 'ended'
+    session.report_status = 'COMPLETING'
     session.update_date_time = now
-    recalculate_session_stats(session)
-    clear_live_session(session.device_id, session.uid)
     db.session.commit()
-    return jsonify(Success=True, Message='报告已保存', Data=serialize_report(session))
+    try:
+        report = seal_session_report(session)
+    except Exception:
+        current_app.logger.exception('Failed to seal measurement report session_id=%s', session.id)
+        return jsonify(Success=False, Message='报告封存失败，活动数据已保留'), 503
+    clear_live_session(session.device_id, session.uid)
+    payload = serialize_report(session)
+    payload['Manifest'] = serialize_manifest(report)
+    return jsonify(Success=True, Message='报告已保存', Data=payload)
 
 
 @monitor_board_bp.route('/measurement/discard', methods=['POST'])
@@ -682,17 +616,10 @@ def measurement_discard():
     if binding and not binding.can_measure:
         return jsonify(Success=False, Message='无测量权限'), 403
     now = datetime.now(timezone.utc)
-    RelayIngressRecord.query.filter_by(session_id=session.id, is_deleted=False).update(
-        {'is_deleted': True, 'update_date_time': now},
-        synchronize_session=False,
-    )
-    MeasurementData.query.filter_by(session_id=session.id, is_deleted=False).update(
-        {'is_deleted': True, 'update_date_time': now},
-        synchronize_session=False,
-    )
     session.status = 'discarded'
     session.is_deleted = True
     session.update_date_time = now
+    get_session_data_store().discard(session.id)
     clear_live_session(session.device_id, session.uid)
     db.session.commit()
     return jsonify(Success=True, Message='本次测量数据已放弃')
@@ -789,15 +716,12 @@ def report_delete(session_id):
     now = datetime.now(timezone.utc)
     session.is_deleted = True
     session.update_date_time = now
-    RelayIngressRecord.query.filter_by(
-        session_id=session.id,
-        is_deleted=False,
-    ).update({'is_deleted': True, 'update_date_time': now}, synchronize_session=False)
-    MeasurementData.query.filter_by(
+    MeasurementReport.query.filter_by(
         session_id=session.id,
         is_deleted=False,
     ).update({'is_deleted': True, 'update_date_time': now}, synchronize_session=False)
     db.session.commit()
+    get_session_data_store().discard(session.id)
     # 修改时间：2026-07-09  修改原因：报告删除后主动清除 session detail 和 history items 缓存，
     # 避免客户端读到已删除报告的旧数据。
     clear_session_detail_cache(session.id)
@@ -823,69 +747,42 @@ def history(device_id):
     per_page = min(max(1, request.args.get('per_page', 100, type=int)), 500)
     offset_arg = request.args.get('offset', type=int)
     limit_arg = request.args.get('limit', type=int)
-    session_id = request.args.get('SessionId', request.args.get('session_id', type=int), type=int)
-    start = request.args.get('start', '').strip()
-    end = request.args.get('end', '').strip()
+    session_id = request.args.get('SessionId', type=int) or request.args.get('session_id', type=int)
+    offset = max(0, offset_arg if offset_arg is not None else (page - 1) * per_page)
+    limit = min(max(1, limit_arg or per_page), 500)
 
-    if not session_id:
-        live_session = get_live_session(device_id)
-        if live_session:
-            live_packets = list(live_session.get('Packets') or [])
-            start_dt = _parse_client_datetime(start, None) if start else None
-            end_dt = _parse_date_end(end) if end else None
-            filtered = []
-            for packet in live_packets:
-                packet_dt = _parse_client_datetime(packet.get('TimeIso'), None)
-                if start_dt and packet_dt and packet_dt < start_dt:
-                    continue
-                if end_dt and packet_dt and packet_dt > end_dt:
-                    continue
-                filtered.append(packet)
+    live_session = get_live_session(device_id)
+    open_session = get_open_session(device_id)
+    if (
+        live_session
+        and open_session
+        and _live_session_matches_db_session(live_session, open_session)
+        and (session_id is None or session_id == open_session.id)
+    ):
+        packets = list(live_session.get('Packets') or [])
+        total = len(packets)
+        page_packets = list(reversed(packets))[offset:offset + limit]
+        items = [{
+            'Time': packet.get('Time') or '',
+            'TimeIso': packet.get('TimeIso') or '',
+            'Value': packet.get('Value'),
+            'ShowValue': packet.get('ShowValue'),
+            'DeviceCode': packet.get('DeviceCode'),
+            'UnitCode': packet.get('UnitCode'),
+        } for packet in page_packets]
+        return jsonify(
+            Success=True,
+            Data=items,
+            ChartPoints=list(reversed(items)),
+            Total=total,
+            Pages=(total + limit - 1) // limit if total else 0,
+            DeviceName=device.name,
+            HardwareId=device.hardware_id or '',
+            IsLive=True,
+            Storage='sqlite',
+        )
 
-            total = len(filtered)
-            if offset_arg is not None or limit_arg is not None:
-                offset = max(0, offset_arg or 0)
-                limit = min(max(1, limit_arg or per_page), 500)
-                page_packets = list(reversed(filtered))[offset:offset + limit]
-                pages = (total + limit - 1) // limit if limit else 1
-            else:
-                start_index = (page - 1) * per_page
-                page_packets = list(reversed(filtered))[start_index:start_index + per_page]
-                pages = (total + per_page - 1) // per_page if per_page else 1
-            items = [{
-                'Time': packet.get('Time') or '',
-                'TimeIso': packet.get('TimeIso') or '',
-                'Value': packet.get('Value'),
-                'ShowValue': packet.get('ShowValue'),
-                'DeviceCode': packet.get('DeviceCode'),
-                'UnitCode': packet.get('UnitCode'),
-            } for packet in page_packets]
-            chart_points = [{
-                'Time': packet.get('Time') or '',
-                'TimeIso': packet.get('TimeIso') or '',
-                'Value': packet.get('Value'),
-                'ShowValue': packet.get('ShowValue'),
-                'DeviceCode': packet.get('DeviceCode'),
-                'UnitCode': packet.get('UnitCode'),
-            } for packet in filtered]
-            return jsonify(
-                Success=True,
-                Data=items,
-                ChartPoints=chart_points,
-                Total=total,
-                Pages=pages,
-                DeviceName=device.name,
-                HardwareId=device.hardware_id or '',
-                IsLive=True,
-            )
-
-    # 修改时间：2026-07-09  修改原因：history 接口对已保存的 session（不可变数据）每次都重新查库
-    # 并逐条 parse_measurement 解析，数据包多时耗时明显。
-    # 对 session_id 非空的已保存报告，将全量解析结果缓存到 Redis（600s）；
-    # 缓存命中时在内存中完成分页和日期过滤，避免 DB 查询和 CPU 重解析。
-    # 报告删除时通过 clear_session_history_cache 主动失效。
-    query = RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False, parse_ok=True)
-    if session_id:
+    if session_id is not None:
         session = MonitorMeasurementSession.query.filter_by(
             id=session_id,
             device_id=device_id,
@@ -894,130 +791,57 @@ def history(device_id):
         ).first()
         if not session:
             return jsonify(Success=False, Message='报告不存在或未保存'), 404
-        query = query.filter(RelayIngressRecord.session_id == session_id)
-
-        # 对已保存报告使用全量缓存，命中后在内存分页，避免重复解析
-        _history_cache_key = f'ltcontrol:history:items:{session_id}'
-        all_items = None
-        try:
-            from dashboard.live_cache import get_redis_only_cache
-            all_items = get_redis_only_cache(_history_cache_key)
-        except Exception:
-            pass
-
-        if all_items is None:
-            # 缓存未命中：全量查询并解析
-            all_records = query.order_by(
-                RelayIngressRecord.recv_time.asc(), RelayIngressRecord.id.asc()
-            ).all()
-            all_items = []
-            for rec in all_records:
-                m, _err = parse_measurement(rec.payload_hex)
-                if not m:
-                    continue
-                all_items.append({
-                    'Time': rec.recv_time.strftime('%Y-%m-%d %H:%M:%S') if rec.recv_time else '',
-                    'TimeIso': rec.recv_time.isoformat() if rec.recv_time else '',
-                    'Value': m.value,
-                    'ShowValue': m.show_value,
-                    'DeviceCode': m.device_code,
-                    'UnitCode': m.unit_code,
-                })
-            try:
-                from dashboard.live_cache import set_redis_only_cache
-                set_redis_only_cache(_history_cache_key, all_items, 600)
-            except Exception:
-                pass
-
-        # 内存中日期过滤
-        start_dt = _parse_client_datetime(start, None) if start else None
-        end_dt2 = _parse_date_end(end) if end else None
-        if start_dt or end_dt2:
-            filtered_items = []
-            for it in all_items:
-                it_dt = _parse_client_datetime(it.get('TimeIso'), None)
-                if start_dt and it_dt and it_dt < start_dt:
-                    continue
-                if end_dt2 and it_dt and it_dt > end_dt2:
-                    continue
-                filtered_items.append(it)
-            all_items = filtered_items
-
-        total = len(all_items)
-        # 默认倒序展示（最新在前），chart_points 保持升序
-        reversed_items = list(reversed(all_items))
-        if offset_arg is not None or limit_arg is not None:
-            offset = max(0, offset_arg or 0)
-            limit = min(max(1, limit_arg or per_page), 500)
-            page_items = reversed_items[offset:offset + limit]
-            pages = (total + limit - 1) // limit if limit else 1
-        else:
-            start_index = (page - 1) * per_page
-            page_items = reversed_items[start_index:start_index + per_page]
-            pages = (total + per_page - 1) // per_page if per_page else 1
-
-        return jsonify(
-            Success=True,
-            Data=page_items,
-            ChartPoints=all_items,
-            Total=total,
-            Pages=pages,
-            DeviceName=device.name,
-            HardwareId=device.hardware_id or '',
-        )
     else:
-        saved_session_ids = db.session.query(MonitorMeasurementSession.id).filter(
-            MonitorMeasurementSession.device_id == device_id,
-            MonitorMeasurementSession.status == 'saved',
-            MonitorMeasurementSession.is_deleted == False,
+        session = (
+            MonitorMeasurementSession.query.filter_by(
+                device_id=device_id,
+                status='saved',
+                is_deleted=False,
+            )
+            .order_by(MonitorMeasurementSession.id.desc())
+            .first()
         )
-        query = query.filter(RelayIngressRecord.session_id.in_(saved_session_ids))
-    if start:
-        query = query.filter(RelayIngressRecord.recv_time >= start)
-    end_dt = _parse_date_end(end)
-    if end_dt:
-        query = query.filter(RelayIngressRecord.recv_time <= end_dt)
-    ordered = query.order_by(RelayIngressRecord.recv_time.desc(), RelayIngressRecord.id.desc())
+        if session is None:
+            return jsonify(
+                Success=True,
+                Data=[],
+                ChartPoints=[],
+                Total=0,
+                Pages=0,
+                DeviceName=device.name,
+                HardwareId=device.hardware_id or '',
+                Storage='sqlite',
+            )
 
-    if offset_arg is not None or limit_arg is not None:
-        offset = max(0, offset_arg or 0)
-        limit = min(max(1, limit_arg or per_page), 500)
-        total = ordered.count()
-        records = ordered.offset(offset).limit(limit).all()
-        pages = (total + limit - 1) // limit if limit else 1
-    else:
-        pagination = ordered.paginate(
-            page=page,
-            per_page=per_page,
-            error_out=False,
-        )
-        records = pagination.items
-        total = pagination.total
-        pages = pagination.pages
+    store = get_session_data_store()
+    if not store.has_session(session.id):
+        return jsonify(Success=False, Message='报告文件不存在'), 404
 
-    items = []
-    for rec in records:
-        m, _err = parse_measurement(rec.payload_hex)
-        if not m:
-            continue
-        items.append({
-            'Time': rec.recv_time.strftime('%Y-%m-%d %H:%M:%S') if rec.recv_time else '',
-            'TimeIso': rec.recv_time.isoformat() if rec.recv_time else '',
-            'Value': m.value,
-            'ShowValue': m.show_value,
-            'DeviceCode': m.device_code,
-            'UnitCode': m.unit_code,
-        })
+    _first_seq, last_seq = store.get_stream_range(session.id, device_id)
+    total = int(last_seq or 0)
+    expected = max(0, total - offset)
+    after_seq = max(0, total - offset - limit)
+    page_items_asc, _has_more = read_measurement_items(
+        session.id,
+        device_id,
+        after_seq=after_seq,
+        limit=limit,
+    )
+    if expected == 0:
+        page_items_asc = []
+    elif offset + limit > total and len(page_items_asc) > expected:
+        page_items_asc = page_items_asc[-expected:]
+
     return jsonify(
         Success=True,
-        Data=items,
-        ChartPoints=sorted(items, key=lambda x: x['TimeIso']),
+        Data=list(reversed(page_items_asc)),
+        ChartPoints=page_items_asc,
         Total=total,
-        Pages=pages,
+        Pages=(total + limit - 1) // limit if total else 0,
         DeviceName=device.name,
         HardwareId=device.hardware_id or '',
+        Storage='sqlite',
     )
-
 
 @monitor_board_bp.route('/activationRecords/<int:device_id>', methods=['GET'])
 @jwt_required
@@ -1054,58 +878,64 @@ def export(device_id):
     if binding and not binding.can_download:
         return jsonify(Success=False, Message='No download permission'), 403
 
-    query = RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False, parse_ok=True)
-    session_id = request.args.get('SessionId', request.args.get('session_id', type=int), type=int)
-    if session_id:
-        session = MonitorMeasurementSession.query.filter_by(
-            id=session_id,
-            device_id=device_id,
-            status='saved',
-            is_deleted=False,
-        ).first()
-        if not session:
-            return jsonify(Success=False, Message='报告不存在或未保存'), 404
-        query = query.filter(RelayIngressRecord.session_id == session_id)
-    else:
-        saved_session_ids = db.session.query(MonitorMeasurementSession.id).filter(
-            MonitorMeasurementSession.device_id == device_id,
-            MonitorMeasurementSession.status == 'saved',
-            MonitorMeasurementSession.is_deleted == False,
-        )
-        query = query.filter(RelayIngressRecord.session_id.in_(saved_session_ids))
-    start = request.args.get('start', '').strip()
-    end = request.args.get('end', '').strip()
-    if start:
-        query = query.filter(RelayIngressRecord.recv_time >= start)
-    end_dt = _parse_date_end(end)
-    if end_dt:
-        query = query.filter(RelayIngressRecord.recv_time <= end_dt)
+    session_id = request.args.get('SessionId', type=int) or request.args.get('session_id', type=int)
+    query = MonitorMeasurementSession.query.filter_by(
+        device_id=device_id,
+        status='saved',
+        is_deleted=False,
+    )
+    if session_id is not None:
+        query = query.filter_by(id=session_id)
+    session = query.order_by(MonitorMeasurementSession.id.desc()).first()
+    if not session:
+        return jsonify(Success=False, Message='报告不存在或未保存'), 404
 
+    store = get_session_data_store()
+    if not store.has_session(session.id):
+        return jsonify(Success=False, Message='报告文件不存在'), 404
+
+    start = _parse_client_datetime(request.args.get('start', '').strip(), None)
+    end = _parse_date_end(request.args.get('end', '').strip())
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(['序号', '设备名称', '硬件ID', '时间', '数值', '原始值', '设备码', '单位码'])
-    idx = 1
-    for rec in query.order_by(RelayIngressRecord.recv_time.asc()).all():
-        m, _err = parse_measurement(rec.payload_hex)
-        if not m:
-            continue
-        writer.writerow([
-            idx,
-            device.name,
-            device.hardware_id or '',
-            rec.recv_time.strftime('%Y-%m-%d %H:%M:%S') if rec.recv_time else '',
-            m.show_value,
-            m.value,
-            m.device_code,
-            m.unit_code,
-        ])
-        idx += 1
+    after_seq = 0
+    row_number = 1
+    while True:
+        items, has_more = read_measurement_items(
+            session.id,
+            device_id,
+            after_seq=after_seq,
+            limit=5000,
+        )
+        if not items:
+            break
+        for item in items:
+            item_time = _parse_client_datetime(item.get('TimeIso'), None)
+            if start and item_time and item_time < start:
+                continue
+            if end and item_time and item_time > end:
+                continue
+            writer.writerow([
+                row_number,
+                device.name,
+                device.hardware_id or '',
+                item.get('Time'),
+                item.get('ShowValue'),
+                item.get('Value'),
+                item.get('DeviceCode'),
+                item.get('UnitCode'),
+            ])
+            row_number += 1
+        after_seq = int(items[-1].get('Seq') or after_seq)
+        if not has_more:
+            break
+
     return Response(
         output.getvalue().encode('utf-8-sig'),
         mimetype='text/csv',
         headers={'Content-Disposition': f'attachment; filename=monitor_{device.id}.csv'},
     )
-
 
 @monitor_board_bp.route('/activate', methods=['POST'])
 @jwt_required
@@ -1300,14 +1130,7 @@ def _delete_unsaved_local_session(device_id: int, user_id: int, report_id: str, 
         MonitorMeasurementSession.is_deleted == False,
     ).all()
     for session in sessions:
-        RelayIngressRecord.query.filter_by(session_id=session.id, is_deleted=False).update(
-            {'is_deleted': True, 'update_date_time': now},
-            synchronize_session=False,
-        )
-        MeasurementData.query.filter_by(session_id=session.id, is_deleted=False).update(
-            {'is_deleted': True, 'update_date_time': now},
-            synchronize_session=False,
-        )
+        get_session_data_store().discard(session.id)
         session.is_deleted = True
         session.status = 'discarded'
         session.update_date_time = now
@@ -1425,44 +1248,14 @@ def upload_local_relay_data():
 
     stream_meta = DeviceStreamMeta.query.filter_by(device_id=device.id, is_deleted=False).first()
     if not stream_meta:
-        stream_meta = DeviceStreamMeta(device_id=device.id, stream_id=f"stream-{uuid.uuid4().hex[:24]}", total_packets=0)
+        stream_meta = DeviceStreamMeta(
+            device_id=device.id,
+            stream_id=f"stream-{uuid.uuid4().hex[:24]}",
+            total_packets=0,
+        )
         db.session.add(stream_meta)
 
     now = datetime.now(timezone.utc).replace(tzinfo=None)
-    if requested_status == 'discarded':
-        clear_live_session(device.id, report_id[:64] if report_id else None)
-        _delete_unsaved_local_session(device.id, g.jwt_user_id, report_id, now)
-        db.session.commit()
-        _notify_device_bindings(device.id)
-        return jsonify(Success=True, Message='本次采集已放弃', Data={'Accepted': 0, 'Rejected': 0})
-
-    if requested_status in ('running', 'paused', 'ended'):
-        accepted, rejected, live_packets = _parse_local_live_packets(packets, now)
-        upsert_live_session(
-            device=device,
-            user_id=g.jwt_user_id,
-            report_id=report_id[:64] if report_id else f'live-{uuid.uuid4().hex[:16]}',
-            report_name=report_name[:120],
-            status=requested_status,
-            packets=live_packets,
-        )
-        db.session.commit()
-        _notify_device_bindings(device.id)
-        return jsonify(Success=True, Message=f'已缓存 {accepted} 条实时数据', Data={'Accepted': accepted, 'Rejected': rejected})
-
-    live_session = get_live_session(device.id)
-    if live_session and (not report_id or live_session.get('ReportId') == report_id[:64]):
-        live_packets = live_session.get('Packets') or []
-        if live_packets:
-            packets = [
-                {
-                    'PayloadHex': item.get('PayloadHex'),
-                    'MeasuredAt': item.get('TimeIso'),
-                }
-                for item in live_packets
-                if item.get('PayloadHex')
-            ] + packets
-
     session = None
     if report_id:
         session = MonitorMeasurementSession.query.filter_by(
@@ -1472,119 +1265,145 @@ def upload_local_relay_data():
             source_type='local',
             is_deleted=False,
         ).order_by(MonitorMeasurementSession.id.desc()).first()
+
+    if requested_status == 'discarded':
+        clear_live_session(device.id, report_id[:64] if report_id else None)
+        if session:
+            discarded_count = int(session.record_count or 0)
+            get_session_data_store().discard(session.id)
+            session.is_deleted = True
+            session.status = 'discarded'
+            session.report_status = 'DISCARDED'
+            session.update_date_time = now
+            stream_meta.total_packets = max(0, int(stream_meta.total_packets or 0) - discarded_count)
+            if stream_meta.total_packets == 0:
+                stream_meta.first_data_time = None
+                stream_meta.last_data_time = None
+            stream_meta.update_date_time = now
+        _delete_unsaved_local_session(device.id, g.jwt_user_id, report_id, now)
+        db.session.commit()
+        _notify_device_bindings(device.id)
+        return jsonify(Success=True, Message='本次采集已放弃', Data={'Accepted': 0, 'Rejected': 0})
+
     if not session:
-        session_kwargs = {}
-        if report_id:
-            session_kwargs['uid'] = report_id[:64]
+        session_kwargs = {'uid': report_id[:64]} if report_id else {}
         session = MonitorMeasurementSession(
             **session_kwargs,
             device_id=device.id,
             user_id=g.jwt_user_id,
             source_type='local',
             report_name=report_name[:120],
-            status=requested_status,
+            status='running',
+            report_status='ACTIVE',
             started_at=now,
-            ended_at=now if requested_status in ('ended', 'saved', 'discarded') else None,
-            saved_at=now if requested_status == 'saved' else None,
         )
         db.session.add(session)
         db.session.flush()
-    else:
-        session.report_name = report_name[:120]
-        session.status = requested_status
-        if requested_status == 'running':
-            session.paused_at = None
-        elif requested_status == 'paused':
-            session.paused_at = now
-        elif requested_status in ('ended', 'saved', 'discarded'):
-            session.ended_at = now
-            session.paused_at = None
-        if requested_status == 'saved':
-            session.saved_at = now
-        session.update_date_time = now
+
+    parsed_count, rejected, live_packets = _parse_local_live_packets(packets, now)
+    durable_packets = [{
+        'measured_at': _parse_client_datetime(item.get('TimeIso'), now),
+        'value': item.get('Value'),
+        'show_value': item.get('ShowValue'),
+        'device_code': item.get('DeviceCode'),
+        'unit_code': item.get('UnitCode'),
+        'decimal_places': item.get('DecimalPlaces') or 0,
+        'payload_hex': item.get('PayloadHex'),
+        'raw_packet_hex': item.get('RawPacketHex'),
+    } for item in live_packets]
     accepted = 0
-    rejected = 0
-    for item in packets:
-        packet_time = now
-        if isinstance(item, dict):
-            payload_hex = (item.get('PayloadHex') or item.get('payload_hex') or '').strip()
-            packet_time = _parse_client_datetime(
-                item.get('MeasuredAt') or item.get('measured_at') or item.get('TimeIso'),
-                now,
+    if durable_packets:
+        batch_id = str(data.get('BatchId') or data.get('batch_id') or '').strip()
+        if not batch_id:
+            batch_id = deterministic_batch_id(
+                f'local-{hardware_id}-{session.uid}',
+                live_packets,
             )
-        else:
-            payload_hex = str(item).strip()
-        if not payload_hex:
-            rejected += 1
-            continue
-        parsed = parse_payload_hex(payload_hex)
-        if not parsed.parse_ok:
-            rejected += 1
-            continue
+        try:
+            result = append_measurement_packets(
+                session=session,
+                device=device,
+                packets=durable_packets,
+                batch_id=batch_id,
+                producer_device_id=hardware_id,
+                source_type='local',
+            )
+        except Exception:
+            db.session.rollback()
+            current_app.logger.exception('Local SQLite commit failed session_id=%s', session.id)
+            return jsonify(
+                Success=False,
+                Message='本地数据持久化失败，请保留本地数据并重试',
+                Code='SQLITE_COMMIT_FAILED',
+            ), 503
+        accepted = int(result.get('accepted_count') or 0)
+        if not result.get('duplicate') and accepted:
+            previous_count = int(session.record_count or 0)
+            session.record_count = previous_count + accepted
+            first_time = min(item['measured_at'] for item in durable_packets)
+            last_time = max(item['measured_at'] for item in durable_packets)
+            session.started_at = min(session.started_at or first_time, first_time)
+            session.last_data_time = last_time
+            if not stream_meta.first_data_time:
+                stream_meta.first_data_time = first_time
+            stream_meta.last_data_time = last_time
+            stream_meta.total_packets = (stream_meta.total_packets or 0) + accepted
+            stream_meta.update_date_time = now
 
-        record = RelayIngressRecord(
-            device_id=device.id,
-            session_id=session.id,
-            hardware_id=hardware_id,
-            payload_hex=payload_hex,
-            recv_time=packet_time,
-            parse_ok=True,
-            parse_message=parsed.message,
-        )
-        db.session.add(record)
-        measurement, _err = parse_measurement(payload_hex)
-        if measurement is not None:
-            db.session.add(MeasurementData(
-                device_id=device.id,
-                session_id=session.id,
-                business_device_id=device.business_device_id,
-                device_code=measurement.device_code,
-                unit_code=measurement.unit_code,
-                value=measurement.value,
-                show_value=measurement.show_value,
-                decimal_places=measurement.decimal_places,
-                measured_at=packet_time,
-                source='local',
-                raw_packet_hex=measurement.raw_hex,
-            ))
-            apply_measurement_to_session(session, measurement.value)
-            if not session.started_at or packet_time < session.started_at:
-                session.started_at = packet_time
-            if not session.ended_at or packet_time > session.ended_at:
-                session.ended_at = packet_time
-        accepted += 1
+    session.report_name = report_name[:120] or session.report_name
+    session.update_date_time = now
+    if requested_status == 'running':
+        session.status = 'running'
+        session.paused_at = None
+    elif requested_status == 'paused':
+        session.status = 'paused'
+        session.paused_at = now
+    elif requested_status in ('ended', 'saved'):
+        session.status = 'ended'
+        session.ended_at = now
+        session.paused_at = None
 
-    recalculate_session_stats(session)
-    if accepted:
-        if not stream_meta.first_data_time:
-            stream_meta.first_data_time = now
-        stream_meta.last_data_time = now
-        stream_meta.total_packets = (stream_meta.total_packets or 0) + accepted
-        stream_meta.update_date_time = now
-    if requested_status == 'discarded':
-        RelayIngressRecord.query.filter_by(session_id=session.id, is_deleted=False).update(
-            {'is_deleted': True, 'update_date_time': now},
-            synchronize_session=False,
+    # SQLite 已提交后再写短期 Redis/内存热缓存。
+    if requested_status in ('running', 'paused', 'ended'):
+        upsert_live_session(
+            device=device,
+            user_id=g.jwt_user_id,
+            report_id=session.uid,
+            report_name=session.report_name or '',
+            status=requested_status,
+            packets=live_packets,
+            source_type='local',
         )
-        MeasurementData.query.filter_by(session_id=session.id, is_deleted=False).update(
-            {'is_deleted': True, 'update_date_time': now},
-            synchronize_session=False,
+        db.session.commit()
+        _notify_device_bindings(device.id)
+        return jsonify(
+            Success=True,
+            Message=f'已持久化 {accepted} 条实时数据',
+            Data={'Accepted': accepted, 'Rejected': rejected, 'SessionId': session.id},
         )
-        session.is_deleted = True
-        session.update_date_time = now
-    if requested_status == 'saved':
-        clear_live_session(device.id, report_id[:64] if report_id else None)
+
+    if int(session.record_count or 0) <= 0 or not get_session_data_store().has_session(session.id):
+        db.session.rollback()
+        return jsonify(Success=False, Message='当前没有数据，不生产报告'), 400
+    session.report_status = 'COMPLETING'
     db.session.commit()
-    if accepted or requested_status in ('paused', 'ended', 'saved', 'discarded'):
-        affected_user_ids = [
-            b.user_id
-            for b in DeviceBinding.query.filter_by(
-                device_id=device.id,
-                is_deleted=False,
-            ).all()
-        ]
-        notify_dashboard_users(affected_user_ids)
-    return jsonify(Success=True, Message=f'已同步 {accepted} 条数据', Data={'Accepted': accepted, 'Rejected': rejected})
+    try:
+        report = seal_session_report(session)
+    except Exception:
+        current_app.logger.exception('Local report seal failed session_id=%s', session.id)
+        return jsonify(Success=False, Message='报告封存失败，活动数据已保留'), 503
+    clear_live_session(device.id, session.uid)
+    _notify_device_bindings(device.id)
+    return jsonify(
+        Success=True,
+        Message=f'已同步 {accepted} 条数据并封存报告',
+        Data={
+            'Accepted': accepted,
+            'Rejected': rejected,
+            'SessionId': session.id,
+            'Manifest': serialize_manifest(report),
+        },
+    )
 
 
 @monitor_board_bp.route('/unbind/<int:binding_id>', methods=['POST'])

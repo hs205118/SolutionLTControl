@@ -1,0 +1,199 @@
+import hashlib
+import sqlite3
+import uuid
+
+from extensions import db
+from models.device import Device
+from models.measurement import MeasurementReport, MonitorMeasurementSession
+from storage.sqlite_session_store import get_session_data_store
+from storage.redis_hot_cache import hot_cache
+from tests.conftest import activate_device
+
+
+def _headers(token):
+    return {'Authorization': f'Bearer {token}'}
+
+
+def _create_local_session(client, token):
+    hardware_id = f'V2-LOCAL-{uuid.uuid4().hex[:12]}'
+    created = client.post(
+        '/api/monitorBoard/upsertLocalRelay',
+        json={'HardwareId': hardware_id, 'Name': 'V2 Device'},
+        headers=_headers(token),
+    ).get_json()['Data']
+    activate_device(client, token, created['BusinessDeviceId'])
+    running = client.post(
+        '/api/monitorBoard/uploadLocalRelayData',
+        json={
+            'HardwareId': hardware_id,
+            'Name': 'V2 Device',
+            'ReportId': f'v2-report-{uuid.uuid4().hex[:16]}',
+            'ReportName': 'V2 Report',
+            'Status': 'running',
+            'Packets': [],
+        },
+        headers=_headers(token),
+    )
+    assert running.status_code == 200
+    return created, running.get_json()['Data']['SessionId']
+
+
+def test_v2_batch_dedup_sync_seal_and_range_download(auth_client):
+    client, token, _ = auth_client
+    created, session_id = _create_local_session(client, token)
+    stream_id = created['DeviceId']
+    batch = {
+        'session_id': session_id,
+        'producer_device_id': 'client-install-1',
+        'batch_id': 'client-install-1-epoch1-batch1',
+        'source_epoch': 1,
+        'streams': [{
+            'stream_id': stream_id,
+            'config_id': created['DeviceId'],
+            'channel_id': 'channel_1',
+            'config_name': 'V2 Device',
+            'config_snapshot': {'name': 'V2 Device', 'range': 100},
+            'records': [
+                {'producer_seq': 1, 'collect_time_ms': 1783912456123, 'payload': {'Value': 1.25}},
+                {'producer_seq': 2, 'collect_time_ms': 1783912456124, 'payload': {'Value': 2.5}},
+            ],
+        }],
+    }
+    first = client.post('/api/v2/measurement/batches', json=batch, headers=_headers(token))
+    first_data = first.get_json()
+    assert first.status_code == 200
+    assert first_data['accepted_count'] == 2
+    assert first_data['streams'][0]['first_seq'] == 1
+    assert first_data['streams'][0]['last_seq'] == 2
+
+    duplicate = client.post('/api/v2/measurement/batches', json=batch, headers=_headers(token))
+    duplicate_data = duplicate.get_json()
+    assert duplicate.status_code == 200
+    assert duplicate_data['duplicate'] is True
+    assert duplicate_data['accepted_count'] == 2
+
+    sync = client.post(
+        '/api/v2/measurement/sync',
+        json={
+            'session_id': session_id,
+            'consumer_device_id': 'phone-a',
+            'client_instance_id': 'install-a',
+            'max_records': 5000,
+            'max_bytes': 1024 * 1024,
+            'streams': [{'stream_id': stream_id, 'acked_seq': 0}],
+        },
+        headers=_headers(token),
+    )
+    sync_data = sync.get_json()
+    assert sync.status_code == 200
+    assert sync_data['streams'][0]['record_count'] == 2
+    assert sync_data['streams'][0]['to_seq'] == 2
+    assert sync_data['streams'][0]['records'][0]['payload_json']['Value'] == 1.25
+
+    completed = client.post(
+        f'/api/v2/sessions/{session_id}/complete',
+        json={'report_name': 'Final V2 Report'},
+        headers=_headers(token),
+    )
+    completed_data = completed.get_json()
+    assert completed.status_code == 200
+    manifest = completed_data['manifest']
+    assert manifest['report_status'] == 'READY'
+    assert manifest['report_version'] == 1
+    assert manifest['record_count'] == 2
+
+    manifest_response = client.get(
+        f'/api/v2/reports/{session_id}/manifest', headers=_headers(token)
+    )
+    assert manifest_response.status_code == 200
+    assert manifest_response.get_json()['sha256'] == manifest['sha256']
+
+    download_url = manifest['download_url']
+    full = client.get(download_url, headers=_headers(token))
+    assert full.status_code == 200
+    assert full.headers['Accept-Ranges'] == 'bytes'
+    assert hashlib.sha256(full.data).hexdigest() == manifest['sha256']
+
+    partial = client.get(
+        download_url,
+        headers={**_headers(token), 'Range': 'bytes=0-99', 'If-Range': manifest['etag']},
+    )
+    assert partial.status_code == 206
+    assert len(partial.data) == 100
+    assert partial.headers['Content-Range'].startswith('bytes 0-99/')
+
+    changed = client.get(
+        download_url,
+        headers={**_headers(token), 'Range': 'bytes=100-', 'If-Range': '"old-version"'},
+    )
+    assert changed.status_code == 200
+    assert changed.data == full.data
+
+    with client.application.app_context():
+        session = db.session.get(MonitorMeasurementSession, session_id)
+        report = MeasurementReport.query.filter_by(session_id=session_id, status='READY').one()
+        assert session.report_status == 'READY'
+        connection = sqlite3.connect(report.file_path)
+        try:
+            assert connection.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
+            assert connection.execute('SELECT COUNT(*) FROM measurement_records').fetchone()[0] == 2
+            assert connection.execute('SELECT COUNT(*) FROM upload_batches').fetchone()[0] == 1
+            assert connection.execute('SELECT COUNT(*) FROM config_snapshots').fetchone()[0] == 1
+        finally:
+            connection.close()
+
+
+def test_v2_rejects_upload_after_report_is_ready(auth_client):
+    client, token, _ = auth_client
+    created, session_id = _create_local_session(client, token)
+    body = {
+        'session_id': session_id,
+        'producer_device_id': 'producer',
+        'batch_id': 'only-batch',
+        'streams': [{
+            'stream_id': created['DeviceId'],
+            'config_id': created['DeviceId'],
+            'records': [{'producer_seq': 1, 'collect_time_ms': 1783912456123, 'payload': 'x'}],
+        }],
+    }
+    assert client.post('/api/v2/measurement/batches', json=body, headers=_headers(token)).status_code == 200
+    assert client.post(
+        f'/api/v2/sessions/{session_id}/complete', headers=_headers(token)
+    ).status_code == 200
+    body['batch_id'] = 'late-batch'
+    rejected = client.post('/api/v2/measurement/batches', json=body, headers=_headers(token))
+    assert rejected.status_code == 409
+    assert rejected.get_json()['code'] == 'SESSION_NOT_RUNNING'
+
+
+def test_v2_cache_failure_does_not_lose_committed_data(auth_client, monkeypatch):
+    client, token, _ = auth_client
+    created, session_id = _create_local_session(client, token)
+    monkeypatch.setattr(hot_cache, 'append_batch', lambda *args, **kwargs: False)
+    body = {
+        'session_id': session_id,
+        'producer_device_id': 'producer-without-redis',
+        'batch_id': 'durable-without-redis',
+        'streams': [{
+            'stream_id': created['DeviceId'],
+            'config_id': created['DeviceId'],
+            'records': [{
+                'producer_seq': 1,
+                'collect_time_ms': 1783912456123,
+                'payload': {'Value': 9.9},
+            }],
+        }],
+    }
+    uploaded = client.post('/api/v2/measurement/batches', json=body, headers=_headers(token))
+    assert uploaded.status_code == 200
+
+    synced = client.post(
+        '/api/v2/measurement/sync',
+        json={
+            'session_id': session_id,
+            'streams': [{'stream_id': created['DeviceId'], 'acked_seq': 0}],
+        },
+        headers=_headers(token),
+    ).get_json()
+    assert synced['streams'][0]['source'] == 'sqlite'
+    assert synced['streams'][0]['records'][0]['payload_json']['Value'] == 9.9

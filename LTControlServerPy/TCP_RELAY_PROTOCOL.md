@@ -152,13 +152,12 @@ IMEI: 38 36 30 31 32 33 34 35 36 37 38 39 30 31 32
     │   │                                                   │
     │   ├─ parse_measurement() 解析帧                       │
     │   ├─ check_device_limit() 频率限制                    │
-    │   ├─ 写入 RelayIngressRecord                          │
-    │   ├─ 更新 DeviceStreamMeta                            │
-    │   ├─ 写入 MeasurementData                             │
-    │   ├─ db.session.commit()                              │
+    │   ├─ 事务提交到会话专属 SQLite                        │
+    │   ├─ 更新 DeviceStreamMeta 与会话元数据               │
+    │   ├─ 更新 60 秒 Redis 实时缓存                        │
     │   ├─ notify_dashboard_users() SSE 推送               │
     │   │                                                   │
-    │   └─ 数据库异常 → 0xAA 0xFF [其他错误]                │
+    │   └─ 持久化异常 → 0xAA 0xFF [其他错误]                │
     │                                                       │
     ▼                                                       │
 [成功: 不返回任何数据]                                       │

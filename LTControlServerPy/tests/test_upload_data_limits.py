@@ -4,7 +4,6 @@ from data_quota import (
     SCOPE_REMOTE_COLLECTION,
     clear_quota_cache,
     get_quota_decision,
-    refresh_quota_stat,
 )
 from extensions import db
 from models.config import SystemConfig
@@ -17,10 +16,10 @@ from models.data import (
     RawDataCollectionPacket,
     RawDataCollectionRecord,
 )
-from models.device import Device
-from models.measurement import MeasurementData
+from models.device import Device, DeviceStreamMeta
+from models.measurement import MonitorMeasurementSession
 from models.user import User
-from tests.conftest import activate_device, register_and_login
+from tests.conftest import register_and_login
 
 
 def _auth_header(token: str) -> dict:
@@ -30,16 +29,6 @@ def _auth_header(token: str) -> dict:
 def _admin_login(client):
     response = client.post('/login', data={'login_name': 'admin', 'password': 'admin123'})
     assert response.status_code in (302, 303)
-
-
-def _measurement(value=1.23):
-    return {
-        'Value': value,
-        'ShowValue': str(value),
-        'DeviceCode': 1,
-        'UnitCode': 1,
-        'DecimalPlaces': 2,
-    }
 
 
 def _set_system_config(category: str, key: str, value: str):
@@ -286,7 +275,7 @@ class TestLocalSerialSyncLimit:
 
 
 class TestDataQuota:
-    def test_remote_collection_blocks_after_hourly_stat_marks_full(self, client, app):
+    def test_remote_collection_blocks_when_stream_metadata_is_full(self, client, app):
         with app.app_context():
             user_code, token = register_and_login(client)
             _set_system_config('data_quota', 'remote_collection_max_records', '1')
@@ -296,46 +285,27 @@ class TestDataQuota:
             json={'Name': 'Quota Device'},
             headers=_auth_header(token),
         )
-        created_data = created.get_json() or {}
-        assert created_data['Success'], created_data
-        business_device_id = created_data['Data']['BusinessDeviceId']
-        activate_device(client, token, business_device_id)
-
-        first = client.post(
-            '/api/measurement/upload',
-            json={'BusinessDeviceId': business_device_id, 'Measurements': [_measurement(1.0)]},
-            headers=_auth_header(token),
-        )
-        assert first.status_code == 200
-        assert first.get_json()['Success']
+        business_device_id = created.get_json()['Data']['BusinessDeviceId']
 
         with app.app_context():
+            device = Device.query.filter_by(
+                business_device_id=business_device_id
+            ).one()
+            meta = DeviceStreamMeta.query.filter_by(device_id=device.id).one()
+            meta.total_packets = 1
+            db.session.commit()
             clear_quota_cache()
-            refresh_quota_stat(
+            decision = get_quota_decision(
                 SCOPE_REMOTE_COLLECTION,
                 user_code,
                 None,
                 business_device_id,
                 'Quota Device',
             )
-            db.session.commit()
 
-        second = client.post(
-            '/api/measurement/upload',
-            json={'BusinessDeviceId': business_device_id, 'Measurements': [_measurement(2.0)]},
-            headers=_auth_header(token),
-        )
-        second_data = second.get_json() or {}
-        assert second.status_code == 409
-        assert second_data['Code'] == 'DATA_QUOTA_EXCEEDED'
-        assert second_data['CurrentCount'] == 1
-        assert second_data['LimitCount'] == 1
-
-        with app.app_context():
-            assert MeasurementData.query.filter_by(
-                business_device_id=business_device_id,
-                is_deleted=False,
-            ).count() == 1
+        assert decision.allowed is False
+        assert decision.count == 1
+        assert decision.limit == 1
 
     def test_quota_warning_is_returned_above_eighty_percent(self, client, app):
         with app.app_context():
@@ -347,17 +317,14 @@ class TestDataQuota:
             json={'Name': 'Warning Device'},
             headers=_auth_header(token),
         )
-        business_device_id = (created.get_json() or {})['Data']['BusinessDeviceId']
+        business_device_id = created.get_json()['Data']['BusinessDeviceId']
 
         with app.app_context():
-            device = Device.query.filter_by(business_device_id=business_device_id).first()
-            for i in range(8):
-                db.session.add(MeasurementData(
-                    device_id=device.id,
-                    business_device_id=business_device_id,
-                    value=float(i),
-                    source='direct',
-                ))
+            device = Device.query.filter_by(
+                business_device_id=business_device_id
+            ).one()
+            meta = DeviceStreamMeta.query.filter_by(device_id=device.id).one()
+            meta.total_packets = 8
             db.session.commit()
             clear_quota_cache()
             decision = get_quota_decision(
@@ -371,8 +338,6 @@ class TestDataQuota:
         assert decision.allowed is True
         assert decision.warning is not None
         assert '80%' in decision.warning
-
-
 class TestMembershipUsageCapacity:
     def test_usage_capacity_counts_devices_configs_and_records(self, client, app):
         with app.app_context():
@@ -417,9 +382,14 @@ class TestMembershipUsageCapacity:
                 for device in Device.query.filter(Device.business_device_id.in_([serial_id, bluetooth_id, remote_id])).all()
             }
             db.session.add_all([
-                MeasurementData(device_id=devices[serial_id].id, business_device_id=serial_id, value=1.0, source='direct'),
-                MeasurementData(device_id=devices[bluetooth_id].id, business_device_id=bluetooth_id, value=2.0, source='direct'),
-                MeasurementData(device_id=devices[remote_id].id, business_device_id=remote_id, value=3.0, source='direct'),
+                MonitorMeasurementSession(
+                    device_id=device.id,
+                    user_id=user.id,
+                    source_type='local' if business_id != remote_id else 'relay',
+                    status='saved',
+                    record_count=1,
+                )
+                for business_id, device in devices.items()
             ])
             collection = DataCollectionRecord(uid=f'{user_code}-collection', user_code=user_code, show_name='Usage Local')
             raw = RawDataCollectionRecord(uid=f'{user_code}-raw', user_code=user_code, show_name='Usage Raw')

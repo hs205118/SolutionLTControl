@@ -6,9 +6,10 @@ from tests.conftest import activate_device, build_frame, make_relay_body
 import dashboard.live_cache as live_cache
 from dashboard.realtime import get_user_revision
 from extensions import db
-from models.device import Device, DeviceBinding, RelayIngressRecord
+from models.device import Device, DeviceBinding
 from models.membership import DeviceMembership, MembershipRecord
-from models.measurement import MeasurementData, MonitorMeasurementSession
+from models.measurement import MeasurementReport, MonitorMeasurementSession
+from storage.sqlite_session_store import get_session_data_store
 from models.user import User
 
 
@@ -56,7 +57,7 @@ class _FakeRedisClient:
 
 
 class TestMonitorBoardApi:
-    def test_local_collection_uses_redis_until_discard_or_save(self, auth_client, monkeypatch):
+    def test_local_collection_commits_sqlite_before_cache_and_seals(self, auth_client, monkeypatch):
         client, token, _ = auth_client
         fake_redis = _FakeRedisClient()
         redis_url = 'redis://pytest-redis/0'
@@ -97,10 +98,6 @@ class TestMonitorBoardApi:
         assert running.status_code == 200
         assert running_data.get('Success'), running_data
         assert fake_redis.get(cache_key) is not None
-
-        with client.application.app_context():
-            assert RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False).count() == 0
-            assert MeasurementData.query.filter_by(device_id=device_id, is_deleted=False).count() == 0
 
         snapshot = client.get(
             '/api/monitorBoard/snapshot',
@@ -148,10 +145,6 @@ class TestMonitorBoardApi:
         assert admin_history_data['isLive'] is True
         assert admin_history_data['total'] == 1
         assert len(admin_history_data['chartPoints']) == 1
-
-        with client.application.app_context():
-            assert RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False).count() == 0
-            assert MeasurementData.query.filter_by(device_id=device_id, is_deleted=False).count() == 0
 
         discarded = client.post(
             '/api/monitorBoard/uploadLocalRelayData',
@@ -211,8 +204,14 @@ class TestMonitorBoardApi:
         assert reports['Total'] == 1
         assert reports['Data'][0]['ReportName'] == 'Redis Saved Report'
         with client.application.app_context():
-            assert RelayIngressRecord.query.filter_by(device_id=device_id, is_deleted=False).count() == 1
-            assert MeasurementData.query.filter_by(device_id=device_id, is_deleted=False).count() == 1
+            session = MonitorMeasurementSession.query.filter_by(
+                device_id=device_id, status='saved', is_deleted=False
+            ).one()
+            report = MeasurementReport.query.filter_by(
+                session_id=session.id, status='READY', is_deleted=False
+            ).one()
+            assert report.record_count == 1
+            assert get_session_data_store().get_stream_range(session.id, device_id) == (1, 1)
 
     def test_upsert_local_device_does_not_activate_device(self, auth_client):
         client, token, _ = auth_client
@@ -389,15 +388,13 @@ class TestMonitorBoardApi:
         device = next(item for item in snapshot['Data']['Devices'] if item['HardwareId'] == hardware_id)
         active = device['ActiveMeasurement']
         assert active['IsLive'] is True
-        assert active['SessionId'] is None
+        assert active['SessionId'] is not None
         assert active['Status'] == 'running'
         assert active['PacketCount'] == 1
         assert device['ShowValue']
         with client.application.app_context():
             stored_device = Device.query.filter_by(hardware_id=hardware_id, is_deleted=False).first()
             stored_device_id = stored_device.id
-            assert RelayIngressRecord.query.filter_by(device_id=stored_device_id, is_deleted=False).count() == 0
-            assert MeasurementData.query.filter_by(device_id=stored_device_id, is_deleted=False).count() == 0
 
         saved = client.post(
             '/api/monitorBoard/uploadLocalRelayData',
@@ -425,8 +422,10 @@ class TestMonitorBoardApi:
         assert reports['Total'] == 1
         assert reports['Data'][0]['ReportName'] == 'Final Local Report'
         with client.application.app_context():
-            assert RelayIngressRecord.query.filter_by(device_id=stored_device_id, is_deleted=False).count() == 1
-            assert MeasurementData.query.filter_by(device_id=stored_device_id, is_deleted=False).count() == 1
+            session = MonitorMeasurementSession.query.filter_by(
+                device_id=stored_device_id, status='saved', is_deleted=False
+            ).one()
+            assert get_session_data_store().get_stream_range(session.id, stored_device_id) == (1, 1)
 
     def test_discarded_local_live_upload_is_not_stored(self, auth_client):
         client, token, _ = auth_client
@@ -476,8 +475,6 @@ class TestMonitorBoardApi:
         assert reports['Total'] == 0
         with client.application.app_context():
             stored_device = Device.query.filter_by(hardware_id=hardware_id, is_deleted=False).first()
-            assert RelayIngressRecord.query.filter_by(device_id=stored_device.id, is_deleted=False).count() == 0
-            assert MeasurementData.query.filter_by(device_id=stored_device.id, is_deleted=False).count() == 0
 
     def test_history_empty_returns_json_not_html(self, auth_client):
         client, token, _ = auth_client
@@ -710,14 +707,6 @@ class TestMonitorBoardApi:
                 device_id=device_id,
                 is_deleted=False,
             ).count() == 0
-            assert RelayIngressRecord.query.filter_by(
-                device_id=device_id,
-                is_deleted=False,
-            ).count() == 0
-            assert MeasurementData.query.filter_by(
-                device_id=device_id,
-                is_deleted=False,
-            ).count() == 0
             assert MonitorMeasurementSession.query.filter_by(
                 device_id=device_id,
                 is_deleted=False,
@@ -943,8 +932,6 @@ class TestMonitorBoardApi:
         assert accepted.get_json()['Message'] == 'cached'
 
         with client.application.app_context():
-            assert RelayIngressRecord.query.filter_by(device_id=device['DeviceId'], is_deleted=False).count() == 0
-            assert MeasurementData.query.filter_by(device_id=device['DeviceId'], is_deleted=False).count() == 0
             live_session = live_cache.get_live_session(device['DeviceId'])
             assert live_session is not None
             assert len(live_session['Packets']) == 1
@@ -970,8 +957,13 @@ class TestMonitorBoardApi:
         assert saved.status_code == 200
         with client.application.app_context():
             assert live_cache.get_live_session(device['DeviceId']) is None
-            assert RelayIngressRecord.query.filter_by(device_id=device['DeviceId'], is_deleted=False).count() == 1
-            assert MeasurementData.query.filter_by(device_id=device['DeviceId'], is_deleted=False).count() == 1
+            report = MeasurementReport.query.filter_by(
+                session_id=session_id, status='READY', is_deleted=False
+            ).one()
+            assert report.record_count == 1
+            assert get_session_data_store().get_stream_range(
+                session_id, device['DeviceId']
+            ) == (1, 1)
 
         detail = client.get(
             f'/api/monitorBoard/report/{session_id}',

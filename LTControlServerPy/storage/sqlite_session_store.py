@@ -1,0 +1,183 @@
+from __future__ import annotations
+
+import os
+import shutil
+import sqlite3
+import threading
+from pathlib import Path
+
+from flask import current_app
+
+from .redis_hot_cache import hot_cache
+from .session_writer import SCHEMA_VERSION, SessionSqliteWriter, serialize_record
+
+
+class SessionDataStore:
+    def __init__(self, root_dir: str | os.PathLike):
+        self.root_dir = Path(root_dir).resolve()
+        self._writers: dict[int, SessionSqliteWriter] = {}
+        self._lock = threading.RLock()
+
+    def session_dir(self, session_id: int) -> Path:
+        return self.root_dir / f'session_{int(session_id)}'
+
+    def active_path(self, session_id: int) -> Path:
+        return self.session_dir(session_id) / 'active' / 'report.sqlite'
+
+    def version_path(self, session_id: int, report_version: int) -> Path:
+        return self.session_dir(session_id) / 'versions' / f'report_v{int(report_version)}.sqlite'
+
+    def ensure_session(self, session_id: int, meta: dict | None = None) -> SessionSqliteWriter:
+        with self._lock:
+            writer = self._writers.get(int(session_id))
+            if writer is None or not writer.is_alive:
+                writer = SessionSqliteWriter(int(session_id), self.active_path(session_id), meta)
+                self._writers[int(session_id)] = writer
+            return writer
+
+    def append_batch(self, session_id: int, batch: dict, meta: dict | None = None) -> dict:
+        writer = self.ensure_session(session_id, meta)
+        result = writer.append(batch)
+        committed = result.pop('_committed_records', {})
+        if not result.get('duplicate'):
+            for stream_id, records in committed.items():
+                hot_cache.append_batch(session_id, int(stream_id), records)
+        return result
+
+    def read_after(self, session_id: int, stream_id: int, after_seq: int,
+                   limit: int, max_bytes: int, prefer_cache: bool = True) -> tuple[list[dict], str]:
+        if prefer_cache:
+            cached = hot_cache.read_after(session_id, stream_id, after_seq, limit, max_bytes)
+            if cached is not None:
+                return cached, 'redis'
+        path = self._read_path(session_id)
+        if not path.exists():
+            return [], 'sqlite'
+        uri = f'file:{path}?mode=ro'
+        connection = sqlite3.connect(uri, uri=True, timeout=5.0)
+        connection.row_factory = sqlite3.Row
+        try:
+            rows = connection.execute(
+                'SELECT stream_id, seq, producer_seq, source_epoch, collect_time_ms, '
+                'receive_time_ms, payload, crc32, payload_format '
+                'FROM measurement_records WHERE stream_id=? AND seq>? ORDER BY seq LIMIT ?',
+                (int(stream_id), int(after_seq), max(1, int(limit))),
+            ).fetchall()
+            result = []
+            size = 0
+            import json
+            for row in rows:
+                item = serialize_record(row)
+                item_size = len(json.dumps(item, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
+                if result and size + item_size > max_bytes:
+                    break
+                if not result and item_size > max_bytes:
+                    break
+                result.append(item)
+                size += item_size
+            return result, 'sqlite'
+        finally:
+            connection.close()
+
+    def get_stream_range(self, session_id: int, stream_id: int) -> tuple[int | None, int | None]:
+        path = self._read_path(session_id)
+        if not path.exists():
+            return None, None
+        connection = sqlite3.connect(f'file:{path}?mode=ro', uri=True, timeout=5.0)
+        try:
+            row = connection.execute(
+                'SELECT MIN(seq), MAX(seq) FROM measurement_records WHERE stream_id=?',
+                (int(stream_id),),
+            ).fetchone()
+            return (int(row[0]) if row and row[0] is not None else None,
+                    int(row[1]) if row and row[1] is not None else None)
+        finally:
+            connection.close()
+
+    def get_batch_result(self, session_id: int, batch_id: str) -> dict | None:
+        path = self._read_path(session_id)
+        if not path.exists():
+            return None
+        import json
+        connection = sqlite3.connect(f'file:{path}?mode=ro', uri=True, timeout=5.0)
+        try:
+            row = connection.execute(
+                'SELECT result_json FROM upload_batches WHERE batch_id=?',
+                (str(batch_id),),
+            ).fetchone()
+            return json.loads(row[0]) if row else None
+        finally:
+            connection.close()
+
+    def quick_check(self, session_id: int) -> bool:
+        path = self.active_path(session_id)
+        if not path.exists():
+            return False
+        connection = sqlite3.connect(str(path), timeout=5.0)
+        try:
+            row = connection.execute('PRAGMA quick_check').fetchone()
+            return bool(row and row[0] == 'ok')
+        finally:
+            connection.close()
+
+    def list_streams(self, session_id: int) -> list[dict]:
+        path = self._read_path(session_id)
+        if not path.exists():
+            return []
+        connection = sqlite3.connect(f'file:{path}?mode=ro', uri=True, timeout=5.0)
+        connection.row_factory = sqlite3.Row
+        try:
+            return [dict(row) for row in connection.execute('SELECT * FROM streams ORDER BY stream_id')]
+        finally:
+            connection.close()
+
+    def seal_report(self, session_id: int, report_version: int, completed_at_ms: int,
+                    final_meta: dict | None = None) -> dict:
+        writer = self.ensure_session(session_id, {'session_id': session_id})
+        stream_ids = [row['stream_id'] for row in self.list_streams(session_id)]
+        result = writer.seal(
+            self.version_path(session_id, report_version),
+            report_version,
+            completed_at_ms,
+            final_meta,
+        )
+        with self._lock:
+            self._writers.pop(int(session_id), None)
+        hot_cache.clear_session(session_id, stream_ids)
+        return result
+
+    def discard(self, session_id: int) -> None:
+        with self._lock:
+            writer = self._writers.pop(int(session_id), None)
+        if writer is not None:
+            writer.close()
+        shutil.rmtree(self.session_dir(session_id), ignore_errors=True)
+
+    def has_session(self, session_id: int) -> bool:
+        return self.active_path(session_id).exists() or self._read_path(session_id).exists()
+
+    def _read_path(self, session_id: int) -> Path:
+        active = self.active_path(session_id)
+        with self._lock:
+            writer = self._writers.get(int(session_id))
+        if active.exists() and writer is not None and writer.is_alive:
+            return active
+        versions = self.session_dir(session_id) / 'versions'
+        candidates = sorted(versions.glob('report_v*.sqlite')) if versions.exists() else []
+        return candidates[-1] if candidates else active
+
+
+_stores: dict[str, SessionDataStore] = {}
+_stores_lock = threading.Lock()
+
+
+def get_session_data_store() -> SessionDataStore:
+    root = Path(current_app.config['MEASUREMENT_REPORT_DIR']).resolve()
+    key = str(root)
+    with _stores_lock:
+        store = _stores.get(key)
+        if store is None:
+            root.mkdir(parents=True, exist_ok=True)
+            store = SessionDataStore(root)
+            _stores[key] = store
+        return store

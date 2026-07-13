@@ -4,8 +4,6 @@
 """
 import pytest
 import uuid
-import sqlite3
-from sqlalchemy import inspect
 from tests.conftest import register_and_login, make_user_code
 
 
@@ -108,82 +106,6 @@ class TestBindRelay:
         r = client.post('/api/deviceRegistry/bindRelay', json={'HardwareId': 'TEST'})
         assert r.status_code == 401
 
-
-class TestDeviceRegistrySchemaMigration:
-    """Ensure deployments over older databases create fields required by binding."""
-
-    def test_legacy_device_tables_are_migrated(self, tmp_path):
-        from app import create_app
-
-        db_path = tmp_path / 'legacy_ltcontrol.sqlite'
-        conn = sqlite3.connect(db_path)
-        conn.executescript(
-            """
-            CREATE TABLE devices (
-                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-                uid VARCHAR(64) NOT NULL,
-                create_date_time DATETIME,
-                update_date_time DATETIME,
-                is_deleted BOOLEAN NOT NULL DEFAULT 0,
-                source_type VARCHAR(20) NOT NULL,
-                business_device_id VARCHAR(64) NOT NULL,
-                hardware_id VARCHAR(100),
-                name VARCHAR(120) NOT NULL,
-                description VARCHAR(255),
-                is_manual_created BOOLEAN NOT NULL DEFAULT 0,
-                is_active BOOLEAN NOT NULL DEFAULT 1
-            );
-            CREATE TABLE device_bindings (
-                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-                uid VARCHAR(64) NOT NULL,
-                create_date_time DATETIME,
-                update_date_time DATETIME,
-                is_deleted BOOLEAN NOT NULL DEFAULT 0,
-                user_id INTEGER NOT NULL,
-                device_id INTEGER NOT NULL
-            );
-            CREATE TABLE device_stream_meta (
-                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-                uid VARCHAR(64) NOT NULL,
-                create_date_time DATETIME,
-                update_date_time DATETIME,
-                is_deleted BOOLEAN NOT NULL DEFAULT 0,
-                device_id INTEGER NOT NULL
-            );
-            """
-        )
-        conn.close()
-
-        app = create_app(test_config={
-            'TESTING': True,
-            'SQLALCHEMY_DATABASE_URI': f'sqlite:///{db_path}',
-            'SECRET_KEY': 'schema-migration-secret',
-            'JWT_SECRET_KEY': 'schema-migration-jwt-secret',
-            'WTF_CSRF_ENABLED': False,
-        })
-
-        with app.app_context():
-            inspector = inspect(app.extensions['sqlalchemy'].engine)
-            device_cols = {c['name'] for c in inspector.get_columns('devices')}
-            binding_cols = {c['name'] for c in inspector.get_columns('device_bindings')}
-            stream_cols = {c['name'] for c in inspector.get_columns('device_stream_meta')}
-
-        assert 'local_device_id' in device_cols
-        assert {
-            'binding_source',
-            'is_owner',
-            'can_view',
-            'can_measure',
-            'can_delete',
-            'can_download',
-            'expires_at',
-        }.issubset(binding_cols)
-        assert {
-            'stream_id',
-            'first_data_time',
-            'last_data_time',
-            'total_packets',
-        }.issubset(stream_cols)
 
 
 class TestMyDevices:

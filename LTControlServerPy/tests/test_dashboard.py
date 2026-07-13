@@ -11,7 +11,6 @@ from tests.conftest import (
     register_and_login, build_frame, make_relay_body,
     activate_device, start_measurement,
 )
-from api.dashboard import _build_user_stream_payload
 
 
 def _auth_header(token: str) -> dict:
@@ -139,8 +138,6 @@ class TestDashboardUserCenter:
         r = client.get(f'/api/dashboard/user-center?token={token}', follow_redirects=True)
         assert r.status_code == 200
         assert 'text/html' in r.content_type
-
-
 class TestDashboardWpfPage:
     """GET /api/dashboard/wpf – embedded host shell"""
 
@@ -243,57 +240,11 @@ class TestDashboardStreams:
         assert 'DashStreamTest' in names
 
 
-class TestDashboardUserStream:
-    """GET /api/dashboard/userstream"""
-
-    def test_userstream_returns_direct_measurement_latest_value(self, client, app):
-        with app.app_context():
-            _, token = register_and_login(client)
-        r_dev = client.post('/api/deviceRegistry/createManualDevice',
-                            json={'Name': 'WPF Direct Stream'},
-                            headers=_auth_header(token))
-        bid = r_dev.get_json()['Data']['BusinessDeviceId']
-        activate_device(client, token, bid)
-
-        r_upload = client.post('/api/measurement/upload', json={
-            'BusinessDeviceId': bid,
-            'Measurements': [{
-                'DeviceCode': 1,
-                'UnitCode': 1,
-                'Value': 45.67,
-                'ShowValue': '45.67',
-                'DecimalPlaces': 2,
-            }],
-        }, headers=_auth_header(token))
-        assert r_upload.get_json()['Success']
-
-        user_id = int(client.get('/api/auth/authToken', headers=_auth_header(token)).get_json()['UserId'])
-        payload = _build_user_stream_payload(user_id)
-        devices = payload['devices']
-        direct = next(d for d in devices if d['businessDeviceId'] == bid)
-        assert direct['showValue'] == '45.67'
-        assert direct['totalPackets'] >= 1
-
 
 class TestDashboardDevicesPage:
     """GET /api/dashboard/devices – HTML page"""
 
     def test_devices_page_returns_html(self, client):
         r = client.get('/api/dashboard/devices')
-        assert r.status_code == 200
-        assert 'text/html' in r.content_type
-
-
-class TestDashboardDeviceDetailPage:
-    """GET /api/dashboard/device/<bid>"""
-
-    def test_device_detail_page(self, client, app):
-        with app.app_context():
-            _, token = register_and_login(client)
-        r_dev = client.post('/api/deviceRegistry/createManualDevice',
-                             json={'Name': 'DetailTest'},
-                             headers=_auth_header(token))
-        bid = r_dev.get_json()['Data']['BusinessDeviceId']
-        r = client.get(f'/api/dashboard/device/{bid}')
         assert r.status_code == 200
         assert 'text/html' in r.content_type

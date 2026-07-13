@@ -96,29 +96,6 @@ def _activate_device_with_card(client, token: str, business_device_id: str, card
 
 
 class TestMembershipSyncWorkflow:
-    def test_no_membership_blocks_manual_upload(self, client, app):
-        with app.app_context():
-            _, token = register_and_login(client)
-
-        r_dev = client.post('/api/deviceRegistry/createManualDevice', json={'Name': 'M-NoPay'}, headers=_auth_header(token))
-        bid = r_dev.get_json()['Data']['BusinessDeviceId']
-
-        r_upload = client.post('/api/measurement/upload', json={
-            'BusinessDeviceId': bid,
-            'Measurements': [{
-                'DeviceCode': 1,
-                'UnitCode': 1,
-                'Value': 12.3,
-                'ShowValue': '12.3',
-                'DecimalPlaces': 1,
-                'MeasuredAt': datetime.now(timezone.utc).isoformat(),
-            }],
-        }, headers=_auth_header(token))
-
-        data = r_upload.get_json() or {}
-        assert r_upload.status_code == 403
-        assert data.get('Code') == 'DEVICE_MEMBERSHIP_REQUIRED'
-
     def test_no_membership_blocks_relay_upload(self, client, app):
         with app.app_context():
             _, token = register_and_login(client)
@@ -388,63 +365,6 @@ class TestMembershipSyncWorkflow:
         finally:
             _enable_activation_code(app, False)
 
-    def test_activated_user_can_sync_manual_data(self, client, app):
-        with app.app_context():
-            _, token = register_and_login(client)
-
-        _admin_login(client)
-        category_id = _create_card_category(client, name='直连卡', duration_days=30)
-        card_code = _generate_card_code(client, category_id)
-        _activate_card(client, token, card_code)
-
-        r_dev = client.post('/api/deviceRegistry/createManualDevice', json={'Name': 'M-Activated'}, headers=_auth_header(token))
-        bid = r_dev.get_json()['Data']['BusinessDeviceId']
-        activate_device(client, token, bid)
-
-        r_upload = client.post('/api/measurement/upload', json={
-            'BusinessDeviceId': bid,
-            'Measurements': [{
-                'DeviceCode': 1,
-                'UnitCode': 1,
-                'Value': 23.45,
-                'ShowValue': '23.45',
-                'DecimalPlaces': 2,
-                'MeasuredAt': datetime.now(timezone.utc).isoformat(),
-            }],
-        }, headers=_auth_header(token))
-        assert r_upload.get_json()['Success']
-
-        r_stream = client.get(f'/api/measurement/stream/{bid}', headers=_auth_header(token))
-        values = [x['Value'] for x in r_stream.get_json()['Data']]
-        assert 23.45 in values
-
-    def test_activated_user_can_sync_relay_data(self, client, app):
-        with app.app_context():
-            _, token = register_and_login(client)
-
-        _admin_login(client)
-        category_id = _create_card_category(client, name='中转卡', duration_days=30)
-        card_code = _generate_card_code(client, category_id)
-        _activate_card(client, token, card_code)
-
-        hw_id = f'IMEI_{uuid.uuid4().hex[:12]}'
-        r_bind = client.post('/api/deviceRegistry/bindRelay', json={'HardwareId': hw_id, 'Name': 'Relay-Activated'}, headers=_auth_header(token))
-        bid = r_bind.get_json()['Data']['BusinessDeviceId']
-        activate_device(client, token, bid)
-        session = start_measurement(client, token, bid)
-
-        frame = build_frame(device_code=0x01, unit_code=0x01, integer_value=456, decimal_places=2)
-        body = make_relay_body(hw_id, frame)
-        r_upload = client.post('/api/relayIngest/upload', json=body)
-        assert r_upload.get_json()['Success']
-
-        # 修改时间：2026-07-10  修改原因：远程包在测量中只缓存，保存报告后才能从持久化测量流查询。
-        save_measurement(client, token, session['Data']['SessionId'], '中转同步报告')
-
-        r_stream = client.get(f'/api/measurement/stream/{bid}', headers=_auth_header(token))
-        values = [x['Value'] for x in r_stream.get_json()['Data']]
-        assert 4.56 in values
-
     def test_same_account_multi_devices_refresh_together(self, client, app):
         with app.app_context():
             user_code, token_a = register_and_login(client)
@@ -489,74 +409,6 @@ class TestMembershipSyncWorkflow:
         assert rows_dev[bid1]['TotalPackets'] >= 3
         assert rows_dev[bid2]['TotalPackets'] >= 3
 
-    def test_granted_user_without_measure_permission_cannot_upload(self, client, app):
-        with app.app_context():
-            _, token_owner = register_and_login(client)
-            _, token_guest = register_and_login(client)
-
-        _admin_login(client)
-        category_id = _create_card_category(client, name='权限卡', duration_days=30)
-        card_code = _generate_card_code(client, category_id)
-        _activate_card(client, token_owner, card_code)
-
-        owner_uid = client.get('/api/auth/authToken', headers=_auth_header(token_owner)).get_json()['UserId']
-        guest_uid = client.get('/api/auth/authToken', headers=_auth_header(token_guest)).get_json()['UserId']
-        assert owner_uid != guest_uid
-
-        r_dev = client.post('/api/deviceRegistry/createManualDevice', json={'Name': 'PermissionDevice'}, headers=_auth_header(token_owner))
-        bid = r_dev.get_json()['Data']['BusinessDeviceId']
-        activate_device(client, token_owner, bid)
-
-        client.post('/api/entitlement/grantDeviceAccess', json={
-            'BusinessDeviceId': bid,
-            'TargetUserId': guest_uid,
-            'CanView': True,
-            'CanMeasure': False,
-            'CanDelete': False,
-            'CanDownload': False,
-        }, headers=_auth_header(token_owner))
-
-        r_upload_guest = client.post('/api/measurement/upload', json={
-            'BusinessDeviceId': bid,
-            'Measurements': [{
-                'DeviceCode': 1,
-                'UnitCode': 1,
-                'Value': 1.1,
-                'ShowValue': '1.1',
-                'DecimalPlaces': 1,
-                'MeasuredAt': datetime.now(timezone.utc).isoformat(),
-            }],
-        }, headers=_auth_header(token_guest))
-        assert r_upload_guest.status_code == 403
-
-    def test_legacy_export_path_still_available(self, client, app):
-        with app.app_context():
-            _, token = register_and_login(client)
-
-        _admin_login(client)
-        category_id = _create_card_category(client, name='导出卡', duration_days=30)
-        card_code = _generate_card_code(client, category_id)
-        _activate_card(client, token, card_code)
-
-        r_dev = client.post('/api/deviceRegistry/createManualDevice', json={'Name': 'ExportDevice'}, headers=_auth_header(token))
-        bid = r_dev.get_json()['Data']['BusinessDeviceId']
-        activate_device(client, token, bid)
-        client.post('/api/measurement/upload', json={
-            'BusinessDeviceId': bid,
-            'Measurements': [{
-                'DeviceCode': 1,
-                'UnitCode': 1,
-                'Value': 8.8,
-                'ShowValue': '8.8',
-                'DecimalPlaces': 1,
-                'MeasuredAt': datetime.now(timezone.utc).isoformat(),
-            }],
-        }, headers=_auth_header(token))
-
-        r_export = client.get(f'/api/measurement/stream/{bid}/export', headers=_auth_header(token))
-        assert r_export.status_code == 200
-        assert 'text/csv' in r_export.content_type
-
     def test_dashboard_stream_endpoint_works(self, client):
         r = client.get('/api/dashboard/stream')
         assert r.status_code == 200
@@ -576,13 +428,3 @@ class TestMembershipSyncWorkflow:
         r = client.post('/api/relayIngest/upload', json=body)
         assert r.status_code == 400
         assert not r.get_json()['Success']
-
-    def test_measurement_stream_invalid_pagination_returns_400(self, client, app):
-        with app.app_context():
-            _, token = register_and_login(client)
-
-        r_dev = client.post('/api/deviceRegistry/createManualDevice', json={'Name': 'Paginate'}, headers=_auth_header(token))
-        bid = r_dev.get_json()['Data']['BusinessDeviceId']
-
-        r = client.get(f'/api/measurement/stream/{bid}?limit=x&offset=y', headers=_auth_header(token))
-        assert r.status_code == 400

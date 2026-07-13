@@ -6,6 +6,7 @@
 import hashlib
 import hmac
 import uuid
+import tempfile
 from datetime import datetime, timezone
 
 import pytest
@@ -46,6 +47,7 @@ TEST_CONFIG = {
     'PAYMENT_NOTIFY_FAIL_BLOCK_THRESHOLD': 3,
     'PAYMENT_NOTIFY_FAIL_WINDOW_SECONDS': 300,
     'PAYMENT_NOTIFY_BLOCK_SECONDS': 120,
+    'MEASUREMENT_REPORT_DIR': tempfile.mkdtemp(prefix='ltcontrol-measurement-reports-'),
 }
 
 

@@ -19,6 +19,7 @@ SSH_PREFLIGHT="${SSH_PREFLIGHT:-1}"
 CURL_INSECURE="${CURL_INSECURE:-1}"
 REDIS_URL="${REDIS_URL:-redis://127.0.0.1:6379/0}"
 API_DOCS_ENABLED="${API_DOCS_ENABLED:-false}"
+RESET_DATABASE="${RESET_DATABASE:-0}"
 
 STAMP="$(date +%Y%m%d_%H%M%S)"
 PACKAGE_NAME="${APP_NAME}_${STAMP}.tar.gz"
@@ -84,10 +85,12 @@ log "开始打包：${LOCAL_PACKAGE}"
 COPYFILE_DISABLE=1 tar --format ustar -czf "${LOCAL_PACKAGE}" \
   -C "${PROJECT_DIR}" \
   --exclude='./venv' \
+  --exclude='./.git' \
   --exclude='./.env' \
   --exclude='./logs' \
   --exclude='./uploads' \
   --exclude='./error_logs' \
+  --exclude='./data/measurement_reports' \
   --exclude='./.pytest_cache' \
   --exclude='./__pycache__' \
   --exclude='*/__pycache__' \
@@ -119,7 +122,7 @@ else
   SSH_RUN=(ssh -p "${SSH_PORT}")
 fi
 "${SSH_RUN[@]}" ${SSH_OPTS} "${REMOTE_USER}@${REMOTE_HOST}" \
-  "REMOTE_PACKAGE='${REMOTE_PACKAGE}' REMOTE_DIR='${REMOTE_DIR}' SERVICE_NAME='${SERVICE_NAME}' APP_PORT='${APP_PORT}' GUNICORN_WORKERS='${GUNICORN_WORKERS}' APP_NAME='${APP_NAME}' STAMP='${STAMP}' REDIS_URL='${REDIS_URL}' API_DOCS_ENABLED='${API_DOCS_ENABLED}' HAS_ENV_FILE='$(if [[ -n "${DEPLOY_ENV_FILE}" ]]; then echo 1; else echo 0; fi)' bash -s" <<'REMOTE_SCRIPT'
+  "REMOTE_PACKAGE='${REMOTE_PACKAGE}' REMOTE_DIR='${REMOTE_DIR}' SERVICE_NAME='${SERVICE_NAME}' APP_PORT='${APP_PORT}' GUNICORN_WORKERS='${GUNICORN_WORKERS}' APP_NAME='${APP_NAME}' STAMP='${STAMP}' REDIS_URL='${REDIS_URL}' API_DOCS_ENABLED='${API_DOCS_ENABLED}' RESET_DATABASE='${RESET_DATABASE}' HAS_ENV_FILE='$(if [[ -n "${DEPLOY_ENV_FILE}" ]]; then echo 1; else echo 0; fi)' bash -s" <<'REMOTE_SCRIPT'
 set -euo pipefail
 
 log() {
@@ -156,6 +159,10 @@ ENV_TMP="/tmp/${APP_NAME}_${STAMP}.env"
 ensure_redis
 
 log "准备目录 ${REMOTE_DIR}"
+if [[ -z "${REMOTE_DIR}" || "${REMOTE_DIR}" == "/" ]]; then
+  echo "非法 REMOTE_DIR，拒绝部署：${REMOTE_DIR}" >&2
+  exit 1
+fi
 mkdir -p "${REMOTE_DIR}" "${REMOTE_DIR}/logs" "${REMOTE_DIR}/uploads" "${REMOTE_DIR}/error_logs" "${REMOTE_DIR}/deploy_backups"
 rm -rf "${TMP_DIR}"
 mkdir -p "${TMP_DIR}"
@@ -195,7 +202,24 @@ else
   log "服务器 .env 未配置 API_DOCS_ENABLED，已追加默认值：${API_DOCS_ENABLED}"
 fi
 
-if [[ -d "${REMOTE_DIR}" && -n "$(find "${REMOTE_DIR}" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+if [[ "${RESET_DATABASE}" == "1" ]]; then
+  log "执行全新环境重置：停止服务并清空 MySQL、Redis 和运行数据"
+  systemctl stop "${SERVICE_NAME}" >/dev/null 2>&1 || true
+
+  DB_NAME="$(grep -m1 '^DB_NAME=' "${REMOTE_DIR}/.env" | cut -d= -f2- | tr -d '[:space:]')"
+  DB_NAME="${DB_NAME:-ltcontrol}"
+  if [[ ! "${DB_NAME}" =~ ^[A-Za-z0-9_]+$ ]]; then
+    echo "非法 DB_NAME，拒绝执行删除：${DB_NAME}" >&2
+    exit 1
+  fi
+  command -v mysql >/dev/null 2>&1 || { echo "服务器缺少 mysql 客户端" >&2; exit 1; }
+  mysql -u root -e "DROP DATABASE IF EXISTS \`${DB_NAME}\`; CREATE DATABASE \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+  redis-cli -u "${REDIS_URL}" FLUSHDB >/dev/null
+  find "${REMOTE_DIR}" -mindepth 1 -maxdepth 1 ! -name '.env' -exec rm -rf {} +
+  log "全新环境重置完成：${DB_NAME}"
+fi
+
+if [[ "${RESET_DATABASE}" != "1" && -d "${REMOTE_DIR}" && -n "$(find "${REMOTE_DIR}" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
   BACKUP_DIR="${REMOTE_DIR}/deploy_backups/${STAMP}"
   mkdir -p "${BACKUP_DIR}"
   find "${REMOTE_DIR}" -mindepth 1 -maxdepth 1 \
@@ -210,6 +234,12 @@ fi
 
 log "发布新代码"
 cp -a "${TMP_DIR}/." "${REMOTE_DIR}/"
+mkdir -p \
+  "${REMOTE_DIR}/data/measurement_reports" \
+  "${REMOTE_DIR}/uploads" \
+  "${REMOTE_DIR}/error_logs" \
+  "${REMOTE_DIR}/logs" \
+  "${REMOTE_DIR}/deploy_backups"
 
 log "创建/更新 Python 虚拟环境"
 if [[ ! -x "${REMOTE_DIR}/venv/bin/python" ]]; then
@@ -242,9 +272,26 @@ log "重启服务 ${SERVICE_NAME}"
 systemctl daemon-reload
 systemctl enable "${SERVICE_NAME}"
 systemctl restart "${SERVICE_NAME}"
-sleep 3
+for _attempt in $(seq 1 30); do
+  if systemctl is-active --quiet "${SERVICE_NAME}" \
+    && curl -fsS "http://127.0.0.1:${APP_PORT}/api/verifyServer/verify" >/dev/null 2>&1; then
+    break
+  fi
+  sleep 1
+done
 systemctl --no-pager --full status "${SERVICE_NAME}" | sed -n '1,18p'
 systemctl is-active --quiet "${SERVICE_NAME}"
+curl -fsS "http://127.0.0.1:${APP_PORT}/api/verifyServer/verify" >/dev/null
+
+if [[ "${RESET_DATABASE}" == "1" ]]; then
+  log "验证全新数据库结构"
+  OLD_TABLE_COUNT="$(mysql -N -u root -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='${DB_NAME}' AND table_name IN ('measurement_data','relay_ingress_records');")"
+  OLD_COLUMN_COUNT="$(mysql -N -u root -e "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='${DB_NAME}' AND table_name='monitor_measurement_sessions' AND column_name IN ('packet_count','min_value','max_value','avg_value');")"
+  NEW_TABLE_COUNT="$(mysql -N -u root -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='${DB_NAME}' AND table_name IN ('monitor_measurement_sessions','measurement_reports');")"
+  [[ "${OLD_TABLE_COUNT}" == "0" ]] || { echo "检测到旧测量数据表残留" >&2; exit 1; }
+  [[ "${OLD_COLUMN_COUNT}" == "0" ]] || { echo "检测到旧会话统计字段残留" >&2; exit 1; }
+  [[ "${NEW_TABLE_COUNT}" == "2" ]] || { echo "新会话/报告元数据表创建不完整" >&2; exit 1; }
+fi
 
 log "验证 Redis 仍可用"
 redis-cli -u "${REDIS_URL}" ping | grep -q '^PONG$'

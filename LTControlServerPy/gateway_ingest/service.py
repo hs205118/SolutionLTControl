@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 import threading
+from flask import current_app
 from extensions import db
-from models.device import Device, DeviceBinding
+from models.device import Device, DeviceBinding, DeviceStreamMeta
 from models.user import User
 from dashboard.live_cache import upsert_live_session
 from dashboard.realtime import notify_dashboard_users
@@ -10,6 +11,8 @@ from i18n import device_message
 from membership.service import get_device_membership
 from .parser import parse_payload_hex, parse_measurement
 from .security import verify_signature
+from storage.measurement_records import append_measurement_packets
+from storage.sqlite_session_store import get_session_data_store
 
 _replay_lock = threading.Lock()
 _recent_signatures = {}
@@ -31,8 +34,7 @@ class RelayIngestService:
         if not verify_signature(payload_bytes, timestamp, signature, self._shared_secret):
             return False, 'signature verify failed', None
         # 修改时间：2026-05-31  修改原因：仅在签名验证通过后记录重放，避免恶意请求污染重放缓存
-        if _is_replay(hardware_id, signature):
-            return False, 'replay detected', None
+        is_replay = _is_replay(hardware_id, signature)
 
         parsed = parse_payload_hex(payload_hex)
         # 修改时间：2026-05-31  修改原因：协议要求帧格式/校验和必须通过后才允许写入业务数据
@@ -78,11 +80,60 @@ class RelayIngestService:
 
         active_session = get_running_session(device.id)
         if not active_session:
+            if is_replay:
+                return False, 'replay detected', None
             return True, 'discarded: measurement is not running', None
+        batch_id = f'relay-{hardware_id}-{signature}'
+        if is_replay:
+            previous = get_session_data_store().get_batch_result(active_session.id, batch_id)
+            if previous is not None:
+                return True, 'duplicate batch already committed', None
+            return False, 'replay detected', None
 
         measurement, _err = parse_measurement(payload_hex)
         if measurement is not None:
             packet_time = datetime.now(timezone.utc).replace(tzinfo=None)
+            # SQLite 提交成功后才写实时缓存并返回成功；Redis 失败不会丢失正式数据。
+            try:
+                append_result = append_measurement_packets(
+                    session=active_session,
+                    device=device,
+                    packets=[{
+                        'measured_at': packet_time,
+                        'value': measurement.value,
+                        'show_value': measurement.show_value,
+                        'device_code': measurement.device_code,
+                        'unit_code': measurement.unit_code,
+                        'decimal_places': measurement.decimal_places,
+                        'payload_hex': payload_hex,
+                        'raw_packet_hex': measurement.raw_hex,
+                    }],
+                    batch_id=batch_id,
+                    producer_device_id=hardware_id,
+                    source_type='relay',
+                )
+            except Exception:
+                current_app.logger.exception(
+                    'Relay SQLite commit failed hardware_id=%s session_id=%s',
+                    hardware_id,
+                    active_session.id,
+                )
+                return False, 'durable storage unavailable; retry upload', None
+            accepted = int(append_result.get('accepted_count') or 0)
+            if not append_result.get('duplicate') and accepted:
+                active_session.record_count = int(active_session.record_count or 0) + accepted
+                active_session.last_data_time = packet_time
+                stream_meta = DeviceStreamMeta.query.filter_by(
+                    device_id=device.id,
+                    is_deleted=False,
+                ).first()
+                if stream_meta:
+                    if not stream_meta.first_data_time:
+                        stream_meta.first_data_time = packet_time
+                    stream_meta.last_data_time = packet_time
+                    stream_meta.total_packets = int(stream_meta.total_packets or 0) + accepted
+                    stream_meta.update_date_time = packet_time
+                db.session.commit()
             upsert_live_session(
                 device=device,
                 user_id=active_session.user_id,
@@ -103,7 +154,7 @@ class RelayIngestService:
                 source_type='relay',
             )
 
-        # 修改时间：2026-07-08  修改原因：远程中转运行中只写 Redis live cache，保存报告时才入库；仍通知看板刷新实时数据。
+        # 热缓存仅用于实时页面，正式原始数据已在上方提交到会话 SQLite。
         affected_user_ids = [
             b.user_id for b in DeviceBinding.query.filter_by(device_id=device.id, is_deleted=False).all()
         ]

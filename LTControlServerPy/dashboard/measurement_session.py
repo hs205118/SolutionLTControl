@@ -1,25 +1,12 @@
 from datetime import datetime, timezone
 from typing import Optional
 
-from extensions import db
-from gateway_ingest.parser import parse_measurement
-from models.device import RelayIngressRecord
-from models.measurement import MeasurementData, MonitorMeasurementSession
+from models.measurement import MonitorMeasurementSession
+from storage.measurement_records import measurement_stats, read_measurement_items
+from storage.sqlite_session_store import get_session_data_store
 
 
 OPEN_STATUSES = ('running', 'paused', 'ended')
-
-
-def _decimal_places_for_session(session_id: int) -> int:
-    value = (
-        db.session.query(db.func.max(MeasurementData.decimal_places))
-        .filter(
-            MeasurementData.session_id == session_id,
-            MeasurementData.is_deleted == False,
-        )
-        .scalar()
-    )
-    return int(value or 0)
 
 
 def format_measurement_value(value, decimal_places: int):
@@ -34,11 +21,10 @@ def format_measurement_value(value, decimal_places: int):
 def format_stat_values(count: int, min_value, max_value, avg_value, decimal_places: int):
     if not count:
         return None, None, None
-    places = max(0, int(decimal_places or 0))
     return (
-        format_measurement_value(min_value, places),
-        format_measurement_value(max_value, places),
-        format_measurement_value(avg_value, places),
+        format_measurement_value(min_value, decimal_places),
+        format_measurement_value(max_value, decimal_places),
+        format_measurement_value(avg_value, decimal_places),
     )
 
 
@@ -55,23 +41,40 @@ def get_open_session(device_id: int):
 
 
 def get_running_session(device_id: int):
-    return MonitorMeasurementSession.query.filter_by(
-        device_id=device_id,
-        status='running',
-        is_deleted=False,
-    ).order_by(MonitorMeasurementSession.id.desc()).first()
+    return (
+        MonitorMeasurementSession.query.filter_by(
+            device_id=device_id,
+            status='running',
+            is_deleted=False,
+        )
+        .order_by(MonitorMeasurementSession.id.desc())
+        .first()
+    )
+
+
+def _session_stats(session: MonitorMeasurementSession) -> dict:
+    # 高频会话元数据接口不得扫描原始 SQLite 记录；完整统计只在详情读取时计算。
+    return {
+        'count': int(session.record_count or 0),
+        'min': None,
+        'max': None,
+        'avg': None,
+        'decimal_places': 0,
+        'has_more': False,
+    }
 
 
 def serialize_session(session: Optional[MonitorMeasurementSession]):
     if session is None:
         return None
-    decimal_places = _decimal_places_for_session(session.id)
+    stats = _session_stats(session)
+    count = int(session.record_count or stats['count'] or 0)
     min_value, max_value, avg_value = format_stat_values(
-        int(session.packet_count or 0),
-        session.min_value,
-        session.max_value,
-        session.avg_value,
-        decimal_places,
+        count,
+        stats['min'],
+        stats['max'],
+        stats['avg'],
+        stats['decimal_places'],
     )
     return {
         'SessionId': session.id,
@@ -85,11 +88,14 @@ def serialize_session(session: Optional[MonitorMeasurementSession]):
         'PausedAt': session.paused_at.isoformat() if session.paused_at else None,
         'EndedAt': session.ended_at.isoformat() if session.ended_at else None,
         'SavedAt': session.saved_at.isoformat() if session.saved_at else None,
-        'PacketCount': session.packet_count or 0,
+        'PacketCount': count,
         'MinValue': min_value,
         'MaxValue': max_value,
         'AvgValue': avg_value,
-        'DecimalPlaces': decimal_places,
+        'DecimalPlaces': int(stats['decimal_places'] or 0),
+        'ReportStatus': session.report_status or 'ACTIVE',
+        'ReportVersion': int(session.current_report_version or 0),
+        'RecordCount': count,
     }
 
 
@@ -103,43 +109,16 @@ def serialize_report(session: MonitorMeasurementSession):
 
 
 def apply_measurement_to_session(session: MonitorMeasurementSession, value: float):
-    count = int(session.packet_count or 0)
-    current_avg = float(session.avg_value or 0)
-    next_count = count + 1
-    session.packet_count = next_count
-    session.min_value = value if session.min_value is None else min(session.min_value, value)
-    session.max_value = value if session.max_value is None else max(session.max_value, value)
-    session.avg_value = ((current_avg * count) + value) / next_count
-    session.update_date_time = datetime.now(timezone.utc)
+    session.record_count = int(session.record_count or 0) + 1
+    session.last_data_time = datetime.now(timezone.utc)
+    session.update_date_time = session.last_data_time
 
 
 def recalculate_session_stats(session: MonitorMeasurementSession):
-    rows = (
-        db.session.query(
-            db.func.count(MeasurementData.id),
-            db.func.min(MeasurementData.value),
-            db.func.max(MeasurementData.value),
-            db.func.avg(MeasurementData.value),
-        )
-        .filter(
-            MeasurementData.session_id == session.id,
-            MeasurementData.is_deleted == False,
-        )
-        .first()
-    )
-    count, min_value, max_value, avg_value = rows or (0, None, None, None)
-    session.packet_count = int(count or 0)
-    session.min_value = min_value
-    session.max_value = max_value
-    session.avg_value = avg_value
+    stats = _session_stats(session)
+    session.record_count = int(stats['count'] or 0)
     session.update_date_time = datetime.now(timezone.utc)
     return session
-
-
-# 修改时间：2026-07-09  修改原因：build_session_detail 每次都查询所有 RelayIngressRecord 并逐条
-# 调用 parse_measurement 解析，对于包含大量数据包的已保存报告（status='saved'）耗时明显。
-# 已保存报告数据不可变，故对其结果用 Redis 缓存 600s，避免重复 DB 查询和 CPU 解析。
-# 报告删除/更新时通过 clear_session_detail_cache 主动失效。
 
 
 def _session_detail_cache_key(session_id: int) -> str:
@@ -147,7 +126,6 @@ def _session_detail_cache_key(session_id: int) -> str:
 
 
 def clear_session_detail_cache(session_id: int) -> None:
-    """报告删除/更新时调用，主动清除已缓存的报告详情。"""
     try:
         from dashboard.live_cache import clear_json_cache
         clear_json_cache(_session_detail_cache_key(session_id))
@@ -156,47 +134,37 @@ def clear_session_detail_cache(session_id: int) -> None:
 
 
 def build_session_detail(session: MonitorMeasurementSession):
-    # 仅对已保存报告（status='saved'）使用缓存，进行中的 session 不缓存
-    is_saved = getattr(session, 'status', None) == 'saved'
-    if is_saved:
-        try:
-            from dashboard.live_cache import get_redis_only_cache
-            cached = get_redis_only_cache(_session_detail_cache_key(session.id))
-            if cached is not None:
-                return cached
-        except Exception:
-            pass
-    recalculate_session_stats(session)
-    records = RelayIngressRecord.query.filter_by(
-        session_id=session.id,
-        is_deleted=False,
-        parse_ok=True,
-    ).order_by(RelayIngressRecord.recv_time.asc(), RelayIngressRecord.id.asc()).all()
-    items = []
-    for rec in records:
-        m, _err = parse_measurement(rec.payload_hex)
-        if not m:
-            continue
-        items.append({
-            'Time': rec.recv_time.strftime('%Y-%m-%d %H:%M:%S') if rec.recv_time else '',
-            'TimeIso': rec.recv_time.isoformat() if rec.recv_time else '',
-            'Value': m.value,
-            'ShowValue': m.show_value,
-            'DeviceCode': m.device_code,
-            'UnitCode': m.unit_code,
-        })
-    result = {
-        'Report': serialize_report(session),
+    if not get_session_data_store().has_session(session.id):
+        report = serialize_report(session)
+        return {
+            'Report': report,
+            'Data': [],
+            'ChartPoints': [],
+            'Total': 0,
+            'HasMore': False,
+            'DeviceName': session.device.name if session.device else '',
+            'HardwareId': (session.device.hardware_id or '') if session.device else '',
+        }
+
+    items, has_more = read_measurement_items(session.id, session.device_id, limit=5000)
+    stats = measurement_stats(session.id, session.device_id)
+    decimal_places = int(stats['decimal_places'] or 0)
+    report = serialize_report(session)
+    report.update({
+        'PacketCount': int(stats['count'] or 0),
+        'MinValue': format_measurement_value(stats['min'], decimal_places),
+        'MaxValue': format_measurement_value(stats['max'], decimal_places),
+        'AvgValue': format_measurement_value(stats['avg'], decimal_places),
+        'DecimalPlaces': decimal_places,
+        'HasMore': has_more,
+        'Storage': 'sqlite',
+    })
+    return {
+        'Report': report,
         'Data': list(reversed(items)),
         'ChartPoints': items,
-        'Total': len(items),
+        'Total': int(stats['count'] or 0),
+        'HasMore': has_more,
         'DeviceName': session.device.name if session.device else '',
         'HardwareId': (session.device.hardware_id or '') if session.device else '',
     }
-    if is_saved:
-        try:
-            from dashboard.live_cache import set_redis_only_cache
-            set_redis_only_cache(_session_detail_cache_key(session.id), result, 600)
-        except Exception:
-            pass
-    return result

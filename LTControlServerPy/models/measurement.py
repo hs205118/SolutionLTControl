@@ -3,29 +3,6 @@ from extensions import db
 from models.base import BaseModel
 
 
-class MeasurementData(BaseModel):
-    __tablename__ = 'measurement_data'
-    __table_args__ = (
-        db.Index('ix_measurement_data_device_deleted_time', 'device_id', 'is_deleted', 'measured_at'),
-    )
-
-    device_id = db.Column(db.Integer, db.ForeignKey('devices.id'), nullable=True, index=True)
-    session_id = db.Column(db.Integer, db.ForeignKey('monitor_measurement_sessions.id'), nullable=True, index=True)
-    business_device_id = db.Column(db.String(64), nullable=False, index=True)
-    device_code = db.Column(db.Integer, nullable=True)
-    unit_code = db.Column(db.Integer, nullable=True)
-    unit_name = db.Column(db.String(200), nullable=True)
-    value = db.Column(db.Float, nullable=False, default=0.0)
-    show_value = db.Column(db.String(50), nullable=True)
-    decimal_places = db.Column(db.Integer, default=0)
-    measured_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
-    source = db.Column(db.String(20), nullable=False, default='relay')
-    raw_packet_hex = db.Column(db.String(100), nullable=True)
-
-    device = db.relationship('Device', foreign_keys=[device_id])
-    session = db.relationship('MonitorMeasurementSession', foreign_keys=[session_id])
-
-
 class MonitorMeasurementSession(BaseModel):
     __tablename__ = 'monitor_measurement_sessions'
     __table_args__ = (
@@ -48,9 +25,39 @@ class MonitorMeasurementSession(BaseModel):
     paused_at = db.Column(db.DateTime, nullable=True)
     ended_at = db.Column(db.DateTime, nullable=True)
     saved_at = db.Column(db.DateTime, nullable=True)
-    packet_count = db.Column(db.Integer, nullable=False, default=0)
-    min_value = db.Column(db.Float, nullable=True)
-    max_value = db.Column(db.Float, nullable=True)
-    avg_value = db.Column(db.Float, nullable=True)
+    # 原始数据和统计值保存在会话 SQLite；MySQL 仅保存会话和报告元数据。
+    current_report_version = db.Column(db.Integer, nullable=False, default=0)
+    report_status = db.Column(db.String(32), nullable=False, default='ACTIVE', index=True)
+    last_data_time = db.Column(db.DateTime, nullable=True)
+    record_count = db.Column(db.BigInteger, nullable=False, default=0)
 
     device = db.relationship('Device', foreign_keys=[device_id])
+
+
+class MeasurementReport(BaseModel):
+    __tablename__ = 'measurement_reports'
+    __table_args__ = (
+        db.UniqueConstraint('session_id', 'report_version', name='uq_measurement_report_session_version'),
+    )
+
+    session_id = db.Column(
+        db.Integer,
+        db.ForeignKey('monitor_measurement_sessions.id'),
+        nullable=False,
+        index=True,
+    )
+    report_version = db.Column(db.Integer, nullable=False)
+    report_schema_version = db.Column(db.Integer, nullable=False, default=1)
+    app_min_version = db.Column(db.String(32), nullable=False, default='1.1.0')
+    status = db.Column(db.String(32), nullable=False, default='CREATING', index=True)
+    file_path = db.Column(db.String(512), nullable=True)
+    file_size = db.Column(db.BigInteger, nullable=True)
+    file_sha256 = db.Column(db.String(64), nullable=True)
+    etag = db.Column(db.String(128), nullable=True)
+    record_count = db.Column(db.BigInteger, nullable=False, default=0)
+    stream_count = db.Column(db.Integer, nullable=False, default=0)
+    start_time_ms = db.Column(db.BigInteger, nullable=True)
+    end_time_ms = db.Column(db.BigInteger, nullable=True)
+    completed_at = db.Column(db.DateTime, nullable=True)
+
+    session = db.relationship('MonitorMeasurementSession', foreign_keys=[session_id])

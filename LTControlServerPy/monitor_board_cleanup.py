@@ -8,10 +8,10 @@ from models.device import (
     DeviceBinding,
     DeviceShareInvitation,
     DeviceStreamMeta,
-    RelayIngressRecord,
 )
-from models.measurement import MeasurementData, MonitorMeasurementSession
+from models.measurement import MeasurementReport, MonitorMeasurementSession
 from models.membership import DeviceMembership, MembershipRecord
+from storage.sqlite_session_store import get_session_data_store
 
 
 def _ensure_utc(dt):
@@ -100,16 +100,16 @@ def reset_monitor_device_after_owner_unbind(device_id: int, *, when=None) -> Non
         {'is_deleted': True, 'update_date_time': now},
         synchronize_session=False,
     )
-    RelayIngressRecord.query.filter_by(
-        device_id=device_id,
-        is_deleted=False,
-    ).update(
-        {'is_deleted': True, 'update_date_time': now},
-        synchronize_session=False,
-    )
-    MeasurementData.query.filter_by(
-        device_id=device_id,
-        is_deleted=False,
+    session_ids = [
+        row[0]
+        for row in MonitorMeasurementSession.query.with_entities(
+            MonitorMeasurementSession.id
+        ).filter_by(device_id=device_id, is_deleted=False).all()
+    ]
+    for session_id in session_ids:
+        get_session_data_store().discard(session_id)
+    MeasurementReport.query.filter(
+        MeasurementReport.session_id.in_(session_ids)
     ).update(
         {'is_deleted': True, 'update_date_time': now},
         synchronize_session=False,

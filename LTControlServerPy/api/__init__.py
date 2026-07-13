@@ -11,8 +11,8 @@ from .entitlement import entitlement_bp
 from .billing import billing_bp
 from .dashboard import dashboard_bp
 from .relay_ingest import relay_ingest_bp
-from .measurement import measurement_bp
 from .monitor_board import monitor_board_bp
+from .measurement_v2 import measurement_v2_bp
 # 修改时间：2026-05-30  修改原因：注册会员系统 API 蓝图
 from .membership import membership_bp
 # 修改时间：2026-06-16  修改原因：注册程序调试→接收调试 API 蓝图
@@ -34,8 +34,8 @@ def register_api_blueprints(app):
     app.register_blueprint(billing_bp, url_prefix='/api/billing')
     app.register_blueprint(dashboard_bp, url_prefix='/api/dashboard')
     app.register_blueprint(relay_ingest_bp, url_prefix='/api/relayIngest')
-    app.register_blueprint(measurement_bp, url_prefix='/api/measurement')
     app.register_blueprint(monitor_board_bp, url_prefix='/api/monitorBoard')
+    app.register_blueprint(measurement_v2_bp, url_prefix='/api/v2')
     app.register_blueprint(membership_bp, url_prefix='/api/membership')
     # 修改时间：2026-06-16  修改原因：注册接收调试 API，供硬件 DTU 上报数据
     app.register_blueprint(debug_receiver_bp, url_prefix='/api/debugReceiver')
