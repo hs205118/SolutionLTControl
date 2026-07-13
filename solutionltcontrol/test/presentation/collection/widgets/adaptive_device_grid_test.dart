@@ -82,15 +82,27 @@ void main() {
       );
     });
 
-    test('one or two rows use the viewport without growing excessively', () {
+    test('a single automatic row fills the available viewport height', () {
       expect(
         resolveDesktopGridCardExtent(
           itemCount: 1,
           columns: 1,
           availableHeight: 900,
         ),
-        620,
+        884,
       );
+      expect(
+        resolveDesktopGridCardExtent(
+          itemCount: 3,
+          columns: 3,
+          availableHeight: 900,
+        ),
+        884,
+      );
+    });
+
+    test('two automatic rows share the viewport without growing excessively',
+        () {
       expect(
         resolveDesktopGridCardExtent(
           itemCount: 6,

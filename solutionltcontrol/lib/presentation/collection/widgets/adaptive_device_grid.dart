@@ -50,6 +50,8 @@ double resolveDesktopGridCardExtent({
   if (rows > 2) return _cardExtent;
   final usableHeight =
       availableHeight - 16 - math.max(0, rows - 1) * _gridSpacing;
+  // 修改时间：2026-07-13  修改原因：电脑端自动布局只有一行设备时，卡片应一直延伸到网格底部，不能受 620px 上限限制而留下空白。
+  if (rows == 1) return math.max(1, usableHeight);
   return (usableHeight / rows).clamp(360.0, 620.0);
 }
 
