@@ -15,6 +15,7 @@ TCP 中转设备接入服务（TCP Relay Ingest Server）
 错误响应（成功时不返回）：
   0xAA 0x01 — IMEI 未注册
   0xAA 0x02 — IMEI 已注册但未激活
+  0xAA 0x03 — 设备尚未开始远程采集
   0xAA 0xFF — 其他未定义错误（如数据库写入失败）
 """
 from __future__ import annotations
@@ -49,6 +50,7 @@ _PACKET_LENGTH = _FRAME_LENGTH + _IMEI_LENGTH  # 完整包：26 字节
 # 错误响应码
 _ERR_NOT_REGISTERED = bytes([0xAA, 0x01])
 _ERR_NOT_ACTIVATED = bytes([0xAA, 0x02])
+_ERR_NOT_MEASURING = bytes([0xAA, 0x03])
 _ERR_DB_FAILURE = bytes([0xAA, 0xFF])
 
 
@@ -189,7 +191,9 @@ def _process_valid_packet(packet: ParsedTcpPacket, state: TcpConnState) -> tuple
     ):
         # 已缓存成功，直接使用
         device_id = state.device_id_cache
-        return _write_measurement(device_id, imei, packet), 'cached_device'
+        response = _write_measurement(device_id, imei, packet)
+        action = 'cached_device_written' if response is None else f'cached_device_rejected_{response.hex()}'
+        return response, action
 
     # ── IMEI 设备查询 ──
     device = Device.query.filter_by(hardware_id=imei, is_deleted=False).first()
@@ -237,7 +241,9 @@ def _process_valid_packet(packet: ParsedTcpPacket, state: TcpConnState) -> tuple
     state.activation_checked_at = time.monotonic()
 
     # ── 写入测量数据 ──
-    return _write_measurement(device_id, imei, packet), 'written'
+    response = _write_measurement(device_id, imei, packet)
+    action = 'written' if response is None else f'rejected_{response.hex()}'
+    return response, action
 
 
 def _write_measurement(device_id: int, imei: str, packet: ParsedTcpPacket) -> Optional[bytes]:
@@ -271,10 +277,10 @@ def _write_measurement(device_id: int, imei: str, packet: ParsedTcpPacket) -> Op
 
         active_session = get_running_session(device_id)
         if not active_session:
-            logging.getLogger(__name__).debug(
+            logging.getLogger(__name__).info(
                 f'TCP relay discarded because measurement is not running: IMEI={imei}, device_id={device_id}'
             )
-            return None
+            return _ERR_NOT_MEASURING
 
         device = db.session.get(Device, device_id)
         if not device:
@@ -363,7 +369,21 @@ def handle_client_connection(conn: socket.socket, addr: tuple, app):
                             continue
                     else:
                         # 解析成功，处理数据包
-                        response, action = _process_valid_packet(packet, state)
+                        try:
+                            response, action = _process_valid_packet(packet, state)
+                        except Exception as exc:
+                            # 注册、绑定和激活查询也可能因为数据库连接抖动等原因失败。
+                            # 不能让异常逃到连接外层后直接断开，否则中转设备会把 RST/EOF
+                            # 误认为“成功无响应”，最终形成既无错误提示也无数据的假成功。
+                            db.session.rollback()
+                            response = _ERR_DB_FAILURE
+                            action = 'processing_failed'
+                            log.exception(
+                                'TCP relay packet processing failed: IMEI=%s, addr=%s, error=%s',
+                                packet.imei,
+                                addr,
+                                exc,
+                            )
                         log.info(
                             f'TCP relay packet: IMEI={packet.imei}, hex={packet.measurement_hex}, '
                             f'action={action}, addr={addr}'
@@ -457,6 +477,12 @@ def start_tcp_relay_server(app, host: str = '0.0.0.0', port: int = 5001):
 
             if not connection_slots.acquire(blocking=False):
                 log.warning(f'TCP relay connection limit reached; rejected {addr}')
+                try:
+                    # 连接容量耗尽也应返回协议错误，避免客户端只看到 EOF/RST 后
+                    # 将本次提交误判成“成功无响应”。
+                    conn.sendall(_ERR_DB_FAILURE)
+                except OSError:
+                    pass
                 try:
                     conn.close()
                 except OSError:

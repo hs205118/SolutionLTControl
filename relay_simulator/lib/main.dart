@@ -1131,6 +1131,7 @@ class _TcpRelayTabState extends State<TcpRelayTab> {
     if (bytes.length < 2) return '未知错误';
     if (bytes[0] == 0xAA && bytes[1] == 0x01) return 'IMEI 未注册';
     if (bytes[0] == 0xAA && bytes[1] == 0x02) return 'IMEI 已注册但未激活';
+    if (bytes[0] == 0xAA && bytes[1] == 0x03) return '设备尚未开始远程采集';
     if (bytes[0] == 0xAA && bytes[1] == 0xFF) return '其他错误(数据库写入失败等)';
     return '未知错误码: ${prettyHex(bytes)}';
   }
@@ -1181,9 +1182,10 @@ class _TcpRelayTabState extends State<TcpRelayTab> {
       sock.add([...frame, ...imeiBytes]);
       await sock.flush();
 
-      // 尝试读取错误响应（2 字节），1 秒超时
+      // 尝试读取错误响应（2 字节）。只有连接保持正常且读取超时才代表成功；
+      // EOF、RST 和其他读取异常说明服务端没有正常处理，不能伪装成成功。
       try {
-        final response = await sock.first.timeout(const Duration(seconds: 1));
+        final response = await sock.first.timeout(const Duration(seconds: 5));
         if (response.isNotEmpty) {
           final errName = _errorCodeName(response.toList());
           device.errors++;
@@ -1191,13 +1193,10 @@ class _TcpRelayTabState extends State<TcpRelayTab> {
           _appendLog(
               'TCP $imei 返回错误: $errName (0x${toHex(response.toList())}) payload=$payloadHex');
         } else {
-          device.sent++;
-          device.lastMessage = '成功';
-          _appendLog(
-              'TCP $imei 发送成功 value=${device.displayValue} payload=$payloadHex');
+          throw const SocketException('服务端未返回数据即关闭连接');
         }
-      } catch (e) {
-        // 超时或无响应 = 成功（服务器不返回任何数据表示成功）
+      } on TimeoutException {
+        // 服务端在成功接收后按协议保持静默。
         device.sent++;
         device.lastMessage = '成功(无响应)';
         _appendLog(
