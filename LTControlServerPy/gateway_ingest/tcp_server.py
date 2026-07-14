@@ -26,18 +26,20 @@ import socket
 import struct
 import threading
 import time
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
 
 from extensions import db
-from models.device import Device, DeviceBinding
+from models.device import Device, DeviceBinding, DeviceStreamMeta
 from models.user import User
 from dashboard.live_cache import upsert_live_session
 from dashboard.realtime import notify_dashboard_users
 from dashboard.measurement_session import get_running_session
 from gateway_ingest.parser import parse_measurement
 from membership.service import get_device_membership
+from storage.measurement_records import append_measurement_packets
 
 # ─── 日志 ──────────────────────────────────────────────────────────────────────
 _imei_warn_logger = logging.getLogger('imei_warning')
@@ -286,6 +288,42 @@ def _write_measurement(device_id: int, imei: str, packet: ParsedTcpPacket) -> Op
         if not device:
             return _ERR_NOT_REGISTERED
         packet_time = datetime.now(timezone.utc).replace(tzinfo=None)
+
+        # TCP 中转必须与 HTTP 中转使用同一条可靠存储链路。SQLite 提交成功
+        # 后才更新关系库计数和实时缓存，避免页面有实时值但报告数据库为空。
+        append_result = append_measurement_packets(
+            session=active_session,
+            device=device,
+            packets=[{
+                'measured_at': packet_time,
+                'value': measurement.value,
+                'show_value': measurement.show_value,
+                'device_code': measurement.device_code,
+                'unit_code': measurement.unit_code,
+                'decimal_places': measurement.decimal_places,
+                'payload_hex': packet.measurement_hex,
+                'raw_packet_hex': measurement.raw_hex,
+            }],
+            batch_id=f'tcp-{imei}-{time.time_ns()}-{uuid.uuid4().hex[:12]}',
+            producer_device_id=imei,
+            source_type='relay',
+        )
+        accepted = int(append_result.get('accepted_count') or 0)
+        if not append_result.get('duplicate') and accepted:
+            active_session.record_count = int(active_session.record_count or 0) + accepted
+            active_session.last_data_time = packet_time
+            active_session.update_date_time = packet_time
+            stream_meta = DeviceStreamMeta.query.filter_by(
+                device_id=device_id, is_deleted=False,
+            ).first()
+            if stream_meta:
+                if not stream_meta.first_data_time:
+                    stream_meta.first_data_time = packet_time
+                stream_meta.last_data_time = packet_time
+                stream_meta.total_packets = int(stream_meta.total_packets or 0) + accepted
+                stream_meta.update_date_time = packet_time
+            db.session.commit()
+
         upsert_live_session(
             device=device,
             user_id=active_session.user_id,
@@ -312,7 +350,7 @@ def _write_measurement(device_id: int, imei: str, packet: ParsedTcpPacket) -> Op
         ]
         notify_dashboard_users(affected_user_ids)
 
-        return None  # 成功，不返回任何数据
+        return None  # SQLite 已提交成功，不返回任何数据
 
     except Exception as e:
         db.session.rollback()

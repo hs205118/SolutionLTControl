@@ -7,6 +7,8 @@ import uuid
 from extensions import db
 from gateway_ingest import tcp_server
 from models.device import Device
+from models.measurement import MonitorMeasurementSession
+from storage.sqlite_session_store import get_session_data_store
 from tests.conftest import activate_device, register_and_login
 
 
@@ -27,6 +29,25 @@ def _exchange(app, payload: bytes) -> bytes:
     thread.start()
     try:
         client_sock.sendall(payload)
+        return client_sock.recv(2)
+    finally:
+        client_sock.close()
+        thread.join(timeout=2)
+
+
+def _send_successfully(app, payload: bytes) -> bytes:
+    server_sock, client_sock = socket.socketpair()
+    client_sock.settimeout(2)
+    tcp_server.tcp_server_state['active_connections'] += 1
+    thread = threading.Thread(
+        target=tcp_server.handle_client_connection,
+        args=(server_sock, ('test-client', 5001), app),
+        daemon=True,
+    )
+    thread.start()
+    try:
+        client_sock.sendall(payload)
+        client_sock.shutdown(socket.SHUT_WR)
         return client_sock.recv(2)
     finally:
         client_sock.close()
@@ -96,6 +117,80 @@ def test_tcp_activated_device_without_running_session_returns_not_measuring(clie
     activate_device(client, token, business_device_id)
 
     assert _exchange(app, _packet(imei)) == bytes.fromhex('aa03')
+
+
+def test_tcp_running_session_commits_sqlite_before_reporting_success(client, app):
+    imei = f'90{uuid.uuid4().int % 10**13:013d}'
+    _, token = register_and_login(client)
+    headers = {'Authorization': f'Bearer {token}'}
+    bind_response = client.post(
+        '/api/deviceRegistry/bindRelay',
+        json={'HardwareId': imei, 'Name': 'TCP durable report device'},
+        headers=headers,
+    )
+    device_data = bind_response.get_json()['Data']
+    activate_device(client, token, device_data['BusinessDeviceId'])
+    snapshot = client.get('/api/monitorBoard/snapshot', headers=headers).get_json()
+    device_id = next(
+        item['DeviceId'] for item in snapshot['Data']['Devices']
+        if item['HardwareId'] == imei
+    )
+    started = client.post(
+        '/api/monitorBoard/measurement/start',
+        json={'DeviceId': device_id},
+        headers=headers,
+    )
+    session_id = started.get_json()['Data']['SessionId']
+
+    assert _send_successfully(app, _packet(imei)) == b''
+
+    with app.app_context():
+        session = db.session.get(MonitorMeasurementSession, session_id)
+        assert session.record_count == 1
+        assert get_session_data_store().record_count(session_id) == 1
+        assert get_session_data_store().get_stream_range(
+            session_id, device_id
+        ) == (1, 1)
+
+
+def test_admin_started_tcp_measurement_can_finish_and_save(client, app):
+    imei = f'91{uuid.uuid4().int % 10**13:013d}'
+    _, token = register_and_login(client)
+    headers = {'Authorization': f'Bearer {token}'}
+    bound = client.post(
+        '/api/deviceRegistry/bindRelay',
+        json={'HardwareId': imei, 'Name': 'Admin TCP report device'},
+        headers=headers,
+    ).get_json()['Data']
+    activate_device(client, token, bound['BusinessDeviceId'])
+    snapshot = client.get('/api/monitorBoard/snapshot', headers=headers).get_json()
+    device_id = next(
+        item['DeviceId'] for item in snapshot['Data']['Devices']
+        if item['HardwareId'] == imei
+    )
+    login = client.post(
+        '/login',
+        data={'login_name': 'admin', 'password': 'admin123'},
+        follow_redirects=False,
+    )
+    assert login.status_code in (302, 303)
+    started = client.post(
+        '/api/admin/monitor_measurement/start', json={'DeviceId': device_id}
+    )
+    session_id = started.get_json()['data']['SessionId']
+
+    assert _send_successfully(app, _packet(imei)) == b''
+    finished = client.post(
+        '/api/admin/monitor_measurement/finish', json={'SessionId': session_id}
+    )
+    assert finished.status_code == 200
+    assert finished.get_json()['data']['Status'] == 'ended'
+    saved = client.post(
+        '/api/admin/monitor_measurement/save',
+        json={'SessionId': session_id, 'ReportName': 'Admin TCP Report'},
+    )
+    assert saved.status_code == 200
+    assert saved.get_json()['data']['RecordCount'] == 1
 
 
 def test_tcp_processing_exception_returns_defined_error(app, monkeypatch):
