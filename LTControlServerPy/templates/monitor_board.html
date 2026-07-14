@@ -1066,6 +1066,10 @@
       .then(r => {
         if (!r.flag) { alert(r.msg || '结束失败'); return; }
         doFetch();
+        if (r.data && (r.data.NoData === true || r.data.Status === 'discarded')) {
+          alert(r.msg || '当前没有数据，不生产报告');
+          return;
+        }
         saveOrDiscardMeasurement(sessionId);
       });
   };

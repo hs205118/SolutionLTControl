@@ -57,6 +57,65 @@ class _FakeRedisClient:
 
 
 class TestMonitorBoardApi:
+    def test_admin_remote_measurement_creates_sqlite_and_saves_by_durable_count(
+        self, auth_client
+    ):
+        client, token, _ = auth_client
+        hardware_id = 'MB-ADMIN-RELAY-SQLITE-001'
+        bind = client.post(
+            '/api/monitorBoard/bindRelay',
+            json={'HardwareId': hardware_id, 'Name': 'Admin Relay SQLite'},
+            headers=_auth_header(token),
+        )
+        assert bind.status_code == 200
+        snapshot = client.get(
+            '/api/monitorBoard/snapshot', headers=_auth_header(token)
+        ).get_json()
+        device = next(
+            item for item in snapshot['Data']['Devices']
+            if item['HardwareId'] == hardware_id
+        )
+        activate_device(client, token, device['BusinessDeviceId'])
+
+        _admin_login(client)
+        started = client.post(
+            '/api/admin/monitor_measurement/start',
+            json={'DeviceId': device['DeviceId']},
+        )
+        started_data = started.get_json() or {}
+        assert started.status_code == 200
+        assert started_data.get('flag') is True
+        session_id = started_data['data']['SessionId']
+        with client.application.app_context():
+            assert get_session_data_store().active_path(session_id).is_file()
+
+        accepted = client.post(
+            '/api/relayIngest/upload',
+            json=make_relay_body(hardware_id, build_frame(integer_value=654)),
+        )
+        assert accepted.status_code == 200
+        assert accepted.get_json()['Message'] == 'cached'
+
+        with client.application.app_context():
+            session = db.session.get(MonitorMeasurementSession, session_id)
+            assert get_session_data_store().record_count(session_id) == 1
+            session.record_count = 0
+            db.session.commit()
+
+        finished = client.post(
+            '/api/admin/monitor_measurement/finish', json={'SessionId': session_id}
+        )
+        assert finished.status_code == 200
+        assert finished.get_json()['data']['Status'] == 'ended'
+        saved = client.post(
+            '/api/admin/monitor_measurement/save',
+            json={'SessionId': session_id, 'ReportName': 'Admin Relay Report'},
+        )
+        saved_data = saved.get_json() or {}
+        assert saved.status_code == 200
+        assert saved_data.get('flag') is True
+        assert saved_data['data']['RecordCount'] == 1
+
     def test_local_collection_commits_sqlite_before_cache_and_seals(self, auth_client, monkeypatch):
         client, token, _ = auth_client
         fake_redis = _FakeRedisClient()

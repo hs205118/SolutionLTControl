@@ -2658,7 +2658,27 @@ def api_admin_measurement_start():
         started_at=now,
     )
     db.session.add(session)
-    db.session.commit()
+    # 网页端与客户端必须使用同一套持久化语义：启动成功前先创建会话
+    # SQLite，目录月份固定为首次创建时间，跨月保存时不迁移。
+    db.session.flush()
+    from storage.sqlite_session_store import get_session_data_store
+    store = get_session_data_store()
+    try:
+        store.ensure_session(session.id, {
+            'session_id': session.id,
+            'test_name': '',
+            'start_time_ms': int(now.timestamp() * 1000),
+            'created_at': now.isoformat(),
+            'status': 'RUNNING',
+        })
+        db.session.commit()
+    except Exception:
+        current_app.logger.exception(
+            'Failed to initialize admin measurement SQLite session_id=%s', session.id
+        )
+        store.discard(session.id)
+        db.session.rollback()
+        return jsonify(flag=False, msg='报告数据库创建失败，请稍后重试'), 503
     _invalidate_monitor_snapshot_cache()
     return jsonify(flag=True, data=serialize_session(session))
 
@@ -2697,11 +2717,16 @@ def api_admin_measurement_action(action):
     elif action == 'finish':
         if session.status not in ('running', 'paused'):
             return jsonify(flag=False, msg='当前测量不能结束'), 400
-        if int(session.record_count or 0) <= 0 or not get_session_data_store().has_session(session.id):
+        store = get_session_data_store()
+        durable_count = store.record_count(session.id)
+        if durable_count > 0 and durable_count != int(session.record_count or 0):
+            session.record_count = durable_count
+        if durable_count <= 0:
             session.status = 'discarded'
             session.ended_at = now
             session.is_deleted = True
             session.update_date_time = now
+            store.discard(session.id)
             db.session.commit()
             _invalidate_monitor_snapshot_cache()
             return jsonify(flag=True, msg='当前没有数据，不生产报告', data={
@@ -2716,11 +2741,16 @@ def api_admin_measurement_action(action):
         report_name = (data.get('ReportName') or data.get('reportName') or '').strip()
         if not report_name:
             return jsonify(flag=False, msg='请输入报告名称'), 400
-        if int(session.record_count or 0) <= 0 or not get_session_data_store().has_session(session.id):
+        store = get_session_data_store()
+        durable_count = store.record_count(session.id)
+        if durable_count > 0 and durable_count != int(session.record_count or 0):
+            session.record_count = durable_count
+        if durable_count <= 0:
             session.status = 'discarded'
             session.is_deleted = True
             session.ended_at = now
             session.update_date_time = now
+            store.discard(session.id)
             db.session.commit()
             _invalidate_monitor_snapshot_cache()
             return jsonify(flag=False, msg='当前没有数据，不生产报告'), 400
