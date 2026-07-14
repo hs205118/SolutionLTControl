@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'batch_test_tab.dart';
+
 void main() {
   runApp(const RelaySimulatorApp());
 }
@@ -255,7 +257,7 @@ class _RelaySimulatorPageState extends State<RelaySimulatorPage> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('中转设备模拟器'),
@@ -277,14 +279,11 @@ class _RelaySimulatorPageState extends State<RelaySimulatorPage> {
             tabs: [
               Tab(icon: Icon(Icons.http), text: 'HTTP 中转'),
               Tab(icon: Icon(Icons.cable), text: 'TCP 中转'),
+              Tab(icon: Icon(Icons.speed), text: '批量测试'),
             ],
           ),
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: _addDevice,
-          icon: const Icon(Icons.add),
-          label: const Text('添加硬件 ID'),
-        ),
+        floatingActionButton: _HttpTabFloatingButton(onPressed: _addDevice),
         body: TabBarView(
           children: [
             LayoutBuilder(
@@ -318,9 +317,56 @@ class _RelaySimulatorPageState extends State<RelaySimulatorPage> {
               },
             ),
             TcpRelayTab(),
+            BatchTestTab(
+              serverController: _serverController,
+              secretController: _secretController,
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _HttpTabFloatingButton extends StatefulWidget {
+  const _HttpTabFloatingButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  State<_HttpTabFloatingButton> createState() => _HttpTabFloatingButtonState();
+}
+
+class _HttpTabFloatingButtonState extends State<_HttpTabFloatingButton> {
+  TabController? _controller;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = DefaultTabController.of(context);
+    if (!identical(next, _controller)) {
+      _controller?.removeListener(_handleTabChanged);
+      _controller = next..addListener(_handleTabChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.removeListener(_handleTabChanged);
+    super.dispose();
+  }
+
+  void _handleTabChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_controller?.index != 0) return const SizedBox.shrink();
+    return FloatingActionButton.extended(
+      onPressed: widget.onPressed,
+      icon: const Icon(Icons.add),
+      label: const Text('添加硬件 ID'),
     );
   }
 }

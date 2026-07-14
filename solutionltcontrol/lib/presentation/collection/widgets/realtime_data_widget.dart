@@ -95,11 +95,9 @@ class RealtimeDataWidget extends StatelessWidget {
                       child: ScaleTransition(scale: animation, child: child),
                     );
                   },
-                  child: Row(
+                  child: Column(
                     key: ValueKey(vLast.dValue),
                     mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
                         formatValue(vLast.dValue, vLast.nDecimalPlaces),
@@ -110,9 +108,11 @@ class RealtimeDataWidget extends StatelessWidget {
                           height: 1.05,
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(height: 6),
+                      // 修改时间：2026-07-13  修改原因：采集页和报告页的实时值需要独占一行，单位与材料改到下方单独一行。
                       Text(
                         formatUnitMaterial(vLast.unitName, vLast.material),
+                        textAlign: TextAlign.center,
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: realtimeColor,
                           fontSize: isDesktop ? desktopFontSize * 0.43 : null,

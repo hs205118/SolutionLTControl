@@ -158,11 +158,9 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                       child: ScaleTransition(scale: animation, child: child),
                     );
                   },
-                  child: Row(
+                  child: Column(
                     key: ValueKey(vLast.dValue),
                     mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
                         vLast.dValue.toStringAsFixed(vLast.nDecimalPlaces),
@@ -171,9 +169,11 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(height: 6),
+                      // 修改时间：2026-07-13  修改原因：曲线详情页与采集卡片保持一致，实时值与单位/材料改为上下两行。
                       Text(
                         formatUnitMaterial(vLast.unitName, vLast.material),
+                        textAlign: TextAlign.center,
                         style: theme.textTheme.headlineSmall?.copyWith(
                           color: realtimeColor,
                         ),
