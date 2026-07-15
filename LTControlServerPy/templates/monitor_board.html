@@ -52,6 +52,11 @@
   <button class="btn btn-sm btn-success" onclick="openBindNewModal()">
     <i class="bi bi-plus-circle me-1"></i>绑定新设备
   </button>
+  {% if not embed_mode %}
+  <button class="btn btn-sm btn-outline-danger" id="batchUnbindBtn" onclick="openBatchUnbindModal()" disabled>
+    <i class="bi bi-x-circle me-1"></i>批量解绑
+  </button>
+  {% endif %}
   <button class="btn btn-sm btn-outline-primary" onclick="openShareSelectedModal()">
     <i class="bi bi-share me-1"></i>共享选中设备
   </button>
@@ -417,6 +422,34 @@
     </div>
   </div>
 </div>
+
+{# 批量解绑仅供网页端使用 #}
+{% if not embed_mode %}
+<div class="modal fade" id="batchUnbindModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white py-2">
+        <h5 class="modal-title"><i class="bi bi-exclamation-triangle-fill me-2"></i>批量解绑确认</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p>即将解绑已选择的 <strong id="batchUnbindCount">0</strong> 台设备：</p>
+        <ul id="batchUnbindDeviceList" class="small mb-3" style="max-height:180px;overflow:auto;"></ul>
+        <div class="alert alert-danger mb-0">
+          <strong>⚠️ 警告：</strong>解绑后所选设备的<strong>所有历史数据将被永久清除</strong>，且无法恢复！
+        </div>
+        <div id="batchUnbindProgress" class="small text-muted mt-3 d-none"></div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-danger btn-sm" id="confirmBatchUnbindBtn" onclick="confirmBatchUnbind()">
+          确认批量解绑并清空数据
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}
@@ -455,6 +488,7 @@
   const offBadge = document.getElementById('offlineBadge');
   const inviteBadge = document.getElementById('inviteBadge');
   const selectAll = document.getElementById('selectAllDevices');
+  const batchUnbindBtn = document.getElementById('batchUnbindBtn');
   const selectedDevices = new Set();
   if (selectAll) {
     selectAll.addEventListener('change', function() {
@@ -463,7 +497,22 @@
         if (cb.checked) selectedDevices.add(parseInt(cb.value));
         else selectedDevices.delete(parseInt(cb.value));
       });
+      updateBatchUnbindButton();
     });
+  }
+
+  function getSelectedUnbindDevices() {
+    return allDevices.filter(dev =>
+      selectedDevices.has(dev.deviceId) && (dev.isOwner || isAdmin)
+    );
+  }
+
+  function updateBatchUnbindButton() {
+    if (!batchUnbindBtn) return;
+    const count = getSelectedUnbindDevices().length;
+    batchUnbindBtn.disabled = count === 0;
+    batchUnbindBtn.innerHTML = '<i class="bi bi-x-circle me-1"></i>批量解绑' +
+      (count ? ' (' + count + ')' : '');
   }
 
   // 修改时间：2026-06-11  修改原因：3秒真实时间倒计时，页签隐藏时暂停请求，避免后台刷新拖慢浏览器和数据库
@@ -510,6 +559,7 @@
     tBadge.textContent  = '共 ' + devices.length + ' 台';
     onBadge.textContent = '在线 ' + onCount;
     offBadge.textContent= '离线 ' + (devices.length - onCount);
+    updateBatchUnbindButton();
 
     const empty = document.getElementById('emptyRow');
     if (!list.length) {
@@ -585,6 +635,7 @@
         if (!allDevices.some(d => d.deviceId === id)) selectedDevices.delete(id);
       });
     }
+    updateBatchUnbindButton();
   }
 
   window.toggleDeviceSelection = function(cb) {
@@ -595,6 +646,7 @@
       const boxes = Array.from(document.querySelectorAll('.device-select'));
       selectAll.checked = boxes.length > 0 && boxes.every(x => x.checked);
     }
+    updateBatchUnbindButton();
   };
 
   // 修改时间：2026-06-11  修改原因：3秒看板快照刷新；服务端会复用短缓存，避免每个页签重复打数据库
@@ -1355,6 +1407,77 @@
         btn.textContent = '确认解绑并清空数据';
         alert('请求失败，请重试');
       });
+  };
+
+  // ─── Batch unbind (web only) ─────────────────────────────────────────────
+  window.openBatchUnbindModal = function() {
+    const devices = getSelectedUnbindDevices();
+    if (!devices.length) {
+      alert('请先选择可解绑的设备');
+      return;
+    }
+
+    document.getElementById('batchUnbindCount').textContent = devices.length;
+    const list = document.getElementById('batchUnbindDeviceList');
+    list.innerHTML = '';
+    devices.forEach(dev => {
+      const item = document.createElement('li');
+      const account = isAdmin && dev.boundUser ? '（' + dev.boundUser.loginName + '）' : '';
+      item.textContent = dev.name + account;
+      list.appendChild(item);
+    });
+    document.getElementById('batchUnbindProgress').classList.add('d-none');
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('batchUnbindModal')).show();
+  };
+
+  window.confirmBatchUnbind = async function() {
+    const devices = getSelectedUnbindDevices();
+    if (!devices.length) return;
+
+    const modal = document.getElementById('batchUnbindModal');
+    const btn = document.getElementById('confirmBatchUnbindBtn');
+    const progress = document.getElementById('batchUnbindProgress');
+    const failures = [];
+    const failedDeviceIds = new Set();
+    btn.disabled = true;
+    modal.querySelectorAll('[data-bs-dismiss="modal"]').forEach(el => { el.disabled = true; });
+    progress.classList.remove('d-none');
+
+    for (let index = 0; index < devices.length; index++) {
+      const dev = devices[index];
+      progress.textContent = '正在解绑 ' + (index + 1) + '/' + devices.length + '：' + dev.name;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>处理中 ' +
+        (index + 1) + '/' + devices.length;
+      try {
+        const response = await fetch('/api/admin/device_self_unbind/' + dev.bindingId, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        const json = await response.json();
+        if (!response.ok || !json.flag) {
+          failures.push(dev.name + '：' + (json.msg || '解绑失败'));
+          failedDeviceIds.add(dev.deviceId);
+        }
+      } catch (error) {
+        failures.push(dev.name + '：请求失败');
+        failedDeviceIds.add(dev.deviceId);
+      }
+    }
+
+    devices.forEach(dev => {
+      if (!failedDeviceIds.has(dev.deviceId)) selectedDevices.delete(dev.deviceId);
+    });
+    btn.disabled = false;
+    btn.textContent = '确认批量解绑并清空数据';
+    modal.querySelectorAll('[data-bs-dismiss="modal"]').forEach(el => { el.disabled = false; });
+    bootstrap.Modal.getInstance(modal).hide();
+    updateBatchUnbindButton();
+    refreshSoon();
+
+    if (failures.length) {
+      alert('批量解绑完成，成功 ' + (devices.length - failures.length) + ' 台，失败 ' +
+        failures.length + ' 台：\n' + failures.join('\n'));
+    }
   };
 
 })()

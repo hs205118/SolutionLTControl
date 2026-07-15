@@ -265,6 +265,23 @@ def test_admin_pages_render_after_admin_login(client, path):
     assert 'text/html' in response.content_type
 
 
+def test_monitor_board_exposes_web_batch_unbind_controls(client):
+    _login_admin(client)
+
+    response = client.get('/monitor_board')
+    html = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    assert 'id="batchUnbindBtn"' in html
+    assert 'id="batchUnbindModal"' in html
+    assert 'window.confirmBatchUnbind = async function()' in html
+    assert '/api/admin/device_self_unbind/' in html
+
+    embedded_html = client.get('/monitor_board?embed=1').get_data(as_text=True)
+    assert 'id="batchUnbindBtn"' not in embedded_html
+    assert 'id="batchUnbindModal"' not in embedded_html
+
+
 def test_api_404_and_405_use_json_error_contract(client):
     missing = client.get('/api/not-a-real-endpoint')
     assert missing.status_code == 404
