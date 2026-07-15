@@ -50,6 +50,8 @@ class Config:
     MEASUREMENT_FILE_HARD_WARNING_BYTES = int(
         os.getenv('MEASUREMENT_FILE_HARD_WARNING_BYTES', str(5 * 1024 * 1024 * 1024))
     )
+    # 低于该空闲比例时拒绝新测量批次；测试可设为 0，避免依赖运行机器磁盘状态。
+    MEASUREMENT_MIN_FREE_RATIO = float(os.getenv('MEASUREMENT_MIN_FREE_RATIO', '0.10'))
     REPORT_MAX_DOWNLOAD_BYTES = int(
         os.getenv('REPORT_MAX_DOWNLOAD_BYTES', str(20 * 1024 * 1024 * 1024))
     )

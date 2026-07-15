@@ -2,7 +2,9 @@ import hashlib
 import sqlite3
 import uuid
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
+from api import measurement_v2
 from extensions import db
 from models.device import Device
 from models.measurement import MeasurementReport, MonitorMeasurementSession
@@ -37,6 +39,19 @@ def _create_local_session(client, token):
     )
     assert running.status_code == 200
     return created, running.get_json()['Data']['SessionId']
+
+
+def test_measurement_storage_guard_is_configurable(app, monkeypatch):
+    monkeypatch.setattr(
+        measurement_v2.shutil,
+        'disk_usage',
+        lambda _path: SimpleNamespace(total=100, used=95, free=5),
+    )
+    with app.app_context():
+        app.config['MEASUREMENT_MIN_FREE_RATIO'] = 0.10
+        assert measurement_v2._has_sufficient_storage('/unused') is False
+        app.config['MEASUREMENT_MIN_FREE_RATIO'] = 0.0
+        assert measurement_v2._has_sufficient_storage('/unused') is True
 
 
 def test_session_sqlite_uses_first_creation_month_across_month_and_restart(tmp_path):

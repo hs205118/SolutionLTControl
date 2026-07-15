@@ -96,7 +96,8 @@ Type=simple
 User=root
 WorkingDirectory=/opt/ltcontrol
 Environment=PATH=/opt/ltcontrol/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
-ExecStart=/opt/ltcontrol/venv/bin/gunicorn --bind 0.0.0.0:6688 --workers 4 --timeout 120 --access-logfile /opt/ltcontrol/logs/access.log --error-logfile /opt/ltcontrol/logs/gunicorn_error.log run:app
+# 当前上传限流计数和调试 SSE 客户端使用进程内状态，迁移到 Redis 等共享存储前必须保持单 worker。
+ExecStart=/opt/ltcontrol/venv/bin/gunicorn --bind 0.0.0.0:6688 --workers 1 --timeout 120 --access-logfile /opt/ltcontrol/logs/access.log --error-logfile /opt/ltcontrol/logs/gunicorn_error.log run:app
 Restart=always
 RestartSec=5
 

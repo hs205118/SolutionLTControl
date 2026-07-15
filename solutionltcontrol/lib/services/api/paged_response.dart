@@ -64,6 +64,8 @@ class PagedResponse<T> {
       message: json['Message'] as String? ?? '',
       records: records,
       totalCount: json['TotalCount'] as int? ?? 0,
+      page: json['Page'] as int? ?? 0,
+      pageSize: json['PageSize'] as int? ?? 100,
       hasMore: json['HasMore'] as bool? ?? false,
       lastRecordTime: json['LastRecordTime']?.toString(),
       lastRecordUid:

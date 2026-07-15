@@ -17,6 +17,7 @@ param(
     [string]$AppPort = $env:APP_PORT,
     [string]$PublicUrl = $env:PUBLIC_URL,
     [string]$ApiDocsEnabled = $env:API_DOCS_ENABLED,
+    [int]$GunicornWorkers = $(if ($env:GUNICORN_WORKERS) { [int]$env:GUNICORN_WORKERS } else { 1 }),
     [int]$SshPort = $(if ($env:SSH_PORT) { [int]$env:SSH_PORT } else { 22 }),
     [string[]]$SshOption = @(),
     [string]$DeployEnvFile = $env:DEPLOY_ENV_FILE,
@@ -238,7 +239,8 @@ Type=simple
 User=root
 WorkingDirectory=${REMOTE_DIR}
 Environment=PATH=${REMOTE_DIR}/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
-ExecStart=${REMOTE_DIR}/venv/bin/gunicorn --bind 0.0.0.0:${APP_PORT} --workers 4 --timeout 120 --access-logfile ${REMOTE_DIR}/logs/access.log --error-logfile ${REMOTE_DIR}/logs/gunicorn_error.log run:app
+# 当前限流计数和调试 SSE 客户端仍是进程内状态；迁移到共享存储前保持单 worker。
+ExecStart=${REMOTE_DIR}/venv/bin/gunicorn --bind 0.0.0.0:${APP_PORT} --workers ${GUNICORN_WORKERS} --timeout 120 --access-logfile ${REMOTE_DIR}/logs/access.log --error-logfile ${REMOTE_DIR}/logs/gunicorn_error.log run:app
 Restart=always
 RestartSec=5
 
@@ -275,6 +277,7 @@ $remoteEnv = @(
     "REMOTE_DIR=$(Quote-RemoteValue $RemoteDir)",
     "SERVICE_NAME=$(Quote-RemoteValue $ServiceName)",
     "APP_PORT=$(Quote-RemoteValue $AppPort)",
+    "GUNICORN_WORKERS=$(Quote-RemoteValue ([string]$GunicornWorkers))",
     "APP_NAME=$(Quote-RemoteValue $AppName)",
     "STAMP=$(Quote-RemoteValue $Stamp)",
     "API_DOCS_ENABLED=$(Quote-RemoteValue $ApiDocsEnabled)",

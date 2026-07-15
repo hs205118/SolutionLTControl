@@ -47,25 +47,21 @@ void main() {
       expect(response.lastRecordUid, 'uid-b');
     });
 
-    test(
-      'preserves page and page-size metadata from the server',
-      () {
-        final response = PagedResponse<String>.fromJson(
-          {
-            'Success': true,
-            'Message': 'ok',
-            'Data': <Map<String, dynamic>>[],
-            'Page': 2,
-            'PageSize': 25,
-          },
-          (item) => item['value'] as String,
-        );
+    test('preserves page and page-size metadata from the server', () {
+      final response = PagedResponse<String>.fromJson(
+        {
+          'Success': true,
+          'Message': 'ok',
+          'Data': <Map<String, dynamic>>[],
+          'Page': 2,
+          'PageSize': 25,
+        },
+        (item) => item['value'] as String,
+      );
 
-        expect(response.page, 2);
-        expect(response.pageSize, 25);
-      },
-      skip: 'DEFECT-CLIENT-002: PagedResponse.fromJson drops Page/PageSize',
-    );
+      expect(response.page, 2);
+      expect(response.pageSize, 25);
+    });
   });
 
   group('upload response contract', () {
@@ -89,25 +85,21 @@ void main() {
       expect(response.failedRecordUIds.single.uId, 'bad-1');
     });
 
-    test(
-      'preserves server upload counters',
-      () {
-        final response = UploadResponse.fromJson({
-          'Success': true,
-          'NewCount': 3,
-          'UpdatedCount': 2,
-          'SkippedCount': 1,
-          'ErrorCount': 4,
-          'TotalCount': 10,
-        });
+    test('preserves server upload counters', () {
+      final response = UploadResponse.fromJson({
+        'Success': true,
+        'NewCount': 3,
+        'UpdatedCount': 2,
+        'SkippedCount': 1,
+        'ErrorCount': 4,
+        'TotalCount': 10,
+      });
 
-        expect(response.newCount, 3);
-        expect(response.updatedCount, 2);
-        expect(response.skippedCount, 1);
-        expect(response.errorCount, 4);
-        expect(response.totalCount, 10);
-      },
-      skip: 'DEFECT-CLIENT-003: UploadResponse.fromJson drops server counters',
-    );
+      expect(response.newCount, 3);
+      expect(response.updatedCount, 2);
+      expect(response.skippedCount, 1);
+      expect(response.errorCount, 4);
+      expect(response.totalCount, 10);
+    });
   });
 }

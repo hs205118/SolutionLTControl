@@ -48,6 +48,8 @@ TEST_CONFIG = {
     'PAYMENT_NOTIFY_FAIL_WINDOW_SECONDS': 300,
     'PAYMENT_NOTIFY_BLOCK_SECONDS': 120,
     'MEASUREMENT_REPORT_DIR': tempfile.mkdtemp(prefix='ltcontrol-measurement-reports-'),
+    # 单元/接口测试不应随宿主机实时磁盘占用率随机失败。
+    'MEASUREMENT_MIN_FREE_RATIO': 0.0,
 }
 
 

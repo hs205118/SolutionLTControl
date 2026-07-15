@@ -71,6 +71,10 @@ class UploadResponse {
       message: json['Message'] as String? ?? '',
       successRecordUIds: successIds,
       failedRecordUIds: failedIds,
+      newCount: json['NewCount'] as int? ?? 0,
+      updatedCount: json['UpdatedCount'] as int? ?? 0,
+      skippedCount: json['SkippedCount'] as int? ?? 0,
+      errorCount: json['ErrorCount'] as int? ?? 0,
       totalCount: json['TotalCount'] as int? ?? 0,
     );
   }

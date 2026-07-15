@@ -63,10 +63,10 @@ class SimpleProtocolParser implements ProtocolParser {
       // step6: 解包数据
       final mtype = packet[2];
       final dtype = packet[3];
-      int decimal = packet[9];
+      final decimalAndSign = packet[9];
 
-      // step7: 校验 decimalPoint 合法性
-      if (!(decimal >= 0 && decimal <= 6)) {
+      // step7: byte[9] 的 0..4 表示正数小数位，5..9 表示负数小数位。
+      if (!(decimalAndSign >= 0 && decimalAndSign <= 9)) {
         // 校验和对了但小数点非法，丢弃整个包
         buf.removeRange(0, packetLength);
         continue;
@@ -78,10 +78,12 @@ class SimpleProtocolParser implements ProtocolParser {
           getByteValue(packet[6]) * 100 +
           getByteValue(packet[7]) * 10 +
           getByteValue(packet[8]) * 1;
-      decimal = decimal % 5;
+      final isNegative = decimalAndSign >= 5;
+      final decimal = decimalAndSign % 5;
 
       double dTempValue = pow(10, decimal).toDouble();
       dTempValue = nValue / dTempValue;
+      if (isNegative) dTempValue = -dTempValue;
       String strTempValue = dTempValue.toStringAsFixed(decimal);
       // step8: 构造 ParsedData
       //解析的这个数据包，定义这个数据包对应值以及对应哪个连接

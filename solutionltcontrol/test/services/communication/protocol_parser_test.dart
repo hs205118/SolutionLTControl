@@ -126,22 +126,18 @@ void main() {
       expect(result, isEmpty);
     });
 
-    test(
-      'parses a negative measurement from the sign flag',
-      () {
-        final parser = SimpleProtocolParser();
+    test('parses a negative measurement from the sign flag', () {
+      final parser = SimpleProtocolParser();
 
-        final result = parser.parseBytes(
-          buildFrame(integerValue: 12, decimalPlaces: 1, negative: true),
-          connectionId: 'connection-a',
-          deviceId: 'device-a',
-        );
+      final result = parser.parseBytes(
+        buildFrame(integerValue: 12, decimalPlaces: 1, negative: true),
+        connectionId: 'connection-a',
+        deviceId: 'device-a',
+      );
 
-        expect(result, hasLength(1));
-        expect(result.single.dValue, -1.2);
-        expect(result.single.strValue, '-1.2');
-      },
-      skip: 'DEFECT-CLIENT-001: negative sign flag is currently ignored',
-    );
+      expect(result, hasLength(1));
+      expect(result.single.dValue, -1.2);
+      expect(result.single.strValue, '-1.2');
+    });
   });
 }

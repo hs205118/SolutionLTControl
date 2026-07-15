@@ -60,6 +60,15 @@ def _error(message: str, status: int, code: str):
     return jsonify(success=False, Success=False, message=message, Message=message, code=code), status
 
 
+def _has_sufficient_storage(root_dir: str | os.PathLike) -> bool:
+    """Return whether uploads may continue under the configured disk guard."""
+    minimum_free_ratio = float(current_app.config.get('MEASUREMENT_MIN_FREE_RATIO', 0.10))
+    if minimum_free_ratio <= 0:
+        return True
+    usage = shutil.disk_usage(root_dir)
+    return not usage.total or usage.free / usage.total >= minimum_free_ratio
+
+
 def _decode_payload(record: dict):
     payload = record.get('payload')
     if record.get('payload_encoding') == 'base64':
@@ -149,9 +158,12 @@ def upload_batch():
         return _error('batch exceeds 1000 records', 413, 'BATCH_TOO_LARGE')
 
     store = get_session_data_store()
-    usage = shutil.disk_usage(store.root_dir)
-    if usage.total and usage.free / usage.total < 0.10:
-        return _error('Server storage is below the 10% safety threshold', 507, 'INSUFFICIENT_STORAGE')
+    if not _has_sufficient_storage(store.root_dir):
+        return _error(
+            'Server storage is below the configured safety threshold',
+            507,
+            'INSUFFICIENT_STORAGE',
+        )
     active_path = store.active_path(session.id)
     if active_path.exists() and active_path.stat().st_size >= int(
         current_app.config['MEASUREMENT_FILE_HARD_WARNING_BYTES']
