@@ -15,6 +15,7 @@ except Exception:  # pragma: no cover - redis is optional for local tests
 _memory_lock = threading.Lock()
 _memory_store = {}
 _redis_client = None
+_redis_client_url = None
 
 
 def _now_iso():
@@ -43,12 +44,13 @@ def _max_packets() -> int:
 
 
 def _client():
-    global _redis_client
+    global _redis_client, _redis_client_url
     url = (current_app.config.get('REDIS_URL') or '').strip()
     if not url or redis is None:
         return None
-    if _redis_client is None:
+    if _redis_client is None or _redis_client_url != url:
         _redis_client = redis.Redis.from_url(url, decode_responses=True)
+        _redis_client_url = url
     return _redis_client
 
 

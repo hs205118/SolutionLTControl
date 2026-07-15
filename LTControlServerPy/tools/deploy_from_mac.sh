@@ -9,7 +9,12 @@ REMOTE_USER="${REMOTE_USER:-root}"
 REMOTE_DIR="${REMOTE_DIR:-/opt/ltcontrol}"
 SERVICE_NAME="${SERVICE_NAME:-ltcontrol}"
 APP_PORT="${APP_PORT:-6688}"
-GUNICORN_WORKERS="${GUNICORN_WORKERS:-1}"
+GUNICORN_WORKERS="${GUNICORN_WORKERS:-4}"
+GUNICORN_THREADS="${GUNICORN_THREADS:-50}"
+SSE_PORT="${SSE_PORT:-6689}"
+SSE_WORKERS="${SSE_WORKERS:-2}"
+SSE_THREADS="${SSE_THREADS:-100}"
+MEASUREMENT_WRITE_PARTITIONS="${MEASUREMENT_WRITE_PARTITIONS:-16}"
 PUBLIC_URL="${PUBLIC_URL:-http://${REMOTE_HOST}}"
 SSH_PORT="${SSH_PORT:-22}"
 SSH_OPTS="${SSH_OPTS:-}"
@@ -122,7 +127,7 @@ else
   SSH_RUN=(ssh -p "${SSH_PORT}")
 fi
 "${SSH_RUN[@]}" ${SSH_OPTS} "${REMOTE_USER}@${REMOTE_HOST}" \
-  "REMOTE_PACKAGE='${REMOTE_PACKAGE}' REMOTE_DIR='${REMOTE_DIR}' SERVICE_NAME='${SERVICE_NAME}' APP_PORT='${APP_PORT}' GUNICORN_WORKERS='${GUNICORN_WORKERS}' APP_NAME='${APP_NAME}' STAMP='${STAMP}' REDIS_URL='${REDIS_URL}' API_DOCS_ENABLED='${API_DOCS_ENABLED}' RESET_DATABASE='${RESET_DATABASE}' HAS_ENV_FILE='$(if [[ -n "${DEPLOY_ENV_FILE}" ]]; then echo 1; else echo 0; fi)' bash -s" <<'REMOTE_SCRIPT'
+  "REMOTE_PACKAGE='${REMOTE_PACKAGE}' REMOTE_DIR='${REMOTE_DIR}' SERVICE_NAME='${SERVICE_NAME}' APP_PORT='${APP_PORT}' GUNICORN_WORKERS='${GUNICORN_WORKERS}' GUNICORN_THREADS='${GUNICORN_THREADS}' SSE_PORT='${SSE_PORT}' SSE_WORKERS='${SSE_WORKERS}' SSE_THREADS='${SSE_THREADS}' MEASUREMENT_WRITE_PARTITIONS='${MEASUREMENT_WRITE_PARTITIONS}' APP_NAME='${APP_NAME}' STAMP='${STAMP}' REDIS_URL='${REDIS_URL}' API_DOCS_ENABLED='${API_DOCS_ENABLED}' RESET_DATABASE='${RESET_DATABASE}' HAS_ENV_FILE='$(if [[ -n "${DEPLOY_ENV_FILE}" ]]; then echo 1; else echo 0; fi)' bash -s" <<'REMOTE_SCRIPT'
 set -euo pipefail
 
 log() {
@@ -150,6 +155,11 @@ ensure_redis() {
   sleep 1
   systemctl is-active --quiet redis-server
   redis-cli -u "${REDIS_URL}" ping | grep -q '^PONG$'
+  REDIS_VERSION="$(redis-cli -u "${REDIS_URL}" INFO server | tr -d '\r' | awk -F: '/^redis_version:/{print $2}')"
+  if [[ "$(printf '%s\n' '6.2.0' "${REDIS_VERSION}" | sort -V | head -n1)" != "6.2.0" ]]; then
+    echo "Redis ${REDIS_VERSION} is too old; Redis >= 6.2 is required for pending-job recovery." >&2
+    exit 1
+  fi
   log "Redis PING 正常：${REDIS_URL}"
 }
 
@@ -202,9 +212,26 @@ else
   log "服务器 .env 未配置 API_DOCS_ENABLED，已追加默认值：${API_DOCS_ENABLED}"
 fi
 
+upsert_env() {
+  local key="$1"
+  local value="$2"
+  if grep -q "^${key}=" "${REMOTE_DIR}/.env"; then
+    sed -i "s|^${key}=.*|${key}=${value}|" "${REMOTE_DIR}/.env"
+  else
+    printf '\n%s=%s\n' "${key}" "${value}" >> "${REMOTE_DIR}/.env"
+  fi
+}
+
+# These settings are a single consistency contract. Enabling multi-worker web
+# without the Redis writer topology is unsafe for per-session SQLite files.
+upsert_env MEASUREMENT_WRITE_MODE redis_stream
+upsert_env MEASUREMENT_WRITE_PARTITIONS "${MEASUREMENT_WRITE_PARTITIONS}"
+upsert_env DISTRIBUTED_COORDINATION_REQUIRED true
+upsert_env START_EMBEDDED_TCP_SERVICES false
+
 if [[ "${RESET_DATABASE}" == "1" ]]; then
   log "执行全新环境重置：停止服务并清空 MySQL、Redis 和运行数据"
-  systemctl stop "${SERVICE_NAME}" >/dev/null 2>&1 || true
+  systemctl stop "${SERVICE_NAME}" "${SERVICE_NAME}-sse" "${SERVICE_NAME}-writer" "${SERVICE_NAME}-tcp" >/dev/null 2>&1 || true
 
   DB_NAME="$(grep -m1 '^DB_NAME=' "${REMOTE_DIR}/.env" | cut -d= -f2- | tr -d '[:space:]')"
   DB_NAME="${DB_NAME:-ltcontrol}"
@@ -219,6 +246,11 @@ if [[ "${RESET_DATABASE}" == "1" ]]; then
   log "全新环境重置完成：${DB_NAME}"
 fi
 
+if [[ "${RESET_DATABASE}" != "1" ]]; then
+  log "停止 Web、SSE、writer、TCP 服务，避免发布期间混用新旧代码"
+  systemctl stop "${SERVICE_NAME}" "${SERVICE_NAME}-sse" "${SERVICE_NAME}-writer" "${SERVICE_NAME}-tcp" >/dev/null 2>&1 || true
+fi
+
 if [[ "${RESET_DATABASE}" != "1" && -d "${REMOTE_DIR}" && -n "$(find "${REMOTE_DIR}" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
   BACKUP_DIR="${REMOTE_DIR}/deploy_backups/${STAMP}"
   mkdir -p "${BACKUP_DIR}"
@@ -228,6 +260,7 @@ if [[ "${RESET_DATABASE}" != "1" && -d "${REMOTE_DIR}" && -n "$(find "${REMOTE_D
     ! -name 'logs' \
     ! -name 'uploads' \
     ! -name 'error_logs' \
+    ! -name 'data' \
     ! -name 'deploy_backups' \
     -exec mv {} "${BACKUP_DIR}/" \;
 fi
@@ -251,7 +284,29 @@ fi
 log "写入 systemd 服务文件"
 cat > "/etc/systemd/system/${SERVICE_NAME}.service" <<EOF
 [Unit]
-Description=LTControl Server
+Description=LTControl Web API
+After=network.target mysql.service redis-server.service ${SERVICE_NAME}-writer.service
+Requires=mysql.service redis-server.service ${SERVICE_NAME}-writer.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=${REMOTE_DIR}
+Environment=PATH=${REMOTE_DIR}/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+Environment=PROCESS_ROLE=web
+Environment=START_EMBEDDED_TCP_SERVICES=false
+LimitNOFILE=65535
+ExecStart=${REMOTE_DIR}/venv/bin/gunicorn --bind 0.0.0.0:${APP_PORT} --workers ${GUNICORN_WORKERS} --worker-class gthread --threads ${GUNICORN_THREADS} --backlog 2048 --keep-alive 5 --timeout 120 --access-logfile ${REMOTE_DIR}/logs/access.log --error-logfile ${REMOTE_DIR}/logs/gunicorn_error.log run:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+cat > "/etc/systemd/system/${SERVICE_NAME}-sse.service" <<EOF
+[Unit]
+Description=LTControl SSE Streaming API
 After=network.target mysql.service redis-server.service
 Requires=mysql.service redis-server.service
 
@@ -260,7 +315,12 @@ Type=simple
 User=root
 WorkingDirectory=${REMOTE_DIR}
 Environment=PATH=${REMOTE_DIR}/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
-ExecStart=${REMOTE_DIR}/venv/bin/gunicorn --bind 0.0.0.0:${APP_PORT} --workers ${GUNICORN_WORKERS} --timeout 120 --access-logfile ${REMOTE_DIR}/logs/access.log --error-logfile ${REMOTE_DIR}/logs/gunicorn_error.log run:app
+Environment=PROCESS_ROLE=sse
+Environment=START_EMBEDDED_TCP_SERVICES=false
+Environment=DB_POOL_SIZE=5
+Environment=DB_MAX_OVERFLOW=5
+LimitNOFILE=65535
+ExecStart=${REMOTE_DIR}/venv/bin/gunicorn --bind 127.0.0.1:${SSE_PORT} --workers ${SSE_WORKERS} --worker-class gthread --threads ${SSE_THREADS} --backlog 1024 --keep-alive 5 --timeout 120 --access-logfile ${REMOTE_DIR}/logs/sse_access.log --error-logfile ${REMOTE_DIR}/logs/sse_error.log run:app
 Restart=always
 RestartSec=5
 
@@ -268,20 +328,75 @@ RestartSec=5
 WantedBy=multi-user.target
 EOF
 
+cat > "/etc/systemd/system/${SERVICE_NAME}-writer.service" <<EOF
+[Unit]
+Description=LTControl Partitioned Measurement Writer
+After=network.target mysql.service redis-server.service
+Requires=mysql.service redis-server.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=${REMOTE_DIR}
+Environment=PATH=${REMOTE_DIR}/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+Environment=PROCESS_ROLE=writer
+Environment=START_EMBEDDED_TCP_SERVICES=false
+LimitNOFILE=65535
+ExecStart=${REMOTE_DIR}/venv/bin/python ${REMOTE_DIR}/run_measurement_writer.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+cat > "/etc/systemd/system/${SERVICE_NAME}-tcp.service" <<EOF
+[Unit]
+Description=LTControl TCP Relay Listener
+After=network.target mysql.service redis-server.service ${SERVICE_NAME}-writer.service
+Requires=mysql.service redis-server.service ${SERVICE_NAME}-writer.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=${REMOTE_DIR}
+Environment=PATH=${REMOTE_DIR}/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+Environment=PROCESS_ROLE=tcp
+Environment=START_EMBEDDED_TCP_SERVICES=true
+LimitNOFILE=65535
+ExecStart=${REMOTE_DIR}/venv/bin/python ${REMOTE_DIR}/run_tcp_worker.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
 log "重启服务 ${SERVICE_NAME}"
 systemctl daemon-reload
-systemctl enable "${SERVICE_NAME}"
+systemctl enable "${SERVICE_NAME}" "${SERVICE_NAME}-sse" "${SERVICE_NAME}-writer" "${SERVICE_NAME}-tcp"
+systemctl restart "${SERVICE_NAME}-writer"
+systemctl restart "${SERVICE_NAME}-tcp"
+systemctl restart "${SERVICE_NAME}-sse"
 systemctl restart "${SERVICE_NAME}"
 for _attempt in $(seq 1 30); do
   if systemctl is-active --quiet "${SERVICE_NAME}" \
-    && curl -fsS "http://127.0.0.1:${APP_PORT}/api/verifyServer/verify" >/dev/null 2>&1; then
+    && systemctl is-active --quiet "${SERVICE_NAME}-sse" \
+    && curl -fsS "http://127.0.0.1:${APP_PORT}/api/verifyServer/verify" >/dev/null 2>&1 \
+    && curl -fsS "http://127.0.0.1:${SSE_PORT}/api/verifyServer/verify" >/dev/null 2>&1 \
+    && curl -fsS "http://127.0.0.1:${APP_PORT}/api/verifyServer/concurrency" >/dev/null 2>&1; then
     break
   fi
   sleep 1
 done
-systemctl --no-pager --full status "${SERVICE_NAME}" | sed -n '1,18p'
+systemctl --no-pager --full status "${SERVICE_NAME}" "${SERVICE_NAME}-sse" "${SERVICE_NAME}-writer" "${SERVICE_NAME}-tcp" | sed -n '1,72p'
 systemctl is-active --quiet "${SERVICE_NAME}"
+systemctl is-active --quiet "${SERVICE_NAME}-sse"
+systemctl is-active --quiet "${SERVICE_NAME}-writer"
+systemctl is-active --quiet "${SERVICE_NAME}-tcp"
 curl -fsS "http://127.0.0.1:${APP_PORT}/api/verifyServer/verify" >/dev/null
+curl -fsS "http://127.0.0.1:${SSE_PORT}/api/verifyServer/verify" >/dev/null
+curl -fsS "http://127.0.0.1:${APP_PORT}/api/verifyServer/concurrency" >/dev/null
 
 if [[ "${RESET_DATABASE}" == "1" ]]; then
   log "验证全新数据库结构"

@@ -28,6 +28,42 @@ class Config:
     # Redis：原始包只做短期实时缓存；另有每测试一个的轻量累计管理对象，
     # 正常随测试释放并以一年 TTL 防止异常遗留。正式数据仍以 SQLite 为准。
     REDIS_URL = os.getenv('REDIS_URL', '')
+    REDIS_MAX_CONNECTIONS = int(os.getenv('REDIS_MAX_CONNECTIONS', '500'))
+    # Production concurrency topology. Web/TCP processes enqueue all mutations
+    # of a measurement SQLite file; dedicated partition workers are the only
+    # processes allowed to own SessionSqliteWriter instances.
+    PROCESS_ROLE = os.getenv('PROCESS_ROLE', 'web').strip().lower()
+    MEASUREMENT_WRITE_MODE = os.getenv('MEASUREMENT_WRITE_MODE', 'sync').strip().lower()
+    MEASUREMENT_WRITE_PARTITIONS = int(os.getenv('MEASUREMENT_WRITE_PARTITIONS', '16'))
+    # Optional comma/range assignment for horizontally split writer services,
+    # e.g. "0-7" and "8-15". Empty means this service competes for all leases.
+    MEASUREMENT_WRITE_PARTITION_SET = os.getenv('MEASUREMENT_WRITE_PARTITION_SET', '').strip()
+    MEASUREMENT_WRITE_RESULT_TIMEOUT_SECONDS = int(
+        os.getenv('MEASUREMENT_WRITE_RESULT_TIMEOUT_SECONDS', '30')
+    )
+    MEASUREMENT_WRITE_SEAL_TIMEOUT_SECONDS = int(
+        os.getenv('MEASUREMENT_WRITE_SEAL_TIMEOUT_SECONDS', '300')
+    )
+    MEASUREMENT_WRITE_STREAM_MAXLEN = int(
+        os.getenv('MEASUREMENT_WRITE_STREAM_MAXLEN', '5000')
+    )
+    MEASUREMENT_WRITE_MAX_PENDING = int(
+        os.getenv('MEASUREMENT_WRITE_MAX_PENDING', '2000')
+    )
+    MEASUREMENT_WRITE_MAX_PENDING_BYTES = int(
+        os.getenv('MEASUREMENT_WRITE_MAX_PENDING_BYTES', str(64 * 1024 * 1024))
+    )
+    MEASUREMENT_WRITE_CLAIM_IDLE_MS = int(
+        os.getenv('MEASUREMENT_WRITE_CLAIM_IDLE_MS', '60000')
+    )
+    DISTRIBUTED_COORDINATION_REQUIRED = os.getenv(
+        'DISTRIBUTED_COORDINATION_REQUIRED', 'false'
+    ).lower() == 'true'
+    # Embedded listeners are convenient in local development but must be off
+    # for multi-worker Gunicorn. Production runs them as separate services.
+    START_EMBEDDED_TCP_SERVICES = os.getenv(
+        'START_EMBEDDED_TCP_SERVICES', 'true'
+    ).lower() == 'true'
     # SQLite：每个测量会话一份正式原始数据文件，保存高频 measurement_records。
     MEASUREMENT_REPORT_DIR = os.path.join(
         os.path.abspath(os.path.dirname(__file__)),
@@ -129,6 +165,15 @@ class Config:
         "?charset=utf8mb4"
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        # This is per process. Four web processes + writer + TCP at the defaults
+        # cap at 120 connections, leaving headroom under MySQL's common 151 limit.
+        'pool_size': int(os.getenv('DB_POOL_SIZE', '10')),
+        'max_overflow': int(os.getenv('DB_MAX_OVERFLOW', '10')),
+        'pool_timeout': int(os.getenv('DB_POOL_TIMEOUT', '15')),
+        'pool_recycle': int(os.getenv('DB_POOL_RECYCLE', '1800')),
+        'pool_pre_ping': True,
+    }
     SQLALCHEMY_ECHO = False
 
     BASE_DIR = os.path.abspath(os.path.dirname(__file__))
@@ -160,6 +205,18 @@ class Config:
             raise RuntimeError(f'Missing required secret config: {", ".join(missing)}')
         if cls.SECRET_KEY == cls.JWT_SECRET_KEY:
             raise RuntimeError('SECRET_KEY and JWT_SECRET_KEY must be different')
+        if cls.MEASUREMENT_WRITE_MODE not in ('sync', 'redis_stream'):
+            raise RuntimeError('MEASUREMENT_WRITE_MODE must be sync or redis_stream')
+        if cls.MEASUREMENT_WRITE_MODE == 'redis_stream' and not cls.REDIS_URL:
+            raise RuntimeError('REDIS_URL is required when MEASUREMENT_WRITE_MODE=redis_stream')
+        if not 1 <= cls.MEASUREMENT_WRITE_PARTITIONS <= 256:
+            raise RuntimeError('MEASUREMENT_WRITE_PARTITIONS must be between 1 and 256')
+        if cls.MEASUREMENT_WRITE_STREAM_MAXLEN < cls.MEASUREMENT_WRITE_MAX_PENDING:
+            raise RuntimeError(
+                'MEASUREMENT_WRITE_STREAM_MAXLEN must be >= MEASUREMENT_WRITE_MAX_PENDING'
+            )
+        if cls.PROCESS_ROLE not in ('web', 'sse', 'writer', 'tcp'):
+            raise RuntimeError('PROCESS_ROLE must be web, sse, writer, or tcp')
         if os.getenv('FLASK_ENV', 'production').lower() == 'production':
             weak = []
             if cls.ADMIN_PASSWORD == 'admin123':

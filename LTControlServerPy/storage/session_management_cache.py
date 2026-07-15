@@ -24,6 +24,7 @@ class SessionManagementCache:
 
     def __init__(self):
         self._client = None
+        self._client_url = None
         self._memory: dict[str, tuple[float, dict]] = {}
         self._lock = threading.Lock()
 
@@ -41,8 +42,22 @@ class SessionManagementCache:
         url = (current_app.config.get('REDIS_URL') or '').strip()
         if not url or redis is None:
             return None
-        if self._client is None:
-            self._client = redis.Redis.from_url(url, decode_responses=True)
+        if self._client is None or self._client_url != url:
+            candidate = redis.Redis.from_url(
+                url,
+                decode_responses=True,
+                socket_connect_timeout=2,
+                socket_timeout=2,
+                health_check_interval=30,
+            )
+            try:
+                candidate.ping()
+            except redis.RedisError:
+                if current_app.config.get('DISTRIBUTED_COORDINATION_REQUIRED'):
+                    raise
+                return None
+            self._client = candidate
+            self._client_url = url
         return self._client
 
     def initialize(self, session_id: int, initial_count: int = 0) -> dict:

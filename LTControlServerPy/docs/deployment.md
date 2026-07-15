@@ -96,8 +96,11 @@ Type=simple
 User=root
 WorkingDirectory=/opt/ltcontrol
 Environment=PATH=/opt/ltcontrol/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
-# 当前上传限流计数和调试 SSE 客户端使用进程内状态，迁移到 Redis 等共享存储前必须保持单 worker。
-ExecStart=/opt/ltcontrol/venv/bin/gunicorn --bind 0.0.0.0:6688 --workers 1 --timeout 120 --access-logfile /opt/ltcontrol/logs/access.log --error-logfile /opt/ltcontrol/logs/gunicorn_error.log run:app
+# Web API 使用多进程 gthread；SQLite 变更由独立 ltcontrol-writer 服务处理。
+Environment=PROCESS_ROLE=web
+Environment=START_EMBEDDED_TCP_SERVICES=false
+LimitNOFILE=65535
+ExecStart=/opt/ltcontrol/venv/bin/gunicorn --bind 0.0.0.0:6688 --workers 4 --worker-class gthread --threads 50 --backlog 2048 --keep-alive 5 --timeout 120 --access-logfile /opt/ltcontrol/logs/access.log --error-logfile /opt/ltcontrol/logs/gunicorn_error.log run:app
 Restart=always
 RestartSec=5
 
@@ -109,6 +112,10 @@ systemctl daemon-reload
 systemctl enable ltcontrol
 systemctl start ltcontrol
 ```
+
+生产环境还必须同时部署 `ltcontrol-sse`、`ltcontrol-writer` 与 `ltcontrol-tcp` 服务。建议直接使用
+`tools/deploy_from_mac.sh` 或 `tools/deploy_from_windows.ps1` 自动生成四个服务；完整架构、
+Nginx 配置和调优方法见 `docs/高并发架构与容量调优指南.md`。
 
 ### 4.7 配置 Nginx 反向代理
 ```bash

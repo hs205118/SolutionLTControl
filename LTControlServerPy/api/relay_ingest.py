@@ -37,5 +37,9 @@ def upload():
             return jsonify(Success=False, Message=message, Code='DEVICE_MEMBERSHIP_REQUIRED'), 403
         if message.startswith('Upload too frequent'):
             return jsonify(Success=False, Message=message, Code='RATE_LIMITED'), 429
+        if message in ('writer busy; retry upload', 'coordination unavailable; retry upload'):
+            response = jsonify(Success=False, Message=message, Code='WRITER_BUSY')
+            response.headers['Retry-After'] = '1'
+            return response, 503
         return jsonify(Success=False, Message=message), 400
     return jsonify(Success=True, Message=message, Data={'RecordUid': record.uid if record else None})

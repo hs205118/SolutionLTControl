@@ -23,6 +23,7 @@ class RedisHotCache:
 
     def __init__(self):
         self._client = None
+        self._client_url = None
         self._memory: dict[str, tuple[float, dict]] = {}
         self._lock = threading.Lock()
 
@@ -37,8 +38,9 @@ class RedisHotCache:
         url = (current_app.config.get('REDIS_URL') or '').strip()
         if not url or redis is None:
             return None
-        if self._client is None:
+        if self._client is None or self._client_url != url:
             self._client = redis.Redis.from_url(url, decode_responses=True)
+            self._client_url = url
         return self._client
 
     def append_batch(self, session_id: int, stream_id: int, records: list[dict]) -> bool:

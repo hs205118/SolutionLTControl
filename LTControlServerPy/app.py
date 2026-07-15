@@ -4,6 +4,7 @@ import uuid
 from flask import Flask
 from werkzeug.exceptions import HTTPException
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy import text
 from config import Config
 from extensions import db, login_manager
 from logging_config import setup_logging
@@ -104,7 +105,7 @@ def create_app(test_config=None):
         getattr(app.logger, level.lower())(
             f'<<< {request.method} {request.path} -> {response.status_code}'
         )
-        if request.path.startswith(('/api/monitorBoard', '/api/dataSync', '/api/v2')):
+        if request.path.startswith(('/api/monitorBoard', '/api/dataSync', '/api/v2', '/api/relayIngest')):
             start = getattr(g, 'request_start_monotonic', None)
             duration_ms = int((time.monotonic() - start) * 1000) if start else -1
             user_id = getattr(g, 'jwt_user_id', '-')
@@ -146,10 +147,32 @@ def create_app(test_config=None):
     with app.app_context():
         import models  # noqa - ensure all models loaded
         try:
-            db.create_all()
-            _seed_data(app)
-            from storage.recovery import recover_active_session_writers
-            recover_active_session_writers(app)
+            init_connection = None
+            if db.engine.dialect.name == 'mysql':
+                init_connection = db.engine.connect()
+                acquired = init_connection.execute(
+                    text("SELECT GET_LOCK('ltcontrol_schema_seed_v1', 60)")
+                ).scalar()
+                if int(acquired or 0) != 1:
+                    raise RuntimeError('could not acquire database initialization lock')
+            try:
+                db.create_all()
+                _seed_data(app)
+            finally:
+                if init_connection is not None:
+                    try:
+                        init_connection.execute(
+                            text("SELECT RELEASE_LOCK('ltcontrol_schema_seed_v1')")
+                        )
+                    finally:
+                        init_connection.close()
+            # Only the dedicated writer process may recover/own SQLite writer
+            # threads in distributed mode. Local synchronous development keeps
+            # the historical embedded recovery behavior.
+            if (app.config.get('MEASUREMENT_WRITE_MODE') != 'redis_stream' or
+                    app.config.get('PROCESS_ROLE') == 'writer'):
+                from storage.recovery import recover_active_session_writers
+                recover_active_session_writers(app)
         except SQLAlchemyError as exc:
             app.logger.exception(
                 'Database initialization skipped because the database is unavailable: %s', exc
@@ -159,14 +182,16 @@ def create_app(test_config=None):
 
     # 修改时间：2026-06-16  修改原因：启动 TCP 中转设备接入服务和 IMEI 警告日志
     setup_imei_warning_logger(app)
-    if app.config.get('RELAY_TCP_PORT'):
+    if app.config.get('START_EMBEDDED_TCP_SERVICES') and app.config.get('RELAY_TCP_PORT'):
         start_tcp_relay_server(
             app,
             host=app.config.get('RELAY_TCP_HOST', '0.0.0.0'),
             port=app.config['RELAY_TCP_PORT'],
         )
     # 修改时间：2026-06-17  修改原因：启动程序调试→接收调试 TCP 监听服务（默认 5002）
-    if app.config.get('DEBUG_RECEIVER_ENABLED') and app.config.get('DEBUG_RECEIVER_TCP_PORT'):
+    if (app.config.get('START_EMBEDDED_TCP_SERVICES') and
+            app.config.get('DEBUG_RECEIVER_ENABLED') and
+            app.config.get('DEBUG_RECEIVER_TCP_PORT')):
         from api.debug_receiver import start_debug_tcp_receiver_server
         start_debug_tcp_receiver_server(
             app,

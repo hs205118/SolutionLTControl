@@ -47,7 +47,6 @@ class _BatchTestTabState extends State<BatchTestTab> {
   bool _loading = true;
   bool _creating = false;
   bool _saveReports = false;
-  bool _cycleRunning = false;
   bool _passwordVisible = false;
   int _operationDone = 0;
   int _operationTotal = 0;
@@ -57,14 +56,15 @@ class _BatchTestTabState extends State<BatchTestTab> {
   int _controlErrors = 0;
   int _skipped = 0;
   int _inFlight = 0;
+  int _peakInFlight = 0;
   int _totalLatencyMs = 0;
   int _maxLatencyMs = 0;
   DateTime? _startedAt;
   DateTime? _pausedAt;
   Duration _pausedDuration = Duration.zero;
-  Timer? _sendTimer;
   Timer? _uiTimer;
   Future<void>? _activeCycle;
+  int _nextDeviceIndex = 0;
   String _runId = '';
 
   bool get _isBusy =>
@@ -79,10 +79,10 @@ class _BatchTestTabState extends State<BatchTestTab> {
       _runState == BatchRunState.pausing;
 
   int get _intervalMs =>
-      (int.tryParse(_intervalController.text.trim()) ?? 1000).clamp(50, 60000);
+      (int.tryParse(_intervalController.text.trim()) ?? 1000).clamp(1, 60000);
 
   int get _maxConcurrency =>
-      (int.tryParse(_concurrencyController.text.trim()) ?? 20).clamp(1, 200);
+      (int.tryParse(_concurrencyController.text.trim()) ?? 20).clamp(1, 1000);
 
   Duration get _effectiveElapsed {
     if (_startedAt == null) return Duration.zero;
@@ -106,7 +106,6 @@ class _BatchTestTabState extends State<BatchTestTab> {
 
   @override
   void dispose() {
-    _sendTimer?.cancel();
     _uiTimer?.cancel();
     _client.close();
     _accountController.dispose();
@@ -192,6 +191,7 @@ class _BatchTestTabState extends State<BatchTestTab> {
           'skipped': _skipped,
           'controlErrors': _controlErrors,
           'inFlight': _inFlight,
+          'peakInFlight': _peakInFlight,
           'averageLatencyMs': averageLatency,
           'maxLatencyMs': _maxLatencyMs,
           'elapsedMs': _effectiveElapsed.inMilliseconds,
@@ -497,6 +497,7 @@ class _BatchTestTabState extends State<BatchTestTab> {
     _controlErrors = 0;
     _skipped = 0;
     _inFlight = 0;
+    _peakInFlight = 0;
     _totalLatencyMs = 0;
     _maxLatencyMs = 0;
     _errorKinds.clear();
@@ -565,7 +566,8 @@ class _BatchTestTabState extends State<BatchTestTab> {
     _startUiTimer();
     _scheduleSending();
     _appendLog(
-        '批量测试开始：$active 台设备，间隔 $_intervalMs ms，最大并发 $_maxConcurrency，启动失败 $startFailures。');
+        '批量测试开始：$active 台设备，worker 间隔 $_intervalMs ms，配置并发 $_maxConcurrency，'
+        '实际 worker ${min(active, _maxConcurrency)}，启动失败 $startFailures。');
     if (mounted) setState(() {});
   }
 
@@ -577,30 +579,22 @@ class _BatchTestTabState extends State<BatchTestTab> {
   }
 
   void _scheduleSending() {
-    _sendTimer?.cancel();
-    _runCycle();
-    _sendTimer = Timer.periodic(
-      Duration(milliseconds: _intervalMs),
-      (_) => _runCycle(),
-    );
-  }
-
-  void _runCycle() {
-    if (_runState != BatchRunState.running) return;
     final active =
         _devices.where((device) => device.sessionId != null).toList();
-    if (_cycleRunning) {
-      _skipped += active.length;
-      for (final device in active) {
-        device.skipped++;
+    if (_runState != BatchRunState.running || active.isEmpty) return;
+    _nextDeviceIndex = 0;
+    final workerCount = min(_maxConcurrency, active.length);
+    final future = Future.wait(List.generate(workerCount, (_) async {
+      while (_runState == BatchRunState.running) {
+        final device = active[_nextDeviceIndex++ % active.length];
+        await _sendDevice(device);
+        if (_runState == BatchRunState.running) {
+          await Future<void>.delayed(Duration(milliseconds: _intervalMs));
+        }
       }
-      return;
-    }
-    _cycleRunning = true;
-    final future = runConcurrent(active, _maxConcurrency, _sendDevice);
+    })).then<void>((_) {});
     _activeCycle = future;
     future.whenComplete(() {
-      _cycleRunning = false;
       if (identical(_activeCycle, future)) _activeCycle = null;
     });
   }
@@ -621,6 +615,7 @@ class _BatchTestTabState extends State<BatchTestTab> {
     final watch = Stopwatch()..start();
     _attempted++;
     _inFlight++;
+    _peakInFlight = max(_peakInFlight, _inFlight);
     device.attempted++;
     device.inFlight++;
     final result = await _post('/api/relayIngest/upload', {
@@ -662,8 +657,8 @@ class _BatchTestTabState extends State<BatchTestTab> {
   Future<void> _togglePause() async {
     if (_runState == BatchRunState.running) {
       setState(() => _runState = BatchRunState.pausing);
-      _sendTimer?.cancel();
       _pausedAt = DateTime.now();
+      await _activeCycle;
       final active =
           _devices.where((device) => device.sessionId != null).toList();
       await runConcurrent(active, min(_maxConcurrency, 20), (device) async {
@@ -713,7 +708,6 @@ class _BatchTestTabState extends State<BatchTestTab> {
       return;
     }
     setState(() => _runState = BatchRunState.ending);
-    _sendTimer?.cancel();
     _uiTimer?.cancel();
     await _activeCycle;
     final active =
@@ -872,7 +866,7 @@ class _BatchTestTabState extends State<BatchTestTab> {
                       keyboardType: TextInputType.number,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: const InputDecoration(
-                        labelText: '每轮发送间隔（毫秒，50～60000）',
+                        labelText: '每个并发 worker 请求间隔（毫秒，1～60000）',
                         prefixIcon: Icon(Icons.timer_outlined),
                       ),
                     ),
@@ -885,7 +879,7 @@ class _BatchTestTabState extends State<BatchTestTab> {
                       keyboardType: TextInputType.number,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: const InputDecoration(
-                        labelText: '客户端最大并发（1～200）',
+                        labelText: '客户端最大并发（1～1000）',
                         prefixIcon: Icon(Icons.hub_outlined),
                       ),
                     ),
@@ -1007,6 +1001,7 @@ class _BatchTestTabState extends State<BatchTestTab> {
                   _Metric(
                       label: '跳过', value: '$_skipped', color: Colors.orange),
                   _Metric(label: '进行中', value: '$_inFlight'),
+                  _Metric(label: '峰值并发', value: '$_peakInFlight'),
                   _Metric(
                       label: '实际 RPS',
                       value: _requestsPerSecond.toStringAsFixed(1)),

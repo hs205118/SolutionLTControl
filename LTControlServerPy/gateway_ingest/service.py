@@ -1,5 +1,8 @@
 from datetime import datetime, timezone
+import hashlib
 import threading
+import redis
+from flask import has_app_context
 from flask import current_app
 from models.device import Device, DeviceBinding
 from models.user import User
@@ -13,6 +16,12 @@ from .security import verify_signature
 from storage.measurement_records import append_measurement_packets
 from storage.session_management_cache import session_management_cache
 from storage.sqlite_session_store import get_session_data_store
+from storage.distributed_write_queue import (
+    WriteQueueFull,
+    WriteQueueTimeout,
+    WriteQueueUnavailable,
+)
+from redis_support import get_redis_client
 
 _replay_lock = threading.Lock()
 _recent_signatures = {}
@@ -42,7 +51,15 @@ class RelayIngestService:
         if not verify_signature(payload_bytes, timestamp, signature, self._shared_secret):
             return False, 'signature verify failed', None
         # 修改时间：2026-05-31  修改原因：仅在签名验证通过后记录重放，避免恶意请求污染重放缓存
-        is_replay = _is_replay(hardware_id, signature)
+        try:
+            is_replay = _is_replay(hardware_id, signature)
+        except RuntimeError as exc:
+            current_app.logger.warning(
+                'Relay replay coordination unavailable hardware_id=%s error=%s',
+                hardware_id,
+                exc,
+            )
+            return False, 'coordination unavailable; retry upload', None
 
         parsed = parse_payload_hex(payload_hex)
         # 修改时间：2026-05-31  修改原因：协议要求帧格式/校验和必须通过后才允许写入业务数据
@@ -103,7 +120,15 @@ class RelayIngestService:
         # 修改时间：2026-06-02  修改原因：对中转设备按 hardware_id 检查频率限制，限制値取归属用户配置
         from upload_rate_limit import check_device_limit
         _owner_uid = owner_binding.user_id if owner_binding else None
-        _allowed, _retry_ms = check_device_limit(hardware_id, _owner_uid)
+        try:
+            _allowed, _retry_ms = check_device_limit(hardware_id, _owner_uid)
+        except RuntimeError as exc:
+            current_app.logger.warning(
+                'Relay rate-limit coordination unavailable hardware_id=%s error=%s',
+                hardware_id,
+                exc,
+            )
+            return False, 'coordination unavailable; retry upload', None
         if not _allowed:
             if active_session:
                 session_management_cache.record_outcome(active_session.id, rejected=1)
@@ -148,6 +173,15 @@ class RelayIngestService:
                     producer_device_id=hardware_id,
                     source_type='relay',
                 )
+            except (WriteQueueFull, WriteQueueTimeout, WriteQueueUnavailable) as exc:
+                session_management_cache.record_outcome(active_session.id, failed=1)
+                current_app.logger.warning(
+                    'Relay writer backpressure hardware_id=%s session_id=%s error=%s',
+                    hardware_id,
+                    active_session.id,
+                    exc,
+                )
+                return False, 'writer busy; retry upload', None
             except Exception:
                 session_management_cache.record_outcome(active_session.id, failed=1)
                 current_app.logger.exception(
@@ -204,6 +238,26 @@ def _validate_timestamp(timestamp: str, tolerance_sec: int = 120):
 
 def _is_replay(hardware_id: str, signature: str, ttl_sec: int = 300,
                max_entries: int = MAX_REPLAY_SIGNATURES):
+    if has_app_context():
+        redis_url = (current_app.config.get('REDIS_URL') or '').strip()
+        if redis_url:
+            digest = hashlib.sha256(
+                f'{hardware_id}:{signature}'.encode('utf-8')
+            ).hexdigest()
+            try:
+                client = get_redis_client(
+                    redis_url,
+                    profile='coordination',
+                    socket_timeout=2,
+                    max_connections=int(current_app.config.get('REDIS_MAX_CONNECTIONS', 500)),
+                )
+                inserted = client.set(
+                    f'lt:relay:replay:{digest}', '1', nx=True, ex=max(1, ttl_sec)
+                )
+                return not bool(inserted)
+            except redis.RedisError:
+                if current_app.config.get('DISTRIBUTED_COORDINATION_REQUIRED'):
+                    raise RuntimeError('Redis replay protection is unavailable')
     now = datetime.now(timezone.utc).timestamp()
     key = f'{hardware_id}:{signature}'
     with _replay_lock:

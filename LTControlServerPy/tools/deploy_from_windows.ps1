@@ -17,7 +17,13 @@ param(
     [string]$AppPort = $env:APP_PORT,
     [string]$PublicUrl = $env:PUBLIC_URL,
     [string]$ApiDocsEnabled = $env:API_DOCS_ENABLED,
-    [int]$GunicornWorkers = $(if ($env:GUNICORN_WORKERS) { [int]$env:GUNICORN_WORKERS } else { 1 }),
+    [string]$RedisUrl = $env:REDIS_URL,
+    [int]$GunicornWorkers = $(if ($env:GUNICORN_WORKERS) { [int]$env:GUNICORN_WORKERS } else { 4 }),
+    [int]$GunicornThreads = $(if ($env:GUNICORN_THREADS) { [int]$env:GUNICORN_THREADS } else { 50 }),
+    [int]$SsePort = $(if ($env:SSE_PORT) { [int]$env:SSE_PORT } else { 6689 }),
+    [int]$SseWorkers = $(if ($env:SSE_WORKERS) { [int]$env:SSE_WORKERS } else { 2 }),
+    [int]$SseThreads = $(if ($env:SSE_THREADS) { [int]$env:SSE_THREADS } else { 100 }),
+    [int]$MeasurementWritePartitions = $(if ($env:MEASUREMENT_WRITE_PARTITIONS) { [int]$env:MEASUREMENT_WRITE_PARTITIONS } else { 16 }),
     [int]$SshPort = $(if ($env:SSH_PORT) { [int]$env:SSH_PORT } else { 22 }),
     [string[]]$SshOption = @(),
     [string]$DeployEnvFile = $env:DEPLOY_ENV_FILE,
@@ -67,6 +73,7 @@ $ServiceName = Use-Default $ServiceName "ltcontrol"
 $AppPort = Use-Default $AppPort "6688"
 $PublicUrl = Use-Default $PublicUrl "http://$RemoteHost"
 $ApiDocsEnabled = Use-Default $ApiDocsEnabled "false"
+$RedisUrl = Use-Default $RedisUrl "redis://127.0.0.1:6379/0"
 
 if (($SshOption.Count -eq 0) -and -not [string]::IsNullOrWhiteSpace($env:SSH_OPTS)) {
     $SshOption = $env:SSH_OPTS -split "\s+" | Where-Object { $_ }
@@ -133,6 +140,7 @@ $tarArgs = @(
     "--exclude=./logs",
     "--exclude=./uploads",
     "--exclude=./error_logs",
+    "--exclude=./data/measurement_reports",
     "--exclude=./.pytest_cache",
     "--exclude=./__pycache__",
     "--exclude=*/__pycache__",
@@ -175,6 +183,20 @@ log() {
 command -v python3 >/dev/null 2>&1 || { echo "Remote server is missing python3"; exit 1; }
 command -v systemctl >/dev/null 2>&1 || { echo "Remote server is missing systemctl"; exit 1; }
 
+if ! command -v redis-server >/dev/null 2>&1; then
+  command -v apt-get >/dev/null 2>&1 || { echo "Remote server is missing redis-server"; exit 1; }
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install -y redis-server
+fi
+systemctl enable redis-server >/dev/null 2>&1 || true
+systemctl restart redis-server
+redis-cli -u "${REDIS_URL}" ping | grep -q '^PONG$'
+REDIS_VERSION="$(redis-cli -u "${REDIS_URL}" INFO server | tr -d '\r' | awk -F: '/^redis_version:/{print $2}')"
+if [[ "$(printf '%s\n' '6.2.0' "${REDIS_VERSION}" | sort -V | head -n1)" != "6.2.0" ]]; then
+  echo "Redis ${REDIS_VERSION} is too old; Redis >= 6.2 is required." >&2
+  exit 1
+fi
+
 TMP_DIR="/tmp/${APP_NAME}_extract_${STAMP}"
 ENV_TMP="/tmp/${APP_NAME}_${STAMP}.env"
 
@@ -205,6 +227,24 @@ else
   log "Remote .env did not configure API_DOCS_ENABLED; appended default: ${API_DOCS_ENABLED}"
 fi
 
+upsert_env() {
+  local key="$1"
+  local value="$2"
+  if grep -q "^${key}=" "${REMOTE_DIR}/.env"; then
+    sed -i "s|^${key}=.*|${key}=${value}|" "${REMOTE_DIR}/.env"
+  else
+    printf '\n%s=%s\n' "${key}" "${value}" >> "${REMOTE_DIR}/.env"
+  fi
+}
+upsert_env REDIS_URL "${REDIS_URL}"
+upsert_env MEASUREMENT_WRITE_MODE redis_stream
+upsert_env MEASUREMENT_WRITE_PARTITIONS "${MEASUREMENT_WRITE_PARTITIONS}"
+upsert_env DISTRIBUTED_COORDINATION_REQUIRED true
+upsert_env START_EMBEDDED_TCP_SERVICES false
+
+log "Stopping Web, SSE, writer, and TCP services before replacing code"
+systemctl stop "${SERVICE_NAME}" "${SERVICE_NAME}-sse" "${SERVICE_NAME}-writer" "${SERVICE_NAME}-tcp" >/dev/null 2>&1 || true
+
 if [[ -d "${REMOTE_DIR}" && -n "$(find "${REMOTE_DIR}" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
   BACKUP_DIR="${REMOTE_DIR}/deploy_backups/${STAMP}"
   mkdir -p "${BACKUP_DIR}"
@@ -214,6 +254,7 @@ if [[ -d "${REMOTE_DIR}" && -n "$(find "${REMOTE_DIR}" -mindepth 1 -maxdepth 1 -
     ! -name 'logs' \
     ! -name 'uploads' \
     ! -name 'error_logs' \
+    ! -name 'data' \
     ! -name 'deploy_backups' \
     -exec mv {} "${BACKUP_DIR}/" \;
 fi
@@ -231,16 +272,19 @@ fi
 log "Writing systemd service file"
 cat > "/etc/systemd/system/${SERVICE_NAME}.service" <<EOF
 [Unit]
-Description=LTControl Server
-After=network.target mysql.service
+Description=LTControl Web API
+After=network.target mysql.service redis-server.service ${SERVICE_NAME}-writer.service
+Requires=mysql.service redis-server.service ${SERVICE_NAME}-writer.service
 
 [Service]
 Type=simple
 User=root
 WorkingDirectory=${REMOTE_DIR}
 Environment=PATH=${REMOTE_DIR}/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
-# 当前限流计数和调试 SSE 客户端仍是进程内状态；迁移到共享存储前保持单 worker。
-ExecStart=${REMOTE_DIR}/venv/bin/gunicorn --bind 0.0.0.0:${APP_PORT} --workers ${GUNICORN_WORKERS} --timeout 120 --access-logfile ${REMOTE_DIR}/logs/access.log --error-logfile ${REMOTE_DIR}/logs/gunicorn_error.log run:app
+Environment=PROCESS_ROLE=web
+Environment=START_EMBEDDED_TCP_SERVICES=false
+LimitNOFILE=65535
+ExecStart=${REMOTE_DIR}/venv/bin/gunicorn --bind 0.0.0.0:${APP_PORT} --workers ${GUNICORN_WORKERS} --worker-class gthread --threads ${GUNICORN_THREADS} --backlog 2048 --keep-alive 5 --timeout 120 --access-logfile ${REMOTE_DIR}/logs/access.log --error-logfile ${REMOTE_DIR}/logs/gunicorn_error.log run:app
 Restart=always
 RestartSec=5
 
@@ -248,16 +292,94 @@ RestartSec=5
 WantedBy=multi-user.target
 EOF
 
+cat > "/etc/systemd/system/${SERVICE_NAME}-sse.service" <<EOF
+[Unit]
+Description=LTControl SSE Streaming API
+After=network.target mysql.service redis-server.service
+Requires=mysql.service redis-server.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=${REMOTE_DIR}
+Environment=PATH=${REMOTE_DIR}/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+Environment=PROCESS_ROLE=sse
+Environment=START_EMBEDDED_TCP_SERVICES=false
+Environment=DB_POOL_SIZE=5
+Environment=DB_MAX_OVERFLOW=5
+LimitNOFILE=65535
+ExecStart=${REMOTE_DIR}/venv/bin/gunicorn --bind 127.0.0.1:${SSE_PORT} --workers ${SSE_WORKERS} --worker-class gthread --threads ${SSE_THREADS} --backlog 1024 --keep-alive 5 --timeout 120 --access-logfile ${REMOTE_DIR}/logs/sse_access.log --error-logfile ${REMOTE_DIR}/logs/sse_error.log run:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+cat > "/etc/systemd/system/${SERVICE_NAME}-writer.service" <<EOF
+[Unit]
+Description=LTControl Partitioned Measurement Writer
+After=network.target mysql.service redis-server.service
+Requires=mysql.service redis-server.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=${REMOTE_DIR}
+Environment=PATH=${REMOTE_DIR}/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+Environment=PROCESS_ROLE=writer
+Environment=START_EMBEDDED_TCP_SERVICES=false
+LimitNOFILE=65535
+ExecStart=${REMOTE_DIR}/venv/bin/python ${REMOTE_DIR}/run_measurement_writer.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+cat > "/etc/systemd/system/${SERVICE_NAME}-tcp.service" <<EOF
+[Unit]
+Description=LTControl TCP Relay Listener
+After=network.target mysql.service redis-server.service ${SERVICE_NAME}-writer.service
+Requires=mysql.service redis-server.service ${SERVICE_NAME}-writer.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=${REMOTE_DIR}
+Environment=PATH=${REMOTE_DIR}/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+Environment=PROCESS_ROLE=tcp
+Environment=START_EMBEDDED_TCP_SERVICES=true
+LimitNOFILE=65535
+ExecStart=${REMOTE_DIR}/venv/bin/python ${REMOTE_DIR}/run_tcp_worker.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
 log "Restarting service ${SERVICE_NAME}"
 systemctl daemon-reload
-systemctl enable "${SERVICE_NAME}"
+systemctl enable "${SERVICE_NAME}" "${SERVICE_NAME}-sse" "${SERVICE_NAME}-writer" "${SERVICE_NAME}-tcp"
+systemctl restart "${SERVICE_NAME}-writer"
+systemctl restart "${SERVICE_NAME}-tcp"
+systemctl restart "${SERVICE_NAME}-sse"
 systemctl restart "${SERVICE_NAME}"
 sleep 3
-systemctl --no-pager --full status "${SERVICE_NAME}" | sed -n '1,18p'
+systemctl --no-pager --full status "${SERVICE_NAME}" "${SERVICE_NAME}-sse" "${SERVICE_NAME}-writer" "${SERVICE_NAME}-tcp" | sed -n '1,72p'
 systemctl is-active --quiet "${SERVICE_NAME}"
+systemctl is-active --quiet "${SERVICE_NAME}-sse"
+systemctl is-active --quiet "${SERVICE_NAME}-writer"
+systemctl is-active --quiet "${SERVICE_NAME}-tcp"
 
 log "Verifying endpoint from remote localhost"
 curl -fsS "http://127.0.0.1:${APP_PORT}/api/verifyServer/verify"
+printf '\n'
+curl -fsS "http://127.0.0.1:${SSE_PORT}/api/verifyServer/verify"
+printf '\n'
+curl -fsS "http://127.0.0.1:${APP_PORT}/api/verifyServer/concurrency"
 printf '\n'
 if [[ "${API_DOCS_EFFECTIVE}" == "true" ]]; then
   log "Verifying Swagger/OpenAPI docs from remote localhost"
@@ -278,6 +400,12 @@ $remoteEnv = @(
     "SERVICE_NAME=$(Quote-RemoteValue $ServiceName)",
     "APP_PORT=$(Quote-RemoteValue $AppPort)",
     "GUNICORN_WORKERS=$(Quote-RemoteValue ([string]$GunicornWorkers))",
+    "GUNICORN_THREADS=$(Quote-RemoteValue ([string]$GunicornThreads))",
+    "SSE_PORT=$(Quote-RemoteValue ([string]$SsePort))",
+    "SSE_WORKERS=$(Quote-RemoteValue ([string]$SseWorkers))",
+    "SSE_THREADS=$(Quote-RemoteValue ([string]$SseThreads))",
+    "MEASUREMENT_WRITE_PARTITIONS=$(Quote-RemoteValue ([string]$MeasurementWritePartitions))",
+    "REDIS_URL=$(Quote-RemoteValue $RedisUrl)",
     "APP_NAME=$(Quote-RemoteValue $AppName)",
     "STAMP=$(Quote-RemoteValue $Stamp)",
     "API_DOCS_ENABLED=$(Quote-RemoteValue $ApiDocsEnabled)",

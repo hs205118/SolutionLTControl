@@ -1,0 +1,172 @@
+import shutil
+import socket
+import subprocess
+import threading
+import time
+
+import pytest
+import redis
+from flask import Flask
+
+from storage.distributed_write_queue import (
+    DistributedWriteQueue,
+    PartitionedWriteWorker,
+    WriteJob,
+    WriteQueueFull,
+)
+from storage.sqlite_session_store import SessionDataStore
+import upload_rate_limit
+from dashboard.realtime import get_user_revision, notify_dashboard_users
+from gateway_ingest.service import _is_replay
+
+
+def _free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        return int(sock.getsockname()[1])
+
+
+@pytest.fixture()
+def redis_url(tmp_path):
+    executable = shutil.which('redis-server')
+    if not executable:
+        pytest.skip('redis-server is not installed')
+    port = _free_port()
+    process = subprocess.Popen(
+        [
+            executable,
+            '--bind', '127.0.0.1',
+            '--port', str(port),
+            '--save', '',
+            '--appendonly', 'no',
+            '--dir', str(tmp_path),
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    url = f'redis://127.0.0.1:{port}/0'
+    client = redis.Redis.from_url(url)
+    for _ in range(50):
+        try:
+            client.ping()
+            break
+        except redis.RedisError:
+            time.sleep(0.02)
+    else:
+        process.terminate()
+        raise RuntimeError('test Redis did not start')
+    try:
+        yield url
+    finally:
+        process.terminate()
+        process.wait(timeout=5)
+
+
+def _app(redis_url: str, report_dir, role: str) -> Flask:
+    app = Flask(__name__)
+    app.config.update(
+        REDIS_URL=redis_url,
+        PROCESS_ROLE=role,
+        MEASUREMENT_WRITE_MODE='redis_stream',
+        MEASUREMENT_WRITE_PARTITIONS=2,
+        MEASUREMENT_WRITE_RESULT_TIMEOUT_SECONDS=3,
+        MEASUREMENT_WRITE_SEAL_TIMEOUT_SECONDS=5,
+        MEASUREMENT_WRITE_STREAM_MAXLEN=1000,
+        MEASUREMENT_WRITE_MAX_PENDING=100,
+        MEASUREMENT_WRITE_MAX_PENDING_BYTES=4 * 1024 * 1024,
+        MEASUREMENT_WRITE_CLAIM_IDLE_MS=5000,
+        MEASUREMENT_REPORT_DIR=str(report_dir),
+        MEASUREMENT_SQLITE_GROUP_COMMIT_SIZE=10,
+        MEASUREMENT_SQLITE_GROUP_COMMIT_WAIT_MS=2,
+        MEASUREMENT_HOT_CACHE_TTL_SECONDS=60,
+        MEASUREMENT_MANAGEMENT_TTL_SECONDS=3600,
+    )
+    return app
+
+
+def test_partitioned_writer_preserves_durable_reply_and_order(redis_url, tmp_path):
+    writer_app = _app(redis_url, tmp_path / 'reports', 'writer')
+    ingress_app = _app(redis_url, tmp_path / 'reports', 'web')
+    store = SessionDataStore(tmp_path / 'reports')
+
+    def handle(job: WriteJob):
+        if job.operation == 'initialize':
+            writer = store._ensure_session_local(job.session_id, job.payload['meta'])
+            return {'file_path': str(writer.active_path)}
+        if job.operation == 'append':
+            return store._append_batch_local(
+                job.session_id, job.payload['batch'], job.payload.get('meta')
+            )
+        raise AssertionError(job.operation)
+
+    worker = PartitionedWriteWorker(writer_app, handle)
+    thread = threading.Thread(target=worker.run, daemon=True)
+    thread.start()
+    try:
+        with ingress_app.app_context():
+            queue = DistributedWriteQueue()
+            initialized = queue.submit('initialize', 41, {'meta': {'session_id': 41}})
+            assert initialized['file_path'].endswith('report.sqlite')
+            first = queue.submit('append', 41, {'batch': _batch('batch-1', 101), 'meta': {}})
+            second = queue.submit('append', 41, {'batch': _batch('batch-2', 102), 'meta': {}})
+            assert first['accepted_count'] == 1
+            assert second['streams'][0]['first_seq'] == 2
+        rows, source = store.read_after(41, 7, 0, 10, 1024 * 1024, prefer_cache=False)
+        assert source == 'sqlite'
+        assert [row['seq'] for row in rows] == [1, 2]
+    finally:
+        worker.stop()
+        thread.join(timeout=3)
+
+
+def test_queue_applies_backpressure_before_adding_more_work(redis_url, tmp_path):
+    app = _app(redis_url, tmp_path / 'reports', 'web')
+    app.config['MEASUREMENT_WRITE_MAX_PENDING'] = 100
+    with app.app_context():
+        queue = DistributedWriteQueue()
+        partition = queue._partition(55)
+        queue.client.set(queue.depth_key(partition), queue.max_pending)
+        with pytest.raises(WriteQueueFull):
+            queue.submit('append', 55, {'batch': {}, 'meta': {}})
+        assert queue.client.xlen(queue.stream_key(partition)) == 0
+
+
+def test_rate_limit_and_replay_state_are_shared_through_redis(
+    redis_url, tmp_path, monkeypatch
+):
+    first_app = _app(redis_url, tmp_path / 'reports', 'web')
+    second_app = _app(redis_url, tmp_path / 'reports', 'web')
+    first_app.config['DISTRIBUTED_COORDINATION_REQUIRED'] = True
+    second_app.config['DISTRIBUTED_COORDINATION_REQUIRED'] = True
+    monkeypatch.setattr(upload_rate_limit, '_fetch_limit_ms_from_db', lambda _user_id: 1000)
+    upload_rate_limit.clear_config_cache()
+
+    with first_app.app_context():
+        assert upload_rate_limit.check_device_limit('shared-device', 9) == (True, 0)
+        assert _is_replay('shared-device', 'shared-signature') is False
+        before_revision = get_user_revision(9)
+        notify_dashboard_users([9])
+    with second_app.app_context():
+        allowed, retry_ms = upload_rate_limit.check_device_limit('shared-device', 9)
+        assert allowed is False
+        assert 0 < retry_ms <= 1000
+        assert _is_replay('shared-device', 'shared-signature') is True
+        assert get_user_revision(9) == before_revision + 1
+
+
+def _batch(batch_id: str, value: int) -> dict:
+    return {
+        'batch_id': batch_id,
+        'producer_device_id': 'relay-test',
+        'streams': [{
+            'stream_id': 7,
+            'config_id': 7,
+            'source_device_id': 'relay-test',
+            'channel_id': 'channel_1',
+            'stream_name': 'test',
+            'records': [{
+                'collect_time_ms': int(time.time() * 1000),
+                'payload': {'Value': value},
+            }],
+        }],
+    }

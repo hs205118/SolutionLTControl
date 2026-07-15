@@ -12,6 +12,11 @@ from flask import current_app
 from .redis_hot_cache import hot_cache
 from .session_management_cache import session_management_cache
 from .session_writer import SCHEMA_VERSION, SessionSqliteWriter, serialize_record
+from .distributed_write_queue import (
+    DistributedWriteQueue,
+    is_writer_process,
+    write_queue_enabled,
+)
 
 
 class SessionDataStore:
@@ -68,7 +73,19 @@ class SessionDataStore:
     def version_path(self, session_id: int, report_version: int) -> Path:
         return self.session_dir(session_id) / 'versions' / f'report_v{int(report_version)}.sqlite'
 
-    def ensure_session(self, session_id: int, meta: dict | None = None) -> SessionSqliteWriter:
+    def ensure_session(
+        self, session_id: int, meta: dict | None = None
+    ) -> SessionSqliteWriter | None:
+        if write_queue_enabled() and not is_writer_process():
+            DistributedWriteQueue().submit('initialize', session_id, {'meta': meta or {}})
+            # Production callers only require durable initialization. Returning
+            # None avoids creating a second writer in the ingress process.
+            return None
+        return self._ensure_session_local(session_id, meta)
+
+    def _ensure_session_local(
+        self, session_id: int, meta: dict | None = None
+    ) -> SessionSqliteWriter:
         created_writer = False
         with self._lock:
             writer = self._writers.get(int(session_id))
@@ -104,10 +121,19 @@ class SessionDataStore:
         return writer
 
     def append_batch(self, session_id: int, batch: dict, meta: dict | None = None) -> dict:
+        if write_queue_enabled() and not is_writer_process():
+            return DistributedWriteQueue().submit(
+                'append', session_id, {'batch': batch, 'meta': meta or {}}
+            )
+        return self._append_batch_local(session_id, batch, meta)
+
+    def _append_batch_local(
+        self, session_id: int, batch: dict, meta: dict | None = None
+    ) -> dict:
         # 修改时间：2026-07-14  修改原因：强调“SQLite 先提交、Redis 后追加”的顺序。
         # writer.append 返回时 SQLite 事务已 commit；只有非重复批次的已提交 records
         # 才会追加到 RedisHotCache。即使 Redis 写失败，result 仍代表正式数据已保存。
-        writer = self.ensure_session(session_id, meta)
+        writer = self._ensure_session_local(session_id, meta)
         result = writer.append(batch)
         committed = result.pop('_committed_records', {})
         if not result.get('duplicate'):
@@ -223,9 +249,30 @@ class SessionDataStore:
 
     def seal_report(self, session_id: int, report_version: int, completed_at_ms: int,
                     final_meta: dict | None = None) -> dict:
+        if write_queue_enabled() and not is_writer_process():
+            return DistributedWriteQueue().submit(
+                'seal',
+                session_id,
+                {
+                    'report_version': int(report_version),
+                    'completed_at_ms': int(completed_at_ms),
+                    'final_meta': final_meta or {},
+                },
+                timeout=int(current_app.config.get(
+                    'MEASUREMENT_WRITE_SEAL_TIMEOUT_SECONDS', 300
+                )),
+            )
+        return self._seal_report_local(
+            session_id, report_version, completed_at_ms, final_meta
+        )
+
+    def _seal_report_local(
+        self, session_id: int, report_version: int, completed_at_ms: int,
+        final_meta: dict | None = None,
+    ) -> dict:
         # 保存报告时让 writer 停止接收新批次、checkpoint WAL、生成只读版本文件，
         # 然后清理该会话各 stream 的 Redis 热缓存。文件索引由上层写入 MySQL。
-        writer = self.ensure_session(session_id, {'session_id': session_id})
+        writer = self._ensure_session_local(session_id, {'session_id': session_id})
         stream_ids = [row['stream_id'] for row in self.list_streams(session_id)]
         result = writer.seal(
             self.version_path(session_id, report_version),
@@ -240,6 +287,12 @@ class SessionDataStore:
         return result
 
     def discard(self, session_id: int) -> None:
+        if write_queue_enabled() and not is_writer_process():
+            DistributedWriteQueue().submit('discard', session_id, {})
+            return
+        self._discard_local(session_id)
+
+    def _discard_local(self, session_id: int) -> None:
         with self._lock:
             writer = self._writers.pop(int(session_id), None)
         if writer is not None:

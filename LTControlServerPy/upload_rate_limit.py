@@ -15,6 +15,10 @@ import threading
 import time
 from typing import Optional
 
+import redis
+from flask import current_app, has_app_context
+from redis_support import get_redis_client
+
 _lock = threading.Lock()
 
 # 按 user_id 跟踪直连上传的最后时间
@@ -27,6 +31,35 @@ _config_cache: dict[Optional[int], tuple[int, float]] = {}
 _CACHE_TTL = 60.0  # 秒
 _LAST_SEEN_TTL = 3600.0
 _last_cleanup = 0.0
+_seen_config_version: str | None = None
+
+_RATE_SCRIPT = """
+local ttl = redis.call('PTTL', KEYS[1])
+if ttl > 0 then return {0, ttl} end
+redis.call('PSETEX', KEYS[1], ARGV[1], '1')
+return {1, 0}
+"""
+
+
+def _redis_client():
+    if not has_app_context():
+        return None
+    url = (current_app.config.get('REDIS_URL') or '').strip()
+    if not url:
+        return None
+    return get_redis_client(
+        url,
+        profile='coordination',
+        socket_timeout=2,
+        max_connections=int(current_app.config.get('REDIS_MAX_CONNECTIONS', 500)),
+    )
+
+
+def _required() -> bool:
+    return bool(
+        has_app_context() and
+        current_app.config.get('DISTRIBUTED_COORDINATION_REQUIRED')
+    )
 
 
 def _cleanup_last_seen(now: float) -> None:
@@ -71,8 +104,20 @@ def _fetch_limit_ms_from_db(user_id: Optional[int]) -> int:
 
 def get_limit_ms(user_id: Optional[int]) -> int:
     """获取用户的最小上传间隔(ms)，带60秒缓存。"""
+    global _seen_config_version
     cache_key = user_id
     now = time.monotonic()
+    client = _redis_client()
+    if client is not None:
+        try:
+            version = client.get('lt:upload-rate:config-version') or '0'
+            with _lock:
+                if _seen_config_version != version:
+                    _config_cache.clear()
+                    _seen_config_version = version
+        except redis.RedisError:
+            if _required():
+                raise
     with _lock:
         _cleanup_last_seen(now)
         if cache_key in _config_cache:
@@ -90,6 +135,28 @@ def clear_config_cache() -> None:
     """管理员修改配置后调用此函数立即使缓存失效。"""
     with _lock:
         _config_cache.clear()
+    client = _redis_client()
+    if client is not None:
+        try:
+            client.incr('lt:upload-rate:config-version')
+        except redis.RedisError:
+            if _required():
+                raise
+
+
+def _check_redis_limit(key: str, limit_ms: int) -> tuple[bool, int] | None:
+    client = _redis_client()
+    if client is None:
+        if _required():
+            raise RuntimeError('Redis is required for distributed upload rate limiting')
+        return None
+    try:
+        allowed, retry_ms = client.eval(_RATE_SCRIPT, 1, key, int(limit_ms))
+        return bool(int(allowed)), max(0, int(retry_ms))
+    except redis.RedisError:
+        if _required():
+            raise
+        return None
 
 
 # ─── 频率检测 ──────────────────────────────────────────────────────────────────
@@ -103,6 +170,9 @@ def check_user_limit(user_id: int) -> tuple[bool, int]:
     limit_ms = get_limit_ms(user_id)
     if limit_ms <= 0:
         return True, 0
+    distributed = _check_redis_limit(f'lt:upload-rate:user:{int(user_id)}', limit_ms)
+    if distributed is not None:
+        return distributed
     now = time.monotonic()
     with _lock:
         _cleanup_last_seen(now)
@@ -122,6 +192,9 @@ def check_device_limit(hardware_id: str, owner_user_id: Optional[int]) -> tuple[
     limit_ms = get_limit_ms(owner_user_id)
     if limit_ms <= 0:
         return True, 0
+    distributed = _check_redis_limit(f'lt:upload-rate:device:{hardware_id}', limit_ms)
+    if distributed is not None:
+        return distributed
     now = time.monotonic()
     with _lock:
         _cleanup_last_seen(now)

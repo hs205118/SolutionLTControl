@@ -39,6 +39,12 @@ server {
 }
 ```
 
+> 上述 10 r/s 是保守安全基线，不适用于已启用 Redis 分区 writer 的中转压测入口。
+> 当前生产并发模板在 `deploy/nginx-http-concurrency.conf` 和
+> `deploy/nginx-site-concurrency.conf`，默认对 `/api/relayIngest/upload` 使用
+> 200 r/s/IP、burst 300、每 IP 30 连接。容量选择与故障处理见
+> `docs/高并发架构与容量调优指南.md`。
+
 ## 2. WAF（ModSecurity）
 
 ```nginx
