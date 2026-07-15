@@ -8,10 +8,54 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../api/monitor_board_api.dart';
 
+class MeasurementLocalStats {
+  final int count;
+  final double? min;
+  final double? max;
+  final double? avg;
+  final int decimalPlaces;
+
+  const MeasurementLocalStats({
+    required this.count,
+    this.min,
+    this.max,
+    this.avg,
+    this.decimalPlaces = 0,
+  });
+}
+
 class MeasurementLiveSyncService {
   MeasurementLiveSyncService(this.api);
 
   final MonitorBoardApi api;
+
+  // 修改时间：2026-07-15  修改原因：单次增量同步可能受
+  // max_records/max_bytes 限制而只返回部分数据。远程采集统计必须基于
+  // 完整会话，因此持续按本地游标追取，直到服务端明确返回无更多数据。
+  // maxPages 仅是防御异常服务端永久返回 has_more 的安全阀；下一个刷新
+  // 周期会继续从已提交游标追平，不会丢数据。
+  Future<Map<String, dynamic>> syncUntilCaughtUp({
+    required int sessionId,
+    required String consumerDeviceId,
+    required String clientInstanceId,
+    required List<int> streamIds,
+    int maxPages = 100,
+  }) async {
+    Map<String, dynamic> response = const {
+      'has_more': false,
+      'streams': <Map<String, dynamic>>[],
+    };
+    for (var page = 0; page < maxPages; page++) {
+      response = await syncOnce(
+        sessionId: sessionId,
+        consumerDeviceId: consumerDeviceId,
+        clientInstanceId: clientInstanceId,
+        streamIds: streamIds,
+      );
+      if (response['has_more'] != true) break;
+    }
+    return response;
+  }
 
   Future<Map<String, dynamic>> syncOnce({
     required int sessionId,
@@ -56,6 +100,8 @@ class MeasurementLiveSyncService {
             throw const FormatException('实时同步数据校验失败');
           }
           for (final record in records) {
+            final payload =
+                (record['payload_json'] as Map?)?.cast<String, dynamic>();
             await txn.insert(
               'measurement_records',
               {
@@ -68,6 +114,12 @@ class MeasurementLiveSyncService {
                     ? null
                     : jsonEncode(record['payload_json']),
                 'crc32': record['crc32'],
+                // 修改时间：2026-07-15  修改原因：保留结构化 payload
+                // 供历史表格还原，同时单独存数值列供 SQLite 对完整会话
+                // 执行高效累计统计，避免每 3 秒在 Dart 层解析所有 JSON。
+                'value': (payload?['Value'] as num?)?.toDouble(),
+                'decimal_places':
+                    (payload?['DecimalPlaces'] as num?)?.toInt() ?? 0,
               },
               conflictAlgorithm: ConflictAlgorithm.ignore,
             );
@@ -141,6 +193,40 @@ class MeasurementLiveSyncService {
     }
   }
 
+  Future<MeasurementLocalStats> readStats({
+    required int sessionId,
+    required int streamId,
+  }) async {
+    final db = await _open(sessionId);
+    try {
+      // 修改时间：2026-07-15  修改原因：展示表格最多读取最近
+      // 1000 条以控制 UI 内存，但统计必须聚合本地 SQLite 已同步的
+      // 全部记录，不得再用最近窗口的 rows.length 代替总记录数。
+      final rows = await db.rawQuery(
+        '''
+          SELECT COUNT(*) AS record_count,
+                 MIN(value) AS min_value,
+                 MAX(value) AS max_value,
+                 AVG(value) AS avg_value,
+                 MAX(decimal_places) AS decimal_places
+          FROM measurement_records
+          WHERE stream_id = ?
+        ''',
+        [streamId],
+      );
+      final row = rows.first;
+      return MeasurementLocalStats(
+        count: (row['record_count'] as num?)?.toInt() ?? 0,
+        min: (row['min_value'] as num?)?.toDouble(),
+        max: (row['max_value'] as num?)?.toDouble(),
+        avg: (row['avg_value'] as num?)?.toDouble(),
+        decimalPlaces: (row['decimal_places'] as num?)?.toInt() ?? 0,
+      );
+    } finally {
+      await db.close();
+    }
+  }
+
   Future<void> remove(int sessionId) async {
     final file = File(await _path(sessionId));
     if (await file.exists()) await file.delete();
@@ -149,7 +235,7 @@ class MeasurementLiveSyncService {
   Future<Database> _open(int sessionId) async => databaseFactory.openDatabase(
         await _path(sessionId),
         options: OpenDatabaseOptions(
-          version: 1,
+          version: 2,
           onCreate: (db, _) async {
             await db.execute('''
               CREATE TABLE measurement_records (
@@ -160,6 +246,8 @@ class MeasurementLiveSyncService {
                 payload_base64 TEXT NOT NULL,
                 payload_json TEXT,
                 crc32 INTEGER,
+                value REAL,
+                decimal_places INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY(stream_id, seq)
               )
             ''');
@@ -170,6 +258,41 @@ class MeasurementLiveSyncService {
                 updated_at INTEGER NOT NULL
               )
             ''');
+          },
+          onUpgrade: (db, oldVersion, newVersion) async {
+            if (oldVersion < 2) {
+              // 修改时间：2026-07-15  修改原因：旧版实时缓存只保存
+              // payload_json，无法高效对整次会话执行 MIN/MAX/AVG。升级时增加
+              // 数值列并回填现有数据，保证升级后当前会话统计不丢失。
+              await db.execute(
+                  'ALTER TABLE measurement_records ADD COLUMN value REAL');
+              await db.execute(
+                  'ALTER TABLE measurement_records ADD COLUMN decimal_places INTEGER NOT NULL DEFAULT 0');
+              final legacyRows = await db.query(
+                'measurement_records',
+                columns: ['stream_id', 'seq', 'payload_json'],
+              );
+              for (final row in legacyRows) {
+                final payloadText = row['payload_json']?.toString();
+                if (payloadText == null || payloadText.isEmpty) continue;
+                try {
+                  final payload =
+                      (jsonDecode(payloadText) as Map).cast<String, dynamic>();
+                  await db.update(
+                    'measurement_records',
+                    {
+                      'value': (payload['Value'] as num?)?.toDouble(),
+                      'decimal_places':
+                          (payload['DecimalPlaces'] as num?)?.toInt() ?? 0,
+                    },
+                    where: 'stream_id = ? AND seq = ?',
+                    whereArgs: [row['stream_id'], row['seq']],
+                  );
+                } catch (_) {
+                  // 损坏的旧缓存行保留原文便于追溯，但不参与数值统计。
+                }
+              }
+            }
           },
         ),
       );

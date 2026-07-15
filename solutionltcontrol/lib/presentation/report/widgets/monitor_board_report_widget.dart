@@ -1132,7 +1132,7 @@ class _LocalBoardReportDetailPage extends StatelessWidget {
             online: false,
             data: data,
             stats: _statsForData(data),
-            loadHistory: () async => data,
+            loadHistory: () async => MonitorBoardHistoryResult(data: data),
           ),
         ],
       ),

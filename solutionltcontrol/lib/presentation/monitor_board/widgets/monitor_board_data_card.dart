@@ -32,6 +32,19 @@ class MonitorBoardStats {
   });
 }
 
+// 修改时间：2026-07-15  修改原因：远程采集表格/曲线只需加载最近
+// 若干条，但最大值、最小值、平均值和记录数必须基于整次会话。
+// 将展示行与累计统计一起返回，避免为了准确统计把百万级历史全部构建成 UI 对象。
+class MonitorBoardHistoryResult {
+  final List<ParsedData> data;
+  final MonitorBoardStats? stats;
+
+  const MonitorBoardHistoryResult({
+    required this.data,
+    this.stats,
+  });
+}
+
 class MonitorBoardDataCard extends StatefulWidget {
   final String id;
   final String title;
@@ -45,7 +58,7 @@ class MonitorBoardDataCard extends StatefulWidget {
   final Widget? content;
   final String? footer;
   final VoidCallback? onTap;
-  final Future<List<ParsedData>> Function()? loadHistory;
+  final Future<MonitorBoardHistoryResult> Function()? loadHistory;
   final Object? historyVersion;
   final bool showChart;
   final bool receiving;
@@ -86,6 +99,7 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
   bool _loadingHistory = false;
   String? _historyError;
   List<ParsedData>? _loadedHistory;
+  MonitorBoardStats? _loadedHistoryStats;
   final Map<String, ChartViewState> _chartStates = {};
   int _historyRequestId = 0;
 
@@ -132,9 +146,12 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
       _historyError = null;
     });
     try {
-      final rows = await widget.loadHistory!();
+      final result = await widget.loadHistory!();
       if (!mounted || requestId != _historyRequestId) return;
-      setState(() => _loadedHistory = rows);
+      setState(() {
+        _loadedHistory = result.data;
+        _loadedHistoryStats = result.stats;
+      });
     } catch (e) {
       if (!mounted || requestId != _historyRequestId) return;
       setState(() => _historyError = e.toString());
@@ -151,7 +168,7 @@ class _MonitorBoardDataCardState extends State<MonitorBoardDataCard> {
     for (final item in data) {
       stats.add(item.dValue, item.nDecimalPlaces);
     }
-    final override = widget.stats;
+    final override = widget.stats ?? _loadedHistoryStats;
     if (override != null && (override.count ?? data.length) > 0) {
       stats.count = override.count ?? stats.count;
       stats.min = override.min ?? stats.min;

@@ -2683,7 +2683,9 @@ class _LocalRelayConfigCard extends StatelessWidget {
       realtimeDeviceCode: latestData?.mtypeCode,
       data: parsedData,
       stats: _localConfigStats(config),
-      loadHistory: () async => _localConfigParsedData(config),
+      loadHistory: () async => MonitorBoardHistoryResult(
+        data: _localConfigParsedData(config),
+      ),
       onTap: onTap,
       trailing: PopupMenuButton<String>(
         tooltip: lang.translate('mb.local.config_operations'),

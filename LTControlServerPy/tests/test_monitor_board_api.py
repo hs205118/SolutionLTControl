@@ -58,6 +58,56 @@ class _FakeRedisClient:
 
 
 class TestMonitorBoardApi:
+    def test_active_history_reads_complete_sqlite_not_short_live_window(
+        self, auth_client
+    ):
+        """活动会话历史不得被 Redis 最近窗口截断。"""
+        client, token, _ = auth_client
+        hardware_id = 'MB-LIVE-FULL-HISTORY-001'
+        created = _upsert_and_activate_local(
+            client, token, hardware_id, 'Live Full History Device'
+        )
+        device_id = created['DeviceId']
+        frame_one = build_frame(integer_value=101).hex()
+        frame_two = build_frame(integer_value=202).hex()
+        response = client.post(
+            '/api/monitorBoard/uploadLocalRelayData',
+            json={
+                'HardwareId': hardware_id,
+                'Name': 'Live Full History Device',
+                'ReportId': 'live-full-history-report',
+                'ReportName': 'Live Full History',
+                'Status': 'running',
+                'Packets': [
+                    {'PayloadHex': frame_one},
+                    {'PayloadHex': frame_two},
+                ],
+            },
+            headers=_auth_header(token),
+        )
+        assert response.status_code == 200
+
+        with client.application.app_context():
+            payload = live_cache.get_live_session(device_id)
+            assert payload is not None
+            assert get_session_data_store().record_count(
+                response.get_json()['Data']['SessionId']
+            ) == 2
+            # 修改时间：2026-07-15  修改原因：模拟第一条已超出 60 秒
+            # Redis 窗口，验证历史接口仍从正式 SQLite 返回整次会话。
+            payload['Packets'] = payload['Packets'][-1:]
+            live_cache._save(device_id, payload)
+
+        history = client.get(
+            f'/api/monitorBoard/history/{device_id}?limit=20',
+            headers=_auth_header(token),
+        ).get_json()
+        assert history['IsLive'] is True
+        assert history['Storage'] == 'sqlite'
+        assert history['Total'] == 2
+        assert len(history['Data']) == 2
+        assert [row['Value'] for row in history['ChartPoints']] == [1.01, 2.02]
+
     def test_admin_remote_measurement_creates_sqlite_and_saves_by_durable_count(
         self, auth_client
     ):

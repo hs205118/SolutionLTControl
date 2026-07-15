@@ -837,38 +837,18 @@ def history(device_id):
     offset = max(0, offset_arg if offset_arg is not None else (page - 1) * per_page)
     limit = min(max(1, limit_arg or per_page), 500)
 
-    live_session = get_live_session(device_id)
     open_session = get_open_session(device_id)
-    if (
-        live_session
-        and open_session
-        and _live_session_matches_db_session(live_session, open_session)
+    # 修改时间：2026-07-15  修改原因：远程采集实时 Redis 快照只保留
+    # 最近 60 秒，原逻辑用 len(live packets) 作为 Total，导致上报周期约 5~6 秒的
+    # 设备在手机端长期只显示 10/11 条。活动会话与已保存报告现在统一从会话
+    # SQLite 正式记录分页读取；Redis 仍只用于当前值和短时曲线加速。
+    is_live = bool(
+        open_session
         and (session_id is None or session_id == open_session.id)
-    ):
-        packets = list(live_session.get('Packets') or [])
-        total = len(packets)
-        page_packets = list(reversed(packets))[offset:offset + limit]
-        items = [{
-            'Time': packet.get('Time') or '',
-            'TimeIso': packet.get('TimeIso') or '',
-            'Value': packet.get('Value'),
-            'ShowValue': packet.get('ShowValue'),
-            'DeviceCode': packet.get('DeviceCode'),
-            'UnitCode': packet.get('UnitCode'),
-        } for packet in page_packets]
-        return jsonify(
-            Success=True,
-            Data=items,
-            ChartPoints=list(reversed(items)),
-            Total=total,
-            Pages=(total + limit - 1) // limit if total else 0,
-            DeviceName=device.name,
-            HardwareId=device.hardware_id or '',
-            IsLive=True,
-            Storage='sqlite',
-        )
-
-    if session_id is not None:
+    )
+    if is_live:
+        session = open_session
+    elif session_id is not None:
         session = MonitorMeasurementSession.query.filter_by(
             id=session_id,
             device_id=device_id,
@@ -926,6 +906,7 @@ def history(device_id):
         Pages=(total + limit - 1) // limit if total else 0,
         DeviceName=device.name,
         HardwareId=device.hardware_id or '',
+        IsLive=is_live,
         Storage='sqlite',
     )
 

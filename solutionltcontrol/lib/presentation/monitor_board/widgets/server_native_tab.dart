@@ -194,8 +194,8 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
         continue;
       }
       _observedServerDeviceVersions[identity] = version;
-      final rows = await _serverDeviceSelectedSessionData(api, device);
-      final displayName = _latestParsedDeviceName(rows);
+      final history = await _serverDeviceSelectedSessionData(api, device);
+      final displayName = _latestParsedDeviceName(history.data);
       if (displayName.isNotEmpty) {
         resolvedNames[identity] = displayName;
       }
@@ -1585,9 +1585,45 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
           'Storage': 'local_sqlite',
         };
       } else {
-        data = widget.saved
-            ? await widget.api.reportDetail(_sessionId)
-            : await widget.api.measurementDetail(_sessionId);
+        if (widget.saved) {
+          data = await widget.api.reportDetail(_sessionId);
+        } else {
+          // 修改时间：2026-07-15  修改原因：“当前测量”详情与
+          // 远程采集主卡片必须使用同一个手机端完整会话口径，
+          // 避免详情页又回退到 Redis 60 秒窗口的最大/最小/平均值。
+          final service = MeasurementLiveSyncService(widget.api);
+          final clientInstanceId = await _loadMeasurementClientInstanceId();
+          await service.syncUntilCaughtUp(
+            sessionId: _sessionId,
+            consumerDeviceId: widget.api.userProvider.userCode ?? 'client',
+            clientInstanceId: clientInstanceId,
+            streamIds: [widget.deviceId],
+          );
+          final rows = await service.readRecent(
+            sessionId: _sessionId,
+            streamId: widget.deviceId,
+          );
+          final stats = await service.readStats(
+            sessionId: _sessionId,
+            streamId: widget.deviceId,
+          );
+          data = {
+            'Success': true,
+            'Report': {
+              ...widget.report,
+              'PacketCount': stats.count,
+              'RecordCount': stats.count,
+              'MinValue': stats.min,
+              'MaxValue': stats.max,
+              'AvgValue': stats.avg,
+              'DecimalPlaces': stats.decimalPlaces,
+            },
+            'Data': rows,
+            'ChartPoints': rows,
+            'Total': stats.count,
+            'Storage': 'local_live_sqlite',
+          };
+        }
       }
       final detail = await _hydrateReportDetailIfTruncated(data);
       unawaited(_recordObservedDeviceFromDetail(detail));
@@ -1628,7 +1664,10 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
   Future<Map<String, dynamic>> _hydrateReportDetailIfTruncated(
     Map<String, dynamic> data,
   ) async {
-    if (data['Storage'] == 'local_sqlite') return data;
+    if (data['Storage'] == 'local_sqlite' ||
+        data['Storage'] == 'local_live_sqlite') {
+      return data;
+    }
     final report =
         (data['Report'] as Map?)?.cast<String, dynamic>() ?? widget.report;
     final rows =
@@ -1736,7 +1775,8 @@ class _ServerReportDetailPageState extends State<ServerReportDetailPage> {
               online: false,
               data: parsedRows,
               stats: _serverReportStats(report, parsedRows),
-              loadHistory: () async => parsedRows,
+              loadHistory: () async =>
+                  MonitorBoardHistoryResult(data: parsedRows),
             ),
         ],
       ),
@@ -1799,6 +1839,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
   int _historyTotal = 0;
   int _historyOffset = 0;
   String? _clientInstanceId;
+  MeasurementLocalStats? _localStats;
 
   int get _deviceId => widget.device['DeviceId'] as int;
 
@@ -1822,7 +1863,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     try {
       _clientInstanceId ??= await _loadMeasurementClientInstanceId();
       final service = MeasurementLiveSyncService(widget.api);
-      await service.syncOnce(
+      await service.syncUntilCaughtUp(
         sessionId: sessionId,
         consumerDeviceId: widget.api.userProvider.userCode ?? 'client',
         clientInstanceId: _clientInstanceId!,
@@ -1832,11 +1873,18 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
         sessionId: sessionId,
         streamId: _deviceId,
       );
+      final localStats = await service.readStats(
+        sessionId: sessionId,
+        streamId: _deviceId,
+      );
       if (!mounted) return;
       setState(() {
         _rows = List<Map<String, dynamic>>.from(rows.reversed);
-        _historyTotal =
-            _safeInt(active?['RecordCount'] ?? active?['PacketCount']);
+        // 修改时间：2026-07-15  修改原因：详情页的记录数和
+        // 最大/最小/平均值统一使用手机端已按 Seq 同步的整次会话，
+        // 不再混用服务端 Redis 最近 60 秒窗口的统计值。
+        _localStats = localStats;
+        _historyTotal = localStats.count;
         _historyOffset = rows.length;
         _hasMoreHistory = _historyOffset < _historyTotal;
       });
@@ -2012,6 +2060,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
 
   Widget _buildSummary() {
     final lang = context.read<DownloadLanguageProvider>();
+    final stats = _localStats;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -2027,13 +2076,13 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                     _valueText(_device['ShowValue']),
                     emphasized: true),
                 _MetricItem(lang.translate('mb_server.max_value'),
-                    _valueText(_device['MaxValue'])),
+                    _valueText(stats?.max ?? _device['MaxValue'])),
                 _MetricItem(lang.translate('mb_server.min_value'),
-                    _valueText(_device['MinValue'])),
+                    _valueText(stats?.min ?? _device['MinValue'])),
                 _MetricItem(lang.translate('mb_server.avg_value'),
-                    _valueText(_device['AvgValue'])),
+                    _valueText(stats?.avg ?? _device['AvgValue'])),
                 _MetricItem(lang.translate('mb_server.total_packets'),
-                    '${_device['TotalPackets'] ?? 0}',
+                    '${stats?.count ?? _device['TotalPackets'] ?? 0}',
                     emphasized: true),
                 _MetricItem(lang.translate('mb_server.last_data_time'),
                     _formatDateTimeText(_device['LastDataTime']),
@@ -2460,33 +2509,74 @@ int _safeInt(dynamic value) {
   return int.tryParse(value.toString()) ?? 0;
 }
 
-Future<List<ParsedData>> _serverDeviceSelectedSessionData(
+Future<MonitorBoardHistoryResult> _serverDeviceSelectedSessionData(
   MonitorBoardApi api,
   Map<String, dynamic> device,
 ) async {
   final active = (device['ActiveMeasurement'] as Map?)?.cast<String, dynamic>();
+  final activeSessionId = (active?['SessionId'] as num?)?.toInt();
+  final deviceId = (device['DeviceId'] as num?)?.toInt();
+  if (activeSessionId != null && deviceId != null) {
+    // 修改时间：2026-07-15  修改原因：ActiveMeasurement 中的
+    // ChartPoints/Data 是 Redis 最近 60 秒窗口，设备每 5~6 秒上报时
+    // 只有约 10/11 条。手机端现在按 Seq 将服务端会话 SQLite 增量
+    // 转发数据同步到本地 SQLite，展示只取最近数据，统计聚合全部已同步数据。
+    final service = MeasurementLiveSyncService(api);
+    final clientInstanceId = await _loadMeasurementClientInstanceId();
+    await service.syncUntilCaughtUp(
+      sessionId: activeSessionId,
+      consumerDeviceId: api.userProvider.userCode ?? 'client',
+      clientInstanceId: clientInstanceId,
+      streamIds: [deviceId],
+    );
+    final rows = await service.readRecent(
+      sessionId: activeSessionId,
+      streamId: deviceId,
+    );
+    final localStats = await service.readStats(
+      sessionId: activeSessionId,
+      streamId: deviceId,
+    );
+    final parsedRows = rows
+        .map((row) => _serverHistoryRowToParsed(device, row))
+        .whereType<ParsedData>()
+        .toList(growable: false);
+    return MonitorBoardHistoryResult(
+      data: parsedRows,
+      stats: MonitorBoardStats(
+        min: localStats.min,
+        max: localStats.max,
+        avg: localStats.avg,
+        count: localStats.count,
+        decimalPlaces: localStats.decimalPlaces,
+      ),
+    );
+  }
   if (active?['IsLive'] == true) {
     final rows = ((active?['ChartPoints'] as List?) ??
             (active?['Data'] as List?) ??
             const [])
         .cast<Map<String, dynamic>>();
-    return rows
-        .map((row) => _serverHistoryRowToParsed(device, row))
-        .whereType<ParsedData>()
-        .toList();
+    return MonitorBoardHistoryResult(
+        data: rows
+            .map((row) => _serverHistoryRowToParsed(device, row))
+            .whereType<ParsedData>()
+            .toList());
   }
-  final activeSessionId = (active?['SessionId'] as num?)?.toInt();
   Map<String, dynamic>? detail;
 
   if (activeSessionId != null) {
     detail = await api.measurementDetail(activeSessionId);
   } else {
-    final deviceId = (device['DeviceId'] as num?)?.toInt();
-    if (deviceId == null) return const [];
+    if (deviceId == null) {
+      return const MonitorBoardHistoryResult(data: []);
+    }
     final reports = await api.reports(deviceId, page: 1, perPage: 1);
     final latest = reports.isEmpty ? null : reports.first;
     final sessionId = (latest?['SessionId'] as num?)?.toInt();
-    if (sessionId == null) return const [];
+    if (sessionId == null) {
+      return const MonitorBoardHistoryResult(data: []);
+    }
     detail = await api.reportDetail(sessionId);
   }
 
@@ -2494,10 +2584,16 @@ Future<List<ParsedData>> _serverDeviceSelectedSessionData(
           (detail['Data'] as List?) ??
           const [])
       .cast<Map<String, dynamic>>();
-  return rows
+  final parsedRows = rows
       .map((row) => _serverHistoryRowToParsed(device, row))
       .whereType<ParsedData>()
       .toList();
+  final report =
+      (detail['Report'] as Map?)?.cast<String, dynamic>() ?? const {};
+  return MonitorBoardHistoryResult(
+    data: parsedRows,
+    stats: _serverReportStats(report, parsedRows),
+  );
 }
 
 ParsedData? _serverHistoryRowToParsed(
