@@ -190,20 +190,38 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
 
   @override
   Future<bool> startReceivingData() async {
+    final previous = recvStatus;
     recvStatus = CommDataRecvStatus.recving;
+    _logReceiveStatusChange(previous, 'startReceivingData');
     return true;
   }
 
   @override
   Future<bool> pauseReceivingData() async {
+    final previous = recvStatus;
     recvStatus = CommDataRecvStatus.stopped;
+    _logReceiveStatusChange(previous, 'pauseReceivingData');
     return true;
   }
 
   @override
   Future<bool> resumeReceivingData() async {
+    final previous = recvStatus;
     recvStatus = CommDataRecvStatus.recving;
+    _logReceiveStatusChange(previous, 'resumeReceivingData');
     return true;
+  }
+
+  void _logReceiveStatusChange(
+    CommDataRecvStatus previous,
+    String reason,
+  ) {
+    if (previous == recvStatus) return;
+    Log.i(
+      '[CommState] recvStatus: ${previous.name} -> ${recvStatus.name}, '
+      'reason=$reason, deviceId=${getDeviceId()}, '
+      'connectionId=$connectionId, usage=${usage.name}',
+    );
   }
 
   void dispose() {

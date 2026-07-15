@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:solutionltcontrol/core/utils/log.dart';
 
 import '../../config/download_config_provider.dart';
+import '../../data/datasources/communication/connection.dart';
 import 'package:solutionltcontrol/services/communication/multi_comm_manager.dart';
 import '../../data/datasources/communication/i_comm_manager.dart';
 import '../communication/parsers/protocol_parser.dart';
@@ -20,6 +21,8 @@ class DataPipeline {
   final ProtocolParser protocolParser;
   final SimpleDataProcessor processor;
   final DownloadConfigProvider configProvider;
+  StreamSubscription<ConnectionData>? _dataSubscription;
+  final Map<String, String> _lastDropReasonByConnection = {};
   DataPipeline({
     required this.multiManager,
     required this.protocolParser,
@@ -27,38 +30,64 @@ class DataPipeline {
     required this.configProvider,
   });
 
-  void dispose() {}
+  void dispose() {
+    unawaited(_dataSubscription?.cancel());
+    _dataSubscription = null;
+    _lastDropReasonByConnection.clear();
+  }
 
   Future<void> start({Map<String, dynamic> config = const {}}) async {
     await multiManager.initAll(config);
     await multiManager.startAll();
 
     // 修改时间：2026-07-14  修改原因：说明解析前的状态闸门与数据分流。
-    // 监听来自所有连接的统一原始字节流。先用 connectionId 找回 manager，检查连接和
-    // 接收状态，再按 usage 分流；被暂停的数据会在解析前丢弃，因而不会进入本地 SQLite。
-    multiManager.connectionDataStream.listen((cd) {
+    // 监听来自所有连接的统一原始字节流。先用 connectionId 找回 manager，并优先分流
+    // monitorBoardLocal；其余用途再检查连接和接收状态。被暂停的数据会在解析前丢弃，
+    // 因而不会进入普通采集的本地 SQLite。
+    await _dataSubscription?.cancel();
+    _dataSubscription = multiManager.connectionDataStream.listen((cd) {
       var vCurMgr = multiManager.getManagerByConnectionId(cd.connectionId);
       if (vCurMgr == null) {
-        Log.i("[DataPipeline] 没有管理对象，丢弃数据包: connectionId=${cd.connectionId}");
+        _logDroppedPacket(
+          cd,
+          reason: 'manager_missing',
+          message: '没有管理对象',
+        );
+        return;
+      }
+      // 数据看板本地连接有独立的数据入口。必须在普通管道的状态闸门前分流，
+      // 否则会记录“DataPipeline 丢弃”这种误导性日志，而本地页实际上仍可能处理该包。
+      if (vCurMgr.usage == CommManagerUsage.monitorBoardLocal) {
+        _lastDropReasonByConnection.remove(cd.connectionId);
         return;
       }
       final isInspection = vCurMgr.usage == CommManagerUsage.inspection;
       if (vCurMgr.status != CommStatus.connected) {
         //只有连接了的设备才继续处理这个数据包
-        Log.i("[DataPipeline] 连接未就绪，丢弃数据包: status=${vCurMgr.status}");
+        _logDroppedPacket(
+          cd,
+          manager: vCurMgr,
+          reason: 'connection_${vCurMgr.status.name}',
+          message: '连接未就绪',
+        );
         return;
       }
       if (vCurMgr.recvStatus != CommDataRecvStatus.recving) {
         //只有接收状态才接收这个数据包
-        Log.i("[DataPipeline] 接收状态未开启，丢弃数据包: recvStatus=${vCurMgr.recvStatus}");
+        _logDroppedPacket(
+          cd,
+          manager: vCurMgr,
+          reason: 'receive_${vCurMgr.recvStatus.name}',
+          message: '接收状态未开启',
+        );
         return;
       }
+      _lastDropReasonByConnection.remove(cd.connectionId);
       cd.showName = vCurMgr.getShowName();
 
       switch (vCurMgr.usage) {
         case CommManagerUsage.monitorBoardLocal:
-          // 本地采集页自己订阅同一 connectionDataStream。这里返回可避免普通采集表与
-          // MonitorBoardLocalRelayPacket 表同时保存同一物理数据包。
+          // 已在状态闸门前分流；保留分支满足穷尽枚举检查。
           return;
         case CommManagerUsage.liteCollection:
           cd.rawDataCollectionRecordId =
@@ -128,6 +157,25 @@ class DataPipeline {
           }
       }
     });
+  }
+
+  void _logDroppedPacket(
+    ConnectionData data, {
+    ICommManager? manager,
+    required String reason,
+    required String message,
+  }) {
+    // 同一连接、同一原因只记录一次，状态恢复后允许再次记录，避免设备持续上报时
+    // 每包写盘造成日志风暴和界面卡顿。
+    if (_lastDropReasonByConnection[data.connectionId] == reason) return;
+    _lastDropReasonByConnection[data.connectionId] = reason;
+    Log.i(
+      '[DataPipeline] $message，丢弃数据包: '
+      'deviceId=${data.deviceId}, connectionId=${data.connectionId}, '
+      'usage=${manager?.usage.name ?? 'unknown'}, '
+      'status=${manager?.status.name ?? 'unknown'}, '
+      'recvStatus=${manager?.recvStatus.name ?? 'unknown'}, reason=$reason',
+    );
   }
 
   Future<void> stop() async {

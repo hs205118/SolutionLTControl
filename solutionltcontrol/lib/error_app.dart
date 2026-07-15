@@ -25,6 +25,7 @@ class ErrorApp extends StatefulWidget {
 class _ErrorAppState extends State<ErrorApp> {
   static const int _initialLogFileCount = 10;
   static const int _loadMoreLogFileCount = 20;
+  static const int _maxPreviewBytes = 1024 * 1024;
 
   final ScrollController _scrollController = ScrollController();
   List<FileSystemEntity> logFiles = [];
@@ -371,20 +372,7 @@ class _ErrorAppState extends State<ErrorApp> {
         return FutureBuilder<String>(
           future: () async {
             try {
-              // 使用允许畸形字符的 UTF-8 解码，防止因编码问题崩溃
-              final bytes = await file.readAsBytes();
-              /*
-              // 移除可能存在的 BOM 头 (0xEF, 0xBB, 0xBF)
-              int start = 0;
-              if (bytes.length >= 3 &&
-                  bytes[0] == 0xEF &&
-                  bytes[1] == 0xBB &&
-                  bytes[2] == 0xBF) {
-                start = 3;
-              }
-              // Skip BOM manually if needed, but utf8.decode usually handles it or we ignore it
-              */
-              return const Utf8Decoder(allowMalformed: true).convert(bytes);
+              return await _readLogPreview(file, lang);
             } catch (e) {
               return "Error reading file: $e";
             }
@@ -427,6 +415,24 @@ class _ErrorAppState extends State<ErrorApp> {
         );
       },
     );
+  }
+
+  Future<String> _readLogPreview(
+    File file,
+    DownloadLanguageProvider lang,
+  ) async {
+    final length = await file.length();
+    final start = length > _maxPreviewBytes ? length - _maxPreviewBytes : 0;
+    final handle = await file.open();
+    try {
+      if (start > 0) await handle.setPosition(start);
+      final bytes = await handle.read(_maxPreviewBytes);
+      final content = const Utf8Decoder(allowMalformed: true).convert(bytes);
+      if (start == 0) return content;
+      return '${lang.translate('run_log.preview_truncated')}\n\n$content';
+    } finally {
+      await handle.close();
+    }
   }
 
   // 修改时间：2026-03-30  修改原因：添加上传日志文件到服务器功能，包含确认对话框和用户备注输入

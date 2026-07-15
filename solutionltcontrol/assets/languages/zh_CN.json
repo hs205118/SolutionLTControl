@@ -41,6 +41,7 @@
 "run_log.clear_all_title": "清空全部日志",
 "run_log.clear_all_message": "确定清空所有缓存的日志文件吗？",
 "run_log.deleted_count": "已删除 {count} 个日志文件",
+"run_log.preview_truncated": "日志文件较大，当前仅预览最新 1 MB；如需查看全部内容，请打开或分享原文件。",
 
 "page_app":"page_app start",
 

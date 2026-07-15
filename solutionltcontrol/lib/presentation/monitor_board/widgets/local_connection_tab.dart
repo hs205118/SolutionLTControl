@@ -53,6 +53,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   StreamSubscription? _connectionSub;
   final Map<ICommManager, StreamSubscription> _managerStateSubs = {};
   final Set<ICommManager> _idleDisconnectCleanups = {};
+  final Set<String> _receiveMismatchWarnings = {};
   Timer? _syncTimer;
   bool _loading = true;
   bool _syncFlushInProgress = false;
@@ -106,6 +107,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     }
     _managerStateSubs.clear();
     _idleDisconnectCleanups.clear();
+    _receiveMismatchWarnings.clear();
     _syncTimer?.cancel();
     super.dispose();
   }
@@ -162,7 +164,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       return;
     }
     try {
-      manager.recvStatus = CommDataRecvStatus.waitStart;
+      _setManagerReceiveStatus(
+        manager,
+        CommDataRecvStatus.waitStart,
+        reason: 'idleDisconnectedManagerCleanup',
+      );
       if (mounted) {
         setState(() {
           for (final config in configs) {
@@ -202,6 +208,26 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
           orElse: () => null,
         );
     if (config == null) return;
+    final canReceive = manager?.status == CommStatus.connected &&
+        manager?.recvStatus == CommDataRecvStatus.recving;
+    if (!canReceive) {
+      final warningKey = '$connectionId:${manager?.status.name}:'
+          '${manager?.recvStatus.name}';
+      if (_receiveMismatchWarnings.add(warningKey)) {
+        Log.w(
+          '[MonitorBoardLocal] 活动配置与通信接收状态不一致，忽略数据包: '
+          'config=${config.id}, deviceId=${event.deviceId}, '
+          'connectionId=$connectionId, status=${manager?.status.name}, '
+          'recvStatus=${manager?.recvStatus.name}, '
+          'measurementStatus=${config.measurementStatus}, '
+          'localReceiving=${config.localReceiving}',
+        );
+      }
+      return;
+    }
+    _receiveMismatchWarnings.removeWhere(
+      (key) => key.startsWith('$connectionId:'),
+    );
     final packets = _parser.parseBytes(
       event.bytes as List<int>,
       connectionId: connectionId,
@@ -251,25 +277,29 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     _LocalRelayConfig config,
     _LocalRelayPacket packet,
   ) async {
+    // 报告归属必须在收到数据包的当下冻结。这里后续包含异步配置读取；若结束测量
+    // 恰好发生在 await 期间，再读取 config.activeReportId 会把旧包归入下一次会话。
+    final reportIdAtCapture = config.activeReportId;
+    final syncToServerAtCapture = config.syncToServer;
+    final loggedInAtCapture = context.read<UserProvider>().isLoggedIn;
     try {
       // 修改时间：2026-07-14  修改原因：解释本地 SQLite 与服务器同步队列的衔接。
       // 每个成功解析的测量包都先写客户端 SQLite，网络是否可用不影响本地留存。
       // syncStatus 只描述“以后是否/何时上传”：pending 表示已归属报告且待同步，
       // draft_pending 表示采集中但报告关系尚未最终确认；local/draft_local 表示仅本地保存。
-      final user = context.read<UserProvider>();
       final userConfigProvider = context.read<UserConfigProvider>();
       bool globalSyncEnabled = _globalSyncEnabled;
       try {
         globalSyncEnabled = await userConfigProvider.getSyncData();
       } catch (_) {}
       final shouldSyncAtCapture =
-          user.isLoggedIn && config.syncToServer && globalSyncEnabled;
-      final hasActiveReport = config.activeReportId?.isNotEmpty == true;
+          loggedInAtCapture && syncToServerAtCapture && globalSyncEnabled;
+      final hasActiveReport = reportIdAtCapture?.isNotEmpty == true;
       await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
       await _database.insertMonitorBoardLocalRelayPacket(
         packet.toDbMap(
           config.id,
-          reportId: config.activeReportId,
+          reportId: reportIdAtCapture,
           syncStatus: shouldSyncAtCapture
               ? (hasActiveReport ? 'pending' : 'draft_pending')
               : (hasActiveReport ? 'local' : 'draft_local'),
@@ -752,6 +782,26 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       }
 
       if (!mounted) return;
+      final activeConfigsById = <String, _LocalRelayConfig>{
+        for (final current in _configs)
+          if (_hasActiveMeasurement(
+            current,
+            _managerForConfig(current),
+          ))
+            current.id: current,
+      };
+      for (var i = 0; i < configs.length; i++) {
+        final active = activeConfigsById[configs[i].id];
+        if (active == null) continue;
+        // 配置刷新可能来自进入个人中心后的账号配置同步。活动会话继续使用当前
+        // 内存对象，避免较旧的 SQLite 快照覆盖实时 history/localReceiving 状态。
+        active.syncToServer = configs[i].syncToServer;
+        active.serverActivated = configs[i].serverActivated;
+        active.serverDeviceId = configs[i].serverDeviceId;
+        active.syncBlocked = configs[i].syncBlocked;
+        active.syncBlockedReason = configs[i].syncBlockedReason;
+        configs[i] = active;
+      }
       setState(() {
         _globalSyncEnabled = globalSyncEnabled;
         _configs
@@ -759,6 +809,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
           ..addAll(configs);
         _loading = false;
       });
+      await _reconcileActiveManagerStates();
       _cleanupAlreadyDisconnectedManagers();
     } catch (e) {
       debugPrint('[MonitorBoardLocal] 加载本地监听配置失败，尝试兼容旧配置: $e');
@@ -772,6 +823,28 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         _loading = false;
       });
       _cleanupAlreadyDisconnectedManagers();
+    }
+  }
+
+  Future<void> _reconcileActiveManagerStates() async {
+    for (final config in _configs) {
+      final manager = _managerForConfig(config);
+      if (manager == null || manager.status != CommStatus.connected) continue;
+      final shouldReceive = config.localReceiving &&
+          config.measurementStatus == 'running' &&
+          config.activeReportId?.isNotEmpty == true;
+      if (shouldReceive && manager.recvStatus != CommDataRecvStatus.recving) {
+        final previous = manager.recvStatus;
+        await manager.startReceivingData();
+        Log.w(
+          '[MonitorBoardLocal] 恢复活动会话的通信接收状态: '
+          'config=${config.id}, connectionId=${manager.connectionId}, '
+          'recvStatus=${previous.name} -> ${manager.recvStatus.name}',
+        );
+      } else if (config.measurementStatus == 'paused' &&
+          manager.recvStatus == CommDataRecvStatus.recving) {
+        await manager.pauseReceivingData();
+      }
     }
   }
 
@@ -1295,7 +1368,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     await _promptSaveMeasurement(config);
 
     if (manager != null) {
-      manager.recvStatus = CommDataRecvStatus.waitStart;
+      _setManagerReceiveStatus(
+        manager,
+        CommDataRecvStatus.waitStart,
+        reason: 'finishConfigCompleted',
+      );
     }
     final measurementFinalized =
         config.activeReportId == null && config.measurementStatus == 'idle';
@@ -1720,7 +1797,11 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
     }
     await _promptSaveMeasurement();
     if (manager != null) {
-      manager.recvStatus = CommDataRecvStatus.waitStart;
+      _setManagerReceiveStatus(
+        manager,
+        CommDataRecvStatus.waitStart,
+        reason: 'detailFinishCompleted',
+      );
     }
     final measurementFinalized = widget.config.activeReportId == null &&
         widget.config.measurementStatus == 'idle';
@@ -3693,6 +3774,21 @@ bool _hasActiveMeasurement(_LocalRelayConfig config, ICommManager? manager) {
       config.measurementStatus == 'running' ||
       config.measurementStatus == 'paused' ||
       manager?.recvStatus == CommDataRecvStatus.recving;
+}
+
+void _setManagerReceiveStatus(
+  ICommManager manager,
+  CommDataRecvStatus next, {
+  required String reason,
+}) {
+  final previous = manager.recvStatus;
+  manager.recvStatus = next;
+  if (previous == next) return;
+  Log.i(
+    '[CommState] recvStatus: ${previous.name} -> ${next.name}, '
+    'reason=$reason, deviceId=${manager.getDeviceId()}, '
+    'connectionId=${manager.connectionId}, usage=${manager.usage.name}',
+  );
 }
 
 String _commStatusText(CommStatus? status, DownloadLanguageProvider lang) {

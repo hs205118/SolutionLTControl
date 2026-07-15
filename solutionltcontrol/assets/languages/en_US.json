@@ -39,6 +39,7 @@
 "run_log.clear_all_title": "Clear all logs",
 "run_log.clear_all_message": "Clear all cached log files?",
 "run_log.deleted_count": "Deleted {count} log files",
+"run_log.preview_truncated": "This log is large. Showing only the latest 1 MB; open or share the file to view all content.",
 
 "page_app":"page_app start",
 
