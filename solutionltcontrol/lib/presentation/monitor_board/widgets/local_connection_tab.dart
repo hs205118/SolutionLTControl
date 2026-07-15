@@ -32,6 +32,7 @@ import 'package:solutionltcontrol/services/communication/parsers/protocol_parser
 import 'package:solutionltcontrol/services/database/app_database.dart';
 import 'package:uuid/uuid.dart';
 
+import '../local_collection_session_policy.dart';
 import 'monitor_board_data_card.dart';
 
 class LocalConnectionMonitorTab extends StatefulWidget {
@@ -208,8 +209,13 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
           orElse: () => null,
         );
     if (config == null) return;
-    final canReceive = manager?.status == CommStatus.connected &&
-        manager?.recvStatus == CommDataRecvStatus.recving;
+    final canReceive = canAcceptLocalCollectionPacket(
+      localReceiving: config.localReceiving,
+      activeReportId: config.activeReportId,
+      connectionMatches: config.connectionId == connectionId,
+      managerConnected: manager?.status == CommStatus.connected,
+      managerReceiving: manager?.recvStatus == CommDataRecvStatus.recving,
+    );
     if (!canReceive) {
       final warningKey = '$connectionId:${manager?.status.name}:'
           '${manager?.recvStatus.name}';
@@ -782,31 +788,29 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       }
 
       if (!mounted) return;
-      final activeConfigsById = <String, _LocalRelayConfig>{
-        for (final current in _configs)
-          if (_hasActiveMeasurement(
-            current,
-            _managerForConfig(current),
-          ))
-            current.id: current,
-      };
-      for (var i = 0; i < configs.length; i++) {
-        final active = activeConfigsById[configs[i].id];
-        if (active == null) continue;
-        // 配置刷新可能来自进入个人中心后的账号配置同步。活动会话继续使用当前
-        // 内存对象，避免较旧的 SQLite 快照覆盖实时 history/localReceiving 状态。
-        active.syncToServer = configs[i].syncToServer;
-        active.serverActivated = configs[i].serverActivated;
-        active.serverDeviceId = configs[i].serverDeviceId;
-        active.syncBlocked = configs[i].syncBlocked;
-        active.syncBlockedReason = configs[i].syncBlockedReason;
-        configs[i] = active;
-      }
+      final mergedConfigs = mergeActiveLocalCollectionItems(
+        currentItems: _configs,
+        loadedItems: configs,
+        keyOf: (config) => config.id,
+        isActive: (config) => _hasActiveMeasurement(
+          config,
+          _managerForConfig(config),
+        ),
+        copyRefreshableFields: (active, loaded) {
+          // 配置刷新可能来自进入个人中心后的账号配置同步。活动会话继续使用当前
+          // 内存对象，只合并允许刷新的远端字段，避免旧快照覆盖实时采集状态。
+          active.syncToServer = loaded.syncToServer;
+          active.serverActivated = loaded.serverActivated;
+          active.serverDeviceId = loaded.serverDeviceId;
+          active.syncBlocked = loaded.syncBlocked;
+          active.syncBlockedReason = loaded.syncBlockedReason;
+        },
+      );
       setState(() {
         _globalSyncEnabled = globalSyncEnabled;
         _configs
           ..clear()
-          ..addAll(configs);
+          ..addAll(mergedConfigs);
         _loading = false;
       });
       await _reconcileActiveManagerStates();
@@ -830,9 +834,11 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     for (final config in _configs) {
       final manager = _managerForConfig(config);
       if (manager == null || manager.status != CommStatus.connected) continue;
-      final shouldReceive = config.localReceiving &&
-          config.measurementStatus == 'running' &&
-          config.activeReportId?.isNotEmpty == true;
+      final shouldReceive = shouldRestoreLocalCollectionReceiving(
+        activeReportId: config.activeReportId,
+        localReceiving: config.localReceiving,
+        measurementStatus: config.measurementStatus,
+      );
       if (shouldReceive && manager.recvStatus != CommDataRecvStatus.recving) {
         final previous = manager.recvStatus;
         await manager.startReceivingData();
@@ -3769,11 +3775,12 @@ Future<void> _discardRemoteMeasurementIfSynced(
 }
 
 bool _hasActiveMeasurement(_LocalRelayConfig config, ICommManager? manager) {
-  return config.activeReportId?.isNotEmpty == true ||
-      config.localReceiving ||
-      config.measurementStatus == 'running' ||
-      config.measurementStatus == 'paused' ||
-      manager?.recvStatus == CommDataRecvStatus.recving;
+  return hasActiveLocalCollectionSession(
+    activeReportId: config.activeReportId,
+    localReceiving: config.localReceiving,
+    measurementStatus: config.measurementStatus,
+    managerReceiving: manager?.recvStatus == CommDataRecvStatus.recving,
+  );
 }
 
 void _setManagerReceiveStatus(

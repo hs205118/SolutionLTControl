@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 import 'config/app_config.dart';
 import 'config/download_language_provider.dart';
 import 'core/utils/log.dart';
+import 'core/utils/log_preview_reader.dart';
 import 'services/security/token_storage.dart';
 
 class ErrorApp extends StatefulWidget {
@@ -421,18 +422,13 @@ class _ErrorAppState extends State<ErrorApp> {
     File file,
     DownloadLanguageProvider lang,
   ) async {
-    final length = await file.length();
-    final start = length > _maxPreviewBytes ? length - _maxPreviewBytes : 0;
-    final handle = await file.open();
-    try {
-      if (start > 0) await handle.setPosition(start);
-      final bytes = await handle.read(_maxPreviewBytes);
-      final content = const Utf8Decoder(allowMalformed: true).convert(bytes);
-      if (start == 0) return content;
-      return '${lang.translate('run_log.preview_truncated')}\n\n$content';
-    } finally {
-      await handle.close();
-    }
+    final preview = await LogPreviewReader.read(
+      file,
+      maxBytes: _maxPreviewBytes,
+    );
+    if (!preview.truncated) return preview.content;
+    return '${lang.translate('run_log.preview_truncated')}\n\n'
+        '${preview.content}';
   }
 
   // 修改时间：2026-03-30  修改原因：添加上传日志文件到服务器功能，包含确认对话框和用户备注输入

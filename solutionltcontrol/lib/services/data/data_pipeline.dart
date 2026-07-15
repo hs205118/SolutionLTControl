@@ -9,6 +9,7 @@ import '../../data/datasources/communication/i_comm_manager.dart';
 import '../communication/parsers/protocol_parser.dart';
 import '../data/data_processor.dart';
 import '../../../data/repositories/settings_config.dart';
+import 'data_pipeline_policy.dart';
 
 /// 修改时间：2026-07-14  修改原因：增加手机端/电脑端共用采集主链路阅读导航。
 ///
@@ -22,7 +23,8 @@ class DataPipeline {
   final SimpleDataProcessor processor;
   final DownloadConfigProvider configProvider;
   StreamSubscription<ConnectionData>? _dataSubscription;
-  final Map<String, String> _lastDropReasonByConnection = {};
+  final DropReasonDeduplicator _dropReasonDeduplicator =
+      DropReasonDeduplicator();
   DataPipeline({
     required this.multiManager,
     required this.protocolParser,
@@ -33,7 +35,7 @@ class DataPipeline {
   void dispose() {
     unawaited(_dataSubscription?.cancel());
     _dataSubscription = null;
-    _lastDropReasonByConnection.clear();
+    _dropReasonDeduplicator.clearAll();
   }
 
   Future<void> start({Map<String, dynamic> config = const {}}) async {
@@ -55,14 +57,15 @@ class DataPipeline {
         );
         return;
       }
+      final route = dataPipelineRouteFor(vCurMgr);
       // 数据看板本地连接有独立的数据入口。必须在普通管道的状态闸门前分流，
       // 否则会记录“DataPipeline 丢弃”这种误导性日志，而本地页实际上仍可能处理该包。
-      if (vCurMgr.usage == CommManagerUsage.monitorBoardLocal) {
-        _lastDropReasonByConnection.remove(cd.connectionId);
+      if (route == DataPipelineRoute.monitorBoardLocal) {
+        _dropReasonDeduplicator.clear(cd.connectionId);
         return;
       }
       final isInspection = vCurMgr.usage == CommManagerUsage.inspection;
-      if (vCurMgr.status != CommStatus.connected) {
+      if (route == DataPipelineRoute.disconnected) {
         //只有连接了的设备才继续处理这个数据包
         _logDroppedPacket(
           cd,
@@ -72,7 +75,7 @@ class DataPipeline {
         );
         return;
       }
-      if (vCurMgr.recvStatus != CommDataRecvStatus.recving) {
+      if (route == DataPipelineRoute.receiveDisabled) {
         //只有接收状态才接收这个数据包
         _logDroppedPacket(
           cd,
@@ -82,7 +85,7 @@ class DataPipeline {
         );
         return;
       }
-      _lastDropReasonByConnection.remove(cd.connectionId);
+      _dropReasonDeduplicator.clear(cd.connectionId);
       cd.showName = vCurMgr.getShowName();
 
       switch (vCurMgr.usage) {
@@ -167,8 +170,9 @@ class DataPipeline {
   }) {
     // 同一连接、同一原因只记录一次，状态恢复后允许再次记录，避免设备持续上报时
     // 每包写盘造成日志风暴和界面卡顿。
-    if (_lastDropReasonByConnection[data.connectionId] == reason) return;
-    _lastDropReasonByConnection[data.connectionId] = reason;
+    if (!_dropReasonDeduplicator.shouldReport(data.connectionId, reason)) {
+      return;
+    }
     Log.i(
       '[DataPipeline] $message，丢弃数据包: '
       'deviceId=${data.deviceId}, connectionId=${data.connectionId}, '
