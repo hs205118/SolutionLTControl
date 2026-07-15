@@ -20,6 +20,28 @@ def _headers(token):
     return {'Authorization': f'Bearer {token}'}
 
 
+def test_sync_checksum_uses_canonical_json_key_order():
+    # 修改时间：2026-07-15  修改原因：服务端计算增量同步校验值时
+    # 必须忽略 dict 插入顺序，否则 Flask jsonify 排序键后 Flutter 会将同一
+    # 批数据误判为损坏，远程采集卡片便一直显示“暂无设备数据”。
+    first = [{
+        'stream_id': 9,
+        'seq': 1,
+        'payload_json': {'Value': 1.25, 'Time': '2026-07-15 01:02:03'},
+        'crc32': 123,
+    }]
+    reordered = [{
+        'crc32': 123,
+        'payload_json': {'Time': '2026-07-15 01:02:03', 'Value': 1.25},
+        'seq': 1,
+        'stream_id': 9,
+    }]
+
+    expected = '632366fdf95596fd30c3b5f6b7985b83badc9400ac313b52ce4004d7d61c3c85'
+    assert measurement_v2._canonical_records_checksum(first) == expected
+    assert measurement_v2._canonical_records_checksum(reordered) == expected
+
+
 def _create_local_session(client, token):
     hardware_id = f'V2-LOCAL-{uuid.uuid4().hex[:12]}'
     created = client.post(
@@ -178,6 +200,12 @@ def test_v2_batch_dedup_sync_seal_and_range_download(auth_client):
     assert sync_data['streams'][0]['record_count'] == 2
     assert sync_data['streams'][0]['to_seq'] == 2
     assert sync_data['streams'][0]['records'][0]['payload_json']['Value'] == 1.25
+    assert sync_data['streams'][0]['checksum_algorithm'] == 'sha256-json-c14n-v1'
+    assert sync_data['streams'][0]['checksum'] == (
+        measurement_v2._canonical_records_checksum(
+            sync_data['streams'][0]['records']
+        )
+    )
 
     completed = client.post(
         f'/api/v2/sessions/{session_id}/complete',

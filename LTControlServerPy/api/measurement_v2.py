@@ -29,6 +29,22 @@ _download_lock = threading.Lock()
 _active_downloads: dict[int, int] = {}
 
 
+def _canonical_records_checksum(records: list[dict]) -> str:
+    """Return a checksum that is independent of JSON object insertion order."""
+    # 修改时间：2026-07-15  修改原因：Flask 默认会在 jsonify 时递归排序
+    # JSON 对象键，原先却按 Python dict 插入顺序计算校验值。Flutter 根据
+    # 收到的已排序 JSON 重算时永远不匹配，导致本地采集数据在远程
+    # 采集卡片持续显示“暂无设备数据”。这里递归按键排序，使校验值
+    # 只取决于 JSON 内容，不再取决于 Python/Flask/Dart 各自的字段顺序。
+    payload = json.dumps(
+        records,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(',', ':'),
+    ).encode('utf-8')
+    return hashlib.sha256(payload).hexdigest()
+
+
 def _current_user():
     return User.query.filter_by(id=g.jwt_user_id, is_deleted=False).first()
 
@@ -250,7 +266,7 @@ def sync_measurements():
             _first, last_available = store.get_stream_range(session_id, stream_id)
             to_seq = int(records[-1]['seq']) if records else acked_seq
             stream_has_more = bool(last_available is not None and to_seq < last_available)
-            checksum = hashlib.sha256(payload_bytes).hexdigest()
+            checksum = _canonical_records_checksum(records)
             response_streams.append({
                 'stream_id': stream_id,
                 'from_seq': int(records[0]['seq']) if records else None,
@@ -259,6 +275,7 @@ def sync_measurements():
                 'has_more': stream_has_more,
                 'source': source,
                 'checksum': checksum,
+                'checksum_algorithm': 'sha256-json-c14n-v1',
                 'records': records,
             })
             total_count += len(records)

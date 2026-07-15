@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
@@ -7,6 +8,30 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../api/monitor_board_api.dart';
+
+Object? _canonicalJsonValue(Object? value) {
+  if (value is Map) {
+    final sorted = SplayTreeMap<String, Object?>();
+    value.forEach((key, nestedValue) {
+      sorted[key.toString()] = _canonicalJsonValue(nestedValue);
+    });
+    return sorted;
+  }
+  if (value is List) {
+    return value.map(_canonicalJsonValue).toList(growable: false);
+  }
+  return value;
+}
+
+String measurementRecordsChecksum(List<Map<String, dynamic>> records) {
+  // 修改时间：2026-07-15  修改原因：增量同步的 SHA-256 不能依赖
+  // JSON 对象字段顺序。Flask 输出响应时会重排键，若 Flutter 直接对
+  // 收到的 Map 编码，就可能与服务端的插入顺序校验值不同，从而
+  // 拒绝所有本地采集数据并一直显示“暂无设备数据”。递归按键
+  // 排序后再编码，与服务端 sha256-json-c14n-v1 规则保持一致。
+  final canonicalJson = jsonEncode(_canonicalJsonValue(records));
+  return sha256.convert(utf8.encode(canonicalJson)).toString();
+}
 
 class MeasurementLocalStats {
   final int count;
@@ -94,8 +119,7 @@ class MeasurementLiveSyncService {
           final streamId = (stream['stream_id'] as num).toInt();
           final records = ((stream['records'] as List?) ?? const [])
               .cast<Map<String, dynamic>>();
-          final checksum =
-              sha256.convert(utf8.encode(jsonEncode(records))).toString();
+          final checksum = measurementRecordsChecksum(records);
           if (checksum != stream['checksum']) {
             throw const FormatException('实时同步数据校验失败');
           }
