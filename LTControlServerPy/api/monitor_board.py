@@ -58,6 +58,7 @@ from storage.measurement_records import (
 )
 from storage.report_service import seal_session_report, serialize_manifest
 from storage.sqlite_session_store import get_session_data_store
+from storage.session_management_cache import session_management_cache
 
 
 monitor_board_bp = Blueprint('monitor_board_api', __name__)
@@ -174,6 +175,13 @@ def _build_payload(user: User):
         live_session = get_live_session(device.id)
         live_latest = latest_live_packet(live_session) if live_session else None
         active_session = open_session_by_device.get(device.id)
+        try:
+            management = (
+                session_management_cache.get(active_session.id)
+                if active_session else None
+            )
+        except Exception:
+            management = None
         active_payload = None
         if live_session:
             active_payload = serialize_live_session(live_session)
@@ -181,11 +189,20 @@ def _build_payload(user: User):
                 active_payload['SessionId'] = active_session.id
                 active_payload['Status'] = active_session.status
                 active_payload['RecordCount'] = int(
-                    active_session.record_count or 0
+                    (management or {}).get('record_count')
+                    or active_session.record_count
+                    or 0
                 )
+                # PacketCount is cumulative for the whole test. ChartPoints/Data
+                # remain the intentionally short Redis real-time window.
+                active_payload['PacketCount'] = active_payload['RecordCount']
                 active_payload['PausedAt'] = active_session.paused_at.isoformat() if active_session.paused_at else active_payload.get('PausedAt')
                 active_payload['EndedAt'] = active_session.ended_at.isoformat() if active_session.ended_at else active_payload.get('EndedAt')
-            stat_count = int(active_payload['PacketCount'] or 0)
+            stat_count = int(
+                active_payload.get('RecordCount')
+                or active_payload.get('PacketCount')
+                or 0
+            )
             stat_min = active_payload['MinValue']
             stat_max = active_payload['MaxValue']
             stat_avg = active_payload['AvgValue']
@@ -198,6 +215,9 @@ def _build_payload(user: User):
                 last_data_time = latest_time
         elif active_session:
             active_payload = serialize_session(active_session)
+            if management:
+                active_payload['PacketCount'] = int(management.get('record_count') or 0)
+                active_payload['RecordCount'] = active_payload['PacketCount']
             stat_count = int(active_payload['PacketCount'] or 0)
             stat_min = active_payload['MinValue']
             stat_max = active_payload['MaxValue']
@@ -320,6 +340,32 @@ def _apply_live_stats_to_session(session: MonitorMeasurementSession, live_sessio
         int(stats.get('PacketCount') or 0),
     )
 
+
+def _sync_durable_count(session: MonitorMeasurementSession, device: Device, count: int) -> None:
+    """Persist low-frequency summary metadata after an active test stops."""
+    durable_count = max(0, int(count or 0))
+    session.record_count = durable_count
+    stream_meta = DeviceStreamMeta.query.filter_by(
+        device_id=device.id, is_deleted=False,
+    ).first()
+    if stream_meta:
+        stream_meta.total_packets = durable_count
+        if session.started_at and not stream_meta.first_data_time:
+            stream_meta.first_data_time = session.started_at
+        stream_meta.last_data_time = session.last_data_time or datetime.now(timezone.utc)
+        stream_meta.update_date_time = datetime.now(timezone.utc)
+
+
+def _management_record_count(session: MonitorMeasurementSession, fallback: int = 0) -> int:
+    try:
+        management = session_management_cache.get(session.id)
+    except Exception:
+        management = None
+    if management is None:
+        return max(int(session.record_count or 0), int(fallback or 0))
+    return max(int(management.get('record_count') or 0), int(fallback or 0))
+
+
 @monitor_board_bp.route('/snapshot', methods=['GET'])
 @jwt_required
 def snapshot():
@@ -345,7 +391,14 @@ def measurement_active(device_id):
     device, _binding = _user_device_access(user, device_id)
     if not device:
         return jsonify(Success=False, Message='Device not found or no access'), 403
-    return jsonify(Success=True, Data=serialize_session(get_open_session(device_id)))
+    session = get_open_session(device_id)
+    payload = serialize_session(session)
+    if session and payload:
+        payload['PacketCount'] = _management_record_count(
+            session, int(payload.get('PacketCount') or 0)
+        )
+        payload['RecordCount'] = payload['PacketCount']
+    return jsonify(Success=True, Data=payload)
 
 
 @monitor_board_bp.route('/measurement/detail/<int:session_id>', methods=['GET'])
@@ -360,6 +413,11 @@ def measurement_detail(session_id):
     live_session = get_live_session(device.id)
     if _live_session_matches_db_session(live_session, session):
         detail = serialize_live_session(live_session)
+        window_count = int(detail.get('PacketCount') or 0)
+        cumulative_count = _management_record_count(session, window_count)
+        detail['WindowPacketCount'] = window_count
+        detail['PacketCount'] = cumulative_count
+        detail['RecordCount'] = cumulative_count
         detail['Report'] = {
             'SessionId': session.id,
             'SessionUid': session.uid,
@@ -547,8 +605,8 @@ def measurement_finish():
     if not store.has_session(session.id) and _live_session_matches_db_session(live_session, session):
         _apply_live_stats_to_session(session, live_session)
     durable_count = store.record_count(session.id)
-    if durable_count > 0 and durable_count != int(session.record_count or 0):
-        session.record_count = durable_count
+    if durable_count > 0:
+        _sync_durable_count(session, _device, durable_count)
     if durable_count <= 0:
         session.status = 'discarded'
         session.ended_at = now
@@ -601,8 +659,8 @@ def measurement_save():
     live_session = get_live_session(session.device_id)
     store = get_session_data_store()
     durable_count = store.record_count(session.id)
-    if durable_count > 0 and durable_count != int(session.record_count or 0):
-        session.record_count = durable_count
+    if durable_count > 0:
+        _sync_durable_count(session, _device, durable_count)
     if durable_count <= 0:
         session.status = 'discarded'
         session.is_deleted = True

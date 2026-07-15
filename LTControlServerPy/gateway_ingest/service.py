@@ -1,8 +1,7 @@
 from datetime import datetime, timezone
 import threading
 from flask import current_app
-from extensions import db
-from models.device import Device, DeviceBinding, DeviceStreamMeta
+from models.device import Device, DeviceBinding
 from models.user import User
 from dashboard.live_cache import upsert_live_session
 from dashboard.realtime import notify_dashboard_users
@@ -132,21 +131,9 @@ class RelayIngestService:
                     active_session.id,
                 )
                 return False, 'durable storage unavailable; retry upload', None
-            accepted = int(append_result.get('accepted_count') or 0)
-            if not append_result.get('duplicate') and accepted:
-                active_session.record_count = int(active_session.record_count or 0) + accepted
-                active_session.last_data_time = packet_time
-                stream_meta = DeviceStreamMeta.query.filter_by(
-                    device_id=device.id,
-                    is_deleted=False,
-                ).first()
-                if stream_meta:
-                    if not stream_meta.first_data_time:
-                        stream_meta.first_data_time = packet_time
-                    stream_meta.last_data_time = packet_time
-                    stream_meta.total_packets = int(stream_meta.total_packets or 0) + accepted
-                    stream_meta.update_date_time = packet_time
-                db.session.commit()
+            # 高频中转请求不再逐包 UPDATE/COMMIT MySQL。累计数量由每测试一个的
+            # Redis management 对象实时维护，结束/封存时再从 SQLite 一次性校准
+            # MonitorMeasurementSession 与 DeviceStreamMeta。
             upsert_live_session(
                 device=device,
                 user_id=active_session.user_id,

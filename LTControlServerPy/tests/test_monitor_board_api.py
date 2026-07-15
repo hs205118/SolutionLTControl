@@ -10,6 +10,7 @@ from models.device import Device, DeviceBinding
 from models.membership import DeviceMembership, MembershipRecord
 from models.measurement import MeasurementReport, MonitorMeasurementSession
 from storage.sqlite_session_store import get_session_data_store
+from storage.session_management_cache import session_management_cache
 from models.user import User
 
 
@@ -99,8 +100,30 @@ class TestMonitorBoardApi:
         with client.application.app_context():
             session = db.session.get(MonitorMeasurementSession, session_id)
             assert get_session_data_store().record_count(session_id) == 1
-            session.record_count = 0
-            db.session.commit()
+            assert session.record_count == 0
+            assert session_management_cache.get(session_id)['record_count'] == 1
+
+        cumulative_snapshot = client.get(
+            '/api/monitorBoard/snapshot', headers=_auth_header(token)
+        ).get_json()
+        cumulative_device = next(
+            item for item in cumulative_snapshot['Data']['Devices']
+            if item['HardwareId'] == hardware_id
+        )
+        assert cumulative_device['PacketCount'] == 1
+        assert cumulative_device['ActiveMeasurement']['RecordCount'] == 1
+        active_measurement = client.get(
+            f"/api/monitorBoard/measurement/active/{device['DeviceId']}",
+            headers=_auth_header(token),
+        ).get_json()['Data']
+        assert active_measurement['PacketCount'] == 1
+
+        live_detail = client.get(
+            f'/api/monitorBoard/measurement/detail/{session_id}',
+            headers=_auth_header(token),
+        ).get_json()
+        assert live_detail['PacketCount'] == 1
+        assert live_detail['WindowPacketCount'] == 1
 
         finished = client.post(
             '/api/admin/monitor_measurement/finish', json={'SessionId': session_id}
@@ -1022,6 +1045,7 @@ class TestMonitorBoardApi:
         assert saved.status_code == 200
         with client.application.app_context():
             assert live_cache.get_live_session(device['DeviceId']) is None
+            assert session_management_cache.get(session_id) is None
             report = MeasurementReport.query.filter_by(
                 session_id=session_id, status='READY', is_deleted=False
             ).one()

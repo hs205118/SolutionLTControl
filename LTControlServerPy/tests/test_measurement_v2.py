@@ -2,6 +2,8 @@ import hashlib
 import sqlite3
 import uuid
 from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
+import sqlite3
 from types import SimpleNamespace
 
 from api import measurement_v2
@@ -9,6 +11,7 @@ from extensions import db
 from models.device import Device
 from models.measurement import MeasurementReport, MonitorMeasurementSession
 from storage.sqlite_session_store import SessionDataStore, get_session_data_store
+from storage.session_writer import SessionSqliteWriter
 from storage.redis_hot_cache import hot_cache
 from tests.conftest import activate_device
 
@@ -73,6 +76,55 @@ def test_session_sqlite_uses_first_creation_month_across_month_and_restart(tmp_p
     restarted_store = SessionDataStore(tmp_path)
     assert restarted_store.session_dir(session_id, june) == expected_dir
     assert restarted_store.active_path(session_id).is_file()
+
+
+def test_session_writer_group_commits_concurrent_uploads(tmp_path):
+    active_path = tmp_path / 'active' / 'report.sqlite'
+    writer = SessionSqliteWriter(
+        702,
+        active_path,
+        {'session_id': 702},
+        group_commit_size=20,
+        group_commit_wait_ms=100,
+    )
+    group_calls = 0
+    original_group = writer._append_group
+
+    def counted_group(connection, group):
+        nonlocal group_calls
+        group_calls += 1
+        return original_group(connection, group)
+
+    writer._append_group = counted_group
+
+    def append_one(index):
+        return writer.append({
+            'batch_id': f'concurrent-{index}',
+            'producer_device_id': 'load-test',
+            'source_epoch': 1,
+            'streams': [{
+                'stream_id': 1,
+                'config_id': 1,
+                'source_device_id': 'load-test',
+                'channel_id': 'channel_1',
+                'records': [{
+                    'producer_seq': index,
+                    'collect_time_ms': 1783912456000 + index,
+                    'payload': {'Value': index},
+                }],
+            }],
+        })
+
+    with ThreadPoolExecutor(max_workers=20) as executor:
+        results = list(executor.map(append_one, range(1, 21)))
+    writer.close()
+
+    assert sum(item['accepted_count'] for item in results) == 20
+    assert group_calls < 20
+    with sqlite3.connect(active_path) as connection:
+        assert connection.execute(
+            'SELECT COUNT(*) FROM measurement_records'
+        ).fetchone()[0] == 20
 
 
 def test_v2_batch_dedup_sync_seal_and_range_download(auth_client):

@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'diagnostic_export.dart';
+
 enum BatchRunState { idle, starting, running, pausing, paused, ending }
 
 class BatchTestTab extends StatefulWidget {
@@ -63,6 +65,7 @@ class _BatchTestTabState extends State<BatchTestTab> {
   Timer? _sendTimer;
   Timer? _uiTimer;
   Future<void>? _activeCycle;
+  String _runId = '';
 
   bool get _isBusy =>
       _creating ||
@@ -154,13 +157,62 @@ class _BatchTestTabState extends State<BatchTestTab> {
   String get _serverUrl =>
       widget.serverController.text.trim().replaceFirst(RegExp(r'/+$'), '');
 
-  void _appendLog(String message, {bool refresh = true}) {
+  void _appendLog(String message,
+      {bool refresh = true, String level = 'INFO'}) {
     final now = DateTime.now();
-    final stamp =
-        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}';
-    _logs.insert(0, '[$stamp] $message');
-    if (_logs.length > 200) _logs.removeLast();
+    _logs.insert(0, '[${now.toIso8601String()}][$level] $message');
+    if (_logs.length > 5000) _logs.removeLast();
     if (refresh && mounted) setState(() {});
+  }
+
+  Future<void> _exportDiagnostics() async {
+    final now = DateTime.now();
+    final stamp = now.toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
+    final fileName = 'relay-batch-diagnostics-$stamp.json';
+    try {
+      final completedRequests = _succeeded + _failed;
+      final averageLatency =
+          completedRequests == 0 ? 0 : _totalLatencyMs / completedRequests;
+      final payload = <String, dynamic>{
+        'schemaVersion': 1,
+        'exportedAt': now.toIso8601String(),
+        'runId': _runId,
+        'serverUrl': _serverUrl,
+        'runState': _stateLabel(),
+        'config': {
+          'deviceCount': _devices.length,
+          'intervalMs': _intervalMs,
+          'maxConcurrency': _maxConcurrency,
+          'saveReports': _saveReports,
+        },
+        'summary': {
+          'attempted': _attempted,
+          'succeeded': _succeeded,
+          'failed': _failed,
+          'skipped': _skipped,
+          'controlErrors': _controlErrors,
+          'inFlight': _inFlight,
+          'averageLatencyMs': averageLatency,
+          'maxLatencyMs': _maxLatencyMs,
+          'elapsedMs': _effectiveElapsed.inMilliseconds,
+          'requestsPerSecond': _requestsPerSecond,
+          'errorKinds': _errorKinds,
+        },
+        'devices': _devices.map((device) => device.diagnosticsJson()).toList(),
+        // 内部按新到旧显示，导出时恢复为时间正序，方便 AI 分析因果链。
+        'logs': _logs.reversed.toList(),
+      };
+      final path = await saveDiagnosticFile(
+        fileName,
+        const JsonEncoder.withIndent('  ').convert(payload),
+      );
+      _appendLog('诊断日志已导出：$path');
+    } catch (error, stackTrace) {
+      _appendLog(
+        '诊断日志导出失败：$error\n$stackTrace',
+        level: 'ERROR',
+      );
+    }
   }
 
   Future<ApiResult> _post(
@@ -451,9 +503,9 @@ class _BatchTestTabState extends State<BatchTestTab> {
     _startedAt = DateTime.now();
     _pausedAt = null;
     _pausedDuration = Duration.zero;
+    _runId = 'batch-${DateTime.now().toUtc().toIso8601String()}';
     for (final device in _devices) {
-      device.sent = 0;
-      device.errors = 0;
+      device.resetStatistics();
       device.sessionId = null;
       device.lastError = '';
     }
@@ -490,6 +542,7 @@ class _BatchTestTabState extends State<BatchTestTab> {
       final sessionId = (session?['SessionId'] as num?)?.toInt();
       if (result.success && sessionId != null) {
         device.sessionId = sessionId;
+        device.testSessionId = sessionId;
       } else {
         startFailures++;
         device.lastError = result.message;
@@ -538,6 +591,9 @@ class _BatchTestTabState extends State<BatchTestTab> {
         _devices.where((device) => device.sessionId != null).toList();
     if (_cycleRunning) {
       _skipped += active.length;
+      for (final device in active) {
+        device.skipped++;
+      }
       return;
     }
     _cycleRunning = true;
@@ -550,7 +606,11 @@ class _BatchTestTabState extends State<BatchTestTab> {
   }
 
   Future<void> _sendDevice(BatchDevice device) async {
-    if (_runState != BatchRunState.running) return;
+    if (_runState != BatchRunState.running) {
+      _skipped++;
+      device.skipped++;
+      return;
+    }
     final frame = buildBatchFrame(_random);
     final timestamp = DateTime.now().toUtc().toIso8601String();
     final signature = signBatchPayload(
@@ -561,6 +621,8 @@ class _BatchTestTabState extends State<BatchTestTab> {
     final watch = Stopwatch()..start();
     _attempted++;
     _inFlight++;
+    device.attempted++;
+    device.inFlight++;
     final result = await _post('/api/relayIngest/upload', {
       'HardwareId': device.hardwareId,
       'PayloadHex': hexBytes(frame),
@@ -569,14 +631,17 @@ class _BatchTestTabState extends State<BatchTestTab> {
     });
     watch.stop();
     _inFlight--;
+    device.inFlight--;
     _totalLatencyMs += watch.elapsedMilliseconds;
     _maxLatencyMs = max(_maxLatencyMs, watch.elapsedMilliseconds);
+    device.totalLatencyMs += watch.elapsedMilliseconds;
+    device.maxLatencyMs = max(device.maxLatencyMs, watch.elapsedMilliseconds);
     if (result.success) {
       _succeeded++;
-      device.sent++;
+      device.succeeded++;
     } else {
       _failed++;
-      device.errors++;
+      device.failed++;
       device.lastError = result.message;
       final kind = result.errorCode.isNotEmpty
           ? result.errorCode
@@ -584,6 +649,13 @@ class _BatchTestTabState extends State<BatchTestTab> {
               ? 'NETWORK'
               : 'HTTP_${result.statusCode}';
       _errorKinds[kind] = (_errorKinds[kind] ?? 0) + 1;
+      _appendLog(
+        '上传失败 device=${device.hardwareId} session=${device.sessionId} '
+        'http=${result.statusCode} code=$kind latencyMs=${watch.elapsedMilliseconds} '
+        'message=${result.message}',
+        refresh: false,
+        level: 'ERROR',
+      );
     }
   }
 
@@ -659,7 +731,7 @@ class _BatchTestTabState extends State<BatchTestTab> {
       if (!finish.success) {
         controlFailures++;
         device.lastError = finish.message;
-      } else if (_saveReports && device.sent > 0) {
+      } else if (_saveReports && device.succeeded > 0) {
         final save = await _post(
           '/api/monitorBoard/measurement/save',
           {
@@ -715,7 +787,9 @@ class _BatchTestTabState extends State<BatchTestTab> {
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
-    final averageLatency = _attempted == 0 ? 0 : _totalLatencyMs / _attempted;
+    final completedRequests = _succeeded + _failed;
+    final averageLatency =
+        completedRequests == 0 ? 0 : _totalLatencyMs / completedRequests;
     final errorSummary = _errorKinds.entries
         .map((entry) => '${entry.key}: ${entry.value}')
         .join('  ');
@@ -895,6 +969,13 @@ class _BatchTestTabState extends State<BatchTestTab> {
                     icon: const Icon(Icons.stop_circle_outlined),
                     label: const Text('结束'),
                   ),
+                  OutlinedButton.icon(
+                    onPressed: _logs.isEmpty && _attempted == 0
+                        ? null
+                        : _exportDiagnostics,
+                    icon: const Icon(Icons.file_download_outlined),
+                    label: const Text('导出诊断日志'),
+                  ),
                   Chip(
                     avatar: Icon(
                       _runState == BatchRunState.running
@@ -968,7 +1049,11 @@ class _BatchTestTabState extends State<BatchTestTab> {
                         ),
                         title: Text(device.hardwareId),
                         subtitle: Text(
-                          '成功 ${device.sent}  错误 ${device.errors}'
+                          '请求 ${device.attempted}  成功 ${device.succeeded}  '
+                          '失败 ${device.failed}  跳过 ${device.skipped}  '
+                          '进行中 ${device.inFlight}  '
+                          '平均 ${device.averageLatencyMs.toStringAsFixed(1)} ms  '
+                          '最大 ${device.maxLatencyMs} ms'
                           '${device.lastError.isEmpty ? '' : '  ${device.lastError}'}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -1036,9 +1121,45 @@ class BatchDevice {
   final int deviceId;
   bool activated;
   int? sessionId;
-  int sent = 0;
-  int errors = 0;
+  int? testSessionId;
+  int attempted = 0;
+  int succeeded = 0;
+  int failed = 0;
+  int skipped = 0;
+  int inFlight = 0;
+  int totalLatencyMs = 0;
+  int maxLatencyMs = 0;
   String lastError = '';
+
+  double get averageLatencyMs =>
+      succeeded + failed == 0 ? 0 : totalLatencyMs / (succeeded + failed);
+
+  void resetStatistics() {
+    attempted = 0;
+    succeeded = 0;
+    failed = 0;
+    skipped = 0;
+    inFlight = 0;
+    totalLatencyMs = 0;
+    maxLatencyMs = 0;
+    testSessionId = null;
+  }
+
+  Map<String, dynamic> diagnosticsJson() => {
+        'hardwareId': hardwareId,
+        'businessDeviceId': businessDeviceId,
+        'deviceId': deviceId,
+        'activated': activated,
+        'sessionId': testSessionId ?? sessionId,
+        'attempted': attempted,
+        'succeeded': succeeded,
+        'failed': failed,
+        'skipped': skipped,
+        'inFlight': inFlight,
+        'averageLatencyMs': averageLatencyMs,
+        'maxLatencyMs': maxLatencyMs,
+        'lastError': lastError,
+      };
 
   Map<String, dynamic> toJson() => {
         'hardwareId': hardwareId,

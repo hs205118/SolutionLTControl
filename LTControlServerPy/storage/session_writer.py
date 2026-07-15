@@ -130,11 +130,16 @@ class SessionSqliteWriter:
     保证调用方只有在事务 commit 后才收到成功结果。
     """
 
-    def __init__(self, session_id: int, active_path: Path, meta: dict | None = None):
+    def __init__(self, session_id: int, active_path: Path, meta: dict | None = None,
+                 group_commit_size: int = 100, group_commit_wait_ms: int = 20):
         self.session_id = int(session_id)
         self.active_path = active_path
         self._meta = dict(meta or {})
         self._tasks: queue.Queue = queue.Queue()
+        self._group_commit_size = max(1, min(int(group_commit_size), 1000))
+        self._group_commit_wait_seconds = max(
+            0.0, min(float(group_commit_wait_ms) / 1000.0, 0.2)
+        )
         self._ready = Future()
         self._thread = threading.Thread(
             target=self._run,
@@ -198,11 +203,31 @@ class SessionSqliteWriter:
             self._write_meta(connection, self._meta)
             connection.commit()
             self._ready.set_result(True)
+            pending_task = None
             while True:
-                operation, payload, future = self._tasks.get()
+                if pending_task is None:
+                    operation, payload, future = self._tasks.get()
+                else:
+                    operation, payload, future = pending_task
+                    pending_task = None
                 try:
                     if operation == 'append':
-                        future.set_result(self._append(connection, payload))
+                        group = [(payload, future)]
+                        deadline = time.monotonic() + self._group_commit_wait_seconds
+                        while len(group) < self._group_commit_size:
+                            remaining = deadline - time.monotonic()
+                            if remaining <= 0:
+                                break
+                            try:
+                                queued = self._tasks.get(timeout=remaining)
+                            except queue.Empty:
+                                break
+                            queued_operation, queued_payload, queued_future = queued
+                            if queued_operation != 'append':
+                                pending_task = queued
+                                break
+                            group.append((queued_payload, queued_future))
+                        self._append_group(connection, group)
                     elif operation == 'seal':
                         prepared = self._prepare_seal(connection, **payload)
                         connection.close()
@@ -230,6 +255,40 @@ class SessionSqliteWriter:
             if connection is not None:
                 connection.close()
 
+    def _append_group(self, connection: sqlite3.Connection, group: list[tuple[dict, Future]]) -> None:
+        """Commit several concurrent HTTP/TCP uploads with one SQLite fsync.
+
+        Savepoints isolate malformed batches, while successful siblings share the
+        outer transaction. Futures are completed only after the group commit, so
+        an API success still means the buffered group is durable.
+        """
+        outcomes: list[tuple[Future, dict | None, Exception | None]] = []
+        try:
+            connection.execute('BEGIN IMMEDIATE')
+            for index, (batch, future) in enumerate(group):
+                savepoint = f'append_{index}'
+                connection.execute(f'SAVEPOINT {savepoint}')
+                try:
+                    result = self._append(connection, batch, manage_transaction=False)
+                    connection.execute(f'RELEASE SAVEPOINT {savepoint}')
+                    outcomes.append((future, result, None))
+                except Exception as exc:
+                    connection.execute(f'ROLLBACK TO SAVEPOINT {savepoint}')
+                    connection.execute(f'RELEASE SAVEPOINT {savepoint}')
+                    outcomes.append((future, None, exc))
+            connection.commit()
+        except Exception as exc:
+            connection.rollback()
+            for _batch, future in group:
+                if not future.done():
+                    future.set_exception(exc)
+            return
+        for future, result, error in outcomes:
+            if error is not None:
+                future.set_exception(error)
+            else:
+                future.set_result(result)
+
     @staticmethod
     def _write_meta(connection: sqlite3.Connection, values: dict) -> None:
         values = {
@@ -243,7 +302,8 @@ class SessionSqliteWriter:
             [(str(key), str(value)) for key, value in values.items() if value is not None],
         )
 
-    def _append(self, connection: sqlite3.Connection, batch: dict) -> dict:
+    def _append(self, connection: sqlite3.Connection, batch: dict,
+                manage_transaction: bool = True) -> dict:
         # upload_batches.batch_id 是服务端幂等边界：客户端超时重试同一批次时直接返回
         # 先前结果，不会在 measurement_records 中重复生成测量点。
         batch_id = str(batch['batch_id'])
@@ -264,7 +324,8 @@ class SessionSqliteWriter:
         now_ms = int(time.time() * 1000)
         stream_results = []
         committed_records: dict[int, list[dict]] = {}
-        connection.execute('BEGIN IMMEDIATE')
+        if manage_transaction:
+            connection.execute('BEGIN IMMEDIATE')
         for stream in batch.get('streams') or []:
             stream_id = int(stream['stream_id'])
             config_id = int(stream.get('config_id') or 0)
@@ -379,7 +440,8 @@ class SessionSqliteWriter:
                 json.dumps(stored_result, ensure_ascii=False, separators=(',', ':')),
             ),
         )
-        connection.commit()
+        if manage_transaction:
+            connection.commit()
         return result
 
     def _prepare_seal(self, connection: sqlite3.Connection, version_path: Path,

@@ -10,6 +10,7 @@ from pathlib import Path
 from flask import current_app
 
 from .redis_hot_cache import hot_cache
+from .session_management_cache import session_management_cache
 from .session_writer import SCHEMA_VERSION, SessionSqliteWriter, serialize_record
 
 
@@ -68,17 +69,38 @@ class SessionDataStore:
         return self.session_dir(session_id) / 'versions' / f'report_v{int(report_version)}.sqlite'
 
     def ensure_session(self, session_id: int, meta: dict | None = None) -> SessionSqliteWriter:
+        created_writer = False
         with self._lock:
             writer = self._writers.get(int(session_id))
             if writer is None or not writer.is_alive:
                 created_at = (meta or {}).get('start_time_ms') or (meta or {}).get('created_at')
                 writer = SessionSqliteWriter(
-                    int(session_id), self.active_path(session_id, created_at), meta
+                    int(session_id),
+                    self.active_path(session_id, created_at),
+                    meta,
+                    group_commit_size=int(current_app.config.get(
+                        'MEASUREMENT_SQLITE_GROUP_COMMIT_SIZE', 100
+                    )),
+                    group_commit_wait_ms=int(current_app.config.get(
+                        'MEASUREMENT_SQLITE_GROUP_COMMIT_WAIT_MS', 20
+                    )),
                 )
                 self._writers[int(session_id)] = writer
+                created_writer = True
         # Creation is part of starting a measurement, so callers must not receive
         # success before the database file and schema are durable.
         writer.wait_ready()
+        if created_writer:
+            try:
+                # A restarted worker rebuilds a missing Redis object from SQLite;
+                # normal appends avoid extra management-cache reads/writes here.
+                session_management_cache.initialize(
+                    session_id, self.record_count(session_id)
+                )
+            except Exception:
+                # Redis management metadata accelerates dashboards but must never
+                # make the session SQLite unavailable.
+                pass
         return writer
 
     def append_batch(self, session_id: int, batch: dict, meta: dict | None = None) -> dict:
@@ -89,6 +111,12 @@ class SessionDataStore:
         result = writer.append(batch)
         committed = result.pop('_committed_records', {})
         if not result.get('duplicate'):
+            try:
+                session_management_cache.increment(
+                    session_id, int(result.get('accepted_count') or 0)
+                )
+            except Exception:
+                pass
             for stream_id, records in committed.items():
                 hot_cache.append_batch(session_id, int(stream_id), records)
         return result
@@ -208,6 +236,7 @@ class SessionDataStore:
         with self._lock:
             self._writers.pop(int(session_id), None)
         hot_cache.clear_session(session_id, stream_ids)
+        session_management_cache.clear(session_id)
         return result
 
     def discard(self, session_id: int) -> None:
@@ -216,6 +245,7 @@ class SessionDataStore:
         if writer is not None:
             writer.close()
         shutil.rmtree(self.session_dir(session_id), ignore_errors=True)
+        session_management_cache.clear(session_id)
         with self._lock:
             self._session_dirs.pop(int(session_id), None)
 

@@ -25,7 +25,8 @@ class Config:
     DEBUG_RECEIVER_TCP_HOST = os.getenv('DEBUG_RECEIVER_TCP_HOST', '0.0.0.0')
     DASHBOARD_BASE_URL = os.getenv('DASHBOARD_BASE_URL', '/api/dashboard/board')
     # 修改时间：2026-07-14  修改原因：集中说明服务端三类存储配置，避免阅读时混淆。
-    # Redis：已提交数据的短期实时缓存；会过期，可丢弃，可由 SQLite 回源。
+    # Redis：原始包只做短期实时缓存；另有每测试一个的轻量累计管理对象，
+    # 正常随测试释放并以一年 TTL 防止异常遗留。正式数据仍以 SQLite 为准。
     REDIS_URL = os.getenv('REDIS_URL', '')
     # SQLite：每个测量会话一份正式原始数据文件，保存高频 measurement_records。
     MEASUREMENT_REPORT_DIR = os.path.join(
@@ -34,6 +35,18 @@ class Config:
     )
     MEASUREMENT_HOT_CACHE_TTL_SECONDS = int(
         os.getenv('MEASUREMENT_HOT_CACHE_TTL_SECONDS', '60')
+    )
+    # 每个活动测试一个轻量 Redis 管理对象。正常在封存/放弃时删除；一年 TTL
+    # 只用于进程崩溃、连接异常断开等未执行清理流程的极端情况。
+    MEASUREMENT_MANAGEMENT_TTL_SECONDS = int(
+        os.getenv('MEASUREMENT_MANAGEMENT_TTL_SECONDS', str(365 * 24 * 60 * 60))
+    )
+    # 并发上传会在单会话写线程中做 group commit，降低 SQLite fsync 次数。
+    MEASUREMENT_SQLITE_GROUP_COMMIT_SIZE = int(
+        os.getenv('MEASUREMENT_SQLITE_GROUP_COMMIT_SIZE', '100')
+    )
+    MEASUREMENT_SQLITE_GROUP_COMMIT_WAIT_MS = int(
+        os.getenv('MEASUREMENT_SQLITE_GROUP_COMMIT_WAIT_MS', '20')
     )
     MEASUREMENT_SYNC_MAX_RECORDS = int(os.getenv('MEASUREMENT_SYNC_MAX_RECORDS', '5000'))
     MEASUREMENT_SYNC_MAX_BYTES = int(os.getenv('MEASUREMENT_SYNC_MAX_BYTES', str(1024 * 1024)))

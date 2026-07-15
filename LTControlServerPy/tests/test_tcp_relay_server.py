@@ -9,6 +9,7 @@ from gateway_ingest import tcp_server
 from models.device import Device
 from models.measurement import MonitorMeasurementSession
 from storage.sqlite_session_store import get_session_data_store
+from storage.session_management_cache import session_management_cache
 from tests.conftest import activate_device, register_and_login
 
 
@@ -146,7 +147,10 @@ def test_tcp_running_session_commits_sqlite_before_reporting_success(client, app
 
     with app.app_context():
         session = db.session.get(MonitorMeasurementSession, session_id)
-        assert session.record_count == 1
+        # 高频 TCP 请求不再逐包写 MySQL；管理端累计数来自每会话 Redis 对象，
+        # 测试结束时才从 SQLite 一次性校准关系库基础元数据。
+        assert session.record_count == 0
+        assert session_management_cache.get(session_id)['record_count'] == 1
         assert get_session_data_store().record_count(session_id) == 1
         assert get_session_data_store().get_stream_range(
             session_id, device_id

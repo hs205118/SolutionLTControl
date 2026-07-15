@@ -45,6 +45,7 @@ void main() {
     expect(find.text('开始'), findsOneWidget);
     expect(find.text('停止'), findsOneWidget);
     expect(find.text('结束'), findsOneWidget);
+    expect(find.text('导出诊断日志'), findsOneWidget);
     expect(find.text('添加硬件 ID'), findsNothing);
     final nextNumber = find.text('模拟设备（下一个编号：861234567890001）');
     final batchScroll = find
@@ -95,5 +96,30 @@ void main() {
     });
     expect(maximum, 3);
     expect(active, 0);
+  });
+
+  test('batch device exposes per-device comparison statistics', () {
+    final device = BatchDevice(
+      hardwareId: '861234567890001',
+      businessDeviceId: 'relay-test',
+      deviceId: 1,
+      activated: true,
+    )
+      ..testSessionId = 99
+      ..attempted = 5
+      ..succeeded = 3
+      ..failed = 1
+      ..skipped = 1
+      ..totalLatencyMs = 60
+      ..maxLatencyMs = 30;
+
+    final diagnostics = device.diagnosticsJson();
+    expect(diagnostics['sessionId'], 99);
+    expect(diagnostics['attempted'], 5);
+    expect(diagnostics['succeeded'], 3);
+    expect(diagnostics['failed'], 1);
+    expect(diagnostics['skipped'], 1);
+    expect(diagnostics['averageLatencyMs'], 15);
+    expect(diagnostics['maxLatencyMs'], 30);
   });
 }

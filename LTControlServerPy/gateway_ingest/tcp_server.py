@@ -32,7 +32,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from extensions import db
-from models.device import Device, DeviceBinding, DeviceStreamMeta
+from models.device import Device, DeviceBinding
 from models.user import User
 from dashboard.live_cache import upsert_live_session
 from dashboard.realtime import notify_dashboard_users
@@ -318,21 +318,8 @@ def _write_measurement(device_id: int, imei: str, packet: ParsedTcpPacket) -> Op
             producer_device_id=imei,
             source_type='relay',
         )
-        accepted = int(append_result.get('accepted_count') or 0)
-        if not append_result.get('duplicate') and accepted:
-            active_session.record_count = int(active_session.record_count or 0) + accepted
-            active_session.last_data_time = packet_time
-            active_session.update_date_time = packet_time
-            stream_meta = DeviceStreamMeta.query.filter_by(
-                device_id=device_id, is_deleted=False,
-            ).first()
-            if stream_meta:
-                if not stream_meta.first_data_time:
-                    stream_meta.first_data_time = packet_time
-                stream_meta.last_data_time = packet_time
-                stream_meta.total_packets = int(stream_meta.total_packets or 0) + accepted
-                stream_meta.update_date_time = packet_time
-            db.session.commit()
+        # 与 HTTP 中转一致：高频路径不逐包提交 MySQL，累计计数由 Redis 会话
+        # 管理对象提供，结束/封存时从 SQLite 一次性同步基础元数据。
 
         upsert_live_session(
             device=device,
