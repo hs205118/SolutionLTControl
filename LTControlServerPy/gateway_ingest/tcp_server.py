@@ -40,6 +40,7 @@ from dashboard.measurement_session import get_running_session
 from gateway_ingest.parser import parse_measurement
 from membership.service import get_device_membership
 from storage.measurement_records import append_measurement_packets
+from storage.session_management_cache import session_management_cache
 
 # ─── 日志 ──────────────────────────────────────────────────────────────────────
 _imei_warn_logger = logging.getLogger('imei_warning')
@@ -264,7 +265,12 @@ def _write_measurement(device_id: int, imei: str, packet: ParsedTcpPacket) -> Op
     Returns:
         None 表示成功，bytes 表示错误响应码。
     """
+    active_session = None
     try:
+        active_session = get_running_session(device_id)
+        if active_session:
+            session_management_cache.record_outcome(active_session.id, received=1)
+
         # 解析测量数据
         measurement, err = parse_measurement(packet.measurement_hex)
         if measurement is None:
@@ -272,6 +278,8 @@ def _write_measurement(device_id: int, imei: str, packet: ParsedTcpPacket) -> Op
             logging.getLogger(__name__).error(
                 f'TCP relay parse_measurement failed after checksum OK: {err}, hex={packet.measurement_hex}'
             )
+            if active_session:
+                session_management_cache.record_outcome(active_session.id, abnormal=1)
             return None  # 静默忽略
 
         # 频率限制检查
@@ -285,9 +293,10 @@ def _write_measurement(device_id: int, imei: str, packet: ParsedTcpPacket) -> Op
             logging.getLogger(__name__).debug(
                 f'TCP relay rate limited: IMEI={imei}, retry_after_ms={_retry_ms}'
             )
+            if active_session:
+                session_management_cache.record_outcome(active_session.id, rejected=1)
             return None  # 频率限制：静默忽略
 
-        active_session = get_running_session(device_id)
         if not active_session:
             logging.getLogger(__name__).info(
                 f'TCP relay discarded because measurement is not running: IMEI={imei}, device_id={device_id}'
@@ -351,6 +360,11 @@ def _write_measurement(device_id: int, imei: str, packet: ParsedTcpPacket) -> Op
 
     except Exception as e:
         db.session.rollback()
+        if active_session:
+            try:
+                session_management_cache.record_outcome(active_session.id, failed=1)
+            except Exception:
+                pass
         logging.getLogger(__name__).exception(
             f'TCP relay write failed: IMEI={imei}, error={e}'
         )

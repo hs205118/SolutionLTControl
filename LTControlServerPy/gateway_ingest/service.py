@@ -11,6 +11,7 @@ from membership.service import get_device_membership
 from .parser import parse_payload_hex, parse_measurement
 from .security import verify_signature
 from storage.measurement_records import append_measurement_packets
+from storage.session_management_cache import session_management_cache
 from storage.sqlite_session_store import get_session_data_store
 
 _replay_lock = threading.Lock()
@@ -46,6 +47,21 @@ class RelayIngestService:
         parsed = parse_payload_hex(payload_hex)
         # 修改时间：2026-05-31  修改原因：协议要求帧格式/校验和必须通过后才允许写入业务数据
         if not parsed.parse_ok:
+            # HTTP 上报的 hardware_id 独立于测量帧；签名已验证后，可以安全地把
+            # 畸形帧计入该设备当前测试的异常数量。
+            malformed_device = Device.query.filter_by(
+                hardware_id=hardware_id,
+                is_deleted=False,
+            ).first()
+            malformed_session = (
+                get_running_session(malformed_device.id) if malformed_device else None
+            )
+            if malformed_session:
+                session_management_cache.record_outcome(
+                    malformed_session.id,
+                    received=1,
+                    abnormal=1,
+                )
             return False, f'invalid relay frame: {parsed.message}', None
         # 修改时间：2026-05-28  修改原因：设备未绑定时拒绝上传，返回英文错误
         device = Device.query.filter_by(hardware_id=hardware_id, is_deleted=False).first()
@@ -78,16 +94,23 @@ class RelayIngestService:
                     return False, device_message('device.activation.expired'), None
                 return False, device_message('device.activation.required'), None
 
+        # 只有处于运行状态的测试才出现在管理员“连接设备”页面；从这里开始统计
+        # 本次测试收到的包及拒绝、失败、异常结果。
+        active_session = get_running_session(device.id)
+        if active_session:
+            session_management_cache.record_outcome(active_session.id, received=1)
+
         # 修改时间：2026-06-02  修改原因：对中转设备按 hardware_id 检查频率限制，限制値取归属用户配置
         from upload_rate_limit import check_device_limit
         _owner_uid = owner_binding.user_id if owner_binding else None
         _allowed, _retry_ms = check_device_limit(hardware_id, _owner_uid)
         if not _allowed:
+            if active_session:
+                session_management_cache.record_outcome(active_session.id, rejected=1)
             return False, device_message('device.rate_limited', retry_ms=_retry_ms), None
 
         # MySQL 中的 MonitorMeasurementSession 是采集状态闸门。未开始远程采集时，
         # 合法上报也会被丢弃，既不创建 SQLite 测量点，也不写 Redis。
-        active_session = get_running_session(device.id)
         if not active_session:
             if is_replay:
                 return False, 'replay detected', None
@@ -97,6 +120,7 @@ class RelayIngestService:
             previous = get_session_data_store().get_batch_result(active_session.id, batch_id)
             if previous is not None:
                 return True, 'duplicate batch already committed', None
+            session_management_cache.record_outcome(active_session.id, rejected=1)
             return False, 'replay detected', None
 
         measurement, _err = parse_measurement(payload_hex)
@@ -125,6 +149,7 @@ class RelayIngestService:
                     source_type='relay',
                 )
             except Exception:
+                session_management_cache.record_outcome(active_session.id, failed=1)
                 current_app.logger.exception(
                     'Relay SQLite commit failed hardware_id=%s session_id=%s',
                     hardware_id,
@@ -153,6 +178,8 @@ class RelayIngestService:
                 }],
                 source_type='relay',
             )
+        else:
+            session_management_cache.record_outcome(active_session.id, abnormal=1)
 
         # 热缓存仅用于实时页面，正式原始数据已在上方提交到会话 SQLite。
         affected_user_ids = [

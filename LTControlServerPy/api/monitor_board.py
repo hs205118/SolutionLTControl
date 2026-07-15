@@ -1400,6 +1400,11 @@ def upload_local_relay_data():
     # 客户端上传的是原始十六进制帧；服务端在这里再次执行长度、帧头、校验和及
     # 数值解析，live_packets 才是后续 SQLite/Redis 共用的规范化数据结构。
     parsed_count, rejected, live_packets = _parse_local_live_packets(packets, now)
+    session_management_cache.record_outcome(
+        session.id,
+        received=len(packets),
+        rejected=rejected,
+    )
     durable_packets = [{
         'measured_at': _parse_client_datetime(item.get('TimeIso'), now),
         'value': item.get('Value'),
@@ -1431,6 +1436,10 @@ def upload_local_relay_data():
             )
         except Exception:
             db.session.rollback()
+            session_management_cache.record_outcome(
+                session.id,
+                failed=len(durable_packets),
+            )
             current_app.logger.exception('Local SQLite commit failed session_id=%s', session.id)
             return jsonify(
                 Success=False,

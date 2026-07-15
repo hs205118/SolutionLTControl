@@ -1,0 +1,192 @@
+{% extends "dashboard.html" %}
+{% block page_title %}<span data-zh="连接设备" data-en="Connected Devices">连接设备</span>{% endblock %}
+{% block content %}
+<div class="card">
+    <div class="card-body">
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+            <select id="userId" class="form-select form-select-sm" style="width:210px;">
+                <option value="" data-zh="全部用户" data-en="All Users">全部用户</option>
+            </select>
+            <select id="sortBy" class="form-select form-select-sm" style="width:180px;">
+                <option value="packet_count" data-zh="按收到包数排序" data-en="Sort by packets">按收到包数排序</option>
+                <option value="duration" data-zh="按测试时长排序" data-en="Sort by duration">按测试时长排序</option>
+            </select>
+            <select id="sortOrder" class="form-select form-select-sm" style="width:140px;">
+                <option value="desc" data-zh="从高到低" data-en="Descending">从高到低</option>
+                <option value="asc" data-zh="从低到高" data-en="Ascending">从低到高</option>
+            </select>
+            <button id="queryButton" type="button" class="btn btn-primary btn-sm">
+                <i class="bi bi-search"></i> <span data-zh="查询当前页" data-en="Refresh Page">查询当前页</span>
+            </button>
+            <span id="queriedAt" class="text-muted small ms-auto"></span>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover table-sm align-middle mb-2">
+                <thead>
+                    <tr>
+                        <th data-zh="设备名称" data-en="Device Name">设备名称</th>
+                        <th data-zh="所属账号" data-en="Account">所属账号</th>
+                        <th data-zh="本次收到的数据包" data-en="Packets This Test">本次收到的数据包</th>
+                        <th data-zh="测试开始时间" data-en="Test Started">测试开始时间</th>
+                        <th data-zh="测试时长" data-en="Duration">测试时长</th>
+                    </tr>
+                </thead>
+                <tbody id="deviceRows"></tbody>
+            </table>
+        </div>
+        <div id="emptyState" class="text-center text-muted py-4 d-none" data-zh="当前没有正在测试中的设备" data-en="No devices are currently being tested">当前没有正在测试中的设备</div>
+        <div class="d-flex justify-content-between align-items-center">
+            <span id="totalInfo" class="text-muted small"></span>
+            <nav aria-label="Connected devices pages"><ul class="pagination pagination-sm mb-0" id="pageNav"></ul></nav>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+let currentPage = 1;
+const perPage = 20;
+
+function currentLang() {
+    return localStorage.getItem('adminLang') || 'zh';
+}
+
+function localized(zh, en) {
+    return currentLang() === 'en' ? en : zh;
+}
+
+function formatDuration(totalSeconds) {
+    let seconds = Math.max(0, Number(totalSeconds) || 0);
+    const days = Math.floor(seconds / 86400);
+    seconds %= 86400;
+    const hours = Math.floor(seconds / 3600);
+    seconds %= 3600;
+    const minutes = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    if (currentLang() === 'en') {
+        return `${days ? days + 'd ' : ''}${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+    return `${days ? days + '天 ' : ''}${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function appendText(parent, text, className) {
+    const element = document.createElement('span');
+    if (className) element.className = className;
+    element.textContent = text;
+    parent.appendChild(element);
+    return element;
+}
+
+function renderRows(items) {
+    const tbody = document.getElementById('deviceRows');
+    tbody.replaceChildren();
+    for (const item of items) {
+        const row = document.createElement('tr');
+
+        const deviceCell = row.insertCell();
+        const name = document.createElement('div');
+        name.className = 'fw-semibold';
+        name.textContent = item.deviceName || '-';
+        deviceCell.appendChild(name);
+        appendText(deviceCell, item.businessDeviceId || '', 'text-muted small');
+
+        const userCell = row.insertCell();
+        const userName = document.createElement('div');
+        userName.textContent = item.userName || item.userCode || '-';
+        userCell.appendChild(userName);
+        if (item.userCode && item.userCode !== item.userName) {
+            appendText(userCell, item.userCode, 'text-muted small');
+        }
+
+        const packetCell = row.insertCell();
+        const total = document.createElement('div');
+        total.className = 'fw-semibold mb-1';
+        total.textContent = localized(`收到 ${item.receivedCount}`, `Received ${item.receivedCount}`);
+        packetCell.appendChild(total);
+        const details = document.createElement('div');
+        details.className = 'd-flex flex-wrap gap-1';
+        appendText(details, localized(`成功 ${item.acceptedCount}`, `Accepted ${item.acceptedCount}`), 'badge bg-success');
+        appendText(details, localized(`拒绝 ${item.rejectedCount}`, `Rejected ${item.rejectedCount}`), 'badge bg-warning text-dark');
+        appendText(details, localized(`失败 ${item.failedCount}`, `Failed ${item.failedCount}`), 'badge bg-danger');
+        appendText(details, localized(`异常 ${item.abnormalCount}`, `Abnormal ${item.abnormalCount}`), 'badge bg-secondary');
+        packetCell.appendChild(details);
+
+        const startCell = row.insertCell();
+        startCell.textContent = item.startedAt ? new Date(item.startedAt).toLocaleString() : '-';
+
+        const durationCell = row.insertCell();
+        durationCell.textContent = formatDuration(item.durationSeconds);
+        row.dataset.durationSeconds = item.durationSeconds;
+        tbody.appendChild(row);
+    }
+    document.getElementById('emptyState').classList.toggle('d-none', items.length !== 0);
+}
+
+function renderPagination(page, pages) {
+    const nav = document.getElementById('pageNav');
+    nav.replaceChildren();
+    if (pages <= 1) return;
+    const first = Math.max(1, page - 2);
+    const last = Math.min(pages, page + 2);
+    for (let number = first; number <= last; number++) {
+        const li = document.createElement('li');
+        li.className = `page-item ${number === page ? 'active' : ''}`;
+        const link = document.createElement('a');
+        link.className = 'page-link';
+        link.href = '#';
+        link.textContent = number;
+        link.addEventListener('click', event => {
+            event.preventDefault();
+            loadData(number);
+        });
+        li.appendChild(link);
+        nav.appendChild(li);
+    }
+}
+
+async function loadData(page = currentPage) {
+    currentPage = Math.max(1, page || 1);
+    const button = document.getElementById('queryButton');
+    button.disabled = true;
+    const params = new URLSearchParams({
+        page: currentPage,
+        per_page: perPage,
+        user_id: document.getElementById('userId').value,
+        sort_by: document.getElementById('sortBy').value,
+        sort_order: document.getElementById('sortOrder').value,
+    });
+    try {
+        const response = await fetch(`/api/admin/connected_devices?${params}`);
+        const result = await response.json();
+        if (!response.ok || !result.flag) throw new Error(result.msg || `HTTP ${response.status}`);
+        renderRows(result.data || []);
+        renderPagination(result.page || currentPage, result.pages || 0);
+        document.getElementById('totalInfo').textContent = localized(`共 ${result.total} 台`, `${result.total} devices`);
+        document.getElementById('queriedAt').textContent = localized(
+            `查询时间：${new Date(result.queriedAt).toLocaleString()}`,
+            `Queried: ${new Date(result.queriedAt).toLocaleString()}`,
+        );
+    } catch (error) {
+        document.getElementById('totalInfo').textContent = localized(`查询失败：${error.message}`, `Query failed: ${error.message}`);
+    } finally {
+        button.disabled = false;
+    }
+}
+
+fetch('/api/admin/users/all')
+    .then(response => response.json())
+    .then(result => {
+        const select = document.getElementById('userId');
+        for (const user of (result.data || [])) {
+            const option = document.createElement('option');
+            option.value = user.id;
+            option.textContent = `${user.real_name || user.login_name} (${user.login_name})`;
+            select.appendChild(option);
+        }
+    });
+
+document.getElementById('queryButton').addEventListener('click', () => loadData(currentPage));
+loadData(1);
+</script>
+{% endblock %}

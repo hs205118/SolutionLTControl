@@ -70,6 +70,9 @@
     <div class="collapse nav-group-content" id="nav-userdata">
         <a class="nav-link" href="{{ url_for('admin.inspection_records_page') }}"><i class="bi bi-clipboard-check"></i> <span data-zh="巡检记录" data-en="Inspection Records">巡检记录</span></a>
         <a class="nav-link" href="{{ url_for('admin.monitor_board_page') }}"><i class="bi bi-broadcast"></i> <span data-zh="数据看板" data-en="Live Board">数据看板</span></a>
+        {% if current_user.is_admin %}
+        <a class="nav-link" href="{{ url_for('admin.connected_devices_page') }}"><i class="bi bi-plug"></i> <span data-zh="连接设备" data-en="Connected Devices">连接设备</span></a>
+        {% endif %}
     </div>
     <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-password" aria-expanded="false">
         <span data-zh="密码管理" data-en="Password">密码管理</span><i class="bi bi-chevron-down toggle-icon"></i>

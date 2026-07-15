@@ -2421,6 +2421,114 @@ def monitor_board_page():
     return render_template('monitor_board.html', embed_mode=embed_mode)
 
 
+@admin_bp.route('/connected_devices')
+@login_required
+def connected_devices_page():
+    """管理员手动查询当前仍在进行中的设备测试。"""
+    return render_template('connected_devices.html')
+
+
+@admin_bp.route('/api/admin/connected_devices', methods=['GET'])
+@login_required
+def api_connected_devices():
+    from storage.session_management_cache import session_management_cache
+
+    page = max(1, request.args.get('page', 1, type=int) or 1)
+    per_page = min(max(1, request.args.get('per_page', 20, type=int) or 20), 100)
+    user_id = request.args.get('user_id', type=int)
+    sort_by = (request.args.get('sort_by') or 'packet_count').strip().lower()
+    sort_order = (request.args.get('sort_order') or 'desc').strip().lower()
+    if sort_by not in ('packet_count', 'duration'):
+        sort_by = 'packet_count'
+    if sort_order not in ('asc', 'desc'):
+        sort_order = 'desc'
+
+    # 账号归属以设备 owner 绑定为准，而不是“谁点击了开始测试”。管理员代用户
+    # 开始测试时，两者可能并不相同。
+    query = (
+        db.session.query(MonitorMeasurementSession, Device, DeviceBinding, User)
+        .join(Device, MonitorMeasurementSession.device_id == Device.id)
+        .outerjoin(
+            DeviceBinding,
+            and_(
+                DeviceBinding.device_id == Device.id,
+                DeviceBinding.is_owner == True,
+                DeviceBinding.is_deleted == False,
+            ),
+        )
+        .outerjoin(User, DeviceBinding.user_id == User.id)
+        .filter(
+            MonitorMeasurementSession.status.in_(('running', 'paused')),
+            MonitorMeasurementSession.is_deleted == False,
+            Device.is_deleted == False,
+        )
+    )
+    if user_id:
+        query = query.filter(DeviceBinding.user_id == user_id)
+
+    now = datetime.now(timezone.utc)
+    items = []
+    for measurement, device, owner_binding, owner in query.all():
+        try:
+            management = session_management_cache.get(measurement.id) or {}
+        except Exception:
+            management = {}
+        accepted = max(
+            int(management.get('record_count') or 0),
+            int(measurement.record_count or 0),
+        )
+        rejected = int(management.get('rejected_count') or 0)
+        failed = int(management.get('failed_count') or 0)
+        abnormal = int(management.get('abnormal_count') or 0)
+        received = max(
+            int(management.get('received_count') or 0),
+            accepted + rejected + failed + abnormal,
+        )
+        started_at = measurement.started_at
+        if started_at and started_at.tzinfo is None:
+            started_at_utc = started_at.replace(tzinfo=timezone.utc)
+        else:
+            started_at_utc = started_at.astimezone(timezone.utc) if started_at else now
+        duration_seconds = max(0, int((now - started_at_utc).total_seconds()))
+        items.append({
+            'sessionId': measurement.id,
+            'deviceId': device.id,
+            'deviceName': device.name,
+            'businessDeviceId': device.business_device_id,
+            'userId': owner.id if owner else measurement.user_id,
+            'userCode': owner.display_login_name if owner else '',
+            'userName': (owner.real_name or owner.display_login_name) if owner else '',
+            'status': measurement.status,
+            'receivedCount': received,
+            'acceptedCount': accepted,
+            'rejectedCount': rejected,
+            'failedCount': failed,
+            'abnormalCount': abnormal,
+            'startedAt': started_at_utc.isoformat() if started_at else None,
+            'durationSeconds': duration_seconds,
+        })
+
+    sort_key = 'receivedCount' if sort_by == 'packet_count' else 'durationSeconds'
+    items.sort(
+        key=lambda item: (item[sort_key], item['sessionId']),
+        reverse=sort_order == 'desc',
+    )
+    total = len(items)
+    pages = (total + per_page - 1) // per_page if total else 0
+    if pages and page > pages:
+        page = pages
+    start = (page - 1) * per_page
+    return jsonify(
+        flag=True,
+        data=items[start:start + per_page],
+        total=total,
+        pages=pages,
+        page=page,
+        per_page=per_page,
+        queriedAt=now.isoformat(),
+    )
+
+
 # 修改时间：2026-06-11  修改原因：数据看板使用3秒短缓存与批量查询，避免多个页签高频刷新压垮数据库
 def _build_monitor_payload(user_id: int, is_admin: bool) -> dict:
     from models.device import Device, DeviceBinding, DeviceStreamMeta
