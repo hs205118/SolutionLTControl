@@ -16,6 +16,11 @@ class MonitorBoardReportSyncResult {
 }
 
 /// 数据报告页主动上传本地采集报告的独立服务。
+///
+/// 修改时间：2026-07-14  修改原因：补充手动补传的数据流说明。
+/// 页面点击“同步未同步数据”后，本服务从客户端 SQLite 重新入队 local/failed 报告，
+/// 每 200 条调用 MonitorBoardApi。只有服务端已可靠接收批次才把本地 packet 标为 synced；
+/// 因此客户端 SQLite 同时承担离线缓存与失败重试源，不等同于服务端会话 SQLite。
 class MonitorBoardReportSyncService {
   static const int _batchSize = 200;
 

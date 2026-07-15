@@ -14,6 +14,13 @@ from .session_writer import SCHEMA_VERSION, SessionSqliteWriter, serialize_recor
 
 
 class SessionDataStore:
+    """服务端会话 SQLite 的门面，并在提交后衔接 Redis 热缓存。
+
+    修改时间：2026-07-14  修改原因：补充正式数据源与缓存回退的阅读说明。
+    每个 MonitorMeasurementSession 对应独立目录和 report.sqlite。写操作由
+    SessionSqliteWriter 串行执行；读取优先命中 Redis 连续区间，未命中、过期或断档时
+    回退 SQLite。Redis 从来不是唯一数据源，MySQL 也不保存这些高频原始点。
+    """
     def __init__(self, root_dir: str | os.PathLike):
         self.root_dir = Path(root_dir).resolve()
         self._writers: dict[int, SessionSqliteWriter] = {}
@@ -75,6 +82,9 @@ class SessionDataStore:
         return writer
 
     def append_batch(self, session_id: int, batch: dict, meta: dict | None = None) -> dict:
+        # 修改时间：2026-07-14  修改原因：强调“SQLite 先提交、Redis 后追加”的顺序。
+        # writer.append 返回时 SQLite 事务已 commit；只有非重复批次的已提交 records
+        # 才会追加到 RedisHotCache。即使 Redis 写失败，result 仍代表正式数据已保存。
         writer = self.ensure_session(session_id, meta)
         result = writer.append(batch)
         committed = result.pop('_committed_records', {})
@@ -85,6 +95,8 @@ class SessionDataStore:
 
     def read_after(self, session_id: int, stream_id: int, after_seq: int,
                    limit: int, max_bytes: int, prefer_cache: bool = True) -> tuple[list[dict], str]:
+        # 实时轮询优先读最近 30~60 秒 Redis；如果请求序号在缓存中不连续，立即回退
+        # 只读 SQLite，保证调用方得到连续、可追溯的正式记录。
         if prefer_cache:
             cached = hot_cache.read_after(session_id, stream_id, after_seq, limit, max_bytes)
             if cached is not None:
@@ -183,6 +195,8 @@ class SessionDataStore:
 
     def seal_report(self, session_id: int, report_version: int, completed_at_ms: int,
                     final_meta: dict | None = None) -> dict:
+        # 保存报告时让 writer 停止接收新批次、checkpoint WAL、生成只读版本文件，
+        # 然后清理该会话各 stream 的 Redis 热缓存。文件索引由上层写入 MySQL。
         writer = self.ensure_session(session_id, {'session_id': session_id})
         stream_ids = [row['stream_id'] for row in self.list_streams(session_id)]
         result = writer.seal(

@@ -9,6 +9,12 @@ import '../communication/parsers/protocol_parser.dart';
 import '../data/data_processor.dart';
 import '../../../data/repositories/settings_config.dart';
 
+/// 修改时间：2026-07-14  修改原因：增加手机端/电脑端共用采集主链路阅读导航。
+///
+/// 主路径：平台通信数据源 -> GenericCommManager -> MultiCommManager -> 本类 ->
+/// SimpleProtocolParser -> SimpleDataProcessor -> DatabaseDataStorage -> 客户端 SQLite。
+/// monitorBoardLocal 是例外：它在这里主动返回，由 LocalConnectionTab 使用同一解析器
+/// 单独完成“显示、报告归属、本地 SQLite、服务器同步”，避免一份数据写入两套业务表。
 class DataPipeline {
   final MultiCommManager multiManager;
   final ProtocolParser protocolParser;
@@ -27,7 +33,9 @@ class DataPipeline {
     await multiManager.initAll(config);
     await multiManager.startAll();
 
-    // 监听来自所有 connections 的统一 ConnectionData 流
+    // 修改时间：2026-07-14  修改原因：说明解析前的状态闸门与数据分流。
+    // 监听来自所有连接的统一原始字节流。先用 connectionId 找回 manager，检查连接和
+    // 接收状态，再按 usage 分流；被暂停的数据会在解析前丢弃，因而不会进入本地 SQLite。
     multiManager.connectionDataStream.listen((cd) {
       var vCurMgr = multiManager.getManagerByConnectionId(cd.connectionId);
       if (vCurMgr == null) {
@@ -49,6 +57,8 @@ class DataPipeline {
 
       switch (vCurMgr.usage) {
         case CommManagerUsage.monitorBoardLocal:
+          // 本地采集页自己订阅同一 connectionDataStream。这里返回可避免普通采集表与
+          // MonitorBoardLocalRelayPacket 表同时保存同一物理数据包。
           return;
         case CommManagerUsage.liteCollection:
           cd.rawDataCollectionRecordId =
@@ -58,7 +68,8 @@ class DataPipeline {
           return;
         case CommManagerUsage.normalCollection:
         case CommManagerUsage.inspection:
-          // 1) 协议解析：bytes -> List<RawDataPacket>
+          // 协议解析：任意长度 bytes 分片 -> 0..n 个 ParsedData。解析器内部按连接缓存
+          // 半包，并完成帧头、长度标识、校验和、设备码、单位码和数值转换。
           final pkts = protocolParser.parseBytes(cd.bytes,
               connectionId: cd.connectionId, deviceId: cd.deviceId);
           for (var p in pkts) {
@@ -110,7 +121,8 @@ class DataPipeline {
             if (isInspection) {
               processor.addData2Inspection(p);
             } else {
-              // 3) 处理（存储/统计/缓存）
+              // 处理层会更新页面内存统计，并通过 DatabaseDataStorage 将记录头和测量点
+              // 写入手机/电脑本地 SQLite；服务器同步属于后续独立同步流程。
               processor.process(p);
             }
           }

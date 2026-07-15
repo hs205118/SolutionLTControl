@@ -22,6 +22,13 @@ def to_epoch_ms(value: datetime | None) -> int | None:
 
 def seal_session_report(session: MonitorMeasurementSession,
                         app_min_version: str = '1.1.0') -> MeasurementReport:
+    """把活动会话 SQLite 封存成不可变报告，并在 MySQL 登记基础索引。
+
+    修改时间：2026-07-14  修改原因：说明完整流程最后的 SQLite -> MySQL 衔接。
+    seal_report 会停止写入、合并 WAL、校验 SQLite、复制为版本文件并计算 SHA256；随后
+    MeasurementReport 只把版本、路径、大小、校验值、记录数和时间范围写入 MySQL。
+    原始测量行仍只存在报告 SQLite 中，避免在 MySQL 重复存储高频大数据。
+    """
     ready = MeasurementReport.query.filter_by(
         session_id=session.id,
         report_version=int(session.current_report_version or 0),
@@ -46,6 +53,8 @@ def seal_session_report(session: MonitorMeasurementSession,
             },
         )
         etag = f'"session-{session.id}-v{version}-{sealed["file_sha256"][:16]}"'
+        # 这是“基础数据入 MySQL”的报告索引部分：它让列表、权限和下载接口无需扫描
+        # SQLite 文件即可定位报告，但不包含每一个 measurement_records 原始点。
         report = MeasurementReport(
             session_id=session.id,
             report_version=version,

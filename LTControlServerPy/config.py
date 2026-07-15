@@ -24,8 +24,10 @@ class Config:
     DEBUG_RECEIVER_TCP_PORT = int(os.getenv('DEBUG_RECEIVER_TCP_PORT', '5002'))
     DEBUG_RECEIVER_TCP_HOST = os.getenv('DEBUG_RECEIVER_TCP_HOST', '0.0.0.0')
     DASHBOARD_BASE_URL = os.getenv('DASHBOARD_BASE_URL', '/api/dashboard/board')
+    # 修改时间：2026-07-14  修改原因：集中说明服务端三类存储配置，避免阅读时混淆。
+    # Redis：已提交数据的短期实时缓存；会过期，可丢弃，可由 SQLite 回源。
     REDIS_URL = os.getenv('REDIS_URL', '')
-    # 每个测量会话一份 SQLite；Redis 只保留最近 30~60 秒实时数据。
+    # SQLite：每个测量会话一份正式原始数据文件，保存高频 measurement_records。
     MEASUREMENT_REPORT_DIR = os.path.join(
         os.path.abspath(os.path.dirname(__file__)),
         os.getenv('MEASUREMENT_REPORT_DIR', 'data/measurement_reports'),
@@ -99,6 +101,8 @@ class Config:
         if origin.strip()
     ]
 
+    # MySQL：SQLAlchemy 业务库，保存用户、设备、绑定、会话状态、计数和报告文件索引；
+    # 不逐点保存当前新链路中的高频原始测量记录。
     DB_HOST = os.getenv('DB_HOST', '127.0.0.1')
     DB_PORT = int(os.getenv('DB_PORT', '3306'))
     DB_USER = os.getenv('DB_USER', 'root')

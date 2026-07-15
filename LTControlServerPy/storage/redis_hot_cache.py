@@ -13,7 +13,13 @@ except Exception:  # pragma: no cover - Redis is optional in local/test environm
 
 
 class RedisHotCache:
-    """Short-lived stream cache. SQLite remains the source of truth."""
+    """Short-lived stream cache. SQLite remains the source of truth.
+
+    修改时间：2026-07-14  修改原因：明确 Redis 在测量链路中只承担实时加速。
+    key 由 session_id + stream_id 隔离，仅保留最近 30~60 秒已经提交到 SQLite 的记录。
+    生产环境使用 Redis；没有 REDIS_URL 时用进程内存方便本地测试。缓存过期、进程重启
+    或 Redis 故障都不会丢正式记录，因为读取层会回退到会话 SQLite。
+    """
 
     def __init__(self):
         self._client = None
@@ -36,6 +42,8 @@ class RedisHotCache:
         return self._client
 
     def append_batch(self, session_id: int, stream_id: int, records: list[dict]) -> bool:
+        # 调用本方法时 records 已经由 SessionSqliteWriter commit。缓存异常只返回 False，
+        # 不能把一个已成功落盘的上传批次反向报告为失败，避免客户端重复上传。
         if not records:
             return True
         key = self._key(session_id, stream_id)

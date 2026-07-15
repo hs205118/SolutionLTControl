@@ -20,10 +20,18 @@ MAX_REPLAY_SIGNATURES = 10000
 
 
 class RelayIngestService:
+    """HTTP 中转上报的业务编排器。
+
+    修改时间：2026-07-14  修改原因：增加从接收、解析到三类存储的完整阅读导航。
+    顺序为：校验时间戳/HMAC/重放 -> 解析 11 字节帧 -> 查询 MySQL 中的设备、绑定、
+    激活与运行会话 -> 原始测量点提交到会话 SQLite -> 更新 MySQL 会话计数/时间范围 ->
+    写 Redis 实时热缓存 -> 通知看板。SQLite 提交失败时不会制造 Redis“幽灵实时值”。
+    """
     def __init__(self, shared_secret: str):
         self._shared_secret = shared_secret
 
     def ingest(self, hardware_id: str, payload_hex: str, timestamp: str, signature: str):
+        # 输入仍是中转设备发来的原始 hex；先完成安全校验，再接触设备和会话数据。
         # 修改时间：2026-05-31  修改原因：先校验 HEX 有效性，避免 bytes.fromhex 抛异常导致 500
         try:
             payload_bytes = bytes.fromhex(payload_hex) if payload_hex else b''
@@ -78,6 +86,8 @@ class RelayIngestService:
         if not _allowed:
             return False, device_message('device.rate_limited', retry_ms=_retry_ms), None
 
+        # MySQL 中的 MonitorMeasurementSession 是采集状态闸门。未开始远程采集时，
+        # 合法上报也会被丢弃，既不创建 SQLite 测量点，也不写 Redis。
         active_session = get_running_session(device.id)
         if not active_session:
             if is_replay:
@@ -93,7 +103,10 @@ class RelayIngestService:
         measurement, _err = parse_measurement(payload_hex)
         if measurement is not None:
             packet_time = datetime.now(timezone.utc).replace(tzinfo=None)
-            # SQLite 提交成功后才写实时缓存并返回成功；Redis 失败不会丢失正式数据。
+            # 修改时间：2026-07-14  修改原因：强调可靠存储顺序。
+            # append_measurement_packets 将结构化测量点交给“每会话一份”的 SQLite。
+            # 只有 SQLite 事务提交成功，才更新 MySQL 基础元数据和 Redis 实时缓存；
+            # Redis 只是短期加速层，失败不会撤销已经持久化的正式数据。
             try:
                 append_result = append_measurement_packets(
                     session=active_session,

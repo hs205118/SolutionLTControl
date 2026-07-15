@@ -186,6 +186,10 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   }
 
   void _handleLocalData(dynamic event) {
+    // 修改时间：2026-07-14  修改原因：标明手机端/电脑端“本地采集”专用数据入口。
+    // MultiCommManager 已把蓝牙或串口字节包装为 ConnectionData。DataPipeline 对
+    // monitorBoardLocal 主动跳过，因此本方法是该业务唯一的解析入口；先按 connectionId
+    // 找到正在运行且已有 activeReportId 的配置，再用共用协议解析器处理半包/粘包。
     if (!mounted) return;
     final connectionId = event.connectionId as String;
     final manager = widget.multi.getManagerByConnectionId(connectionId);
@@ -248,6 +252,10 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     _LocalRelayPacket packet,
   ) async {
     try {
+      // 修改时间：2026-07-14  修改原因：解释本地 SQLite 与服务器同步队列的衔接。
+      // 每个成功解析的测量包都先写客户端 SQLite，网络是否可用不影响本地留存。
+      // syncStatus 只描述“以后是否/何时上传”：pending 表示已归属报告且待同步，
+      // draft_pending 表示采集中但报告关系尚未最终确认；local/draft_local 表示仅本地保存。
       final user = context.read<UserProvider>();
       final userConfigProvider = context.read<UserConfigProvider>();
       bool globalSyncEnabled = _globalSyncEnabled;
@@ -273,6 +281,10 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
   }
 
   Future<void> _flushSync() async {
+    // 修改时间：2026-07-14  修改原因：补充客户端 SQLite 到服务端的批量同步流程。
+    // 定时任务从客户端 SQLite 读取 pending 报告和数据包，先同步逻辑设备并校验激活，
+    // 再按批上传 PayloadHex/MeasuredAt。服务端确认成功后才把对应本地行改为 synced；
+    // 失败则保留原数据并指数退避，避免网络抖动造成客户端原始记录丢失。
     if (_syncFlushInProgress) return;
     _syncFlushInProgress = true;
     try {
@@ -326,6 +338,8 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         final packets = await _database
             .getPendingMonitorBoardLocalRelayReportPackets(reportId);
         final batchRows = packets.take(_syncBatchSize).toList();
+        // 上传的是原始 11 字节帧的十六进制文本及采集时间。服务端会重新做协议校验和
+        // 数值解析，不能直接信任客户端界面已经计算出的 value。
         final batch = batchRows
             .map((packet) => {
                   'PayloadHex': packet['rawPayloadHex']?.toString(),

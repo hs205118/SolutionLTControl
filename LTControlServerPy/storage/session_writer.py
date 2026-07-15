@@ -17,6 +17,10 @@ from pathlib import Path
 SCHEMA_VERSION = 1
 
 
+# 修改时间：2026-07-14  修改原因：说明会话 SQLite 表在完整数据链路中的职责。
+# report_meta/streams/config_snapshots 保存报告自描述信息；measurement_records 保存原始
+# 高频测量点；upload_batches 提供批次幂等；measurement_aggregates 在封存时生成统计。
+# 这些表属于每个会话自己的 SQLite 文件，不是 Config.SQLALCHEMY_DATABASE_URI 指向的 MySQL。
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS report_meta (
     meta_key TEXT PRIMARY KEY,
@@ -118,7 +122,13 @@ def serialize_record(row) -> dict:
 
 
 class SessionSqliteWriter:
-    """Owns the only write connection for one active test."""
+    """Owns the only write connection for one active test.
+
+    修改时间：2026-07-14  修改原因：补充单写线程的可靠性设计说明。
+    同一会话的手机/电脑批量上传和中转 TCP/HTTP 上报可能并发到达。所有写请求进入
+    _tasks 队列，由本线程和唯一 SQLite connection 串行执行，避免多线程争抢写锁并
+    保证调用方只有在事务 commit 后才收到成功结果。
+    """
 
     def __init__(self, session_id: int, active_path: Path, meta: dict | None = None):
         self.session_id = int(session_id)
@@ -177,6 +187,8 @@ class SessionSqliteWriter:
             self.active_path.parent.mkdir(parents=True, exist_ok=True)
             connection = sqlite3.connect(str(self.active_path), timeout=5.0)
             connection.row_factory = sqlite3.Row
+            # WAL 允许看板读取与采集写入并行；synchronous=FULL 确保返回成功前尽可能
+            # 将事务可靠落盘。封存报告时会 checkpoint 并切回独立单文件格式。
             connection.execute('PRAGMA journal_mode=WAL')
             connection.execute('PRAGMA synchronous=FULL')
             connection.execute('PRAGMA foreign_keys=ON')
@@ -232,6 +244,8 @@ class SessionSqliteWriter:
         )
 
     def _append(self, connection: sqlite3.Connection, batch: dict) -> dict:
+        # upload_batches.batch_id 是服务端幂等边界：客户端超时重试同一批次时直接返回
+        # 先前结果，不会在 measurement_records 中重复生成测量点。
         batch_id = str(batch['batch_id'])
         existing = connection.execute(
             'SELECT result_json FROM upload_batches WHERE batch_id=?', (batch_id,)

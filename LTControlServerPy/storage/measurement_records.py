@@ -16,6 +16,13 @@ def _epoch_ms(value: datetime | None) -> int:
 
 def append_measurement_packets(*, session, device, packets: list[dict], batch_id: str,
                           producer_device_id: str, source_type: str) -> dict:
+    """把不同入口的解析结果归一化后写入会话 SQLite。
+
+    修改时间：2026-07-14  修改原因：说明手机/电脑/中转数据在服务端的汇合点。
+    packets 可以来自手机/电脑 HTTP 同步、HTTP 中转或 TCP 中转。这里统一字段命名和
+    时间格式，以 device.id 作为 stream_id，随后交给 SessionDataStore。此函数不写
+    MySQL：调用方必须在 SQLite 成功后再提交会话计数等关系型基础元数据。
+    """
     records = []
     for index, packet in enumerate(packets):
         measured_at = packet.get('measured_at')
@@ -37,6 +44,8 @@ def append_measurement_packets(*, session, device, packets: list[dict], batch_id
             'payload': payload,
         })
     stream_id = int(device.id)
+    # batch_id 进入 SQLite 的 upload_batches 表，用于网络重试时识别已提交批次；
+    # 真正的测量 payload 进入 measurement_records 表。
     return get_session_data_store().append_batch(
         session.id,
         {

@@ -22,6 +22,9 @@ def _now_iso():
 
 
 def _key(device_id: int) -> str:
+    # 修改时间：2026-07-14  修改原因：说明数据看板实时缓存的设备级索引。
+    # 此 key 保存可直接渲染的最近测量值；它与 storage.redis_hot_cache 的
+    # session/stream 连续同步缓存用途不同，但二者都不是正式原始数据源。
     return f"ltcontrol:monitor:live:{int(device_id)}"
 
 
@@ -168,6 +171,13 @@ def upsert_live_session(
     packets: list[dict],
     source_type: str = 'local',
 ):
+    """在可靠存储成功后更新数据看板所需的实时快照。
+
+    修改时间：2026-07-14  修改原因：解释 Redis 位于 SQLite 之后的原因。
+    packets 已经由调用方写入会话 SQLite；这里按设备汇总最近窗口、统计值和状态，供
+    手机端/电脑端/网页看板快速读取。Redis 不可用时仅在开发测试环境回退进程内存，
+    缓存内容可随时根据 SQLite 与 MySQL 会话元数据重新构建。
+    """
     now_iso = _now_iso()
     existing = _load(device.id) or {}
     if existing.get('ReportId') and existing.get('ReportId') != report_id:

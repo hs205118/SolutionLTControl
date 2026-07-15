@@ -17,6 +17,11 @@ import '../database/app_database.dart';
 import '../../data/entity/data_collection_record_entity.dart';
 import 'package:synchronized/synchronized.dart';
 
+/// 修改时间：2026-07-14  修改原因：说明客户端 SQLite 在完整链路中的职责。
+///
+/// 本类保存的是手机端/电脑端本机数据：先创建一次采集记录头，再持续插入测量包。
+/// 它与服务器的“会话专属 SQLite”不是同一个数据库文件。客户端本地库保证离线可看、
+/// 可重试同步；网络上传由同步服务另行读取这些表执行，本类本身不直接写 Redis/MySQL。
 class DatabaseDataStorage implements BaseDataStorage {
   final List<ParsedData> _list = [];
   // 使用 GetIt 获取单例
@@ -71,6 +76,8 @@ class DatabaseDataStorage implements BaseDataStorage {
     //1.2 如果有，说明data_collection_record_entity有数据，则不需要添加数据到data_collection_record_entity
 
     //2. 然后在data_collection_packet_entity里添加一条记录，其中dataCollectionRecordUId对应上面的recordid
+    // record 表是一组采集的元数据；同一 deviceGroupId 只创建一次。锁用于避免并发到包时
+    // 重复创建记录头，随后每个 ParsedData 都作为 packet 明细写入客户端 SQLite。
     await _lock.synchronized(() async {
       if (!_listDataCollectionRecordUId.contains(data.deviceGroupId)) {
         //没有记录，则添加一条记录

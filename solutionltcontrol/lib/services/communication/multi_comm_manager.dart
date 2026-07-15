@@ -9,6 +9,12 @@ import '../../data/datasources/communication/i_comm_manager.dart';
 import '../../../../data/models/device_type.dart';
 
 /// MultiCommManager：聚合多个 ICommManager，暴露统一 ConnectionData 流
+///
+/// 修改时间：2026-07-14  修改原因：补充三端数据链路阅读说明，不修改流转逻辑。
+/// GenericCommManager 已把蓝牙/串口等平台差异隐藏成 Connection；本类再把多个
+/// Connection 的 bytesStream 统一转换为 ConnectionData。connectionId 用于把
+/// 数据分片准确关联回某一次连接，deviceId 用于关联页面中的采集设备。统一流
+/// 随后同时供普通 DataPipeline 和本地看板 LocalConnectionTab 订阅。
 class MultiCommManager extends ChangeNotifier {
   final List<ICommManager> _managers;
   final _controller = StreamController<ConnectionData>.broadcast();
@@ -155,8 +161,10 @@ class MultiCommManager extends ChangeNotifier {
     // 如果还没有为该 manager 订阅，则创建一次订阅；已订阅则跳过
     if (!_connSubs.containsKey(m)) {
       final sub = m.onNewConnection().listen((connection) {
-        // 每个 connection 都有自己 bytesStream
-        //每个连接连接成功后，则去订阅这个连接的数据流
+        // 修改时间：2026-07-14  修改原因：标出原始字节从连接层进入统一流水线的位置。
+        // 每个 connection 都有自己的 bytesStream。这里不拼帧、不改 bytes，只附加
+        // deviceId/connectionId 后发布；协议解析器需要按 connectionId 分别维护缓冲区，
+        // 否则多个并行蓝牙/串口连接的数据会被错误拼接。
         final bytesSub = connection.bytesStream.listen(
           (bytes) {
             _controller.add(

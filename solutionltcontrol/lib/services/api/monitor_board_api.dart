@@ -150,6 +150,10 @@ class MonitorBoardApi {
     required List<Map<String, String?>> packets,
     String status = 'saved',
   }) async {
+    // 修改时间：2026-07-14  修改原因：说明手机/电脑本地 SQLite 到服务端接收接口的边界。
+    // 本方法只负责把本地待同步行转换为 HTTP JSON；它不直接操作服务端 Redis、SQLite
+    // 或 MySQL。Status 驱动服务端会话状态，BatchId 用于服务端 SQLite 幂等去重，
+    // Packets 保留原始帧和客户端采集时间，服务端收到后仍会再次解析校验。
     final batchId =
         '$reportId-${DateTime.now().microsecondsSinceEpoch}-${packets.length}';
     final data = await _postJson('/api/monitorBoard/uploadLocalRelayData', {

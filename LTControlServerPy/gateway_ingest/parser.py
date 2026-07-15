@@ -21,6 +21,12 @@ class ParsedMeasurement:
 
 
 def parse_payload_hex(payload_hex: str) -> ParsedRelayPayload:
+    """对中转上报做入口级校验，成功只表示帧可进入后续业务校验。
+
+    修改时间：2026-07-14  修改原因：说明服务端为何要重新解析客户端/中转原始帧。
+    服务端不能直接信任上报端给出的测量值，因此先验证 hex，再复用 parse_measurement
+    严格检查长度、帧头和校验和。这里只返回校验结果，不执行任何缓存或数据库写入。
+    """
     payload_hex = (payload_hex or '').strip().lower()
     if not payload_hex:
         return ParsedRelayPayload(raw_hex='', parse_ok=False, message='empty payload')
@@ -39,6 +45,11 @@ def parse_measurement(payload_hex: str) -> tuple[Optional[ParsedMeasurement], st
     """Parse an 11-byte LT measurement packet into structured data.
 
     Returns (ParsedMeasurement, '') on success or (None, error_message) on failure.
+
+    修改时间：2026-07-14  修改原因：补充协议字段与三端一致性说明。
+    本解析规则与 Flutter SimpleProtocolParser 对应：byte[2]/byte[3] 是设备码和单位码，
+    byte[4:9] 是 5 个十进制数值位，byte[9] 表示小数位/符号，byte[10] 是累加校验。
+    返回对象会在可靠写入服务端会话 SQLite 前被转换成统一测量 payload。
     """
     payload_hex = (payload_hex or '').strip().lower()
     if len(payload_hex) != 22:
@@ -92,4 +103,3 @@ def parse_measurement(payload_hex: str) -> tuple[Optional[ParsedMeasurement], st
         decimal_places=decimal_places,
         sign=sign,
     ), ''
-

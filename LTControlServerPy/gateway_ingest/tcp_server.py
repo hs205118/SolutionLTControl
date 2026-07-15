@@ -86,6 +86,11 @@ class ParsedTcpPacket:
 def try_parse_tcp_packet(data: bytes | bytearray) -> tuple[Optional[ParsedTcpPacket], int, str]:
     """尝试从字节缓冲区解析一个完整 TCP 数据包。
 
+    修改时间：2026-07-14  修改原因：补充中转设备 TCP 拆包/粘包流程说明。
+    socket.recv 返回的是任意长度字节块，不保证一次正好收到 26 字节。本函数从连接专属
+    buffer 中扫描 0x10 0x08，等待完整的“11 字节测量帧 + 15 字节 IMEI”，一次只消费
+    一个完整包；剩余字节继续循环解析，从而同时支持半包、粘包和前导噪声。
+
     Args:
         data: 待解析的字节缓冲区（bytearray 或 bytes）
 
@@ -249,7 +254,12 @@ def _process_valid_packet(packet: ParsedTcpPacket, state: TcpConnState) -> tuple
 
 
 def _write_measurement(device_id: int, imei: str, packet: ParsedTcpPacket) -> Optional[bytes]:
-    """将测量数据写入数据库。
+    """将一个已通过 TCP 外层校验的测量帧写入可靠存储链路。
+
+    修改时间：2026-07-14  修改原因：明确 SQLite、MySQL、Redis 的真实先后和职责。
+    parse_measurement 再把 11 字节帧转成值/设备码/单位码；运行会话来自 MySQL；
+    append_measurement_packets 首先提交原始点到会话 SQLite。成功后更新 MySQL 中的
+    record_count、时间范围等基础元数据，最后写 Redis 实时缓存并通知看板。
 
     Returns:
         None 表示成功，bytes 表示错误响应码。
@@ -388,6 +398,9 @@ def handle_client_connection(conn: socket.socket, addr: tuple, app):
                 log.info(f'TCP relay connection closed by peer: {addr}')
                 break
 
+            # 修改时间：2026-07-14  修改原因：标出中转设备网络数据的实际接收点。
+            # recv 的 chunk 只是 TCP 字节流片段，先追加到连接独立 buffer；只有
+            # try_parse_tcp_packet 返回完整包才进入设备/激活/会话和存储处理。
             state.buffer.extend(chunk)
 
             # 持续从缓冲区中解析数据包

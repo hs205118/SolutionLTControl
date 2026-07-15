@@ -10,6 +10,12 @@ import '../../data/models/device_type.dart';
 import 'package:uuid/uuid.dart';
 
 /// 通用通信管理器（基于工厂类）
+///
+/// 修改时间：2026-07-14  修改原因：补充三端数据链路阅读说明，不修改通信逻辑。
+/// 手机端与电脑端共用本 Flutter 通信层。页面创建 manager 后，[start] 根据
+/// [DeviceType] 选择蓝牙、串口等具体数据源；底层数据源产生的原始字节流不会在
+/// 本类解析，而是被包装进 [Connection]，继续交给 [MultiCommManager] 汇总。
+/// 因此阅读采集链路时，本类是“物理连接 -> 原始 bytes”的边界。
 class GenericCommManager extends ICommManager with CommStatusMixin {
   final Map<String, dynamic> _config;
 
@@ -84,7 +90,9 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
       status = CommStatus.connected;
       return true;
     }
-    // 通过工厂创建对应的数据源
+    // 修改时间：2026-07-14  修改原因：说明手机/电脑端原始数据入口。
+    // 工厂根据 type 创建平台通信实现：手机通常来自蓝牙通知，电脑端可来自
+    // 串口/蓝牙。此处只建立连接并接收原始字节，不识别 11 字节测量协议。
     _client = CommunicationFactory.create(type);
 
     if (_client == null) {
@@ -145,6 +153,8 @@ class GenericCommManager extends ICommManager with CommStatusMixin {
     }
 
     //所有连接都重置，只是id不变化
+    // dataStream 是采集设备送来的原始字节分片。一个分片可能不足一帧，也可能
+    // 同时包含多帧；拆包、粘包和校验工作由后面的 SimpleProtocolParser 完成。
     Connection connection = Connection(
       deviceId: deviceId,
       //为每个连接创建一个id

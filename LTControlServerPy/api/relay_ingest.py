@@ -6,6 +6,10 @@ relay_ingest_bp = Blueprint('relay_ingest', __name__)
 
 @relay_ingest_bp.route('/upload', methods=['POST'])
 def upload():
+    # 修改时间：2026-07-14  修改原因：标明 HTTP 中转设备数据进入服务端的第一层边界。
+    # Air780EP 等中转程序可把“硬件标识 + 原始 11 字节帧 hex + 时间戳 + HMAC 签名”
+    # POST 到这里。Controller 只取字段和映射 HTTP 状态码；验签、解析、设备准入以及
+    # SQLite/Redis/MySQL 的写入顺序全部在 RelayIngestService.ingest 中完成。
     data = request.get_json(silent=True) or {}
     hardware_id = (data.get('HardwareId') or '').strip()
     payload_hex = (data.get('PayloadHex') or '').strip()
@@ -35,4 +39,3 @@ def upload():
             return jsonify(Success=False, Message=message, Code='RATE_LIMITED'), 429
         return jsonify(Success=False, Message=message), 400
     return jsonify(Success=True, Message=message, Data={'RecordUid': record.uid if record else None})
-

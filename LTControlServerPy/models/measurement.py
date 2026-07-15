@@ -4,6 +4,9 @@ from models.base import BaseModel
 
 
 class MonitorMeasurementSession(BaseModel):
+    # 修改时间：2026-07-14  修改原因：明确 MySQL 会话表与 SQLite 原始数据的分工。
+    # 本模型通过 Flask-SQLAlchemy 写入 Config.SQLALCHEMY_DATABASE_URI（生产为 MySQL），
+    # 保存设备/用户归属、运行状态、计数和时间等基础元数据；高频测量点不在此表中。
     __tablename__ = 'monitor_measurement_sessions'
     __table_args__ = (
         db.Index(
@@ -35,6 +38,9 @@ class MonitorMeasurementSession(BaseModel):
 
 
 class MeasurementReport(BaseModel):
+    # 修改时间：2026-07-14  修改原因：说明 MySQL 报告表保存的是文件索引而非原始点。
+    # file_path 指向已封存的会话 SQLite，file_sha256/etag 用于完整性和缓存校验；
+    # 列表和权限查询走 MySQL，报告详情数据则从对应 SQLite 文件读取。
     __tablename__ = 'measurement_reports'
     __table_args__ = (
         db.UniqueConstraint('session_id', 'report_version', name='uq_measurement_report_session_version'),

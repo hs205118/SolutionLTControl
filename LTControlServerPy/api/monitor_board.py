@@ -1240,6 +1240,17 @@ def upsert_local_relay():
 @monitor_board_bp.route('/uploadLocalRelayData', methods=['POST'])
 @jwt_required
 def upload_local_relay_data():
+    """接收手机端/电脑端本地采集报告批次。
+
+    修改时间：2026-07-14  修改原因：增加从客户端 SQLite 到服务端三层存储的阅读导航。
+    1. 客户端从本地 MonitorBoardLocalRelayPacket 表读取 PayloadHex/MeasuredAt 并上传；
+    2. 本接口重新解析和校验原始帧，不能直接信任客户端计算值；
+    3. 原始测量点先按 batch_id 幂等提交到会话专属 SQLite；
+    4. 提交成功后更新 MySQL 中设备流、会话状态、记录数和时间范围等基础元数据；
+    5. running/paused/ended 再更新 Redis 实时看板缓存；saved 封存 SQLite 报告文件，
+       将文件版本、路径、大小、SHA256 等索引写入 MySQL，最后清理实时缓存。
+    discarded 会删除未封存的会话 SQLite 和对应缓存，并软删除 MySQL 会话元数据。
+    """
     data = request.get_json(silent=True) or {}
     hardware_id = (data.get('HardwareId') or data.get('hardware_id') or '').strip()
     name = (data.get('Name') or data.get('DeviceName') or data.get('device_name') or hardware_id).strip()
@@ -1328,6 +1339,8 @@ def upload_local_relay_data():
         db.session.add(session)
         db.session.flush()
 
+    # 客户端上传的是原始十六进制帧；服务端在这里再次执行长度、帧头、校验和及
+    # 数值解析，live_packets 才是后续 SQLite/Redis 共用的规范化数据结构。
     parsed_count, rejected, live_packets = _parse_local_live_packets(packets, now)
     durable_packets = [{
         'measured_at': _parse_client_datetime(item.get('TimeIso'), now),
@@ -1348,6 +1361,8 @@ def upload_local_relay_data():
                 live_packets,
             )
         try:
+            # SQLite 是原始测量点的正式落点。若提交失败，保留客户端 pending 状态并
+            # 返回 503，不能先提交 MySQL 计数或 Redis 实时值。
             result = append_measurement_packets(
                 session=session,
                 device=device,
@@ -1365,6 +1380,9 @@ def upload_local_relay_data():
                 Code='SQLITE_COMMIT_FAILED',
             ), 503
         accepted = int(result.get('accepted_count') or 0)
+        # 修改时间：2026-07-14  修改原因：明确“基础数据入 MySQL”的具体含义。
+        # 这里更新的是会话计数、起止时间和设备流统计等低频基础元数据；原始高频
+        # measurement_records 已在 SQLite，不再逐点复制到 MySQL。
         if not result.get('duplicate') and accepted:
             previous_count = int(session.record_count or 0)
             session.record_count = previous_count + accepted
@@ -1391,7 +1409,8 @@ def upload_local_relay_data():
         session.ended_at = now
         session.paused_at = None
 
-    # SQLite 已提交后再写短期 Redis/内存热缓存。
+    # SQLite 已提交后再写短期 Redis/内存热缓存。Redis 用于实时显示，过期或故障时
+    # 正式记录仍在 SQLite；随后 db.session.commit() 固化 MySQL 会话状态和基础计数。
     if requested_status in ('running', 'paused', 'ended'):
         upsert_live_session(
             device=device,
@@ -1416,6 +1435,8 @@ def upload_local_relay_data():
     session.report_status = 'COMPLETING'
     db.session.commit()
     try:
+        # saved 表示用户确认生成报告：封存活动 SQLite、生成版本和文件校验信息，
+        # seal_session_report 再把报告索引写入 MySQL。封存成功后才清 Redis 实时快照。
         report = seal_session_report(session)
     except Exception:
         current_app.logger.exception('Local report seal failed session_id=%s', session.id)
