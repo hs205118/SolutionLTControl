@@ -64,10 +64,11 @@
     </div>
     {% endif %}
     <!-- 修改时间：2026-07-11  修改原因：普通用户网页端也需要访问本人巡检记录和本人数据看板 -->
-    <button class="nav-group-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#nav-userdata" aria-expanded="false">
+    <!-- 管理员登录后的默认落地页不是“用户数据”页面；管理员默认展开此组，确保“连接设备”菜单立即可见。 -->
+    <button class="nav-group-toggle{% if not current_user.is_admin %} collapsed{% endif %}" data-bs-toggle="collapse" data-bs-target="#nav-userdata" aria-expanded="{{ 'true' if current_user.is_admin else 'false' }}">
         <span data-zh="用户数据" data-en="User Data">用户数据</span><i class="bi bi-chevron-down toggle-icon"></i>
     </button>
-    <div class="collapse nav-group-content" id="nav-userdata">
+    <div class="collapse nav-group-content{% if current_user.is_admin %} show{% endif %}" id="nav-userdata">
         <a class="nav-link" href="{{ url_for('admin.inspection_records_page') }}"><i class="bi bi-clipboard-check"></i> <span data-zh="巡检记录" data-en="Inspection Records">巡检记录</span></a>
         <a class="nav-link" href="{{ url_for('admin.monitor_board_page') }}"><i class="bi bi-broadcast"></i> <span data-zh="数据看板" data-en="Live Board">数据看板</span></a>
         {% if current_user.is_admin %}

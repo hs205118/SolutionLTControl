@@ -62,6 +62,18 @@ def test_connected_devices_is_admin_only(client, app):
     assert api.status_code == 403
 
 
+def test_connected_devices_menu_is_visible_after_admin_login(client):
+    _login_admin(client)
+
+    page = client.get('/admin')
+    html = page.get_data(as_text=True)
+
+    assert page.status_code == 200
+    assert 'data-bs-target="#nav-userdata" aria-expanded="true"' in html
+    assert 'class="collapse nav-group-content show" id="nav-userdata"' in html
+    assert 'href="/connected_devices"' in html
+
+
 def test_connected_devices_lists_filters_and_sorts_running_tests(client, app):
     owner_code, _token = register_and_login(client)
     other_code, _other_token = register_and_login(client)
@@ -111,4 +123,3 @@ def test_connected_devices_lists_filters_and_sorts_running_tests(client, app):
     rows = sorted_response.get_json()['data']
     relevant = [row for row in rows if row['userCode'] in (owner_code, other_code)]
     assert [row['userCode'] for row in relevant] == [owner_code, other_code]
-
