@@ -233,6 +233,7 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
       lastDate: DateTime(2101),
     );
 
+    if (!mounted) return;
     if (picked != null) {
       final selectedDateTime = DateTime(
         picked.year,
@@ -259,6 +260,13 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
 
   Future<void> queryData({bool isRefresh = true}) async {
     final userCode = context.read<UserProvider>().userCode;
+    // 在第一个 await 前保存查询条件。页面销毁时 TextEditingController 也会
+    // 被 dispose，异步任务恢复后不应再读取它们。
+    final queryStartTime = startTime;
+    final queryEndTime = endTime;
+    final searchText = searchController.text.trim();
+    final searchKeyword = searchText.isEmpty ? null : searchText;
+    final queryPage = currentPage;
 
     if (isRefresh) {
       setState(() {
@@ -274,27 +282,26 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
 
     try {
       if (isRefresh) {
-        totalCount = await getRecordsCount(
+        final count = await getRecordsCount(
           userCode: userCode,
-          startTime: startTime,
-          endTime: endTime,
-          searchKeyword: searchController.text.trim().isEmpty
-              ? null
-              : searchController.text.trim(),
+          startTime: queryStartTime,
+          endTime: queryEndTime,
+          searchKeyword: searchKeyword,
         );
+        if (!mounted) return;
+        totalCount = count;
       }
 
       final results = await queryRecordsPaginated(
         userCode: userCode,
-        startTime: startTime,
-        endTime: endTime,
-        searchKeyword: searchController.text.trim().isEmpty
-            ? null
-            : searchController.text.trim(),
-        page: currentPage,
+        startTime: queryStartTime,
+        endTime: queryEndTime,
+        searchKeyword: searchKeyword,
+        page: queryPage,
         pageSize: pageSize,
       );
 
+      if (!mounted) return;
       setState(() {
         if (isRefresh) {
           dataList = results;
@@ -322,10 +329,12 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
         );
       }
     } finally {
-      setState(() {
-        isLoading = false;
-        isLoadingMore = false;
-      });
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+          isLoadingMore = false;
+        });
+      }
     }
   }
 

@@ -190,7 +190,7 @@ class _DataCollectionDetailPageState extends State<DataCollectionDetailPage> {
                           if (confirmed != true) return;
 
                           final ok = await widget.onPacketDelete(packet.uid);
-                          if (ok) {
+                          if (ok && mounted) {
                             //删除成功，触发重绘
                             setState(() {});
                           }

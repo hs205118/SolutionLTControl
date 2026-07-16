@@ -620,15 +620,16 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
                   ),
                 ],
               ),
-              Chip(
-                label: Text(
-                  lang
-                      .translate('data_collection.sub_data_count_with_unit')
-                      .replaceFirst('{count}', '${item.subDataCount}'),
-                  style: const TextStyle(fontSize: 11),
+              if (item.subDataCount > 0)
+                Chip(
+                  label: Text(
+                    lang
+                        .translate('data_collection.sub_data_count_with_unit')
+                        .replaceFirst('{count}', '${item.subDataCount}'),
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  visualDensity: VisualDensity.compact,
                 ),
-                visualDensity: VisualDensity.compact,
-              ),
             ],
           ),
         ),

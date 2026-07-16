@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:excel/excel.dart';
@@ -54,6 +55,100 @@ void main() {
     expect(find.text('编辑报告'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('报告查询完成前页面销毁不会在 dispose 后 setState', (tester) async {
+    final recordsCompleter = Completer<List<String>>();
+    final userProvider = UserProvider(purgeUserData: (_) async {});
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<UserProvider>.value(
+        value: userProvider,
+        child: MaterialApp(
+          home: _DelayedQueryHarness(recordsCompleter: recordsCompleter),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+    recordsCompleter.complete(const []);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+  });
+}
+
+class _DelayedQueryHarness extends BaseDataQueryWidget<String> {
+  final Completer<List<String>> recordsCompleter;
+
+  const _DelayedQueryHarness({required this.recordsCompleter});
+
+  @override
+  State<_DelayedQueryHarness> createState() => _DelayedQueryHarnessState();
+}
+
+class _DelayedQueryHarnessState
+    extends BaseDataQueryState<String, _DelayedQueryHarness> {
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+
+  @override
+  Future<int> getRecordsCount({
+    String? userCode,
+    DateTime? startTime,
+    DateTime? endTime,
+    String? searchKeyword,
+  }) async =>
+      0;
+
+  @override
+  Future<List<String>> queryRecordsPaginated({
+    String? userCode,
+    DateTime? startTime,
+    DateTime? endTime,
+    String? searchKeyword,
+    required int page,
+    required int pageSize,
+  }) =>
+      widget.recordsCompleter.future;
+
+  @override
+  Future<void> deleteRecords(List<String> uids) async {}
+
+  @override
+  Future<void> deletePacket(String packetUid) async {}
+
+  @override
+  String getItemUid(String item) => item;
+
+  @override
+  String getExcelFileName() => 'test';
+
+  @override
+  String getExcelSheetName() => 'test';
+
+  @override
+  List<CellValue> getExcelHeaders() => const [];
+
+  @override
+  List<List<CellValue>> getExcelRowsForItem(
+    String item,
+    DownloadConfigProvider downloadConfigProvider,
+  ) =>
+      const [];
+
+  @override
+  Widget buildListItem(BuildContext context, String item, bool isSelected) =>
+      const SizedBox.shrink();
+
+  @override
+  String getRecordTypeText() => 'test';
+
+  @override
+  void navigateToDetailPage(
+    DownloadConfigProvider downloadConfigProvider,
+    String item,
+  ) {}
 }
 
 class _ReportNameHarness extends BaseDataQueryWidget<String> {
