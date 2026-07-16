@@ -56,6 +56,12 @@ class Config:
     MEASUREMENT_WRITE_CLAIM_IDLE_MS = int(
         os.getenv('MEASUREMENT_WRITE_CLAIM_IDLE_MS', '60000')
     )
+    MEASUREMENT_WRITE_READ_BATCH_SIZE = int(
+        os.getenv('MEASUREMENT_WRITE_READ_BATCH_SIZE', '32')
+    )
+    MEASUREMENT_WRITE_WORKER_THREADS = int(
+        os.getenv('MEASUREMENT_WRITE_WORKER_THREADS', '16')
+    )
     DISTRIBUTED_COORDINATION_REQUIRED = os.getenv(
         'DISTRIBUTED_COORDINATION_REQUIRED', 'false'
     ).lower() == 'true'
@@ -128,6 +134,15 @@ class Config:
     PAYMENT_NOTIFY_FAIL_WINDOW_SECONDS = int(os.getenv('PAYMENT_NOTIFY_FAIL_WINDOW_SECONDS', '300'))
     PAYMENT_NOTIFY_BLOCK_SECONDS = int(os.getenv('PAYMENT_NOTIFY_BLOCK_SECONDS', '900'))
     RELAY_ACTIVATION_CACHE_TTL_SECONDS = int(os.getenv('RELAY_ACTIVATION_CACHE_TTL_SECONDS', '60'))
+    RELAY_ACTIVATION_CACHE_JITTER_PERCENT = int(
+        os.getenv('RELAY_ACTIVATION_CACHE_JITTER_PERCENT', '10')
+    )
+    DEVICE_BINDING_CACHE_TTL_SECONDS = int(
+        os.getenv('DEVICE_BINDING_CACHE_TTL_SECONDS', '60')
+    )
+    AUTH_RATE_LIMIT_REDIS_FAILURE_MODE = os.getenv(
+        'AUTH_RATE_LIMIT_REDIS_FAILURE_MODE', 'block'
+    ).strip().lower()
     RELAY_MAX_CONNECTIONS = int(os.getenv('RELAY_MAX_CONNECTIONS', '200'))
 
     # 默认管理员账号。数据库初始化时会幂等创建，不会覆盖已存在账号。
@@ -217,6 +232,10 @@ class Config:
             )
         if cls.PROCESS_ROLE not in ('web', 'sse', 'writer', 'tcp'):
             raise RuntimeError('PROCESS_ROLE must be web, sse, writer, or tcp')
+        if cls.AUTH_RATE_LIMIT_REDIS_FAILURE_MODE not in ('block', 'local'):
+            raise RuntimeError(
+                'AUTH_RATE_LIMIT_REDIS_FAILURE_MODE must be block or local'
+            )
         if os.getenv('FLASK_ENV', 'production').lower() == 'production':
             weak = []
             if cls.ADMIN_PASSWORD == 'admin123':

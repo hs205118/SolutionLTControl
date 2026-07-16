@@ -7,6 +7,8 @@ import socket
 import threading
 import time
 import uuid
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Callable
 
@@ -158,13 +160,16 @@ class DistributedWriteQueue:
             'payload': payload,
             'submitted_at_ms': int(time.time() * 1000),
         }
-        serialized = json.dumps(envelope, ensure_ascii=False, separators=(',', ':'))
-        queued_bytes = len(serialized.encode('utf-8'))
-        envelope['queued_bytes'] = queued_bytes
-        serialized = json.dumps(envelope, ensure_ascii=False, separators=(',', ':'))
-        queued_bytes = len(serialized.encode('utf-8'))
-        envelope['queued_bytes'] = queued_bytes
-        serialized = json.dumps(envelope, ensure_ascii=False, separators=(',', ':'))
+        # queued_bytes includes its own JSON field. Iterate to the (normally
+        # two-pass) fixed point so the byte budget matches the actual payload.
+        queued_bytes = 0
+        while True:
+            envelope['queued_bytes'] = queued_bytes
+            serialized = json.dumps(envelope, ensure_ascii=False, separators=(',', ':'))
+            actual_bytes = len(serialized.encode('utf-8'))
+            if actual_bytes == queued_bytes:
+                break
+            queued_bytes = actual_bytes
         try:
             queued = self.client.eval(
                 self._enqueue_script,
@@ -233,25 +238,45 @@ class PartitionedWriteWorker:
             self.claim_idle_ms = max(
                 5000, int(app.config['MEASUREMENT_WRITE_CLAIM_IDLE_MS'])
             )
+            self.read_batch_size = max(
+                1, int(app.config.get('MEASUREMENT_WRITE_READ_BATCH_SIZE', 32))
+            )
+            self.worker_threads = max(
+                1, int(app.config.get('MEASUREMENT_WRITE_WORKER_THREADS', 16))
+            )
         self.consumer_prefix = (
             f'{socket.gethostname()}-{os.getpid()}-{uuid.uuid4().hex[:8]}'
         )
         self.stop_event = threading.Event()
+        self._executor: ThreadPoolExecutor | None = None
+        self._schedule_lock = threading.Lock()
+        self._schedule_idle = threading.Condition(self._schedule_lock)
+        self._session_queues: dict[int, deque[tuple]] = {}
+        self._active_sessions: set[int] = set()
+        self._inflight_count = 0
+        self._inflight_slots = threading.BoundedSemaphore(self.worker_threads * 2)
 
     def run(self) -> None:
-        threads = [
-            threading.Thread(
-                target=self._run_partition,
-                args=(partition,),
-                name=f'measurement-writer-{partition}',
-                daemon=False,
-            )
-            for partition in self.partition_ids
-        ]
-        for thread in threads:
-            thread.start()
-        for thread in threads:
-            thread.join()
+        with ThreadPoolExecutor(
+            max_workers=self.worker_threads,
+            thread_name_prefix='measurement-job',
+        ) as executor:
+            self._executor = executor
+            threads = [
+                threading.Thread(
+                    target=self._run_partition,
+                    args=(partition,),
+                    name=f'measurement-writer-{partition}',
+                    daemon=False,
+                )
+                for partition in self.partition_ids
+            ]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+            self._wait_for_inflight()
+            self._executor = None
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -289,12 +314,12 @@ class PartitionedWriteWorker:
                         self.group_name,
                         consumer,
                         {stream: '>'},
-                        count=1,
+                        count=self.read_batch_size,
                         block=1000,
                     )
                     for _stream, messages in rows:
                         for message_id, fields in messages:
-                            self._process(stream, consumer, partition, message_id, fields)
+                            self._dispatch(stream, consumer, partition, message_id, fields)
             except redis.RedisError:
                 self.app.logger.exception(
                     'Measurement writer Redis failure partition=%s', partition
@@ -367,9 +392,66 @@ class PartitionedWriteWorker:
                 return
             start_id, messages = claimed[0], claimed[1]
             for message_id, fields in messages:
-                self._process(stream, consumer, partition, message_id, fields)
+                self._dispatch(stream, consumer, partition, message_id, fields)
             if start_id == '0-0' or not messages:
                 return
+
+    def _dispatch(
+        self,
+        stream: str,
+        consumer: str,
+        partition: int,
+        message_id: str,
+        fields: dict,
+    ) -> None:
+        """Run different sessions concurrently while chaining one session in order."""
+        try:
+            session_id = int(json.loads(fields['job'])['session_id'])
+        except Exception:
+            # Malformed jobs still need the normal error reply/ACK path. Give
+            # each one an independent scheduling key so it cannot block a session.
+            session_id = -int(str(message_id).split('-', 1)[0])
+        self._inflight_slots.acquire()
+        executor = self._executor
+        if executor is None:
+            self._inflight_slots.release()
+            self._process(stream, consumer, partition, message_id, fields)
+            return
+        with self._schedule_lock:
+            job_args = (stream, consumer, partition, message_id, fields)
+            self._inflight_count += 1
+            if session_id in self._active_sessions:
+                self._session_queues.setdefault(session_id, deque()).append(job_args)
+                return
+            self._active_sessions.add(session_id)
+        executor.submit(self._run_scheduled, session_id, job_args)
+
+    def _run_scheduled(self, session_id: int, job_args: tuple) -> None:
+        try:
+            self._process(*job_args)
+        finally:
+            next_args = None
+            with self._schedule_lock:
+                queued = self._session_queues.get(session_id)
+                if queued:
+                    next_args = queued.popleft()
+                    if not queued:
+                        self._session_queues.pop(session_id, None)
+                else:
+                    self._active_sessions.discard(session_id)
+                self._inflight_count -= 1
+                if self._inflight_count == 0:
+                    self._schedule_idle.notify_all()
+            self._inflight_slots.release()
+            if next_args is not None:
+                executor = self._executor
+                if executor is not None:
+                    executor.submit(self._run_scheduled, session_id, next_args)
+
+    def _wait_for_inflight(self) -> None:
+        with self._schedule_idle:
+            while self._inflight_count:
+                self._schedule_idle.wait(timeout=1.0)
 
     def _process(
         self,

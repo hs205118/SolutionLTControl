@@ -51,10 +51,10 @@ venv_win\Scripts\python -m pytest tests/test_e2e_flow.py -v
 
 # 或手动
 venv_win\Scripts\activate
-python run.py
+python run_dev.py
 ```
 
-服务器启动后访问：http://127.0.0.1:5000
+服务器启动后访问：http://127.0.0.1:6688
 
 ---
 

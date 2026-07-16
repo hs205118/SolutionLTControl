@@ -8,6 +8,7 @@ from models.device import Device, DeviceBinding
 from models.user import User
 from dashboard.live_cache import upsert_live_session
 from dashboard.realtime import notify_dashboard_users
+from device_binding_cache import get_device_binding_user_ids
 from dashboard.measurement_session import get_running_session
 from i18n import device_message
 from membership.service import get_device_membership
@@ -216,9 +217,7 @@ class RelayIngestService:
             session_management_cache.record_outcome(active_session.id, abnormal=1)
 
         # 热缓存仅用于实时页面，正式原始数据已在上方提交到会话 SQLite。
-        affected_user_ids = [
-            b.user_id for b in DeviceBinding.query.filter_by(device_id=device.id, is_deleted=False).all()
-        ]
+        affected_user_ids = get_device_binding_user_ids(device.id)
         notify_dashboard_users(affected_user_ids)
         return True, 'cached', None
 

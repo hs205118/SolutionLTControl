@@ -14,6 +14,7 @@ from storage.distributed_write_queue import (
     WriteJob,
     WriteQueueFull,
 )
+from security_rate_limit import FailureLimiter
 from storage.sqlite_session_store import SessionDataStore
 import upload_rate_limit
 from dashboard.realtime import get_user_revision, notify_dashboard_users
@@ -119,6 +120,86 @@ def test_partitioned_writer_preserves_durable_reply_and_order(redis_url, tmp_pat
         thread.join(timeout=3)
 
 
+def test_same_partition_different_sessions_are_processed_in_parallel(redis_url, tmp_path):
+    writer_app = _app(redis_url, tmp_path / 'reports', 'writer')
+    ingress_app = _app(redis_url, tmp_path / 'reports', 'web')
+    writer_app.config.update(
+        MEASUREMENT_WRITE_READ_BATCH_SIZE=8,
+        MEASUREMENT_WRITE_WORKER_THREADS=2,
+    )
+    with ingress_app.app_context():
+        probe = DistributedWriteQueue()
+        first_session = 1
+        partition = probe._partition(first_session)
+        second_session = next(
+            value for value in range(2, 1000) if probe._partition(value) == partition
+        )
+
+    entered = threading.Barrier(2)
+
+    def handle(job: WriteJob):
+        entered.wait(timeout=1)
+        time.sleep(0.1)
+        return {'session_id': job.session_id}
+
+    worker = PartitionedWriteWorker(writer_app, handle)
+    worker_thread = threading.Thread(target=worker.run, daemon=True)
+    worker_thread.start()
+    results = []
+
+    def submit(session_id: int):
+        with ingress_app.app_context():
+            results.append(
+                DistributedWriteQueue().submit('append', session_id, {'batch': {}})
+            )
+
+    submitters = [
+        threading.Thread(target=submit, args=(session_id,))
+        for session_id in (first_session, second_session)
+    ]
+    try:
+        for thread in submitters:
+            thread.start()
+        for thread in submitters:
+            thread.join(timeout=3)
+        assert sorted(result['session_id'] for result in results) == sorted(
+            [first_session, second_session]
+        )
+    finally:
+        worker.stop()
+        worker_thread.join(timeout=3)
+
+
+def test_auth_failure_limiter_is_shared_between_app_instances(redis_url, tmp_path):
+    first_app = _app(redis_url, tmp_path / 'reports', 'web')
+    second_app = _app(redis_url, tmp_path / 'reports', 'web')
+    first = FailureLimiter(3, 60, 30, namespace='test-shared-auth')
+    second = FailureLimiter(3, 60, 30, namespace='test-shared-auth')
+    key = ('login', 'same-user', '127.0.0.1')
+
+    with first_app.app_context():
+        first.clear(key)
+        first.record_failure(key)
+    with second_app.app_context():
+        second.record_failure(key)
+    with first_app.app_context():
+        first.record_failure(key)
+    with second_app.app_context():
+        assert 0 < second.retry_after(key) <= 30
+
+
+def test_auth_failure_limiter_fails_closed_when_redis_is_required():
+    app = Flask(__name__)
+    app.config.update(
+        REDIS_URL='',
+        DISTRIBUTED_COORDINATION_REQUIRED=True,
+        AUTH_RATE_LIMIT_REDIS_FAILURE_MODE='block',
+    )
+    limiter = FailureLimiter(3, 60, 30, namespace='test-fail-closed')
+    with app.app_context():
+        assert limiter.retry_after(('login', 'same-user')) == 30
+
+
 def test_queue_applies_backpressure_before_adding_more_work(redis_url, tmp_path):
     app = _app(redis_url, tmp_path / 'reports', 'web')
     app.config['MEASUREMENT_WRITE_MAX_PENDING'] = 100
@@ -141,17 +222,23 @@ def test_rate_limit_and_replay_state_are_shared_through_redis(
     monkeypatch.setattr(upload_rate_limit, '_fetch_limit_ms_from_db', lambda _user_id: 1000)
     upload_rate_limit.clear_config_cache()
 
-    with first_app.app_context():
-        assert upload_rate_limit.check_device_limit('shared-device', 9) == (True, 0)
-        assert _is_replay('shared-device', 'shared-signature') is False
-        before_revision = get_user_revision(9)
-        notify_dashboard_users([9])
-    with second_app.app_context():
-        allowed, retry_ms = upload_rate_limit.check_device_limit('shared-device', 9)
-        assert allowed is False
-        assert 0 < retry_ms <= 1000
-        assert _is_replay('shared-device', 'shared-signature') is True
-        assert get_user_revision(9) == before_revision + 1
+    try:
+        with first_app.app_context():
+            assert upload_rate_limit.check_device_limit('shared-device', 9) == (True, 0)
+            assert _is_replay('shared-device', 'shared-signature') is False
+            before_revision = get_user_revision(9)
+            notify_dashboard_users([9])
+        with second_app.app_context():
+            allowed, retry_ms = upload_rate_limit.check_device_limit('shared-device', 9)
+            assert allowed is False
+            assert 0 < retry_ms <= 1000
+            assert _is_replay('shared-device', 'shared-signature') is True
+            assert get_user_revision(9) == before_revision + 1
+    finally:
+        # The DB fetch is monkeypatched only for this test; do not leave its
+        # synthetic 1000 ms value in the process-wide config cache.
+        with first_app.app_context():
+            upload_rate_limit.clear_config_cache()
 
 
 def _batch(batch_id: str, value: int) -> dict:

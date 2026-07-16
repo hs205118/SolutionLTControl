@@ -21,6 +21,7 @@ TCP 中转设备接入服务（TCP Relay Ingest Server）
 from __future__ import annotations
 
 import logging
+import random
 import select
 import socket
 import struct
@@ -37,6 +38,7 @@ from models.user import User
 from dashboard.live_cache import upsert_live_session
 from dashboard.realtime import notify_dashboard_users
 from dashboard.measurement_session import get_running_session
+from device_binding_cache import get_device_binding_user_ids
 from gateway_ingest.parser import parse_measurement
 from membership.service import get_device_membership
 from storage.measurement_records import append_measurement_packets
@@ -66,6 +68,7 @@ class TcpConnState:
     device_id_cache: Optional[int] = None  # 缓存已查询到的 device_id
     activation_cached: Optional[bool] = None  # 缓存激活状态（True=已激活）
     activation_checked_at: float = 0.0
+    activation_cache_ttl: float = 0.0
     created_at: float = 0.0
 
     def __post_init__(self):
@@ -195,7 +198,7 @@ def _process_valid_packet(packet: ParsedTcpPacket, state: TcpConnState) -> tuple
     if (
         state.device_id_cache is not None
         and state.activation_cached
-        and time.monotonic() - state.activation_checked_at < cache_ttl
+        and time.monotonic() - state.activation_checked_at < state.activation_cache_ttl
     ):
         # 已缓存成功，直接使用
         device_id = state.device_id_cache
@@ -247,6 +250,11 @@ def _process_valid_packet(packet: ParsedTcpPacket, state: TcpConnState) -> tuple
     # ── 激活状态缓存 ──
     state.activation_cached = True
     state.activation_checked_at = time.monotonic()
+    jitter_percent = max(
+        0, min(100, int(current_app.config.get('RELAY_ACTIVATION_CACHE_JITTER_PERCENT', 10)))
+    )
+    jitter = cache_ttl * jitter_percent / 100.0
+    state.activation_cache_ttl = max(0.0, cache_ttl + random.uniform(-jitter, jitter))
 
     # ── 写入测量数据 ──
     response = _write_measurement(device_id, imei, packet)
@@ -351,9 +359,7 @@ def _write_measurement(device_id: int, imei: str, packet: ParsedTcpPacket) -> Op
         )
 
         # 通知看板用户
-        affected_user_ids = [
-            b.user_id for b in DeviceBinding.query.filter_by(device_id=device_id, is_deleted=False).all()
-        ]
+        affected_user_ids = get_device_binding_user_ids(device_id)
         notify_dashboard_users(affected_user_ids)
 
         return None  # SQLite 已提交成功，不返回任何数据
@@ -462,10 +468,10 @@ def handle_client_connection(conn: socket.socket, addr: tuple, app):
             conn.close()
         except Exception:
             pass
-        tcp_server_state['active_connections'] -= 1
+        active_connections = _change_active_connections(-1)
         log.info(
             f'TCP relay connection closed: {addr}, duration={time.time() - state.created_at:.1f}s, '
-            f'active={tcp_server_state["active_connections"]}'
+            f'active={active_connections}'
         )
 
 
@@ -479,6 +485,15 @@ tcp_server_state: dict = {
     'start_time': None,
     'connection_slots': None,
 }
+_active_connections_lock = threading.Lock()
+
+
+def _change_active_connections(delta: int) -> int:
+    with _active_connections_lock:
+        tcp_server_state['active_connections'] = max(
+            0, int(tcp_server_state['active_connections']) + int(delta)
+        )
+        return tcp_server_state['active_connections']
 
 
 def start_tcp_relay_server(app, host: str = '0.0.0.0', port: int = 5001):
@@ -541,7 +556,7 @@ def start_tcp_relay_server(app, host: str = '0.0.0.0', port: int = 5001):
                     pass
                 continue
 
-            tcp_server_state['active_connections'] += 1
+            _change_active_connections(1)
             client_thread = threading.Thread(
                 target=_run_client,
                 args=(conn, addr),

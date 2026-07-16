@@ -6,8 +6,10 @@ import uuid
 
 from extensions import db
 from gateway_ingest import tcp_server
-from models.device import Device
+from device_binding_cache import get_device_binding_user_ids
+from models.device import Device, DeviceBinding
 from models.measurement import MonitorMeasurementSession
+from models.user import User
 from storage.sqlite_session_store import get_session_data_store
 from storage.session_management_cache import session_management_cache
 from tests.conftest import activate_device, register_and_login
@@ -103,6 +105,33 @@ def test_tcp_registered_but_unbound_imei_returns_not_activated(app):
         db.session.commit()
 
     assert _exchange(app, _packet(imei)) == bytes.fromhex('aa02')
+
+
+def test_binding_user_cache_is_invalidated_after_binding_commit(client, app):
+    first_login, _ = register_and_login(client)
+    second_login, _ = register_and_login(client)
+    with app.app_context():
+        first_user = User.query.filter_by(login_name=first_login, is_deleted=False).first()
+        second_user = User.query.filter_by(login_name=second_login, is_deleted=False).first()
+        device = Device(
+            source_type='relay',
+            business_device_id=f'cache-test-{uuid.uuid4().hex}',
+            hardware_id=f'cache-{uuid.uuid4().hex}',
+            name='Binding cache test device',
+            is_manual_created=False,
+            is_active=True,
+        )
+        db.session.add(device)
+        db.session.flush()
+        db.session.add(DeviceBinding(user_id=first_user.id, device_id=device.id, is_owner=True))
+        db.session.commit()
+
+        assert get_device_binding_user_ids(device.id) == [first_user.id]
+        db.session.add(DeviceBinding(user_id=second_user.id, device_id=device.id, is_owner=False))
+        db.session.commit()
+        assert sorted(get_device_binding_user_ids(device.id)) == sorted(
+            [first_user.id, second_user.id]
+        )
 
 
 def test_tcp_activated_device_without_running_session_returns_not_measuring(client, app):
