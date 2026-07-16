@@ -9,6 +9,7 @@ import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/presentation/common/login_page.dart';
 import 'package:solutionltcontrol/presentation/common/user_utils.dart';
+import 'package:solutionltcontrol/presentation/common/widgets/text_editing_controller_host.dart';
 
 /// 账号与安全页面
 /// 提供删除账号（注销账号）功能，满足 Apple App Store 审核要求。
@@ -23,88 +24,88 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
   bool _isDeleting = false;
 
   Future<String?> _confirmDeleteAccount(DownloadLanguageProvider lang) async {
-    final controller = TextEditingController();
-    var hasPassword = false;
-
-    final result = await showDialog<String>(
+    return showDialog<String>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(lang.translate('account_security.delete_confirm_title')),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              RichText(
-                text: TextSpan(
-                  style: Theme.of(context).textTheme.bodyMedium,
-                  children: [
-                    TextSpan(
-                      text: lang.translate(
-                        'account_security.delete_confirm_content',
+      builder: (dialogContext) => TextEditingControllerHost(
+        builder: (context, controller) {
+          var hasPassword = false;
+          return StatefulBuilder(
+            builder: (context, setDialogState) => AlertDialog(
+              title:
+                  Text(lang.translate('account_security.delete_confirm_title')),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  RichText(
+                    text: TextSpan(
+                      style: Theme.of(context).textTheme.bodyMedium,
+                      children: [
+                        TextSpan(
+                          text: lang.translate(
+                            'account_security.delete_confirm_content',
+                          ),
+                        ),
+                        TextSpan(
+                          text: lang.translate(
+                            'account_security.delete_confirm_irreversible',
+                          ),
+                          style: const TextStyle(
+                            color: Colors.red,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    lang.translate(
+                      'account_security.delete_confirm_password_prompt',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: controller,
+                    autofocus: true,
+                    obscureText: true,
+                    keyboardType: TextInputType.visiblePassword,
+                    decoration: InputDecoration(
+                      labelText: lang.translate(
+                        'account_security.delete_confirm_password_label',
+                      ),
+                      hintText: lang.translate(
+                        'account_security.delete_confirm_password_hint',
                       ),
                     ),
-                    TextSpan(
-                      text: lang.translate(
-                        'account_security.delete_confirm_irreversible',
-                      ),
-                      style: const TextStyle(
-                        color: Colors.red,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                lang.translate(
-                  'account_security.delete_confirm_password_prompt',
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                obscureText: true,
-                keyboardType: TextInputType.visiblePassword,
-                decoration: InputDecoration(
-                  labelText: lang.translate(
-                    'account_security.delete_confirm_password_label',
+                    onChanged: (value) {
+                      setDialogState(() {
+                        hasPassword = value.trim().isNotEmpty;
+                      });
+                    },
                   ),
-                  hintText: lang.translate(
-                    'account_security.delete_confirm_password_hint',
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: Text(lang.translate('common.cancel')),
+                ),
+                ElevatedButton(
+                  onPressed: hasPassword
+                      ? () => Navigator.of(dialogContext).pop(controller.text)
+                      : null,
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                  child: Text(
+                    lang.translate('account_security.delete_confirm_btn'),
                   ),
                 ),
-                onChanged: (value) {
-                  setDialogState(() {
-                    hasPassword = value.trim().isNotEmpty;
-                  });
-                },
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(lang.translate('common.cancel')),
+              ],
             ),
-            ElevatedButton(
-              onPressed: hasPassword
-                  ? () => Navigator.of(dialogContext).pop(controller.text)
-                  : null,
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-              child: Text(
-                lang.translate('account_security.delete_confirm_btn'),
-              ),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
-
-    controller.dispose();
-    return result;
   }
 
   /// 发起删除账号流程：

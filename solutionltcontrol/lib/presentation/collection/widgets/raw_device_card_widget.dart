@@ -6,6 +6,7 @@ import 'package:solutionltcontrol/data/entity/raw_data_collection_record_entity.
 import 'package:solutionltcontrol/data/models/device_type.dart';
 import 'package:solutionltcontrol/presentation/collection/pages/raw_data_fullscreen_page.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/collection_shared_widgets.dart';
+import 'package:solutionltcontrol/presentation/common/widgets/text_editing_controller_host.dart';
 import 'package:solutionltcontrol/presentation/monitor_board/widgets/monitor_board_data_card.dart';
 import 'package:solutionltcontrol/presentation/report/widgets/raw_data_record_detail_page.dart';
 import 'package:solutionltcontrol/presentation/report/widgets/raw_data_report_widget.dart';
@@ -143,44 +144,49 @@ class RawDeviceCardWidget extends StatelessWidget {
 
   Future<bool> _promptSetDeviceName(BuildContext context) async {
     final lang = context.read<DownloadLanguageProvider>();
-    final controller = TextEditingController(text: entry.name);
     final name = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(lang.translate('mb.local.set_device_name')),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(
-                controller: controller,
-                autofocus: true,
-                decoration: InputDecoration(
-                  labelText: lang.translate('mb.local.device_name'),
+      builder: (context) => TextEditingControllerHost(
+        initialText: entry.name,
+        builder: (context, controller) => AlertDialog(
+          title: Text(lang.translate('mb.local.set_device_name')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    labelText: lang.translate('mb.local.device_name'),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              SelectableText(
-                _formatConnectionIdentity(entry.manager, entry.deviceId, lang),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+                const SizedBox(height: 8),
+                SelectableText(
+                  _formatConnectionIdentity(
+                    entry.manager,
+                    entry.deviceId,
+                    lang,
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(lang.translate('common.cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              child: Text(lang.translate('common.confirm')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(lang.translate('common.cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: Text(lang.translate('common.confirm')),
-          ),
-        ],
       ),
     );
-    controller.dispose();
     if (!context.mounted) return false;
     if (name == null) return false;
     if (name.trim().isEmpty) {
@@ -193,42 +199,49 @@ class RawDeviceCardWidget extends StatelessWidget {
 
   Future<void> _finishReceiving(BuildContext context) async {
     final lang = context.read<DownloadLanguageProvider>();
-    final controller = TextEditingController(
-      text: '${entry.name}-${_formatDateTime(DateTime.now())}',
-    );
-    final action = await showDialog<String>(
+    final result = await showDialog<_FinishReceivingDialogResult>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: Text(lang.translate('measurement.save_report')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: lang.translate('measurement.report_name'),
+      builder: (context) => TextEditingControllerHost(
+        initialText: '${entry.name}-${_formatDateTime(DateTime.now())}',
+        builder: (context, controller) => AlertDialog(
+          title: Text(lang.translate('measurement.save_report')),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: lang.translate('measurement.report_name'),
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(
+                context,
+                const _FinishReceivingDialogResult.discard(),
+              ),
+              child: Text(lang.translate('measurement.discard')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(
+                context,
+                const _FinishReceivingDialogResult.cancel(),
+              ),
+              child: Text(lang.translate('measurement.handle_later')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                context,
+                _FinishReceivingDialogResult.save(controller.text),
+              ),
+              child: Text(lang.translate('common.save')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'discard'),
-            child: Text(lang.translate('measurement.discard')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'cancel'),
-            child: Text(lang.translate('measurement.handle_later')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, 'save'),
-            child: Text(lang.translate('common.save')),
-          ),
-        ],
       ),
     );
-    final reportName = controller.text.trim();
-    controller.dispose();
     if (!context.mounted) return;
 
-    if (action == 'discard') {
+    if (result?.action == _FinishReceivingDialogAction.discard) {
       final confirm = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -252,7 +265,8 @@ class RawDeviceCardWidget extends StatelessWidget {
       }
       return;
     }
-    if (action != 'save') return;
+    if (result?.action != _FinishReceivingDialogAction.save) return;
+    final reportName = result!.reportName.trim();
     if (reportName.isEmpty) {
       _snack(context, lang.translate('mb_server.enter_report_name'));
       await _finishReceiving(context);
@@ -278,31 +292,32 @@ class RawDeviceCardWidget extends StatelessWidget {
 
   Future<void> _editConfig(BuildContext context) async {
     final lang = context.read<DownloadLanguageProvider>();
-    final controller = TextEditingController(text: entry.name);
     final name = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(lang.translate('mb.local.edit_config')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: lang.translate('mb.local.device_name'),
+      builder: (context) => TextEditingControllerHost(
+        initialText: entry.name,
+        builder: (context, controller) => AlertDialog(
+          title: Text(lang.translate('mb.local.edit_config')),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: lang.translate('mb.local.device_name'),
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(lang.translate('common.cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              child: Text(lang.translate('common.confirm')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(lang.translate('common.cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: Text(lang.translate('common.confirm')),
-          ),
-        ],
       ),
     );
-    controller.dispose();
     if (name == null) return;
     await viewModel.renameDevice(entry, name);
   }
@@ -346,6 +361,24 @@ class RawDeviceCardWidget extends StatelessWidget {
       await viewModel.deleteDeviceConfig(entry);
     }
   }
+}
+
+enum _FinishReceivingDialogAction { save, discard, cancel }
+
+class _FinishReceivingDialogResult {
+  final _FinishReceivingDialogAction action;
+  final String reportName;
+
+  const _FinishReceivingDialogResult.save(this.reportName)
+      : action = _FinishReceivingDialogAction.save;
+
+  const _FinishReceivingDialogResult.discard()
+      : action = _FinishReceivingDialogAction.discard,
+        reportName = '';
+
+  const _FinishReceivingDialogResult.cancel()
+      : action = _FinishReceivingDialogAction.cancel,
+        reportName = '';
 }
 
 String _formatBluetoothFooter({
