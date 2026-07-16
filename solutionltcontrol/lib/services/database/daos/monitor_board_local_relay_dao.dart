@@ -62,6 +62,46 @@ mixin MonitorBoardLocalRelayDaoMixin on DatabaseBase
     );
   }
 
+  Future<int> insertMonitorBoardLocalRelayPacketForRealtimeSync(
+    Map<String, dynamic> packet,
+  ) async {
+    final db = await database;
+    return await db.transaction((txn) async {
+      final inserted = await txn.insert(
+        'MonitorBoardLocalRelayPacket',
+        packet,
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+      final reportId = packet['reportId']?.toString().trim() ?? '';
+      final syncStatus = packet['syncStatus']?.toString() ?? '';
+      if (reportId.isNotEmpty && syncStatus == 'pending') {
+        // 修改时间：2026-07-16  修改原因：蓝牙被动断开后，活动报告可能已经完成
+        // 一轮同步并处于 synced；重连产生的新包虽然是 pending，但同步任务先按父报告
+        // 状态查询，父报告不重新入队就永远看不到这些新包。包落库与报告重新入队必须
+        // 放在同一事务，保证远程采集能够继续刷新且不会出现只有一半状态写入的窗口。
+        await txn.update(
+          'MonitorBoardLocalRelayReport',
+          {'syncStatus': 'pending', 'lastError': null},
+          where: 'id = ?',
+          whereArgs: [reportId],
+        );
+      }
+      return inserted;
+    });
+  }
+
+  Future<int> requeueMonitorBoardLocalRelayReportForRealtimeSync(
+    String reportId,
+  ) async {
+    final db = await database;
+    return await db.update(
+      'MonitorBoardLocalRelayReport',
+      {'syncStatus': 'pending', 'lastError': null},
+      where: 'id = ?',
+      whereArgs: [reportId],
+    );
+  }
+
   Future<List<Map<String, dynamic>>> getMonitorBoardLocalRelayPackets(
     String configId, {
     int limit = 500,

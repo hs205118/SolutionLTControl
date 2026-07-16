@@ -304,7 +304,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
           loggedInAtCapture && syncToServerAtCapture && globalSyncEnabled;
       final hasActiveReport = reportIdAtCapture?.isNotEmpty == true;
       await _database.upsertMonitorBoardLocalRelayConfig(config.toDbMap());
-      await _database.insertMonitorBoardLocalRelayPacket(
+      await _database.insertMonitorBoardLocalRelayPacketForRealtimeSync(
         packet.toDbMap(
           config.id,
           reportId: reportIdAtCapture,
@@ -313,6 +313,12 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
               : (hasActiveReport ? 'local' : 'draft_local'),
         ),
       );
+      if (shouldSyncAtCapture && hasActiveReport) {
+        // 修改时间：2026-07-16  修改原因：蓝牙重连后的第一批数据需要立即唤醒
+        // 远程实时同步，避免完全依赖 3 秒定时器；数据库方法已同时把活动报告重新
+        // 标记为 pending，因此这里触发后同步任务一定能发现刚落库的新包。
+        unawaited(_flushSync());
+      }
     } catch (e) {
       debugPrint('[MonitorBoardLocal] 持久化本地监听数据失败: $e');
     }
@@ -1335,7 +1341,6 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         config.lastValue = null;
         config.lastDataTime = null;
       }
-      await _ensureRealtimeReportForConfig(config);
       if (manager.recvStatus == CommDataRecvStatus.stopped) {
         await manager.resumeReceivingData();
       } else {
@@ -1346,7 +1351,12 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         config.localReceiving = true;
         config.measurementStatus = 'running';
       });
+      // 修改时间：2026-07-16  修改原因：先恢复本地会话的 running 状态，再把
+      // 当前报告重新写入实时同步队列。蓝牙被动断开后继续采集必须沿用原报告，
+      // 同时不能让远程采集停留在断开前最后一条数据。
+      await _ensureRealtimeReportForConfig(config);
       await _saveConfigs();
+      unawaited(_flushSync());
     } catch (e) {
       if (!mounted) return;
       final lang = context.read<DownloadLanguageProvider>();
@@ -1806,6 +1816,17 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
           widget.config.localReceiving = true;
           widget.config.measurementStatus = 'running';
         });
+      }
+      // 修改时间：2026-07-16  修改原因：详情页保留了独立的继续采集入口，
+      // 它也必须把重连后的原报告恢复成 pending，否则父页面同步轮询无法发现新包。
+      final reportId = widget.config.activeReportId;
+      if (widget.config.syncToServer && reportId?.isNotEmpty == true) {
+        await _database.requeueMonitorBoardLocalRelayReportForRealtimeSync(
+          reportId!,
+        );
+        await _database.upsertMonitorBoardLocalRelayConfig(
+          widget.config.toDbMap(),
+        );
       }
     } catch (e) {
       if (mounted) {
