@@ -15,6 +15,7 @@ import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:solutionltcontrol/core/utils/platform_utils.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/adaptive_device_grid.dart';
+import 'package:solutionltcontrol/presentation/common/widgets/text_editing_controller_host.dart';
 import 'package:solutionltcontrol/presentation/report/widgets/monitor_board_report_widget.dart';
 import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
 import 'package:solutionltcontrol/services/report/measurement_report_cache_service.dart';
@@ -163,6 +164,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
   }
 
   void _snack(String text) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
@@ -232,39 +234,47 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
 
   Future<void> _bindRelay() async {
     final lang = context.read<DownloadLanguageProvider>();
-    final nameCtrl = TextEditingController();
-    final hardwareCtrl = TextEditingController();
-    final ok = await showDialog<bool>(
+    final binding = await showDialog<({String name, String hardwareId})>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(lang.translate('mb_server.bind_device')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-                controller: nameCtrl,
-                decoration: InputDecoration(
-                    labelText: lang.translate('mb_server.device_name'))),
-            TextField(
-                controller: hardwareCtrl,
-                decoration: InputDecoration(
-                    labelText: lang.translate('mb_server.hardware_id'))),
-          ],
+      builder: (context) => TextEditingControllerHost(
+        builder: (context, nameController) => TextEditingControllerHost(
+          builder: (context, hardwareController) => AlertDialog(
+            title: Text(lang.translate('mb_server.bind_device')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                    controller: nameController,
+                    decoration: InputDecoration(
+                        labelText: lang.translate('mb_server.device_name'))),
+                TextField(
+                    controller: hardwareController,
+                    decoration: InputDecoration(
+                        labelText: lang.translate('mb_server.hardware_id'))),
+              ],
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(lang.translate('common.cancel'))),
+              FilledButton(
+                  onPressed: () => Navigator.pop(
+                        context,
+                        (
+                          name: nameController.text.trim(),
+                          hardwareId: hardwareController.text.trim(),
+                        ),
+                      ),
+                  child: Text(lang.translate('mb_server.bind'))),
+            ],
+          ),
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(lang.translate('common.cancel'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(lang.translate('mb_server.bind'))),
-        ],
       ),
     );
-    if (ok != true) return;
+    if (binding == null || !mounted) return;
     try {
-      await _api.bindRelay(
-          hardwareId: hardwareCtrl.text.trim(), name: nameCtrl.text.trim());
+      await _api.bindRelay(hardwareId: binding.hardwareId, name: binding.name);
+      if (!mounted) return;
       _snack(lang.translate('mb_server.bind_success_activate_hint'));
       await _reload();
     } catch (e) {
@@ -278,92 +288,94 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
     final lang = context.read<DownloadLanguageProvider>();
     final shareable = _devices.where((d) => d['IsOwner'] == true).toList();
     final selected = <int>{};
-    final loginCtrl = TextEditingController();
     String? validationError;
-    final ok = await showDialog<bool>(
+    final login = await showDialog<String>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(lang.translate('mb_server.share_device')),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                    controller: loginCtrl,
-                    onChanged: (_) => setDialogState(() {
-                          validationError = null;
-                        }),
-                    decoration: InputDecoration(
-                        labelText:
-                            lang.translate('mb_server.recipient_account'))),
-                const SizedBox(height: 8),
-                Flexible(
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: shareable.map((device) {
-                      final id = device['DeviceId'] as int;
-                      return CheckboxListTile(
-                        dense: true,
-                        value: selected.contains(id),
-                        onChanged: (value) => setDialogState(() {
-                          validationError = null;
-                          if (value == true) {
-                            selected.add(id);
-                          } else {
-                            selected.remove(id);
-                          }
-                        }),
-                        title: Text(device['Name']?.toString() ?? '-'),
-                        subtitle:
-                            Text(device['BusinessDeviceId']?.toString() ?? ''),
-                      );
-                    }).toList(),
-                  ),
-                ),
-                if (validationError != null) ...[
+      builder: (context) => TextEditingControllerHost(
+        builder: (context, loginController) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: Text(lang.translate('mb_server.share_device')),
+            content: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                      controller: loginController,
+                      onChanged: (_) => setDialogState(() {
+                            validationError = null;
+                          }),
+                      decoration: InputDecoration(
+                          labelText:
+                              lang.translate('mb_server.recipient_account'))),
                   const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      validationError!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: shareable.map((device) {
+                        final id = device['DeviceId'] as int;
+                        return CheckboxListTile(
+                          dense: true,
+                          value: selected.contains(id),
+                          onChanged: (value) => setDialogState(() {
+                            validationError = null;
+                            if (value == true) {
+                              selected.add(id);
+                            } else {
+                              selected.remove(id);
+                            }
+                          }),
+                          title: Text(device['Name']?.toString() ?? '-'),
+                          subtitle: Text(
+                              device['BusinessDeviceId']?.toString() ?? ''),
+                        );
+                      }).toList(),
                     ),
                   ),
+                  if (validationError != null) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        validationError!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(lang.translate('common.cancel'))),
+              FilledButton(
+                  onPressed: () {
+                    final error = loginController.text.trim().isEmpty
+                        ? lang.translate('mb_server.enter_recipient_account')
+                        : selected.isEmpty
+                            ? lang.translate('mb_server.select_share_device')
+                            : null;
+                    if (error != null) {
+                      setDialogState(() {
+                        validationError = error;
+                      });
+                      return;
+                    }
+                    Navigator.pop(context, loginController.text.trim());
+                  },
+                  child: Text(lang.translate('mb_server.send_invitation'))),
+            ],
           ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(lang.translate('common.cancel'))),
-            FilledButton(
-                onPressed: () {
-                  final error = loginCtrl.text.trim().isEmpty
-                      ? lang.translate('mb_server.enter_recipient_account')
-                      : selected.isEmpty
-                          ? lang.translate('mb_server.select_share_device')
-                          : null;
-                  if (error != null) {
-                    setDialogState(() {
-                      validationError = error;
-                    });
-                    return;
-                  }
-                  Navigator.pop(context, true);
-                },
-                child: Text(lang.translate('mb_server.send_invitation'))),
-          ],
         ),
       ),
     );
-    if (ok != true) return;
+    if (login == null || !mounted) return;
     try {
-      final msg = await _api.share(selected.toList(), loginCtrl.text.trim());
+      final msg = await _api.share(selected.toList(), login);
+      if (!mounted) return;
       _snack(msg);
     } catch (e) {
       _snack(lang
@@ -450,33 +462,35 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
     final activation =
         (device['Activation'] as Map?)?.cast<String, dynamic>() ?? const {};
     final needsCode = activation['ActivationCodeEnabled'] == true;
-    final codeCtrl = TextEditingController();
-    final ok = await showDialog<bool>(
+    final code = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          '${lang.translate('mb_server.activate')} ${_serverDevicePresentedName(device)}',
+      builder: (context) => TextEditingControllerHost(
+        builder: (context, controller) => AlertDialog(
+          title: Text(
+            '${lang.translate('mb_server.activate')} ${_serverDevicePresentedName(device)}',
+          ),
+          content: needsCode
+              ? TextField(
+                  controller: controller,
+                  decoration: InputDecoration(
+                      labelText: lang.translate('mb_server.activation_code')))
+              : Text(lang.translate('mb_server.free_activation_hint')),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(lang.translate('common.cancel'))),
+            FilledButton(
+                onPressed: () => Navigator.pop(context, controller.text.trim()),
+                child: Text(lang.translate('mb_server.activate'))),
+          ],
         ),
-        content: needsCode
-            ? TextField(
-                controller: codeCtrl,
-                decoration: InputDecoration(
-                    labelText: lang.translate('mb_server.activation_code')))
-            : Text(lang.translate('mb_server.free_activation_hint')),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(lang.translate('common.cancel'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(lang.translate('mb_server.activate'))),
-        ],
       ),
     );
-    if (ok != true) return;
+    if (code == null || !mounted) return;
     try {
       final msg = await _api.activate(device['BusinessDeviceId'].toString(),
-          cardCode: codeCtrl.text.trim());
+          cardCode: code);
+      if (!mounted) return;
       _snack(msg);
       await _reload();
     } catch (e) {
@@ -601,30 +615,39 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
 
   Future<void> _saveOrDiscardMeasurement(int sessionId) async {
     final lang = context.read<DownloadLanguageProvider>();
-    final nameCtrl = TextEditingController();
-    final action = await showDialog<String>(
+    final result = await showDialog<({String action, String name})>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: Text(lang.translate('mb_server.save_measurement_report')),
-        content: TextField(
-          controller: nameCtrl,
-          autofocus: true,
-          decoration: InputDecoration(
-              labelText: lang.translate('mb_server.report_name')),
+      builder: (context) => TextEditingControllerHost(
+        builder: (context, controller) => AlertDialog(
+          title: Text(lang.translate('mb_server.save_measurement_report')),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+                labelText: lang.translate('mb_server.report_name')),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(
+                context,
+                (action: 'discard', name: controller.text),
+              ),
+              child: Text(lang.translate('mb_server.discard_save')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                context,
+                (action: 'save', name: controller.text),
+              ),
+              child: Text(lang.translate('common.save')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'discard'),
-            child: Text(lang.translate('mb_server.discard_save')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, 'save'),
-            child: Text(lang.translate('common.save')),
-          ),
-        ],
       ),
     );
+    if (!mounted) return;
+    final action = result?.action;
     if (action == 'discard') {
       if (!mounted) return;
       final confirm = await showDialog<bool>(
@@ -651,7 +674,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
       return;
     }
     if (action == 'save') {
-      final reportName = nameCtrl.text.trim();
+      final reportName = result!.name.trim();
       if (reportName.isEmpty) {
         _snack(lang.translate('mb_server.enter_report_name'));
         return;
@@ -1280,34 +1303,34 @@ class _DeviceReportsPageState extends State<DeviceReportsPage> {
     final lang = context.read<DownloadLanguageProvider>();
     final sessionId = (report['SessionId'] as num?)?.toInt();
     if (sessionId == null) return;
-    final ctrl =
-        TextEditingController(text: report['ReportName']?.toString() ?? '');
-    final ok = await showDialog<bool>(
+    final name = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(lang.translate('mb_server.edit_report')),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: InputDecoration(
-              labelText: lang.translate('mb_server.report_name')),
+      builder: (context) => TextEditingControllerHost(
+        initialText: report['ReportName']?.toString() ?? '',
+        builder: (context, controller) => AlertDialog(
+          title: Text(lang.translate('mb_server.edit_report')),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+                labelText: lang.translate('mb_server.report_name')),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(lang.translate('common.cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, controller.text.trim()),
+              child: Text(lang.translate('common.save')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(lang.translate('common.cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(lang.translate('common.save')),
-          ),
-        ],
       ),
     );
-    if (ok != true) return;
-    final name = ctrl.text.trim();
-    if (name.isEmpty) return;
+    if (name == null || name.isEmpty || !mounted) return;
     await widget.api.updateReport(sessionId, name);
+    if (!mounted) return;
     await _reload();
   }
 

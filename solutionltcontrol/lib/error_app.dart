@@ -12,6 +12,7 @@ import 'config/app_config.dart';
 import 'config/download_language_provider.dart';
 import 'core/utils/log.dart';
 import 'core/utils/log_preview_reader.dart';
+import 'presentation/common/widgets/text_editing_controller_host.dart';
 import 'services/security/token_storage.dart';
 
 class ErrorApp extends StatefulWidget {
@@ -434,48 +435,50 @@ class _ErrorAppState extends State<ErrorApp> {
   // 修改时间：2026-03-30  修改原因：添加上传日志文件到服务器功能，包含确认对话框和用户备注输入
   Future<void> _showUploadDialog(
       BuildContext context, File file, DownloadLanguageProvider lang) async {
-    final remarkController = TextEditingController();
-    final confirmed = await showDialog<bool>(
+    final remark = await showDialog<String>(
       context: context,
       builder: (context) {
-        return AlertDialog(
-          title: Text(lang.translate('upload_log.title')),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(lang.translate('upload_log.confirm_message')),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: remarkController,
-                  maxLines: 3,
-                  decoration: InputDecoration(
-                    labelText: lang.translate('upload_log.remark_label'),
-                    hintText: lang.translate('upload_log.remark_hint'),
-                    border: const OutlineInputBorder(),
+        return TextEditingControllerHost(
+          builder: (context, controller) => AlertDialog(
+            title: Text(lang.translate('upload_log.title')),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(lang.translate('upload_log.confirm_message')),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: controller,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      labelText: lang.translate('upload_log.remark_label'),
+                      hintText: lang.translate('upload_log.remark_hint'),
+                      border: const OutlineInputBorder(),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(lang.translate('common.cancel')),
+              ),
+              ElevatedButton(
+                onPressed: () =>
+                    Navigator.of(context).pop(controller.text.trim()),
+                child: Text(lang.translate('common.confirm')),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(lang.translate('common.cancel')),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(lang.translate('common.confirm')),
-            ),
-          ],
         );
       },
     );
 
-    if (confirmed != true || !context.mounted) return;
+    if (remark == null || !context.mounted) return;
 
-    _uploadLogFile(context, file, remarkController.text.trim(), lang);
+    _uploadLogFile(context, file, remark, lang);
   }
 
   // 修改时间：2026-03-31  修改原因：修复上传后页面卡住问题：改用 try-finally 确保弹窗一定关闭，使用 rootNavigator:true 保证弹窗被正确关闭

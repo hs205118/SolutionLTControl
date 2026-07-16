@@ -23,6 +23,7 @@ import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'package:solutionltcontrol/presentation/collection/utils/display_utils.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/adaptive_device_grid.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/collection_shared_widgets.dart';
+import 'package:solutionltcontrol/presentation/common/widgets/text_editing_controller_host.dart';
 import 'package:solutionltcontrol/presentation/report/widgets/monitor_board_report_widget.dart';
 import 'package:solutionltcontrol/presentation/scan/widgets/platform_scan_widget.dart';
 import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
@@ -914,6 +915,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       _configs.removeAt(existingIndex);
       _configs.insert(0, config);
       await _saveConfigs();
+      if (!mounted) return;
       setState(() {});
       _snack(lang
           .translate('mb.local.connected_to')
@@ -933,6 +935,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       );
       _configs.insert(0, config);
       await _saveConfigs();
+      if (!mounted) return;
       setState(() {});
       _snack(lang
           .translate('mb.local.connected_need_start')
@@ -1077,6 +1080,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
                 ],
       ),
     );
+    if (!mounted) return false;
     if (name == null) return false;
 
     if (name.isEmpty) {
@@ -1091,6 +1095,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     // 如果开启了同步，只同步设备信息；数据需要设备激活后才会上传。
     if (config.syncToServer) {
       final synced = await _syncLocalDeviceInfoIfNeeded(config, force: true);
+      if (!mounted) return false;
       if (synced) {
         _snack(lang.translate('mb.local.synced_activate_on_server'));
       } else {
@@ -1102,6 +1107,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       }
     }
     await _saveConfigs();
+    if (!mounted) return false;
     setState(() {});
     return true;
   }
@@ -1129,6 +1135,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         ],
       ),
     );
+    if (!mounted) return;
     if (name == null) {
       return;
     }
@@ -1147,6 +1154,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       config.syncToServer = true;
       final synced =
           await _syncLocalDeviceInfoIfNeeded(config, name: name, force: true);
+      if (!mounted) return;
       if (synced) {
         _snack(lang.translate('mb.local.synced_activate_on_server'));
       } else {
@@ -1158,10 +1166,9 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         return;
       }
     }
-    setState(() {
-      config.name = name;
-      config.syncToServer = shouldSync;
-    });
+    config.name = name;
+    config.syncToServer = shouldSync;
+    setState(() {});
     await _saveConfigs();
   }
 
@@ -1198,6 +1205,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       ),
     );
     if (ok != true) return;
+    if (!mounted) return;
 
     setState(() => _configs.removeWhere((e) => e.id == config.id));
     await _database.deleteMonitorBoardLocalRelayConfig(config.id);
@@ -1256,10 +1264,12 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         await widget.multi.removeManager(previousManager);
       }
       await _saveConfigs();
+      if (!mounted) return;
       if (targetConfig != config) {
         _snack(lang.translate('mb.local.mac_config_switched'));
       }
     } catch (e) {
+      if (!mounted) return;
       _snack(lang
           .translate('mb.local.connect_success_save_failed')
           .replaceAll('{error}', e.toString()));
@@ -1276,6 +1286,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     }
     try {
       await widget.multi.disconnectManager(manager);
+      if (!mounted) return;
       setState(() {
         config.connectionId = null;
         config.connectionName = null;
@@ -1330,6 +1341,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       } else {
         await manager.startReceivingData();
       }
+      if (!mounted) return;
       setState(() {
         config.localReceiving = true;
         config.measurementStatus = 'running';
@@ -1349,6 +1361,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     if (manager != null) {
       await manager.pauseReceivingData();
     }
+    if (!mounted) return;
     setState(() {
       config.localReceiving = false;
       config.measurementStatus = 'paused';
@@ -1371,6 +1384,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       config.id,
       config.activeReportId!,
     );
+    if (!mounted) return;
     setState(() {
       config.localReceiving = false;
       config.measurementStatus = 'ended';
@@ -1409,37 +1423,48 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
     final reportId = config.activeReportId;
     if (reportId == null || reportId.isEmpty) return;
     final userConfigProvider = context.read<UserConfigProvider>();
-    final nameCtrl = TextEditingController(
-      text: '${config.name}-${_formatDateTime(DateTime.now())}',
-    );
-    final action = await showDialog<String>(
+    final result = await showDialog<({String action, String name})>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: Text(lang.translate('measurement.save_report')),
-        content: TextField(
-          controller: nameCtrl,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: lang.translate('measurement.report_name'),
+      builder: (context) => TextEditingControllerHost(
+        initialText: '${config.name}-${_formatDateTime(DateTime.now())}',
+        builder: (context, controller) => AlertDialog(
+          title: Text(lang.translate('measurement.save_report')),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: lang.translate('measurement.report_name'),
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(
+                context,
+                (action: 'discard', name: controller.text),
+              ),
+              child: Text(lang.translate('measurement.discard')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(
+                context,
+                (action: 'cancel', name: controller.text),
+              ),
+              child: Text(lang.translate('measurement.handle_later')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                context,
+                (action: 'save', name: controller.text),
+              ),
+              child: Text(lang.translate('common.save')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'discard'),
-            child: Text(lang.translate('measurement.discard')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'cancel'),
-            child: Text(lang.translate('measurement.handle_later')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, 'save'),
-            child: Text(lang.translate('common.save')),
-          ),
-        ],
       ),
     );
+    if (!mounted) return;
+    final action = result?.action;
     if (action == 'discard') {
       if (!mounted) return;
       final confirm = await showDialog<bool>(
@@ -1461,13 +1486,14 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
       );
       if (confirm == true) {
         await _discardMeasurementData(config, reportId);
+        if (!mounted) return;
         setState(() => config.resetMeasurement());
         await _saveConfigs();
       }
       return;
     }
     if (action != 'save') return;
-    final reportName = nameCtrl.text.trim();
+    final reportName = result!.name.trim();
     if (reportName.isEmpty) {
       _snack(lang.translate('mb_server.enter_report_name'));
       await _promptSaveMeasurement(config);
@@ -1513,6 +1539,7 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         ..addAll(pendingPayloads);
       unawaited(_flushSync());
     }
+    if (!mounted) return;
     setState(() => config.resetMeasurement());
     await _saveConfigs();
     _snack(lang.translate('mb_server.report_saved'));
@@ -1838,37 +1865,48 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
     final reportId = config.activeReportId;
     if (reportId == null || reportId.isEmpty) return;
     final userConfigProvider = context.read<UserConfigProvider>();
-    final nameCtrl = TextEditingController(
-      text: '${config.name}-${_formatDateTime(DateTime.now())}',
-    );
-    final action = await showDialog<String>(
+    final result = await showDialog<({String action, String name})>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: Text(lang.translate('measurement.save_report')),
-        content: TextField(
-          controller: nameCtrl,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: lang.translate('measurement.report_name'),
+      builder: (context) => TextEditingControllerHost(
+        initialText: '${config.name}-${_formatDateTime(DateTime.now())}',
+        builder: (context, controller) => AlertDialog(
+          title: Text(lang.translate('measurement.save_report')),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: lang.translate('measurement.report_name'),
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(
+                context,
+                (action: 'discard', name: controller.text),
+              ),
+              child: Text(lang.translate('measurement.discard')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(
+                context,
+                (action: 'cancel', name: controller.text),
+              ),
+              child: Text(lang.translate('measurement.handle_later')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                context,
+                (action: 'save', name: controller.text),
+              ),
+              child: Text(lang.translate('common.save')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'discard'),
-            child: Text(lang.translate('measurement.discard')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'cancel'),
-            child: Text(lang.translate('measurement.handle_later')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, 'save'),
-            child: Text(lang.translate('common.save')),
-          ),
-        ],
       ),
     );
+    if (!mounted) return;
+    final action = result?.action;
     if (action == 'discard') {
       if (!mounted) return;
       final confirm = await showDialog<bool>(
@@ -1896,7 +1934,7 @@ class _LocalRelayDetailPageState extends State<_LocalRelayDetailPage> {
       return;
     }
     if (action != 'save') return;
-    final reportName = nameCtrl.text.trim();
+    final reportName = result!.name.trim();
     if (reportName.isEmpty) return;
     final values = config.history.map((e) => e.data.dValue).toList();
     final globalSyncEnabled = await userConfigProvider.getSyncData();
@@ -2264,38 +2302,38 @@ class _LocalRelayReportsPageState extends State<_LocalRelayReportsPage> {
 
   Future<void> _renameReport(Map<String, dynamic> report) async {
     final lang = context.read<DownloadLanguageProvider>();
-    final ctrl =
-        TextEditingController(text: report['reportName']?.toString() ?? '');
-    final ok = await showDialog<bool>(
+    final name = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(lang.translate('mb_report.edit_report')),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: lang.translate('measurement.report_name'),
+      builder: (context) => TextEditingControllerHost(
+        initialText: report['reportName']?.toString() ?? '',
+        builder: (context, controller) => AlertDialog(
+          title: Text(lang.translate('mb_report.edit_report')),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: lang.translate('measurement.report_name'),
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(lang.translate('common.cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, controller.text.trim()),
+              child: Text(lang.translate('common.save')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(lang.translate('common.cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(lang.translate('common.save')),
-          ),
-        ],
       ),
     );
-    if (ok != true) return;
-    final name = ctrl.text.trim();
-    if (name.isEmpty) return;
+    if (name == null || name.isEmpty || !mounted) return;
     await _database.insertMonitorBoardLocalRelayReport({
       ...report,
       'reportName': name,
     });
+    if (!mounted) return;
     await _reload();
   }
 

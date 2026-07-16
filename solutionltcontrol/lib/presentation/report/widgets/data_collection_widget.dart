@@ -290,6 +290,7 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
       final filePath =
           '${directory.path}/${getExcelFileName()}_$timestamp.xlsx';
 
+      if (!mounted) return;
       final reportBytes = await runWithReportExportLoading(
         context,
         () => ReportExcelExportService.build(
@@ -414,6 +415,7 @@ class _DataCollectionWidgetState extends BaseDataQueryState<
         excel.delete('Sheet1');
       }
 
+      if (!mounted) return;
       var fileBytes = await runWithReportExportLoading(
         context,
         () => ReportExcelExportService.build(

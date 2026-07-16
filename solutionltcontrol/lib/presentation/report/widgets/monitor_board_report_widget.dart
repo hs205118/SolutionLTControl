@@ -15,6 +15,7 @@ import 'package:solutionltcontrol/config/user_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:solutionltcontrol/core/utils/share_utils.dart';
 import 'package:solutionltcontrol/data/models/parsed_data.dart';
+import 'package:solutionltcontrol/presentation/common/widgets/text_editing_controller_host.dart';
 import 'package:solutionltcontrol/presentation/monitor_board/widgets/monitor_board_data_card.dart';
 import 'package:solutionltcontrol/presentation/monitor_board/widgets/server_native_tab.dart';
 import 'package:solutionltcontrol/services/api/monitor_board_api.dart';
@@ -405,33 +406,33 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
 
   Future<void> _renameItem(_BoardReportItem item) async {
     final lang = context.read<DownloadLanguageProvider>();
-    final ctrl = TextEditingController(text: item.title);
-    final ok = await showDialog<bool>(
+    final name = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(lang.translate('mb_report.edit_report')),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: lang.translate('mb_server.report_name'),
+      builder: (context) => TextEditingControllerHost(
+        initialText: item.title,
+        builder: (context, controller) => AlertDialog(
+          title: Text(lang.translate('mb_report.edit_report')),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: lang.translate('mb_server.report_name'),
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(lang.translate('common.cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, controller.text.trim()),
+              child: Text(lang.translate('common.save')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(lang.translate('common.cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(lang.translate('common.save')),
-          ),
-        ],
       ),
     );
-    if (ok != true) return;
-    final name = ctrl.text.trim();
-    if (name.isEmpty) return;
+    if (name == null || name.isEmpty || !mounted) return;
     if (item.source == _BoardReportSource.server) {
       if (widget.serverCacheCategory != null) return;
       await _api.updateReport(int.parse(item.id), name);
@@ -441,6 +442,7 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
         'reportName': name,
       });
     }
+    if (!mounted) return;
     await _reload();
   }
 

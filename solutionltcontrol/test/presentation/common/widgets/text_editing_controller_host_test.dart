@@ -48,4 +48,63 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('nested hosts return both values before dialog disposal',
+      (tester) async {
+    ({String name, String hardwareId})? result;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => ElevatedButton(
+            onPressed: () async {
+              result = await showDialog<({String name, String hardwareId})>(
+                context: context,
+                builder: (context) => TextEditingControllerHost(
+                  builder: (context, nameController) =>
+                      TextEditingControllerHost(
+                    builder: (context, hardwareController) => AlertDialog(
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          TextField(controller: nameController),
+                          TextField(controller: hardwareController),
+                        ],
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(
+                            context,
+                            (
+                              name: nameController.text,
+                              hardwareId: hardwareController.text,
+                            ),
+                          ),
+                          child: const Text('confirm both'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+            child: const Text('open nested'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open nested'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'device');
+    await tester.enterText(find.byType(TextField).at(1), 'hardware');
+    await tester.tap(find.text('confirm both'));
+    await tester.pump();
+
+    expect(result, (name: 'device', hardwareId: 'hardware'));
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 }
