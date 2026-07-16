@@ -44,11 +44,13 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize">
+            <!-- 修改时间：2026-07-16  修改原因：不再把主 Activity 设置为无任务栈归属。
+                 系统文件保存页或微信接管前台后，Android 需要通过应用默认 taskAffinity
+                 保留 Meter Helper 的返回栈，以支持取消保存后返回，以及微信的返回原应用/留在微信选择。 -->
             <!-- Specifies an Android theme to apply to this Activity as soon as
                  the Android process has started. This theme is visible to the user
                  while the Flutter UI initializes. After that, this theme continues

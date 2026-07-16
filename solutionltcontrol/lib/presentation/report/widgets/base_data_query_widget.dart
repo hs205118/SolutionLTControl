@@ -201,34 +201,23 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
 
   Future<String?> showReportNameEditDialog(String initialName) async {
     final lang = context.read<DownloadLanguageProvider>();
-    final controller = TextEditingController(text: initialName);
-    final ok = await showDialog<bool>(
+    // 修改时间：2026-07-16  修改原因：原实现在 Navigator.pop 后立即
+    // dispose controller，但对话框退场动画中的 TextField 仍在组件树上，
+    // 取消巡检报告编辑时会扰乱 EditableText 的 GlobalKey 和依赖清理时序。
+    // 改由弹窗 State 在自身真正 dispose 时销毁 controller，并直接返回名称。
+    final name = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(lang.translate('mb_report.edit_report')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: lang.translate('mb_server.report_name'),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(lang.translate('common.cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(lang.translate('common.save')),
-          ),
-        ],
+      builder: (dialogContext) => _ReportNameEditDialog(
+        initialName: initialName,
+        title: lang.translate('mb_report.edit_report'),
+        label: lang.translate('mb_server.report_name'),
+        cancelLabel: lang.translate('common.cancel'),
+        saveLabel: lang.translate('common.save'),
       ),
     );
-    final name = controller.text.trim();
-    controller.dispose();
-    if (ok != true || name.isEmpty) return null;
-    return name;
+    final trimmedName = name?.trim();
+    if (trimmedName == null || trimmedName.isEmpty) return null;
+    return trimmedName;
   }
 
   // 导航到详情页面
@@ -946,5 +935,67 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
         return buildListItem(context, item, isSelected);
       },
     );
+  }
+}
+
+class _ReportNameEditDialog extends StatefulWidget {
+  final String initialName;
+  final String title;
+  final String label;
+  final String cancelLabel;
+  final String saveLabel;
+
+  const _ReportNameEditDialog({
+    required this.initialName,
+    required this.title,
+    required this.label,
+    required this.cancelLabel,
+    required this.saveLabel,
+  });
+
+  @override
+  State<_ReportNameEditDialog> createState() => _ReportNameEditDialogState();
+}
+
+class _ReportNameEditDialogState extends State<_ReportNameEditDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialName);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        decoration: InputDecoration(labelText: widget.label),
+        onSubmitted: (_) => _save(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(widget.cancelLabel),
+        ),
+        FilledButton(
+          onPressed: _save,
+          child: Text(widget.saveLabel),
+        ),
+      ],
+    );
+  }
+
+  void _save() {
+    Navigator.of(context).pop(_controller.text);
   }
 }
