@@ -244,6 +244,17 @@ class PartitionedWriteWorker:
             self.worker_threads = max(
                 1, int(app.config.get('MEASUREMENT_WRITE_WORKER_THREADS', 16))
             )
+            self.max_inflight_per_session = min(
+                self.worker_threads,
+                max(
+                    1,
+                    int(
+                        app.config.get(
+                            'MEASUREMENT_WRITE_MAX_INFLIGHT_PER_SESSION', 4
+                        )
+                    ),
+                ),
+            )
         self.consumer_prefix = (
             f'{socket.gethostname()}-{os.getpid()}-{uuid.uuid4().hex[:8]}'
         )
@@ -254,6 +265,9 @@ class PartitionedWriteWorker:
         self._session_queues: dict[int, deque[tuple]] = {}
         self._active_sessions: set[int] = set()
         self._inflight_count = 0
+        self._session_inflight_counts: dict[int, int] = {}
+        self._capacity_wait_count = 0
+        self._capacity_wait_seconds = 0.0
         self._inflight_slots = threading.BoundedSemaphore(self.worker_threads * 2)
 
     def run(self) -> None:
@@ -411,10 +425,36 @@ class PartitionedWriteWorker:
             # Malformed jobs still need the normal error reply/ACK path. Give
             # each one an independent scheduling key so it cannot block a session.
             session_id = -int(str(message_id).split('-', 1)[0])
+        wait_started = time.monotonic()
+        with self._schedule_idle:
+            while (
+                self._session_inflight_counts.get(session_id, 0)
+                >= self.max_inflight_per_session
+            ):
+                self._schedule_idle.wait(timeout=1.0)
+            self._session_inflight_counts[session_id] = (
+                self._session_inflight_counts.get(session_id, 0) + 1
+            )
         self._inflight_slots.acquire()
+        waited_seconds = time.monotonic() - wait_started
+        if waited_seconds >= 0.001:
+            with self._schedule_lock:
+                self._capacity_wait_count += 1
+                self._capacity_wait_seconds += waited_seconds
+            if waited_seconds >= 0.1:
+                self.app.logger.warning(
+                    'Measurement scheduler capacity wait partition=%s session_id=%s '
+                    'wait_ms=%s per_session_limit=%s',
+                    partition,
+                    session_id,
+                    int(waited_seconds * 1000),
+                    self.max_inflight_per_session,
+                )
         executor = self._executor
         if executor is None:
             self._inflight_slots.release()
+            with self._schedule_idle:
+                self._release_session_reservation(session_id)
             self._process(stream, consumer, partition, message_id, fields)
             return
         with self._schedule_lock:
@@ -440,6 +480,7 @@ class PartitionedWriteWorker:
                 else:
                     self._active_sessions.discard(session_id)
                 self._inflight_count -= 1
+                self._release_session_reservation(session_id)
                 if self._inflight_count == 0:
                     self._schedule_idle.notify_all()
             self._inflight_slots.release()
@@ -447,6 +488,24 @@ class PartitionedWriteWorker:
                 executor = self._executor
                 if executor is not None:
                     executor.submit(self._run_scheduled, session_id, next_args)
+
+    def _release_session_reservation(self, session_id: int) -> None:
+        remaining = self._session_inflight_counts.get(session_id, 0) - 1
+        if remaining > 0:
+            self._session_inflight_counts[session_id] = remaining
+        else:
+            self._session_inflight_counts.pop(session_id, None)
+        self._schedule_idle.notify_all()
+
+    def scheduler_metrics(self) -> dict[str, float | int]:
+        """Return process-local scheduler pressure for logs/tests/metrics adapters."""
+        with self._schedule_lock:
+            return {
+                'inflight': self._inflight_count,
+                'active_sessions': len(self._active_sessions),
+                'capacity_wait_count': self._capacity_wait_count,
+                'capacity_wait_seconds': self._capacity_wait_seconds,
+            }
 
     def _wait_for_inflight(self) -> None:
         with self._schedule_idle:

@@ -62,6 +62,9 @@ class Config:
     MEASUREMENT_WRITE_WORKER_THREADS = int(
         os.getenv('MEASUREMENT_WRITE_WORKER_THREADS', '16')
     )
+    MEASUREMENT_WRITE_MAX_INFLIGHT_PER_SESSION = int(
+        os.getenv('MEASUREMENT_WRITE_MAX_INFLIGHT_PER_SESSION', '4')
+    )
     DISTRIBUTED_COORDINATION_REQUIRED = os.getenv(
         'DISTRIBUTED_COORDINATION_REQUIRED', 'false'
     ).lower() == 'true'

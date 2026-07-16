@@ -170,6 +170,80 @@ def test_same_partition_different_sessions_are_processed_in_parallel(redis_url, 
         worker_thread.join(timeout=3)
 
 
+def test_hot_session_cannot_block_an_unrelated_partition(redis_url, tmp_path):
+    writer_app = _app(redis_url, tmp_path / 'reports', 'writer')
+    ingress_app = _app(redis_url, tmp_path / 'reports', 'web')
+    writer_app.config.update(
+        MEASUREMENT_WRITE_READ_BATCH_SIZE=8,
+        MEASUREMENT_WRITE_WORKER_THREADS=2,
+        MEASUREMENT_WRITE_MAX_INFLIGHT_PER_SESSION=2,
+    )
+    with ingress_app.app_context():
+        probe = DistributedWriteQueue()
+        hot_session = 1
+        hot_partition = probe._partition(hot_session)
+        cold_session = next(
+            value for value in range(2, 1000)
+            if probe._partition(value) != hot_partition
+        )
+
+    release_hot = threading.Event()
+    hot_started = threading.Event()
+    cold_finished = threading.Event()
+
+    def handle(job: WriteJob):
+        if job.session_id == hot_session:
+            hot_started.set()
+            assert release_hot.wait(timeout=3)
+        else:
+            cold_finished.set()
+        return {'session_id': job.session_id}
+
+    worker = PartitionedWriteWorker(writer_app, handle)
+    worker_thread = threading.Thread(target=worker.run, daemon=True)
+    worker_thread.start()
+    results = []
+
+    def submit(session_id: int):
+        with ingress_app.app_context():
+            results.append(
+                DistributedWriteQueue().submit('append', session_id, {'batch': {}})
+            )
+
+    hot_submitters = [
+        threading.Thread(target=submit, args=(hot_session,)) for _ in range(4)
+    ]
+    cold_submitter = threading.Thread(target=submit, args=(cold_session,))
+    try:
+        for thread in hot_submitters:
+            thread.start()
+        assert hot_started.wait(timeout=2)
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            with worker._schedule_lock:
+                if worker._session_inflight_counts.get(hot_session) == 2:
+                    break
+            time.sleep(0.01)
+        else:
+            raise AssertionError('hot session did not reach its per-session quota')
+
+        cold_submitter.start()
+        assert cold_finished.wait(timeout=1), (
+            'hot session consumed capacity needed by an unrelated partition'
+        )
+    finally:
+        release_hot.set()
+        for thread in hot_submitters:
+            thread.join(timeout=3)
+        cold_submitter.join(timeout=3)
+        worker.stop()
+        worker_thread.join(timeout=3)
+
+    assert len(results) == 5
+    metrics = worker.scheduler_metrics()
+    assert metrics['capacity_wait_count'] >= 1
+
+
 def test_auth_failure_limiter_is_shared_between_app_instances(redis_url, tmp_path):
     first_app = _app(redis_url, tmp_path / 'reports', 'web')
     second_app = _app(redis_url, tmp_path / 'reports', 'web')
