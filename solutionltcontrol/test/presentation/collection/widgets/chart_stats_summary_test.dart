@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/chart_stats_summary.dart';
 
 void main() {
-  testWidgets('窄屏下三个曲线统计值仍保持单行并独立显示记录数', (tester) async {
+  testWidgets('窄屏下记录数和三个曲线统计值保持单行', (tester) async {
     tester.view.physicalSize = const Size(320, 240);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -40,10 +40,12 @@ void main() {
       ),
     );
 
+    final recordTop = tester.getTopLeft(find.text('记录数'));
     final maxTop = tester.getTopLeft(find.text('最大值'));
+    expect(maxTop.dy, recordTop.dy);
     expect(tester.getTopLeft(find.text('最小值')).dy, maxTop.dy);
     expect(tester.getTopLeft(find.text('平均值')).dy, maxTop.dy);
-    expect(find.text('记录数 128'), findsOneWidget);
+    expect(find.text('128'), findsOneWidget);
     expect(find.byKey(const ValueKey('chart-record-count')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

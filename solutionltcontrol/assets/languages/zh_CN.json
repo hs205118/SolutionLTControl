@@ -1087,6 +1087,8 @@
     "mb_server.bind_failed": "绑定失败: {error}",
     "mb_server.share_device": "共享设备",
     "mb_server.recipient_account": "接收账号",
+    "mb_server.enter_recipient_account": "请填写接收账号",
+    "mb_server.select_share_device": "请至少选择一个要共享的设备",
     "mb_server.send_invitation": "发送邀请",
     "mb_server.share_failed": "共享失败: {error}",
     "mb_server.accept": "接受",

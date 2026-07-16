@@ -193,8 +193,6 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
             ),
           ),
 
-          // 修改时间：2026-07-16  修改原因：曲线放大页的最大值、最小值和平均值
-          // 参考历史记录详情改为带图标的单行布局，记录数独立放在右上角。
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: ChartStatsSummary(

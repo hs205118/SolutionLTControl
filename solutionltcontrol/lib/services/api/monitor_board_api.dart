@@ -369,9 +369,16 @@ class MonitorBoardApi {
   }
 
   Future<String> share(List<int> deviceIds, String toLogin) async {
+    final normalizedLogin = toLogin.trim();
+    if (normalizedLogin.isEmpty) {
+      throw ArgumentError.value(toLogin, 'toLogin', '目标账户不能为空');
+    }
+    if (deviceIds.isEmpty) {
+      throw ArgumentError.value(deviceIds, 'deviceIds', '请至少选择一个设备');
+    }
     final data = await _postJson(
       '/api/monitorBoard/share',
-      {'DeviceIds': deviceIds, 'ToLogin': toLogin},
+      {'DeviceIds': deviceIds, 'ToLogin': normalizedLogin},
     );
     return _message(data);
   }

@@ -75,8 +75,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(AppBar), findsOneWidget);
 
-    // 三个统计值与历史记录详情一样带图标横向排成一行，
-    // 记录数作为独立标记显示，不再参与 2 x 2 宫格排版。
+    // 记录数位于最前面，与三个统计值横向排成一行。
+    expect(tester.getTopLeft(find.text('记录数')).dy,
+        tester.getTopLeft(find.text('最大值')).dy);
     expect(tester.getTopLeft(find.text('最大值')).dy,
         tester.getTopLeft(find.text('最小值')).dy);
     expect(tester.getTopLeft(find.text('最大值')).dy,

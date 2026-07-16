@@ -279,6 +279,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
     final shareable = _devices.where((d) => d['IsOwner'] == true).toList();
     final selected = <int>{};
     final loginCtrl = TextEditingController();
+    String? validationError;
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -291,6 +292,9 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
               children: [
                 TextField(
                     controller: loginCtrl,
+                    onChanged: (_) => setDialogState(() {
+                          validationError = null;
+                        }),
                     decoration: InputDecoration(
                         labelText:
                             lang.translate('mb_server.recipient_account'))),
@@ -304,6 +308,7 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
                         dense: true,
                         value: selected.contains(id),
                         onChanged: (value) => setDialogState(() {
+                          validationError = null;
                           if (value == true) {
                             selected.add(id);
                           } else {
@@ -317,6 +322,18 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
                     }).toList(),
                   ),
                 ),
+                if (validationError != null) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      validationError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -325,7 +342,20 @@ class _ServerNativeMonitorTabState extends State<ServerNativeMonitorTab> {
                 onPressed: () => Navigator.pop(context, false),
                 child: Text(lang.translate('common.cancel'))),
             FilledButton(
-                onPressed: () => Navigator.pop(context, true),
+                onPressed: () {
+                  final error = loginCtrl.text.trim().isEmpty
+                      ? lang.translate('mb_server.enter_recipient_account')
+                      : selected.isEmpty
+                          ? lang.translate('mb_server.select_share_device')
+                          : null;
+                  if (error != null) {
+                    setDialogState(() {
+                      validationError = error;
+                    });
+                    return;
+                  }
+                  Navigator.pop(context, true);
+                },
                 child: Text(lang.translate('mb_server.send_invitation'))),
           ],
         ),

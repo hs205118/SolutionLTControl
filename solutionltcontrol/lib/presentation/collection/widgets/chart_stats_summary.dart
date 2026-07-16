@@ -16,8 +16,7 @@ class ChartStatSummaryItem {
 
 /// 曲线放大页共用的统计摘要。
 ///
-/// 最大值、最小值和平均值始终横向排列；记录数单独放在右上角，
-/// 避免四项数据在窄屏上退化成 2 x 2 的宫格。
+/// 记录数、最大值、最小值和平均值始终横向排列。
 class ChartStatsSummary extends StatelessWidget {
   final List<ChartStatSummaryItem> items;
   final String recordCountLabel;
@@ -47,52 +46,36 @@ class ChartStatsSummary extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: theme.dividerColor.withValues(alpha: 0.6)),
       ),
-      child: Column(
+      child: Row(
+        key: const ValueKey('chart-stats-row'),
         children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: Container(
+          Expanded(
+            child: KeyedSubtree(
               key: const ValueKey('chart-record-count'),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: scheme.surface.withValues(alpha: 0.65),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.format_list_numbered,
-                    size: 16,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    '$recordCountLabel $recordCount',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+              child: _StatItem(
+                item: ChartStatSummaryItem(
+                  label: recordCountLabel,
+                  value: '$recordCount',
+                  icon: Icons.format_list_numbered,
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          Row(
-            key: const ValueKey('chart-stats-row'),
-            children: [
-              for (var index = 0; index < items.length; index++) ...[
-                Expanded(child: _StatItem(item: items[index])),
-                if (index < items.length - 1)
-                  Container(
-                    width: 1,
-                    height: 58,
-                    color: theme.dividerColor.withValues(alpha: 0.7),
-                  ),
-              ],
-            ],
+          Container(
+            width: 1,
+            height: 58,
+            color: theme.dividerColor.withValues(alpha: 0.7),
           ),
+          for (var index = 0; index < items.length; index++) ...[
+            Expanded(child: _StatItem(item: items[index])),
+            if (index < items.length - 1)
+              Container(
+                width: 1,
+                height: 58,
+                color: theme.dividerColor.withValues(alpha: 0.7),
+              ),
+          ],
         ],
       ),
     );
