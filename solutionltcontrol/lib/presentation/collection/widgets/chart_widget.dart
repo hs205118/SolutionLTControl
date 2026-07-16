@@ -7,6 +7,7 @@ import '../../../services/data/data_processor.dart';
 import '../device_monitor_view_model.dart';
 import '../pages/chart_detail_page.dart';
 import '../utils/display_utils.dart';
+import 'chart_stats_summary.dart';
 
 // LineGroupData 从 device_monitor_view_model.dart 导出
 // 用于基于 lineGroupId 的曲线绘制
@@ -703,41 +704,36 @@ class _ChartDetailPageForLineGroupState
           ? Center(child: Text(lang.translate('common.no_data')))
           : Column(
               children: [
-                // 统计信息
-                Container(
+                Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _buildStatItem(
-                        context,
-                        lang.translate('chart_detail.min'),
-                        widget.lineGroup.stats.min.toStringAsFixed(
+                  child: ChartStatsSummary(
+                    recordCountLabel:
+                        lang.translate('table.stat.total_records'),
+                    recordCount: widget.lineGroup.stats.count,
+                    items: [
+                      ChartStatSummaryItem(
+                        label: lang.translate('chart_detail.max'),
+                        value: widget.lineGroup.stats.max.toStringAsFixed(
                           widget.lineGroup.stats.nDecimalPlaces,
                         ),
-                        scheme.error,
+                        icon: Icons.trending_up,
+                        color: scheme.primary,
                       ),
-                      _buildStatItem(
-                        context,
-                        lang.translate('chart_detail.max'),
-                        widget.lineGroup.stats.max.toStringAsFixed(
+                      ChartStatSummaryItem(
+                        label: lang.translate('chart_detail.min'),
+                        value: widget.lineGroup.stats.min.toStringAsFixed(
                           widget.lineGroup.stats.nDecimalPlaces,
                         ),
-                        scheme.primary,
+                        icon: Icons.trending_down,
+                        color: scheme.error,
                       ),
-                      _buildStatItem(
-                        context,
-                        lang.translate('chart_detail.avg'),
-                        widget.lineGroup.stats.avg.toStringAsFixed(
+                      ChartStatSummaryItem(
+                        label: lang.translate('chart_detail.avg'),
+                        value: widget.lineGroup.stats.avg.toStringAsFixed(
                           widget.lineGroup.stats.nDecimalPlaces,
                         ),
-                        scheme.tertiary,
-                      ),
-                      _buildStatItem(
-                        context,
-                        lang.translate('chart_detail.total'),
-                        widget.lineGroup.stats.count.toString(),
-                        scheme.secondary,
+                        icon: Icons.show_chart,
+                        color: scheme.tertiary,
                       ),
                     ],
                   ),
@@ -827,33 +823,6 @@ class _ChartDetailPageForLineGroupState
                 ),
               ],
             ),
-    );
-  }
-
-  Widget _buildStatItem(
-    BuildContext context,
-    String label,
-    String value,
-    Color color,
-  ) {
-    final theme = Theme.of(context);
-    return Column(
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: color,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ],
     );
   }
 

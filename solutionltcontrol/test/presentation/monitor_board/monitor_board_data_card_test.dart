@@ -75,12 +75,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(AppBar), findsOneWidget);
 
-    // 修改时间：2026-07-15  修改原因：直接覆盖本地采集曲线放大入口，
-    // 验证最大/最小与平均/记录数采用和历史记录相同的两行排列。
+    // 三个统计值与历史记录详情一样带图标横向排成一行，
+    // 记录数作为独立标记显示，不再参与 2 x 2 宫格排版。
     expect(tester.getTopLeft(find.text('最大值')).dy,
         tester.getTopLeft(find.text('最小值')).dy);
-    expect(tester.getTopLeft(find.text('平均值')).dy,
-        tester.getTopLeft(find.text('记录数')).dy);
+    expect(tester.getTopLeft(find.text('最大值')).dy,
+        tester.getTopLeft(find.text('平均值')).dy);
+    expect(find.byIcon(Icons.trending_up), findsOneWidget);
+    expect(find.byIcon(Icons.trending_down), findsOneWidget);
+    expect(find.byIcon(Icons.show_chart), findsOneWidget);
+    expect(find.byKey(const ValueKey('chart-record-count')), findsOneWidget);
 
     await tester.pageBack();
     await tester.pump();

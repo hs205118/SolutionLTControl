@@ -8,6 +8,7 @@ import '../../../../services/data/data_processor.dart';
 import '../../../config/download_language_provider.dart';
 import '../device_monitor_view_model.dart';
 import '../utils/display_utils.dart';
+import '../widgets/chart_stats_summary.dart';
 
 class ChartDetailPage extends StatefulWidget {
   final DeviceGroupData device;
@@ -192,36 +193,31 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
             ),
           ),
 
-          // 统计信息 - 添加动画和告警颜色
+          // 修改时间：2026-07-16  修改原因：曲线放大页的最大值、最小值和平均值
+          // 参考历史记录详情改为带图标的单行布局，记录数独立放在右上角。
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _buildStatCard(
-                    context,
-                    lang.translate('chart_detail.max'),
-                    device.stats.max.toStringAsFixed(vLast.nDecimalPlaces),
-                    maxColor,
-                  ),
+            child: ChartStatsSummary(
+              recordCountLabel: lang.translate('table.stat.total_records'),
+              recordCount: device.stats.count,
+              items: [
+                ChartStatSummaryItem(
+                  label: lang.translate('chart_detail.max'),
+                  value: device.stats.max.toStringAsFixed(vLast.nDecimalPlaces),
+                  icon: Icons.trending_up,
+                  color: maxColor,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildStatCard(
-                    context,
-                    lang.translate('chart_detail.min'),
-                    device.stats.min.toStringAsFixed(vLast.nDecimalPlaces),
-                    minColor,
-                  ),
+                ChartStatSummaryItem(
+                  label: lang.translate('chart_detail.min'),
+                  value: device.stats.min.toStringAsFixed(vLast.nDecimalPlaces),
+                  icon: Icons.trending_down,
+                  color: minColor,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildStatCard(
-                    context,
-                    lang.translate('chart_detail.avg'),
-                    device.stats.avg.toStringAsFixed(vLast.nDecimalPlaces),
-                    avgColor,
-                  ),
+                ChartStatSummaryItem(
+                  label: lang.translate('chart_detail.avg'),
+                  value: device.stats.avg.toStringAsFixed(vLast.nDecimalPlaces),
+                  icon: Icons.show_chart,
+                  color: avgColor,
                 ),
               ],
             ),
@@ -243,13 +239,6 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                 ),
                 Row(
                   children: [
-                    Text(
-                      '${lang.translate('chart_detail.total')}: ${device.data.length}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
                     Text(
                       '${lang.translate('chart_detail.scale')}: ${_localChartState.scale.toStringAsFixed(1)}x',
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -355,50 +344,6 @@ class _ChartDetailPageState extends State<ChartDetailPage> {
                   ),
                 ),
               ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatCard(
-    BuildContext context,
-    String label,
-    String value,
-    Color color,
-  ) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Column(
-        children: [
-          Text(
-            label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 8),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
-            transitionBuilder: (child, animation) {
-              return FadeTransition(opacity: animation, child: child);
-            },
-            child: Text(
-              value,
-              key: ValueKey(value),
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: color,
-                fontWeight: FontWeight.bold,
-              ),
             ),
           ),
         ],

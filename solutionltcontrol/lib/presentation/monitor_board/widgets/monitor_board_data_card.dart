@@ -11,6 +11,7 @@ import 'package:solutionltcontrol/data/models/parsed_data.dart';
 import 'package:solutionltcontrol/presentation/collection/device_monitor_view_model.dart';
 import 'package:solutionltcontrol/presentation/collection/utils/display_utils.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/chart_widget.dart';
+import 'package:solutionltcontrol/presentation/collection/widgets/chart_stats_summary.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/data_table_widget.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/device_grid_fullscreen_scope.dart';
 import 'package:solutionltcontrol/presentation/collection/widgets/realtime_data_widget.dart';
@@ -824,27 +825,33 @@ class _MonitorBoardChartDetailPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _StatsGrid(
+          ChartStatsSummary(
+            recordCountLabel: lang.translate('table.stat.total_records'),
+            recordCount: stats.count,
             items: [
-              _StatsItem(
-                lang.translate('table.stat.max'),
-                stats.count == 0 ? '-' : formatValue(stats.max, decimalPlaces),
-                getAlarmColor(stats.max, alarmConfig, scheme),
+              ChartStatSummaryItem(
+                label: lang.translate('table.stat.max'),
+                value: stats.count == 0
+                    ? '-'
+                    : formatValue(stats.max, decimalPlaces),
+                icon: Icons.trending_up,
+                color: getAlarmColor(stats.max, alarmConfig, scheme),
               ),
-              _StatsItem(
-                lang.translate('table.stat.min'),
-                stats.count == 0 ? '-' : formatValue(stats.min, decimalPlaces),
-                getAlarmColor(stats.min, alarmConfig, scheme),
+              ChartStatSummaryItem(
+                label: lang.translate('table.stat.min'),
+                value: stats.count == 0
+                    ? '-'
+                    : formatValue(stats.min, decimalPlaces),
+                icon: Icons.trending_down,
+                color: getAlarmColor(stats.min, alarmConfig, scheme),
               ),
-              _StatsItem(
-                lang.translate('table.stat.avg'),
-                stats.count == 0 ? '-' : formatValue(stats.avg, decimalPlaces),
-                getAlarmColor(stats.avg, alarmConfig, scheme),
-              ),
-              _StatsItem(
-                lang.translate('table.stat.total_records'),
-                '${stats.count}',
-                scheme.tertiary,
+              ChartStatSummaryItem(
+                label: lang.translate('table.stat.avg'),
+                value: stats.count == 0
+                    ? '-'
+                    : formatValue(stats.avg, decimalPlaces),
+                icon: Icons.show_chart,
+                color: getAlarmColor(stats.avg, alarmConfig, scheme),
               ),
             ],
           ),
@@ -947,90 +954,5 @@ class _TimeLabels extends StatelessWidget {
 
   String _formatTime(DateTime time) {
     return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
-  }
-}
-
-class _StatsItem {
-  final String label;
-  final String value;
-  final Color color;
-
-  const _StatsItem(this.label, this.value, this.color);
-}
-
-class _StatsGrid extends StatelessWidget {
-  final List<_StatsItem> items;
-
-  const _StatsGrid({required this.items});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    // 修改时间：2026-07-15  修改原因：本地采集历史曲线放大页的最大值、
-    // 最小值、平均值和记录数必须与卡片展开后的历史统计区使用同一布局，
-    // 避免放大页仍显示旧的四宫格样式而让用户看不到本次修改。
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(
-          alpha: theme.brightness == Brightness.dark ? 0.3 : 0.6,
-        ),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.dividerColor),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(child: _buildItem(context, items[0])),
-              Container(width: 1, height: 40, color: theme.dividerColor),
-              Expanded(child: _buildItem(context, items[1])),
-            ],
-          ),
-          Container(
-            height: 1,
-            color: theme.dividerColor,
-            margin: const EdgeInsets.symmetric(vertical: 12),
-          ),
-          Row(
-            children: [
-              Expanded(child: _buildItem(context, items[2])),
-              Container(width: 1, height: 40, color: theme.dividerColor),
-              Expanded(child: _buildItem(context, items[3])),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildItem(BuildContext context, _StatsItem item) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isDesktop = isDesktopGridPlatform;
-    return Column(
-      children: [
-        Text(
-          item.label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 8),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
-          child: Text(
-            item.value,
-            key: ValueKey(item.value),
-            style: theme.textTheme.titleLarge?.copyWith(
-              color: item.color,
-              fontSize: isDesktop ? 26 : null,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ],
-    );
   }
 }
