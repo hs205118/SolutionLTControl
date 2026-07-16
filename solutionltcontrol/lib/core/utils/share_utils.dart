@@ -81,16 +81,12 @@ class ShareUtils {
         .map((f) => XFile(f.path, mimeType: f.mimeType ?? _mimeType(f.path)))
         .toList();
 
-    // share_plus 7.x 的 shareXFiles() 实际会调用 shareFilesWithResult()，
-    // 并等待目标应用回传分享结果。微信的分享扩展在部分 Android/iOS 版本
-    // 不会可靠回传该结果，导致此 Future 长时间不结束，表现为分享后无法回到程序。
-    //
-    // 文件分享不需要依赖第三方应用的结果，因此使用非结果接口：系统分享面板和
-    // 微信分享行为保持不变，同时应用能立即解除等待并正常恢复。
-    // ignore: deprecated_member_use
-    await Share.shareFiles(
-      typedFiles.map((file) => file.path).toList(),
-      mimeTypes: typedFiles.map((file) => file.mimeType!).toList(),
+    // Android 上 shareXFiles() 会通过 startActivityForResult 启动系统分享页。
+    // 这个 caller/result 关系是微信在分享完成后识别原应用、提供返回
+    // Meter Helper 通道所必需的。Future 的等待只会暂停当前 Dart async
+    // 方法，不会阻塞 Activity 或 Android 任务栈。
+    await Share.shareXFiles(
+      typedFiles,
       subject: subject,
       // iOS: 同时传 text + 文件会在 activityItems 里加入 NSString，
       // 微信 Extension 不声明支持 NSString，导致被系统过滤不显示。

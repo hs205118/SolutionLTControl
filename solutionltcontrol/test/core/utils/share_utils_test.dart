@@ -14,13 +14,13 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
-  testWidgets('file sharing does not wait for a target app result',
+  testWidgets('file sharing preserves the Android caller result relationship',
       (tester) async {
     MethodCall? capturedCall;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       capturedCall = call;
-      return null;
+      return 'com.tencent.mm/.ui.tools.ShareImgUI';
     });
 
     late BuildContext context;
@@ -42,7 +42,7 @@ void main() {
       text: 'one report',
     );
 
-    expect(capturedCall?.method, 'shareFiles');
+    expect(capturedCall?.method, 'shareFilesWithResult');
     expect(
         capturedCall?.arguments, containsPair('paths', ['/tmp/report.docx']));
     expect(
