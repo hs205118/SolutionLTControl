@@ -330,13 +330,17 @@ class InteractiveLineChartPainter extends CustomPainter {
     double valueRange,
   ) {
     final textPainter = TextPainter(textDirection: TextDirection.ltr);
+    // 修改时间：2026-07-15  修改原因：报告页展开历史曲线后，
+    // 纵轴最大值、最小值等标签原先固定保留 1 位小数，与历史记录
+    // 统计区按设备小数位显示不一致。此处统一使用最新数据的小数位。
+    final decimalPlaces = data.last.nDecimalPlaces;
 
     for (int i = 0; i <= 5; i++) {
       double value = minValue + (valueRange * (5 - i) / 5);
       double y = rect.top + (i / 5) * rect.height;
 
       textPainter.text = TextSpan(
-        text: value.toStringAsFixed(1),
+        text: formatChartAxisValue(value, decimalPlaces),
         style: TextStyle(color: textColor, fontSize: 10),
       );
       textPainter.layout();
@@ -418,6 +422,12 @@ class InteractiveLineChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}
+
+// 修改时间：2026-07-15  修改原因：曲线纵轴与历史记录统计值
+// 共用同一数值格式化规则，并保留独立函数以便回归测试覆盖。
+String formatChartAxisValue(double value, int decimalPlaces) {
+  return formatValue(value, decimalPlaces);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
