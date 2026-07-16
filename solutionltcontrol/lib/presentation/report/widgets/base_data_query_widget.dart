@@ -132,16 +132,17 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
             ],
           ),
         ),
-        PopupMenuItem(
-          value: 'edit',
-          child: Row(
-            children: [
-              const Icon(Icons.edit, size: 18),
-              const SizedBox(width: 8),
-              Text(lang.translate('common.edit')),
-            ],
+        if (allowsReportEditing)
+          PopupMenuItem(
+            value: 'edit',
+            child: Row(
+              children: [
+                const Icon(Icons.edit, size: 18),
+                const SizedBox(width: 8),
+                Text(lang.translate('common.edit')),
+              ],
+            ),
           ),
-        ),
         PopupMenuItem(
           value: 'share',
           child: Row(
@@ -617,6 +618,9 @@ abstract class BaseDataQueryState<T, W extends BaseDataQueryWidget<T>>
   }
 
   bool get supportsServerSync => true;
+
+  /// 服务器缓存页面只读取、导出和整份删除，不向服务器提交改名等修改。
+  bool get allowsReportEditing => true;
 
   Future<void> uploadUnsyncedReports() async {
     if (isUploadingUnsynced) return;

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -21,6 +22,7 @@ import 'package:solutionltcontrol/services/database/app_database.dart';
 import 'package:solutionltcontrol/services/export/report_excel_export_service.dart';
 import 'package:solutionltcontrol/services/export/report_export_loading.dart';
 import 'package:solutionltcontrol/services/sync/monitor_board_report_sync_service.dart';
+import 'package:solutionltcontrol/services/report/measurement_report_cache_service.dart';
 
 import '../report_sync_visibility.dart';
 
@@ -33,6 +35,7 @@ class MonitorBoardReportWidget extends StatefulWidget {
   final MonitorBoardApi? api;
   final bool localOnly;
   final bool serverOnly;
+  final String? serverCacheCategory;
 
   const MonitorBoardReportWidget({super.key})
       : localConfigId = null,
@@ -40,7 +43,8 @@ class MonitorBoardReportWidget extends StatefulWidget {
         serverDevice = null,
         api = null,
         localOnly = false,
-        serverOnly = false;
+        serverOnly = false,
+        serverCacheCategory = null;
 
   const MonitorBoardReportWidget.localAll({super.key})
       : localConfigId = null,
@@ -48,10 +52,22 @@ class MonitorBoardReportWidget extends StatefulWidget {
         serverDevice = null,
         api = null,
         localOnly = true,
-        serverOnly = false;
+        serverOnly = false,
+        serverCacheCategory = null;
 
   const MonitorBoardReportWidget.serverAll({super.key})
       : localConfigId = null,
+        localConfigName = null,
+        serverDevice = null,
+        api = null,
+        localOnly = false,
+        serverOnly = true,
+        serverCacheCategory = null;
+
+  const MonitorBoardReportWidget.serverCache({
+    super.key,
+    required this.serverCacheCategory,
+  })  : localConfigId = null,
         localConfigName = null,
         serverDevice = null,
         api = null,
@@ -65,7 +81,8 @@ class MonitorBoardReportWidget extends StatefulWidget {
   })  : serverDevice = null,
         api = null,
         localOnly = true,
-        serverOnly = false;
+        serverOnly = false,
+        serverCacheCategory = null;
 
   const MonitorBoardReportWidget.serverReports({
     super.key,
@@ -74,7 +91,8 @@ class MonitorBoardReportWidget extends StatefulWidget {
   })  : localConfigId = null,
         localConfigName = null,
         localOnly = false,
-        serverOnly = true;
+        serverOnly = true,
+        serverCacheCategory = null;
 
   @override
   State<MonitorBoardReportWidget> createState() =>
@@ -220,6 +238,53 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
     if (!syncEnabled) {
       throw Exception(lang.translate('mb_server.sync_disabled_message'));
     }
+    if (widget.serverCacheCategory != null) {
+      final userCode = user.userCode?.trim() ?? '';
+      final cacheRows = await _database.getServerReportCache(
+        userCode: userCode,
+        category: widget.serverCacheCategory!,
+      );
+      final keyword = _keywordCtrl.text.trim().toLowerCase();
+      final start = DateTime.tryParse(_startCtrl.text);
+      final end = DateTime.tryParse(_endCtrl.text)
+          ?.add(const Duration(days: 1))
+          .subtract(const Duration(seconds: 1));
+      final items = <_BoardReportItem>[];
+      for (final cacheRow in cacheRows) {
+        final summaryValue = jsonDecode(
+          cacheRow['summaryJson']?.toString() ?? '{}',
+        );
+        final detailValue = jsonDecode(
+          cacheRow['detailJson']?.toString() ?? '{}',
+        );
+        if (summaryValue is! Map || detailValue is! Map) continue;
+        final report = Map<String, dynamic>.from(summaryValue);
+        final detail = Map<String, dynamic>.from(detailValue);
+        final deviceValue = report.remove('Device');
+        final device = deviceValue is Map
+            ? Map<String, dynamic>.from(deviceValue)
+            : <String, dynamic>{};
+        report['_cacheDetail'] = detail;
+        final title = cacheRow['title']?.toString() ?? '-';
+        final time = DateTime.tryParse(
+          cacheRow['reportTime']?.toString() ?? '',
+        );
+        if (keyword.isNotEmpty && !title.toLowerCase().contains(keyword)) {
+          continue;
+        }
+        if (start != null && time != null && time.isBefore(start)) continue;
+        if (end != null && time != null && time.isAfter(end)) continue;
+        items.add(_BoardReportItem.server(
+          report: report,
+          device: device,
+          defaultDeviceName:
+              lang.translate('mb_server.server_connection_default'),
+          title: title,
+          time: time,
+        ));
+      }
+      return items;
+    }
     final devices = widget.serverDevice == null
         ? (((await _api.snapshot())['Data'] as Map)
                 .cast<String, dynamic>()['Devices'] as List? ??
@@ -272,6 +337,30 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
 
   Future<void> _openItem(_BoardReportItem item) async {
     if (item.source == _BoardReportSource.server) {
+      if (widget.serverCacheCategory != null) {
+        final detail = item.report['_cacheDetail'];
+        final rows = detail is Map
+            ? ((detail['Data'] as List?) ?? const [])
+                .whereType<Map>()
+                .map((row) => _serverPacketRowToParsed(
+                      Map<String, dynamic>.from(row),
+                      item.deviceName,
+                      item.device?['DeviceId']?.toString() ?? '',
+                    ))
+                .toList(growable: false)
+            : const <ParsedData>[];
+        await Navigator.push<void>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => _LocalBoardReportDetailPage(
+              title: item.title,
+              deviceName: item.deviceName,
+              data: rows,
+            ),
+          ),
+        );
+        return;
+      }
       final deviceId = (item.device?['DeviceId'] as num?)?.toInt();
       if (deviceId == null) return;
       await Navigator.push<void>(
@@ -344,6 +433,7 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
     final name = ctrl.text.trim();
     if (name.isEmpty) return;
     if (item.source == _BoardReportSource.server) {
+      if (widget.serverCacheCategory != null) return;
       await _api.updateReport(int.parse(item.id), name);
     } else {
       await _database.insertMonitorBoardLocalRelayReport({
@@ -356,6 +446,7 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
 
   Future<void> _deleteItem(_BoardReportItem item) async {
     final lang = context.read<DownloadLanguageProvider>();
+    final userCode = context.read<UserProvider>().userCode?.trim() ?? '';
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -377,6 +468,14 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
     if (ok != true) return;
     if (item.source == _BoardReportSource.server) {
       await _api.deleteReport(int.parse(item.id));
+      if (widget.serverCacheCategory != null) {
+        await MeasurementReportCacheService(_api).remove(int.parse(item.id));
+        await _database.deleteServerReportCacheItems(
+          userCode: userCode,
+          category: widget.serverCacheCategory!,
+          serverIds: [item.id],
+        );
+      }
     } else {
       await _database.deleteMonitorBoardLocalRelayReport(item.id);
     }
@@ -398,6 +497,7 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
 
   Future<void> _deleteSelected() async {
     final lang = context.read<DownloadLanguageProvider>();
+    final userCode = context.read<UserProvider>().userCode?.trim() ?? '';
     final items = _selectedItems;
     if (items.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -433,6 +533,14 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
     for (final item in items) {
       if (item.source == _BoardReportSource.server) {
         await _api.deleteReport(int.parse(item.id));
+        if (widget.serverCacheCategory != null) {
+          await MeasurementReportCacheService(_api).remove(int.parse(item.id));
+          await _database.deleteServerReportCacheItems(
+            userCode: userCode,
+            category: widget.serverCacheCategory!,
+            serverIds: [item.id],
+          );
+        }
       } else {
         await _database.deleteMonitorBoardLocalRelayReport(item.id);
       }
@@ -972,16 +1080,17 @@ class _MonitorBoardReportWidgetState extends State<MonitorBoardReportWidget> {
                 ],
               ),
             ),
-            PopupMenuItem(
-              value: 'edit',
-              child: Row(
-                children: [
-                  const Icon(Icons.edit, size: 18),
-                  const SizedBox(width: 8),
-                  Text(lang.translate('common.edit')),
-                ],
+            if (item.source == _BoardReportSource.local)
+              PopupMenuItem(
+                value: 'edit',
+                child: Row(
+                  children: [
+                    const Icon(Icons.edit, size: 18),
+                    const SizedBox(width: 8),
+                    Text(lang.translate('common.edit')),
+                  ],
+                ),
               ),
-            ),
             PopupMenuItem(
               value: 'share',
               child: Row(
@@ -1179,6 +1288,37 @@ ParsedData _localPacketRowToParsed(
     unitName: parsed.unitName,
     source: 'monitorBoardLocal',
   ));
+  return parsed;
+}
+
+ParsedData _serverPacketRowToParsed(
+  Map<String, dynamic> row,
+  String deviceName,
+  String deviceId,
+) {
+  final value = _safeDouble(row['Value'] ?? row['ShowValue']) ?? 0;
+  final deviceCode = _safeInt(row['DeviceCode']);
+  final unitCode = _safeInt(row['UnitCode']);
+  final shown = row['ShowValue']?.toString() ?? '$value';
+  final parsed = ParsedData(
+    deviceId: deviceId,
+    connectionId: 'server_$deviceId',
+    mtypeCode: deviceCode,
+    dtypeCode: unitCode,
+    dValue: value,
+    strValue: shown,
+    nDecimalPlaces: _safeInt(row['DecimalPlaces']),
+    timestamp: DateTime.tryParse(
+          row['TimeIso']?.toString() ?? row['Time']?.toString() ?? '',
+        ) ??
+        DateTime.now(),
+  );
+  parsed.deviceName = _localReportDeviceConfigName(deviceCode, deviceName);
+  parsed.showName = deviceName;
+  parsed.unitName = _localReportUnitName(deviceCode, unitCode);
+  parsed.material = _localReportMaterialName(deviceCode, unitCode);
+  parsed.deviceGroupId =
+      '${parsed.connectionId}_${parsed.mtypeCode}_${parsed.dtypeCode}';
   return parsed;
 }
 

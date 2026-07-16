@@ -84,6 +84,60 @@ class TestDataSyncRobustness:
         assert inspection['Points'][0]['UId'] == 'cache-point'
         assert inspection['Points'][0]['Packets'][0]['UId'] == 'cache-inspection-packet'
 
+    def test_report_cache_delete_removes_server_records_and_children(
+            self, client, app):
+        with app.app_context():
+            user_code, token = register_and_login(client)
+            db.session.add_all([
+                RawDataCollectionRecord(
+                    uid='delete-cache-raw', user_code=user_code, data_status=1,
+                ),
+                RawDataCollectionPacket(
+                    uid='delete-cache-raw-packet', user_code=user_code,
+                    raw_data_collection_record_uid='delete-cache-raw',
+                ),
+                DataInspectionRecord(
+                    uid='delete-cache-inspection', user_code=user_code,
+                    data_status=1,
+                ),
+                DataInspectionPoint(
+                    uid='delete-cache-point', user_code=user_code,
+                    data_inspection_record_uid='delete-cache-inspection',
+                ),
+                DataInspectionPacket(
+                    uid='delete-cache-packet', user_code=user_code,
+                    data_inspection_point_uid='delete-cache-point',
+                ),
+            ])
+            db.session.commit()
+
+        response = client.post(
+            '/api/dataSync/reportCache/delete',
+            json={'Items': [
+                {'Category': 'liteCollection', 'ServerId': 'delete-cache-raw'},
+                {
+                    'Category': 'inspection',
+                    'ServerId': 'delete-cache-inspection',
+                },
+            ]},
+            headers=_auth_header(token),
+        )
+        data = response.get_json() or {}
+        assert response.status_code == 200
+        assert data['TotalCount'] == 2
+
+        with app.app_context():
+            assert RawDataCollectionRecord.query.filter_by(
+                uid='delete-cache-raw').first().is_deleted
+            assert RawDataCollectionPacket.query.filter_by(
+                uid='delete-cache-raw-packet').first().is_deleted
+            assert DataInspectionRecord.query.filter_by(
+                uid='delete-cache-inspection').first().is_deleted
+            assert DataInspectionPoint.query.filter_by(
+                uid='delete-cache-point').first().is_deleted
+            assert DataInspectionPacket.query.filter_by(
+                uid='delete-cache-packet').first().is_deleted
+
     def test_upload_records_must_be_array(self, client, app):
         with app.app_context():
             _, token = register_and_login(client)

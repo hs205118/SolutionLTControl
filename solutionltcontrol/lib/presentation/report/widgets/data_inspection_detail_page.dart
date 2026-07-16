@@ -12,7 +12,7 @@ class DataInspectionDetailPage extends StatefulWidget {
   final VoidCallback onDelete;
   final VoidCallback onExport;
   final VoidCallback onShare;
-  final Future<bool> Function(String) onPacketDelete;
+  final Future<bool> Function(String)? onPacketDelete;
 
   const DataInspectionDetailPage({
     super.key,
@@ -20,7 +20,7 @@ class DataInspectionDetailPage extends StatefulWidget {
     required this.onDelete,
     required this.onExport,
     required this.onShare,
-    required this.onPacketDelete,
+    this.onPacketDelete,
   });
 
   @override
@@ -149,17 +149,20 @@ class _DataInspectionDetailPageState extends State<DataInspectionDetailPage> {
                         point.uniteCode,
                         '',
                       ),
-                      onDelete: (row) async {
-                        final confirmed = await _confirmPacketDelete(lang);
-                        if (!confirmed) return;
-                        final ok = await widget.onPacketDelete(row.id);
-                        if (ok && mounted) {
-                          setState(() {
-                            point.packets
-                                ?.removeWhere((packet) => packet.uid == row.id);
-                          });
-                        }
-                      },
+                      onDelete: widget.onPacketDelete == null
+                          ? null
+                          : (row) async {
+                              final confirmed =
+                                  await _confirmPacketDelete(lang);
+                              if (!confirmed) return;
+                              final ok = await widget.onPacketDelete!(row.id);
+                              if (ok && mounted) {
+                                setState(() {
+                                  point.packets?.removeWhere(
+                                      (packet) => packet.uid == row.id);
+                                });
+                              }
+                            },
                     ),
                   );
                 },

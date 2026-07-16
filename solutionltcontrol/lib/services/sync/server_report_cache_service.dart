@@ -60,6 +60,19 @@ class ServerReportCacheService {
   }
 
   Future<void> _syncMonitorReports(String userCode) async {
+    final oldSessionIds = <int>{};
+    for (final category in [
+      ServerReportCategory.localCollection,
+      ServerReportCategory.remoteCollection,
+    ]) {
+      for (final row in await database.getServerReportCache(
+        userCode: userCode,
+        category: category,
+      )) {
+        final id = int.tryParse(row['serverId']?.toString() ?? '');
+        if (id != null) oldSessionIds.add(id);
+      }
+    }
     final snapshot = await monitorApi.snapshot();
     final data = (snapshot['Data'] as Map?)?.cast<String, dynamic>() ??
         const <String, dynamic>{};
@@ -171,6 +184,14 @@ class ServerReportCacheService {
         category: entry.key,
         rows: entry.value,
       );
+    }
+    final currentSessionIds = rowsByCategory.values
+        .expand((rows) => rows)
+        .map((row) => int.tryParse(row['serverId']?.toString() ?? ''))
+        .whereType<int>()
+        .toSet();
+    for (final deletedId in oldSessionIds.difference(currentSessionIds)) {
+      await MeasurementReportCacheService(monitorApi).remove(deletedId);
     }
   }
 

@@ -32,6 +32,21 @@ mixin ServerReportCacheDaoMixin on DatabaseBase implements DatabaseTableHelper {
     return rows.isEmpty ? null : rows.first;
   }
 
+  Future<int> deleteServerReportCacheItems({
+    required String userCode,
+    required String category,
+    required List<String> serverIds,
+  }) async {
+    if (serverIds.isEmpty) return 0;
+    final db = await database;
+    final placeholders = List.filled(serverIds.length, '?').join(',');
+    return db.delete(
+      'ServerReportCache',
+      where: 'userCode = ? AND category = ? AND serverId IN ($placeholders)',
+      whereArgs: [userCode, category, ...serverIds],
+    );
+  }
+
   /// 用服务器当前快照替换某一分类；服务器已删除的报告会从缓存同步移除。
   Future<void> replaceServerReportCategoryCache({
     required String userCode,

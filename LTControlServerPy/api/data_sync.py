@@ -568,6 +568,82 @@ def server_report_cache_download():
 
     return jsonify(Success=True, Data=result, TotalCount=len(result), Message='OK')
 
+
+@data_sync_bp.route('/reportCache/delete', methods=['POST'])
+@jwt_required
+def server_report_cache_delete():
+    """Delete complete lite/inspection reports owned by the current user."""
+    body = request.get_json(silent=True) or {}
+    items = body.get('Items', [])
+    if not isinstance(items, list):
+        return jsonify(Success=False, Message='Items must be an array'), 400
+    if len(items) > 50:
+        return jsonify(Success=False, Message='At most 50 reports per request'), 400
+
+    user_code = g.jwt_user_code
+    deleted = []
+    try:
+        for requested in items:
+            if not isinstance(requested, dict):
+                continue
+            category = requested.get('Category')
+            server_id = str(requested.get('ServerId') or '').strip()
+            if not server_id:
+                continue
+            now = datetime.now(timezone.utc)
+            if category == 'liteCollection':
+                record = RawDataCollectionRecord.query.filter_by(
+                    uid=server_id, user_code=user_code, is_deleted=False,
+                ).first()
+                if not record:
+                    continue
+                record.is_deleted = True
+                record.update_date_time = now
+                RawDataCollectionPacket.query.filter_by(
+                    raw_data_collection_record_uid=server_id,
+                    is_deleted=False,
+                ).update(
+                    {'is_deleted': True, 'update_date_time': now},
+                    synchronize_session=False,
+                )
+            elif category == 'inspection':
+                record = DataInspectionRecord.query.filter_by(
+                    uid=server_id, user_code=user_code, is_deleted=False,
+                ).first()
+                if not record:
+                    continue
+                record.is_deleted = True
+                record.update_date_time = now
+                point_ids = [row[0] for row in DataInspectionPoint.query.with_entities(
+                    DataInspectionPoint.uid,
+                ).filter_by(
+                    data_inspection_record_uid=server_id, is_deleted=False,
+                ).all()]
+                if point_ids:
+                    DataInspectionPacket.query.filter(
+                        DataInspectionPacket.data_inspection_point_uid.in_(point_ids),
+                        DataInspectionPacket.is_deleted.is_(False),
+                    ).update(
+                        {'is_deleted': True, 'update_date_time': now},
+                        synchronize_session=False,
+                    )
+                    DataInspectionPoint.query.filter(
+                        DataInspectionPoint.uid.in_(point_ids),
+                    ).update(
+                        {'is_deleted': True, 'update_date_time': now},
+                        synchronize_session=False,
+                    )
+            else:
+                continue
+            deleted.append({'Category': category, 'ServerId': server_id})
+        db.session.commit()
+    except Exception as error:
+        db.session.rollback()
+        logger.error('Delete cached server reports failed: %s', error, exc_info=True)
+        return jsonify(Success=False, Message=str(error)), 500
+
+    return jsonify(Success=True, Data=deleted, TotalCount=len(deleted), Message='OK')
+
 @data_sync_bp.route('/collectionRecords/download', methods=['POST'])
 @jwt_required
 def download_collection_records():

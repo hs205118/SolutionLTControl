@@ -19,14 +19,25 @@ import 'package:solutionltcontrol/data/entity/raw_data_collection_record_entity.
 import 'package:solutionltcontrol/services/database/app_database.dart';
 import 'package:solutionltcontrol/services/export/report_excel_export_service.dart';
 import 'package:solutionltcontrol/services/export/report_export_loading.dart';
+import 'package:solutionltcontrol/services/api/api_client_http.dart';
+import 'package:solutionltcontrol/services/sync/server_report_cache_service.dart';
 import 'base_data_query_widget.dart';
 import 'raw_data_record_detail_page.dart'; // 我们将创建这个详情页
 
 class RawDataReportWidget
     extends BaseDataQueryWidget<RawDataCollectionRecordEntity> {
   final String? uidPrefix;
+  final bool serverCache;
 
-  const RawDataReportWidget({super.key, this.uidPrefix});
+  const RawDataReportWidget({
+    super.key,
+    this.uidPrefix,
+    this.serverCache = false,
+  });
+
+  const RawDataReportWidget.serverCache({super.key})
+      : uidPrefix = null,
+        serverCache = true;
 
   @override
   State<RawDataReportWidget> createState() => _RawDataReportWidgetState();
@@ -48,6 +59,15 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
     DateTime? endTime,
     String? searchKeyword,
   }) async {
+    if (widget.serverCache) {
+      return (await _queryServerRecords(
+        userCode: userCode,
+        startTime: startTime,
+        endTime: endTime,
+        searchKeyword: searchKeyword,
+      ))
+          .length;
+    }
     return await _database.getRawDataCollectionRecordsCount(
       userCode: userCode,
       startTime: startTime,
@@ -66,6 +86,17 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
     required int page,
     required int pageSize,
   }) async {
+    if (widget.serverCache) {
+      final records = await _queryServerRecords(
+        userCode: userCode,
+        startTime: startTime,
+        endTime: endTime,
+        searchKeyword: searchKeyword,
+      );
+      final start = (page * pageSize).clamp(0, records.length);
+      final end = (start + pageSize).clamp(start, records.length);
+      return records.sublist(start, end);
+    }
     return await _database.queryRawDataCollectionRecordsBasic(
       userCode: userCode,
       startTime: startTime,
@@ -80,8 +111,62 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
   @override
   Future<void> deleteRecords(List<String> uids) async {
     final userCode = context.read<UserProvider>().userCode;
+    if (widget.serverCache) {
+      if (userCode == null || userCode.isEmpty) return;
+      await ApiClientHttp(context.read<UserProvider>())
+          .deleteServerReportCacheItems([
+        for (final uid in uids)
+          {
+            'Category': ServerReportCategory.liteCollection,
+            'ServerId': uid,
+          },
+      ]);
+      await _database.deleteServerReportCacheItems(
+        userCode: userCode,
+        category: ServerReportCategory.liteCollection,
+        serverIds: uids,
+      );
+      return;
+    }
     await _database.deleteRawDataCollectionRecords(uids, userCode: userCode);
   }
+
+  Future<List<RawDataCollectionRecordEntity>> _queryServerRecords({
+    String? userCode,
+    DateTime? startTime,
+    DateTime? endTime,
+    String? searchKeyword,
+  }) async {
+    if (userCode == null || userCode.isEmpty) return const [];
+    final rows = await _database.getServerReportCache(
+      userCode: userCode,
+      category: ServerReportCategory.liteCollection,
+    );
+    final keyword = searchKeyword?.trim().toLowerCase() ?? '';
+    final records = <RawDataCollectionRecordEntity>[];
+    for (final row in rows) {
+      final decoded = jsonDecode(row['detailJson']?.toString() ?? '{}');
+      if (decoded is! Map) continue;
+      final record = RawDataCollectionRecordEntity.fromMap(
+        Map<String, dynamic>.from(decoded),
+      )..syncStatus = 1;
+      final time = record.createDateTime;
+      if (startTime != null && time != null && time.isBefore(startTime)) {
+        continue;
+      }
+      if (endTime != null && time != null && time.isAfter(endTime)) continue;
+      final title = (record.showName ?? record.uid).toLowerCase();
+      if (keyword.isNotEmpty && !title.contains(keyword)) continue;
+      records.add(record);
+    }
+    return records;
+  }
+
+  @override
+  bool get supportsServerSync => !widget.serverCache;
+
+  @override
+  bool get allowsReportEditing => !widget.serverCache;
 
   @override
   String getItemUid(RawDataCollectionRecordEntity item) => item.uid;
@@ -152,6 +237,11 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
     });
 
     try {
+      if (widget.serverCache && item.packets != null) {
+        if (!mounted) return;
+        setState(() => _loadedRecordIds.add(item.uid));
+        return;
+      }
       final packets = await _database.getRawDataCollectionPacketsById(item.uid);
       if (!mounted) return;
       setState(() {
@@ -173,6 +263,7 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
   }
 
   Future<void> _renameRecord(RawDataCollectionRecordEntity item) async {
+    if (widget.serverCache) return;
     final name = await showReportNameEditDialog(item.showName ?? item.uid);
     if (name == null) return;
     await _database.updateRawDataCollectionRecordName(item.uid, name);
@@ -217,7 +308,7 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
 
     // 确保加载数据包
     for (var item in exportList) {
-      if (item.packets == null) {
+      if (item.packets == null && !widget.serverCache) {
         try {
           item.packets =
               await _database.getRawDataCollectionPacketsById(item.uid);
@@ -281,7 +372,7 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
 
     // 确保加载数据包
     for (var item in exportList) {
-      if (item.packets == null) {
+      if (item.packets == null && !widget.serverCache) {
         try {
           item.packets =
               await _database.getRawDataCollectionPacketsById(item.uid);
@@ -387,9 +478,12 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
     final exportList = items ?? dataList;
     if (exportList.isEmpty) return;
     for (final item in exportList) {
-      item.packets ??=
-          await _database.getRawDataCollectionPacketsById(item.uid);
+      if (!widget.serverCache) {
+        item.packets ??=
+            await _database.getRawDataCollectionPacketsById(item.uid);
+      }
     }
+    if (!mounted) return;
     final bytes = await runWithReportExportLoading(context,
         () => ReportExcelExportService.build(_rawExcelRows(exportList)));
     final directory = await getApplicationDocumentsDirectory();
@@ -407,9 +501,12 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
     final exportList = items ?? dataList;
     if (exportList.isEmpty) return;
     for (final item in exportList) {
-      item.packets ??=
-          await _database.getRawDataCollectionPacketsById(item.uid);
+      if (!widget.serverCache) {
+        item.packets ??=
+            await _database.getRawDataCollectionPacketsById(item.uid);
+      }
     }
+    if (!mounted) return;
     final bytes = await runWithReportExportLoading(context,
         () => ReportExcelExportService.build(_rawExcelRows(exportList)));
     String? outputFile = await FilePicker.platform.saveFile(

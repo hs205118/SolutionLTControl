@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:excel/excel.dart';
@@ -21,13 +22,19 @@ import '../../../../services/export/word_export_service.dart';
 import '../../../../services/export/report_excel_export_service.dart';
 import '../../../../services/export/report_export_loading.dart';
 import '../../../../services/report/inspection_report_change_notifier.dart';
+import '../../../../services/api/api_client_http.dart';
+import '../../../../services/sync/server_report_cache_service.dart';
 import '../../inspection/widgets/inspection_history_table.dart';
 import 'base_data_query_widget.dart';
 import 'data_inspection_detail_page.dart';
 
 class DataInspectionWidget
     extends BaseDataQueryWidget<DataInspectionRecordEntity> {
-  const DataInspectionWidget({super.key});
+  final bool serverCache;
+
+  const DataInspectionWidget({super.key}) : serverCache = false;
+
+  const DataInspectionWidget.serverCache({super.key}) : serverCache = true;
 
   @override
   State<DataInspectionWidget> createState() => _DataInspectionWidgetState();
@@ -73,6 +80,15 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
     DateTime? endTime,
     String? searchKeyword,
   }) async {
+    if (widget.serverCache) {
+      return (await _queryServerRecords(
+        userCode: userCode,
+        startTime: startTime,
+        endTime: endTime,
+        searchKeyword: searchKeyword,
+      ))
+          .length;
+    }
     return await _database.getDataInspectionRecordsCount(
       userCode: userCode,
       startTime: startTime,
@@ -90,6 +106,17 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
     required int page,
     required int pageSize,
   }) async {
+    if (widget.serverCache) {
+      final records = await _queryServerRecords(
+        userCode: userCode,
+        startTime: startTime,
+        endTime: endTime,
+        searchKeyword: searchKeyword,
+      );
+      final start = (page * pageSize).clamp(0, records.length);
+      final end = (start + pageSize).clamp(start, records.length);
+      return records.sublist(start, end);
+    }
     final results = await _database.queryDataInspectionRecordsBasic(
       userCode: userCode,
       startTime: startTime,
@@ -113,7 +140,24 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
   @override
   Future<void> deleteRecords(List<String> uids) async {
     final userCode = context.read<UserProvider>().userCode;
-    await _database.deleteDataInspectionRecords(uids, userCode: userCode);
+    if (widget.serverCache) {
+      if (userCode == null || userCode.isEmpty) return;
+      await ApiClientHttp(context.read<UserProvider>())
+          .deleteServerReportCacheItems([
+        for (final uid in uids)
+          {
+            'Category': ServerReportCategory.inspection,
+            'ServerId': uid,
+          },
+      ]);
+      await _database.deleteServerReportCacheItems(
+        userCode: userCode,
+        category: ServerReportCategory.inspection,
+        serverIds: uids,
+      );
+    } else {
+      await _database.deleteDataInspectionRecords(uids, userCode: userCode);
+    }
     // 清理缓存
     for (var uid in uids) {
       _pointsCache.remove(uid);
@@ -122,14 +166,61 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
     InspectionReportChangeNotifier.instance.notifyReportsChanged();
   }
 
+  Future<List<DataInspectionRecordEntity>> _queryServerRecords({
+    String? userCode,
+    DateTime? startTime,
+    DateTime? endTime,
+    String? searchKeyword,
+  }) async {
+    if (userCode == null || userCode.isEmpty) return const [];
+    final rows = await _database.getServerReportCache(
+      userCode: userCode,
+      category: ServerReportCategory.inspection,
+    );
+    final keyword = searchKeyword?.trim().toLowerCase() ?? '';
+    final records = <DataInspectionRecordEntity>[];
+    for (final row in rows) {
+      final decoded = jsonDecode(row['detailJson']?.toString() ?? '{}');
+      if (decoded is! Map) continue;
+      final record = DataInspectionRecordEntity.fromMap(
+        Map<String, dynamic>.from(decoded),
+      )..syncStatus = 1;
+      final time = record.inspectionTime ?? record.createDateTime;
+      if (startTime != null && time != null && time.isBefore(startTime)) {
+        continue;
+      }
+      if (endTime != null && time != null && time.isAfter(endTime)) continue;
+      final haystack = [
+        record.inspectionName,
+        record.inspectionPerson,
+        record.location,
+      ].whereType<String>().join(' ').toLowerCase();
+      if (keyword.isNotEmpty && !haystack.contains(keyword)) continue;
+      records.add(record);
+      if (record.points != null) {
+        _pointsCache[record.uid] = List.from(record.points!);
+        _loadedRecordIds.add(record.uid);
+      }
+    }
+    return records;
+  }
+
+  @override
+  bool get supportsServerSync => !widget.serverCache;
+
+  @override
+  bool get allowsReportEditing => !widget.serverCache;
+
   @override
   Future<void> uploadUnsyncedReports() async {
+    if (widget.serverCache) return;
     await super.uploadUnsyncedReports();
     InspectionReportChangeNotifier.instance.notifyReportsChanged();
   }
 
   @override
   Future<void> deletePacket(String packetUid) async {
+    if (widget.serverCache) return;
     final userCode = context.read<UserProvider>().userCode;
     await _database
         .deleteDataInspectionPackets([packetUid], userCode: userCode);
@@ -228,7 +319,9 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
     });
 
     try {
-      final points = await _database.getDataInspectionPointsById(item.uid);
+      final points = widget.serverCache
+          ? (item.points ?? const <DataInspectionPointEntity>[])
+          : await _database.getDataInspectionPointsById(item.uid);
       if (!mounted) return;
       setState(() {
         item.points = points;
@@ -308,6 +401,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
       }
     }
 
+    if (!mounted) return;
     try {
       var excel = Excel.createExcel();
       Sheet sheetObject = excel[getExcelSheetName()];
@@ -326,6 +420,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
       final filePath =
           '${directory.path}/${getExcelFileName()}_$timestamp.xlsx';
 
+      if (!mounted) return;
       final reportBytes = await runWithReportExportLoading(
         context,
         () => ReportExcelExportService.build(
@@ -382,6 +477,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
       }
     }
 
+    if (!mounted) return;
     try {
       var excel = Excel.createExcel();
       Sheet sheetObject = excel[getExcelSheetName()];
@@ -486,6 +582,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
       }
     }
 
+    if (!mounted) return;
     try {
       // 显示导出中提示
       if (mounted) {
@@ -690,54 +787,56 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
           },
           onExport: () => saveToWord(downloadConfigProvider, items: [item]),
           onShare: () => exportToWord(downloadConfigProvider, items: [item]),
-          onPacketDelete: (packetUid) async {
-            try {
-              await deletePacket(packetUid);
+          onPacketDelete: widget.serverCache
+              ? null
+              : (packetUid) async {
+                  try {
+                    await deletePacket(packetUid);
 
-              // 直接在当前 item 上更新
-              if (mounted) {
-                setState(() {
-                  // 找到并删除对应的 packet
-                  for (var point
-                      in item.points ?? <DataInspectionPointEntity>[]) {
-                    point.packets?.removeWhere((p) => p.uid == packetUid);
-                  }
-                  // 更新缓存
-                  if (item.points != null) {
-                    _pointsCache[item.uid] = List.from(item.points!);
-                  }
-                });
-              }
+                    // 直接在当前 item 上更新
+                    if (mounted) {
+                      setState(() {
+                        // 找到并删除对应的 packet
+                        for (var point
+                            in item.points ?? <DataInspectionPointEntity>[]) {
+                          point.packets?.removeWhere((p) => p.uid == packetUid);
+                        }
+                        // 更新缓存
+                        if (item.points != null) {
+                          _pointsCache[item.uid] = List.from(item.points!);
+                        }
+                      });
+                    }
 
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).clearSnackBars();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      context
-                          .read<DownloadLanguageProvider>()
-                          .translate('report.delete_success'),
-                    ),
-                    duration: const Duration(seconds: 1),
-                  ),
-                );
-              }
-              return true;
-            } catch (e) {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).clearSnackBars();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      '${context.read<DownloadLanguageProvider>().translate('report.delete_failed_prefix')}: $e',
-                    ),
-                    duration: const Duration(seconds: 2),
-                  ),
-                );
-              }
-              return false;
-            }
-          },
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).clearSnackBars();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            context
+                                .read<DownloadLanguageProvider>()
+                                .translate('report.delete_success'),
+                          ),
+                          duration: const Duration(seconds: 1),
+                        ),
+                      );
+                    }
+                    return true;
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).clearSnackBars();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            '${context.read<DownloadLanguageProvider>().translate('report.delete_failed_prefix')}: $e',
+                          ),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    }
+                    return false;
+                  }
+                },
         ),
       ),
     );
@@ -748,6 +847,7 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
   }
 
   Future<void> _renameRecord(DataInspectionRecordEntity item) async {
+    if (widget.serverCache) return;
     final lang = context.read<DownloadLanguageProvider>();
     final fallbackName = item.inspectionName ??
         lang.translate('data_inspection.unnamed_inspection');
@@ -964,45 +1064,48 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
                     point.mtCode,
                     point.uniteCode,
                   ),
-                  onDelete: (row) async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    final confirmed = await _confirmPacketDelete(lang);
-                    if (!confirmed) return;
-                    try {
-                      await deletePacket(row.id);
-                      if (!mounted) return;
-                      setState(() {
-                        point.packets?.removeWhere(
-                          (packet) => packet.uid == row.id,
-                        );
-                        if (item.points != null) {
-                          _pointsCache[item.uid] = List.from(item.points!);
-                        }
-                      });
-                      messenger
-                        ..clearSnackBars()
-                        ..showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              lang.translate('report.delete_success'),
-                            ),
-                            duration: const Duration(seconds: 1),
-                          ),
-                        );
-                    } catch (e) {
-                      if (!mounted) return;
-                      messenger
-                        ..clearSnackBars()
-                        ..showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              '${lang.translate('report.delete_failed_prefix')}: $e',
-                            ),
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                    }
-                  },
+                  onDelete: widget.serverCache
+                      ? null
+                      : (row) async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final confirmed = await _confirmPacketDelete(lang);
+                          if (!confirmed) return;
+                          try {
+                            await deletePacket(row.id);
+                            if (!mounted) return;
+                            setState(() {
+                              point.packets?.removeWhere(
+                                (packet) => packet.uid == row.id,
+                              );
+                              if (item.points != null) {
+                                _pointsCache[item.uid] =
+                                    List.from(item.points!);
+                              }
+                            });
+                            messenger
+                              ..clearSnackBars()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    lang.translate('report.delete_success'),
+                                  ),
+                                  duration: const Duration(seconds: 1),
+                                ),
+                              );
+                          } catch (e) {
+                            if (!mounted) return;
+                            messenger
+                              ..clearSnackBars()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    '${lang.translate('report.delete_failed_prefix')}: $e',
+                                  ),
+                                  duration: const Duration(seconds: 2),
+                                ),
+                              );
+                          }
+                        },
                 ),
               ),
             )

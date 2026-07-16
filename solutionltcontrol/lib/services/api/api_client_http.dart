@@ -275,6 +275,18 @@ class ApiClientHttp {
         .toList(growable: false);
   }
 
+  Future<void> deleteServerReportCacheItems(
+    List<Map<String, String>> items,
+  ) async {
+    for (var offset = 0; offset < items.length; offset += 50) {
+      final end = offset + 50 < items.length ? offset + 50 : items.length;
+      await _postReportCacheJson(
+        '/api/dataSync/reportCache/delete',
+        {'Items': items.sublist(offset, end)},
+      );
+    }
+  }
+
   Future<Map<String, dynamic>> _postReportCacheJson(
     String endpoint,
     Map<String, dynamic> body, {
