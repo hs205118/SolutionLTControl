@@ -602,13 +602,24 @@ class _RawDataReportWidgetState extends BaseDataQueryState<
         ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 8.0),
-          child: Row(
+          // 修改时间：2026-07-15  修改原因：服务端精简采集报告在窄窗口中，
+          // 时间和数据包数量无法同时放入 ListTile 的单行可用宽度，改为自动换行。
+          child: Wrap(
+            spacing: 16,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Icon(Icons.access_time, size: 14),
-              const SizedBox(width: 4),
-              Text(item.createDateTime?.toString().substring(0, 19) ?? '',
-                  style: const TextStyle(fontSize: 12)),
-              const SizedBox(width: 16),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.access_time, size: 14),
+                  const SizedBox(width: 4),
+                  Text(
+                    item.createDateTime?.toString().substring(0, 19) ?? '',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
               Chip(
                 label: Text(
                   lang
