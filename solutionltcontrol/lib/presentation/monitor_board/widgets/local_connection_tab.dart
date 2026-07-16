@@ -33,6 +33,7 @@ import 'package:solutionltcontrol/services/database/app_database.dart';
 import 'package:uuid/uuid.dart';
 
 import '../local_collection_session_policy.dart';
+import '../local_collection_display.dart';
 import 'monitor_board_data_card.dart';
 
 class LocalConnectionMonitorTab extends StatefulWidget {
@@ -722,6 +723,12 @@ class _LocalConnectionMonitorTabState extends State<LocalConnectionMonitorTab> {
         config.history
           ..clear()
           ..addAll(packetRows.map(_LocalRelayPacket.fromDbMap));
+        // 修改时间：2026-07-15  修改原因：数据库历史包只保存设备码和单位码，
+        // 恢复后必须立即通过当前配置包补回单位名和材料名，否则曲线会显示 U25
+        // 之类的协议占位名称，并可能把同一占位名称同时误作材料。
+        for (final packet in config.history) {
+          _resolveLocalParsedDataLabels(configProvider, packet.data);
+        }
         config.pendingPayloadHex
           ..clear()
           ..addAll(await _database.getPendingMonitorBoardLocalRelayPayloads(
@@ -2757,7 +2764,7 @@ class _LocalRelayConfigCard extends StatelessWidget {
     final online = manager?.status == CommStatus.connected;
     final parsedDeviceName =
         _localConfigParsedDeviceName(context, config, manager);
-    final parsedData = _localConfigParsedData(config);
+    final parsedData = _localConfigParsedData(context, config);
     final latestData = parsedData.isEmpty ? null : parsedData.last;
     return MonitorBoardDataCard(
       id: 'local_${config.id}',
@@ -2770,9 +2777,9 @@ class _LocalRelayConfigCard extends StatelessWidget {
       realtimeDeviceCode: latestData?.mtypeCode,
       data: parsedData,
       stats: _localConfigStats(config),
-      loadHistory: () async => MonitorBoardHistoryResult(
-        data: _localConfigParsedData(config),
-      ),
+      // 修改时间：2026-07-15  修改原因：本地采集卡片已经持有当前会话的完整
+      // history，无需再缓存一份异步历史。移除重复缓存后，新测量清空 history
+      // 会立即清空曲线，不会再把上一会话数据与新数据合并追加。
       onTap: onTap,
       trailing: PopupMenuButton<String>(
         tooltip: lang.translate('mb.local.config_operations'),
@@ -3627,13 +3634,19 @@ String _showValue(ParsedData data) {
   return '${data.strValue}$unit';
 }
 
-List<ParsedData> _localConfigParsedData(_LocalRelayConfig config) {
+List<ParsedData> _localConfigParsedData(
+  BuildContext context,
+  _LocalRelayConfig config,
+) {
+  final configProvider = context.read<DownloadConfigProvider>();
   return config.history.reversed
-      .map((packet) => _decorateLocalParsedData(config, packet.data))
+      .map((packet) =>
+          _decorateLocalParsedData(configProvider, config, packet.data))
       .toList();
 }
 
 ParsedData _decorateLocalParsedData(
+  DownloadConfigProvider configProvider,
   _LocalRelayConfig config,
   ParsedData data,
 ) {
@@ -3641,15 +3654,29 @@ ParsedData _decorateLocalParsedData(
   data.connectionId = config.connectionId ?? 'local_${config.id}';
   data.deviceName = config.name;
   data.showName = config.name;
-  if (data.unitName.isEmpty) {
-    data.unitName = data.dtypeCode == 0 ? '' : 'U${data.dtypeCode}';
-  }
-  if (data.material.isEmpty) {
-    data.material = data.unitName.isEmpty ? '本地数据' : data.unitName;
-  }
+  _resolveLocalParsedDataLabels(configProvider, data);
   data.deviceGroupId =
       '${data.connectionId}_${data.mtypeCode}_${data.dtypeCode}';
   return data;
+}
+
+void _resolveLocalParsedDataLabels(
+  DownloadConfigProvider configProvider,
+  ParsedData data,
+) {
+  data.deviceName = configProvider.getDeviceName(
+    data.mtypeCode,
+    data.deviceName,
+  );
+  final labels = resolveLocalCollectionDisplayLabels(
+    configProvider,
+    deviceCode: data.mtypeCode,
+    unitCode: data.dtypeCode,
+    currentUnitName: data.unitName,
+    currentMaterial: data.material,
+  );
+  data.unitName = labels.unitName;
+  data.material = labels.material;
 }
 
 MonitorBoardStats? _localConfigStats(_LocalRelayConfig config) {

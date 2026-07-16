@@ -810,8 +810,15 @@ class _MonitorBoardChartDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lang = context.watch<DownloadLanguageProvider>();
+    final scheme = Theme.of(context).colorScheme;
     final stats = lineGroup.stats;
     final decimalPlaces = stats.nDecimalPlaces.clamp(0, 6).toInt();
+    final latestData = lineGroup.latestData;
+    final alarmConfig = latestData == null
+        ? null
+        : context
+            .watch<ConfigStorageProvider>()
+            .getAlarmConfig(latestData.mtypeCode);
     return Scaffold(
       appBar: AppBar(title: Text(lineGroup.displayName)),
       body: ListView(
@@ -821,25 +828,23 @@ class _MonitorBoardChartDetailPage extends StatelessWidget {
             items: [
               _StatsItem(
                 lang.translate('table.stat.max'),
-                stats.count == 0
-                    ? '-'
-                    : stats.max.toStringAsFixed(decimalPlaces),
+                stats.count == 0 ? '-' : formatValue(stats.max, decimalPlaces),
+                getAlarmColor(stats.max, alarmConfig, scheme),
               ),
               _StatsItem(
                 lang.translate('table.stat.min'),
-                stats.count == 0
-                    ? '-'
-                    : stats.min.toStringAsFixed(decimalPlaces),
+                stats.count == 0 ? '-' : formatValue(stats.min, decimalPlaces),
+                getAlarmColor(stats.min, alarmConfig, scheme),
               ),
               _StatsItem(
                 lang.translate('table.stat.avg'),
-                stats.count == 0
-                    ? '-'
-                    : stats.avg.toStringAsFixed(decimalPlaces),
+                stats.count == 0 ? '-' : formatValue(stats.avg, decimalPlaces),
+                getAlarmColor(stats.avg, alarmConfig, scheme),
               ),
               _StatsItem(
                 lang.translate('table.stat.total_records'),
                 '${stats.count}',
+                scheme.tertiary,
               ),
             ],
           ),
@@ -948,8 +953,9 @@ class _TimeLabels extends StatelessWidget {
 class _StatsItem {
   final String label;
   final String value;
+  final Color color;
 
-  const _StatsItem(this.label, this.value);
+  const _StatsItem(this.label, this.value, this.color);
 }
 
 class _StatsGrid extends StatelessWidget {
@@ -961,44 +967,70 @@ class _StatsGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    // 修改时间：2026-07-15  修改原因：本地采集历史曲线放大页的最大值、
+    // 最小值、平均值和记录数必须与卡片展开后的历史统计区使用同一布局，
+    // 避免放大页仍显示旧的四宫格样式而让用户看不到本次修改。
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        color: scheme.surfaceContainerHighest.withValues(
+          alpha: theme.brightness == Brightness.dark ? 0.3 : 0.6,
+        ),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: theme.dividerColor),
       ),
-      child: GridView.count(
-        crossAxisCount: 2,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        childAspectRatio: 2.8,
-        children: items
-            .map(
-              (item) => Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    item.label,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    item.value,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            )
-            .toList(),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(child: _buildItem(context, items[0])),
+              Container(width: 1, height: 40, color: theme.dividerColor),
+              Expanded(child: _buildItem(context, items[1])),
+            ],
+          ),
+          Container(
+            height: 1,
+            color: theme.dividerColor,
+            margin: const EdgeInsets.symmetric(vertical: 12),
+          ),
+          Row(
+            children: [
+              Expanded(child: _buildItem(context, items[2])),
+              Container(width: 1, height: 40, color: theme.dividerColor),
+              Expanded(child: _buildItem(context, items[3])),
+            ],
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildItem(BuildContext context, _StatsItem item) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDesktop = isDesktopGridPlatform;
+    return Column(
+      children: [
+        Text(
+          item.label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 8),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          child: Text(
+            item.value,
+            key: ValueKey(item.value),
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: item.color,
+              fontSize: isDesktop ? 26 : null,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
