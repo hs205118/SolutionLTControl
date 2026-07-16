@@ -10,8 +10,13 @@ import '../utils/display_utils.dart';
 
 class TableDetailPage extends StatefulWidget {
   final DeviceGroupData device;
+  final bool showMaterialColumn;
 
-  const TableDetailPage({Key? key, required this.device}) : super(key: key);
+  const TableDetailPage({
+    super.key,
+    required this.device,
+    this.showMaterialColumn = false,
+  });
 
   @override
   State<TableDetailPage> createState() => _TableDetailPageState();
@@ -482,6 +487,18 @@ class _TableDetailPageState extends State<TableDetailPage> {
                     textAlign: TextAlign.center,
                   ),
                 ),
+                if (widget.showMaterialColumn)
+                  Expanded(
+                    flex: 1,
+                    child: Text(
+                      lang.translate('table.header.material'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -576,13 +593,29 @@ class _TableDetailPageState extends State<TableDetailPage> {
                       Expanded(
                         flex: 1,
                         child: Text(
-                          formatUnitMaterial(record.unitName, record.material),
+                          widget.showMaterialColumn
+                              ? record.unitName
+                              : formatUnitMaterial(
+                                  record.unitName,
+                                  record.material,
+                                ),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
                           textAlign: TextAlign.center,
                         ),
                       ),
+                      if (widget.showMaterialColumn)
+                        Expanded(
+                          flex: 1,
+                          child: Text(
+                            record.material,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
                     ],
                   ),
                 );

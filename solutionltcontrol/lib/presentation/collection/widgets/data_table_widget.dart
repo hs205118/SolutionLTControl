@@ -97,7 +97,10 @@ class DataTableWidget extends StatelessWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => TableDetailPage(device: device),
+                      builder: (context) => TableDetailPage(
+                        device: device,
+                        showMaterialColumn: showMaterialColumn,
+                      ),
                     ),
                   );
                 },
@@ -311,7 +314,10 @@ class DataTableWidget extends StatelessWidget {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => TableDetailPage(device: device),
+                builder: (context) => TableDetailPage(
+                  device: device,
+                  showMaterialColumn: showMaterialColumn,
+                ),
               ),
             );
           },
