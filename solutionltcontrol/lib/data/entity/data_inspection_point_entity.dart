@@ -58,6 +58,15 @@ class DataInspectionPointEntity extends BaseSyncEntity {
     uniteCode = parseIntFromDynamic(getMapValue(map, 'uniteCode'));
     uniteName = getMapValue(map, 'uniteName');
     showName = getMapValue(map, 'showName');
+    final packetValues = getMapValue(map, 'packets');
+    if (packetValues is List) {
+      packets = packetValues
+          .whereType<Map>()
+          .map((item) => DataInspectionPacketEntity.fromMap(
+                Map<String, dynamic>.from(item),
+              ))
+          .toList();
+    }
   }
 
   factory DataInspectionPointEntity.fromMap(Map<String, dynamic> map) {

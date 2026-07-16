@@ -15,6 +15,7 @@ import 'package:solutionltcontrol/services/database/daos/query_helper.dart';
 import 'package:solutionltcontrol/services/database/daos/raw_data_collection_dao.dart';
 import 'package:solutionltcontrol/services/database/daos/sync_log_dao.dart';
 import 'package:solutionltcontrol/services/database/daos/sync_version_dao.dart';
+import 'package:solutionltcontrol/services/database/daos/server_report_cache_dao.dart';
 import 'package:sqflite/sqflite.dart';
 import 'daos/database_base.dart';
 //1. 我们查询采集或者巡检的record记录的时候，会传入userCode参数，用来做不同用户的数据管理
@@ -53,6 +54,7 @@ class AppDatabase extends DatabaseBase
         SyncLogDaoMixin,
         SyncVersionDaoMixin,
         MonitorBoardLocalRelayDaoMixin,
+        ServerReportCacheDaoMixin,
         DatabaseTableHelper {
   /// 修改：统一处理所有类型的删除记录
   Future<void> syncDeletedRecords(List<String> deletedUids) async {
@@ -69,6 +71,11 @@ class AppDatabase extends DatabaseBase
 
     final db = await database;
     await db.transaction((txn) async {
+      await txn.delete(
+        'ServerReportCache',
+        where: 'userCode = ?',
+        whereArgs: [userCode],
+      );
       // 清理 DataCollectionRecord 及其关联的 DataCollectionPacket
       final collectionRecords = await txn.query(
         'DataCollectionRecord',

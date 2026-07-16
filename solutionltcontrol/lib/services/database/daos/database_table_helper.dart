@@ -36,7 +36,7 @@ mixin DatabaseTableHelper {
     try {
       final db = await openDatabase(
         path,
-        version: 10,
+        version: 11,
         onCreate: _createTables,
         onUpgrade: _onUpgrade,
       );
@@ -298,6 +298,22 @@ mixin DatabaseTableHelper {
       )
     ''');
 
+    await createTable('ServerReportCache', '''
+      CREATE TABLE ServerReportCache(
+        cacheKey TEXT PRIMARY KEY,
+        userCode TEXT NOT NULL,
+        category TEXT NOT NULL,
+        serverId TEXT NOT NULL,
+        version TEXT,
+        title TEXT,
+        reportTime TEXT,
+        updatedAt TEXT,
+        summaryJson TEXT NOT NULL,
+        detailJson TEXT NOT NULL,
+        cachedAt TEXT NOT NULL
+      )
+    ''');
+
     // Output creation result summary
     Log.i('[Database] 表创建完成: 成功 $successCount 个, 失败 $failCount 个');
     if (failedTables.isNotEmpty) {
@@ -342,6 +358,7 @@ mixin DatabaseTableHelper {
         'MonitorBoardLocalRelayConfig',
         'MonitorBoardLocalRelayPacket',
         'MonitorBoardLocalRelayReport',
+        'ServerReportCache',
       ];
 
       final missingTables =
@@ -488,6 +505,14 @@ mixin DatabaseTableHelper {
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_monitor_local_config_scope
       ON MonitorBoardLocalRelayConfig(deviceScope)
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_server_report_cache_user_category
+      ON ServerReportCache(userCode, category, reportTime DESC)
+    ''');
+    await db.execute('''
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_server_report_cache_identity
+      ON ServerReportCache(userCode, category, serverId)
     ''');
   }
 
@@ -687,6 +712,33 @@ mixin DatabaseTableHelper {
       await db.execute('''
         CREATE INDEX IF NOT EXISTS idx_monitor_local_config_scope
         ON MonitorBoardLocalRelayConfig(deviceScope)
+      ''');
+    }
+
+    if (oldVersion < 11) {
+      Log.i('[Database] 执行 v10 -> v11 服务器报告独立缓存表升级逻辑');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS ServerReportCache(
+          cacheKey TEXT PRIMARY KEY,
+          userCode TEXT NOT NULL,
+          category TEXT NOT NULL,
+          serverId TEXT NOT NULL,
+          version TEXT,
+          title TEXT,
+          reportTime TEXT,
+          updatedAt TEXT,
+          summaryJson TEXT NOT NULL,
+          detailJson TEXT NOT NULL,
+          cachedAt TEXT NOT NULL
+        )
+      ''');
+      await db.execute('''
+        CREATE INDEX IF NOT EXISTS idx_server_report_cache_user_category
+        ON ServerReportCache(userCode, category, reportTime DESC)
+      ''');
+      await db.execute('''
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_server_report_cache_identity
+        ON ServerReportCache(userCode, category, serverId)
       ''');
     }
 

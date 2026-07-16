@@ -88,6 +88,10 @@ def serialize_session(session: Optional[MonitorMeasurementSession]):
         'PausedAt': session.paused_at.isoformat() if session.paused_at else None,
         'EndedAt': session.ended_at.isoformat() if session.ended_at else None,
         'SavedAt': session.saved_at.isoformat() if session.saved_at else None,
+        'UpdatedAt': (
+            session.update_date_time.isoformat()
+            if session.update_date_time else None
+        ),
         'PacketCount': count,
         'MinValue': min_value,
         'MaxValue': max_value,

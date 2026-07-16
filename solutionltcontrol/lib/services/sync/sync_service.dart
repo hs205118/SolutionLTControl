@@ -6,9 +6,6 @@ import 'package:solutionltcontrol/core/utils/error_handler.dart';
 import 'package:solutionltcontrol/core/utils/log.dart';
 import 'package:solutionltcontrol/data/entity/base_sync_entity.dart';
 import 'package:solutionltcontrol/data/entity/data_collection_packet_entity.dart';
-import 'package:solutionltcontrol/data/entity/data_inspection_packet_entity.dart';
-import 'package:solutionltcontrol/data/entity/data_inspection_point_entity.dart';
-import 'package:solutionltcontrol/data/entity/raw_data_collection_packet_entity.dart';
 import 'package:solutionltcontrol/data/entity/sync_log_entity.dart';
 import 'package:solutionltcontrol/services/api/paged_response.dart';
 import 'package:solutionltcontrol/services/api/upload_response.dart';
@@ -21,7 +18,6 @@ import '../../data/entity/data_inspection_record_entity.dart';
 import '../../data/entity/raw_data_collection_record_entity.dart';
 import '../api/api_client_http.dart';
 import '../database/app_database.dart';
-import '../report/inspection_report_change_notifier.dart';
 
 /// 同步结果
 class SyncResult {
@@ -361,50 +357,8 @@ class SyncService extends UserAwareProvider {
             endPoint: 'collectionRecords',
             fromJson: (json) => DataCollectionRecordEntity.fromMap(json));
       }
-      {
-        totalDownloaded += await _runDownloadData(
-            userCode: strUserCode,
-            tableName: 'RawDataCollectionPacket',
-            endPoint: 'rawCollectionPackets',
-            fromJson: (json) => RawDataCollectionPacketEntity.fromMap(json));
-      }
-      {
-        totalDownloaded += await _runDownloadData(
-            userCode: strUserCode,
-            tableName: 'RawDataCollectionRecord',
-            endPoint: 'rawCollectionRecords',
-            fromJson: (json) => RawDataCollectionRecordEntity.fromMap(json));
-      }
-
-      {
-        totalDownloaded += await _runDownloadData(
-            userCode: strUserCode,
-            tableName: 'DataInspectionPacket',
-            endPoint: 'inspectionPackets',
-            fromJson: (json) => DataInspectionPacketEntity.fromMap(json));
-      }
-
-      {
-        totalDownloaded += await _runDownloadData(
-            userCode: strUserCode,
-            tableName: 'DataInspectionPoint',
-            endPoint: 'inspectionPoints',
-            fromJson: (json) => DataInspectionPointEntity.fromMap(json));
-      }
-
-      {
-        final inspectionRecordCount = await _runDownloadData(
-            userCode: strUserCode,
-            tableName: 'DataInspectionRecord',
-            endPoint: 'inspectionRecords',
-            fromJson: (json) => DataInspectionRecordEntity.fromMap(json));
-        totalDownloaded += inspectionRecordCount;
-        if (inspectionRecordCount > 0) {
-          // 巡检报告页查询的是本地 SQLite。服务器数据落库后通知已打开的
-          // 报告页重新查询，避免页面保留同步开始前的空列表。
-          InspectionReportChangeNotifier.instance.notifyReportsChanged();
-        }
-      }
+      // 精简采集和巡检的服务器副本由 ServerReportCache 独立镜像。
+      // 这里不再写入本机采集表，避免“服务器”与“本地”两个页签互相污染。
 
       if (showProgress) {
         onProgress?.call(

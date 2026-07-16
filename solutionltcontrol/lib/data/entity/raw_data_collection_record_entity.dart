@@ -29,6 +29,15 @@ class RawDataCollectionRecordEntity extends DataBaseRecordEntity {
   void fromMap(Map<String, dynamic> map) {
     super.fromMap(map);
     showName = getMapValue(map, 'showName');
+    final packetValues = getMapValue(map, 'packets');
+    if (packetValues is List) {
+      packets = packetValues
+          .whereType<Map>()
+          .map((item) => RawDataCollectionPacketEntity.fromMap(
+                Map<String, dynamic>.from(item),
+              ))
+          .toList();
+    }
   }
 
   factory RawDataCollectionRecordEntity.fromMap(Map<String, dynamic> map) {

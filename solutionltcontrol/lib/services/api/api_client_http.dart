@@ -250,6 +250,58 @@ class ApiClientHttp {
         lastRecordUid: lastRecordUid);
   }
 
+  Future<List<Map<String, dynamic>>> fetchServerReportCacheManifest() async {
+    final json = await _postReportCacheJson(
+      '/api/dataSync/reportCache/manifest',
+      const {},
+    );
+    return ((json['Data'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+  Future<List<Map<String, dynamic>>> downloadServerReportCacheItems(
+    List<Map<String, String>> items,
+  ) async {
+    final json = await _postReportCacheJson(
+      '/api/dataSync/reportCache/download',
+      {'Items': items},
+      timeout: const Duration(seconds: 120),
+    );
+    return ((json['Data'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> _postReportCacheJson(
+    String endpoint,
+    Map<String, dynamic> body, {
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    final response = await http
+        .post(
+          Uri.parse('${AppConfig.instance.urlServer}$endpoint'),
+          headers: {
+            'Content-Type': 'application/json; charset=UTF-8',
+            'Authorization': 'Bearer ${_userProvider.token}',
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(timeout);
+    if (response.statusCode != 200) {
+      await _handleAuthExpiredIfNeeded(response, endpoint);
+      throw Exception(_extractErrorMessage(response, endpoint));
+    }
+    final json = _decodeJsonObjectResponse(response, endpoint);
+    if (json['Success'] != true) {
+      throw Exception(
+          json['Message']?.toString() ?? 'Server report sync failed');
+    }
+    return json;
+  }
+
   /// 下载删除记录
   Future<PagedResponse<DataDeletedRecordEntity>> downloadDeletedRecords({
     String? lastSyncTime,

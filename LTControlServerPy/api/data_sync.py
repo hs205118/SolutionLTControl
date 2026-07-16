@@ -451,6 +451,123 @@ def upload_deleted_records():
 
 # ─── Download Endpoints ────────────────────────────────────────
 
+
+def _server_report_cache_manifest_item(category, row, title, report_time):
+    return {
+        'Category': category,
+        'ServerId': row.uid,
+        'Version': str(row.version or 0),
+        'UpdatedAt': (
+            row.server_update_time.isoformat()
+            if row.server_update_time else (
+                row.update_date_time.isoformat() if row.update_date_time else None
+            )
+        ),
+        'Title': title or '',
+        'ReportTime': report_time.isoformat() if report_time else None,
+    }
+
+
+@data_sync_bp.route('/reportCache/manifest', methods=['POST'])
+@jwt_required
+def server_report_cache_manifest():
+    """Return complete lightweight inventories for lite and inspection reports."""
+    user_code = g.jwt_user_code
+    raw_rows = RawDataCollectionRecord.query.filter_by(
+        user_code=user_code, is_deleted=False, data_status=1,
+    ).all()
+    inspection_rows = DataInspectionRecord.query.filter_by(
+        user_code=user_code, is_deleted=False, data_status=1,
+    ).all()
+    data = [
+        _server_report_cache_manifest_item(
+            'liteCollection', row, row.show_name, row.create_date_time,
+        )
+        for row in raw_rows
+    ] + [
+        _server_report_cache_manifest_item(
+            'inspection', row, row.inspection_name,
+            row.inspection_time or row.create_date_time,
+        )
+        for row in inspection_rows
+    ]
+    return jsonify(Success=True, Data=data, TotalCount=len(data), Message='OK')
+
+
+@data_sync_bp.route('/reportCache/download', methods=['POST'])
+@jwt_required
+def server_report_cache_download():
+    """Download selected server reports with their complete child records."""
+    body = request.get_json(silent=True) or {}
+    items = body.get('Items', [])
+    if not isinstance(items, list):
+        return jsonify(Success=False, Message='Items must be an array'), 400
+    if len(items) > 50:
+        return jsonify(Success=False, Message='At most 50 reports per request'), 400
+
+    user_code = g.jwt_user_code
+    result = []
+    for requested in items:
+        if not isinstance(requested, dict):
+            continue
+        category = requested.get('Category')
+        server_id = str(requested.get('ServerId') or '').strip()
+        if not server_id:
+            continue
+        if category == 'liteCollection':
+            record = RawDataCollectionRecord.query.filter_by(
+                uid=server_id, user_code=user_code,
+                is_deleted=False, data_status=1,
+            ).first()
+            if not record:
+                continue
+            detail = _model_to_dict(record, RawDataCollectionRecord)
+            packets = RawDataCollectionPacket.query.filter_by(
+                raw_data_collection_record_uid=record.uid,
+                is_deleted=False,
+            ).order_by(RawDataCollectionPacket.create_date_time.asc()).all()
+            detail['Packets'] = [
+                _model_to_dict(packet, RawDataCollectionPacket)
+                for packet in packets
+            ]
+            summary = _server_report_cache_manifest_item(
+                category, record, record.show_name, record.create_date_time,
+            )
+        elif category == 'inspection':
+            record = DataInspectionRecord.query.filter_by(
+                uid=server_id, user_code=user_code,
+                is_deleted=False, data_status=1,
+            ).first()
+            if not record:
+                continue
+            detail = _model_to_dict(record, DataInspectionRecord)
+            point_rows = DataInspectionPoint.query.filter_by(
+                data_inspection_record_uid=record.uid,
+                is_deleted=False,
+            ).order_by(DataInspectionPoint.point_order.asc()).all()
+            points = []
+            for point in point_rows:
+                point_data = _model_to_dict(point, DataInspectionPoint)
+                packets = DataInspectionPacket.query.filter_by(
+                    data_inspection_point_uid=point.uid,
+                    is_deleted=False,
+                ).order_by(DataInspectionPacket.create_date_time.asc()).all()
+                point_data['Packets'] = [
+                    _model_to_dict(packet, DataInspectionPacket)
+                    for packet in packets
+                ]
+                points.append(point_data)
+            detail['Points'] = points
+            summary = _server_report_cache_manifest_item(
+                category, record, record.inspection_name,
+                record.inspection_time or record.create_date_time,
+            )
+        else:
+            continue
+        result.append({'Summary': summary, 'Detail': detail})
+
+    return jsonify(Success=True, Data=result, TotalCount=len(result), Message='OK')
+
 @data_sync_bp.route('/collectionRecords/download', methods=['POST'])
 @jwt_required
 def download_collection_records():

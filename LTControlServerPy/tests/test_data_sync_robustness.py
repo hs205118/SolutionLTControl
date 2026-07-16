@@ -8,7 +8,14 @@
 
 from tests.conftest import register_and_login
 from extensions import db
-from models.data import DataCollectionRecord, DataInspectionRecord
+from models.data import (
+    DataCollectionRecord,
+    DataInspectionPacket,
+    DataInspectionPoint,
+    DataInspectionRecord,
+    RawDataCollectionPacket,
+    RawDataCollectionRecord,
+)
 
 
 def _auth_header(token: str) -> dict:
@@ -16,6 +23,67 @@ def _auth_header(token: str) -> dict:
 
 
 class TestDataSyncRobustness:
+    def test_report_cache_manifest_and_download_return_complete_user_reports(
+            self, client, app):
+        with app.app_context():
+            user_code, token = register_and_login(client)
+            db.session.add_all([
+                RawDataCollectionRecord(
+                    uid='cache-raw', user_code=user_code, data_status=1,
+                    version=2, show_name='Raw report',
+                ),
+                RawDataCollectionPacket(
+                    uid='cache-raw-packet', user_code=user_code,
+                    raw_data_collection_record_uid='cache-raw', raw_data=b'abc',
+                ),
+                DataInspectionRecord(
+                    uid='cache-inspection', user_code=user_code,
+                    data_status=1, version=3, inspection_name='Inspection report',
+                ),
+                DataInspectionPoint(
+                    uid='cache-point', user_code=user_code,
+                    data_inspection_record_uid='cache-inspection',
+                    point_name='Point A',
+                ),
+                DataInspectionPacket(
+                    uid='cache-inspection-packet', user_code=user_code,
+                    data_inspection_point_uid='cache-point', value=12.5,
+                ),
+            ])
+            db.session.commit()
+
+        manifest = client.post(
+            '/api/dataSync/reportCache/manifest',
+            json={}, headers=_auth_header(token),
+        )
+        manifest_data = manifest.get_json() or {}
+        assert manifest.status_code == 200
+        assert {
+            (item['Category'], item['ServerId'], item['Version'])
+            for item in manifest_data['Data']
+        } == {
+            ('liteCollection', 'cache-raw', '2'),
+            ('inspection', 'cache-inspection', '3'),
+        }
+
+        download = client.post(
+            '/api/dataSync/reportCache/download',
+            json={'Items': [
+                {'Category': 'liteCollection', 'ServerId': 'cache-raw'},
+                {'Category': 'inspection', 'ServerId': 'cache-inspection'},
+            ]},
+            headers=_auth_header(token),
+        )
+        download_data = download.get_json() or {}
+        assert download.status_code == 200
+        by_category = {
+            item['Summary']['Category']: item for item in download_data['Data']
+        }
+        assert by_category['liteCollection']['Detail']['Packets'][0]['UId'] == 'cache-raw-packet'
+        inspection = by_category['inspection']['Detail']
+        assert inspection['Points'][0]['UId'] == 'cache-point'
+        assert inspection['Points'][0]['Packets'][0]['UId'] == 'cache-inspection-packet'
+
     def test_upload_records_must_be_array(self, client, app):
         with app.app_context():
             _, token = register_and_login(client)

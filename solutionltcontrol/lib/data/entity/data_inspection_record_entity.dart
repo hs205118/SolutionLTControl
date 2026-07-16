@@ -54,6 +54,15 @@ class DataInspectionRecordEntity extends DataBaseRecordEntity {
     inspectionPerson = getMapValue(map, 'inspectionPerson');
     inspectionName = getMapValue(map, 'inspectionName');
     inspectionMark = getMapValue(map, 'inspectionMark');
+    final pointValues = getMapValue(map, 'points');
+    if (pointValues is List) {
+      points = pointValues
+          .whereType<Map>()
+          .map((item) => DataInspectionPointEntity.fromMap(
+                Map<String, dynamic>.from(item),
+              ))
+          .toList();
+    }
   }
 
   factory DataInspectionRecordEntity.fromMap(Map<String, dynamic> map) {

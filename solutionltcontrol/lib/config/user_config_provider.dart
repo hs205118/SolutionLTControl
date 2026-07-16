@@ -409,6 +409,8 @@ class UserConfigProvider extends UserAwareProvider {
     return _syncData;
   }
 
+  bool get isSyncDataEnabled => _syncData;
+
   int getThemeIndex() {
     return _themeIndex;
   }
