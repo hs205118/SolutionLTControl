@@ -21,6 +21,7 @@ import '../../data/entity/data_inspection_record_entity.dart';
 import '../../data/entity/raw_data_collection_record_entity.dart';
 import '../api/api_client_http.dart';
 import '../database/app_database.dart';
+import '../report/inspection_report_change_notifier.dart';
 
 /// 同步结果
 class SyncResult {
@@ -392,11 +393,17 @@ class SyncService extends UserAwareProvider {
       }
 
       {
-        totalDownloaded += await _runDownloadData(
+        final inspectionRecordCount = await _runDownloadData(
             userCode: strUserCode,
             tableName: 'DataInspectionRecord',
             endPoint: 'inspectionRecords',
             fromJson: (json) => DataInspectionRecordEntity.fromMap(json));
+        totalDownloaded += inspectionRecordCount;
+        if (inspectionRecordCount > 0) {
+          // 巡检报告页查询的是本地 SQLite。服务器数据落库后通知已打开的
+          // 报告页重新查询，避免页面保留同步开始前的空列表。
+          InspectionReportChangeNotifier.instance.notifyReportsChanged();
+        }
       }
 
       if (showProgress) {

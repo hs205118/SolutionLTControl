@@ -46,6 +46,27 @@ class _DataInspectionWidgetState extends BaseDataQueryState<
   final Map<String, List<DataInspectionPointEntity>> _pointsCache = {};
 
   @override
+  void initState() {
+    super.initState();
+    InspectionReportChangeNotifier.instance.addListener(
+      _onInspectionReportsChanged,
+    );
+  }
+
+  @override
+  void dispose() {
+    InspectionReportChangeNotifier.instance.removeListener(
+      _onInspectionReportsChanged,
+    );
+    super.dispose();
+  }
+
+  void _onInspectionReportsChanged() {
+    if (!mounted) return;
+    queryData();
+  }
+
+  @override
   Future<int> getRecordsCount({
     String? userCode,
     DateTime? startTime,
