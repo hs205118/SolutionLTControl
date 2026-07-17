@@ -5,6 +5,48 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+def validate_runtime_topology(config, environ=None):
+    """Reject production process layouts that can corrupt shared write state."""
+    # 时间：2026-07-16 详细注释：将高并发部署约束从文档提升为启动时强制自检；
+    # 影响生产 Web 进程启动，防止多 Gunicorn worker 误用本地 sync writer、进程内限流
+    # 或重复启动 TCP 监听；本地开发和 pytest 不受影响。
+    environment = environ or os.environ
+    if str(environment.get('FLASK_ENV', 'production')).lower() != 'production':
+        return
+
+    role = str(config.get('PROCESS_ROLE', 'web')).lower()
+    mode = str(config.get('MEASUREMENT_WRITE_MODE', 'sync')).lower()
+    distributed_required = bool(config.get('DISTRIBUTED_COORDINATION_REQUIRED', False))
+    embedded_tcp = bool(config.get('START_EMBEDDED_TCP_SERVICES', True))
+    raw_worker_count = environment.get('WEB_CONCURRENCY', '1')
+    try:
+        worker_count = int(raw_worker_count)
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError('WEB_CONCURRENCY must be a positive integer') from exc
+    if worker_count < 1:
+        raise RuntimeError('WEB_CONCURRENCY must be a positive integer')
+
+    if mode == 'redis_stream' and not distributed_required:
+        raise RuntimeError(
+            'DISTRIBUTED_COORDINATION_REQUIRED=true is required when '
+            'MEASUREMENT_WRITE_MODE=redis_stream in production'
+        )
+
+    if role == 'web' and worker_count > 1:
+        violations = []
+        if mode != 'redis_stream':
+            violations.append('MEASUREMENT_WRITE_MODE=redis_stream')
+        if not distributed_required:
+            violations.append('DISTRIBUTED_COORDINATION_REQUIRED=true')
+        if embedded_tcp:
+            violations.append('START_EMBEDDED_TCP_SERVICES=false')
+        if violations:
+            raise RuntimeError(
+                'Unsafe multi-worker production topology; required settings: '
+                + ', '.join(violations)
+            )
+
+
 class Config:
     # 2026-04-16: Add software version info for admin dashboard display
     APP_NAME = 'Meter Helper'

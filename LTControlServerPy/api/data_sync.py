@@ -1,6 +1,7 @@
 import time
 import json
 import logging
+import binascii
 from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify, g
 from sqlalchemy import and_, or_
@@ -161,8 +162,10 @@ def _parse_datetime(val):
                 return datetime.strptime(val, fmt)
             except ValueError:
                 continue
-    except Exception:
-        pass
+    except TypeError:
+        # 时间：2026-07-16 详细注释：收窄日期解析的裸异常捕获；影响同步游标
+        # 容错，只忽略明确的非字符串输入，避免程序缺陷也被当成普通格式错误吞掉。
+        return None
     return None
 
 
@@ -182,7 +185,7 @@ def _set_model_fields(obj, data, model_cls, exclude=None):
                 if val and isinstance(val, str):
                     try:
                         val = base64.b64decode(val)
-                    except Exception:
+                    except (binascii.Error, ValueError):
                         val = val.encode('utf-8')
             elif isinstance(col.type, (db.Boolean,)):
                 val = bool(val)
@@ -818,7 +821,14 @@ def _handle_upload(record_model, packet_model, child_key, child_fk_field, table_
         except Exception as e:
             db.session.rollback()
             error_count += 1
-            logger.error(f'Upload {table_name} record error: uid={rec.get("UId", "")} err={e}')
+            # 时间：2026-07-16 详细注释：上传单条失败保留原有局部回滚与部分成功语义，
+            # 同时记录完整堆栈；影响 Record/Packet 入库排障，避免只有 err 文本而无出错位置。
+            logger.exception(
+                'Upload %s record error: uid=%s err=%s',
+                table_name,
+                rec.get('UId', ''),
+                e,
+            )
             failed_uids.append({'UId': rec.get('UId', ''), 'Version': rec.get('Version', 0), 'Message': str(e)})
 
     duration = int((time.time() - start) * 1000)
@@ -904,3 +914,11 @@ def _log_sync(sync_type, table_name, user_name, device_id, count, status, durati
         db.session.commit()
     except Exception:
         db.session.rollback()
+        # 时间：2026-07-16 详细注释：同步日志写入失败不影响主业务响应，
+        # 但必须记录堆栈；影响可观测性，保留原有最佳努力语义并消除无声失败。
+        logger.exception(
+            'Failed to persist sync log: type=%s table=%s user=%s',
+            sync_type,
+            table_name,
+            user_name,
+        )

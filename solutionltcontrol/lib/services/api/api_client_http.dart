@@ -19,6 +19,7 @@ import '../../data/entity/data_inspection_record_entity.dart';
 import '../../data/entity/raw_data_collection_record_entity.dart';
 import 'api_response.dart';
 import 'auth_expiration.dart';
+import 'server_payload_mapper.dart';
 
 class ApiClientHttp {
   String? _deviceId;
@@ -75,8 +76,10 @@ class ApiClientHttp {
             final url = Uri.parse('${AppConfig.instance.urlServer}$endpoint');
             final devId = await deviceId;
             String strBody = jsonEncode({
+              // 时间：2026-07-16 详细注释：统一通过可测试的递归映射器生成服务端负载；
+              // 影响所有同步上传，关键原因是确保 Record 内嵌 Packets 也转成服务端字段名。
               'Records':
-                  records.map((r) => _convertToServerFormat(toMap(r))).toList(),
+                  records.map((r) => mapToServerPayload(toMap(r))).toList(),
               'DeviceId': devId,
             });
 
@@ -434,29 +437,6 @@ class ApiClientHttp {
         message: '通知删除失败: $e',
       );
     }
-  }
-
-  /// 转换为服务器格式（处理字段名大小写）
-  Map<String, dynamic> _convertToServerFormat(Map<String, dynamic> data) {
-    final result = <String, dynamic>{};
-    data.forEach((key, value) {
-      // 将 dart 的驼峰命名转换为 C# 的 PascalCase
-      final serverKey = key[0].toUpperCase() + key.substring(1);
-
-      if (value is List) {
-        result[serverKey] = value.map((item) {
-          if (item is Map<String, dynamic>) {
-            return _convertToServerFormat(item);
-          }
-          return item;
-        }).toList();
-      } else if (value is Map<String, dynamic>) {
-        result[serverKey] = _convertToServerFormat(value);
-      } else {
-        result[serverKey] = value;
-      }
-    });
-    return result;
   }
 
   Map<String, dynamic> _decodeJsonObjectResponse(

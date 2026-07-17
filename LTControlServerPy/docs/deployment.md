@@ -99,6 +99,9 @@ Environment=PATH=/opt/ltcontrol/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbi
 # Web API 使用多进程 gthread；SQLite 变更由独立 ltcontrol-writer 服务处理。
 Environment=PROCESS_ROLE=web
 Environment=START_EMBEDDED_TCP_SERVICES=false
+# 时间：2026-07-16 详细注释：手工创建 systemd 服务时也显式声明 Web worker 数；
+# 影响生产启动自检，关键原因是让非脚本部署同样能拒绝 sync 多进程写入等不安全组合。
+Environment=WEB_CONCURRENCY=4
 LimitNOFILE=65535
 ExecStart=/opt/ltcontrol/venv/bin/gunicorn --bind 0.0.0.0:6688 --workers 4 --worker-class gthread --threads 50 --backlog 2048 --keep-alive 5 --timeout 120 --access-logfile /opt/ltcontrol/logs/access.log --error-logfile /opt/ltcontrol/logs/gunicorn_error.log run:app
 Restart=always

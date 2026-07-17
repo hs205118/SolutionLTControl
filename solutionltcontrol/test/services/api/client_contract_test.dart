@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:solutionltcontrol/data/entity/data_collection_packet_entity.dart';
+import 'package:solutionltcontrol/data/entity/data_collection_record_entity.dart';
 import 'package:solutionltcontrol/services/api/auth_expiration.dart';
 import 'package:solutionltcontrol/services/api/paged_response.dart';
+import 'package:solutionltcontrol/services/api/server_payload_mapper.dart';
 import 'package:solutionltcontrol/services/api/upload_response.dart';
 
 void main() {
@@ -100,6 +103,43 @@ void main() {
       expect(response.skippedCount, 1);
       expect(response.errorCount, 4);
       expect(response.totalCount, 10);
+    });
+  });
+
+  group('record and packet upload contract', () {
+    test('keeps every packet and recursively converts it to server casing', () {
+      // 时间：2026-07-16 详细注释：回归覆盖本地 Record 携带多条 Packet 的上传负载；
+      // 影响手机端上行同步契约，防止只转换父层字段名导致服务端忽略 packets。
+      final record = DataCollectionRecordEntity(
+        uid: 'record-1',
+        userCode: 'sync-user',
+        dataStatus: 1,
+        syncStatus: 0,
+        mtCode: 7,
+        mtName: 'Meter',
+      )..packets = [
+          DataCollectionPacketEntity(
+            uid: 'packet-1',
+            dataCollectionRecordUId: 'record-1',
+            value: 1.25,
+          ),
+          DataCollectionPacketEntity(
+            uid: 'packet-2',
+            dataCollectionRecordUId: 'record-1',
+            value: 2.5,
+          ),
+        ];
+
+      final payload = mapToServerPayload(record.toMap(false));
+      final packets = payload['Packets'] as List<dynamic>;
+
+      // 时间：2026-07-16 详细注释：客户端历史线格式是 Uid，服务端
+      // _normalize_key 再将其归一为 UId；测试应锁定实际网络契约，避免为了测试改动已兼容格式。
+      expect(payload['Uid'], 'record-1');
+      expect(packets, hasLength(2));
+      expect(packets.map((item) => item['Uid']), ['packet-1', 'packet-2']);
+      expect(packets.map((item) => item['DataCollectionRecordUId']),
+          everyElement('record-1'));
     });
   });
 }

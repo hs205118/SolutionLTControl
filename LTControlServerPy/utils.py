@@ -74,8 +74,13 @@ def jwt_required(f):
             g.jwt_user_code = user.login_name
         except jwt.ExpiredSignatureError:
             return jsonify(Success=False, Message='认证过期，请重新登录'), 401
-        except Exception:
+        except (jwt.InvalidTokenError, KeyError, TypeError, ValueError):
             return jsonify(Success=False, Message='Invalid token'), 401
+        except Exception:
+            # 时间：2026-07-16 详细注释：将可预期的 JWT/载荷错误与数据库或程序异常分开；
+            # 影响所有受保护 API 的故障可观测性，防止非认证类缺陷被静默伪装成 401。
+            current_app.logger.exception('Unexpected JWT authentication failure')
+            return jsonify(Success=False, Message='Internal Server Error'), 500
         return f(*args, **kwargs)
     return decorated
 
@@ -95,7 +100,12 @@ def get_optional_jwt_user():
         if not user or user.status != 2:
             return None
         return user
+    except (jwt.InvalidTokenError, KeyError, TypeError, ValueError):
+        return None
     except Exception:
+        # 时间：2026-07-16 详细注释：可选认证仍对无效 token 返回未登录，
+        # 但对未预期的数据库或代码异常记录堆栈，避免线上功能降级时无日志可查。
+        current_app.logger.exception('Unexpected optional JWT lookup failure')
         return None
 
 

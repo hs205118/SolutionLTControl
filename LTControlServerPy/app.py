@@ -5,7 +5,7 @@ from flask import Flask
 from werkzeug.exceptions import HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import text
-from config import Config
+from config import Config, validate_runtime_topology
 from extensions import db, login_manager
 from logging_config import setup_logging
 from gateway_ingest.tcp_server import start_tcp_relay_server, setup_imei_warning_logger, tcp_server_state
@@ -20,6 +20,10 @@ def create_app(test_config=None):
         app.config.update(test_config)
     elif not app.config.get('TESTING'):
         Config.validate_secrets()
+        # 时间：2026-07-16 详细注释：在创建任何数据库连接或后台线程前校验生产拓扑；
+        # 影响所有非测试启动入口，让多 worker 配置回退成单进程写入时直接失败，
+        # 而不是在生产压力下才暴露 SQLite 多写者问题。
+        validate_runtime_topology(app.config)
 
     # 修改时间：2026-06-24  修改原因：为默认站点会话设置安全属性，避免 Cookie 被前端脚本读取或被跨站请求携带。
     # 说明：这些值仍可通过环境变量覆盖；测试环境默认沿用这里的安全基线，避免不同入口行为不一致。

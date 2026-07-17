@@ -283,6 +283,9 @@ WorkingDirectory=${REMOTE_DIR}
 Environment=PATH=${REMOTE_DIR}/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
 Environment=PROCESS_ROLE=web
 Environment=START_EMBEDDED_TCP_SERVICES=false
+# 时间：2026-07-16 详细注释：将实际 Gunicorn worker 数显式传给应用启动自检；
+# 影响 Windows 发布脚本生成的 Web systemd 服务，防止多 worker 与本地 writer 误组合。
+Environment=WEB_CONCURRENCY=${GUNICORN_WORKERS}
 LimitNOFILE=65535
 ExecStart=${REMOTE_DIR}/venv/bin/gunicorn --bind 0.0.0.0:${APP_PORT} --workers ${GUNICORN_WORKERS} --worker-class gthread --threads ${GUNICORN_THREADS} --backlog 2048 --keep-alive 5 --timeout 120 --access-logfile ${REMOTE_DIR}/logs/access.log --error-logfile ${REMOTE_DIR}/logs/gunicorn_error.log run:app
 Restart=always

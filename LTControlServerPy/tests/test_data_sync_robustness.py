@@ -9,6 +9,7 @@
 from tests.conftest import register_and_login
 from extensions import db
 from models.data import (
+    DataCollectionPacket,
     DataCollectionRecord,
     DataInspectionPacket,
     DataInspectionPoint,
@@ -23,6 +24,72 @@ def _auth_header(token: str) -> dict:
 
 
 class TestDataSyncRobustness:
+    def test_record_packets_round_trip_after_second_device_login(self, client, app):
+        # 时间：2026-07-16 详细注释：新增 Record+Packet 跨设备同步回归链路；
+        # 影响普通采集上传、服务端子表入库和另一次登录后的分表下载，
+        # 关键原因是要用数量与外键逐条比对锁定“父记录存在但只剩一条子数据”回归。
+        password = 'PacketSync1234!'
+        with app.app_context():
+            user_code, first_token = register_and_login(client, pwd=password)
+
+        record_uid = f'{user_code}-record'
+        packet_uids = [f'{record_uid}-packet-{index}' for index in range(3)]
+        uploaded = client.post(
+            '/api/dataSync/collection/upload',
+            json={
+                'DeviceId': 'first-device',
+                'Records': [{
+                    'UId': record_uid,
+                    'Version': 1,
+                    'DataStatus': 1,
+                    'MtCode': 7,
+                    'MtName': 'Round trip meter',
+                    'Packets': [
+                        {
+                            'UId': uid,
+                            'Version': 1,
+                            'Value': index + 0.5,
+                            'DecimalPlaces': 1,
+                        }
+                        for index, uid in enumerate(packet_uids)
+                    ],
+                }],
+            },
+            headers=_auth_header(first_token),
+        )
+        assert uploaded.status_code == 200
+        assert uploaded.get_json()['SuccessRecordUIds'][0]['UId'] == record_uid
+
+        # 第二次登录代表同一账号的另一台设备，不复用首台设备的 token。
+        second_login = client.post(
+            '/api/auth/login',
+            json={'UserCode': user_code, 'UserPwd': password},
+        )
+        second_token = second_login.get_json()['Token']
+        records_response = client.post(
+            '/api/dataSync/collectionRecords/download',
+            json={'PageSize': 100},
+            headers=_auth_header(second_token),
+        )
+        packets_response = client.post(
+            '/api/dataSync/collectionPackets/download',
+            json={'PageSize': 100},
+            headers=_auth_header(second_token),
+        )
+
+        records = records_response.get_json()['Data']
+        packets = packets_response.get_json()['Data']
+        assert [item['UId'] for item in records] == [record_uid]
+        assert {item['UId'] for item in packets} == set(packet_uids)
+        assert {item['DataCollectionRecordUId'] for item in packets} == {record_uid}
+        assert len(packets) == 3
+
+        with app.app_context():
+            assert DataCollectionRecord.query.filter_by(uid=record_uid).count() == 1
+            assert DataCollectionPacket.query.filter_by(
+                data_collection_record_uid=record_uid,
+            ).count() == 3
+
     def test_report_cache_manifest_and_download_return_complete_user_reports(
             self, client, app):
         with app.app_context():

@@ -201,7 +201,7 @@ def test_hot_session_cannot_block_an_unrelated_partition(redis_url, tmp_path):
 
     worker = PartitionedWriteWorker(writer_app, handle)
     worker_thread = threading.Thread(target=worker.run, daemon=True)
-    worker_thread.start()
+    worker_started = False
     results = []
 
     def submit(session_id: int):
@@ -214,9 +214,22 @@ def test_hot_session_cannot_block_an_unrelated_partition(redis_url, tmp_path):
         threading.Thread(target=submit, args=(hot_session,)) for _ in range(4)
     ]
     cold_submitter = threading.Thread(target=submit, args=(cold_session,))
+    cold_started = False
     try:
+        # 时间：2026-07-16 详细注释：先将四个热会话任务全部放入 Redis 再启动 writer；
+        # 影响并发调度测试的确定性，关键原因是避免 writer 过快读到只有两条时
+        # 测试就释放阻塞，导致未真正触发第三条的容量等待而随机失败。
         for thread in hot_submitters:
             thread.start()
+        queue_deadline = time.monotonic() + 2
+        while time.monotonic() < queue_deadline:
+            if probe.client.xlen(probe.stream_key(hot_partition)) >= 4:
+                break
+            time.sleep(0.01)
+        else:
+            raise AssertionError('hot session jobs were not fully queued')
+        worker_thread.start()
+        worker_started = True
         assert hot_started.wait(timeout=2)
         deadline = time.monotonic() + 2
         while time.monotonic() < deadline:
@@ -228,6 +241,7 @@ def test_hot_session_cannot_block_an_unrelated_partition(redis_url, tmp_path):
             raise AssertionError('hot session did not reach its per-session quota')
 
         cold_submitter.start()
+        cold_started = True
         assert cold_finished.wait(timeout=1), (
             'hot session consumed capacity needed by an unrelated partition'
         )
@@ -235,9 +249,11 @@ def test_hot_session_cannot_block_an_unrelated_partition(redis_url, tmp_path):
         release_hot.set()
         for thread in hot_submitters:
             thread.join(timeout=3)
-        cold_submitter.join(timeout=3)
+        if cold_started:
+            cold_submitter.join(timeout=3)
         worker.stop()
-        worker_thread.join(timeout=3)
+        if worker_started:
+            worker_thread.join(timeout=3)
 
     assert len(results) == 5
     metrics = worker.scheduler_metrics()
