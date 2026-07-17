@@ -1,144 +1,81 @@
 # SolutionLTControl
 
-mysql -u root -N -e "USE ltcontrol; SELECT table_name, table_rows FROM information_schema.tables WHERE table_schema = 'ltcontrol' AND table_rows > 0;"
+面向测量仪器（数据采集设备）的三端一体数据管理平台：**手机/桌面端（Flutter）+  服务端（Python/Flask）**，支持设备通过串口/蓝牙直连采集，也支持通过中转设备（Air780EP 等 4G DTU 模块）远程上报数据，并在服务端统一存储、同步、可视化与会员/激活管理。
 
+> 本 README 为 2026-07-16 整理版，替换此前误提交为运维排障记录的旧版本。内容如有过时，以 `docs/` 与 `LTControlServerPy/docs/` 下对应文档为准。
 
-已经帮你连上了。
+---
 
-原因是：服务器 MySQL 正常运行，但之前只监听：
+## 项目结构
 
-```text
-127.0.0.1:3306
-```
+| 目录 | 说明 | 技术栈 |
+|---|---|---|
+| `LTControlServerPy/` | 服务端，提供用户认证、数据同步、数据看板、会员/激活/计费、后台管理等全部服务端能力 | Python 3.12 / Flask / MySQL / Redis / Gunicorn |
+| `solutionltcontrol/` | 手机与桌面客户端，支持 Android / iOS / HarmonyOS / Windows / macOS / Linux / Web | Flutter |
+| `LTControlWPF.zip` | 以前的项目，该项目已放弃，不再使用，只是保留压缩文件备份 |
+| `relay_simulator/` | 中转设备（Air780EP 等）行为模拟器，用于压测和联调，无需真实硬件 | Flutter |
+| `ComTest/`、`SolutionLTControlHelp/` | 历史遗留/辅助工具，非当前主线开发对象 | C# |
 
-所以外部访问 `8.136.101.9:3306` 会被服务器主动拒绝。你打开云端 3306 端口还不够，MySQL 自己也必须监听公网网卡。
+## 文档索引
 
-我已处理：
+文档分散在几个目录里，按用途查找：
 
-```text
-MySQL bind-address: 127.0.0.1 -> 0.0.0.0
-MySQL 服务已重启
-3306 当前已可从本机访问
-已授权 ltcontrol 用户允许当前电脑公网 IP 223.73.212.177 登录
-业务服务 ltcontrol 仍为 active
-```
+| 我想找… | 去哪里看 |
+|---|---|
+| 服务端整体介绍、技术栈、API 一览 | `LTControlServerPy/DEVELOPMENT_GUIDE.md`、`LTControlServerPy/docs/deployment.md` |
+| 服务端如何部署上线 | `LTControlServerPy/docs/deployment.md` |
+| 高并发架构设计与容量调优 | `LTControlServerPy/docs/高并发架构与容量调优指南.md` |
+| 数据库表结构 | `LTControlServerPy/docs/database_schema.md` |
+| 数据同步 API 细节 | `LTControlServerPy/docs/api_data_sync.md` |
+| TCP 中转协议（Air780EP 等设备对接） | `LTControlServerPy/TCP_RELAY_PROTOCOL.md` |
+| 反向代理/限流安全基线 | `LTControlServerPy/docs/security-reverse-proxy.md` |
+| 面向最终用户/管理员的操作手册 | `LTControlServerPy/meterhelper-manual/`（服务端 `/help` 路由在线提供，含中英文） |
+| 当前系统功能测试矩阵（含已知缺陷） | `docs/当前系统功能测试矩阵_2026-07-10.md` |
+| 三端代码审计与优化清单 | `docs/优化清单_三端代码审计.md` |
+| 单项功能需求的历史记录 | `需求/` 目录（按功能命名，逐条记录） |
 
-本机连接验证成功：
+> 文档结构本身也在整理中，见根目录 `文档整理与更新建议.md`（如已生成），列出了哪些文档已过时、哪些已合并。
 
-```text
-mysql_version: 8.0.46-0ubuntu0.24.04.3
-db_name: ltcontrol
-login_user: ltcontrol@223.73.212.177
-table_count: 42
-```
+## 快速开始
 
-你现在在当前电脑可以这样连接：
-
-```bash
-/usr/local/mysql/bin/mysql -h 8.136.101.9 -P 3306 -u ltcontrol -p ltcontrol
-```
-
-输入服务器 `/opt/ltcontrol/.env` 里的 `DB_PASSWORD` 即可。
-
-我也留了配置备份：
-
-```text
-/etc/mysql/mysql.conf.d/mysqld.cnf.bak.20260708_210121
-```
-
-注意：我只授权了当前电脑公网 IP。如果你换网络、换宽带、开关代理后公网 IP 变了，可能会变成 `Access denied`，那时需要给新的 IP 再加一次 MySQL 授权。安全组最好也限制成 `223.73.212.177/32`，不要长期对 `0.0.0.0/0` 开 3306。
-
-
-
-已加好 Swagger/OpenAPI 接口展示，并改了部署脚本。
-
-改动点：
-
-- 新增 [api/docs.py](/Volumes/E/Project/SolutionLTControl/LTControlServerPy/api/docs.py)，提供：
-  - `http://服务器/swagger`
-  - `http://服务器/api/docs`
-  - `http://服务器/openapi.json`
-- 在 [app.py](/Volumes/E/Project/SolutionLTControl/LTControlServerPy/app.py:61) 按配置开关注册文档路由。
-- 在 [config.py](/Volumes/E/Project/SolutionLTControl/LTControlServerPy/config.py:25) 新增：
-  ```env
-  API_DOCS_ENABLED=true
-  API_DOCS_TITLE=LTControl Server API
-  ```
-- 修改了 Mac/Windows 部署脚本，服务器 `.env` 缺少 `API_DOCS_ENABLED` 时会自动追加 `true`。
-- 更新了 [docs/deployment.md](/Volumes/E/Project/SolutionLTControl/LTControlServerPy/docs/deployment.md:151) 的访问和关闭说明。
-- 新增测试 [tests/test_api_docs.py](/Volumes/E/Project/SolutionLTControl/LTControlServerPy/tests/test_api_docs.py:1)。
-
-部署后访问：
-
-```text
-http://8.136.101.9/swagger
-```
-
-部署命令还是原来的：
+### 服务端
 
 ```bash
-cd /Volumes/E/Project/SolutionLTControl/LTControlServerPy
-./tools/deploy_from_mac.sh
+cd LTControlServerPy
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # 如无此文件，参考 docs/deployment.md 的环境变量清单自行创建
+python run_dev.py
 ```
 
-正式发布后关闭它，在服务器执行：
+生产部署（多进程 + Redis Streams 分区写入 + 独立 SSE/writer/TCP 服务）请务必参考 `LTControlServerPy/docs/deployment.md` 与 `LTControlServerPy/docs/高并发架构与容量调优指南.md`，不要只用开发模式的单进程方式上线。
+
+### 手机/桌面客户端（Flutter）
 
 ```bash
-ssh root@8.136.101.9
-sed -i 's/^API_DOCS_ENABLED=.*/API_DOCS_ENABLED=false/' /opt/ltcontrol/.env
-systemctl restart ltcontrol
+cd solutionltcontrol
+flutter pub get
+flutter run
 ```
 
-关闭后 `/swagger`、`/api/docs`、`/openapi.json` 都会变成不可访问。
 
-验证已跑过：
+### 中转设备模拟器
 
-```text
-python3 -m pytest tests/test_api_docs.py -q
-3 passed
-
-python3 -m py_compile api/docs.py app.py config.py
-bash -n tools/deploy_from_mac.sh
-git diff --check
+```bash
+cd relay_simulator
+flutter pub get
+flutter run
 ```
 
-小提醒：现在的 OpenAPI 是从 Flask 路由自动生成的，所以能显示接口路径、方法、路径参数和通用 JSON 请求体；具体字段结构仍以现有 markdown 文档和代码实现为准。
+## 已知问题与技术债
 
+在做进一步开发前建议先看：
 
-#### 介绍
-{**以下是 Gitee 平台说明，您可以替换此简介**
-Gitee 是 OSCHINA 推出的基于 Git 的代码托管平台（同时支持 SVN）。专为开发者提供稳定、高效、安全的云端软件开发协作平台
-无论是个人、团队、或是企业，都能够用 Gitee 实现代码托管、项目管理、协作开发。企业项目请看 [https://gitee.com/enterprises](https://gitee.com/enterprises)}
+- `docs/优化清单_三端代码审计.md` —— 三端代码审计清单，含安全、稳定性、架构问题及优先级
+- `docs/当前系统功能测试矩阵_2026-07-10.md` —— 当前功能覆盖与已知缺陷
 
-#### 软件架构
-软件架构说明
+## 备注
 
-
-#### 安装教程
-
-1.  xxxx
-2.  xxxx
-3.  xxxx
-
-#### 使用说明
-
-1.  xxxx
-2.  xxxx
-3.  xxxx
-
-#### 参与贡献
-
-1.  Fork 本仓库
-2.  新建 Feat_xxx 分支
-3.  提交代码
-4.  新建 Pull Request
-
-
-#### 特技
-
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+- 仓库内 `.env` 不应提交到版本库，务必确认 `.gitignore` 已覆盖。
+- 涉及数据库密码、密钥等敏感信息，不要写入本 README 或任何提交到仓库的文档，统一放在服务器本地 `.env` 中管理。
