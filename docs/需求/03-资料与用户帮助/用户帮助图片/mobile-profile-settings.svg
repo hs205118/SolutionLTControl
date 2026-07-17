@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1120" viewBox="0 0 720 1120">
+  <rect width="720" height="1120" fill="#eef2f7"/>
+  <rect x="170" y="40" width="380" height="1040" rx="42" fill="#111827"/>
+  <rect x="190" y="80" width="340" height="960" rx="30" fill="#ffffff"/>
+  <text x="224" y="140" fill="#111827" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="24" font-weight="700">个人中心</text>
+  <rect x="218" y="176" width="284" height="96" rx="16" fill="#eff6ff"/>
+  <text x="244" y="214" fill="#1d4ed8" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="18" font-weight="700">当前用户：user001</text>
+  <text x="244" y="248" fill="#64748b" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="14">已登录，可同步服务器数据</text>
+  <g font-family="Arial,'Microsoft YaHei',sans-serif" font-size="17">
+    <rect x="218" y="312" width="284" height="54" rx="12" fill="#ffffff" stroke="#e5e7eb"/>
+    <text x="244" y="346" fill="#111827">语言设置：简体中文</text>
+    <rect x="218" y="382" width="284" height="54" rx="12" fill="#ffffff" stroke="#e5e7eb"/>
+    <text x="244" y="416" fill="#111827">配置更新</text>
+    <rect x="218" y="452" width="284" height="54" rx="12" fill="#ffffff" stroke="#e5e7eb"/>
+    <text x="244" y="486" fill="#111827">启用设置</text>
+    <rect x="218" y="522" width="284" height="54" rx="12" fill="#ffffff" stroke="#e5e7eb"/>
+    <text x="244" y="556" fill="#111827">数据同步</text>
+    <rect x="218" y="592" width="284" height="54" rx="12" fill="#ffffff" stroke="#e5e7eb"/>
+    <text x="244" y="626" fill="#111827">预警设置</text>
+    <rect x="218" y="662" width="284" height="54" rx="12" fill="#ffffff" stroke="#e5e7eb"/>
+    <text x="244" y="696" fill="#111827">忽略设置</text>
+    <rect x="218" y="732" width="284" height="54" rx="12" fill="#ffffff" stroke="#e5e7eb"/>
+    <text x="244" y="766" fill="#111827">运行日志</text>
+  </g>
+  <text x="218" y="838" fill="#9ca3af" font-family="Arial,'Microsoft YaHei',sans-serif" font-size="14">真实截图待补充：登录/注册、找回密码、隐私政策同意页。</text>
+</svg>

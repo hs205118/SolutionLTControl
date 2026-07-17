@@ -71,3 +71,8 @@
 *   **Provider Pattern**: 使用 `MultiProvider` 进行全局状态共享，涵盖配置、用户、通信等多个领域。
 *   **Initialization Flow**: `AppInitializer` 模式确保了应用环境准备就绪后再进入主 UI。
 *   **Modularization**: 功能模块（UI）与业务服务（Services）分离，结构清晰。
+
+
+## 项目文档
+
+统一文档入口：`../docs/README.md`；客户端开发说明：`../docs/01-开发指南/客户端开发指南.md`。

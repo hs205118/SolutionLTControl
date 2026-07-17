@@ -5,7 +5,7 @@
 ## 功能
 
 - 服务器地址：默认 `https://meterhelper.cn`，可修改并保存。
-- 共享密钥：默认 `LTControlRelaySecret2026`，可修改并保存。
+- 共享密钥：必须通过测试环境配置提供，不在文档中保存默认值，可修改并保存。
 - 多硬件 ID：点击“添加硬件 ID”创建多个配置卡片，配置会持久保存。
 - 每个硬件配置独立支持：
   - 硬件 ID
@@ -51,7 +51,7 @@ build/app/outputs/flutter-apk/app-debug.apk
 
 ## 生产测试硬件 ID
 
-`AIR780EP_HANSEN_001` 已绑定账号，可直接用于测试 `meterhelper.cn` 数据链路。
+生产或共享测试设备标识不得写入仓库；请在本地测试配置中填写。
 
 ## 辅助命令行工具
 
