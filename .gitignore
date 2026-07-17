@@ -32,8 +32,10 @@ __pycache__/
 /solutionltcontrol/tools/certificate.pem
 /solutionltcontrol/tools/pwd.txt
 /solutionltcontrol/tools/sign.zip
+/solutionltcontrol/tools/run_pepk.bat
 /solutionltcontrol/ohos/build-profile.json5
 /solutionltcontrol/ohos/keys/
+/doc/signing-guide.md
 
 # Apple signing exports and provisioning profiles
 *.p12
