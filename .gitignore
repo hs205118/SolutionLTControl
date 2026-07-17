@@ -25,3 +25,18 @@ ComTest/ComTest/obj/*
 ComTest/packages/*
 __pycache__/
 *.py[cod]
+
+# Release signing credentials (keep local only; never commit)
+/solutionltcontrol/android/key.properties
+/solutionltcontrol/tools/sign-keystore.jks
+/solutionltcontrol/tools/certificate.pem
+/solutionltcontrol/tools/pwd.txt
+/solutionltcontrol/tools/sign.zip
+/solutionltcontrol/ohos/build-profile.json5
+/solutionltcontrol/ohos/keys/
+
+# Apple signing exports and provisioning profiles
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
